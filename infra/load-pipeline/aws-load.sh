@@ -167,8 +167,10 @@ else
   steps="every lane"
   input="{\"plan\": ${plan}, \"force\": false, \"finish\": ${finish}}"
 fi
+input="$(jq -c --arg run "$RUN" '. + {run: $run}' <<< "$input")"
 execution="$(aws stepfunctions start-execution --state-machine-arn "$machine" --input "$input" --query executionArn --output text)"
 echo "started ${execution##*:} on commit ${commit:0:8}: ${lanes} lanes at once, steps ${steps}, plan ${plan}, finish ${finish}, run ${RUN}"
+printf 'Load chat execution: %s\n' "$execution"
 
 result=RUNNING unread=0
 while [ "$result" = RUNNING ]; do

@@ -80,8 +80,10 @@ else
   steps="every lane"
   input="{\"plan\": ${plan}, \"force\": ${force}, \"finish\": ${finish}}"
 fi
+input="$(jq -c --arg run "$RUN" '. + {run: $run}' <<< "$input")"
 execution="$(sfn start-execution --state-machine-arn "$machine" --input "$input" | jq -r .executionArn)"
 echo "started ${execution##*:} on commit ${commit:0:8}: ${at_once} lanes at once, steps ${steps}, plan ${plan}, force ${force}, finish ${finish}, run ${RUN}"
+printf 'Load chat execution: %s\n' "$execution"
 
 caffeinate -dimsu -w $$ 2>/dev/null &
 deadline=$(( $(date +%s) + ${LOAD_DEADLINE_HOURS:-2} * 3600 )) missed=false  # the operator's window: a miss is reported, never a stop
