@@ -15,7 +15,7 @@ automatic_rules:
 - kind: company
   family: classification
   rule_id: sec-company-candidate
-  rule_version: 2026-11-17.listed-operating-foreign-or-new-listing
+  rule_version: 2026-11-27.operating-investment-and-legal-form-filers
   verdict: company
 - kind: company
   family: binding
@@ -42,6 +42,11 @@ automatic_rules:
   rule_id: sec-ownership-person-cik
   rule_version: 2026-10-13.1
   verdict: bind
+- kind: security
+  family: classification
+  rule_id: openfigi-listed
+  rule_version: 2026-11-27.ticker-not-listed
+  verdict: security
 - kind: security
   family: binding
   rule_id: security-cusip

@@ -39,6 +39,9 @@ bypass-selection = true
 # A folder that belongs wholly to this wheel is included whole.
 [tool.hatch.build.targets.wheel.force-include]
 "../../edgar_warehouse/cli.py" = "edgar_warehouse/cli.py"
+"../../edgar_warehouse/hosted_store_clear_preview.py" = "edgar_warehouse/hosted_store_clear_preview.py"
+"../../edgar_warehouse/hosted_store_clear_progress.py" = "edgar_warehouse/hosted_store_clear_progress.py"
+"../../edgar_warehouse/source_onboarding_preview.py" = "edgar_warehouse/source_onboarding_preview.py"
 "../../edgar_warehouse/bundle.py" = "edgar_warehouse/bundle.py"
 "../../edgar_warehouse/context.py" = "edgar_warehouse/context.py"
 "../../edgar_warehouse/database_connections.py" = "edgar_warehouse/database_connections.py"
@@ -53,6 +56,10 @@ bypass-selection = true
 "../../edgar_warehouse/workers" = "edgar_warehouse/workers"
 "../../edgar_warehouse/rules/catalog.py" = "edgar_warehouse/rules/catalog.py"
 "../../edgar_warehouse/rules/cli.py" = "edgar_warehouse/rules/cli.py"
+"../../edgar_warehouse/rules/try_page.py" = "edgar_warehouse/rules/try_page.py"
+"../../edgar_warehouse/rules/bench_keep.py" = "edgar_warehouse/rules/bench_keep.py"
+"../../edgar_warehouse/rules/bench_store.py" = "edgar_warehouse/rules/bench_store.py"
+"../../edgar_warehouse/rules/bench_families" = "edgar_warehouse/rules/bench_families"
 "../../edgar_warehouse/rules/db.py" = "edgar_warehouse/rules/db.py"
 "../../edgar_warehouse/rules/frozen.py" = "edgar_warehouse/rules/frozen.py"
 "../../edgar_warehouse/rules/registry.py" = "edgar_warehouse/rules/registry.py"
