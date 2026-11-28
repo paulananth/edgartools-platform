@@ -34,7 +34,7 @@ If new evidence makes progress measurable after an unknown wait, update the same
 ## Make microinteractions clear
 
 - Acknowledge the user's action immediately; never leave a blank wait. Keep status near the affected task and in a consistent location.
-- Use one concise, concrete, verb-led current action: `Searching filings`, `Checking 12 of 40 records`, `Waiting for your approval`. Keep overall state separate from action, for example `Running — Comparing 3 filings`.
+- Use one concise, concrete, verb-led current action: `Searching documents`, `Checking 12 of 40 records`, `Waiting for your approval`. Keep overall state separate from action, for example `Running — Comparing 3 sources`.
 - Change status on meaningful runtime events, not on every token or polling tick. Group repetitive retries/polls; show details only when useful.
 - Keep unrelated controls usable. Disable only controls that conflict with the operation.
 - Keep the final result and terminal status understandable after the activity indicator stops. A success can be brief when the result itself confirms completion; errors and cancellation details must remain available.
