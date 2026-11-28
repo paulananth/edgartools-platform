@@ -138,14 +138,24 @@ def _check(args):
 
 
 def _show_try(args):
-    """The try page. Showing the page does not open the Rules Database or read the rules files.
-    Store this draft opens the Rules Database when the pasted rule names a version."""
+    """Show one rule page, or serve its interactive loopback UI."""
     from .try_page import MissingFamily, present, press
 
     directory = Path(args.families) if args.families else None
     if not args.family:
         print(json.dumps({"refused": "Name the family to try."}))
         return 1
+    if args.serve:
+        if args.button:
+            print(json.dumps({"refused": "Do not combine --serve with --button."}))
+            return 1
+        from .try_server import serve
+        try:
+            serve(args.family, directory, args.port)
+        except (MissingFamily, ValueError) as error:
+            print(json.dumps({"refused": str(error)}))
+            return 1
+        return 0
     inputs = _try_inputs(args.input)
     if inputs is None:
         print(json.dumps({"refused": "An input is name=text."}))
@@ -625,7 +635,7 @@ def register(subparsers):
     check.add_argument("--root", default=str(files.ROOT))
     check.set_defaults(handler=_check)
     trying = commands.add_parser(
-        "try", help="Try one rule: the family's inputs, the rule, and the expected output")
+        "try", help="Try one rule: show its page or open an interactive local UI")
     trying.add_argument("--family", help="The family to try")
     trying.add_argument("--families", help="The folder of family files")
     trying.add_argument("--button", choices=("Try", "Show the full rule", "Keep a copy", "Store this draft"),
@@ -634,6 +644,8 @@ def register(subparsers):
     trying.add_argument("--expected", default="", help="The expected output, as JSON")
     trying.add_argument("--input", action="append", default=None, help="One pasted input, as name=text")
     trying.add_argument("--path", help="The path Keep a copy would write, once that button is available")
+    trying.add_argument("--serve", action="store_true", help="Open the interactive page on loopback")
+    trying.add_argument("--port", type=int, default=0, help="Local server port (default: choose an available port)")
     trying.set_defaults(handler=_show_try)
     entity_types = commands.add_parser("entity-types", help="Where each source's records get their entity type")
     entity_types.set_defaults(handler=_handle)

@@ -6,8 +6,8 @@ arbitrary programming language. This primer explains the supported families
 and gives invented examples; linked references own the complete argument and
 limit contracts.
 
-To try one rule on invented input with the words you type, run `edgar-warehouse rules try --family <name>`;
-[docs/rules-try/](rules-try/) holds one guide per family with each word and its stored key.
+To open an interactive, local page for one rule, run `edgar-warehouse rules try --family <name> --serve`.
+The server listens on loopback and runs until stopped; `--family <name>` without `--serve` prints the page HTML. [The family guides](rules-try/) list each word and its stored key.
 
 ## Find the function you need
 
