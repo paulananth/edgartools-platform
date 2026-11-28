@@ -66,4 +66,4 @@ The role map is an entry point, not a substitute for a skill's own boundaries.
   `python3 scripts/dev/move_skill_section.py`.
 - A source, kind or identifier is named only under a heading that contains
   "Examples", except in the skills whose purpose is one domain or deployment.
-- A new skill is a folder with a `SKILL.md`; add its route under the lifecycle role map or Domain and teaching routes above.
+- A new skill is a folder with a `SKILL.md`. Add its route under the lifecycle role map or Domain and teaching routes above, and a row in [OWNERSHIP.md](data-platform/OWNERSHIP.md): the ownership test fails for any skill without one.

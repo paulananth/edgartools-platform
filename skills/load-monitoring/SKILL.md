@@ -109,6 +109,10 @@ dependency lines need a custom panel plugin, which is a separate decision.
 
 ## Not built yet
 
+- **A step that changes state during an outage is named only in the restore summary.** The restore line counts the
+  steps and bundles but does not announce a stall or restart that happened while Prometheus was unreachable. A stall
+  the outage hid is not a separate line later. Close this in the relay before an agent relies on it for stalls.
+
 - A step's projected end and the deadline rail (the load jobs script computes both in its
   log; the status does not return them yet).
 - Alert rules (a stall or a failure notifying someone) need a contact point.
@@ -125,6 +129,18 @@ uv run --no-sync python <this skill>/scripts/monitoring.py stream --run <label>
 The read-only relay queries Prometheus through Grafana's authenticated proxy. It verifies the run fingerprint and snapshot freshness, then emits initial counts and changes to step state, retries, grouped bundle counts, recovery, and completion. A gap means “Status unavailable,” not load failure. It forwards no rows, credentials, logs, or diagnostics.
 
 In chat, launch it as a background job with notifications matching `^LOAD_PROGRESS ` and forward those events through `out://`; ignore poll ticks. Stopping the relay stops observation only, not the load.
+
+**Rules the relay follows (learned from its scenario tests; change them only with a scenario):**
+- One done-count change prints the summary once. Never print "N/M steps complete" both as a change and in the summary.
+- A bundle is announced at a threshold of 5% of its total, and always at its final bundle. A bundle count that goes down is not announced.
+- An outage is announced once; the next reading that is readable again prints a restore line, not each missed poll.
+- Use `<this skill>/scripts/…` in every command. A checkout path fails the installed-bundle portability test.
+
+**Testing the relay:** `tests/unit/test_progress_relay_scenarios.py` holds one scenario per event the relay can emit
+(start variants, each step state, restarts, bundle thresholds, completion, each unavailable reason, recovery).
+`tests/unit/test_progress_relay_stream.py` drives the poll loop. Run them with `pytest -q tests/unit/test_progress_relay_*.py`.
+These use fabricated Prometheus replies: they prove the relay's rules, not a live load. A live check is a separate step:
+start the monitor, run a load, watch `stream` against the dashboard, then stop the exporter to see the outage line.
 ## Handshake
 
 Reads and shows; changes nothing. Tells [data-operations](../data-operations/SKILL.md) what stalls (the runtime first, then workers against the limit), sends a lock, a slow statement or a store at its limit to [database-monitoring](../database-monitoring/SKILL.md) and an unexplained failure to [production-support](../production-support/SKILL.md). Its numbers come from data-operations' `worker_budget`; the two change together, in the loop of HOSTED-LOADS, "Balancing a load". The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
