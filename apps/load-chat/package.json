@@ -1,0 +1,13 @@
+{
+  "name": "edgartools-load-chat",
+  "private": true,
+  "type": "module",
+  "scripts": {"start": "bun server.ts", "test": "playwright test"},
+  "dependencies": {
+    "@ai-sdk/react": "4.0.189",
+    "ai": "7.0.184",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {"@playwright/test": "1.61.1"}
+}
