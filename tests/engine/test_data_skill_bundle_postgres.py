@@ -336,7 +336,7 @@ def test_rules_try_page_renders_from_the_installed_bundle(installed):
     assert result.returncode == 0, result.stderr
     assert "<h1>Prepare the MDM record</h1>" in result.stdout
     assert "The row, as JSON" in result.stdout
-    assert "<li>record key record_key</li>" in result.stdout
+    assert "<span>record key</span><code>record_key</code>" in result.stdout
 
 
 def test_store_migrations_run_from_installed_bundle(installed):

@@ -234,6 +234,70 @@ def test_rules_try_shows_the_page_for_a_family_in_a_temp_folder(capsys, tmp_path
     assert "Expected output" in page
 
 
+def test_rules_try_local_server_serves_page_and_executes_a_try(tmp_path):
+    import re
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    from edgar_warehouse.rules.try_server import create_server
+
+    _family(tmp_path, extra=(
+        "def run(inputs, rule):\n"
+        "    return {'result': inputs['document']}\n"
+    ))
+    server = create_server("example", tmp_path)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        origin = f"http://127.0.0.1:{server.server_port}"
+        with urlopen(origin + "/") as response:
+            page = response.read().decode("utf-8")
+        assert 'role="status"' in page
+        assert 'data-action="Try"' in page
+        token = re.search(r'data-action-token="([^"]+)"', page).group(1)
+        request = Request(
+            origin + "/action",
+            data=json.dumps({
+                "button": "Try",
+                "rule": "{}",
+                "inputs": {"document": "R1"},
+                "expected": {"result": "R1"},
+            }).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Origin": origin,
+                "X-Rules-Try-Token": token,
+            },
+            method="POST",
+        )
+        with urlopen(request) as response:
+            result = json.loads(response.read())
+        assert result["passed"] is True
+        assert result["actual"] == {"result": "R1"}
+
+        invalid_request = Request(
+            origin + "/action",
+            data=json.dumps({"button": "Try", "rule": "{}", "inputs": {}}).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Origin": origin,
+                "X-Rules-Try-Token": "invalid",
+            },
+            method="POST",
+        )
+        try:
+            urlopen(invalid_request)
+        except HTTPError as error:
+            assert error.code == 403
+        else:
+            raise AssertionError("A request without the page token was accepted.")
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+
+
 def test_a_missing_family_is_refused(capsys, tmp_path):
     assert main(["rules", "try", "--family", "missing", "--families", str(tmp_path)]) == 1
     assert json.loads(capsys.readouterr().out) == {"refused": "No family named missing."}
