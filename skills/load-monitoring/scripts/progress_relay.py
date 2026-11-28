@@ -174,14 +174,15 @@ class ProgressRelay:
                 label = "/".join(part for part in key if part)
                 changes.append(f"{label} bundles {count}/{bundle_total}")
                 self.reported_bundles[key] = count
-        if current["done"] != self.previous["done"] and not any(word.endswith("completed") for word in changes):
-            changes.append(f"{done}/{total} steps complete")
+        done_changed = current["done"] != self.previous["done"]
         self.previous = current
         if current["complete"] and not self.complete:
             self.complete = True
             return [f"LOAD_PROGRESS {self.run}: COMPLETE — {done}/{total} steps complete."]
         if changes:
             return [f"LOAD_PROGRESS {self.run}: {'; '.join(changes)}; {summary}."]
+        if done_changed:
+            return [f"LOAD_PROGRESS {self.run}: {summary}."]
         return []
 
 
