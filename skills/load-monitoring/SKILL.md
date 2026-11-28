@@ -119,7 +119,7 @@ dependency lines need a custom panel plugin, which is a separate decision.
 With Prometheus pointed at the local exporter or AWS task, run:
 
 ```bash
-uv run --no-sync python skills/load-monitoring/scripts/monitoring.py stream --run <label>
+uv run --no-sync python <this skill>/scripts/monitoring.py stream --run <label>
 ```
 
 The read-only relay queries Prometheus through Grafana's authenticated proxy. It verifies the run fingerprint and snapshot freshness, then emits initial counts and changes to step state, retries, grouped bundle counts, recovery, and completion. A gap means “Status unavailable,” not load failure. It forwards no rows, credentials, logs, or diagnostics.
