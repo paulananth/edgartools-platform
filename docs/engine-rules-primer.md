@@ -394,7 +394,7 @@ the supported primitive and its arguments; code owns the implementation.
 
 | Function | Supported primitives |
 | --- | --- |
-| Determine kind from evidence | `evidence_present@1`, `field_in_set@1`, `token_match@1`, `token_match@2`, `values_overlap@1`, `name_shape@1`, `fields_all_empty@1` |
+| Determine kind from evidence | `evidence_present@1`, `field_in_set@1`, `token_match@1`, `token_match@2`, `values_overlap@1`, `values_within@1`, `name_shape@1`, `fields_all_empty@1` |
 | Bind by approved identifier | `identifier_match@1`, `identifier_cardinality@1`, `kind_equal@1` |
 | Qualified name-pair matching | `gleif_entity_eligible@1`, `holds_no_other_lei@1`, `waterfall_pass@1` — existing specialized compatibility operations, not universal fuzzy-matching primitives. |
 
