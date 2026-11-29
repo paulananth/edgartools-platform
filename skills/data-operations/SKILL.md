@@ -17,15 +17,17 @@ load and never starts or resumes one ([execution boundary](../openmetadata/SKILL
 A step that fails, a reading that disagrees with another, a retry about to be the fix, or a surprising time: find the root
 cause by the [five whys](../data-platform/ROOT-CAUSE.md) before acting or reporting, silently, and report the conclusion.
 
-## Publish a step's status to the catalog
+## Publish a step's quality results and status to the catalog
 
 The catalog describes the load; it takes no part in one (the
 [openmetadata skill's pipeline execution boundary](../openmetadata/SKILL.md#pipeline-execution-boundary)). A load neither reads
-nor writes it: readiness has no catalog check and a finished step publishes nothing. The catalog's server need not run. After
-a load, `load_jobs.py --catalog-status` publishes each done step's latest Bookkeeping run as the target Pipeline's status
+nor writes it: readiness has no catalog check and a finished step publishes nothing. The catalog's server need not run during the
+load, and runs afterwards for the publish. After a load, `load_jobs.py --catalog-status` publishes each done step's latest
+Bookkeeping run twice: its verified quality results (`rules catalog publish --bookkeeping-run`, which carries the load's quality
+receipts; `--results` is a direct silver run's file and is ignored beside it), then the target Pipeline's status
 (`rules catalog status --bookkeeping-run`), when the catalog's address and token are in its private file (`OPENMETADATA_ENV_FILE`,
-else `~/.config/edgartools/openmetadata.env`, else the checkout's `.env`). A status that cannot be published is a note in the run's
-state file. Initializing the catalog's credentials is the openmetadata skill's.
+else `~/.config/edgartools/openmetadata.env`, else the checkout's `.env`). What cannot be published is a note in the run's
+state file, and a step's status is published whether or not its quality results were. Initializing the catalog's credentials is the openmetadata skill's.
 
 After a reset the catalog still says "Successful" for each step from before: history, which each step's new run supersedes. Read a status
 with its run's time, never delete the old ones without the operator's word, and bring the catalog's text up to the rules once the stores

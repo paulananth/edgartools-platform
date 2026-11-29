@@ -9,7 +9,7 @@
     python load_jobs.py --lane <name>        the steps of one lane; run several lanes at once (see the load jobs file)
     python load_jobs.py --begin              mark a load's start in the load jobs state, before its lanes start
     python load_jobs.py --finish             only what follows the loads, once every lane is done
-    python load_jobs.py --catalog-status     publish the catalog status of every step already done (a catch-up)
+    python load_jobs.py --catalog-status     publish the catalog quality results and status of every step already done
     python load_jobs.py --finish --lookups   the same, with the name-search lookups built first (only the context search needs them)
     python load_jobs.py --status --run <label>  what the named load is doing: progress, rate, processes, a verdict
     python load_jobs.py --status --json --run <label>  the named load's state and the running steps, stores and machine
@@ -1975,14 +1975,35 @@ def publish_catalog_status(step: dict) -> str:
     return catalog_outcome(answer, error)
 
 
+QUALITY_TIMEOUT = 900  # `rules catalog publish` reconciles the whole catalog plan and reads every result back
+
+
+def publish_catalog_quality(step: dict) -> str:
+    """Publish a finished step's quality results to the catalog (`rules catalog publish --bookkeeping-run`: the verified receipts
+    of that Bookkeeping run, one result per case and load), when the catalog's address and token are configured."""
+    run = run_to_publish(step)
+    env = catalog_env(catalog_env_file(os.environ, Path.home(), ROOT))
+    if not run:
+        return "not published: the step completed no run of its own"
+    if not env:
+        return "not published: no catalog address and token configured"
+    answer, error = run_catalog_status(
+        [*ENGINE, "rules", "catalog", "publish", "--bookkeeping-run", run, "--root", str(ROOT / "rules")],
+        status_env(os.environ, worker_env(), env), timeout=QUALITY_TIMEOUT)
+    outcome = catalog_outcome(answer, error)
+    return "quality results confirmed" if outcome.startswith("confirmed") else outcome
+
+
 def tell_catalog(step: dict, state: Path) -> str:
-    """Publish a step's status and note the outcome. A status that cannot be published is a note, never a failed load: the
-    catalog describes the load and never decides it."""
-    try:
-        outcome = publish_catalog_status(step)
-    except Exception as error:  # noqa: BLE001  whatever went wrong, the step stays done
-        outcome = f"not published: {type(error).__name__}"
-    note(f"{step['name']} catalog status: {outcome}", state)
+    """Publish a step's quality results and status and note each outcome; the status outcome is returned. What cannot be
+    published is a note, never a failed load: the catalog describes the load and never decides it. A step's status is
+    published whether or not its quality results were."""
+    for what, publish in (("quality", publish_catalog_quality), ("status", publish_catalog_status)):
+        try:
+            outcome = publish(step)
+        except Exception as error:  # noqa: BLE001  whatever went wrong, the step stays done
+            outcome = f"not published: {type(error).__name__}"
+        note(f"{step['name']} catalog {what}: {outcome}", state)
     return outcome
 
 
@@ -2167,7 +2188,7 @@ def main() -> int:
     parser.add_argument("--adopt-state", action="store_true",
                         help="keep a run state file that has done lines and no store marker, as this store's (otherwise it is set aside)")
     parser.add_argument("--catalog-status", action="store_true",
-                        help="publish the catalog status of every step already done (a catch-up); needs the catalog configured")
+                        help="publish the catalog quality results and status of every step already done; needs the catalog configured")
     parser.add_argument("--run", default=RUN, help="run label for state and log selection (defaults to RUN, then fresh-v1)")
     parser.add_argument("--status", action="store_true",
                         help="one line a running step: progress, rate, processes, database writes and a verdict")

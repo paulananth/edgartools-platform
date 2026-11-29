@@ -1083,9 +1083,33 @@ def test_a_catch_up_publishes_the_status_of_every_step_already_done_from_its_own
     monkeypatch.setattr(chain, "note", lambda message, path: None)
     seen = []
     monkeypatch.setattr(chain, "publish_catalog_status", lambda step: seen.append(step["name"]) or "published to svc.t")
+    monkeypatch.setattr(chain, "publish_catalog_quality", lambda step: "quality results confirmed")
     steps = [_step("a1", "A"), _step("b1", "B"), _step("c1", "C")]
     assert chain.catch_up(steps, state) == {"a1": "published to svc.t", "b1": "published to svc.t", "c1": None}
     assert seen == ["a1", "b1"]  # c1 is not done: nothing to say
+
+
+def test_a_step_publishes_its_quality_results_from_its_run_and_its_status_even_when_the_quality_publish_fails(monkeypatch, tmp_path):
+    state, notes, commands = tmp_path / "chain.log", [], []
+    (tmp_path / "chain-fresh-v1-a1.log").write_text(STEP_LOG)
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    monkeypatch.setattr(chain, "RUN", "fresh-v1")
+    monkeypatch.setattr(chain, "note", lambda message, path: notes.append(message))
+    monkeypatch.setattr(chain, "catalog_env_file", lambda *args: tmp_path / "catalog.env")
+    (tmp_path / "catalog.env").write_text("OPENMETADATA_URL=http://127.0.0.1:8587/api\nOPENMETADATA_TOKEN=t\n")
+    monkeypatch.setattr(chain, "worker_env", lambda: {})
+
+    def fake(command, env, timeout=60):
+        commands.append(command[command.index("rules"):command.index("--root")])
+        if "publish" in command:
+            return "", "boom"
+        return '{"ok": true, "pipeline_status": {"execution_status": "Successful"}}', ""
+
+    monkeypatch.setattr(chain, "run_catalog_status", fake)
+    assert chain.tell_catalog(_step("a1", "A"), state) == "confirmed as Successful"
+    run = "22222222-2222-4222-8222-222222222222"
+    assert commands == [["rules", "catalog", "publish", "--bookkeeping-run", run], ["rules", "catalog", "status", "--bookkeeping-run", run]]
+    assert notes[0].startswith("a1 catalog quality: not published") and notes[1] == "a1 catalog status: confirmed as Successful"
 
 
 def test_the_status_command_gets_a_short_environment_the_bookkeeping_login_and_the_catalog_and_nothing_else():
