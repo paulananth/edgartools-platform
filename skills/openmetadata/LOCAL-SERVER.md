@@ -11,7 +11,11 @@ The Edgartools local instance is a separate Compose project named
 `edgartools-openmetadata_db-data` and `edgartools-openmetadata_es-data`
 volumes. It is the one local instance (the operator's word): no `edgartools-catalog` project (port 8585) runs beside it.
 
-The repository-root `.env` is ignored by Git and must remain mode `0600`.
+Docker runs a copy of the compose file kept in `~/.local/share/edgartools/openmetadata/` (`compose-file.sh` refreshes it at every
+start), so no container depends on a checkout and a worktree can be deleted while the server runs.
+
+The private env file is `OPENMETADATA_ENV_FILE`, else `~/.config/edgartools/openmetadata.env` when it exists, else the
+repository-root `.env` (ignored by Git); it must remain mode `0600`. The load's catalog status reads the same file.
 `bash infra/openmetadata/init.sh` reads it without printing values. On a fresh
 2.0.7 instance, initialization changes the default administrator password to a
 generated password, issues a 30-day personal access token, stores the login
@@ -120,7 +124,7 @@ Keep the helper behind this repository entrypoint; directly invoking a helper
 
 inside the skill directory is checkout-only and fails the installed-skill doctor.
 
-Use `bash infra/scripts/catalog-services.sh start|stop` to start or stop the repository's OpenMetadata stack alongside the sibling AutoOntology checkout. The script uses the private `.env` files, preserves named volumes, and does not stop unrelated containers. Set `AUTO_ONTOLOGY_DIR` only when AutoOntology is not the default sibling directory.
+Use `bash infra/scripts/catalog-services.sh start-catalog|stop-catalog` to start or stop only the repository's OpenMetadata stack (stop it before a load), or `start|stop` to do so alongside the sibling AutoOntology checkout. The script uses the private env files, preserves named volumes, and does not stop unrelated containers. Set `AUTO_ONTOLOGY_DIR` only when AutoOntology is not the default sibling directory.
 
 A compose recreate can leave the server wedged: Docker reports "cannot stop
 container: ... tried to kill container, but did not receive an exit event" and

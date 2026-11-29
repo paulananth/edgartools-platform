@@ -2,7 +2,13 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-env_file="${OPENMETADATA_ENV_FILE:-$repo_root/.env}"
+if [[ -n "${OPENMETADATA_ENV_FILE:-}" ]]; then
+  env_file="$OPENMETADATA_ENV_FILE"
+elif [[ -f "$HOME/.config/edgartools/openmetadata.env" ]]; then
+  env_file="$HOME/.config/edgartools/openmetadata.env"
+else
+  env_file="$repo_root/.env"
+fi
 unset OPENMETADATA_URL OPENMETADATA_LOGIN_EMAIL OPENMETADATA_LOGIN_PASSWORD
 unset OPENMETADATA_PASSWORD OPENMETADATA_PASSWORD_CHANGED OPENMETADATA_TOKEN
 unset OPENMETADATA_HOST_PORT OPENMETADATA_COMPOSE_PROJECT
@@ -23,7 +29,8 @@ export OPENMETADATA_URL="$expected_url"
 export OPENMETADATA_HOST_PORT=8587
 compose_project=edgartools-openmetadata
 
-docker compose -p "$compose_project" -f "$repo_root/infra/openmetadata/docker-compose.yml" up -d --wait --wait-timeout 1200
+om_compose="$(bash "$repo_root/infra/openmetadata/compose-file.sh")"
+docker compose -p "$compose_project" -f "$om_compose" up -d --wait --wait-timeout 1200
 uv run --no-project python "$repo_root/infra/openmetadata/credentials.py" --env-file "$env_file"
 unset OPENMETADATA_INITIAL_PASSWORD
 if [[ -f "$env_file" ]]; then
