@@ -130,7 +130,7 @@ CODE read it in place of git.
   with an idle CPU is no sign of room: the database is where the load runs out. A resize of the instance is a changed line. The
   refusal `the database server ran short of a resource (53200: memory ...)` is the store full; read the instance's server log
   and metrics (`database-monitoring`: `logs`, `telemetry`) for what took the memory.
-- **One task per poller.** The worker's `ps` sees only its container, so QUIET's process count no longer covers the Mac; the
+- **One task per poller.** The worker's `ps` sees only its container, so QUIET's process count does not cover the Mac; the
   loader's database sessions still do. Never start `load_jobs.py` on the Mac beside it.
 - **Mounts:** the logins and the captures are read-only; the stores folder, `LOGS` and the run documents' folder
   (`BOOKKEEPING_MANIFEST_ROOT` in `worker.env`, read by `load.sh`) are written (the readiness record, the run's state, each run's
@@ -261,7 +261,7 @@ The goal is every document loaded in the least wall-clock time. Each rule below 
     one document's deliveries one after another over one connection, and a rerun uploads every row again for the store to discard those already landed.
   - Fix, the direction: send fewer bytes (no row a rerun already landed; a denser format than SQL text), send them side by side up to the line's
     rate, and run the loader beside the store.
-  - Lesson: measure both ends (the store's statement times and the client's gaps, and the upload rate on one connection and on several) before adding
+  - Rule: measure both ends (the store's statement times and the client's gaps, and the upload rate on one connection and on several) before adding
     workers or connections: the connection limit is not the limit, the upload is.
 - **A step stopped at its deadline leaves no worker running.** A command's merge workers are processes of their own, and one left running merges
   beside the next attempt: both write the same file, and every retry stops on `UniqueViolation` on `mastering_file_pkey`. Each platform command runs
@@ -275,15 +275,15 @@ below), never a reason to skip it: Gold and the links read what it writes. It is
 one is a defect, not a wait. Time each part of a slow finish by phase
 before changing it, and run the cheap check that can fail first. For a step that is one native call, sample the running process
 (`sample <pid> 30`) before reading its code: the links build spent 265 s in a pairwise comparison of every link with every later link,
-which no phase timing could name. **Measured phases of the finish on the hosted store** (`silver links`, 1,776 s to 238 s): a lookup of tens of thousands of keys is read by streaming the
+which no phase timing could name. **Measured phases of the finish on the hosted store:** a lookup of tens of thousands of keys is read by streaming the
 table once (a 2,000-key probe costs 300 to 630 ms of random reads, a streamed table 150,000 rows a second), a predicate that matches almost nothing in a
 large table (links in 13 GB of one source's bodies) is served by a partial index, a landing batch is one round trip so it carries 5,000 rows, and a
 table rebuilt from rows already in the database is one join pass that writes only what changed. A build that holds every record whole needs many times
 the text of its records and is killed by the container (status -9, an empty log): keep of each record what the result reads, spool the rest to disk and calculate in
 parts that share no result. Measure the process's footprint, not its resident size, which stays low while the machine swaps. Time the phases before choosing a build: an incremental
-build would not have shortened the first finish after a full load. A phase that moves a table between two schemas of one database through the client is the same defect: the binding
-rebuild read 4.4 million rows into Python and wrote them back (18 of the finish's 30 minutes) until it became one statement. Count a landing's round trips
-a batch before changing its size: the writer made three a batch (70 ms each) and now makes one.
+build would not shorten the first finish after a full load. A phase that moves a table between two schemas of one database through the client is the same defect: write it
+as one statement inside the database, never reading its rows into Python and writing them back. Count a landing's round trips
+a batch before changing its size: one round trip a batch is the aim.
 
 ## Stopping loads
 - Stop the scheduler first (it would start the next step), then its step processes. The state file keeps every done step.
@@ -293,109 +293,10 @@ a batch before changing its size: the writer made three a batch (70 ms each) and
   and check the list is empty apart from the activity worker and exporter. Stop the watchers too. A step stopped
   mid-bundle redoes that bundle on restart; keep the run's bundle folders, since the restart resumes from them.
 
-### Reset hosted stores for a fresh load
+## Resetting the hosted stores
 
-Drop the MDM, RDM, Silver, Bookkeeping and Change Journal schemas. Keep the
-instance, databases, Rules, roles, captures, local run files and Snowflake
-mirror. Reset does not recreate tables.
-
-**Rehearsal gate.** Before first production use, follow the
-[isolated mirror qualification](../data-platform/SINGLE-DATABASE-ICEBERG.md)
-unless the operator explicitly waives it for the named production reset.
-Record the waiver with the exact reset approval in step 3. A waiver does not
-skip preflight, plan review, suspension, or mirror readback.
-For a rehearsal, verify the resolved source and mirror are both disposable.
-Get approval for any named billable test resources before provisioning.
-With synthetic rows, run the same schema reset, source init and restart. Pass
-only when the same mirror and target show the exact expected tables in
-`REPLICATING`, the old fixture rows are absent, and a new committed fixture
-row reaches the base mirror table. A dry-run plan is not a rehearsal pass.
-
-**Reading the operator's request.** Map the words to the live state, then act on
-the smallest reviewed step; do not restart the workflow or ask what the state
-already answers.
-- "Sync tables to the mirror": compare the managed record, the PostgreSQL
-  publication and the Snowflake listing. Reattach missing bindings (step 6),
-  add missing target tables (add-table workflow in the mirror reference), then
-  refresh and read back (step 7). Never rename or retire the mirror.
-- "Add new tables to the mirror": the add-table workflow, add-only.
-- "Keep everything intact": no drop, rename, retire or replacement of the
-  instance, databases, mirror or target; only add-only changes.
-- "Continue" or "go on": resume the next unfinished step of the current run.
-- Approval covers only the scope, plan digest and target shown with it. A
-  positive action inside that scope (resume, restart, add-only bind) needs no
-  new approval; a drop, removal or different target does.
-- Ask one specific question only when two readings change what is dropped,
-  removed or started.
-
-**Production setup:**
-
-```bash
-STORES_DIR="$HOME/.config/edgartools/hosted"
-export STORES="$STORES_DIR" STORES_FOLDER="$STORES_DIR"
-set +x; set -a; . "$STORES_DIR/owner.env"; set +a
-MIRROR_SQL="<data-platform skill>/scripts/exposure/mirror_sql.py"
-MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
-```
-
-1. **Stop.** Stop loads and every client that can reconnect to `data` or `control`.
-   Resolve running, waiting and blocked Bookkeeping runs and their leases. Run
-   `uv run --no-sync python "$MIRROR_SQL" suspend | uv run --no-sync python "$MIRROR_RUN"`.
-   Run the same pipeline with `status`; require `SUSPENDED`. Do not drop the
-   mirror, its target, the databases, or the CDC slot or publication by hand.
-2. **Prepare.** Start a run with `uv run --no-sync edgar-warehouse hosted-store-clear-progress start --stores-folder "$STORES_DIR"`; save the returned ID as `RUN_ID`.
-   Run `uv run --no-sync python <this skill>/scripts/readiness.py --stores "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-step preflight`.
-   Require `CLEAR PREFLIGHT READY`; this defers only `MIRRORED`.
-   Verify backups for MDM, Silver and RDM with `hosted-store-clear-progress verify-backups`,
-   or record the operator's written source-rebuild waiver:
-   `uv run --no-sync edgar-warehouse hosted-store-clear-progress waive-backups --stores-folder "$STORES_DIR" --run-id "$RUN_ID" --store mdm --store silver --store rdm --words "<exact waiver>"`.
-   Bookkeeping and Change Journal do not require backups.
-   For each store (`mdm`, `rdm`, `silver`, `bookkeeping`, `change_journal`), run
-   `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --progress-run-id "$RUN_ID"`.
-   Review all five live plans and their digests. Record suspension with
-   `uv run --no-sync python "$MIRROR_SQL" status | uv run --no-sync python "$MIRROR_RUN" --progress-run-id "$RUN_ID" --progress-unit suspended --stores-folder "$STORES_DIR"`.
-3. **Ask.** Show the target, live plans, digests, backup decision and rehearsal
-   result or waiver. Ask:
-   **"Do you approve dropping these five store schemas and their objects using
-   the plans shown, keeping both PostgreSQL databases, Rules and the existing
-   Snowflake mirror? The reset does not recreate tables."**
-   Use the operator's exact words. If scope or approval is unclear, ask one
-   specific question before applying.
-4. **Reset.** Apply one reviewed plan at a time:
-   `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --apply --with-suspended-mirror --progress-run-id "$RUN_ID" --plan-sha256 <reviewed digest> --words "<exact approval>"`.
-   Stop on the first refusal, changed plan, blocked session or missing receipt.
-   Stop each blocking client at its source; do not terminate it by hand.
-5. **Initialize from source.** Run `bash infra/scripts/reinitialize-hosted-stores.sh "$STORES_DIR" "$RUN_ID"`.
-   It requires five verified drops, recreates the store schemas and tables,
-   reapplies Bookkeeping worker grants, and restores and verifies published
-   RDM codes. It leaves Rules and the mirror unchanged. Stop on failure.
-6. **Turn the same mirror back on.** Recreated tables have new PostgreSQL
-   identities; Snowflake's target listing can still show the old names.
-   Review the live source-publication plan:
-   `uv run --no-sync python "$MIRROR_RUN" --rebind-publication --stores-folder "$STORES_DIR"`.
-   Approve the exact add-only bindings, then rerun with `--apply --plan-sha256 <reviewed digest>
-   --progress-run-id "$RUN_ID" --progress-unit reconciled`. This verifies the
-   source publication against the managed record. Stop on extra bindings or
-   incomplete readback. Do not edit PostgreSQL CDC objects directly.
-   Restart the same mirror and record the receipt:
-   `uv run --no-sync python "$MIRROR_SQL" restart | uv run --no-sync python "$MIRROR_RUN" --stores-folder "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-unit restarted`.
-   Restart takes a fresh snapshot and clears the change feed. It is not proof
-   that Snowflake finished syncing. Keep the mirror name, target and both
-   databases; never retire the mirror.
-7. **Sync and verify.** To request an immediate apply on the active mirror,
-   run `uv run --no-sync python <data-platform skill>/scripts/exposure/mirror_refresh.py`.
-   Read the target back with
-   `uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" --stores-folder "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-unit readback`.
-   Require exact managed membership and `REPLICATING` for every table.
-   A refresh receipt, an `ACTIVE` mirror, or exact source bindings alone do
-   not pass. If target readback is incomplete, keep loads off and inspect
-   snapshot status and mirror errors. Do not repeat rebind or restart to force a pass.
-8. **Enable loading.** Record verified mirror readback in `sources/managed-mirror.yaml`.
-   Use a new `RUN` label and run the readiness command from step 2 with
-   `--progress-step readiness`. Start the requested hosted load with
-   `RUN=<new-label> infra/load-pipeline/aws-load.sh` only after final `READY`,
-   including `MIRRORED`. The launcher checks readiness again in the loader image
-   and refreshes the mirror after a successful load. Report the actual load status.
+Clearing the stores for a fresh load, with the mirror kept, has its own page:
+[Hosted reset](HOSTED-RESET.md).
 
 
 ## Dropping objects nothing reads

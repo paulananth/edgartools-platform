@@ -28,7 +28,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    (`uv sync --extra mdm --extra s3`) or a bundle installed from it: an older `edgar-warehouse`
    creates older schemas.
 1a. **Existing hosted stores.** For a fresh reload, use the
-   [hosted schema-reset runbook](../../../skills/data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
+   [hosted reset](../../../skills/data-operations/HOSTED-RESET.md).
    It keeps the PostgreSQL databases, Rules and the existing Snowflake mirror.
    Use the steps below to initialize a fresh instance.
 
@@ -70,7 +70,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    each prints its schema file's checksum. RDM's `init` also creates `rdm.published_code`, the codes of each code set's one published version as a table
    for the mirror; `rdm.published_code` is filled each time a version is published (step 4 publishes them), never edited.
 4. **RDM codes.** With `worker.env` sourced, `python <data-operations skill>/scripts/rdm_restore_published.py`
-   (no approval is asked: the operator's standing ruling, 2026-11-19, is in the approval record, under an approver other than the drafter, since the store refuses a self-approval).
+   (no approval is asked: the operator's standing approval is in the approval record, under an approver other than the drafter, since the store refuses a self-approval).
    A half-restored RDM cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and run `rdm init` again.
    Run it once: a second run is refused at its first insert, since every version exists, and changes nothing; to check, count `rdm.code_set_version` (one per pin) and `rdm.published_code`. Done when every pin reads `pin ok` and
    `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.

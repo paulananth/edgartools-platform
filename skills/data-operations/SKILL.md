@@ -77,7 +77,7 @@ start back on a machine with memory to spare.
 
 ## Start with live state
 
-Follow the [hosted reset workflow](HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load): suspend, preflight, approve, drop, initialize, rebind, restart, sync, verify, then load. Ask one specific question if approval is unclear. Never start loads on source bindings or a restart receipt alone. Resolve the requested environment, source and retained delivery from existing
+Follow the [hosted reset](HOSTED-RESET.md) page for any store clear: it covers the request wording, approvals, order of steps and stop conditions. Resolve the requested environment, source and retained delivery from existing
 configuration and evidence. Reuse the current authorization for that scope.
 Read the source's runbook and live Bookkeeping runs/leases before starting work;
 another agent's in-flight work is a dependency, not a cleanup target.
@@ -160,7 +160,7 @@ A stopped local store starts again only from the checkout that owns it
 the one the store was built with: `up` stops at "Installed migration checksum
 differs" otherwise, with the container running but its env files still naming
 the old port. Such a store is not upgraded in place; master into a fresh store
-instead of rebuilding one other tickets' data lives in.
+instead of rebuilding one that holds other work's data.
 
 ## Qualify Silver storage
 
@@ -366,7 +366,7 @@ Work it out from counts before starting:
    a time, and measure one merge's peak memory against the free memory
    before choosing `--bundles`.
 
-   **Lesson:** a merge that saved every batch can still die writing the receipt if that step reads every payload at once; count applied batches before blaming the saves, and measure a merge that has never run (a rerun that only writes the receipt measures nothing about saving).
+   **Rule:** a merge that saved every batch can still die writing the receipt if that step reads every payload at once; count applied batches before blaming the saves, and measure a merge that has never run (a rerun that only writes the receipt measures nothing about saving).
 
 ### While a load runs
 

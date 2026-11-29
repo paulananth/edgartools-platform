@@ -54,7 +54,7 @@ and observation time in ET, and identify estimated charges and tax.
 Gold reads the managed Iceberg mirror of the PostgreSQL data database. The
 `MIRRORED` readiness gate requires exact readback against `sources/managed-mirror.yaml`.
 For a reset, keep the existing mirror and databases; follow the
-[hosted reset runbook](../data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
+[hosted reset](../data-operations/HOSTED-RESET.md).
 Inventory live rehearsal targets first. If only production is available,
 obtain explicit approval for isolated test resources before provisioning;
 production never substitutes for a rehearsal.
@@ -293,7 +293,7 @@ role and so keeps control. A database made by an administrator's
 SQL has its ownership moved at once with `GRANT OWNERSHIP ON DATABASE <name> TO ROLE <owner> COPY CURRENT GRANTS` (never
 `REVOKE CURRENT GRANTS`, above); `scripts/database_owner_sql.py` writes the statements from the names file and the databases named, and the
 role and the grants belong in the access Terraform root. The exception is a managed
-mirror's target database, proved on a probe mirror: while the mirror replicates (active or suspended) the Snowflake application owns the target
+mirror's target database: while the mirror replicates (active or suspended) the Snowflake application owns the target
 and `GRANT OWNERSHIP` is refused ("cannot be transferred while the mirror is active"); `CREATE_MIRROR` refuses a database that already exists, even one the
 mirror operator owns, so the owner role cannot own a target in advance. `DROP_MIRROR(<mirror>, TRUE)` removes the target. A target left by
 `DROP_MIRROR(<mirror>, FALSE)` is moved with the administrator's `GRANT OWNERSHIP ON DATABASE <name> TO ROLE <owner>` (no `COPY CURRENT GRANTS`: refused for
