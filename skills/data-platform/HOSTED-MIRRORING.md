@@ -129,7 +129,7 @@ Changing the table list changes the mirror: record the operator's words, then us
 ### Add a table to the existing mirror
 
 Never a new mirror, rename or retire. Let `EXPO` be this skill's `scripts/exposure` folder; `mirror_sql.py` prints SQL, and `mirror_run.py` runs it as the mirror operator.
-1. Approve the table on the exposure list, state its size (`pg_total_relation_size` on the source), and list it in `sources/managed-mirror.yaml`. Record the operator's words for the change; merge the record to `main` before the readiness gate, which needs a clean worktree.
+1. Approve the table on the exposure list, state its size (`pg_total_relation_size` on the source), and list it in `sources/managed-mirror.yaml`. Record the operator's words for the change; merge the record to `main` before the load: the loader image is built from `main`.
 2. The table must exist in the `data` database and be on `destination/authorised_data_sharing.yaml`. After a store reset, first run the rebind in [Hosted reset](../data-operations/HOSTED-RESET.md) (step 6).
 3. Read the listing: `uv run --no-sync python $EXPO/mirror_sql.py verify | uv run --no-sync python $EXPO/mirror_run.py > listing.json`. An empty listing means metadata has not filled yet: wait and read again, because `alter` would otherwise plan every recorded table.
 4. Plan: `jq -c '[.[]|"\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"|ascii_downcase]' listing.json > mirrored.json`, then `uv run --no-sync python $EXPO/mirror_sql.py alter --mirrored mirrored.json --add-only`. Empty output means nothing to add: stop. `--add-only` refuses any removal; ask the operator if removals are meant. Show the `ALTER_MIRROR` text and the table sizes, and get the operator's approval.

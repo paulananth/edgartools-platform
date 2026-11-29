@@ -53,10 +53,8 @@ def test_an_unreadable_record_closes_the_gate(tmp_path):
 
 
 def facts(**changes):
-    base = {"git": {"clean": True, "contains_main": True, "ci": "success"}, "engine": {"applicable": True, "built": "h1", "source": "h1"},
-            "doctor": True, "loader": {"limit": 300, "settings": {"work_mem": "64MB", "statement_timeout": "4h", "idle_in_transaction_session_timeout": "10min"}},
+    base = {"loader": {"limit": 300, "settings": {"work_mem": "64MB", "statement_timeout": "4h", "idle_in_transaction_session_timeout": "10min"}},
             "reference": {"codes": 7000, "specs": 20, "silver_tables": 20}, "plan_missing": 0, "loads_running": 0, "loader_sessions": 0,
-            "disk_gib": 500, "load1": 1.0, "cores": 8, "audit": [],
             "logins": {"worker.env": "answers", "reader.env": "answers"}, "state": {"verdict": "fresh", "done_steps": 0},
             "registered": {"policies": 1, "datasets": 18, "profiles": 10, "profiles_granted": 10}, "mirror": "exact"}
     base.update(changes)
@@ -116,9 +114,6 @@ def test_final_readiness_keeps_mirror_as_a_hard_gate(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("check, change", [
-    ("CODE", {"git": {"clean": False, "contains_main": True, "ci": "success"}}),
-    ("CODE", {"git": {"clean": True, "contains_main": False, "ci": "success"}}),
-    ("DOCTOR", {"doctor": False}),
     ("GUARDS", {"loader": None}),
     ("GUARDS", {"loader": {"limit": -1, "settings": {"work_mem": "64MB", "statement_timeout": "4h", "idle_in_transaction_session_timeout": "10min"}}}),
     ("GUARDS", {"loader": {"limit": 300, "settings": {"statement_timeout": "4h"}}}),
@@ -128,10 +123,6 @@ def test_final_readiness_keeps_mirror_as_a_hard_gate(tmp_path, monkeypatch):
     ("CAPTURES", {"plan_missing": 2}),
     ("QUIET", {"loads_running": 1}),
     ("QUIET", {"loader_sessions": 4}),
-    ("ROOM", {"disk_gib": 10}),
-    ("ROOM", {"load1": 9.0}),
-    ("AUDIT", {"audit": ["LOG.postgres"]}),
-    ("AUDIT", {"audit": None}),
     # The gate once passed on a freshly initialized store with steps 5 to 7 of the init runbook not run, and every load step
     # then stopped at once ("permission denied for schema mdm").
     ("REGISTERED", {"registered": None}),
@@ -143,8 +134,8 @@ def test_each_unready_fact_fails_its_own_check(check, change):
     assert check in failed(facts(**change))
 
 
-def test_readiness_does_not_depend_on_ci_or_engine_provenance():
-    assert failed(facts(git={"clean": True, "contains_main": True})) == set()
+def test_the_gate_checks_live_operations_facts_only():
+    assert set(readiness.CHECKS) == {"GUARDS", "REFERENCE", "CAPTURES", "QUIET", "LOGINS", "STATE", "REGISTERED", "MIRRORED"}
 
 
 def test_load_jobs_starts_nothing_until_the_gate_is_open(tmp_path, monkeypatch, capsys):
@@ -174,18 +165,6 @@ def test_the_engine_hash_follows_the_source_and_not_the_file_times(tmp_path):
     assert readiness.engine_hash(crate) != first
 
 
-def test_the_audit_runs_with_the_readers_login_so_it_can_read_the_database(monkeypatch):
-    seen = {}
-
-    def run(command, **kwargs):
-        seen.update(kwargs["env"])
-        return type("Done", (), {"stdout": json.dumps([{"id": "CST.postgres", "result": "FAIL"}, {"id": "IND.postgres", "result": "PASS"}])})()
-
-    monkeypatch.setattr(readiness.subprocess, "run", run)
-    assert readiness.audit_failures({"DATA_URL": "postgresql://invented@h/data"}) == ["CST.postgres"]
-    assert seen["DATA_URL"] == "postgresql://invented@h/data"
-
-
 @pytest.mark.parametrize("change", [
     {"logins": {"worker.env": "answers", "governance.env": "does not answer (OperationalError)"}},
     {"logins": {}},
@@ -210,7 +189,7 @@ def test_a_run_that_fails_only_because_a_load_runs_leaves_the_passing_record_for
     record(tmp_path)
     previous = json.loads((tmp_path / readiness.READY).read_text())
     assert readiness.next_record(previous, results(QUIET=1), "g1", "abc", NOW) is None
-    for failing, generation, sha in (({"QUIET": 1, "CODE": 1}, "g1", "abc"), ({"QUIET": 1}, "g2", "abc"), ({"QUIET": 1}, "g1", "def")):
+    for failing, generation, sha in (({"QUIET": 1, "STATE": 1}, "g1", "abc"), ({"QUIET": 1}, "g2", "abc"), ({"QUIET": 1}, "g1", "def")):
         written = readiness.next_record(previous, results(**failing), generation, sha, NOW)
         assert written is not None and written["passed"] is False
     assert readiness.next_record(None, results(QUIET=1), "g1", "abc", NOW)["passed"] is False
@@ -239,16 +218,15 @@ def test_a_step_has_a_capture_when_its_folder_holds_receipts_and_the_check_plans
     assert readiness.plan_missing({}) == 6
 
 
-def test_an_image_names_the_commit_ci_built_it_from_for_the_gate_and_the_code_check(tmp_path, monkeypatch):
+def test_an_image_names_the_commit_ci_built_it_from_for_the_gate(tmp_path, monkeypatch):
     """A loader image has no git checkout: CI writes the commit it built from into the image, and only builds a commit
-    that passed CI on main. The gate and CODE read that commit and run neither git nor gh."""
+    that passed CI on main. The gate reads that commit and runs neither git nor gh."""
     (tmp_path / readiness.IMAGE_COMMIT).write_text("abc123\n")
 
     def no_command(*args, **kwargs):
         raise AssertionError("an image runs no git or gh")
     monkeypatch.setattr(readiness.subprocess, "run", no_command)
     assert readiness.current_sha(tmp_path) == "abc123"
-    assert readiness.git_facts(tmp_path) == {"clean": True, "contains_main": True, "image": "abc123"}
 
 
 def test_a_folder_with_neither_a_checkout_nor_an_image_commit_has_no_commit(tmp_path):
