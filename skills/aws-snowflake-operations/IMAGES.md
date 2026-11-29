@@ -14,7 +14,7 @@ entrypoint. Nothing else in the repository builds an image.
 | Build | `.github/workflows/loader-image.yml`, only from a `main` commit that passed CI; a pull request that changes `Dockerfile` builds without pushing |
 | Tag | `ghcr.io/paulananth/edgartools-platform:loader-sha-<commit>` (immutable, one per commit) |
 | Smoke | The workflow runs the built image: commit file, CLI, driver imports, `readiness.py --list`, `load_jobs.py --list` |
-| AWS copy | `infra/load-pipeline/aws-load.sh` copies the tag of `main`'s newest commit to ECR (`edgartools-prod-images`) once; the load machine runs that tag |
+| AWS copy | `infra/load-pipeline/aws-load.sh` copies the tag of `main`'s newest commit to ECR (`edgartools-prod-images`) once and reads the tag back before it goes on; the load machine runs that tag |
 | Local | `infra/load-pipeline/load.sh` pulls the same tag |
 
 Use AWS ECR only for deployable images. Do not add non-AWS registry targets, SDKs, ODBC drivers or deployment steps to the image
@@ -38,4 +38,5 @@ After a build, check `docker system df` and clear unused build cache with `docke
 
 `edgartools-prod-images` holds the `loader-sha-<commit>` tags `aws-load.sh` copies, and the repository keeps mutable-tag
 settings from Terraform (`infra/terraform/modules/warehouse_runtime`). Prune with `infra/scripts/cleanup-ecr-images.sh` (a dry run
-unless `--apply`): it keeps every tagged image and every digest an ECS task runs, and deletes untagged, inactive images.
+unless `--apply`): it keeps every tagged image (so the tag the next load copies is never removed) and every digest an ECS task runs, and deletes
+untagged, inactive images. `--apply` refuses while a load task or execution runs, and records who ran it and when (their ARN, ET time) in `~/.local/share/edgartools/ecr-cleanup.log`.

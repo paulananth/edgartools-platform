@@ -5,6 +5,9 @@
 #   KEEP  every tagged image          — each commit's tag is an immutable task/rollback anchor
 #   KEEP  every active ECS digest     — even if its tag was removed or moved
 #   DELETE untagged, inactive images
+#   REFUSE --apply while a load runs (a load task or a Step Functions execution), or when that cannot be read
+#   RECORD who applied it and when (the caller's ARN, ET time) on the screen and in ~/.local/share/edgartools/ecr-cleanup.log
+# Every tagged image is kept, so the tag of main's newest commit, which the next load copies, is never deleted: no tag is skipped by name.
 #
 # Usage:
 #   bash infra/scripts/cleanup-ecr-images.sh               # dry run (shows what would go)
@@ -207,6 +210,23 @@ for img in images:
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 ACCOUNT=$(aws_ sts get-caller-identity --query Account --output text 2>/dev/null)
+
+if [[ "$DRY_RUN" == "false" ]]; then
+  tasks=$(aws_ ecs list-tasks --cluster "${NAME_PREFIX}-warehouse" --family "${NAME_PREFIX}-load" \
+    --query 'length(taskArns)' --output text) || { echo "refusing --apply: cannot tell whether a load task runs" >&2; exit 1; }
+  executions=$(aws_ stepfunctions list-executions --status-filter RUNNING --query 'length(executions)' --output text \
+    --state-machine-arn "arn:aws:states:${AWS_REGION}:${ACCOUNT}:stateMachine:${NAME_PREFIX}-load") \
+    || { echo "refusing --apply: cannot tell whether a load execution runs" >&2; exit 1; }
+  if [[ "$tasks" != 0 || "$executions" != 0 ]]; then
+    echo "refusing --apply: a load is running (${tasks} task, ${executions} execution); run it again when the load ends" >&2
+    exit 1
+  fi
+  APPLIED_BY=$(aws_ sts get-caller-identity --query Arn --output text)
+  APPLIED_AT=$(TZ=America/New_York date '+%Y-%m-%d %H:%M ET')
+  mkdir -p "$HOME/.local/share/edgartools"
+  echo "${APPLIED_AT}  ${APPLIED_BY}  apply ${ENVIRONMENT}" >> "$HOME/.local/share/edgartools/ecr-cleanup.log"
+  echo "  Applied by ${APPLIED_BY} at ${APPLIED_AT}"
+fi
 
 echo ""
 printf '%.0s─' $(seq 1 62); echo
