@@ -486,7 +486,7 @@ Examples only; nothing above depends on them.
     (most same-venue groups have currency-suffixed tickers). The
     currency, read from the ticker, still repeats on some
     lines, so the listing FIGI is the key and (master id, exchange, currency)
-    an index.
+    is neither a key nor an index.
   - *Proving it.* A large US common stock (the common case), an ADR and its ordinary share
     (look-alikes that must stay apart: two Securities, one issuer), and a
     European stock (ISIN only) gave the same masters in all three load orders.

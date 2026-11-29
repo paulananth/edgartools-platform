@@ -45,8 +45,8 @@ per exchange, but OpenFIGI gives a FIGI per trading line: on multi-currency
 venues one stock has a line per currency, its ticker the same root plus a
 currency code (most same-exchange groups). OpenFIGI states no
 currency, so it is read from the ticker's suffix (blank where none); (master
-id, exchange, currency) still repeats on some lines, so it is
-an index, not the key ("Listing FIGI as key; exchange + currency as
+id, exchange, currency) still repeats on some lines, so it is neither the
+key nor an index ("Listing FIGI as key; exchange + currency as
 columns"). The listing FIGI also matches through the
 Cross-reference; ticker and ticker + exchange are lookup only there.
 
@@ -66,8 +66,8 @@ code form one group. Steps: `line-counts.yaml`, `lines.yaml`, `listing.yaml`.
 being built).** Operator: "Listing table is
 inside mdm primary use is the resolution of securities trading in different
 exchanges or venues". So the lookups run from a venue's key to the Security,
-never from a Security to its listings; the (master id, exchange, currency)
-index is dropped.
+never from a Security to its listings, so nothing indexes (master id, exchange,
+currency).
 
 - **Where they live** ("1", Index on the Security, 19:05 ET): the listings
   stay inside the Security's record; MDM keeps a lookup from (exchange code,
