@@ -20,36 +20,34 @@ NOW = datetime(2026, 11, 19, 12, 0, tzinfo=ET)
 
 
 def record(tmp_path, **changes):
-    body = {"passed": True, "at": (NOW - timedelta(hours=1)).isoformat(), "generation": "g1", "sha": "abc"}
+    body = {"passed": True, "at": (NOW - timedelta(hours=1)).isoformat(), "generation": "g1"}
     body.update(changes)
     (tmp_path / readiness.READY).write_text(json.dumps(body))
 
 
 def test_the_gate_is_closed_without_a_record(tmp_path):
-    assert "run readiness.py" in readiness.gate(tmp_path, "g1", "abc", NOW)
+    assert "run readiness.py" in readiness.gate(tmp_path, "g1", NOW)
 
 
-def test_the_gate_opens_for_a_fresh_pass_of_this_store_and_this_code(tmp_path):
-    record(tmp_path)
-    assert readiness.gate(tmp_path, "g1", "abc", NOW) is None
+def test_the_gate_opens_for_a_fresh_pass_of_this_store_whatever_the_commit(tmp_path):
+    record(tmp_path, sha="any-other-commit")
+    assert readiness.gate(tmp_path, "g1", NOW) is None
 
 
-@pytest.mark.parametrize("change, generation, sha, words", [
-    ({"passed": False}, "g1", "abc", "failed"),
-    ({}, "g2", "abc", "made again"),
-    ({}, "", "abc", "made again"),
-    ({}, "g1", "def", "code changed"),
-    ({}, "g1", "", "code changed"),
-    ({"at": (NOW - timedelta(hours=25)).isoformat()}, "g1", "abc", "a day old"),
+@pytest.mark.parametrize("change, generation, words", [
+    ({"passed": False}, "g1", "failed"),
+    ({}, "g2", "made again"),
+    ({}, "", "made again"),
+    ({"at": (NOW - timedelta(hours=25)).isoformat()}, "g1", "a day old"),
 ])
-def test_the_gate_closes_when_the_pass_is_not_for_this_store_this_code_or_this_day(tmp_path, change, generation, sha, words):
+def test_the_gate_closes_when_the_pass_is_not_for_this_store_or_this_day(tmp_path, change, generation, words):
     record(tmp_path, **change)
-    assert words in readiness.gate(tmp_path, generation, sha, NOW)
+    assert words in readiness.gate(tmp_path, generation, NOW)
 
 
 def test_an_unreadable_record_closes_the_gate(tmp_path):
     (tmp_path / readiness.READY).write_text("{not json")
-    assert "cannot be read" in readiness.gate(tmp_path, "g1", "abc", NOW)
+    assert "cannot be read" in readiness.gate(tmp_path, "g1", NOW)
 
 
 def facts(**changes):
@@ -93,7 +91,6 @@ def test_final_readiness_keeps_mirror_as_a_hard_gate(tmp_path, monkeypatch):
     stores = tmp_path / "stores"
     run_id = start_run(stores_folder=stores)
     monkeypatch.setattr(readiness, "gather", lambda _stores, include_mirror: facts(mirror="missing: silver.set_aside"))
-    monkeypatch.setattr(readiness, "current_sha", lambda: "abc")
     monkeypatch.setitem(
         sys.modules,
         "load_jobs",
@@ -184,16 +181,16 @@ def results(**failing):
     return [{"id": cid, "title": cid, "ok": cid not in failing, "evidence": None} for cid in readiness.CHECKS]
 
 
-def test_a_run_that_fails_only_because_a_load_runs_leaves_the_passing_record_for_that_code_and_store(tmp_path):
+def test_a_run_that_fails_only_because_a_load_runs_leaves_the_passing_record_for_that_store(tmp_path):
     """Running the gate beside a load fails QUIET; it must not close the gate under the scheduler that is running that load."""
     record(tmp_path)
     previous = json.loads((tmp_path / readiness.READY).read_text())
-    assert readiness.next_record(previous, results(QUIET=1), "g1", "abc", NOW) is None
-    for failing, generation, sha in (({"QUIET": 1, "STATE": 1}, "g1", "abc"), ({"QUIET": 1}, "g2", "abc"), ({"QUIET": 1}, "g1", "def")):
-        written = readiness.next_record(previous, results(**failing), generation, sha, NOW)
+    assert readiness.next_record(previous, results(QUIET=1), "g1", NOW) is None
+    for failing, generation in (({"QUIET": 1, "STATE": 1}, "g1"), ({"QUIET": 1}, "g2")):
+        written = readiness.next_record(previous, results(**failing), generation, NOW)
         assert written is not None and written["passed"] is False
-    assert readiness.next_record(None, results(QUIET=1), "g1", "abc", NOW)["passed"] is False
-    assert readiness.next_record(previous, results(), "g1", "abc", NOW)["passed"] is True
+    assert readiness.next_record(None, results(QUIET=1), "g1", NOW)["passed"] is False
+    assert readiness.next_record(previous, results(), "g1", NOW)["passed"] is True
 
 
 def test_a_step_has_a_capture_when_its_folder_holds_receipts_and_the_check_plans_no_load(monkeypatch, tmp_path):
@@ -218,19 +215,19 @@ def test_a_step_has_a_capture_when_its_folder_holds_receipts_and_the_check_plans
     assert readiness.plan_missing({}) == 6
 
 
-def test_an_image_names_the_commit_ci_built_it_from_for_the_gate(tmp_path, monkeypatch):
+def test_an_image_names_the_commit_ci_built_it_from_and_runs_neither_git_nor_gh(tmp_path, monkeypatch):
     """A loader image has no git checkout: CI writes the commit it built from into the image, and only builds a commit
-    that passed CI on main. The gate reads that commit and runs neither git nor gh."""
+    that passed CI on main."""
     (tmp_path / readiness.IMAGE_COMMIT).write_text("abc123\n")
 
     def no_command(*args, **kwargs):
         raise AssertionError("an image runs no git or gh")
     monkeypatch.setattr(readiness.subprocess, "run", no_command)
-    assert readiness.current_sha(tmp_path) == "abc123"
+    assert readiness.image_commit(tmp_path) == "abc123"
 
 
 def test_a_folder_with_neither_a_checkout_nor_an_image_commit_has_no_commit(tmp_path):
-    assert readiness.current_sha(tmp_path) == ""
+    assert readiness.image_commit(tmp_path) == ""
 
 
 def test_a_checkout_holding_a_commit_file_is_still_a_checkout(tmp_path):

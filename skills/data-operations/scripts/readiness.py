@@ -6,9 +6,9 @@
     python readiness.py --build-engine   # rebuild the compiled engine from this checkout and record what it was built from
 
 `load_jobs.py` refuses to start, resume or finish a load unless the stores folder's `readiness.json` was written by a full
-pass for this store generation (the creation identity of its databases) and this code (the commit) in the last day. A reset of
-the databases, a new commit or a day's age each make the gate close again. Every check is read-only and prints counts and
-names, never a connection value. The code, its skills and the engine are checked at build time (CI, then the image's smoke run), not here.
+pass for this store generation (the creation identity of its databases) in the last day. A reset of the databases or a day's age
+makes the gate close again; a new commit does not, because every check reads live state and the code, its skills and the engine are
+checked at build time (CI, then the image's smoke run). Every check is read-only and prints counts and names, never a connection value.
 `--progress-step preflight` is for a hosted-store clear: it checks every
 prerequisite except MIRRORED and never writes `readiness.json`. The final
 `readiness` step checks MIRRORED after the mirror restart and read-back.
@@ -58,14 +58,7 @@ def image_commit(repo: Path) -> str:
     return path.read_text().strip() if path.is_file() and not (repo / ".git").exists() else ""
 
 
-def current_sha(repo: Path = REPO) -> str:
-    if image_commit(repo):
-        return image_commit(repo)
-    done = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
-    return done.stdout.strip() if done.returncode == 0 else ""
-
-
-def gate(stores: Path, generation: str, sha: str, at: datetime | None = None) -> str | None:
+def gate(stores: Path, generation: str, at: datetime | None = None) -> str | None:
     """None when a load may start; otherwise why not, in a sentence."""
     path = stores / READY
     if not path.exists():
@@ -79,21 +72,19 @@ def gate(stores: Path, generation: str, sha: str, at: datetime | None = None) ->
         return "the last readiness run failed: fix what it names and run readiness.py again"
     if not generation or record.get("generation") != generation:
         return "the stores were made again since the last readiness pass: run readiness.py again"
-    if not sha or record.get("sha") != sha:
-        return "the code changed since the last readiness pass: run readiness.py again"
     if (at or now()) - written > MAX_AGE:
         return "the last readiness pass is more than a day old: run readiness.py again"
     return None
 
 
-def next_record(previous: dict | None, results: list[dict], generation: str, sha: str, at: datetime) -> dict | None:
+def next_record(previous: dict | None, results: list[dict], generation: str, at: datetime) -> dict | None:
     """The record a readiness run writes, or None to leave the record on disk. A run beside a load fails QUIET and nothing else;
-    it must not close the gate under the scheduler running that load, so a passing record of this store and this code stands."""
+    it must not close the gate under the scheduler running that load, so a passing record of this store stands."""
     failed = {r["id"] for r in results if not r["ok"]}
     if (failed == {"QUIET"} and previous and previous.get("passed") is True and generation
-            and previous.get("generation") == generation and previous.get("sha") == sha):
+            and previous.get("generation") == generation):
         return None
-    return {"passed": not failed and bool(generation), "at": at.isoformat(), "generation": generation, "sha": sha,
+    return {"passed": not failed and bool(generation), "at": at.isoformat(), "generation": generation,
             "checks": {r["id"]: r["ok"] for r in results}}
 
 
@@ -393,9 +384,9 @@ def main(argv: list[str] | None = None) -> int:
         previous = json.loads((stores / READY).read_text())
     except (OSError, ValueError):
         previous = None
-    written = next_record(previous, results, generation, current_sha(), now())
+    written = next_record(previous, results, generation, now())
     if written is None:
-        print("NOT READY: a load is running (QUIET); the passing record for this code and store stands, so the running load goes on")
+        print("NOT READY: a load is running (QUIET); the passing record for this store stands, so the running load goes on")
         return 1
     (stores / READY).write_text(json.dumps(written))
     os.chmod(stores / READY, 0o600)

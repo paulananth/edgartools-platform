@@ -1555,7 +1555,6 @@ def test_a_failed_links_build_makes_the_finish_command_exit_non_zero(tmp_path, m
 
     monkeypatch.setattr(readiness, "image_commit", lambda root: "0" * 40)
     monkeypatch.setattr(readiness, "gate", lambda *a: None)
-    monkeypatch.setattr(readiness, "current_sha", lambda: "0" * 40)
     monkeypatch.setattr(chain.subprocess, "Popen", lambda *a, **k: None)
     monkeypatch.setattr(chain, "run", lambda args, env, log=None: 1 if "links" in args else 0)
     monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--finish"])

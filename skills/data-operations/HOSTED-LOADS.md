@@ -12,7 +12,7 @@ This page holds what both share: **the gate**, **where a load runs**, **how it b
 ## The gate: nothing loads until the infrastructure is ready and tested
 `scripts/readiness.py` checks hosted readiness and writes `readiness.json` in the stores folder only on a full pass; `load_jobs.py` refuses to
 start, resume or finish a load without it (the read-only `--plan`, `--list`, `--status` and `--catalog-status` still run). A pass belongs to one
-store generation (a reset closes the gate), one commit and one day. The gate that counts is the one the loader image runs as a load's first state:
+store generation (a reset closes the gate) and one day; a new commit leaves it open, since every check reads live state. The gate that counts is the one the loader image runs as a load's first state:
 a pass on the Mac proves only the Mac, so a check reads through a Python driver the image installs, never a command-line tool.
 
 The gate holds only operations controls: a fact about the live stores, logins, captures or mirror that the build cannot fix and that a load
@@ -123,4 +123,4 @@ A load runs in the loader image, never in a checkout: `.github/workflows/loader-
 ## Run files
 A load writes each bundle's prepared files under `<manifest root>/load/<source>/<target>/<run>/bundle-NNN` and deletes them once the bundle's run
 is verified complete. Only a run that stopped keeps its files, so it can resume; files kept with nothing that refers to them fill the disk
-until the readiness disk check fails.
+until the load machine's disk is full.
