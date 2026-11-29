@@ -3,7 +3,7 @@
 Before AWS inspection or changes, read
 [aws-snowflake-operations](../../aws-snowflake-operations/SKILL.md) for current
 account, roles and retired targets. Verify deployed revision and existing
-machines first. The retired application deployment script is not a supported
+machines first. No application deployment script is a supported
 workflow builder. Passive Terraform does not deploy runnable workflows/timers;
 use an approved committed workload script for that lifecycle. A missing builder
 is an implementation gap, not permission for an unrecorded manual rollout.
@@ -36,18 +36,16 @@ retry/dead-letter handling and missed-trigger policy against the configured
 business schedule. Do not promise second-level timing from a minute-precision
 scheduler. See [schedule types](https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html).
 
-## What the old state machines taught
-
-Each is a rule now; the evidence is the old pipeline's deployed definitions.
+## State machine rules
 
 | Rule | Why |
 |---|---|
-| One generic state machine; the data's own configuration (the load jobs file) names the work, and the definition names no step, lane or source | Many machines, each built by hand, drifted: shared stages were copied into several machines and changed apart, and many machines never ran |
+| One generic state machine; the data's own configuration (the load jobs file) names the work, and the definition names no step, lane or source | Many machines, each built by hand, drift: shared stages copied into several machines change apart, and many machines never run |
 | Every Task has `TimeoutSeconds` and `HeartbeatSeconds` | The language sets no timeout by default: a lost task waits forever |
 | Retries live in one place: the worker's own attempts. The state machine retries nothing, or only a dead worker (`States.HeartbeatTimeout`), once | A state-machine `Retry` on `States.TaskFailed` around a command that retries multiplies the attempts |
 | The task contract is the same locally and on AWS: an activity task here, an ECS `runTask.sync` there, the same input and the same command | Only the `Resource` changes, so the local run proves the definition |
-| The image is pinned by commit, and the gate checks the running code is that commit | A machine left on an old image gave a false positive |
-| Parallel work stays bounded inside the worker (its bundles, its workers); the machine runs only independent units in parallel | Many concurrent copies of one stage collided on the same files |
+| The image is pinned by commit, and the gate checks the running code is that commit | A machine left on a stale image gives a false positive |
+| Parallel work stays bounded inside the worker (its bundles, its workers); the machine runs only independent units in parallel | Many concurrent copies of one stage collide on the same files |
 | A failure in one parallel branch is caught there, so the others go on; the execution fails at the end | An inline `Map` stops every branch when one fails |
 
 ## Step Functions Local

@@ -9,8 +9,7 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
 The Edgartools local instance is a separate Compose project named
 `edgartools-openmetadata`, bound to `127.0.0.1:8587`, with its own
 `edgartools-openmetadata_db-data` and `edgartools-openmetadata_es-data`
-volumes. It is the one local instance: the prior `edgartools-catalog` project (port 8585) was retired on the operator's word, its
-containers and volumes deleted.
+volumes. It is the one local instance (the operator's word): no `edgartools-catalog` project (port 8585) runs beside it.
 
 The repository-root `.env` is ignored by Git and must remain mode `0600`.
 `bash infra/openmetadata/init.sh` reads it without printing values. On a fresh
@@ -148,7 +147,7 @@ line, terminal output, repository file or PR. See
 
 ### Upgrade the local server
 
-Check the target release's official upgrade guide and compatibility requirements before changing image pins. For the 2.0.2 → 2.0.7 upgrade, PostgreSQL 15+ and Elasticsearch 9.x are supported (9.3.0 recommended); run the metadata database migration before starting the new server.
+Check the target release's official upgrade guide and compatibility requirements before changing image pins. For the 2.0.7 server, PostgreSQL 15+ and Elasticsearch 9.x are supported (9.3.0 recommended); run the metadata database migration before starting the new server.
 
 Back up the metadata database outside the repository and validate the dump with `pg_restore --list`. Preserve the `db-data` and `es-data` volumes. A pre-upgrade dump is only for rollback: restore it into a clean database and start the matching source-version server. Never restore an old-version dump over the migrated database or run an older server against the upgraded schema.
 

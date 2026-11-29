@@ -4,8 +4,7 @@
 # Never type a time in a ticket: write {{now}} and this script puts the clock's ET time there
 # (scripts/dev/future_stamps.py --stamp). It then stages everything in the worktree (new files too: one worktree per
 # ticket), runs the
-# overlap guard, and only when the guard exits 0 does it commit the message file and push. Any failure stops it
-# (a guard run chained with `;` let a guessed stamp be committed and pushed on 2026-11-10).
+# overlap guard, and only when the guard exits 0 does it commit the message file and push. Any failure stops it.
 #
 # Usage: bash scripts/dev/commit_push.sh <commit-message-file>
 set -euo pipefail
@@ -33,8 +32,8 @@ if [[ -n "$closed_prs" ]]; then
   exit 1
 fi
 
-# A branch behind origin/main makes a PR that conflicts or is stale, and GitHub starts no CI on a conflicting PR
-# (#2029, #2034). Check before anything is stamped or staged.
+# A branch behind origin/main makes a PR that conflicts or is stale, and GitHub starts no CI on a conflicting PR.
+# Check before anything is stamped or staged.
 if ! git fetch -q origin main; then
   echo "commit_push: STOP. Could not fetch origin/main; no files were stamped or staged." >&2
   exit 1

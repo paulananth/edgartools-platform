@@ -245,7 +245,7 @@ Flags/retained application summary are the only resolution sources for fresh
 connections; there is no legacy/MDM/name fallback. Fresh task ARNs are recorded
 under `fresh_control.task_definitions`; existing state machines keep their
 original task ARN bindings and commands. This is connection wiring, not feed
-promotion. No workflow has been redirected by this implementation.
+promotion: it redirects no workflow.
 
 Before rollout, provision the three isolated PostgreSQL 16 databases with
 separate owners/runtime roles, apply checksummed migrations via owner
@@ -266,9 +266,7 @@ remains separate and legacy audit retention is indefinite by default.
 
 ## Examples
 
-- Acquisition, at first: the Company submissions feed was the sole
-  active feed. The other SEC and GLEIF acquisition callers were retired. Its
-  Company target was removed, unrun; capture
-  returns with the configured capture worker (L8). Today's Company route, from
-  a raw capture, is in `docs/company-only-acquisition.md`.
+- Acquisition: the Company target carries no capture step; capture belongs to
+  the configured capture worker (L8). The Company route, from a raw capture, is
+  in `docs/company-only-acquisition.md`.
 - Ungated provider transport refused by the marker: SEC transport.

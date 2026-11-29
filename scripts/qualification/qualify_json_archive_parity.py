@@ -1,6 +1,6 @@
 """Authenticate a complete cached ZIP and compare every framed typed record.
 
-The independent decoder is ijson, with no retired platform parser imports.
+The independent decoder is ijson, with no platform parser imports.
 Observed counts without --expected-records are structural proof only, not
 publisher metadata evidence. Neither path publishes or writes master data.
 """

@@ -10,10 +10,10 @@ imported by those primitives.
 
 | Responsibility | Implementation outside the journal |
 | --- | --- |
-| Provider fetching and format completeness | an acquisition worker (mastering to-do 20c; the in-process `acquisition` callbacks were deleted in 20a) |
+| Provider fetching and format completeness | an acquisition worker (mastering to-do 20c) |
 | Frozen Rules acquisition/registration authority | `rules.acquisition_authority` |
-| Source revisions and producer inventories | a source-evidence worker (mastering to-do 20c; deleted from `application` in 20a) |
-| Producer workflow planning (validation and execution return with the workers, 20c) | `application.journal_evidence` |
+| Source revisions and producer inventories | a source-evidence worker (mastering to-do 20c) |
+| Producer workflow planning (validation and execution belong to the workers, 20c) | `application.journal_evidence` |
 | Composition of owner recovery commands | `application.journal_recovery` |
 
 These owners call append/get/verify. The journal never calls them back or

@@ -19,8 +19,8 @@ each reader and the keys it uses. A design that skips this step guesses where th
    another) is a row of `mastering_profile`, keyed by the master and the profile's id. Most masters hold none, so a reader
    that needs roles joins a small table, and a master without one stores nothing.
 3. **Store a fact once.** The master's id is the row's key; its identifiers are rows of `mastering_identifier`; the records
-   that make it are rows of `mastering_record`. None of them is repeated in the stored text. Where a table becomes the
-   authority for a fact the text used to hold, the write keeps it exact: a value the master no longer holds is deleted, not
+   that make it are rows of `mastering_record`. None of them is repeated in the stored text. Where a table is the
+   authority for a fact, the write keeps it exact: a value the master no longer holds is deleted, not
    left behind.
 4. **A stamp that is the same for every value of a master is stored once for the master,** never on each value (the policy
    that decided the master, the version of its kind). Before moving one, check that no value can carry a different stamp.

@@ -22,7 +22,7 @@ the next carries on from where it stopped). The load stops at the first step tha
 STORES (default ~/.config/edgartools/hosted) is the stores folder, whose worker.env holds the logins; CAPTURES, PROVING
 and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
 capture runs are the load jobs file's `capture_label`). The machine stays awake for all the load jobs
-(a sleep once dropped a hosted connection and lost 74 minutes). Run it from the checkout whose code should load.
+(a sleep drops a hosted connection). Run it from the checkout whose code should load.
 """
 import argparse
 import contextlib
@@ -1598,7 +1598,7 @@ def state_verdict(text: str, store: str, generation: str = "", adopt: bool = Fal
     (no marker, and the operator says it is this store's) or "set aside" (another store, another generation of this one, or lines
     and no marker)."""
     found = STORE_MARKER.findall(text)
-    # A marker with no generation at all is a file from before generations were recorded: it cannot show that this store was not
+    # A marker with no generation at all cannot show that this store was not
     # made again since, so it is trusted only while the generation cannot be read now. One marked UNREAD was written by a blip.
     if found and found[-1][0] == store and (not generation or found[-1][1] in (UNREAD, generation)):
         return "same"
@@ -1841,7 +1841,7 @@ def last_run_id(text: str) -> str | None:
 
 def catalog_env_file(environ: dict, home: Path, root: Path) -> Path:
     """Where the catalog's address and token are kept, first that exists: the file `OPENMETADATA_ENV_FILE` names, the private
-    folder outside every checkout (`~/.config/edgartools/openmetadata.env`), then the checkout's own `.env` (the older place)."""
+    folder outside every checkout (`~/.config/edgartools/openmetadata.env`), then the checkout's own `.env`."""
     named = environ.get("OPENMETADATA_ENV_FILE")
     for path in ([Path(named)] if named else []) + [home / ".config/edgartools/openmetadata.env", root / ".env"]:
         if path.exists():

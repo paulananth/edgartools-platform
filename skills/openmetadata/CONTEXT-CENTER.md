@@ -4,7 +4,7 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
 
 ## Context Center
 
-OpenMetadata 2.0 replaced the Knowledge Center with the Context Center. A
+OpenMetadata 2.0's Context Center holds articles. A
 glossary holds entity terms and a `data_class` tag holds a data class; a
 platform word stays in `CONTEXT.md`. A process record that nothing else holds,
 or a how-to, is an Article.

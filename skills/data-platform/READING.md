@@ -608,7 +608,7 @@ unchanged. Root document iteration is written `each: .`.
 
 Text and calendar qualification does not cover numeric flags,
 classification, mastering, reference joins or complete
-assertion/failure equivalence. The unused historical landing API and loader modules are retired from the runtime; frozen oracles under `tests/support` remain for qualification. Active MDM preparation, provenance and full population/recovery still need replacement and proof.
+assertion/failure equivalence. Frozen oracles under `tests/support` remain for qualification. Active MDM preparation, provenance and full population/recovery still need replacement and proof.
 
 `basic_suffix` defaults to `reject`. Calendar-only `basic_suffix: ignore`
 reproduces the Python 3.12 loader exception: after prefix truncation, a
@@ -1285,14 +1285,13 @@ The sources this repository reads today, and where each rule above is applied.
   The 18-column filing fixture covers caller provenance and selected recent
   filing content.
 - The Company draft `catalog.yaml` groups `ticker` by CIK over both captured
-  catalog layouts; runtime custom ticker parsing is retired and its oracle is
+  catalog layouts; there is no runtime custom ticker parsing, and its oracle is
   test-only.
 - `min_integer: -9223372036854775807` matches the historical GLEIF decoder.
-- The older GLEIF readers are retired: the three Golden Copy members equal them record for record (#904).
 
 ### The SEC Company main document
 
-`sources/sec.company/source.yaml` now declares a generic
+`sources/sec.company/source.yaml` declares a generic
 `source.read` block for its main submissions document. It emits `company`,
 `filings` and `addresses` tables. Company fields retain their captured types;
 filings use the qualified parallel-array, date, numeric and first-N rules;

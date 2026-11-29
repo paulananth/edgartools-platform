@@ -2,7 +2,7 @@
 """Fail on an ET stamp later than the clock in what this branch adds under .scratch/.
 
 A ticket stamps each finished part with its completion time ("2026-11-01 17:25 ET").
-A stamp later than now was guessed, not read from the clock (ticket 155).
+A stamp later than now was guessed, not read from the clock.
 
 Never type a time. Write `{{now}}` where a stamp goes and run `--stamp`: it puts the clock's ET time there and
 pulls any stamp later than the clock back to it. The check also fails a `{{now}}` left in a file.

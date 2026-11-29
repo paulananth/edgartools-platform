@@ -1,4 +1,4 @@
-"""Peak memory and time of the receipt's keys: the old set against KeySet, on invented keys of a holding's shape.
+"""Peak memory and time of the receipt's keys: a plain set against KeySet, on invented keys of a holding's shape.
 
     PYTHONPATH=. python scripts/dev/bench_silver_keys.py set 3000000
     PYTHONPATH=. python scripts/dev/bench_silver_keys.py keyset 3000000

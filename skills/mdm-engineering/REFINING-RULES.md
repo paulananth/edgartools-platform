@@ -281,7 +281,7 @@ Never invent a command.
 - A provider ruled out: `sec.gov`.
 - Name matching across two sources: SEC Company to GLEIF. The waterfall pass
   (`waterfall.py`, from the SEC Companies in the store and the whole GLEIF publication; its answer
-  reaches the merge through `merge.apply_pairs`); the pass `sec-gleif-name-city-or-postcode` (the older name rules and the passes that compared less are deleted)
+  reaches the merge through `merge.apply_pairs`); the pass `sec-gleif-name-city-or-postcode`
   (`waterfall_pass@1`; "name and city or postcode" compares `[[city, postcode]]`); the code in
   `edgar_warehouse/mdm/waterfall.py` and `waterfall_passes.py`. Name a matching rule by what it compares, never by a pass
   number (operator). A rename or a deletion moves the policy
@@ -291,8 +291,7 @@ Never invent a command.
   test prints it), then run the whole CI set (`tests/unit tests/architecture
   tests/mdm` and the engine and integration files that name the rule), since
   the mapping-document test, the Company mastering fixture digest and the
-  installed-bundle test each hold the rule list (missing one cost three extra
-  pushes).
+  installed-bundle test each hold the rule list.
 - **A rename stops at what a store already holds.** A word that is only code,
   a rule's test name or a setting's key renames freely. A word written into a
   store renames only with a change that reloads it: a name-key role, a key in a

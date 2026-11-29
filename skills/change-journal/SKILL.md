@@ -107,8 +107,8 @@ restricted journal connection and the owner of each local delivery intent.
 Use bounded retained envelopes or fixtures. Plan mode performs no provider
 request, Rules approval, Bookkeeping execution or live event append.
 
-Producer workflow planning is outside the journal. The existing pipeline-evidence
-helper is now `edgar-warehouse plan workflow` (in
+Producer workflow planning is outside the journal. The pipeline-evidence
+helper is `edgar-warehouse plan workflow` (in
 `edgar_warehouse.application.journal_evidence`); it is not a journal operation or
 proof that Bookkeeping itself is decoupled. Use it only for an explicitly
 requested producer workflow under that workflow's authorization and qualification.

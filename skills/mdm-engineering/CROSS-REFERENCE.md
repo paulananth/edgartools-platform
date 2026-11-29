@@ -46,8 +46,7 @@ change makes the proposal stale. An excluded pair goes to review.
 runs its own query, then asks it: both stores' holder lookups, the portable
 carrier read, name matching's held values, the agent lookup, the planner's
 re-delivered records and the master projection. A new rule about which
-values count changes that module, never the seven readers (all seven were
-edited twice before it existed). The lookup index keeps a
+values count changes that module, never the seven readers. The lookup index keeps a
 withheld value; the readers drop it.
 
 MDM owns source-record identity bindings, canonical master redirects and

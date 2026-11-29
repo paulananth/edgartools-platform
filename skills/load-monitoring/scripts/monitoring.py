@@ -253,7 +253,7 @@ def main() -> int:
         return progress_relay.stream(api, args.run, args.interval)
     if args.run:
         os.environ["RUN"] = args.run
-    return up(args.run) if args.command == "up" else {"status": status, "stop": stop}[args.command]
+    return up(args.run) if args.command == "up" else {"status": status, "stop": stop}[args.command]()
 
 
 if __name__ == "__main__":

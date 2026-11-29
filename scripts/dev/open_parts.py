@@ -2,7 +2,7 @@
 """Fail on a ticket marked resolved that still has an open part, in the tickets this branch changes.
 
 CLAUDE.md: "Any unchecked part means the report says 'incomplete'". A part that is skipped or moved stays on the
-list as `- [ ] ~~part~~ deferred to <ticket>: <why>`, which this check lets pass (ticket 157).
+list as `- [ ] ~~part~~ deferred to <ticket>: <why>`, which this check lets pass.
 
 Usage: python3 scripts/dev/open_parts.py [base, default origin/main]
 Exit 0: none. Exit 1: each file and open part.

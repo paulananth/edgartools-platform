@@ -2,7 +2,7 @@
 turn a reading into a colour. The exporter writes the numbers, the dashboard maps them back; nothing else names a state."""
 
 # state, code, colour, what it tells the operator. A code is never reused or renumbered: Prometheus keeps the codes it stored, and
-# a changed number would repaint the history (code 2 was `unclear`, removed; it stays unused).
+# a changed number would repaint the history (code 2 is unused).
 STATES = (
     ("waiting", 0, "#8b949e", "not started: it waits for a step of another lane, or for a free slot"),
     ("progressing", 1, "#e16f24", "running, and its own evidence shows work: a database session of its own, CPU, or a log that moved"),

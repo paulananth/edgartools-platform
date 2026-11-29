@@ -3,16 +3,15 @@
 #
 # Reads the head commit each round, and counts only the workflow runs of that
 # commit: right after a push, `gh pr checks` still lists the previous commit's
-# green checks, and a watcher reading them merged code CI had not run (#1185,
-# 2026-10-26; #1245, 2026-10-30). The merge names the head it saw
+# green checks, so a watcher reading them would merge code CI had not run. The merge names the head it saw
 # (--match-head-commit), so a push in between makes GitHub refuse it.
 # A base that moved is updated, and the new head waits for its own CI. A PR that conflicts with main gets no CI at
 # all (GitHub starts none), so it stops at once with exit 1 instead of waiting out its deadline: rebase, then push again.
 #
 # After the merge it leaves the worktree and branch alone (operator, 2026-11-03:
-# "you should not be removing worktree dont do it"). Removing the worktree it ran
-# in left the calling shell in a deleted folder, which made the watcher report exit 1
-# on a merge that had worked.
+# "you should not be removing worktree dont do it"). A worktree removed under the
+# calling shell leaves it in a deleted folder, and the watcher would report exit 1
+# on a merge that worked.
 #
 # Exit 0: merged, or the PR was closed or merged by someone else.
 # Exit 1: a run failed or was cancelled, or the PR conflicts with main. Exit 2: the deadline passed.

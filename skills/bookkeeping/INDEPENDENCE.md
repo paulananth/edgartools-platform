@@ -19,9 +19,9 @@ YAML cannot supply an arbitrary import path or shell command.
 
 ## Status
 
-The callback registry, the per-source, MDM and source-input modules, the
-acquisition and source-evidence callbacks and the Journal branches on operation
-names are deleted. Control hands out task envelopes and accepts workers' check
+Control holds no callback registry, per-source, MDM or source-input modules,
+acquisition or source-evidence callbacks, or Journal branches on operation
+names. Control hands out task envelopes and accepts workers' check
 reports (`bookkeeping claim`, `renew`, `report`, `fail`, `finalize`); workers run as their own processes
 (`edgar-warehouse workers`).
 

@@ -14,9 +14,6 @@ holds all four image kinds. Role and build stage are encoded entirely in the
 not the repository name — `publish-warehouse-image.sh` applies this prefix
 automatically based on `--role`, so callers keep passing plain tags
 (`sha-<hash>`, `dev`, `deps-<hash>`) and only `--ecr-repository` changes.
-(Superseded, pre-consolidation repos — `edgartools-<env>-warehouse`,
-`-mdm`, `-warehouse-deps`, `-mdm-deps` — are left in place as a read-only
-rollback archive; nothing pushes to them anymore.)
 
 | Image kind | Tag prefix | Dockerfile | Installs | Runs |
 |------------|------------|------------|----------|------|
@@ -38,9 +35,8 @@ rollback archive; nothing pushes to them anymore.)
 
 Publish with `docker build` and `docker push` through
 `infra/scripts/publish-warehouse-image.sh --mode docker`.
-Prod promotion (build/push under `edgartools-prod-images`) is manual; the AWS
-pipeline deploy script was retired (platform validation 2b).
-Use the steps below for prod promotion and ad-hoc builds.
+Prod promotion (build/push under `edgartools-prod-images`) is manual; there is
+no AWS pipeline deploy script. Use the steps below for prod promotion and ad-hoc builds.
 
 ```bash
 # 1. Confirm the configured Docker context answers (`docker info`).
@@ -76,7 +72,7 @@ bash infra/scripts/publish-warehouse-image.sh \
   --also-tag dev
 
 # 4. Capture the digest refs that step 3 printed (used for deploy). Query by
-#    tag prefix since the repo now holds both roles.
+#    tag prefix since the repo holds both roles.
 WAREHOUSE_REF=$(aws ecr describe-images \
   --region us-east-1 \
   --repository-name edgartools-dev-images \

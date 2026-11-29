@@ -47,7 +47,7 @@ domain. A mastered package's input ports are the datasets that fill it. The
 fundamental-measures package's input ports are the filed figures and the line
 items. The publisher creates those three and no others.
 
-The older gold factor chain is a separate earlier factor table. It is not this
+The gold factor chain is a separate factor table. It is not this
 package. Do not publish it as the fundamental analytics package.
 
 These are not that package:

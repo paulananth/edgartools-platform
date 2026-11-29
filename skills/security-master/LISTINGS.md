@@ -38,7 +38,7 @@ short. A Security OpenFIGI did not find keeps its N-PORT and 13F fields only.
 ## The listings detail table (decided)
 
 Operator: "changing my mind need a separate table for listing
-ie figi, exchange, ticker, exchange" (replacing "we don't need this table").
+ie figi, exchange, ticker, exchange".
 One row per trading line, keyed by its listing FIGI, with its master id,
 exchange code, currency, ticker and composite FIGI. A security is listed once
 per exchange, but OpenFIGI gives a FIGI per trading line: on multi-currency
