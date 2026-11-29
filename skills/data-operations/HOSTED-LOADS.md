@@ -348,10 +348,10 @@ MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
    `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --apply --with-suspended-mirror --progress-run-id "$RUN_ID" --plan-sha256 <reviewed digest> --words "<exact approval>"`.
    Stop on the first refusal, changed plan, blocked session or missing receipt.
    Stop each blocking client at its source; do not terminate it by hand.
-5. **Initialize from source.** Follow [Apply store DDL](../data-platform/STORES.md#apply-store-ddl)
-   for the five dropped stores, including Silver deployment. Skip Rules.
-   Run `uv run --no-sync python <this skill>/scripts/rdm_restore_published.py --progress-run-id "$RUN_ID"`
-   to restore and verify published codes. Use a new load label.
+5. **Initialize from source.** Run `bash infra/scripts/reinitialize-hosted-stores.sh "$STORES_DIR" "$RUN_ID"`.
+   It requires five verified drops, recreates the store schemas and tables,
+   reapplies Bookkeeping worker grants, and restores and verifies published
+   RDM codes. It leaves Rules and the mirror unchanged. Stop on failure.
 6. **Turn the existing mirror back on.** Compare the live table list to the
    managed mirror record. Apply only the approved additions with
    `mirror_sql.py alter --add-only` (see [Hosted mirroring](../data-platform/HOSTED-MIRRORING.md)).
@@ -363,7 +363,10 @@ MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
    fresh snapshot and clears the change feed. Never retire the mirror.
 7. **Verify.** Record the mirror readback in `sources/managed-mirror.yaml`
    and run the readiness command from step 2 with `--progress-step readiness`.
-   Do not start a load until final readiness prints `READY`, including `MIRRORED`.
+   Start the requested load only after `READY` (including `MIRRORED`), with
+   a new `RUN` label and the checked loader image. For a full hosted load:
+   `RUN=<new-label> infra/load-pipeline/aws-load.sh`. Report its actual run
+   status; source initialization is not a load.
 
 
 ## Dropping objects nothing reads

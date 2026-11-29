@@ -24,6 +24,7 @@ def ready_for_reset(run_id, stores):
 def ready_for_mirror_restore(run_id, stores):
     for store in ("mdm", "rdm", "silver", "bookkeeping", "change_journal"):
         record_unit(run_id, "reset", store, "completed", stores)
+        record_unit(run_id, "initialize", store, "completed", stores)
     for index in range(11):
         record_unit(run_id, "rdm", f"code-{index}", "completed", stores)
 
@@ -67,6 +68,19 @@ def test_mirror_restart_is_refused_until_the_store_reset_finishes(tmp_path, monk
                             "--stores-folder", str(tmp_path)]) == 1
     assert called == []
     assert "reset" in capsys.readouterr().err
+
+
+def test_mirror_restart_requires_source_initialization_even_after_reset(tmp_path, monkeypatch, capsys):
+    run_id = start_run(stores_folder=tmp_path)
+    for store in ("mdm", "rdm", "silver", "bookkeeping", "change_journal"):
+        record_unit(run_id, "reset", store, "completed", tmp_path)
+    for index in range(11):
+        record_unit(run_id, "rdm", f"code-{index}", "completed", tmp_path)
+    record_unit(run_id, "mirror_restore", "reconciled", "completed", tmp_path)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("CALL SNOWFLAKE.POSTGRES.RESTART_MIRROR('edgartools_mirror');"))
+    assert mirror_run.main(["--progress-run-id", run_id, "--progress-unit", "restarted",
+                            "--stores-folder", str(tmp_path)]) == 1
+    assert "incomplete: initialize" in capsys.readouterr().err
 
 
 def test_final_mirror_readback_fails_until_every_table_replicates(tmp_path, monkeypatch, capsys):

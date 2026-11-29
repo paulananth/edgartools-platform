@@ -67,8 +67,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             prerequisites = {
                 "suspended": ("preflight", "backups", "plans"),
-                "reconciled": ("reset", "rdm"),
-                "restarted": ("reset", "rdm"),
+                "reconciled": ("reset", "initialize", "rdm"),
+                "restarted": ("reset", "initialize", "rdm"),
             }
             if unit in prerequisites:
                 require_steps_complete(args.progress_run_id, prerequisites[unit], args.stores_folder)

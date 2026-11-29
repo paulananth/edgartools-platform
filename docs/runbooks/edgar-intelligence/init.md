@@ -27,40 +27,12 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    Run every command below from a checkout of today's `main` with its environment built
    (`uv sync --extra mdm --extra s3`) or a bundle installed from it: an older `edgar-warehouse`
    creates older schemas.
-1a. **Quiesce and drain (before step 2).** Before resetting an existing instance, stop scheduled
-   loads and applications that can reconnect to its databases. Read the status command in
-   HOSTED-LOADS.md ("While a load runs") inside the worker container for each active pipeline label, and inspect Bookkeeping runs and leases; all must be clear.
-   Inventory managed mirrors with the Snowflake Postgres mirror skill.
-   Resolve any mirror that reads a database being reset through that skill's
-   approved drop or restart procedure first; approval to reset the hosted
-   stores does not authorize a mirror operation.
+1a. **Existing hosted stores.** For a fresh reload, use the
+   [hosted schema-reset runbook](../../../skills/data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
+   It keeps the PostgreSQL databases, Rules and the existing Snowflake mirror.
+   Use the steps below to initialize a fresh instance.
 
-   Once clients are stopped, use the Snowflake Postgres management skill and
-   the configured production instance to restart PostgreSQL:
-   `snow sql --connection edgartools-prod -q "ALTER POSTGRES INSTANCE <instance> RESTART POSTGRES"`.
-   This disconnects existing sessions; wait for the instance to return to
-   `READY`, reading only its name and state from the instance description. Then
-   run the read-only reset preflight below. Continue only when no client
-   session or active transaction remains. Snowflake-managed `pg_lake` workers
-   can return after restart; the script reports idle extension workers without
-   transactions separately and the approved database drop disconnects them
-   with `WITH (FORCE)`. If any client session or extension worker with an open
-   transaction remains, stop. Never terminate internal sessions directly or
-   bypass the reset script's session classification. The service restart is
-   disruptive and needs the operator's approval; approval to reset the
-   databases alone is not approval to disconnect every client.
-
-2. **Databases.** An instance that holds an old store keeps its logins and gets its data and control databases made again: with the
-   operator's word, list them, then drop and create them with the owner and the grants each had. The config database (rules) is
-   never dropped, so the registered rules stay for the reload:
-   ```bash
-   set -a; . ~/.config/edgartools/hosted/owner.env; set +a
-   python infra/scripts/reset-hosted-databases.py             # lists sizes and session classes; drops nothing
-   python infra/scripts/reset-hosted-databases.py --words "<the operator's exact words>"   # refuses client sessions/transactions; records any forced idle-worker disconnects
-   ```
-   The drop also deletes the dropped stores' run files (`<manifest root>/load`, the root `worker.env` names): no store refers
-   to them once Bookkeeping is dropped. Extracts (`<manifest root>/extracts`) stay, since a load reuses one by its content. A
-   load deletes each bundle's files once its run is verified, so only a run that stopped keeps files, to resume.
+2. **Databases.**
    A fresh instance gets its three databases (`data`: mdm, rdm and silver; `control`: bookkeeping and the change journal; `config`: rules,
    each store a schema) and their restricted logins from the stores folder's own files, each login with the password its URL already holds (no login
    is rotated; the first confirmed run also makes the diagnostic login `ops_reader`, with `pg_monitor` and no store, and its
@@ -124,12 +96,12 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    The statuses it already holds for the steps are the previous load's history; the new load's statuses supersede them (see
    [data-operations](../../../skills/data-operations/SKILL.md#publish-a-steps-status-to-the-catalog)).
 
-8b. **Mirror** (data-platform's [hosted mirroring guide](../../../skills/data-platform/HOSTED-MIRRORING.md#at-init-mirror-only-what-gold-reads)). Step 6 made every
-   table the mirror copies, empty, so the mirror is made here, before any load: the load's writes then reach Snowflake by the mirror's change capture,
-   and Gold reads them without a step after the load. As the mirror operator: `exposure_manifest.py generate`, then `check`; the pre-flight;
-   `mirror_sql.py exists` (absent; a dropped target's name is not reused, so a reset takes a new `mirror.database` in `rules/snowflake.yaml`), `plan`,
-   `create`; grant the Gold writer the target's `<target>_ADMIN` database role. Done when `mirror_sql.py readback` passes, every table REPLICATING
-   (about 10 minutes for 20 million rows), then `verified: true` in `sources/managed-mirror.yaml`.
+8b. **First mirror** (data-platform's [hosted mirroring guide](../../../skills/data-platform/HOSTED-MIRRORING.md#at-init-mirror-only-what-gold-reads)).
+   Step 6 creates the source tables before any load. For a fresh instance, run the exposure checks,
+   `mirror_sql.py exists`, `plan` and `create` with the approved new target. Grant the Gold writer the
+   target's `<target>_ADMIN` database role. Require exact table readback and `REPLICATING` before
+   recording `verified: true` in `sources/managed-mirror.yaml`. For a schema reset, restart the
+   existing mirror using the hosted reset runbook instead.
 
 8c. **Gold** (data-modeling's [Gold](../../../skills/data-modeling/GOLD.md)). Gold is views over the mirror, so it is built here, once, and a load
    adds no Gold step: the mirror carries each load's writes and the views read them. As the Gold writer, `dbt build` (the views and the link
