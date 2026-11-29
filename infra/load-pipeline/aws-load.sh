@@ -9,15 +9,19 @@
 #   RUN=<label> infra/load-pipeline/aws-load.sh [--finish] <step>... only those steps, in order
 #   RUN=<label> infra/load-pipeline/aws-load.sh --prepare            everything up to the apply: no task, no load
 #   RUN=<label> infra/load-pipeline/aws-load.sh --plan <step>...     readiness, then those steps planned, read only: for a changed pipeline
+#   RUN=<label> infra/load-pipeline/aws-load.sh --catalog            no load: publish a finished run's quality results and statuses to the catalog
 #
 # RUN is required: a store that was cleared takes a label never used before. One load at a time. The load reads captured
-# files only: the task holds no provider identity. The run's state file and logs are in s3://<bronze>/load/runs/<RUN>/.
+# files only: the task holds no provider identity. The run's state file and logs are in s3://<bronze>/load/runs/<RUN>/. When
+# the execution succeeds, the run's logs are copied to this Mac and each done step's quality results and status are published
+# to the catalog (OpenMetadata on this Mac, which the task cannot reach): the catalog's server must be up, else the outcome
+# is a note and `--catalog` publishes it later.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 terraform_root="$here/../terraform/load-machine"
-prepare=false finish=false plan=false
-while [ "${1:-}" = "--prepare" ] || [ "${1:-}" = "--finish" ] || [ "${1:-}" = "--plan" ]; do
-  case "$1" in --prepare) prepare=true ;; --finish) finish=true ;; --plan) plan=true ;; esac
+prepare=false finish=false plan=false catalog_only=false
+while [ "${1:-}" = "--prepare" ] || [ "${1:-}" = "--finish" ] || [ "${1:-}" = "--plan" ] || [ "${1:-}" = "--catalog" ]; do
+  case "$1" in --prepare) prepare=true ;; --finish) finish=true ;; --plan) plan=true ;; --catalog) catalog_only=true ;; esac
   shift
 done
 for argument; do case "$argument" in -*) echo "unknown option $argument" >&2; exit 2 ;; esac; done
@@ -34,6 +38,16 @@ cluster=edgartools-prod-warehouse
 name=edgartools-prod-load
 config="${CONFIG_HOME:-$HOME/.config/edgartools}"
 data="${DATA_HOME:-$HOME/.local/share/edgartools/mdm}"
+
+# The run's logs (its state file and every step's log) come back from the bronze bucket to where load_jobs.py reads them, and it
+# publishes each done step's quality results and status (`--catalog-status`). Never a reason to fail a load.
+publish_catalog() {
+  local logs="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
+  mkdir -p "$logs"
+  aws s3 sync --only-show-errors "s3://$bucket/load/runs/$RUN/logs" "$logs" &&
+    (cd "$here/../.." && uv run --no-sync python skills/data-operations/scripts/load_jobs.py --run "$RUN" --catalog-status)
+}
+if [ "$catalog_only" = true ]; then publish_catalog; exit; fi
 
 [ "$(aws ecs list-tasks --cluster "$cluster" --family "$name" --query 'length(taskArns)' --output text)" = 0 ] || {
   echo "a load task is still running: one load at a time" >&2; exit 2; }
@@ -197,3 +211,4 @@ echo "execution ${execution##*:} ${result}; record: $(tf output -raw record)"
 # fails leaves the load done: the mirror applies them at its interval.
 [ "$plan" = false ] || exit 0
 (cd "$here/../.." && uv run --no-sync python skills/data-platform/scripts/exposure/mirror_refresh.py) || true
+publish_catalog || echo "catalog: the quality results and statuses were not published (is OpenMetadata up?): aws-load.sh --catalog" >&2

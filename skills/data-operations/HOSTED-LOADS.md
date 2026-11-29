@@ -78,9 +78,12 @@ CODE read it in place of git.
 - **A finish build that fails fails the load.** The state file then has `finish stopped: links rc=<n>` (or `lookups`) and no
   `chain done`, and the execution fails. The build's own log is `chain-<RUN>-links.log` (or `-lookups.log`). Once it is fixed,
   start `load.sh` again: done steps cost one call each, then the finish runs.
-- **The catalog takes no part in a load.** Readiness has no catalog check, a finished step publishes nothing to it, and its server
-  (OpenMetadata) stays stopped during a load: it holds memory the lanes need. Publish its text after a change under `rules/` and its
-  step statuses after the load (`--catalog-status`), each on its own.
+- **The catalog takes no part in a load.** Readiness has no catalog check and a finished step publishes nothing to it. Its server
+  (OpenMetadata, on this Mac) stays up for a load on AWS, which runs on Fargate and takes none of the Mac's memory; it stays stopped
+  for a load on this machine, whose lanes need that memory (see "Nothing runs beside a load"). Publish its text after a change under
+  `rules/`, and each step's quality results and status after the load (`--catalog-status`), each on its own. After a load on AWS that succeeds, `aws-load.sh` copies the run's logs from the bronze bucket to this
+  Mac and runs that publish itself (the task cannot reach this Mac's catalog); `RUN=<label> aws-load.sh --catalog` does it alone, for a finished run
+  or when the catalog was down.
 - **Force publish is a whole-run act with one time.** `load.sh --force` (never with `--plan`) gives every load job of the run
   `--force`, and the engine names a forced run by its time: `load_jobs.py` takes that time once, so an attempt stopped at its
   `minutes` bound carries on in the same run instead of starting another. Each job publishes its own revision (the time's digits, then its
@@ -166,9 +169,10 @@ kept spare (`stores:`) covers the cycle between a step opening sessions and the 
 The goal is every document loaded in the least wall-clock time. Each rule below saves a wait or a restart.
 - **The longest chain of steps sets the time, so every lane starts at once.** The lane count is the workers the compute carries over the
   widest first step's workers: more lanes than that are killed by memory and cost a rerun.
-- **Nothing runs beside a load that it does not need.** The catalog (OpenMetadata) takes no part in a load: no readiness check, no
-  per-step publish, and its stack stays stopped, because its memory starves the container runtime. A plan or smoke run before a
-  load repeats readiness and is skipped.
+- **Nothing runs beside a load that it does not need.** On this machine the catalog's stack (OpenMetadata server and its search,
+  about 1.3 GB of heap) stays stopped while lanes run: the lanes and the stack share the container runtime's memory, and the
+  stack starves it. A load on AWS leaves the Mac's runtime to Prometheus and Grafana, so the catalog may stay up. A plan or smoke
+  run before a load repeats readiness and is skipped.
 - **A container runtime that stops answering freezes the worker and its load.** Test it every two minutes with a bounded
   `docker version` while a load runs, and restart the runtime the moment it stops answering: waiting on a hung engine costs more
   than any step, and a restart loses only the step in flight (done steps cost one call each). Check the VM's memory ceiling against
