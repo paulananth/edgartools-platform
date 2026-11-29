@@ -13,21 +13,11 @@ locals {
   )
 }
 
-# Single shared image repository for both runtimes (warehouse, mdm) and both
-# build stages (deps, final) -- role/stage is encoded in the tag prefix
-# (warehouse-*, mdm-*, warehouse-deps-*, mdm-deps-*) instead of the repo name.
-# Replaces the original 4-repo split (warehouse/mdm x final/deps) -- those
-# repos and their aws_ecr_repository.warehouse Terraform resource have been
-# deleted after every ECS task definition was confirmed re-pointed here; see
-# CLAUDE.md's "Image management" section.
+# The image repository: one image, tagged loader-sha-<commit> (see skills/aws-snowflake-operations/IMAGES.md).
 resource "aws_ecr_repository" "images" {
   name         = "${local.name_prefix}-images"
   force_delete = var.ecr_force_delete
-  # MUTABLE, not IMMUTABLE: role-prefixed :dev/:prod tags (warehouse-dev,
-  # mdm-prod, ...) are deliberately overwritten on every build. IMMUTABLE
-  # broke every push to :dev after the first one for the predecessor repo
-  # (see PR #107 incident, TODOS.md) -- declaring it MUTABLE here too so
-  # `terraform apply` can't silently revert that.
+  # MUTABLE so a tag can be overwritten; declared here so `terraform apply` cannot revert it.
   image_tag_mutability = "MUTABLE"
 
   image_scanning_configuration {

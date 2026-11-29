@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Clean up unused ECR images. Run it by hand; nothing calls it automatically.
 #
-# RETENTION POLICY (single shared repo -- warehouse/mdm x final/deps, role
-# encoded in the tag prefix, e.g. warehouse-sha-*, mdm-deps-*):
-#   KEEP  every tagged image          — role-prefixed tags are immutable task/rollback anchors
+# RETENTION POLICY (one shared repo, one image, tagged loader-sha-<commit>):
+#   KEEP  every tagged image          — each commit's tag is an immutable task/rollback anchor
 #   KEEP  every active ECS digest     — even if its tag was removed or moved
 #   DELETE untagged, inactive images
 #
@@ -132,9 +131,8 @@ cleanup_repo() {
   echo "$images_json" > "$img_tmp"
 
   # Parse decisions — output: digest<TAB>size<TAB>pushed<TAB>keep<TAB>tag_str
-  # Every tagged image (any role prefix: warehouse-*, mdm-*, warehouse-deps-*,
-  # mdm-deps-*) is kept unconditionally — role-prefixed sha/deps tags are
-  # immutable rollback anchors. Only untagged, inactive manifests are deleted.
+  # Every tagged image is kept unconditionally: each loader-sha-<commit> tag is an
+  # immutable rollback anchor. Only untagged, inactive manifests are deleted.
   local decisions
   decisions=$(python3 -c "
 import json

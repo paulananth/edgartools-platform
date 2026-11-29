@@ -19,8 +19,7 @@ Moved out of AGENTS.md (ticket 63) unchanged: the files an agent reads to find i
 | AWS access Terraform | `infra/terraform/access/aws/accounts/{dev,prod}/` |
 | AWS Terraform modules | `infra/terraform/modules/` |
 | Hosted MDM store (Snowflake Postgres) | `infra/snowflake/postgres/` |
-| AWS image publish script | `infra/scripts/publish-warehouse-image.sh` |
-| Docker images | `Dockerfile`, `Dockerfile.warehouse-deps`, `Dockerfile.mdm-deps`, `Dockerfile.mdm` |
+| The one Docker image | `Dockerfile`, built by `.github/workflows/loader-image.yml` |
 | Shared local PostgreSQL | `docs/local-agent-testing.md`, `infra/scripts/local-test-stores.py` |
 
 Large files should be read in chunks before editing: `edgar_warehouse/mastering/merge.py`, `skills/data-platform/READING.md` and `skills/data-onboarding/SKILL.md`.
