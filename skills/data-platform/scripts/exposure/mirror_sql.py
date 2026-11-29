@@ -12,7 +12,7 @@ the operator's approval:
     snow sql -c <connection> -f create.sql
     python mirror_sql.py alter --mirrored <JSON list of the mirrored schema.table names, read back>   # adds and removes the difference
     python mirror_sql.py verify                  # the listing call
-    python mirror_sql.py suspend|restart|resume|status   # around a table reset: suspend, then restart (a new snapshot); status lists the mirror
+    python mirror_sql.py suspend|restart|resume|status   # for a schema reset: suspend, then restart the same mirror after source init
     python mirror_refresh.py                      # after a load: the mirror applies its pending changes now, and it waits until they are applied
     python mirror_sql.py verify | python mirror_run.py > listing.json   # mirror_run.py runs one statement as the mirror operator
     python mirror_sql.py readback --listing <JSON list of the listing's rows (source_schema_name, source_table_name, state) or of {table, state}>   # fails until the mirror is exactly the record, every table REPLICATING, in schemas MDM, RDM and SILVER
@@ -132,9 +132,8 @@ def readback(managed: dict, exposure: dict, listing: list[dict]) -> str:
 
 
 def lifecycle(managed: dict, action: str) -> str:
-    """Suspend, restart, resume or refresh the mirror, or list the mirrors with their status. A suspended mirror keeps its PostgreSQL
-    walsender connected (`reset-hosted-tables.py --with-suspended-mirror`); a restart takes a new snapshot of every table; a refresh
-    applies the pending changes now."""
+    """Render a mirror lifecycle call. Suspension can leave a PostgreSQL slot and
+    walsender in place. Restart takes a new snapshot; refresh applies pending changes."""
     if action == "status":
         return "CALL SNOWFLAKE.POSTGRES.LIST_MIRRORS();\n"  # it takes no mirror name: each row names its mirror
     return f"CALL SNOWFLAKE.POSTGRES.{action.upper()}_MIRROR('{managed['mirror']}');\n"

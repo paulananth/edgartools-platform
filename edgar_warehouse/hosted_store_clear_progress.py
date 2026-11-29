@@ -93,12 +93,12 @@ STEPS = (
     },
     {
         "id": "plans", "title": "Review live store inventories",
-        "description": "Read every table name from PostgreSQL and record the scope; nothing changes.",
+        "description": "Read the live schema plans and review their digests; nothing changes.",
         "total": 5, "unit": "store inventories",
     },
     {
         "id": "mirror_suspend", "title": "Stop and verify the mirror",
-        "description": "Confirm SUSPENDED before the database reset.",
+        "description": "Confirm the existing mirror is SUSPENDED before dropping store schemas.",
         "total": 1, "unit": "mirror",
     },
     {

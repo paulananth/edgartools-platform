@@ -300,11 +300,12 @@ instance, databases, Rules, roles, captures, local run files and Snowflake
 mirror. Reset does not recreate tables.
 
 **Rehearsal gate.** Before first production use, follow the
-[isolated mirror qualification](../data-platform/SINGLE-DATABASE-ICEBERG.md).
-List the live source and mirror first. Use separate stores and mirror
-configuration and verify that both resolved targets are disposable, not the
-production connection or mirror. If no isolated target exists, stop and get
-approval for the named billable test resources before provisioning.
+[isolated mirror qualification](../data-platform/SINGLE-DATABASE-ICEBERG.md)
+unless the operator explicitly waives it for the named production reset.
+Record the waiver with the exact reset approval in step 3. A waiver does not
+skip preflight, plan review, suspension, or mirror readback.
+For a rehearsal, verify the resolved source and mirror are both disposable.
+Get approval for any named billable test resources before provisioning.
 With synthetic rows, run the same schema reset, source init and restart. Pass
 only when the same mirror and target show the exact expected tables in
 `REPLICATING`, the old fixture rows are absent, and a new committed fixture
@@ -336,7 +337,8 @@ MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
    `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --progress-run-id "$RUN_ID"`.
    Review all five live plans and their digests. Record suspension with
    `uv run --no-sync python "$MIRROR_SQL" status | uv run --no-sync python "$MIRROR_RUN" --progress-run-id "$RUN_ID" --progress-unit suspended --stores-folder "$STORES_DIR"`.
-3. **Ask.** Show the target, live plans, digests and backup decision. Ask:
+3. **Ask.** Show the target, live plans, digests, backup decision and rehearsal
+   result or waiver. Ask:
    **"Do you approve dropping these five store schemas and their objects using
    the plans shown, keeping both PostgreSQL databases, Rules and the existing
    Snowflake mirror? The reset does not recreate tables."**

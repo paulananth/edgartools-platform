@@ -177,7 +177,7 @@ only when requested; the mirror owns target writes.
 
 ## At init: mirror only what Gold reads
 
-The mirror is created at init, and again after a reset, for the tables `sources/managed-mirror.yaml` lists and no others
+At first initialization, create the mirror for the tables `sources/managed-mirror.yaml` lists and no others
 (Gold reads only those; each must be on `destination/authorised_data_sharing.yaml`, which [Final exposable tables](FINAL-TABLES.md) owns). A read table must
 exist before a mirror can take it, and init's silver step makes every one, empty; the mirror's change capture then carries each load's writes, so no
 step waits for a load. The readiness gate's `MIRRORED` check keeps a load from starting before the mirror is exactly its record. The order, after init's silver step:
