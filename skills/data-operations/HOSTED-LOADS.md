@@ -81,7 +81,9 @@ CODE read it in place of git.
 - **The catalog takes no part in a load.** Readiness has no catalog check and a finished step publishes nothing to it. Its server
   (OpenMetadata, on this Mac) stays up for a load on AWS, which runs on Fargate and takes none of the Mac's memory; it stays stopped
   for a load on this machine, whose lanes need that memory (see "Nothing runs beside a load"). Publish its text after a change under
-  `rules/`, and each step's quality results and status after the load (`--catalog-status`), each on its own.
+  `rules/`, and each step's quality results and status after the load (`--catalog-status`), each on its own. After a load on AWS that succeeds, `aws-load.sh` copies the run's logs from the bronze bucket to this
+  Mac and runs that publish itself (the task cannot reach this Mac's catalog); `RUN=<label> aws-load.sh --catalog` does it alone, for a finished run
+  or when the catalog was down.
 - **Force publish is a whole-run act with one time.** `load.sh --force` (never with `--plan`) gives every load job of the run
   `--force`, and the engine names a forced run by its time: `load_jobs.py` takes that time once, so an attempt stopped at its
   `minutes` bound carries on in the same run instead of starting another. Each job publishes its own revision (the time's digits, then its
