@@ -56,7 +56,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
 2b. **Role guards.** With `owner.env` sourced, `python infra/scripts/harden-hosted-roles.py` lists what each login lacks, and `--confirm` applies it:
    a connection limit per login, statement and idle-transaction timeouts, a `work_mem` ceiling for the loader and the audit classes
    for the logins that change schemas, policy or approvals. Done when it prints that every login role holds its guards. The guards belong to
-   the roles, which a reset of the databases keeps, so the step is safe to run again. Read [HOSTED-LOADS.md](../../../skills/data-operations/HOSTED-LOADS.md) before a load.
+   the roles, which a reset of the databases keeps, so the step is safe to run again. Read [HOSTED-LOAD-ONETIME.md](../../../skills/data-operations/HOSTED-LOAD-ONETIME.md) before the first load.
 3. **Schemas** (data-platform's step, [STORES.md](../../../skills/data-platform/STORES.md)), each by the owner login, in one shell that holds `owner.env`. Each command finds its store's database by its group: `DATA_URL` for mdm, rdm and silver, `CONTROL_URL` for bookkeeping and the change journal, `CONFIG_URL` for rules:
    ```bash
    edgar-warehouse mdm init --application-role mdm_runtime
