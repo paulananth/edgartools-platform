@@ -128,7 +128,7 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
    worktree containing today's `main`, and the loader image is built from `main`.
    Run `uv run --no-sync python "$OPS/readiness.py" --stores "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-step readiness`;
    it must print the line `READY: a load may start`. Only then, on the operator's request,
-   `RUN=<new-label> infra/load-pipeline/aws-load.sh` (a full load, one Fargate
+   `infra/load-pipeline/aws-load.sh` (a full load; it makes a fresh `RUN` label and prints it, one Fargate
    task). The launcher rechecks readiness in the loader image and refreshes the
    mirror after a successful load. Report the load's actual status;
    initialization is not a load.

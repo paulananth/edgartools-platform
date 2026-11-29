@@ -11,8 +11,9 @@ The order: **init** (a fresh or reset store), **add** (a source or step), **the 
 3. Walk every step of the init runbook (`docs/runbooks/edgar-intelligence/init.md`): the roles (`infra/scripts/harden-hosted-roles.py --confirm`,
    owner login), the merge policy and every Dataset Contract registered, every worker profile granted, the silver tables created. The report
    says which steps ran and which did not; never write a step off without reading why.
-4. Assign a new `RUN` label, never one used before a reset. Confirm the state is fresh (zero done steps) and take the step count from the
-   current loader's job list. Use the label again only to resume this same load.
+4. Do not set `RUN`: the load scripts make a fresh label (`infra/load-pipeline/run-label.sh`: `aws-<date ET>` or `local-<date ET>`, `-2`, `-3` when
+   taken; taken means a state file in the logs folder or, on AWS, a run folder in the bronze bucket) and print it. Confirm the state is fresh (zero
+   done steps) and take the step count from the current loader's job list. Set `RUN=<printed label>` only to resume this same load.
 
 ## Add: a source or a step
 1. Wire and check the source: [INSTALL-SOURCE.md](INSTALL-SOURCE.md) (`rules sequence check`, `rules check`, `rules register`; silver tables
@@ -57,17 +58,17 @@ tables. A fact that cannot be read is a failure: fix what it names and run it ag
 ## Where a load runs
 A load runs in the loader image, never in a checkout: `.github/workflows/loader-image.yml` builds it only from a `main` commit that passed CI
 (`loader-sha-<commit>` on ghcr.io); both scripts refuse while the image of `main`'s newest commit is not built.
-- **On AWS (a whole load, and any large write):** `RUN=<label> infra/load-pipeline/aws-load.sh [--finish] [<step>...]` copies the image to ECR, the
+- **On AWS (a whole load, and any large write):** `infra/load-pipeline/aws-load.sh [--finish] [<step>...]` copies the image to ECR, the
   captures to `s3://<bronze>/load/`, the logins to Secrets Manager; applies `infra/terraform/load-machine` (one Step Functions state machine and
   one 16 vCPU, 120 GB ARM Fargate task); runs one execution; stops the task when it ends. `--plan <step>` runs readiness and plans, read only;
   `--prepare` stops before the task; `--catalog` publishes a finished run to the catalog. The task holds no provider identity (captured files
   only). Its state, logs and run documents are in `s3://<bronze>/load/runs/<RUN>/` (copied every minute and at a stop); a task started again
   with the same `RUN` takes them back and carries on. It costs about 1 USD an hour and stops itself after `max_hours` (24).
-- **On this Mac:** `RUN=<label> infra/load-pipeline/load.sh [--plan] [--finish] [<step>...]` pulls the image, starts Step Functions Local and one
+- **On this Mac:** `infra/load-pipeline/load.sh [--plan] [--finish] [<step>...]` pulls the image, starts Step Functions Local and one
   worker, runs readiness, then every lane and the finish. Stop OpenMetadata first (`infra/scripts/catalog-services.sh stop-catalog`): its stack
   (about 1.3 GB of heap) and the lanes share the container runtime's memory.
 - **Both:** no step names means every lane at once, then the finish. A load runs no plan: its first state is readiness. `--force` (never with
-  `--plan`) is force publish for every job of the run, with one time and one revision per job; give it its own `RUN`, only when the operator names
+  `--plan`) is force publish for every job of the run, with one time and one revision per job; it gets its own fresh label; run it only when the operator names
   it, and say the estimate against the 2-hour window first. Restart a forced load with `--force --in-lanes <the steps left>`: without `--in-lanes`
   a forced load repeats every job in full. `LOAD_DEADLINE_HOURS` (default 2) is the operator's window: a miss is reported once, never a stop.
 - **After the execution succeeds:** the mirror is refreshed so Gold reads the load at once (`mirror_refresh.py`), then each done step's quality

@@ -333,3 +333,25 @@ def test_named_steps_with_in_lanes_run_in_their_lanes_at_once_and_a_restart_repe
     started = []
     activity_worker.work(client, "arn", lambda argv: started.append(argv[2:]) or Process(0), tasks=1)
     assert started == [["--begin", "--steps", "a1,b1"]]  # the begin records the named steps, so each lane skips what is not named
+
+
+def run_label(tmp_path, *, run=None, day="20261129", kind="local"):
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "LOGS": str(tmp_path), "RUN_LABEL_DATE": day}
+    if run:
+        env["RUN"] = run
+    script = Path(__file__).resolve().parents[2] / "infra/load-pipeline/run-label.sh"
+    return subprocess.run(["bash", str(script), kind], env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_a_load_without_a_run_label_gets_a_fresh_one_no_earlier_load_used(tmp_path):
+    assert run_label(tmp_path) == "local-20261129"
+    (tmp_path / "chain-local-20261129.log").write_text("")
+    assert run_label(tmp_path) == "local-20261129-2"
+    (tmp_path / "chain-local-20261129-2.log").write_text("")
+    assert run_label(tmp_path) == "local-20261129-3"
+    assert run_label(tmp_path, day="20261130") == "local-20261130"
+
+
+def test_a_load_with_a_run_label_resumes_that_load(tmp_path):
+    (tmp_path / "chain-local-20261129.log").write_text("")
+    assert run_label(tmp_path, run="local-20261129") == "local-20261129"
