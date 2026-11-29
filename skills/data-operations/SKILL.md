@@ -160,7 +160,7 @@ A stopped local store starts again only from the checkout that owns it
 the one the store was built with: `up` stops at "Installed migration checksum
 differs" otherwise, with the container running but its env files still naming
 the old port. Such a store is not upgraded in place; master into a fresh store
-instead of rebuilding one other tickets' data lives in.
+instead of rebuilding one that holds other work's data.
 
 ## Qualify Silver storage
 
@@ -366,7 +366,7 @@ Work it out from counts before starting:
    a time, and measure one merge's peak memory against the free memory
    before choosing `--bundles`.
 
-   **Lesson:** a merge that saved every batch can still die writing the receipt if that step reads every payload at once; count applied batches before blaming the saves, and measure a merge that has never run (a rerun that only writes the receipt measures nothing about saving).
+   **Rule:** a merge that saved every batch can still die writing the receipt if that step reads every payload at once; count applied batches before blaming the saves, and measure a merge that has never run (a rerun that only writes the receipt measures nothing about saving).
 
 ### While a load runs
 

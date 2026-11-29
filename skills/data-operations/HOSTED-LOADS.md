@@ -130,7 +130,7 @@ CODE read it in place of git.
   with an idle CPU is no sign of room: the database is where the load runs out. A resize of the instance is a changed line. The
   refusal `the database server ran short of a resource (53200: memory ...)` is the store full; read the instance's server log
   and metrics (`database-monitoring`: `logs`, `telemetry`) for what took the memory.
-- **One task per poller.** The worker's `ps` sees only its container, so QUIET's process count no longer covers the Mac; the
+- **One task per poller.** The worker's `ps` sees only its container, so QUIET's process count does not cover the Mac; the
   loader's database sessions still do. Never start `load_jobs.py` on the Mac beside it.
 - **Mounts:** the logins and the captures are read-only; the stores folder, `LOGS` and the run documents' folder
   (`BOOKKEEPING_MANIFEST_ROOT` in `worker.env`, read by `load.sh`) are written (the readiness record, the run's state, each run's
@@ -261,7 +261,7 @@ The goal is every document loaded in the least wall-clock time. Each rule below 
     one document's deliveries one after another over one connection, and a rerun uploads every row again for the store to discard those already landed.
   - Fix, the direction: send fewer bytes (no row a rerun already landed; a denser format than SQL text), send them side by side up to the line's
     rate, and run the loader beside the store.
-  - Lesson: measure both ends (the store's statement times and the client's gaps, and the upload rate on one connection and on several) before adding
+  - Rule: measure both ends (the store's statement times and the client's gaps, and the upload rate on one connection and on several) before adding
     workers or connections: the connection limit is not the limit, the upload is.
 - **A step stopped at its deadline leaves no worker running.** A command's merge workers are processes of their own, and one left running merges
   beside the next attempt: both write the same file, and every retry stops on `UniqueViolation` on `mastering_file_pkey`. Each platform command runs
@@ -275,15 +275,15 @@ below), never a reason to skip it: Gold and the links read what it writes. It is
 one is a defect, not a wait. Time each part of a slow finish by phase
 before changing it, and run the cheap check that can fail first. For a step that is one native call, sample the running process
 (`sample <pid> 30`) before reading its code: the links build spent 265 s in a pairwise comparison of every link with every later link,
-which no phase timing could name. **Measured phases of the finish on the hosted store** (`silver links`, 1,776 s to 238 s): a lookup of tens of thousands of keys is read by streaming the
+which no phase timing could name. **Measured phases of the finish on the hosted store:** a lookup of tens of thousands of keys is read by streaming the
 table once (a 2,000-key probe costs 300 to 630 ms of random reads, a streamed table 150,000 rows a second), a predicate that matches almost nothing in a
 large table (links in 13 GB of one source's bodies) is served by a partial index, a landing batch is one round trip so it carries 5,000 rows, and a
 table rebuilt from rows already in the database is one join pass that writes only what changed. A build that holds every record whole needs many times
 the text of its records and is killed by the container (status -9, an empty log): keep of each record what the result reads, spool the rest to disk and calculate in
 parts that share no result. Measure the process's footprint, not its resident size, which stays low while the machine swaps. Time the phases before choosing a build: an incremental
-build would not have shortened the first finish after a full load. A phase that moves a table between two schemas of one database through the client is the same defect: the binding
-rebuild read 4.4 million rows into Python and wrote them back (18 of the finish's 30 minutes) until it became one statement. Count a landing's round trips
-a batch before changing its size: the writer made three a batch (70 ms each) and now makes one.
+build would not shorten the first finish after a full load. A phase that moves a table between two schemas of one database through the client is the same defect: write it
+as one statement inside the database, never reading its rows into Python and writing them back. Count a landing's round trips
+a batch before changing its size: one round trip a batch is the aim.
 
 ## Stopping loads
 - Stop the scheduler first (it would start the next step), then its step processes. The state file keeps every done step.
