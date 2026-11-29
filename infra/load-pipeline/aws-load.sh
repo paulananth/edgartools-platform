@@ -5,13 +5,14 @@
 # also stops itself after the root's max_hours, should this script or its machine be gone. While it runs, the Mac's load
 # monitor (skills/load-monitoring, Grafana) reads the task's exporter, whose port is open to this Mac's address only.
 #
-#   RUN=<label> infra/load-pipeline/aws-load.sh                      every lane at once, then the finish, then the mirror's refresh
+#   infra/load-pipeline/aws-load.sh                                  (RUN=<label> resumes a load) every lane at once, then the finish, then the mirror's refresh
 #   RUN=<label> infra/load-pipeline/aws-load.sh [--finish] <step>... only those steps, in order
 #   RUN=<label> infra/load-pipeline/aws-load.sh --prepare            everything up to the apply: no task, no load
 #   RUN=<label> infra/load-pipeline/aws-load.sh --plan <step>...     readiness, then those steps planned, read only: for a changed pipeline
 #   RUN=<label> infra/load-pipeline/aws-load.sh --catalog            no load: publish a finished run's quality results and statuses to the catalog
 #
-# RUN is required: a store that was cleared takes a label never used before. One load at a time. The load reads captured
+# RUN names the load: unset, the script makes a fresh label (run-label.sh: aws-<date>, never one used before, as a cleared store needs);
+# set, it resumes that load. It prints the label. `--catalog` needs the finished run's RUN. One load at a time. The load reads captured
 # files only: the task holds no provider identity. The run's state file and logs are in s3://<bronze>/load/runs/<RUN>/. When
 # the execution succeeds, the run's logs are copied to this Mac and each done step's quality results and status are published
 # to the catalog (OpenMetadata on this Mac, which the task cannot reach): the catalog's server must be up, else the outcome
@@ -27,7 +28,6 @@ done
 for argument; do case "$argument" in -*) echo "unknown option $argument" >&2; exit 2 ;; esac; done
 [ "$plan" = false ] || [ "$finish" = false ] || { echo "--finish writes the links tables: it has no plan" >&2; exit 2; }
 if [ "$#" -eq 0 ] && [ "$plan" = false ]; then finish=true; fi  # a load of every lane ends with the finish
-: "${RUN:?set RUN to the run label}"
 
 export AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 account=690839588395
@@ -38,6 +38,14 @@ cluster=edgartools-prod-warehouse
 name=edgartools-prod-load
 config="${CONFIG_HOME:-$HOME/.config/edgartools}"
 data="${DATA_HOME:-$HOME/.local/share/edgartools/mdm}"
+
+if [ "$catalog_only" = true ]; then
+  : "${RUN:?set RUN to the label of the finished run}"
+else
+  RUN="$(bash "$here/run-label.sh" aws "$bucket")"
+  echo "run: $RUN (resume this load with RUN=$RUN)"
+fi
+export RUN
 
 # The run's logs (its state file and every step's log) come back from the bronze bucket to where load_jobs.py reads them, and it
 # publishes each done step's quality results and status (`--catalog-status`). Never a reason to fail a load.

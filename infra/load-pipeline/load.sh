@@ -11,7 +11,7 @@
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (CI has not
 # passed on it, or the image is still building), and while another execution runs (one load at a time). It waits, up to
 # LOAD_DEADLINE_HOURS (default 2: the operator's window; a miss is reported once and the load goes on), and exits 0 only when the execution succeeded.
-# RUN, STORES, CAPTURES, PROVING, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults.
+# RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, CAPTURES, PROVING, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 plan=false finish=false force=false inlanes=false
@@ -29,12 +29,15 @@ image="ghcr.io/paulananth/edgartools-platform:loader-sha-${commit}"
 docker pull -q "$image" >/dev/null || {
   echo "no loader image for main's commit ${commit:0:8} yet: wait for CI and the Loader image workflow on it" >&2; exit 2; }
 
-export COMMIT="$commit" RUN="${RUN:-fresh-v1}"
+export COMMIT="$commit"
 export STORES="${STORES:-$HOME/.config/edgartools/hosted}"
 export CAPTURES="${CAPTURES:-$HOME/.local/share/edgartools/mdm/captures}"
 export PROVING="${PROVING:-$HOME/.local/share/edgartools/mdm/proving}"
 export LOGS="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
 mkdir -p "$LOGS"
+RUN="$(bash "$here/run-label.sh" local)"
+export RUN
+echo "run: $RUN (resume this load with RUN=$RUN)"
 # The run documents (frozen rules, input manifests) sit where worker.env names BOOKKEEPING_MANIFEST_ROOT. A run driven again reads them,
 # so the worker mounts that folder at the same path; without it a resumed run's document is "missing".
 MANIFESTS="$(sed -n 's/^export BOOKKEEPING_MANIFEST_ROOT=//p' "$STORES/worker.env" 2>/dev/null | tail -1 | tr -d "\"'")"
