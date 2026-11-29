@@ -26,7 +26,6 @@ def ready_for_mirror_restore(run_id, stores):
         record_unit(run_id, "reset", store, "completed", stores)
     for index in range(11):
         record_unit(run_id, "rdm", f"code-{index}", "completed", stores)
-    record_unit(run_id, "archive", "load_files", "completed", stores)
 
 MANAGED = {"mirror": "edgartools_mirror", "tables": [{"layer": "silver", "table": "set_aside"}]}
 EXPOSURE = {

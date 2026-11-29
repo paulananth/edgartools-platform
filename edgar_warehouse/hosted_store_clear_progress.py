@@ -102,9 +102,9 @@ STEPS = (
         "total": 1, "unit": "mirror",
     },
     {
-        "id": "reset", "title": "Recreate data and control databases",
-        "description": "Drop and recreate the databases, restore owners and grants, then initialize stores from source.",
-        "total": 5, "unit": "stores",
+        "id": "reset", "title": "Drop the five store schemas",
+        "description": "Drop each approved schema and its objects; source init scripts recreate schemas and tables.",
+        "total": 5, "unit": "schemas",
     },
     {
         "id": "rdm", "title": "Restore published RDM codes",
@@ -112,13 +112,8 @@ STEPS = (
         "total": 11, "unit": "code sets",
     },
     {
-        "id": "archive", "title": "Clear local load-run files",
-        "description": "Remove the old local Bookkeeping run files after the database reset; captures remain.",
-        "total": 1, "unit": "run-file folders checked",
-    },
-    {
         "id": "mirror_restore", "title": "Reconcile, restart and verify the mirror",
-        "description": "Add approved tables from the system of record, restart after the reset and verify every table.",
+        "description": "After source initialization, restart the existing mirror and verify every table.",
         "total": 3, "unit": "verified mirror steps",
     },
     {

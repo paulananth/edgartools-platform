@@ -201,17 +201,11 @@ The create plan names the one source database, its tables per schema, its target
 the record with every table REPLICATING; then set `verified: true` in `sources/managed-mirror.yaml`. **After a load the mirror is refreshed, never waited for:** it applies changes only at its refresh interval, so a load that ends just after an apply reaches Gold up to an interval later. `mirror_refresh.py` (as the mirror operator) calls `REFRESH_MIRROR`, which applies the pending changes now, and waits until `LIST_MIRRORS` shows the mirror's last apply time set again (the refresh clears it, the apply sets it). Both launchers (`aws-load.sh`, `load.sh`) run it after every load that succeeds; its `mirror: applied at` line is when Gold reads the load. A mirror with nothing pending applies nothing, so its wait ends at its minutes. Read the snapshot cost from metering history
 (`SERVERLESS_TASK` lines lag by hours) against the 5-credit bound.
 
-For a hosted table reset, suspend the mirror as the mirror operator
-(`mirror_sql.py suspend | mirror_run.py`; `mirror_run.py` runs one statement with the operator's key pair and prints its
-rows as JSON), then verify `SUSPENDED` with `mirror_sql.py status | mirror_run.py`. After the reset,
-restart it (`mirror_sql.py restart | mirror_run.py`): it takes a new snapshot, so the mirror holds the emptied tables (resume would only replay). Suspension pauses Snowflake apply. A PostgreSQL WAL sender can remain
-connected, so check source sessions and logical slot activity separately before
-running the table reset. The walsender of a suspended mirror stays connected (read for 15 minutes after a suspend):
-`reset-hosted-tables.py --with-suspended-mirror` lets the mirror's own sessions stay, and the restart after the reset
-takes the new snapshot. Read `pg_stat_activity` by backend type and transaction
-state, and `pg_replication_slots` by slot type and active state for the source
-database. An active logical slot means the source connection still needs to
-drain even when Snowflake reports `SUSPENDED`. Use the managed lifecycle for
-replication and extension workers.
-If the reset requires tearing down the mirror or taking a new snapshot, use the
-separate approval for that lifecycle action.
+For a hosted reset that keeps the mirror, follow [Reset hosted stores for a
+fresh load](../data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
+`SUSPENDED` pauses Snowflake apply but does not remove the PostgreSQL
+`snowflake_cdc` slot. PostgreSQL refuses `DROP DATABASE` even with `FORCE`.
+Keep the database, mirror, target, slot and publication. Apply only the
+reviewed store-schema reset. After source initialization, restart the existing
+mirror and require exact table readback before loading. If the provider
+refuses the schema drop or restart, stop; do not retire the mirror.

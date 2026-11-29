@@ -28,6 +28,8 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
             "failed": "Failed",
         }[state]
         step_rows.append(
+            f'<li class="step"><div class="step-head"><span class="number">{index}</span>'
+            f'<div><h2>{step["title"]}</h2><p>{step["description"]}</p></div>'
             f'<span id="state-{step["id"]}" class="state" data-state="{state}">{state_label}</span></div>'
             f'<div class="progress-label"><span>{"Backup or waiver" if step["id"] == "backups" else "Verified work"}</span>'
             f'<span id="count-{step["id"]}">{current["completed"]} / {current["total"]} {current["unit"]}'
@@ -47,7 +49,7 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
     run_state = "Preview" if preview else run["state"].replace("_", " ").title()
     live_script = "" if preview else """
     <script>
-        const steps = ["preflight","backups","plans","mirror_suspend","reset","rdm","archive","mirror_restore","readiness"];
+        (() => {
         const live = document.getElementById("live-state");
         let lastAnnouncement = "";
         async function refresh() {
@@ -55,8 +57,7 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
             const response = await fetch("/progress", {cache:"no-store"});
             if (!response.ok) throw new Error("status unavailable");
             const run = await response.json();
-            for (const id of steps) {
-              const item = run.steps[id];
+            for (const [id, item] of Object.entries(run.steps)) {
               const bar = document.getElementById(`progress-${id}`);
               const count = document.getElementById(`count-${id}`);
               const state = document.getElementById(`state-${id}`);
@@ -67,6 +68,7 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
               bar.setAttribute("aria-label", `${item.title}: ${item.completed} of ${item.total} ${item.unit}${suffix}`);
               count.textContent = `${item.completed} / ${item.total} ${item.unit}${suffix}`;
               state.textContent = ({not_started:"Not started",running:"Running",complete:"Complete",failed:"Failed"})[item.state];
+              state.dataset.state = item.state;
             }
             const announcement = `Run ${run.state.replaceAll("_"," ")}. Updated ${run.updated_at || "just now"}.`;
             if (announcement !== lastAnnouncement) {
@@ -151,16 +153,16 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
     <section class="panel" aria-labelledby="scope-title">
       <h2 class="panel-title" id="scope-title">Scope boundary</h2>
       <div class="scope">
-        <div><span class="label">DROP AND RECREATE</span><p>Data database · Control database</p></div>
-        <div><span class="label">PRESERVE</span><p>Rules config · hosted instance · roles and logins · captured source files</p></div>
+        <div><span class="label">DROP</span><p>MDM · RDM · Silver · Bookkeeping · Change Journal schemas</p></div>
+        <div><span class="label">PRESERVE</span><p>Databases · Rules · Snowflake mirror · roles and logins · captures</p></div>
       </div>
-      <p class="muted scope-note">The reset script recreates the databases and restores their owners and grants. Store init scripts create schemas and tables. The mirror stays suspended until read-back passes.</p>
+      <p class="muted scope-note">The reset does not create tables. Initialize the stores from source before restarting the existing mirror.</p>
     </section>
     <section class="panel" aria-labelledby="steps-title">
       <h2 class="panel-title" id="steps-title">Ordered steps · verified counters</h2>
       <ol class="steps">{''.join(step_rows)}</ol>
     </section>
-    <footer>Progress comes from run-scoped step events. This page is read-only. It cannot start a reset; follow the runbook and approve the database-reset script with exact words.</footer>
+    <footer>Read-only progress. Follow the reset runbook and record exact approval words before applying any schema plan.</footer>
   </main>
   {live_script}
 </body>

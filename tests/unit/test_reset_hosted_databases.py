@@ -92,6 +92,8 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
                 database = params["n"]
                 size = "25 GB" if database == "data" else "469 MB"
                 return Result(row=("admin", ["app_runtime=c/admin"], size))
+            if "FROM pg_replication_slots" in sql:
+                return Result(rows=slots)
             if "FROM pg_stat_activity" in sql:
                 return Result(rows=self.sessions)
             raise AssertionError(f"unexpected query: {sql}")
@@ -119,6 +121,7 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
     ]
     active_client = ("control", "client backend", "idle in transaction", object())
     sessions = idle_extension_workers.copy()
+    slots = []
     engines = []
 
     def engine_factory(*_args, **_kwargs):
@@ -128,17 +131,6 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
 
     import sys
     import types
-    from edgar_warehouse.hosted_store_clear_progress import (
-        record_backup_waiver, record_unit, snapshot, start_run,
-    )
-
-    run_id = start_run(stores_folder=tmp_path)
-    for index in range(11):
-        record_unit(run_id, "preflight", f"check-{index}", "completed", tmp_path)
-    record_backup_waiver(run_id, ["mdm", "silver", "rdm"], "waive", tmp_path)
-    for store in ("mdm", "rdm", "silver", "bookkeeping", "change_journal"):
-        record_unit(run_id, "plans", store, "completed", tmp_path)
-    record_unit(run_id, "mirror_suspend", "suspended", "completed", tmp_path)
     monkeypatch.setitem(sys.modules, "edgar_warehouse.database_connections", types.SimpleNamespace(
         instance_url=lambda: "postgresql://not-a-real-address"
     ))
@@ -148,16 +140,13 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
     # The dry run identifies the idle server workers but does not disconnect or mutate anything.
     assert reset.main() == 0
     dry_run = capsys.readouterr().out
-    assert "data: 2 idle worker or suspended-mirror walsender session(s)" in dry_run
+    assert "data: 2 idle managed worker session(s)" in dry_run
     assert "Nothing dropped." in dry_run
     assert engines[-1].connection.statements == []
     assert not (tmp_path / "reinit-approvals.log").exists()
 
     # The approved reset records those workers and relies on the database drop's FORCE behavior.
-    monkeypatch.setattr(reset.sys, "argv", [
-        "reset-hosted-databases.py", "--words", "operator reset words",
-        "--progress-run-id", run_id, "--stores-folder", str(tmp_path),
-    ])
+    monkeypatch.setattr(reset.sys, "argv", ["reset-hosted-databases.py", "--words", "operator reset words"])
     assert reset.main() == 0
     reset_sql = engines[-1].connection.statements
     assert 'DROP DATABASE IF EXISTS "data" WITH (FORCE)' in reset_sql
@@ -166,9 +155,12 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
     assert 'DROP DATABASE IF EXISTS "control" WITH (FORCE)' in reset_sql
     approvals = [reset.json.loads(line) for line in (tmp_path / "reinit-approvals.log").read_text().splitlines()]
     assert approvals[-1]["sessions_to_disconnect"] == {"data": 2}
-    progress = snapshot(run_id, tmp_path)
-    assert progress["steps"]["reset"]["completed"] == 5
-    assert progress["steps"]["archive"]["units"]["load_files"] == "completed"
+    slots[:] = [("data", 1)]
+    assert reset.main() == 3
+    assert "data: 1 logical replication slot(s)" in capsys.readouterr().err
+    assert engines[-1].connection.statements == []
+    assert len((tmp_path / "reinit-approvals.log").read_text().splitlines()) == len(approvals)
+    slots.clear()
 
     before = len(approvals)
     blockers = [
@@ -184,18 +176,8 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
     assert engines[-1].disposed
 
 
-def test_only_a_verified_suspended_mirror_walsender_can_be_forced_out():
-    sessions = [("data", "walsender", "streaming", None)]
-    blockers, disconnectable = reset.classify_sessions(sessions, mirror_suspended=True)
-    assert blockers == {}
-    assert disconnectable == {"data": 1}
-
-    blockers, disconnectable = reset.classify_sessions(sessions, mirror_suspended=False)
-    assert blockers == {"data": 1}
-    assert disconnectable == {}
-
-    active = [("data", "walsender", "streaming", object())]
-    blockers, disconnectable = reset.classify_sessions(active, mirror_suspended=True)
+def test_replication_sender_blocks_a_database_drop():
+    blockers, disconnectable = reset.classify_sessions([("data", "walsender", "streaming", None)])
     assert blockers == {"data": 1}
     assert disconnectable == {}
 

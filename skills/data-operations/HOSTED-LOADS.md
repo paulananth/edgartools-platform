@@ -292,20 +292,15 @@ a batch before changing its size: the writer made three a batch (70 ms each) and
   the worker container's processes, end the lane process and the engine process (`kill -9` when `TERM` is ignored),
   and check the list is empty apart from the activity worker and exporter. Stop the watchers too. A step stopped
   mid-bundle redoes that bundle on restart; keep the run's bundle folders, since the restart resumes from them.
-- Before reset, stop clients that can reconnect. Check active loads and
-  Bookkeeping runs, waiting runs and leases. Resolve every open run first.
-  `infra/scripts/reset-hosted-databases.py` drops and recreates the `data` and
-  `control` databases, restores their owners and grants, and removes local
-  load-run files named by `worker.env`. It refuses active client sessions. It
-  does not create schemas or tables; source init commands do that afterward.
-### Recreate hosted stores for a fresh load
 
-The reset drops and recreates only the `data` and `control` databases. It
-preserves the hosted instance, `config`/Rules, Roles and Logins, and captured
-source files. The reset script restores database owners and grants. It does
-not create schemas or tables.
+### Reset hosted stores for a fresh load
 
-Use the private hosted folder:
+Drop the MDM, RDM, Silver, Bookkeeping and Change Journal schemas. Keep the
+instance, databases, Rules, roles, captures, local run files and Snowflake
+mirror. Reset does not recreate tables.
+Before first production use, rehearse reset, source init and restart on a
+disposable mirrored store. Require the same mirror to replicate again without
+retirement; a read-only plan does not prove this.
 
 ```bash
 STORES_DIR="$HOME/.config/edgartools/hosted"
@@ -315,83 +310,48 @@ MIRROR_SQL="<data-platform skill>/scripts/exposure/mirror_sql.py"
 MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
 ```
 
-1. Start a clear-progress run. Stop loads and clients. Confirm no open
-   Bookkeeping runs or leases.
-2. Stop and verify the mirror before reset approval:
-   ```bash
-   uv run --no-sync python "$MIRROR_SQL" suspend | uv run --no-sync python "$MIRROR_RUN"
-   uv run --no-sync python "$MIRROR_SQL" status | uv run --no-sync python "$MIRROR_RUN"
-   ```
-   Continue only when the result is `SUSPENDED`.
-3. Run readiness in preflight mode:
-   ```bash
-   uv run --no-sync python <this skill>/scripts/readiness.py --stores "$STORES_DIR" \
-     --progress-run-id <id> --progress-step preflight
-   ```
-   Preflight skips only `MIRRORED`; final readiness still checks it. Stop on
-   every other failed check.
-4. Record backups or the approved source-rebuild waiver for MDM, Silver and
-   RDM. Bookkeeping and Change Journal need no backup under standing policy.
-   The no-backup path rebuilds MDM and Silver from retained captures and RDM
-   from published Git codes.
-5. Review each store's live table inventory with
-   `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store>
-   --progress-run-id <id>` for `mdm`, `rdm`, `silver`, `bookkeeping`, and
-   `change_journal`. These read-only plans show live table names and digests.
-   Do not apply them; the database reset below owns the change.
-6. Record the verified mirror status in this clear run:
-   `uv run --no-sync python "$MIRROR_SQL" status | uv run --no-sync python "$MIRROR_RUN"
-   --progress-run-id <id> --progress-unit suspended --stores-folder "$STORES_DIR"`.
-7. Show database owners, grants, sessions and local run-file scope:
-   `uv run --no-sync python infra/scripts/reset-hosted-databases.py --progress-run-id <id> --stores-folder "$STORES_DIR"`.
-   Stop if it lists blocking sessions. Stop each listed client, then run this
-   read-only command again.
-8. Ask: **"Do you approve dropping and recreating the `data` and `control`
-   databases, restoring their owners and grants, and deleting the local
-   Bookkeeping load-run files reported by the script? This preserves the
-   instance, `config`/Rules, Roles and Logins, and captured source files. The
-   reset does not create schemas or tables; the init commands below do."**
-   Wait for a clear answer. Pass the operator's exact words to:
-   `uv run --no-sync python infra/scripts/reset-hosted-databases.py --progress-run-id <id> --stores-folder "$STORES_DIR" --words "<exact approval>"`.
-   Stop on any refusal or failure.
-9. Recreate store schemas and permissions with the owner login and runtime
-   roles, as listed in `skills/data-platform/STORES.md`:
-   ```bash
-   uv run --no-sync edgar-warehouse mdm init --application-role "<MDM application role>"
-   uv run --no-sync edgar-warehouse rdm init --runtime-role "<RDM runtime role>"
-   uv run --no-sync edgar-warehouse bookkeeping init --runtime-role "<control runtime role>"
-   uv run --no-sync edgar-warehouse change-journal init --runtime-role "<control runtime role>"
-   uv run --no-sync edgar-warehouse silver init --runtime-role "<Silver runtime role>"
-   bash infra/scripts/deploy-silver.sh "$STORES_DIR/owner.env"
-   uv run --no-sync python <this skill>/scripts/rdm_restore_published.py --progress-run-id <id>
-   ```
-   Verify RDM versions against `pin.json`. Do not reinitialize `config`/Rules.
-10. Reconcile the mirror with an add-only plan from its live table list; do
-    not remove a mirrored table:
-    ```bash
-    uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" \
-      > "$STORES_DIR/clear-runs/<id>/mirror-before.json"
-    jq -c '[.[] | "\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"]' \
-      "$STORES_DIR/clear-runs/<id>/mirror-before.json" \
-      > "$STORES_DIR/clear-runs/<id>/mirror-names.json"
-    ALTER_SQL="$(uv run --no-sync python "$MIRROR_SQL" alter --add-only --mirrored \
-      "$STORES_DIR/clear-runs/<id>/mirror-names.json")"
-    if [ -n "$ALTER_SQL" ]; then printf '%s\n' "$ALTER_SQL" \
-      | uv run --no-sync python "$MIRROR_RUN"; fi
-    uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" \
-      --progress-run-id <id> --progress-unit reconciled --stores-folder "$STORES_DIR"
-    ```
-11. Restart the mirror only after store initialization:
-    `uv run --no-sync python "$MIRROR_SQL" restart | uv run --no-sync python "$MIRROR_RUN" --progress-run-id <id> --progress-unit restarted --stores-folder "$STORES_DIR"`.
-    Read it back. Continue only when every configured table is `REPLICATING`
-    and matches the record:
-    `uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" --progress-run-id <id> --progress-unit readback --stores-folder "$STORES_DIR"`.
-12. Run final readiness with `--progress-step readiness`. This includes the
-    hard `MIRRORED` gate. Start a fresh load only after it prints `READY`.
-
-**Stop rule:** stop on a failed check, open Bookkeeping run, blocking client,
-refusal, or failed mirror read-back. Keep the mirror suspended. Do not start
-the fresh load until final readiness passes.
+1. **Stop.** Stop loads and every client that can reconnect to `data` or `control`.
+   Resolve running, waiting and blocked Bookkeeping runs and their leases. Run
+   `uv run --no-sync python "$MIRROR_SQL" suspend | uv run --no-sync python "$MIRROR_RUN"`.
+   Run the same pipeline with `status`; require `SUSPENDED`. Do not drop the
+   mirror, its target, the databases, or the CDC slot or publication by hand.
+2. **Prepare.** Start a run with `uv run --no-sync edgar-warehouse hosted-store-clear-progress start --stores-folder "$STORES_DIR"`; save the returned ID as `RUN_ID`.
+   Run `uv run --no-sync python <this skill>/scripts/readiness.py --stores "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-step preflight`.
+   Require `CLEAR PREFLIGHT READY`; this defers only `MIRRORED`.
+   Verify backups for MDM, Silver and RDM with `hosted-store-clear-progress verify-backups`,
+   or record the operator's written source-rebuild waiver:
+   `uv run --no-sync edgar-warehouse hosted-store-clear-progress waive-backups --stores-folder "$STORES_DIR" --run-id "$RUN_ID" --store mdm --store silver --store rdm --words "<exact waiver>"`.
+   Bookkeeping and Change Journal do not require backups.
+   For each store (`mdm`, `rdm`, `silver`, `bookkeeping`, `change_journal`), run
+   `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --progress-run-id "$RUN_ID"`.
+   Review all five live plans and their digests. Record suspension with
+   `uv run --no-sync python "$MIRROR_SQL" status | uv run --no-sync python "$MIRROR_RUN" --progress-run-id "$RUN_ID" --progress-unit suspended --stores-folder "$STORES_DIR"`.
+3. **Ask.** Show the target, live plans, digests and backup decision. Ask:
+   **"Do you approve dropping these five store schemas and their objects using
+   the plans shown, keeping both PostgreSQL databases, Rules and the existing
+   Snowflake mirror? The reset does not recreate tables."**
+   Use the operator's exact words. If scope or approval is unclear, ask one
+   specific question before applying.
+4. **Reset.** Apply one reviewed plan at a time:
+   `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --apply --with-suspended-mirror --progress-run-id "$RUN_ID" --plan-sha256 <reviewed digest> --words "<exact approval>"`.
+   Stop on the first refusal, changed plan, blocked session or missing receipt.
+   Stop each blocking client at its source; do not terminate it by hand.
+5. **Initialize from source.** Follow [Apply store DDL](../data-platform/STORES.md#apply-store-ddl)
+   for the five dropped stores, including Silver deployment. Skip Rules.
+   Run `uv run --no-sync python <this skill>/scripts/rdm_restore_published.py --progress-run-id "$RUN_ID"`
+   to restore and verify published codes. Use a new load label.
+6. **Turn the existing mirror back on.** Compare the live table list to the
+   managed mirror record. Apply only the approved additions with
+   `mirror_sql.py alter --add-only` (see [Hosted mirroring](../data-platform/HOSTED-MIRRORING.md)).
+   Record `verify | mirror_run.py --progress-unit reconciled`, then
+   `restart | mirror_run.py --progress-unit restarted`, then
+   `verify | mirror_run.py --progress-unit readback`, with `--progress-run-id "$RUN_ID"`
+   and `--stores-folder "$STORES_DIR"` on each runner invocation. Require exact
+   membership and `REPLICATING` for every configured table. Restart takes a
+   fresh snapshot and clears the change feed. Never retire the mirror.
+7. **Verify.** Record the mirror readback in `sources/managed-mirror.yaml`
+   and run the readiness command from step 2 with `--progress-step readiness`.
+   Do not start a load until final readiness prints `READY`, including `MIRRORED`.
 
 
 ## Dropping objects nothing reads
