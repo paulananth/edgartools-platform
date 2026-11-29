@@ -168,7 +168,7 @@ Read [STORES.md](../data-platform/STORES.md), "Qualify Silver storage", before d
 
 ## Install and enable one source
 
-Read [INSTALL-SOURCE.md](INSTALL-SOURCE.md) when the task is to load and master one Rules source before the next. On the hosted instance read [HOSTED-LOADS.md](HOSTED-LOADS.md) first.
+Read [INSTALL-SOURCE.md](INSTALL-SOURCE.md) when the task is to load and master one Rules source before the next. On the hosted instance read [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) (fresh store, new source, first load) or [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) (each later load), then [HOSTED-LOADS.md](HOSTED-LOADS.md).
 
 ## Load a capture
 
