@@ -6,9 +6,8 @@ Part of the `aws-snowflake-operations` skill: [SKILL.md](SKILL.md) says when to 
 
 The platform has one container image, built from `Dockerfile`: the loader. It holds the locked dependencies, the compiled source
 engine and the repository's `edgar_warehouse`, `rules`, `sources`, `destination` and `skills`, and `/app/COMMIT`, the commit it
-was built from (readiness and the gate read it in place of git). Its entrypoint is the load worker
-(`skills/data-operations/scripts/activity_worker.py`); any other command runs by overriding the entrypoint
-(`python -m edgar_warehouse ...`). Nothing else in the repository builds an image.
+was built from (readiness and the gate read it in place of git). Its entrypoint is the load worker (the activity worker of the data-operations skill); any other command runs by overriding the
+entrypoint. Nothing else in the repository builds an image.
 
 | What | Where |
 |---|---|
@@ -31,7 +30,6 @@ A local build, with the configured Docker context (`docker info` answers; leave 
 
 ```bash
 docker build --build-arg COMMIT=$(git rev-parse HEAD) -t edgartools-loader:local .
-docker run --rm --entrypoint edgar-warehouse edgartools-loader:local --help
 ```
 
 After a build, check `docker system df` and clear unused build cache with `docker builder prune`; keep named volumes.
