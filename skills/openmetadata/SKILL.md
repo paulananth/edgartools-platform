@@ -161,10 +161,10 @@ unsupported edges are absent and unrelated metadata is preserved. A repeated
 repair must find no further removals. If ownership or evidence is uncertain,
 leave the edge unconfirmed and report it.
 
-The corrected configuration-only publisher publishes vocabulary and genuine
+The configuration-only publisher publishes vocabulary and genuine
 metadata lineage without inferred fact edges; live relationship evidence is
 not a prerequisite for that publication. A skill update alone is not a runtime
-guard: an older publisher that still infers endpoint/type edges must be
+guard: a publisher that infers endpoint/type edges must be
 corrected and tested before reusing that path. Normal publication is not
 authorization for unrelated or uncertain edge cleanup.
 
@@ -198,9 +198,8 @@ Assets are a separate assignment. Read product membership with
 to more than one real product. "Data Product Domain Validation" stays enabled:
 a product on an asset must match that asset's domains. Do not disable it to
 force a product onto an asset in another domain. Do not invent owners. The
-local catalog had no native data products at first. The fundamental
-analytics package in the data-catalog model is already three tables of that
-subject, not one of these native objects.
+fundamental analytics package in the data-catalog model is already three tables
+of that subject, not one of these native objects.
 
 ## Glossary, classification and [consumer exposure tags](references/EXPOSURE-TAGS.md)
 
@@ -211,7 +210,7 @@ terms, the kinds of one domain's identity, and the relationship types. The
 description is the definition paragraph plus the Avoid line. New terms start
 as `Suggested`. Create no owners; preserve existing review status and curation.
 
-Reuse the corrected publisher's glossary-term update path: GET the existing
+Use the publisher's glossary-term update path: GET the existing
 identity, then PATCH only `displayName` and `description`; PUT creates a missing
 term. On 2.0.7, a full native PUT without `relatedTerms` can erase existing
 curation. Preserve unrelated term relations and status; remove a relation only

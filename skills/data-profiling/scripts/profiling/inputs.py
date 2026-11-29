@@ -158,7 +158,7 @@ class Flattener:
         else:
             self._columns(record, part, row, "", flat)
         if self.keyed_depth:
-            # Entries from different keys/documents can now share a column.
+            # Entries from different keys/documents can share a column.
             # Refuse a new lossy DOUBLE inference before any table is loaded.
             for column, value in flat.items():
                 kind = "fractional" if isinstance(value, (float, Decimal)) else (

@@ -150,7 +150,7 @@ def _gap(before: str | None, after: str | None) -> str:
 
 def distribution_drift(old: dict | None, new: dict | None) -> str | None:
     """How far a column's distribution moved, when it moved enough to report; None otherwise
-    (or when either delivery has no distribution, as findings approved before it was kept)."""
+    (or when either delivery has no distribution, as findings approved without one)."""
     if not old or not new:
         return None
     if old["kind"] != new["kind"]:

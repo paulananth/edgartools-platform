@@ -1,6 +1,6 @@
 """Compare complete configured XML projection with an independent lxml decoder.
 
-Qualification only: never imports a retired platform parser or writes master data.
+Qualification only: never imports a platform parser or writes master data.
 Header expectations and total count come from pinned GLEIF publisher metadata.
 The independent decoder is a test oracle, not an application reading path.
 """

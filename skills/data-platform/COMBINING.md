@@ -346,8 +346,7 @@ Name Matching lookup/composition has exact fixture and pinned-file qualification
 
 The installed proof qualifies the full Company population from the raw capture,
 replay and recovery: a killed worker
-resumed, and a second pass that changes nothing. The older Company
-and GLEIF readers are deleted. Activating a source Rules version
+resumed, and a second pass that changes nothing. Activating a source Rules version
 still needs the operator's approval.
 
 
@@ -381,8 +380,7 @@ configured business address per CIK. Empty ticker/form text and null values
 are excluded explicitly. Missing collections become `[]`; a missing business
 address becomes null. Capture checks run before any row filtering or key skip.
 
-Those installed empty-store gates passed (#905, #907), and the older Company
-reader is deleted.
+Those installed empty-store gates passed.
 
 ## Whole-source Golden Copy projection for the waterfall pass
 

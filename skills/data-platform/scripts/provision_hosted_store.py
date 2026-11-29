@@ -251,7 +251,7 @@ def provision(conn, held: dict[str, tuple[str, set[str]]], admin: str, confirm: 
                         done.append(f"create group {group}")
                         if confirm:
                             cur.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(sql.Identifier(group)))
-                    elif row[0] and group not in held:  # a login of an earlier layout: its privileges stay, its login ends
+                    elif row[0] and group not in held:  # a login: its privileges stay, its login ends
                         done.append(f"{group} stops being a login and stays a group")
                         if confirm:
                             cur.execute(sql.SQL("ALTER ROLE {} NOLOGIN").format(sql.Identifier(group)))
@@ -284,7 +284,7 @@ def provision(conn, held: dict[str, tuple[str, set[str]]], admin: str, confirm: 
             done.append(f"{database}: connect for {', '.join(readers)} (never TEMPORARY: run-time code creates no table)")
             if confirm:
                 cur.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(database)))
-                for role in readers:  # a store provisioned earlier granted TEMPORARY: take it back
+                for role in readers:  # readers hold CONNECT, never TEMPORARY
                     cur.execute(sql.SQL("REVOKE TEMPORARY ON DATABASE {} FROM {}").format(sql.Identifier(database), sql.Identifier(role)))
                     cur.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(database), sql.Identifier(role)))
                 if READER in held:  # the diagnostic login reads catalogs and statistics: CONNECT, never a table

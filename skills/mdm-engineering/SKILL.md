@@ -422,8 +422,7 @@ from the installed bundle.
   without replacing a patch's original fields with an accumulated snapshot. Test an omitted current
   field, a retraction, reversed row order and a future revision.
 - **An installed-bundle test reads the committed rules.** `tests/engine/test_data_skill_bundle_postgres.py`
-  installs from the commit's HEAD, so uncommitted rules give a stale answer (its policy digest was the
-  old one). Commit first, then `uv sync --all-extras --group dev --reinstall-package edgartools-platform`,
+  installs from the commit's HEAD, so uncommitted rules give a stale answer. Commit first, then `uv sync --all-extras --group dev --reinstall-package edgartools-platform`,
   then run it.
   A shared namespace ships only the files its owning wheel lists: add a new runtime module to that wheel's
   inclusion table and prove its installed import; a checkout import cannot establish package completeness.
@@ -460,7 +459,7 @@ Exclude temporary-directory symlink aliases from artifact uploads; count each
 expected engine/kind/case once and refuse missing or contradictory outcomes.
 
 **Count a store through its record reader, never its tables.** Governed
-storage keeps the records in its own tables, so a count of the old `mdm`
+storage keeps the records in its own tables, so a count of the `mdm`
 tables reads an empty store whatever the run did. Count with `inspection.counts` and each
 source record's current pointer, and grant the verifier what the installed
 test grants. A proof whose counts are all zero proved nothing: treat it as

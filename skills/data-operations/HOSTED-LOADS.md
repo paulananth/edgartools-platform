@@ -23,8 +23,7 @@ and timeouts; RDM holds its codes and silver a table per spec; every step has a 
 session; disk and load average have room; the access audit of the database has no failing control; every duty file's login connects to the databases of its duty (names only, a
 driver's text is never kept); the run's state file is this store's, or is shown as one that will be set aside, with its count of done
 steps; and the merge policy, every Dataset Contract and every worker profile are registered and granted (init steps 5 to 7). The gate is not the init runbook: after a reset, walk every runbook step,
-say in the report which ran and which did not, and never write a step off without reading why (a catalog step was once called
-unconfigured when its file existed). A fact that cannot be
+say in the report which ran and which did not, and never write a step off without reading why. A fact that cannot be
 read is a failure. Fix what it names and run it again; there is no switch to skip it. `MIRRORED unreadable (Snowflake error
 090073)` is Snowflake refusing the warehouse: a resource monitor (the platform's is the access root's `snowflake_resource_monitor`)
 is over its quota. A monitor
@@ -164,9 +163,9 @@ with all of them; when its sessions take the store over the limit, the controlle
 kept spare (`stores:`) covers the cycle between a step opening sessions and the next reading.
 
 ## The shortest time to load everything
-The goal is every document loaded in the least wall-clock time. Each rule below removed a wait or a restart.
+The goal is every document loaded in the least wall-clock time. Each rule below saves a wait or a restart.
 - **The longest chain of steps sets the time, so every lane starts at once.** The lane count is the workers the compute carries over the
-  widest first step's workers: more lanes than that were killed by memory and cost a rerun.
+  widest first step's workers: more lanes than that are killed by memory and cost a rerun.
 - **Nothing runs beside a load that it does not need.** The catalog (OpenMetadata) takes no part in a load: no readiness check, no
   per-step publish, and its stack stays stopped, because its memory starves the container runtime. A plan or smoke run before a
   load repeats readiness and is skipped.
@@ -197,7 +196,7 @@ The goal is every document loaded in the least wall-clock time. Each rule below 
   runs it: `readiness.py --build-engine`. A step that fails with a missing method or an unknown normalizer on today's `main` is
   a stale engine, not a data fault: rebuild, then run the gate again.
 - **A load that ends at once after a reset has read a stale state file.** The state file's `chain store` line names the store and
-  the database's generation; a line with no generation comes from before generations were recorded and cannot show the store was not
+  the database's generation; a line with no generation cannot show the store was not
   made again, so it is set aside (kept, renamed). A load that ran no step and printed `chain done` is the sign: look at the file's
   marker, set a file with an old marker aside, and start again. Done steps cost one call each, so setting a file aside loses little.
 - **`EDGAR_WAREHOUSE` names the executable** (`.venv/bin/edgar-warehouse`), never its folder: a folder fails with

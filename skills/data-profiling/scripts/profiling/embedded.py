@@ -162,7 +162,7 @@ def from_findings(findings: dict) -> list[dict]:
     found = []
     for p in findings["parts"]:
         evidence = p.get("derived_evidence") or {}
-        # Findings from before the identifier was recorded: a one-column record key is it.
+        # Findings that record no identifier: a one-column record key is it.
         column = evidence.get("column") or (p["record_key"]["columns"][0] if len(p["record_key"]["columns"]) == 1 else None)
         if p.get("derived_from") and column:
             found.append({"part": p["part"], "from": p["derived_from"], "column": column,

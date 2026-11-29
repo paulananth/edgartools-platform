@@ -60,7 +60,7 @@ A part classed reference data becomes a code set version in RDM
    set>/<version>/`: publish to a scratch folder and copy those two, then check
    the canonical file's sha256 equals the pin. With no RDM database live, use a
    disposable PostgreSQL 16 with its own database named `rdm` (`rdm init`
-   refuses another) and a runtime login, as the earlier code sets did.
+   refuses another) and a runtime login.
    `pin.json` there holds `{code_set, version, sha256}`, which a consumer pins.
 
 A table kept as a map of code to fields drafts with

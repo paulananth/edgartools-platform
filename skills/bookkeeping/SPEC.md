@@ -53,18 +53,17 @@ source or operation name.
   worker's own Journal intent.
 
 Workers built are the keys of `PROFILES` in `edgar_warehouse/workers/__init__.py`.
-The acquisition, source-evidence and per-source capabilities this section used
-to list were in-process callbacks and are deleted; each returns as a worker
-under its own ticket. Journal delivery uses the shared Change Journal adapter.
+The acquisition, source-evidence and per-source capabilities are not in-process
+callbacks; each is a worker under its own ticket. Journal delivery uses the
+shared Change Journal adapter.
 
 ## Rules ownership and lifecycle
 
-The operator assigned Codex the required Rules integration during this task,
-including schema, resolver and runner. This extends Claude's planned single
+The Rules integration (schema, resolver and runner) extends the single
 rules documents with the `pipeline` document kind. No other
 configuration table is created. The implementation lives in the existing
-`edgar_warehouse.rules` package; Claude should reuse it when adding its parse
-engine, proof runner and skill commands, rather than implement another store.
+`edgar_warehouse.rules` package; the parse engine, proof runner and skill
+commands reuse it rather than implement another store.
 
 Files remain the authoring surface. `Rules.save` stores canonical JSON and
 its SHA-256 as an immutable draft. Proof pins the body digest and input batch
@@ -381,7 +380,7 @@ Still required before the supplied plan is complete:
 3. Bind capture acquisition fences and parse/silver/gold operations to shared
    capability descriptors, preserving current stage order and entry points.
    `artifact.copy` must not be presented as provider API capture or parsing.
-   Version 2 now supplies stage-specific worklists and verified-output input
+   Version 2 supplies stage-specific worklists and verified-output input
    chains. The business acquisition and transformation capabilities still
    need integration; the transformation used in acceptance is a test fixture.
 4. Finish the Rules proof evaluator and runner integration with Claude's
@@ -397,12 +396,10 @@ No AWS rollout, legacy database reset or retirement is performed here.
 
 ## Examples
 
-- Acquisition, at first: only the Company submissions feed was
-  active. Its Company target was removed, unrun;
-  capture returns with the configured capture worker (L8). Today's Company
-  route is in `docs/company-only-acquisition.md`.
-- Workers, at first: `artifact.copy`, `jsonl.count`, `source.read`,
-  and the MDM merge and publish workers, since replaced by `mastering.merge`; the SEC Company and acquisition workers were
-  mastering to-do 20c, Person 20d.
+- Acquisition: the Company target carries no capture step; capture belongs to
+  the configured capture worker (L8). The Company route is in
+  `docs/company-only-acquisition.md`.
+- Workers: the keys of `PROFILES`; the SEC Company and acquisition workers
+  belong to mastering to-do 20c, Person to 20d.
 - A manifest consumer key: `"consumer": "mastering/company"`.
 - The live sources qualified end to end: SEC and GLEIF.

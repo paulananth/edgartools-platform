@@ -1,4 +1,4 @@
-"""Reload the RDM database from the published code sets (ticket 189).
+"""Reload the RDM database from the published code sets.
 
 `rules/reference/published/<set>/<version>/` keeps a version's codes, labels and crosswalk (canonical.jsonl)
 and its sha256 (pin.json), but not the code set's own words or where its codes came from. Those are in

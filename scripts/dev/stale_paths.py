@@ -1,4 +1,4 @@
-"""List the repository paths a guide names that do not exist (ticket 85).
+"""List the repository paths a guide names that do not exist.
 
 Reads each file given (default: CLAUDE.md and AGENTS.md), takes every token
 that looks like a repository path (it has a slash and starts with a top-level

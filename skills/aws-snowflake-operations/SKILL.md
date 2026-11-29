@@ -12,8 +12,7 @@ Read before any AWS, Snowflake, Terraform, image or deploy command.
 **The platform lives in AWS account `690839588395` (current/active).** All `edgartools-*`
 resources, ECR images, ECS clusters, and Terraform state should target `690839588395`.
 
-**Account `077127448006` is DECOMMISSIONED and empty.** Everything was migrated to
-`690839588395` first, then the old account was torn down.
+**Account `077127448006` is DECOMMISSIONED and empty.**
 - **Final closure is a ROOT action.** The `cli-access` IAM user in `077127448006` *cannot*
   close the account: closure or suspension is done through root sign-in or the AWS
   Organizations management account. What was left in place is reaped when the account is closed.
@@ -220,7 +219,7 @@ notes is not the live one. The order:
   needs tens of rows; only estimating full-run cost needs the whole table.
 - Before running a multi-step workflow step by step by hand, look for the one already built (a
   Bookkeeping run, a committed script).
-- **The account holds no state machine of the old pipeline.** A load's one state machine is
+- **The account holds one state machine for loads:**
   `infra/load-pipeline/state-machine.asl.json`, run by the data-operations skill's pipeline. Before a state
   machine is deleted, its definition and tags are saved outside the repository (`describe-state-machine`,
   `list-tags-for-resource`), and the check is that nothing runs it: no running execution, no schedule, no
@@ -258,7 +257,7 @@ notes is not the live one. The order:
 - The mirror operator makes, reads back and changes the managed Postgres mirrors, and nothing else: a key-pair service user
   (`~/.config/edgartools/mirror-operator/mirror-operator.env`, key in that folder, mode 0600) whose role holds the
   `SNOWFLAKE.POSTGRES_MIRROR_ADMIN` application role and owns the Postgres instance, since `CREATE_MIRROR` refuses any role
-  that does not own it. The ownership was moved with `COPY CURRENT GRANTS`, and the administrator holds the operator role, so it
+  that does not own it. The role holds ownership through `COPY CURRENT GRANTS`, and the administrator holds the operator role, so it
   keeps control of the instance. Prove it by connecting with the key: the mirror procedures are listed, and creating a database
   and reading account usage are refused.
 - An access change made by an account owner's SQL, before the access-admin identity exists, is the same objects as the Terraform

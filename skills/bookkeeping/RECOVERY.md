@@ -3,7 +3,7 @@
 Read [INDEPENDENCE.md](INDEPENDENCE.md) before selecting an execution recovery
 path. `bookkeeping resume` rechecks retained evidence and reopens the run; the
 workers then continue it. The restricted-role and recovery gates
-(mastering to-do 20b) have not run yet, so do not claim qualified recovery. A
+(mastering to-do 20b) have not run, so do not claim qualified recovery. A
 dependency failure is implementation work, not a reason to reintroduce a loader
 into control.
 

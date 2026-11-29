@@ -16,21 +16,20 @@ and what must never happen to it?**
 ## Status of each rule
 
 Rules marked **live** are in `rules/` and proved. Rules marked **switched on
-in the files** are in `policy.yaml`; a new run uses them. OpenFIGI's earlier
-rules (switched on; those switch-ons ended with them)
-were replaced by one dataset,
-`openfigi.security.v4`, and three rules that wait for their switch-on.
+in the files** are in `policy.yaml`; a new run uses them. OpenFIGI's rules
+are one dataset, `openfigi.security.v4`, and three rules that wait for their
+switch-on.
 
 ## The mastering process (decided; being built)
 
-The operator replaced the per-kind design ("secutiy is the kind
+The operator ruled for one process over all identifiers, not one per kind ("secutiy is the kind
 cusip and isin are diffrant identifiers of the same securities", "there
 should be one processing with all the identifier", "first lookup if not exists
 then master", "mastering must create an unique id and the unique id joins with
 all the other tables cross refrence and silver"). Built so far: a record
 carries lists of identifiers (part A1), OpenFIGI's one load with every
 listing FIGI as an identifier and one master id in silver (part B1),
-N-PORT's pairing by FIGI removed (part B2), each listing's currency (part
+N-PORT with no pairing by FIGI (part B2), each listing's currency (part
 B3), the merge by a shared FIGI (part A2a: the FIGI rule's `on_several:
 merge`), the CUSIP-first bind (part A2b: N-PORT's CUSIP rule's
 `on_conflict: first`); all switched on ("Do limited
@@ -86,13 +85,11 @@ CUSIPs, the old one with its last-seen date).
   answers together; every bundle runs in parallel. Its record keeps the
   identifier asked and every listing's FIGI, ticker and ticker + exchange. Most
   ISIN answers share a listing FIGI with one CUSIP answer's Security; the
-  rest mint their own, and a few consolidate. The ISIN target, `figi_ids`, `figi_cusips`, `attach` and
-  `answers_cusip` / `answers_isin` go. Each listing
+  rest mint their own, and a few consolidate. Each listing
   stays in the Listing table ("need a separate table for listing").
 - **13F adds fields, second**, the same way: look up first, then mint.
 - **N-PORT adds fields.** A holding's record looks up its CUSIP, ISIN or other
-  issued identifier; it mints only when none is found. Its seven pairing steps
-  (`cusips_found` to `fold`) go.
+  issued identifier; it mints only when none is found.
 - **Form 4** finds its Security by the issuer's trading symbol: the
   `security_symbols` target reads only each filing's issuer and symbol, and
   `form4-security-ticker` binds the symbol to the one Security OpenFIGI gave
@@ -111,7 +108,7 @@ priority").
 | Field | From |
 |---|---|
 | name | OpenFIGI, 13F, N-PORT |
-| security type, security type 2, market sector, security description | OpenFIGI: the one value the listings state, else the US composite's, else the ISIN country's composite's (description is new to MDM, "Same rule as name") |
+| security type, security type 2, market sector, security description | OpenFIGI: the one value the listings state, else the US composite's, else the ISIN country's composite's (description: "Same rule as name") |
 | title of class, share class, issuer | 13F, N-PORT; the issuer by N-PORT's issuer LEI |
 | asset category, issuer type, investment country, currency, restricted, derivative category | N-PORT: the value the most holdings file; a tie keeps none ("Most-filed value"). Only on the Security in MDM; the holding row in silver does not repeat them (one system of record), except its currency code, the unit of its own value ("Keep it on the row"). **To build**: today they are in silver only |
 
@@ -122,7 +119,7 @@ it in their own tickets ("Security now, others next tickets").
 
 | Never | Instead |
 |---|---|
-| Join two Securities on a ticker, a ticker and exchange, or a Bloomberg ID | Lookup only. Today FIGI is lookup only too; "The mastering process" makes it matching |
+| Join two Securities on a ticker, a ticker and exchange, or a Bloomberg ID | Lookup only (the composite and share-class FIGIs are lookup only too; a listing FIGI matches, "The mastering process") |
 | Let one identifier sit on two Securities | Every proof counts `identifiers_on_two_masters`; it must be 0 |
 | Let an OpenFIGI ISIN answer create a second Security for an issue its CUSIP answer already made | It joins that Security by a shared listing FIGI in MDM; FIGIs leading to two Securities merge them, the oldest surviving (built, A2a; a pair a steward split stays apart and goes to review) |
 | Let a filed CUSIP and ISIN merge two Securities | Never: the record binds by its CUSIP, else an ISIN; an ISIN another Security holds is not added |
@@ -143,24 +140,21 @@ CUSIP). Each source keeps its own record on it; MDM merges them.
 | SEC 13F | `sec.thirteenf.securities.v2` | Yes (live) | CUSIP, name and title as filed, a filed FIGI |
 | OpenFIGI | `openfigi.security.v4` (both kinds asked) | Yes, and first (on) | All ten OpenFIGI fields and every listing; the CUSIP or ISIN asked and every listing's FIGI as identifiers |
 
-The ranking that fills a field: OpenFIGI, then 13F, then N-PORT (operator: "this should be second source", then "Load and priority"; it
-replaces "make openfigi priority 1 and 13f last").
+The ranking that fills a field: OpenFIGI, then 13F, then N-PORT (operator: "this should be second source", then "Load and priority").
 Each of the three runs as a `mastering` target of Bookkeeping, and records its files in the
 Change Journal: read, reduce, combine, record, prepare, merge, processed.
 `rules/merge/kinds/security.yaml`, `defaults.sources`.
 
 ## Keys and identifiers
 
-Today's keys and identifiers. "The mastering process" above replaces the
-identifier part.
+Keys and identifiers by dataset; the identifier rules are in "The mastering process" above.
 
 - **Record key (decided):** N-PORT gives one record per Security keyed by its
   CUSIP, else its ISIN (operator: "One master record ... why
   can't one run captures all attributes and builds the cross reference").
   The key has no fixed format; CUSIP and ISIN are each checked as
   identifiers, so a bad check digit is held back under its own identifier's
-  reason. One dataset, `sec.nport.security.v2`, replaces the two v1 datasets
-  (a new record key is a new dataset); one target, `mastering`.
+  reason. One dataset, `sec.nport.security.v2` (a new record key is a new dataset); one target, `mastering`.
 - **Identifiers (match):** `cusip` and `isin`, each verified by its check
   digit (`rules/identifiers/`).
 - **Cross-references (lookup only):** the only listing's FIGI, the composite
@@ -256,8 +250,8 @@ states one name for nearly every CUSIP. OpenFIGI gives no title, so
 N-PORT, then 13F, fill the title of class. A Security OpenFIGI did not find
 takes N-PORT's filed name, else 13F's.
 
-**Decided, built, not yet proved:** the one N-PORT dataset replaced the two
-in this list and in the matching rules. A change to this list or to a rule
+**Decided, built, not yet proved:** the one N-PORT dataset is in this list and
+in the matching rules. A change to this list or to a rule
 moves the Mastering Policy's digest, so it needs its test run and the
 operator's approval of the new digest (data-onboarding, "a merge-rule change
 moves pinned digests").
@@ -271,20 +265,14 @@ review ("Held back, never dropped", below).
 
 **A Security has one issuer at a time** (relationship types version 3; operator). Two source records of one Security that name two issuers over overlapping periods set both ISSUED_BY links aside and open the review `conflicting_targets`; a changed issuer is two periods of history. This is the same answer inside one record (two issuers, no link).
 
-**N-PORT carries every ISIN filed with a CUSIP** (it
-replaces "Use FIGI to add pairs too" and its rules
-`figi-agree.yaml`, `figi-offers.yaml`, `figi-attach.yaml`, all deleted). MDM
+**N-PORT carries every ISIN filed with a CUSIP.** MDM
 binds the record by its CUSIP, else an ISIN; a listed ISIN failing its check
 digit is left out, the record kept.
 
-**OpenFIGI: one load, every listing FIGI an identifier** (it replaces the earlier ISIN target, which joined an ISIN answer to its
-CUSIP's Security through `figi-ids.yaml`, `isin-figi-cusips.yaml` and
-`isin-attach.yaml`, all deleted). A CUSIP answer and an ISIN answer of one
-security meet in MDM by a shared listing FIGI. Until part A2, an answer whose
-FIGIs lead to two Securities waits for review, and the result can depend on
-the order the bundles load.
+**OpenFIGI: one load, every listing FIGI an identifier.** A CUSIP answer and an ISIN answer of one
+security meet in MDM by a shared listing FIGI.
 
-**An ISIN-only holding keeps its own record, keyed by its ISIN** (the fold into a CUSIP's row by FIGI, `fold.yaml`, is deleted). It
+**An ISIN-only holding keeps its own record, keyed by its ISIN.** It
 meets the CUSIP's record filed with that ISIN in MDM, by the ISIN, and its
 silver holding row is keyed by its ISIN.
 
@@ -390,11 +378,10 @@ until the operator permits it.
 
 ## Proving a change
 
-**Check the premise in the rules before measuring.** A count taken with code a ticket has since removed is not evidence (folded Securities were once counted with a FIGI fold that had already been ended, and the operator ruled on that number). Read the current rules for the step first, then measure the behaviour that runs, with a test.
+**Check the premise in the rules before measuring.** A count taken with code a ticket has removed is not evidence. Read the current rules for the step first, then measure the behaviour that runs, with a test.
 
 Prove a Security contract or merge rule at the level [Choose the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof) names. The whole quarter is that proof only when the claim is the quarter's totals or switch-on. When it is, a quarter, one record per Security, takes hours a pass on a laptop; keep it on power ("Make the Securities run faster").
 
-OpenFIGI first was switched on from the completed figi-full store. CUSIP answers created the Securities. ISIN bundle 1 held the new case, one CUSIP offered two ISINs that share a FIGI. Bundles 2–8 stayed unchecked. Its ISIN target reads the complete CUSIP runs' `figi_ids`, so those CUSIP runs finish first in the same store.
 - Report counts only: Securities, held back by reason, identifiers on two
   Securities. Never an identifier or a name from the data.
 
