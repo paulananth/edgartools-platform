@@ -311,6 +311,23 @@ only when the same mirror and target show the exact expected tables in
 `REPLICATING`, the old fixture rows are absent, and a new committed fixture
 row reaches the base mirror table. A dry-run plan is not a rehearsal pass.
 
+**Reading the operator's request.** Map the words to the live state, then act on
+the smallest reviewed step; do not restart the workflow or ask what the state
+already answers.
+- "Sync tables to the mirror": compare the managed record, the PostgreSQL
+  publication and the Snowflake listing. Reattach missing bindings (step 6),
+  add missing target tables (add-table workflow in the mirror reference), then
+  refresh and read back (step 7). Never rename or retire the mirror.
+- "Add new tables to the mirror": the add-table workflow, add-only.
+- "Keep everything intact": no drop, rename, retire or replacement of the
+  instance, databases, mirror or target; only add-only changes.
+- "Continue" or "go on": resume the next unfinished step of the current run.
+- Approval covers only the scope, plan digest and target shown with it. A
+  positive action inside that scope (resume, restart, add-only bind) needs no
+  new approval; a drop, removal or different target does.
+- Ask one specific question only when two readings change what is dropped,
+  removed or started.
+
 **Production setup:**
 
 ```bash
