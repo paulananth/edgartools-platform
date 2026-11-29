@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -13,10 +14,69 @@ import mirror_sql  # noqa: E402
 import readiness  # noqa: E402
 PROGRESS = {
     "suspended": ("mirror_suspend", "suspended", "LIST_MIRRORS"),
-    "reconciled": ("mirror_restore", "reconciled", "LIST_MIRRORED_TABLES"),
+    "reconciled": ("mirror_restore", "reconciled", ""),
     "restarted": ("mirror_restore", "restarted", "RESTART_MIRROR"),
     "readback": ("mirror_restore", "readback", "LIST_MIRRORED_TABLES"),
 }
+
+
+def publication_tables(stores: Path, managed: dict) -> list[str]:
+    """Read the live source bindings, not Snowflake's last target inventory."""
+    import load_jobs
+    import psycopg2
+    from edgar_warehouse.database_connections import store_url
+
+    try:
+        url = store_url("mdm", load_jobs.load_env(stores / "reader.env"))
+        if url.database != managed["postgres_database"]:
+            raise ValueError("Source connection does not name the managed mirror database.")
+        with psycopg2.connect(url.set(drivername="postgresql").render_as_string(hide_password=False),
+                              connect_timeout=10, options="-c statement_timeout=15000") as conn:
+            conn.set_session(readonly=True)
+            with conn.cursor() as cursor:
+                cursor.execute("""
+                    SELECT p.puballtables, t.schemaname, t.tablename
+                    FROM pg_publication p LEFT JOIN pg_publication_tables t ON t.pubname = p.pubname
+                    WHERE p.pubname = %s ORDER BY t.schemaname, t.tablename
+                """, (managed["mirror"],))
+                rows = cursor.fetchall()
+    except (OSError, KeyError, psycopg2.Error):
+        raise ValueError("Could not read the source publication with reader.env.") from None
+    if not rows or rows[0][0]:
+        raise ValueError("Expected an existing explicit-table source publication.")
+    return [f"{schema}.{table}" for _, schema, table in rows if schema is not None]
+
+
+def reconcile_publication(stores: Path, *, approved_digest: str | None) -> list[dict]:
+    managed, exposure = mirror_sql.load(mirror_sql.MANAGED), mirror_sql.load(mirror_sql.EXPOSURE)
+    target = mirror_sql.load(mirror_sql.NAMES)["mirror"]["database"]
+    rows = readiness.run_as_mirror_operator(mirror_sql.lifecycle(managed, "status"))
+    matches = [row for row in rows if row.get("MIRROR_NAME") == managed["mirror"]]
+    if (len(matches) != 1 or matches[0].get("STATUS") != "SUSPENDED"
+            or matches[0].get("POSTGRES_DATABASE") != managed["postgres_database"]
+            or matches[0].get("TARGET_DATABASE") != target):
+        raise ValueError("The configured source and target do not have a verified suspended mirror.")
+    held = publication_tables(stores, managed)
+    expected = set(mirror_sql.tables(managed, exposure))
+    try:
+        statement = mirror_sql.alter(managed, exposure, held, add_only=True)
+    except SystemExit as error:
+        raise ValueError(str(error)) from None
+    missing = sorted(expected - set(held))
+    plan = {"instance": matches[0].get("POSTGRES_INSTANCE"), "source": managed["postgres_database"],
+            "target": target, "publication": managed["mirror"], "bound": len(held), "add": missing}
+    digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+    if approved_digest is None:
+        return [{**plan, "plan_sha256": digest}]
+    if digest != approved_digest:
+        raise ValueError("Source publication plan changed; review the new plan before applying.")
+    if statement:
+        readiness.run_as_mirror_operator(statement)
+        held = publication_tables(stores, managed)
+    if set(held) != expected:
+        raise ValueError(f"Source publication is incomplete: {', '.join(sorted(expected - set(held)))}; "
+                         f"unexpected: {', '.join(sorted(set(held) - expected))}")
+    return [{"publication": managed["mirror"], "bound": len(held)}]
 
 
 def verify_progress_unit(unit: str, rows: list[dict]) -> None:
@@ -27,17 +87,6 @@ def verify_progress_unit(unit: str, rows: list[dict]) -> None:
                       for row in rows if row.get("MIRROR_NAME", row.get("mirror_name")) == mirror), "")
         if state != "SUSPENDED":
             raise ValueError("The configured mirror is not SUSPENDED.")
-    elif unit == "reconciled":
-        actual = {
-            f"{str(row.get('SOURCE_SCHEMA_NAME', row.get('source_schema_name', '')))}."
-            f"{str(row.get('SOURCE_TABLE_NAME', row.get('source_table_name', '')))}".lower()
-            for row in rows
-        }
-        expected = set(mirror_sql.tables(managed, exposure))
-        if missing := sorted(expected - actual):
-            raise ValueError(f"Mirror table inventory is missing: {', '.join(missing)}")
-        if extra := sorted(actual - expected):
-            raise ValueError(f"Mirror table inventory has unexpected tables: {', '.join(extra)}")
     elif unit == "readback":
         mirror_sql.readback(managed, exposure, rows)
 
@@ -47,14 +96,39 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--progress-run-id", help="Record a verified mirror step in a clear run")
     parser.add_argument("--progress-unit", choices=sorted(PROGRESS), help="The mirror step this statement verifies")
     parser.add_argument("--stores-folder", type=Path)
+    parser.add_argument("--rebind-publication", action="store_true",
+                        help="plan missing source bindings from PostgreSQL; takes no SQL input")
+    parser.add_argument("--apply", action="store_true", help="apply the add-only publication plan")
+    parser.add_argument("--plan-sha256", help="digest of the reviewed add-only publication plan")
     args = parser.parse_args(argv)
     if bool(args.progress_run_id) != bool(args.progress_unit):
         parser.error("--progress-run-id and --progress-unit must be used together")
+    if args.rebind_publication:
+        if not args.stores_folder:
+            parser.error("--rebind-publication needs --stores-folder")
+        if args.apply and args.progress_unit != "reconciled":
+            parser.error("publication apply needs a run ID and --progress-unit reconciled")
+        if args.apply != bool(args.plan_sha256):
+            parser.error("publication apply requires --plan-sha256")
+        if not args.apply and args.progress_unit:
+            parser.error("publication planning does not record progress")
+        from edgar_warehouse.hosted_store_clear_progress import record_unit, require_steps_complete
+        try:
+            if args.apply:
+                require_steps_complete(args.progress_run_id, ("mirror_suspend", "reset", "initialize", "rdm"),
+                                       args.stores_folder)
+            rows = reconcile_publication(args.stores_folder, approved_digest=args.plan_sha256)
+            if args.apply:
+                record_unit(args.progress_run_id, "mirror_restore", "reconciled", "completed", args.stores_folder)
+        except (readiness.SnowflakeRefused, ValueError, FileNotFoundError) as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        print(json.dumps(rows))
+        return 0
+    if args.apply or args.plan_sha256 or args.progress_unit == "reconciled":
+        parser.error("use --rebind-publication to reconcile a reset mirror")
     statement = sys.stdin.read().strip()
     unit = args.progress_unit
-    if not statement and unit == "reconciled":
-        managed = mirror_sql.load(mirror_sql.MANAGED)
-        statement = mirror_sql.verify(managed)
     if not statement:
         print("no statement on standard input", file=sys.stderr)
         return 2
@@ -67,7 +141,6 @@ def main(argv: list[str] | None = None) -> int:
         try:
             prerequisites = {
                 "suspended": ("preflight", "backups", "plans"),
-                "reconciled": ("reset", "initialize", "rdm"),
                 "restarted": ("reset", "initialize", "rdm"),
             }
             if unit in prerequisites:

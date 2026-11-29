@@ -352,15 +352,19 @@ MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
    It requires five verified drops, recreates the store schemas and tables,
    reapplies Bookkeeping worker grants, and restores and verifies published
    RDM codes. It leaves Rules and the mirror unchanged. Stop on failure.
-6. **Turn the existing mirror back on.** Compare the live table list to the
-   managed mirror record. Apply only the approved additions with
-   `mirror_sql.py alter --add-only` (see [Hosted mirroring](../data-platform/HOSTED-MIRRORING.md)).
-   Record `verify | mirror_run.py --progress-unit reconciled`, then
-   `restart | mirror_run.py --progress-unit restarted`, then
-   `verify | mirror_run.py --progress-unit readback`, with `--progress-run-id "$RUN_ID"`
-   and `--stores-folder "$STORES_DIR"` on each runner invocation. Require exact
-   membership and `REPLICATING` for every configured table. Restart takes a
-   fresh snapshot and clears the change feed. Never retire the mirror.
+6. **Turn the same mirror back on.** Recreated tables have new PostgreSQL
+   identities; Snowflake's target listing can still show the old names.
+   Review the live source-publication plan:
+   `uv run --no-sync python "$MIRROR_RUN" --rebind-publication --stores-folder "$STORES_DIR"`.
+   Approve the exact add-only bindings, then rerun with `--apply --plan-sha256 <reviewed digest>
+   --progress-run-id "$RUN_ID" --progress-unit reconciled`. This verifies the
+   source publication against the managed record. Stop on extra bindings or
+   incomplete readback. Do not edit PostgreSQL CDC objects directly.
+   Use `restart | mirror_run.py --progress-unit restarted`, then
+   `verify | mirror_run.py --progress-unit readback`, with the same run ID
+   and stores folder. Restart takes a fresh snapshot and clears the change feed.
+   Require exact Snowflake membership and `REPLICATING` for every table.
+   Keep the mirror name, target and both databases; never retire the mirror.
 7. **Verify.** Record the mirror readback in `sources/managed-mirror.yaml`
    and run the readiness command from step 2 with `--progress-step readiness`.
    Start the requested load only after `READY` (including `MIRRORED`), with

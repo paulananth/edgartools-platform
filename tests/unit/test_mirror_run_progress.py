@@ -3,6 +3,8 @@ import io
 import sys
 from pathlib import Path
 
+import pytest
+
 from edgar_warehouse.hosted_store_clear_progress import (
     record_backup_waiver, record_unit, snapshot, start_run,
 )
@@ -35,7 +37,7 @@ EXPOSURE = {
 }
 
 
-def test_suspended_and_reconciled_checks_write_only_verified_progress(tmp_path, monkeypatch, capsys):
+def test_suspension_check_writes_only_verified_progress(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(mirror_run.mirror_sql, "load", lambda _path: MANAGED if _path == mirror_run.mirror_sql.MANAGED else EXPOSURE)
     monkeypatch.setattr(mirror_run.mirror_sql, "tables", lambda _managed, _exposure: ["silver.set_aside"])
     monkeypatch.setattr(mirror_run.readiness, "run_as_mirror_operator", lambda _statement: [
@@ -49,14 +51,33 @@ def test_suspended_and_reconciled_checks_write_only_verified_progress(tmp_path, 
     assert "suspended" in capsys.readouterr().out.lower()
     assert snapshot(run_id, tmp_path)["steps"]["mirror_suspend"]["state"] == "complete"
 
-    ready_for_mirror_restore(run_id, tmp_path)
-    monkeypatch.setattr(mirror_run.readiness, "run_as_mirror_operator", lambda _statement: [
-        {"SOURCE_SCHEMA_NAME": "silver", "SOURCE_TABLE_NAME": "set_aside", "STATE": "SNAPSHOTTING"}
-    ])
-    monkeypatch.setattr(sys, "stdin", io.StringIO("CALL SNOWFLAKE.POSTGRES.LIST_MIRRORED_TABLES('edgartools_mirror');"))
-    assert mirror_run.main(["--progress-run-id", run_id, "--progress-unit", "reconciled",
-                            "--stores-folder", str(tmp_path)]) == 0
-    assert snapshot(run_id, tmp_path)["steps"]["mirror_restore"]["units"]["reconciled"] == "completed"
+def test_rebind_plans_from_source_and_refuses_stale_digest(tmp_path, monkeypatch):
+    managed = {**MANAGED, "postgres_database": "data"}
+    config = {mirror_run.mirror_sql.MANAGED: managed,
+              mirror_run.mirror_sql.EXPOSURE: EXPOSURE,
+              mirror_run.mirror_sql.NAMES: {"mirror": {"database": "TARGET"}}}
+    monkeypatch.setattr(mirror_run.mirror_sql, "load", config.__getitem__)
+    held = []
+    changes = []
+
+    def execute(statement):
+        if "LIST_MIRRORS" in statement:
+            return [{"MIRROR_NAME": managed["mirror"], "POSTGRES_DATABASE": "data", "TARGET_DATABASE": "TARGET",
+                     "POSTGRES_INSTANCE": "INSTANCE", "STATUS": "SUSPENDED"}]
+        changes.append(statement)
+        if "add_tables => ['silver.set_aside']" in statement and "remove_tables => NULL" in statement:
+            held.append("silver.set_aside")
+        return []
+
+    monkeypatch.setattr(mirror_run.readiness, "run_as_mirror_operator", execute)
+    monkeypatch.setattr(mirror_run, "publication_tables", lambda *_: list(held))
+    plan, = mirror_run.reconcile_publication(tmp_path, approved_digest=None)
+    assert plan["add"] == ["silver.set_aside"]
+    assert not changes
+    with pytest.raises(ValueError, match="plan changed"):
+        mirror_run.reconcile_publication(tmp_path, approved_digest="0" * 64)
+    assert not changes
+    assert mirror_run.reconcile_publication(tmp_path, approved_digest=plan["plan_sha256"])[0]["bound"] == 1
 
 
 def test_mirror_restart_is_refused_until_the_store_reset_finishes(tmp_path, monkeypatch, capsys):

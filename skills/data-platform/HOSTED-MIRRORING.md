@@ -205,7 +205,9 @@ For a hosted reset that keeps the mirror, follow [Reset hosted stores for a
 fresh load](../data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
 `SUSPENDED` pauses Snowflake apply but does not remove the PostgreSQL
 `snowflake_cdc` slot. PostgreSQL refuses `DROP DATABASE` even with `FORCE`.
-Keep the database, mirror, target, slot and publication. Apply only the
-reviewed store-schema reset. After source initialization, restart the existing
-mirror and require exact table readback before loading. If the provider
-refuses the schema drop or restart, stop; do not retire the mirror.
+Keep the database, mirror, target, slot and publication. After recreating
+tables, reconcile the PostgreSQL publication with `mirror_run.py
+--rebind-publication`. The Snowflake listing can still show tables whose
+source bindings were removed by the drop. Reattach only missing approved
+bindings, then restart and verify the same mirror. Stop on a provider refusal;
+do not rename, retire, or replace the mirror.

@@ -269,6 +269,8 @@ def main(argv: list[str] | None = None) -> int:
         return fail("Choose --inventory or --drop-schema")
     if args.apply and (not args.words or not args.words.strip() or not args.plan_sha256):
         return fail("--apply requires exact --words and --plan-sha256")
+    if args.apply and (len(args.plan_sha256) != 64 or any(c not in "0123456789abcdef" for c in args.plan_sha256)):
+        return fail("--plan-sha256 must be the 64-character lowercase hex digest shown by the plan")
     if args.apply and (not args.progress_run_id or not args.with_suspended_mirror):
         return fail("--apply requires --progress-run-id and a verified suspended mirror")
     if args.with_suspended_mirror and not args.apply:
