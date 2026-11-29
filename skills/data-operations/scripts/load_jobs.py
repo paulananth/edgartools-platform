@@ -2255,8 +2255,7 @@ def main() -> int:
             print("Not started: a load runs only in the loader image CI built from main, never from a checkout: "
                   "infra/load-pipeline/load.sh <step>...", file=sys.stderr)
             return 2
-        refused = readiness.gate(STORES, database_generation(data_url(env)) if data_url(env) else "",
-                                 readiness.current_sha())
+        refused = readiness.gate(STORES, database_generation(data_url(env)) if data_url(env) else "")
         if refused:
             print(f"Not started: {refused}", file=sys.stderr)
             return 2
