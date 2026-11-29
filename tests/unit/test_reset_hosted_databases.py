@@ -92,6 +92,8 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
                 database = params["n"]
                 size = "25 GB" if database == "data" else "469 MB"
                 return Result(row=("admin", ["app_runtime=c/admin"], size))
+            if "FROM pg_replication_slots" in sql:
+                return Result(rows=slots)
             if "FROM pg_stat_activity" in sql:
                 return Result(rows=self.sessions)
             raise AssertionError(f"unexpected query: {sql}")
@@ -119,6 +121,7 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
     ]
     active_client = ("control", "client backend", "idle in transaction", object())
     sessions = idle_extension_workers.copy()
+    slots = []
     engines = []
 
     def engine_factory(*_args, **_kwargs):
@@ -126,20 +129,18 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
         engines.append(engine)
         return engine
 
-    import types
     import sys
-
+    import types
     monkeypatch.setitem(sys.modules, "edgar_warehouse.database_connections", types.SimpleNamespace(
         instance_url=lambda: "postgresql://not-a-real-address"
     ))
     monkeypatch.setattr(reset.sa, "create_engine", engine_factory)
     monkeypatch.setenv("STORES_FOLDER", str(tmp_path))
     monkeypatch.setattr(reset.sys, "argv", ["reset-hosted-databases.py"])
-
     # The dry run identifies the idle server workers but does not disconnect or mutate anything.
     assert reset.main() == 0
     dry_run = capsys.readouterr().out
-    assert "data: 2 idle extension worker session(s)" in dry_run
+    assert "data: 2 idle managed worker session(s)" in dry_run
     assert "Nothing dropped." in dry_run
     assert engines[-1].connection.statements == []
     assert not (tmp_path / "reinit-approvals.log").exists()
@@ -154,6 +155,12 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
     assert 'DROP DATABASE IF EXISTS "control" WITH (FORCE)' in reset_sql
     approvals = [reset.json.loads(line) for line in (tmp_path / "reinit-approvals.log").read_text().splitlines()]
     assert approvals[-1]["sessions_to_disconnect"] == {"data": 2}
+    slots[:] = [("data", 1)]
+    assert reset.main() == 3
+    assert "data: 1 logical replication slot(s)" in capsys.readouterr().err
+    assert engines[-1].connection.statements == []
+    assert len((tmp_path / "reinit-approvals.log").read_text().splitlines()) == len(approvals)
+    slots.clear()
 
     before = len(approvals)
     blockers = [
@@ -167,3 +174,29 @@ def test_reset_journey_reports_and_force_drops_only_idle_extension_workers(monke
         assert engines[-1].connection.statements == []
         assert len((tmp_path / "reinit-approvals.log").read_text().splitlines()) == before
     assert engines[-1].disposed
+
+
+def test_replication_sender_blocks_a_database_drop():
+    blockers, disconnectable = reset.classify_sessions([("data", "walsender", "streaming", None)])
+    assert blockers == {"data": 1}
+    assert disconnectable == {}
+
+
+def test_idle_managed_worker_without_a_transaction_is_disconnectable():
+    sessions = [("data", "pg base extension worker", "idle", None)]
+    blockers, disconnectable = reset.classify_sessions(sessions)
+    assert blockers == {}
+    assert disconnectable == {"data": 1}
+
+    active = [("data", "pg base extension worker", "active", None)]
+    blockers, disconnectable = reset.classify_sessions(active)
+    assert blockers == {"data": 1}
+    assert disconnectable == {}
+
+
+def test_blocking_session_report_names_pid_without_printing_query():
+    line = reset.describe_blocker(
+        ("data", "client backend", "idle", None, 1234, "secret SQL must not appear")
+    )
+    assert line == "data: blocking session pid=1234 backend=client backend state=idle transaction=none"
+    assert "secret SQL" not in line

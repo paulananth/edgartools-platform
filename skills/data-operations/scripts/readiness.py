@@ -9,6 +9,9 @@
 pass for this store generation (the creation identity of its databases) and this code (the commit) in the last day. A reset of
 the databases, a new commit or a day's age each make the gate close again. Every check is read-only and prints counts and
 names, never a connection value. Evidence that the code is tested is its commit's green CI, never a local run alone.
+`--progress-step preflight` is for a hosted-store clear: it checks every
+prerequisite except MIRRORED and never writes `readiness.json`. The final
+`readiness` step checks MIRRORED after the mirror restart and read-back.
 """
 from __future__ import annotations
 
@@ -100,14 +103,14 @@ def next_record(previous: dict | None, results: list[dict], generation: str, sha
             "checks": {r["id"]: r["ok"] for r in results}}
 
 
-def evaluate(facts: dict) -> list[dict]:
-    """Grade the facts into checks. A fact that could not be read is a failure, never a pass."""
+def evaluate(facts: dict, *, include_mirror: bool = True) -> list[dict]:
+    """Grade the load-readiness facts; a clear preflight defers only the mirror gate."""
     def check(cid, ok, evidence):
         return {"id": cid, "title": CHECKS[cid], "ok": bool(ok), "evidence": evidence}
     g, loader, ref = facts["git"], facts["loader"], facts["reference"]
     audit, logins, state = facts["audit"], facts["logins"], facts["state"]
     reg = facts["registered"]
-    return [
+    results = [
         check("CODE", g["clean"] and g["contains_main"], {k: g[k] for k in ("clean", "contains_main")}),
         check("DOCTOR", facts["doctor"] is True, {"doctor_ok": facts["doctor"]}),
         check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
@@ -122,8 +125,10 @@ def evaluate(facts: dict) -> list[dict]:
         check("LOGINS", bool(logins) and all(v == "answers" for v in logins.values()), logins),
         check("STATE", state is not None and state["verdict"] in ("fresh", "set aside", "same"), state),
         check("REGISTERED", reg is not None and reg["policies"] > 0 and reg["datasets"] > 0 and reg["profiles_granted"] >= reg["profiles"] > 0, reg),
-        check("MIRRORED", facts["mirror"] == "exact", {"mirror": facts["mirror"]}),
     ]
+    if include_mirror:
+        results.append(check("MIRRORED", facts["mirror"] == "exact", {"mirror": facts["mirror"]}))
+    return results
 
 
 # --- gathering: each reads one fact, prints nothing sensitive, and returns None or False when it cannot ----------------
@@ -362,7 +367,7 @@ def run_as_mirror_operator(sql: str) -> list[dict]:
         raise SnowflakeRefused(f"{exc.errno:06d}" if isinstance(exc.errno, int) and exc.errno >= 0 else "without a number") from None
 
 
-def gather(stores: Path, repo: Path = REPO) -> dict:
+def gather(stores: Path, repo: Path = REPO, *, include_mirror: bool = True) -> dict:
     sys.path.insert(0, str(HERE))
     import load_jobs
     env = {**os.environ, **load_jobs.load_env(stores / "worker.env")}
@@ -373,13 +378,14 @@ def gather(stores: Path, repo: Path = REPO) -> dict:
             "plan_missing": plan_missing(env), "loads_running": loads_running(), "loader_sessions": sessions,
             "disk_gib": usage.free / 2**30, "load1": os.getloadavg()[0], "cores": os.cpu_count() or 1, "audit": audit_failures(reader),
             "logins": login_facts(stores), "state": state_facts(env),
-            "registered": registration_facts(reader, env), "mirror": mirror_fact()}
+            "registered": registration_facts(reader, env),
+            "mirror": mirror_fact() if include_mirror else "deferred until the mirror is restarted"}
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", action="store_true")
-    parser.add_argument("--build-engine", action="store_true", help="rebuild the engine from this checkout, then stop")
+    parser.add_argument("--build-engine", action="store_true", help="rebuild the compiled engine from this checkout and record what it was built from")
     parser.add_argument("--stores", default=os.environ.get("STORES") or str(Path.home() / ".config/edgartools/hosted"))
     parser.add_argument("--progress-run-id", help="Publish check events to a hosted-clear progress run")
     parser.add_argument("--progress-step", choices=("preflight", "readiness"), default="readiness")
@@ -390,19 +396,21 @@ def main(argv: list[str] | None = None) -> int:
         for cid, title in CHECKS.items():
             print(f"{cid:10} {title}")
         return 0
+    preflight = args.progress_step == "preflight"
+    if preflight and not args.progress_run_id:
+        parser.error("--progress-step preflight requires --progress-run-id")
     stores = Path(args.stores)
     progress = None
     if args.progress_run_id:
         from edgar_warehouse.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
         progress = (record_unit, set_step_state, set_step_total)
-        set_step_total(args.progress_run_id, args.progress_step, len(CHECKS), stores)
+        total = len(CHECKS) - int(preflight)
+        set_step_total(args.progress_run_id, args.progress_step, total, stores)
         set_step_state(args.progress_run_id, args.progress_step, "running", stores)
-    elif args.progress_step != "readiness":
-        parser.error("--progress-step requires --progress-run-id")
     sys.path.insert(0, str(HERE))
     import load_jobs
     try:
-        results = evaluate(gather(stores))
+        results = evaluate(gather(stores, include_mirror=not preflight), include_mirror=not preflight)
     except Exception:
         if progress:
             progress[1](args.progress_run_id, args.progress_step, "failed", stores)
@@ -413,9 +421,13 @@ def main(argv: list[str] | None = None) -> int:
                         "completed" if result["ok"] else "failed", stores)
     for r in results:
         print(f"{'PASS' if r['ok'] else 'FAIL':5} {r['id']:10} {r['title']}\n      evidence: {r['evidence']}")
+    passed = all(result["ok"] for result in results)
+    if preflight:
+        print("CLEAR PREFLIGHT READY" if passed else "CLEAR PREFLIGHT BLOCKED")
+        return 0 if passed else 1
     env = load_jobs.load_env(stores / "worker.env")
     generation = load_jobs.database_generation(load_jobs.data_url(env)) if load_jobs.data_url(env) else ""
-    passed = all(r["ok"] for r in results) and bool(generation)
+    passed = passed and bool(generation)
     try:
         previous = json.loads((stores / READY).read_text())
     except (OSError, ValueError):

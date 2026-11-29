@@ -69,7 +69,24 @@ def failed(facts_):
 
 def test_ready_infrastructure_passes_every_check():
     assert failed(facts()) == set()
-def test_readiness_publishes_check_progress_for_a_run_id(tmp_path, monkeypatch):
+def test_clear_preflight_skips_only_the_mirror_gate_and_does_not_open_load_readiness(tmp_path, monkeypatch):
+    from edgar_warehouse.hosted_store_clear_progress import snapshot, start_run
+
+    stores = tmp_path / "stores"
+    run_id = start_run(stores_folder=stores)
+    monkeypatch.setattr(readiness, "gather", lambda _stores, include_mirror: facts(mirror="missing: silver.set_aside"))
+
+    assert readiness.main([
+        "--stores", str(stores), "--progress-run-id", run_id, "--progress-step", "preflight",
+    ]) == 0
+    progress = snapshot(run_id, stores)
+    assert progress["steps"]["preflight"]["state"] == "complete"
+    assert progress["steps"]["preflight"]["completed"] == len(readiness.CHECKS) - 1
+    assert "MIRRORED" not in progress["steps"]["preflight"]["units"]
+    assert not (stores / readiness.READY).exists()
+
+
+def test_final_readiness_keeps_mirror_as_a_hard_gate(tmp_path, monkeypatch):
     import sys
     from types import SimpleNamespace
 
@@ -77,7 +94,7 @@ def test_readiness_publishes_check_progress_for_a_run_id(tmp_path, monkeypatch):
 
     stores = tmp_path / "stores"
     run_id = start_run(stores_folder=stores)
-    monkeypatch.setattr(readiness, "gather", lambda _stores: facts())
+    monkeypatch.setattr(readiness, "gather", lambda _stores, include_mirror: facts(mirror="missing: silver.set_aside"))
     monkeypatch.setattr(readiness, "current_sha", lambda: "abc")
     monkeypatch.setitem(
         sys.modules,
@@ -90,12 +107,12 @@ def test_readiness_publishes_check_progress_for_a_run_id(tmp_path, monkeypatch):
     )
 
     assert readiness.main([
-        "--stores", str(stores), "--progress-run-id", run_id, "--progress-step", "preflight",
-    ]) == 0
+        "--stores", str(stores), "--progress-run-id", run_id, "--progress-step", "readiness",
+    ]) == 1
     progress = snapshot(run_id, stores)
-    assert progress["steps"]["preflight"]["state"] == "complete"
-    assert progress["steps"]["preflight"]["completed"] == len(readiness.CHECKS)
-
+    assert progress["steps"]["readiness"]["state"] == "failed"
+    record = json.loads((stores / readiness.READY).read_text())
+    assert record["checks"]["MIRRORED"] is False
 
 
 @pytest.mark.parametrize("check, change", [

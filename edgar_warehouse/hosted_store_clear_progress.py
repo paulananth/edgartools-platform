@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 
 def _verify_backups(args) -> int:
-    for unit, path in (("control", args.control_dump), ("rdm", args.rdm_dump)):
+    for store, path in (("mdm", args.mdm_dump), ("silver", args.silver_dump), ("rdm", args.rdm_dump)):
         set_step_state(args.run_id, "backups", "running", args.stores_folder)
         try:
             result = subprocess.run(
@@ -25,25 +25,18 @@ def _verify_backups(args) -> int:
                 timeout=120,
             )
         except (OSError, subprocess.TimeoutExpired):
-            record_unit(args.run_id, "backups", unit, "failed", args.stores_folder)
+            record_unit(args.run_id, "backups", store, "failed", args.stores_folder)
             return 1
-        record_unit(args.run_id, "backups", unit,
+        record_unit(args.run_id, "backups", store,
                     "completed" if result.returncode == 0 else "failed", args.stores_folder)
         if result.returncode != 0:
             return 1
     return 0
 
-def _verify_archive(args) -> int:
-    if len(args.original) != 2 or len(args.archived) != 2:
-        raise ProgressError("Provide exactly two original and two archived state-file paths.")
-    set_step_state(args.run_id, "archive", "running", args.stores_folder)
-    for index, (original, archived) in enumerate(zip(args.original, args.archived, strict=True), 1):
-        unit = f"state-{index}"
-        completed = not original.exists() and archived.is_file()
-        record_unit(args.run_id, "archive", unit, "completed" if completed else "failed", args.stores_folder)
-        if not completed:
-            return 1
+def _waive_backups(args) -> int:
+    record_backup_waiver(args.run_id, args.store, args.words, args.stores_folder)
     return 0
+
 
 
 def _start(args) -> int:
@@ -72,35 +65,51 @@ def register(subparsers):
     status.add_argument("--run-id", required=True)
     status.add_argument("--stores-folder", type=Path)
     status.set_defaults(handler=_status)
-    backups = actions.add_parser("verify-backups", help="Verify the control and RDM dumps and record their progress")
+    backups = actions.add_parser("verify-backups", help="Verify MDM, Silver and RDM archives")
     backups.add_argument("--run-id", required=True)
     backups.add_argument("--stores-folder", type=Path)
-    backups.add_argument("--control-dump", type=Path, required=True)
+    backups.add_argument("--mdm-dump", type=Path, required=True)
+    backups.add_argument("--silver-dump", type=Path, required=True)
     backups.add_argument("--rdm-dump", type=Path, required=True)
     backups.set_defaults(handler=_verify_backups)
-    archive = actions.add_parser("verify-archive", help="Verify two state files were renamed, then record progress")
-    archive.add_argument("--run-id", required=True)
-    archive.add_argument("--stores-folder", type=Path)
-    archive.add_argument("--original", type=Path, action="append", required=True)
-    archive.add_argument("--archived", type=Path, action="append", required=True)
-    archive.set_defaults(handler=_verify_archive)
+    waiver = actions.add_parser("waive-backups", help="Record a written backup waiver for rebuildable stores")
+    waiver.add_argument("--run-id", required=True)
+    waiver.add_argument("--stores-folder", type=Path)
+    waiver.add_argument("--store", choices=("mdm", "silver", "rdm"), action="append", required=True)
+    waiver.add_argument("--words", required=True, help="The operator's written waiver")
+    waiver.set_defaults(handler=_waive_backups)
 
 
 STEPS = (
     {
         "id": "preflight", "title": "Preflight and drain",
-        "description": "Confirm no active load or unresolved Bookkeeping run; inspect sessions, replication, instance and mirror state.",
-        "total": 12, "unit": "checks",
+        "description": "Check load gates before reset; the mirror is checked in its own suspend and read-back steps.",
+        "total": 11, "unit": "checks",
     },
     {
-        "id": "backups", "title": "Back up control and RDM",
-        "description": "Verify readable backups of the control database and RDM schema before any reset.",
-        "total": 2, "unit": "backups",
+        "id": "backups", "title": "Back up or waive MDM, Silver and RDM",
+        "description": "Verify one archive per store, or record the written waiver to rebuild from captures and pinned codes.",
+        "total": 3, "unit": "stores",
     },
     {
-        "id": "reset", "title": "Reset five stores",
-        "description": "Apply each reviewed table plan as one store transaction; preserve metadata and restore retention triggers.",
-        "total": 5, "unit": "store transactions",
+        "id": "plans", "title": "Review live store inventories",
+        "description": "Read the live schema plans and review their digests; nothing changes.",
+        "total": 5, "unit": "store inventories",
+    },
+    {
+        "id": "mirror_suspend", "title": "Stop and verify the mirror",
+        "description": "Confirm the existing mirror is SUSPENDED before dropping store schemas.",
+        "total": 1, "unit": "mirror",
+    },
+    {
+        "id": "reset", "title": "Drop the five store schemas",
+        "description": "Drop each approved schema and its objects; source init scripts recreate schemas and tables.",
+        "total": 5, "unit": "schemas",
+    },
+    {
+        "id": "initialize", "title": "Recreate tables from source",
+        "description": "Initialize the five stores, deploy Silver tables and restore Bookkeeping worker grants.",
+        "total": 5, "unit": "stores initialized",
     },
     {
         "id": "rdm", "title": "Restore published RDM codes",
@@ -108,19 +117,22 @@ STEPS = (
         "total": 11, "unit": "code sets",
     },
     {
-        "id": "archive", "title": "Set old run-state files aside",
-        "description": "Rename prior-generation state files; never delete them.",
-        "total": 2, "unit": "files archived",
+        "id": "mirror_restore", "title": "Reconcile, restart and verify the mirror",
+        "description": "After source initialization, restart the existing mirror and verify every table.",
+        "total": 3, "unit": "verified mirror steps",
     },
     {
         "id": "readiness", "title": "Verify final state and readiness",
-        "description": "Check reset tables, preserved metadata, triggers and readiness.",
+        "description": "Run every readiness check, including the exact mirror readback.",
         "total": 12, "unit": "readiness checks",
     },
 )
 _STEP_BY_ID = {step["id"]: step for step in STEPS}
 _UNIT_ID = re.compile(r"^[A-Za-z0-9._-]{1,96}$")
 _UNIT_STORES = {"mdm", "rdm", "silver", "bookkeeping", "change_journal"}
+_BACKUP_STORES = {"mdm", "silver", "rdm"}
+_MIRROR_UNITS = {"suspended": "mirror_suspend", "reconciled": "mirror_restore",
+                 "restarted": "mirror_restore", "readback": "mirror_restore"}
 
 
 class ProgressError(ValueError):
@@ -172,10 +184,18 @@ def record_unit(run_id: str, step_id: str, unit_id: str, state: str,
     step = _STEP_BY_ID.get(step_id)
     if step is None or not isinstance(unit_id, str) or not _UNIT_ID.fullmatch(unit_id):
         raise ProgressError("Unknown progress step or unit.")
-    if state not in {"running", "completed", "failed"}:
-        raise ProgressError("Unit state must be running, completed or failed.")
-    if step_id == "reset" and unit_id not in _UNIT_STORES:
+    if state not in {"running", "completed", "failed", "waived"}:
+        raise ProgressError("Unit state must be running, completed, failed or waived.")
+    if step_id in {"reset", "plans", "initialize"} and unit_id not in _UNIT_STORES:
         raise ProgressError("Unknown reset store.")
+    if step_id == "backups" and (unit_id not in _BACKUP_STORES or state == "waived" and unit_id not in _BACKUP_STORES):
+        raise ProgressError("Unknown backup store.")
+    if state == "waived" and step_id != "backups":
+        raise ProgressError("Only a backup may be waived.")
+    if step_id == "mirror_suspend" and unit_id != "suspended":
+        raise ProgressError("Unknown mirror suspension unit.")
+    if step_id == "mirror_restore" and unit_id not in {"reconciled", "restarted", "readback"}:
+        raise ProgressError("Unknown mirror restore unit.")
     current = snapshot(run_id, stores_folder)
     prior = current["steps"][step_id]["units"].get(unit_id)
     if prior == "completed" and state != "completed":
@@ -185,6 +205,17 @@ def record_unit(run_id: str, step_id: str, unit_id: str, state: str,
     if unit_id not in units and len(units) >= total:
         raise ProgressError("The step already has its full number of units.")
     _append(run_id, {"type": "step.unit", "step": step_id, "unit": unit_id, "state": state}, stores_folder)
+    return snapshot(run_id, stores_folder)
+
+
+def record_backup_waiver(run_id: str, stores: list[str], words: str,
+                         stores_folder: Path | None = None) -> dict:
+    """Record the operator's waiver and each store it covers in the private run ledger."""
+    if not words.strip() or not stores or len(stores) != len(set(stores)) or set(stores) - _BACKUP_STORES:
+        raise ProgressError("Name unique MDM, Silver or RDM stores and the operator's written waiver.")
+    _append(run_id, {"type": "backup.waiver", "stores": sorted(stores), "words": words.strip()}, stores_folder)
+    for store in sorted(stores):
+        record_unit(run_id, "backups", store, "waived", stores_folder)
     return snapshot(run_id, stores_folder)
 
 
@@ -227,19 +258,32 @@ def snapshot(run_id: str, stores_folder: Path | None = None) -> dict:
         values = units[step_id]
         total = totals[step_id]
         completed = sum(value == "completed" for value in values.values())
+        waived = sum(value == "waived" for value in values.values())
+        handled = completed + waived
         failed = explicit.get(step_id) == "failed" or any(value == "failed" for value in values.values())
         running = explicit.get(step_id) == "running" or any(value == "running" for value in values.values())
-        state = ("failed" if failed else "complete" if completed == total
-                 else "running" if running or completed else "not_started")
+        state = ("failed" if failed else "complete" if handled == total
+                 else "running" if running or handled else "not_started")
         rendered[step_id] = {
-            "title": spec["title"], "state": state, "completed": completed,
-            "total": total, "unit": spec["unit"], "units": dict(values),
+            "title": spec["title"], "state": state, "completed": handled, "verified": completed,
+            "waived": waived, "total": total, "unit": spec["unit"], "units": dict(values),
         }
     run_state = ("failed" if any(value["state"] == "failed" for value in rendered.values())
                  else "complete" if all(value["state"] == "complete" for value in rendered.values())
                  else "running" if any(value["state"] in {"running", "complete"} for value in rendered.values())
                  else "not_started")
     return {"run_id": run_id, "state": run_state, "updated_at": updated_at, "steps": rendered}
+
+def require_steps_complete(run_id: str, step_ids: tuple[str, ...],
+                           stores_folder: Path | None = None) -> dict:
+    """Refuse a later clear action until every named step has verified completion."""
+    current = snapshot(run_id, stores_folder)
+    incomplete = [step_id for step_id in step_ids
+                  if step_id not in current["steps"] or current["steps"][step_id]["state"] != "complete"]
+    if incomplete:
+        raise ProgressError(f"Clear run steps are incomplete: {', '.join(incomplete)}")
+    return current
+
 
 
 def _append(run_id: str, event: dict, stores_folder: Path | None) -> None:

@@ -125,6 +125,13 @@ and an exposed table nothing in Snowflake reads stays out. The catalog publishes
 `verified` is current read-back state. Keep it false while the target is absent or after a source-store reset; set it true only
 after the current mirror's readback passes. A prior successful readback does not qualify an absent or reset target.
 Changing the table list changes the mirror: record the operator's words, then use `scripts/exposure/mirror_sql.py alter`.
+
+**Add a table to the existing mirror** (never a new mirror, rename or retire):
+1. Approve the table on the exposure list, state its size, then list it in `sources/managed-mirror.yaml` with `verified: false`.
+2. The table must exist in the `data` database. For a recreated schema, reconcile the PostgreSQL publication first with `mirror_run.py --rebind-publication` (see the reset runbook).
+3. Read the mirror: `mirror_sql.py verify | mirror_run.py | jq -c '[.[]|"\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"|ascii_downcase]' > mirrored.json`.
+4. `mirror_sql.py alter --mirrored mirrored.json --add-only` prints the `ALTER_MIRROR` (empty output means nothing to add; `--add-only` refuses any removal). Run it as the mirror operator with the operator's approval.
+5. `mirror_sql.py verify | mirror_run.py --progress-unit readback`: require the table `REPLICATING` and exact membership. Then `mirror_refresh.py`, set `verified: true`, and rerun `readiness.py` (`MIRRORED`).
 Working tables (the merge stage, reviews, decisions, lookups, progress) are never mirrored. Each mirrored table is a full copy
 kept current at the refresh interval, so its size is a cost: state every table's size in the plan. A table removal needs approval.
 
@@ -177,7 +184,7 @@ only when requested; the mirror owns target writes.
 
 ## At init: mirror only what Gold reads
 
-The mirror is created at init, and again after a reset, for the tables `sources/managed-mirror.yaml` lists and no others
+At first initialization, create the mirror for the tables `sources/managed-mirror.yaml` lists and no others
 (Gold reads only those; each must be on `destination/authorised_data_sharing.yaml`, which [Final exposable tables](FINAL-TABLES.md) owns). A read table must
 exist before a mirror can take it, and init's silver step makes every one, empty; the mirror's change capture then carries each load's writes, so no
 step waits for a load. The readiness gate's `MIRRORED` check keeps a load from starting before the mirror is exactly its record. The order, after init's silver step:
@@ -201,17 +208,15 @@ The create plan names the one source database, its tables per schema, its target
 the record with every table REPLICATING; then set `verified: true` in `sources/managed-mirror.yaml`. **After a load the mirror is refreshed, never waited for:** it applies changes only at its refresh interval, so a load that ends just after an apply reaches Gold up to an interval later. `mirror_refresh.py` (as the mirror operator) calls `REFRESH_MIRROR`, which applies the pending changes now, and waits until `LIST_MIRRORS` shows the mirror's last apply time set again (the refresh clears it, the apply sets it). Both launchers (`aws-load.sh`, `load.sh`) run it after every load that succeeds; its `mirror: applied at` line is when Gold reads the load. A mirror with nothing pending applies nothing, so its wait ends at its minutes. Read the snapshot cost from metering history
 (`SERVERLESS_TASK` lines lag by hours) against the 5-credit bound.
 
-For a hosted table reset, suspend the mirror as the mirror operator
-(`mirror_sql.py suspend | mirror_run.py`; `mirror_run.py` runs one statement with the operator's key pair and prints its
-rows as JSON), then verify `SUSPENDED` with `mirror_sql.py status | mirror_run.py`. After the reset,
-restart it (`mirror_sql.py restart | mirror_run.py`): it takes a new snapshot, so the mirror holds the emptied tables (resume would only replay). Suspension pauses Snowflake apply. A PostgreSQL WAL sender can remain
-connected, so check source sessions and logical slot activity separately before
-running the table reset. The walsender of a suspended mirror stays connected (read for 15 minutes after a suspend):
-`reset-hosted-tables.py --with-suspended-mirror` lets the mirror's own sessions stay, and the restart after the reset
-takes the new snapshot. Read `pg_stat_activity` by backend type and transaction
-state, and `pg_replication_slots` by slot type and active state for the source
-database. An active logical slot means the source connection still needs to
-drain even when Snowflake reports `SUSPENDED`. Use the managed lifecycle for
-replication and extension workers.
-If the reset requires tearing down the mirror or taking a new snapshot, use the
-separate approval for that lifecycle action.
+For a hosted reset that keeps the mirror, follow [Reset hosted stores for a
+fresh load](../data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
+`SUSPENDED` pauses Snowflake apply but does not remove the PostgreSQL
+`snowflake_cdc` slot. PostgreSQL refuses `DROP DATABASE` even with `FORCE`.
+Keep the database, mirror, target, slot and publication. After recreating
+tables, reconcile the PostgreSQL publication with `mirror_run.py
+--rebind-publication`. The Snowflake listing can still show tables whose
+source bindings were removed by the drop. Reattach only missing approved
+bindings, then restart and sync the same mirror. Verify exact target membership
+and that every table is `REPLICATING`. An `ACTIVE` mirror with missing target
+tables is not ready. Inspect snapshot status and mirror errors; do not rename,
+retire, or replace the mirror.

@@ -87,16 +87,28 @@ def clear_run_files(stores: Path) -> Path | None:
     return folder
 
 
+def disconnectable_session(session) -> bool:
+    _database, backend_type, state, xact_start = session[:4]
+    return backend_type == "pg base extension worker" and state in (None, "idle") and xact_start is None
+
+
 def classify_sessions(sessions) -> tuple[dict[str, int], dict[str, int]]:
-    """Return blocking sessions and idle extension workers the approved reset may disconnect."""
+    """Return blocking sessions and idle managed workers an approved reset may disconnect."""
     blockers: dict[str, int] = {}
-    extension_workers: dict[str, int] = {}
-    for database, backend_type, state, xact_start in sessions:
-        if backend_type == "pg base extension worker" and state is None and xact_start is None:
-            extension_workers[database] = extension_workers.get(database, 0) + 1
-        else:
-            blockers[database] = blockers.get(database, 0) + 1
-    return blockers, extension_workers
+    idle_workers: dict[str, int] = {}
+    for session in sessions:
+        database = session[0]
+        group = idle_workers if disconnectable_session(session) else blockers
+        group[database] = group.get(database, 0) + 1
+    return blockers, idle_workers
+
+
+def describe_blocker(session) -> str:
+    database, backend_type, state, xact_start, *tail = session
+    pid = tail[0] if tail else "unknown"
+    transaction = "open" if xact_start is not None else "none"
+    return (f"{database}: blocking session pid={pid} backend={backend_type} "
+            f"state={state or 'none'} transaction={transaction}")
 
 
 def main() -> int:
@@ -129,22 +141,33 @@ def main() -> int:
                     continue
                 held[name] = (row[0], row[1], row[2])
                 print(f"{name}: {row[2]}, owner {row[0]}, {len(grants(row[1], row[0]))} grants")
+            slots = conn.execute(sa.text(
+                "SELECT database, count(*) FROM pg_replication_slots "
+                "WHERE database = ANY(:d) AND slot_type = 'logical' GROUP BY database ORDER BY database"),
+                {"d": list(DATABASES)}).all()
+            if slots:
+                for database, count in slots:
+                    print(f"{database}: {count} logical replication slot(s)", file=sys.stderr)
+                print("Refusing database reset with logical replication slots. To keep the mirror, "
+                      "follow the hosted store-schema reset runbook.", file=sys.stderr)
+                return 3
             sessions = conn.execute(sa.text(
-                "SELECT datname, backend_type, state, xact_start FROM pg_stat_activity "
+                "SELECT datname, backend_type, state, xact_start, pid FROM pg_stat_activity "
                 "WHERE datname = ANY(:d) AND pid <> pg_backend_pid()"),
                 {"d": list(DATABASES)}).all()
-            blockers, extension_workers = classify_sessions(sessions)
-            for name, count in extension_workers.items():
-                print(f"{name}: {count} idle extension worker session(s); an approved reset will disconnect these")
-            for name, count in blockers.items():
-                print(f"{name}: {count} other session(s) connected")
+            blockers, idle_workers = classify_sessions(sessions)
+            for name, count in idle_workers.items():
+                print(f"{name}: {count} idle managed worker session(s); an approved reset will disconnect these")
+            for session in sessions:
+                if not disconnectable_session(session):
+                    print(describe_blocker(session))
             if blockers:
                 print("Refusing: stop every client session and active transaction before resetting.", file=sys.stderr)
                 return 3
             if args.words is None:
                 print("Nothing dropped. A drop needs the operator's sign-off: run again with --words \"<their exact words>\".")
                 return 0
-            sign_off(approvals_log(), args.words.strip(), {n: held[n][2] for n in held}, extension_workers)
+            sign_off(approvals_log(), args.words.strip(), {n: held[n][2] for n in held}, idle_workers)
             for name, (owner, acl, _) in held.items():
                 conn.exec_driver_sql(f"DROP DATABASE IF EXISTS {quote(name)} WITH (FORCE)")
                 conn.exec_driver_sql(f"CREATE DATABASE {quote(name)} OWNER {quote(owner)}")

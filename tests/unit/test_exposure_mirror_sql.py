@@ -69,6 +69,14 @@ def test_alter_adds_what_is_recorded_and_removes_what_is_not():
     assert "add_tables => ['ref.codes']" in sql and "remove_tables => ['pub.unread']" in sql and "mirror_name => 'm1'" in sql
 
 
+
+def test_clear_reconciliation_adds_missing_record_tables_but_refuses_removals():
+    sql = mirror_sql.alter(MANAGED, EXPOSURE, ["pub.thing"], add_only=True)
+    assert "add_tables => ['ref.codes']" in sql
+    assert "remove_tables => NULL" in sql
+    with pytest.raises(SystemExit, match="refuses removals"):
+        mirror_sql.alter(MANAGED, EXPOSURE, ["pub.thing", "pub.unrecorded"], add_only=True)
+
 def test_alter_writes_nothing_when_the_mirror_holds_exactly_the_record():
     assert mirror_sql.alter(MANAGED, EXPOSURE, ["ref.codes", "pub.thing"]) == ""
 
