@@ -1841,7 +1841,7 @@ def last_run_id(text: str) -> str | None:
 
 def catalog_env_file(environ: dict, home: Path, root: Path) -> Path:
     """Where the catalog's address and token are kept, first that exists: the file `OPENMETADATA_ENV_FILE` names, the private
-    folder outside every checkout (`~/.config/edgartools/openmetadata.env`), then the checkout's own `.env` (the older place)."""
+    folder outside every checkout (`~/.config/edgartools/openmetadata.env`), then the checkout's own `.env`."""
     named = environ.get("OPENMETADATA_ENV_FILE")
     for path in ([Path(named)] if named else []) + [home / ".config/edgartools/openmetadata.env", root / ".env"]:
         if path.exists():

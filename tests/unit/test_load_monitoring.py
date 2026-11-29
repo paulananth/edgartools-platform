@@ -3,6 +3,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "skills/load-monitoring/scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -157,6 +159,16 @@ def test_monitor_passes_the_selected_run_to_standalone_exporter(monkeypatch):
 
     assert monitoring.main() == 0
     assert seen == ["after-clear"]
+
+
+@pytest.mark.parametrize("command, answer", [("status", 0), ("stop", 1)])
+def test_status_and_stop_commands_run_and_return_their_exit_code(monkeypatch, command, answer):
+    ran = []
+    monkeypatch.setattr(sys, "argv", ["monitoring.py", command])
+    monkeypatch.setattr(monitoring, command, lambda: ran.append(command) or answer)
+
+    assert monitoring.main() == answer
+    assert ran == [command]
 
 
 def test_exporter_passes_the_selected_run_to_load_status(monkeypatch):
