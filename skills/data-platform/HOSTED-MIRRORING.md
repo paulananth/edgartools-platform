@@ -125,6 +125,13 @@ and an exposed table nothing in Snowflake reads stays out. The catalog publishes
 `verified` is current read-back state. Keep it false while the target is absent or after a source-store reset; set it true only
 after the current mirror's readback passes. A prior successful readback does not qualify an absent or reset target.
 Changing the table list changes the mirror: record the operator's words, then use `scripts/exposure/mirror_sql.py alter`.
+
+**Add a table to the existing mirror** (never a new mirror, rename or retire):
+1. Approve the table on the exposure list, state its size, then list it in `sources/managed-mirror.yaml` with `verified: false`.
+2. The table must exist in the `data` database. For a recreated schema, reconcile the PostgreSQL publication first with `mirror_run.py --rebind-publication` (see the reset runbook).
+3. Read the mirror: `mirror_sql.py verify | mirror_run.py | jq -c '[.[]|"\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"|ascii_downcase]' > mirrored.json`.
+4. `mirror_sql.py alter --mirrored mirrored.json --add-only` prints the `ALTER_MIRROR` (empty output means nothing to add; `--add-only` refuses any removal). Run it as the mirror operator with the operator's approval.
+5. `mirror_sql.py verify | mirror_run.py --progress-unit readback`: require the table `REPLICATING` and exact membership. Then `mirror_refresh.py`, set `verified: true`, and rerun `readiness.py` (`MIRRORED`).
 Working tables (the merge stage, reviews, decisions, lookups, progress) are never mirrored. Each mirrored table is a full copy
 kept current at the refresh interval, so its size is a cost: state every table's size in the plan. A table removal needs approval.
 
@@ -209,5 +216,7 @@ Keep the database, mirror, target, slot and publication. After recreating
 tables, reconcile the PostgreSQL publication with `mirror_run.py
 --rebind-publication`. The Snowflake listing can still show tables whose
 source bindings were removed by the drop. Reattach only missing approved
-bindings, then restart and verify the same mirror. Stop on a provider refusal;
-do not rename, retire, or replace the mirror.
+bindings, then restart and sync the same mirror. Verify exact target membership
+and that every table is `REPLICATING`. An `ACTIVE` mirror with missing target
+tables is not ready. Inspect snapshot status and mirror errors; do not rename,
+retire, or replace the mirror.

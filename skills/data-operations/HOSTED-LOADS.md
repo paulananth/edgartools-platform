@@ -360,17 +360,25 @@ MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
    --progress-run-id "$RUN_ID" --progress-unit reconciled`. This verifies the
    source publication against the managed record. Stop on extra bindings or
    incomplete readback. Do not edit PostgreSQL CDC objects directly.
-   Use `restart | mirror_run.py --progress-unit restarted`, then
-   `verify | mirror_run.py --progress-unit readback`, with the same run ID
-   and stores folder. Restart takes a fresh snapshot and clears the change feed.
-   Require exact Snowflake membership and `REPLICATING` for every table.
-   Keep the mirror name, target and both databases; never retire the mirror.
-7. **Verify.** Record the mirror readback in `sources/managed-mirror.yaml`
-   and run the readiness command from step 2 with `--progress-step readiness`.
-   Start the requested load only after `READY` (including `MIRRORED`), with
-   a new `RUN` label and the checked loader image. For a full hosted load:
-   `RUN=<new-label> infra/load-pipeline/aws-load.sh`. Report its actual run
-   status; source initialization is not a load.
+   Restart the same mirror and record the receipt:
+   `uv run --no-sync python "$MIRROR_SQL" restart | uv run --no-sync python "$MIRROR_RUN" --stores-folder "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-unit restarted`.
+   Restart takes a fresh snapshot and clears the change feed. It is not proof
+   that Snowflake finished syncing. Keep the mirror name, target and both
+   databases; never retire the mirror.
+7. **Sync and verify.** To request an immediate apply on the active mirror,
+   run `uv run --no-sync python <data-platform skill>/scripts/exposure/mirror_refresh.py`.
+   Read the target back with
+   `uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" --stores-folder "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-unit readback`.
+   Require exact managed membership and `REPLICATING` for every table.
+   A refresh receipt, an `ACTIVE` mirror, or exact source bindings alone do
+   not pass. If target readback is incomplete, keep loads off and inspect
+   snapshot status and mirror errors. Do not repeat rebind or restart to force a pass.
+8. **Enable loading.** Record verified mirror readback in `sources/managed-mirror.yaml`.
+   Use a new `RUN` label and run the readiness command from step 2 with
+   `--progress-step readiness`. Start the requested hosted load with
+   `RUN=<new-label> infra/load-pipeline/aws-load.sh` only after final `READY`,
+   including `MIRRORED`. The launcher checks readiness again in the loader image
+   and refreshes the mirror after a successful load. Report the actual load status.
 
 
 ## Dropping objects nothing reads
