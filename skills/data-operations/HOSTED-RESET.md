@@ -124,8 +124,7 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
    passes. Do not repeat rebind or restart to force a pass.
 8. **Enable loading.** `verified` in `sources/managed-mirror.yaml` records the
    last passing readback. If the file disagrees with the readback you just ran,
-   correct it and merge that change to `main`: readiness requires a clean
-   worktree containing today's `main`, and the loader image is built from `main`.
+   correct it and merge that change to `main`: the loader image is built from `main`.
    Run `uv run --no-sync python "$OPS/readiness.py" --stores "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-step readiness`;
    it must print the line `READY: a load may start`. Only then, on the operator's request,
    `infra/load-pipeline/aws-load.sh` (a full load; it makes a fresh `RUN` label and prints it, one Fargate

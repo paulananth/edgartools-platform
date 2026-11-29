@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gate before a load: the infrastructure is built, tested and unchanged, or nothing starts.
+"""The gate before a load: the live stores, logins, captures and mirror are ready for this load, or nothing starts.
 
     python readiness.py            # reads every fact, prints PASS or FAIL per check, writes readiness.json on a full pass
     python readiness.py --list     # the checks, without reading anything
@@ -8,7 +8,7 @@
 `load_jobs.py` refuses to start, resume or finish a load unless the stores folder's `readiness.json` was written by a full
 pass for this store generation (the creation identity of its databases) and this code (the commit) in the last day. A reset of
 the databases, a new commit or a day's age each make the gate close again. Every check is read-only and prints counts and
-names, never a connection value. Evidence that the code is tested is its commit's green CI, never a local run alone.
+names, never a connection value. The code, its skills and the engine are checked at build time (CI, then the image's smoke run), not here.
 `--progress-step preflight` is for a hosted-store clear: it checks every
 prerequisite except MIRRORED and never writes `readiness.json`. The final
 `readiness` step checks MIRRORED after the mirror restart and read-back.
@@ -20,7 +20,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -29,21 +28,16 @@ from zoneinfo import ZoneInfo
 
 READY = "readiness.json"
 MAX_AGE = timedelta(hours=24)
-MIN_DISK_GIB = 100
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 LOADER = "edgar_loader"
 IMAGE_COMMIT = "COMMIT"  # in a loader image: the commit CI built it from, only ever one that passed CI on main
 GUARDS = ("work_mem", "statement_timeout", "idle_in_transaction_session_timeout")
 CHECKS = {
-    "CODE": "The code is committed and contains today's main",
-    "DOCTOR": "doctor reports the stores ready under the loader's files",
     "GUARDS": "The loader holds its connection limit, memory ceiling and timeouts",
     "REFERENCE": "RDM holds its published codes, and silver holds a table for every spec",
     "CAPTURES": "Every step has a capture to load",
     "QUIET": "No load is running and the loader has no session",
-    "ROOM": "The machine has disk and the load average has room",
-    "AUDIT": "The access audit of the database has no failing control",
     "LOGINS": "Every duty file's login connects to the databases of its duty",
     "STATE": "The run's state file is this store's, or will be set aside, before any step runs",
     "REGISTERED": "The merge policy and every Dataset Contract are registered, and every worker profile is granted",
@@ -107,21 +101,16 @@ def evaluate(facts: dict, *, include_mirror: bool = True) -> list[dict]:
     """Grade the load-readiness facts; a clear preflight defers only the mirror gate."""
     def check(cid, ok, evidence):
         return {"id": cid, "title": CHECKS[cid], "ok": bool(ok), "evidence": evidence}
-    g, loader, ref = facts["git"], facts["loader"], facts["reference"]
-    audit, logins, state = facts["audit"], facts["logins"], facts["state"]
+    loader, ref = facts["loader"], facts["reference"]
+    logins, state = facts["logins"], facts["state"]
     reg = facts["registered"]
     results = [
-        check("CODE", g["clean"] and g["contains_main"], {k: g[k] for k in ("clean", "contains_main")}),
-        check("DOCTOR", facts["doctor"] is True, {"doctor_ok": facts["doctor"]}),
         check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
               None if loader is None else {"connection_limit": loader["limit"], "guards_set": sorted(k for k in GUARDS if k in loader["settings"])}),
         check("REFERENCE", ref is not None and ref["codes"] > 0 and ref["silver_tables"] >= ref["specs"] > 0, ref),
         check("CAPTURES", facts["plan_missing"] == 0, {"steps_without_a_capture": facts["plan_missing"]}),
         check("QUIET", facts["loads_running"] == 0 and facts["loader_sessions"] == 0,
               {"loads_running": facts["loads_running"], "loader_sessions": facts["loader_sessions"]}),
-        check("ROOM", facts["disk_gib"] >= MIN_DISK_GIB and facts["load1"] < facts["cores"],
-              {"disk_free_gib": round(facts["disk_gib"]), "load_average": round(facts["load1"], 1), "cores": facts["cores"]}),
-        check("AUDIT", audit is not None and not audit, {"failing_controls": audit if audit is not None else "audit not available"}),
         check("LOGINS", bool(logins) and all(v == "answers" for v in logins.values()), logins),
         check("STATE", state is not None and state["verdict"] in ("fresh", "set aside", "same"), state),
         check("REGISTERED", reg is not None and reg["policies"] > 0 and reg["datasets"] > 0 and reg["profiles_granted"] >= reg["profiles"] > 0, reg),
@@ -132,14 +121,6 @@ def evaluate(facts: dict, *, include_mirror: bool = True) -> list[dict]:
 
 
 # --- gathering: each reads one fact, prints nothing sensitive, and returns None or False when it cannot ----------------
-def git_facts(repo: Path) -> dict:
-    if image_commit(repo):  # CI builds the image only from a commit that passed CI on main, and nothing edits it after
-        return {"clean": True, "contains_main": True, "image": image_commit(repo)}
-
-    def run(*args):
-        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=False)
-    return {"clean": not run("status", "--porcelain", "--untracked-files=no").stdout.strip(),
-            "contains_main": run("merge-base", "--is-ancestor", "origin/main", "HEAD").returncode == 0}
 
 
 ENGINE_FILES = ("src", "Cargo.toml", "Cargo.lock", "pyproject.toml")
@@ -174,12 +155,6 @@ def build_engine(repo: Path = REPO) -> int:
     marker.write_text(engine_hash(crate) + "\n")
     print("engine built and recorded")
     return 0
-
-
-def doctor_ok(stores: Path, env: dict) -> bool:
-    exe = env.get("EDGAR_WAREHOUSE") or "edgar-warehouse"
-    done = subprocess.run([exe, "doctor"], capture_output=True, text=True, env=env, check=False, timeout=900)
-    return '"ok": true' in done.stdout
 
 
 def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, int]:
@@ -262,18 +237,6 @@ def plan_missing(env: dict) -> int:
     except Exception:  # noqa: BLE001
         return 99
     return sum(1 for step in steps if not loadable(step))
-
-
-def audit_failures(env: dict | None = None) -> list[str] | None:
-    script = REPO / "skills" / "access-audit" / "scripts" / "access_audit.py"
-    if not script.exists():
-        return None
-    done = subprocess.run([sys.executable, str(script), "--platform", "postgres", "--json"], capture_output=True, text=True, check=False,
-                          env={**os.environ, **(env or {})})
-    try:
-        return sorted(r["id"] for r in json.loads(done.stdout) if r["result"] == "FAIL")
-    except ValueError:
-        return None
 
 
 def login_facts(stores: Path) -> dict:
@@ -367,16 +330,14 @@ def run_as_mirror_operator(sql: str) -> list[dict]:
         raise SnowflakeRefused(f"{exc.errno:06d}" if isinstance(exc.errno, int) and exc.errno >= 0 else "without a number") from None
 
 
-def gather(stores: Path, repo: Path = REPO, *, include_mirror: bool = True) -> dict:
+def gather(stores: Path, *, include_mirror: bool = True) -> dict:
     sys.path.insert(0, str(HERE))
     import load_jobs
     env = {**os.environ, **load_jobs.load_env(stores / "worker.env")}
     reader = load_jobs.load_env(stores / "reader.env") if (stores / "reader.env").exists() else {}
     loader, reference, sessions = sql_facts(reader, env)
-    usage = shutil.disk_usage(Path.home())
-    return {"git": git_facts(repo), "doctor": doctor_ok(stores, env), "loader": loader, "reference": reference,
+    return {"loader": loader, "reference": reference,
             "plan_missing": plan_missing(env), "loads_running": loads_running(), "loader_sessions": sessions,
-            "disk_gib": usage.free / 2**30, "load1": os.getloadavg()[0], "cores": os.cpu_count() or 1, "audit": audit_failures(reader),
             "logins": login_facts(stores), "state": state_facts(env),
             "registered": registration_facts(reader, env),
             "mirror": mirror_fact() if include_mirror else "deferred until the mirror is restarted"}

@@ -34,11 +34,16 @@ start, resume or finish a load without it (the read-only `--plan`, `--list`, `--
 store generation (a reset closes the gate), one commit and one day. The gate that counts is the one the loader image runs as a load's first state:
 a pass on the Mac proves only the Mac, so a check reads through a Python driver the image installs, never a command-line tool.
 
-The checks: the code is committed and contains `main`; `doctor` is ready; the loader holds its connection limit, memory ceiling and timeouts;
-RDM holds its codes and silver a table per spec; every step has a capture; no load runs and the loader has no session; disk and load average
-have room; the access audit has no failing control; every duty file's login connects to its databases; the run's state file is this store's;
-the merge policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed
-tables. A fact that cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
+The gate holds only operations controls: a fact about the live stores, logins, captures or mirror that the build cannot fix and that a load
+cannot cheaply discover for itself. Build-time controls are not re-checked here: that the code is `main`'s and passed CI (the image is built only from
+such a commit, and `aws-load.sh` runs only the image of `main`'s newest), that the skills' commands resolve, the engine loads and the image holds the rules
+and sources (the engine tests and the image's smoke run), and the task's disk and CPU (Terraform). The access audit is not a load control: it runs on
+its own and on every access change (access-audit skill).
+
+The checks: the loader holds its connection limit, memory ceiling and timeouts; RDM holds its codes and silver a table per spec; every step has a
+capture; no load runs and the loader has no session; every duty file's login connects to its databases; the run's state file is this store's; the merge
+policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed tables. A fact that
+cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
 `MIRRORED unreadable (Snowflake error 090073)` is a resource monitor over its quota (`snowflake_resource_monitor` of the Snowflake access root;
 `SHOW RESOURCE MONITORS`, its `level` column): an account administrator raises `monthly_credit_quota`, or the load waits for the monthly reset.
 

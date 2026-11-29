@@ -142,7 +142,6 @@ recreate its report.
 | Fixing a Snowflake access finding: the access-admin identity, the Terraform plan, the operator's recorded words and the apply | [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md#fixing-an-access-finding) | Carry the finding; after the apply, re-run the audit. Only that re-run's PASS closes it. |
 | Fixing an AWS access finding | [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md), which owns every AWS command | Same: carry the finding, re-run the audit after the change. |
 | Fixing a PostgreSQL role guard (connection limit, timeouts, `work_mem`, audit classes) | [Data Operations](../data-operations/HOSTED-LOADS.md#before-a-load-starts) (role guards) | Carry the failing CST, TMO or LOG control; re-run the audit on `postgres` after the guards are applied. |
-| Whether a load may start on today's audit | [Data Operations](../data-operations/HOSTED-LOADS.md#the-gate-nothing-loads-until-the-infrastructure-is-ready-and-tested) (the readiness gate) | The gate runs the `postgres` audit and reads its failing control ids; it decides the load, the audit decides the controls. |
 | GitHub repository settings and the operator's own accounts (MFA, passwords, workstation files) | The operator; no skill holds code for them | Report the finding; it closes by a re-run's PASS or the operator's signed acceptance (owner, reason, expiry) in the ticket. |
 
 ## Rating and report
@@ -215,4 +214,4 @@ is absent or outside its recorded window, resume is blocked pending valid eviden
 
 ## Handshake
 
-Its findings feed [data-operations](../data-operations/SKILL.md) readiness (AUDIT); fixes to a platform's access go to [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md). The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
+Its findings do not gate a load (the readiness gate holds operations controls only); fixes to a platform's access go to [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md). The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
