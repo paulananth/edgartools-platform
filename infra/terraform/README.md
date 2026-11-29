@@ -58,7 +58,7 @@ network, cluster, registry and bronze bucket by name and changes none of them.
 6. Populate runtime secrets out-of-band if an operator workflow needs them:
    - `edgartools-<env>-edgar-identity`
    - `edgartools-<env>/mdm/postgres_dsn` for the operational store
-7. Publish images with `infra/scripts/publish-warehouse-image.sh`.
+7. The one image is built by CI (`.github/workflows/loader-image.yml`); `infra/load-pipeline/aws-load.sh` copies it to ECR.
 
 AWS Terraform no longer accepts warehouse image, workflow schedule, app command,
 Snowflake trust principal, IAM role, or EDGAR identity value inputs.
@@ -71,7 +71,7 @@ root and its matching access root.
 
 Run workload actions explicitly after infra has been applied:
 
-- Publish AWS images with `infra/scripts/publish-warehouse-image.sh`.
+- The one image reaches ECR through `infra/load-pipeline/aws-load.sh`.
 - Run MDM migrations/pipelines only from operator-owned jobs or local operator
   commands, not from Terraform.
 

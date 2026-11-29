@@ -431,9 +431,9 @@ Named profile:
   aws_secret_access_key = $secret_key
   region                = $REGION
 
-Use for application rollout only (for example, publishing images):
+Use for application rollout only (for example, copying the image to ECR):
 
-  AWS_PROFILE=${DEPLOYER_NAME} bash infra/scripts/publish-warehouse-image.sh --aws-region $REGION ...
+  AWS_PROFILE=${DEPLOYER_NAME} bash infra/load-pipeline/aws-load.sh
 
 Do not use this key for Terraform admin applies. Store it immediately and rotate
 or delete it when you move to IAM Identity Center or CI OIDC.

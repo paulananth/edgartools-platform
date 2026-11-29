@@ -118,11 +118,8 @@ aws secretsmanager put-secret-value \
 
 ## AWS Image Publish
 
-The AWS pipeline deploy script (`deploy-aws-application.sh`: ECS task
-definitions and Step Functions) was retired with the commands it ran
-(platform validation 2b, 2026-09-30). Terraform and the live AWS objects are
-untouched until a teardown the operator approves. Publish images with
-`infra/scripts/publish-warehouse-image.sh`.
+No AWS pipeline deploy script exists. Terraform and the live AWS objects change only on a teardown or apply the
+operator approves. The one image is built by CI and copied to ECR by `infra/load-pipeline/aws-load.sh`.
 
 ## AWS MDM
 

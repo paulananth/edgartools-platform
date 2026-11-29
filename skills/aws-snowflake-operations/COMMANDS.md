@@ -10,8 +10,8 @@ Part of the `aws-snowflake-operations` skill: [SKILL.md](SKILL.md) says when to 
 > installs, and `uv run --with <package>` for a transient tool.
 >
 > **Docker runtime:** use the Docker context already configured on the machine.
-> Leave `DOCKER_HOST` unset. Publish images with `docker build` and
-> `docker push` through `infra/scripts/publish-warehouse-image.sh --mode docker`.
+> Leave `DOCKER_HOST` unset. The one image is built by CI from `main`
+> (`.github/workflows/loader-image.yml`), see [IMAGES.md](IMAGES.md).
 > Local PostgreSQL 16 for agents is the shared server in
 > "Initialize shared local PostgreSQL" (`docs/local-agent-testing.md` in the repository).
 
@@ -31,17 +31,4 @@ edgar-warehouse doctor
 cd infra/terraform/accounts/prod
 terraform plan
 terraform apply
-
-# Docker image publish (configured Docker context; full recipe below)
-aws ecr get-login-password --region us-east-1 \
-  | docker login --username AWS --password-stdin \
-    690839588395.dkr.ecr.us-east-1.amazonaws.com
-bash infra/scripts/publish-warehouse-image.sh \
-  --aws-region us-east-1 \
-  --ecr-repository edgartools-dev-images \
-  --role warehouse \
-  --image-tag sha-$(git rev-parse --short=12 HEAD) \
-  --mode docker \
-  --cache-from-tag dev \
-  --also-tag dev
 ```
