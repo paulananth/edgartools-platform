@@ -298,9 +298,19 @@ a batch before changing its size: the writer made three a batch (70 ms each) and
 Drop the MDM, RDM, Silver, Bookkeeping and Change Journal schemas. Keep the
 instance, databases, Rules, roles, captures, local run files and Snowflake
 mirror. Reset does not recreate tables.
-Before first production use, rehearse reset, source init and restart on a
-disposable mirrored store. Require the same mirror to replicate again without
-retirement; a read-only plan does not prove this.
+
+**Rehearsal gate.** Before first production use, follow the
+[isolated mirror qualification](../data-platform/SINGLE-DATABASE-ICEBERG.md).
+List the live source and mirror first. Use separate stores and mirror
+configuration and verify that both resolved targets are disposable, not the
+production connection or mirror. If no isolated target exists, stop and get
+approval for the named billable test resources before provisioning.
+With synthetic rows, run the same schema reset, source init and restart. Pass
+only when the same mirror and target show the exact expected tables in
+`REPLICATING`, the old fixture rows are absent, and a new committed fixture
+row reaches the base mirror table. A dry-run plan is not a rehearsal pass.
+
+**Production setup:**
 
 ```bash
 STORES_DIR="$HOME/.config/edgartools/hosted"

@@ -77,7 +77,7 @@ start back on a machine with memory to spare.
 
 ## Start with live state
 
-For a [hosted reset](HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load), stop the mirror, show the live scope, ask for exact reset approval, then apply. If scope or approval is unclear, ask one specific question; never guess. Restart the existing mirror only after source initialization.
+For a [hosted reset](HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load), require the isolated mirror rehearsal, then suspend the production mirror, show live scope, ask for exact approval and apply. Ask one specific question if unclear. Restart the same mirror only after source initialization.
 Resolve the requested environment, source and retained delivery from existing
 configuration and evidence. Reuse the current authorization for that scope.
 Read the source's runbook and live Bookkeeping runs/leases before starting work;

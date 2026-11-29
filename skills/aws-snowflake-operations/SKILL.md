@@ -51,18 +51,13 @@ and observation time in ET, and identify estimated charges and tax.
 | **Mirror** | Snowflake mirror database (named in `rules/snowflake.yaml`) | One managed Postgres mirror database with Snowflake-managed Iceberg tables for approved final MDM, RDM and Silver outputs. Consumers read it; the mirror owns writes. |
 | **Gold** | Snowflake writable destination (database and schema named in `rules/snowflake.yaml`) | Use dbt when consumption requirements need transformations of approved mirror inputs. Direct mirror reads do not need dbt. Gold writes outside the managed mirror database. |
 
-Gold is published through the mirror: one managed mirror of the data database
-(schemas `MDM`, `RDM`, `SILVER`) carries the tables `sources/managed-mirror.yaml`
-lists, and Gold is dbt views over it (`edgar_warehouse/gold/views.py` writes the
-project from `destination/gold/gold.yaml`). The mirror exists only while it
-replicates: a store reset removes it, and init makes it again once the tables exist, before any load
-([HOSTED-MIRRORING](../data-platform/HOSTED-MIRRORING.md#at-init-mirror-only-what-gold-reads)); the readiness gate's `MIRRORED` check
-refuses a load without it. Without it a Gold view fails when queried, since its tables are absent. `verified` in `sources/managed-mirror.yaml`
-says whether the current mirror passed its read-back. A dropped target's name
-cannot be reused, so a mirror made again takes a new `mirror.database` in
-`rules/snowflake.yaml`. Follow
-[`SINGLE-DATABASE-ICEBERG.md`](../data-platform/SINGLE-DATABASE-ICEBERG.md)
-for the selection, hosted proof and Gold acceptance gates.
+Gold reads the managed Iceberg mirror of the PostgreSQL data database. The
+`MIRRORED` readiness gate requires exact readback against `sources/managed-mirror.yaml`.
+For a reset, keep the existing mirror and databases; follow the
+[hosted reset runbook](../data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
+Inventory live rehearsal targets first. If only production is available,
+obtain explicit approval for isolated test resources before provisioning;
+production never substitutes for a rehearsal.
 
 ## Retiring a Snowflake database
 
