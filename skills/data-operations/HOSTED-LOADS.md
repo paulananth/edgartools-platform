@@ -292,162 +292,107 @@ a batch before changing its size: the writer made three a batch (70 ms each) and
   the worker container's processes, end the lane process and the engine process (`kill -9` when `TERM` is ignored),
   and check the list is empty apart from the activity worker and exporter. Stop the watchers too. A step stopped
   mid-bundle redoes that bundle on restart; keep the run's bundle folders, since the restart resumes from them.
-- Before a hosted table reset, stop clients that can reconnect and read the active run's status inside its worker container
-  (see "While a load runs"). Independently inspect Bookkeeping with `edgar-warehouse bookkeeping runs --state running`,
-  `--state waiting` and `--state blocked`; for each returned run, read `bookkeeping status <run-id>` and
-  `bookkeeping leases <run-id>`. A container status with no active steps does not establish that Bookkeeping has no open runs
-  or leases. Let the default `load.sh` pipeline finish retained load runs; use Bookkeeping recovery only when that pipeline
-  cannot resolve one. Never call
-  `bookkeeping finalize` to bypass the loader, edit run state or delete leases by hand. Stop if any run or lease remains
-  unresolved. The table-reset command checks for blocking sessions before and after taking
-  exclusive locks. It allows managed `pg base extension worker` sessions only
-  when PostgreSQL reports no session state and no open transaction. Client
-  sessions, WAL senders and any other backends on the selected database block
-  the reset. Leave internal workers under Snowflake management.
-- **A hosted table reset keeps the databases, schemas, roles and source extracts.** Inventory one store with
-  `uv run python infra/scripts/reset-hosted-tables.py --store <store> --inventory`; the listed row counts are catalog
-  estimates. Put the approved table names and their `drop` or `truncate` actions in one explicit manifest for that
-  store, then run the same command with `--manifest <file>` to read exact scope, actions, row estimates and the plan
-  digest. The manifest must contain only tables that the platform can rebuild or reload. Check the managed-mirror
-  record before dropping a mirrored table; any mirror lifecycle or membership change has its own approval.
-- Apply only the reviewed plan:
-  `uv run python infra/scripts/reset-hosted-tables.py --store <store> --manifest <file> --apply --words "<the operator's exact words>" --plan-sha256 <reviewed digest>`.
-  The script locks and changes only listed ordinary tables, in one store transaction. `DROP TABLE` has no `CASCADE`;
-  `TRUNCATE TABLE` has no `CASCADE`. A dependency, session, stale digest or database refusal rolls the transaction
-  back. It records the approval and result in the private stores folder. Each store is a separate transaction, so stop
-  after any failure and reconcile the completed receipts before continuing. Run the affected store's normal
-  `init`/table-deployment command after a drop; truncation retains the schema. Keep the captured extracts for reload.
+- Before reset, stop clients that can reconnect. Check active loads and
+  Bookkeeping runs, waiting runs and leases. Resolve every open run first.
+  `infra/scripts/reset-hosted-databases.py` drops and recreates the `data` and
+  `control` databases, restores their owners and grants, and removes local
+  load-run files named by `worker.env`. It refuses active client sessions. It
+  does not create schemas or tables; source init commands do that afterward.
+### Recreate hosted stores for a fresh load
 
-### Clear all MDM and Silver tables for a full reload
+The reset drops and recreates only the `data` and `control` databases. It
+preserves the hosted instance, `config`/Rules, Roles and Logins, and captured
+source files. The reset script restores database owners and grants. It does
+not create schemas or tables.
 
-The read-only screen preview is `edgar-warehouse hosted-store-clear-preview`.
-Without `--run-id`, it shows zeroed example bars; with `--run-id`, it polls
-the private progress event log.
+Use the private hosted folder:
 
-Create a run ID with `edgar-warehouse hosted-store-clear-progress start`; this
-writes only a local event log and does not connect to stores or start cleanup.
-Pass the same `--progress-run-id` to `readiness.py` (`--progress-step preflight`
-before the reset, `readiness` after), `reset-hosted-tables.py` (alongside its
-existing approved `--apply` flags), and `rdm_restore_published.py`. Verify
-completed backups and archived state files with
-`hosted-store-clear-progress verify-backups` and `verify-archive`. These steps
-publish evidence-backed progress; the preview cannot start the cleanup.
-
-
-**Gates, before step 1.** Each is a separate approval; a previous approval does not carry over.
-- Operator's exact words for the clear, and for each `--apply`, recorded with the reviewed plan digest.
-- Mirror restart is a lifecycle action: it resets change-feed history. Approve it separately.
-- A new Gold destination or Gold build has its own approval. Gold is never built as part of the clear.
-- **No-backup path (install from source).** Bookkeeping and Change Journal are always cleared, with no backup, by standing policy: they hold run state and receipts, not sources. Rules config is never reset and is not part of the clear. The operator may also waive the MDM, Silver and RDM backups in writing, naming the stores. That waiver covers only what can be rebuilt: MDM and Silver from the retained captures and the feed's load, and RDM from its published sources in git (`rdm_restore_published.py`). It never covers `mdm.migration` or `silver.table_spec`: back those up, or get a separate written waiver.
-
-**Stop rule.** Any failed check, refused plan, unexpected session, or missing receipt stops the clear at that step. Do not continue to the next store or step. Report the step, the error text (no secrets), and the current state of each store.
-
-1. **Start the run.** `edgar-warehouse hosted-store-clear-progress start`. Record the run ID; pass it as `--progress-run-id` to every later command in this runbook.
-2. **Stop loads and clients.** Stop the scheduler, then confirm `load_jobs.py --status` shows 0 running, and `edgar-warehouse bookkeeping runs --state running|waiting|blocked` returns no open run or lease (see "Stopping loads"). Any open run stops the clear.
-3. **Preflight.** `readiness.py --progress-run-id <id> --progress-step preflight` must pass. This checks the store connections, the QUIET gate and the absence of blocking sessions.
-4. **Back up (or waive).** Back up the MDM, Silver and RDM stores (`pg_dump`, custom format, one archive per store), unless the operator has waived them. Bookkeeping and Change Journal are cleared without backup. Confirm each archive is readable with `pg_restore --list`, then run `hosted-store-clear-progress verify-backups` against those archives. Stop if any archive fails.
-   **Install-from-source option:** if the operator waived the MDM, Silver and RDM backups, skip their archives and record the waiver with the run ID. Before step 7, confirm the captures for every store being reloaded are present and their hashes match the feed's manifest; `readiness.py --progress-run-id <id> --progress-step preflight` must still pass. Without a backup, step 8's "retry" rebuilds from the captures, not from an archive.
-5. **Plan each store.** For each store, run `reset-hosted-tables.py --store <store> --inventory`, write one manifest with `action: truncate` (or `drop`, only where approved) for every resettable table, then run `--manifest <file>` with `--require-all-tables`. Record each plan digest. Never edit a manifest after its digest is recorded; re-plan instead.
-6. **Suspend the mirror.** `mirror_sql.py suspend | mirror_run.py`, then `mirror_sql.py status | mirror_run.py` must read `SUSPENDED`. Do not proceed otherwise.
-7. **Reset each store.** Run `reset-hosted-tables.py --store <store> --manifest <file> --apply --words "<operator's exact words>" --plan-sha256 <digest> --with-suspended-mirror --progress-run-id <id>`, one store at a time, in the order the operator approved. Each store is its own transaction. After each store, confirm its receipt is in the private stores folder. Stop at the first failure.
-8. **If a store fails.** The mirror stays `SUSPENDED`. Do not restart it and do not run another store. Reconcile the receipts for every completed and failed store, then ask the operator whether to retry the failed store or stop. Restarting the mirror is a separate approval and takes a new snapshot of whatever state the stores are in.
-9. **Archive old state files.** Rename (never delete) the prior run-state files; run `hosted-store-clear-progress verify-archive` with the original and archived paths.
-10. **Restore RDM published codes** (only if RDM was in scope): `rdm_restore_published.py --progress-run-id <id>`. Verify each restored code set against its `pin.json`.
-11. **Readiness.** `readiness.py --progress-run-id <id> --progress-step readiness` must pass. The initialization and readiness checks run before any load.
-12. **Restart the mirror.** `mirror_sql.py restart | mirror_run.py`, then `mirror_sql.py verify`, save its rows as JSON, and run `mirror_sql.py readback --listing <file>`. It passes only when every table is `REPLICATING` and matches the record. Only then set `verified: true` in `sources/managed-mirror.yaml`.
-13. **Load.** Start the first load only after step 12 passes. Each successful load is followed by `mirror_refresh.py`; record its `mirror: applied at` line.
-14. **Build Gold.** Only after step 12 passes and under its own approval: `mirror_sql.py check --reads <dbt folder>/models/sources.yml`, then dbt, as described in HOSTED-MIRRORING "At init."
-15. **Report.** Give the before and after row counts for every store, the receipt IDs, the run ID, the plan digests, and the mirror state. Do not claim completion until each step's check has passed.
-
-Prepare a separate manifest for each store. List every resettable table from its
-inventory with `action: truncate`. The script checks the complete inventory during
-planning and again under the reset locks, and verifies all selected tables are
-empty before commit. Preserve `mdm.migration` and `silver.table_spec`:
-they record the installed migration and registered specifications that
-initialization checks. The script rejects either table in a reset manifest.
-Recover missing metadata from a verified backup or evidence of the installed
-schema and specifications. Keep RDM reference data and Rules configuration for this
-reload (RDM is reset only when named in scope). Rules configuration remains in config and is never
-reset.
-
-
-### Recover missing deployment metadata
-
-Restore metadata from a verified backup when available. For Silver, the
-registration command writes the spec SHA-256 in each physical table's
-comment. If the registry is empty, compare the full deployed table inventory
-and its comment hashes with the configured specs. Restore registry entries
-only when the inventories and hashes agree, then verify every restored entry
-through Silver's spec check.
-
-For MDM, the migration checksum records what was installed. Verify the
-installed schema against deployment evidence before restoring a missing
-record. A checksum calculated from a checkout alone is insufficient proof.
-If the operator explicitly overrides that verification, record the override
-and checksum, take the migration locks for the repair, and run `mdm init`.
-A successful init after an override confirms the initializer accepted the
-record. Run hosted readiness before loading.
-
-### Rules configuration is never reset
-
-The Rules store lives in the config database, which no reset names: `reset-hosted-databases.py` drops the data and
-control databases only, and `reset-hosted-tables.py` offers no `rules` store. It holds configuration a reload needs
-(dataset readings and policies). Change Rules only through its configuration deployment or a separately requested Rules
-migration.
-
-### Resetting the control stores
-
-A reset that includes Bookkeeping and Change Journal needs a backup of both
-stores and a verified way to rebuild the intended state. Bookkeeping retains
-run and checkpoint evidence. Change Journal retains publication receipts used
-to decide what to replay. Check the reload scope against retained captures
-before clearing either store. A run at run grain has no work items or leases,
-so zero leases does not establish that its run has finished. Record the run
-state separately and follow the recovery procedure for unresolved runs.
-
-Back up the control database whole and the RDM store by schema: `pg_dump` of
-the whole data database also carries MDM and Silver, which a reset does not
-restore from git. A dump of one schema is `pg_dump --schema=rdm`; list the
-dump with `pg_restore --list` and read it before the clear.
-
-### A reset leaves the run's state file naming the old generation
-
-A table reset empties the store without making its database again, so the
-database's generation is unchanged and the run's state file still reads as this
-store's: the gate's STATE check says `same` and passes, while the file's `done`
-lines name steps whose records are gone. Set the file aside (rename it; never
-delete it) before the next load starts. A load that runs every step ignores the
-earlier `done` lines, but a load that names steps in lanes counts an earlier
-load's `done` lines for the steps it does not run, and after a reset those
-steps' records do not exist. `fresh` is the verdict a cleared store wants.
-
-### Truncate an append-only table
-
-Use the same manifest workflow for a table with a retention trigger. Before
-applying, verify a readable backup and confirm the plan names the exact trigger
-it will pause. The script checks the trigger and its function in PostgreSQL,
-locks the table, disables that trigger, truncates the table and restores the
-trigger in one transaction. It checks that the table is empty and the trigger
-is enabled before committing. A missing, changed or disabled expected trigger
-stops the plan. Other triggers remain enabled.
-
-The reset script recognizes `no_truncate_version` on `rdm.code_set_version`
-and `immutable_event` on `journal.event`. Back up RDM history and verify the
-source for restoring reference codes before applying the RDM plan.
-
-### Example: table reset manifest
-
-This invented example truncates one table while preserving its schema. A real manifest must list the exact tables chosen
-for the reset and must be reviewed before `--apply`:
-
-```yaml
-version: 1
-store: mdm
-tables:
-  - schema: mdm
-    table: example_table
-    action: truncate
+```bash
+STORES_DIR="$HOME/.config/edgartools/hosted"
+export STORES="$STORES_DIR" STORES_FOLDER="$STORES_DIR"
+set +x; set -a; . "$STORES_DIR/owner.env"; set +a
+MIRROR_SQL="<data-platform skill>/scripts/exposure/mirror_sql.py"
+MIRROR_RUN="<data-platform skill>/scripts/exposure/mirror_run.py"
 ```
+
+1. Start a clear-progress run. Stop loads and clients. Confirm no open
+   Bookkeeping runs or leases.
+2. Stop and verify the mirror before reset approval:
+   ```bash
+   uv run --no-sync python "$MIRROR_SQL" suspend | uv run --no-sync python "$MIRROR_RUN"
+   uv run --no-sync python "$MIRROR_SQL" status | uv run --no-sync python "$MIRROR_RUN"
+   ```
+   Continue only when the result is `SUSPENDED`.
+3. Run readiness in preflight mode:
+   ```bash
+   uv run --no-sync python <this skill>/scripts/readiness.py --stores "$STORES_DIR" \
+     --progress-run-id <id> --progress-step preflight
+   ```
+   Preflight skips only `MIRRORED`; final readiness still checks it. Stop on
+   every other failed check.
+4. Record backups or the approved source-rebuild waiver for MDM, Silver and
+   RDM. Bookkeeping and Change Journal need no backup under standing policy.
+   The no-backup path rebuilds MDM and Silver from retained captures and RDM
+   from published Git codes.
+5. Review each store's live table inventory with
+   `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store>
+   --progress-run-id <id>` for `mdm`, `rdm`, `silver`, `bookkeeping`, and
+   `change_journal`. These read-only plans show live table names and digests.
+   Do not apply them; the database reset below owns the change.
+6. Record the verified mirror status in this clear run:
+   `uv run --no-sync python "$MIRROR_SQL" status | uv run --no-sync python "$MIRROR_RUN"
+   --progress-run-id <id> --progress-unit suspended --stores-folder "$STORES_DIR"`.
+7. Show database owners, grants, sessions and local run-file scope:
+   `uv run --no-sync python infra/scripts/reset-hosted-databases.py --progress-run-id <id> --stores-folder "$STORES_DIR"`.
+   Stop if it lists blocking sessions. Stop each listed client, then run this
+   read-only command again.
+8. Ask: **"Do you approve dropping and recreating the `data` and `control`
+   databases, restoring their owners and grants, and deleting the local
+   Bookkeeping load-run files reported by the script? This preserves the
+   instance, `config`/Rules, Roles and Logins, and captured source files. The
+   reset does not create schemas or tables; the init commands below do."**
+   Wait for a clear answer. Pass the operator's exact words to:
+   `uv run --no-sync python infra/scripts/reset-hosted-databases.py --progress-run-id <id> --stores-folder "$STORES_DIR" --words "<exact approval>"`.
+   Stop on any refusal or failure.
+9. Recreate store schemas and permissions with the owner login and runtime
+   roles, as listed in `skills/data-platform/STORES.md`:
+   ```bash
+   uv run --no-sync edgar-warehouse mdm init --application-role "<MDM application role>"
+   uv run --no-sync edgar-warehouse rdm init --runtime-role "<RDM runtime role>"
+   uv run --no-sync edgar-warehouse bookkeeping init --runtime-role "<control runtime role>"
+   uv run --no-sync edgar-warehouse change-journal init --runtime-role "<control runtime role>"
+   uv run --no-sync edgar-warehouse silver init --runtime-role "<Silver runtime role>"
+   bash infra/scripts/deploy-silver.sh "$STORES_DIR/owner.env"
+   uv run --no-sync python <this skill>/scripts/rdm_restore_published.py --progress-run-id <id>
+   ```
+   Verify RDM versions against `pin.json`. Do not reinitialize `config`/Rules.
+10. Reconcile the mirror with an add-only plan from its live table list; do
+    not remove a mirrored table:
+    ```bash
+    uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" \
+      > "$STORES_DIR/clear-runs/<id>/mirror-before.json"
+    jq -c '[.[] | "\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"]' \
+      "$STORES_DIR/clear-runs/<id>/mirror-before.json" \
+      > "$STORES_DIR/clear-runs/<id>/mirror-names.json"
+    ALTER_SQL="$(uv run --no-sync python "$MIRROR_SQL" alter --add-only --mirrored \
+      "$STORES_DIR/clear-runs/<id>/mirror-names.json")"
+    if [ -n "$ALTER_SQL" ]; then printf '%s\n' "$ALTER_SQL" \
+      | uv run --no-sync python "$MIRROR_RUN"; fi
+    uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" \
+      --progress-run-id <id> --progress-unit reconciled --stores-folder "$STORES_DIR"
+    ```
+11. Restart the mirror only after store initialization:
+    `uv run --no-sync python "$MIRROR_SQL" restart | uv run --no-sync python "$MIRROR_RUN" --progress-run-id <id> --progress-unit restarted --stores-folder "$STORES_DIR"`.
+    Read it back. Continue only when every configured table is `REPLICATING`
+    and matches the record:
+    `uv run --no-sync python "$MIRROR_SQL" verify | uv run --no-sync python "$MIRROR_RUN" --progress-run-id <id> --progress-unit readback --stores-folder "$STORES_DIR"`.
+12. Run final readiness with `--progress-step readiness`. This includes the
+    hard `MIRRORED` gate. Start a fresh load only after it prints `READY`.
+
+**Stop rule:** stop on a failed check, open Bookkeeping run, blocking client,
+refusal, or failed mirror read-back. Keep the mirror suspended. Do not start
+the fresh load until final readiness passes.
+
 
 ## Dropping objects nothing reads
 A store's objects that no code reads (tables, functions, views) are dropped in place on the operator's words, never by a

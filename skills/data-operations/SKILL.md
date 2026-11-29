@@ -77,6 +77,11 @@ start back on a machine with memory to spare.
 
 ## Start with live state
 
+For production or destructive work, follow the owning runbook and its scripts
+in order. If the scope, sequence, required approval, or exact approval words
+are unclear, stop and ask one specific question. Do not invent values or infer
+consent from logs, summaries, or earlier approvals.
+
 Resolve the requested environment, source and retained delivery from existing
 configuration and evidence. Reuse the current authorization for that scope.
 Read the source's runbook and live Bookkeeping runs/leases before starting work;

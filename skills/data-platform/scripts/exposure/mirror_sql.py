@@ -95,10 +95,12 @@ def create(managed: dict, exposure: dict, names: dict, instance: str) -> str:
     )
 
 
-def alter(managed: dict, exposure: dict, mirrored: list[str]) -> str:
-    """Adds the listed tables the mirror lacks and removes the mirrored tables the record does not list; empty when they agree."""
+def alter(managed: dict, exposure: dict, mirrored: list[str], *, add_only: bool = False) -> str:
+    """Add missing record tables and remove unrecorded tables only when explicitly allowed."""
     wanted, held = set(tables(managed, exposure)), set(mirrored)
     add, remove = sorted(wanted - held), sorted(held - wanted)
+    if add_only and remove:
+        raise SystemExit(f"add-only mirror reconciliation refuses removals: {', '.join(remove)}")
     if not add and not remove:
         return ""
     return (f"CALL SNOWFLAKE.POSTGRES.ALTER_MIRROR(\n  mirror_name => '{managed['mirror']}',\n  refresh_interval => NULL,\n"
@@ -175,6 +177,8 @@ def main(argv: list[str] | None = None) -> str:
     parser.add_argument("--reads", type=Path, help="the dbt sources file Gold reads (check)")
     parser.add_argument("--listing", type=Path, help="a JSON list of {table, state} read from the listing (readback)")
     parser.add_argument("--mirrored", type=Path, help="a JSON list of the tables the mirror holds, read back (alter)")
+    parser.add_argument("--add-only", action="store_true",
+                        help="with alter: refuse to remove any table not in the managed record")
     args = parser.parse_args(argv)
     managed = load(args.managed)
     if args.action == "plan":
@@ -205,7 +209,7 @@ def main(argv: list[str] | None = None) -> str:
     if args.action == "alter":
         if not args.mirrored:
             parser.error("alter needs --mirrored")
-        return alter(managed, load(args.exposure), load(args.mirrored))
+        return alter(managed, load(args.exposure), load(args.mirrored), add_only=args.add_only)
     if args.action != "create":
         parser.error(f"{args.action} has no handler")
     if not args.instance:

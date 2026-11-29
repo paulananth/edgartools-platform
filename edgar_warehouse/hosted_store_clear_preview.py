@@ -28,13 +28,13 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
             "failed": "Failed",
         }[state]
         step_rows.append(
-            f'<li class="step"><div class="step-head"><span class="number">{index}</span>'
-            f'<div class="step-copy"><h2>{step["title"]}</h2><p>{step["description"]}</p></div>'
             f'<span id="state-{step["id"]}" class="state" data-state="{state}">{state_label}</span></div>'
-            f'<div class="progress-label"><span>Verified work</span>'
-            f'<span id="count-{step["id"]}">{current["completed"]} / {current["total"]} {current["unit"]}</span></div>'
+            f'<div class="progress-label"><span>{"Backup or waiver" if step["id"] == "backups" else "Verified work"}</span>'
+            f'<span id="count-{step["id"]}">{current["completed"]} / {current["total"]} {current["unit"]}'
+            f'{" (" + str(current.get("waived", 0)) + " waived)" if current.get("waived", 0) else ""}</span></div>'
             f'<progress id="progress-{step["id"]}" max="{current["total"]}" value="{current["completed"]}" '
-            f'aria-label="{step["title"]}: {current["completed"]} of {current["total"]} {current["unit"]}">'
+            f'aria-label="{step["title"]}: {current["completed"]} of {current["total"]} {current["unit"]}'
+            f'{" including " + str(current.get("waived", 0)) + " waived" if current.get("waived", 0) else ""}">'
             f'{current["completed"]}</progress></li>'
         )
     preview = run is None
@@ -47,8 +47,7 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
     run_state = "Preview" if preview else run["state"].replace("_", " ").title()
     live_script = "" if preview else """
     <script>
-      (() => {
-        const steps = ["preflight","backups","reset","rdm","archive","readiness"];
+        const steps = ["preflight","backups","plans","mirror_suspend","reset","rdm","archive","mirror_restore","readiness"];
         const live = document.getElementById("live-state");
         let lastAnnouncement = "";
         async function refresh() {
@@ -63,9 +62,10 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
               const state = document.getElementById(`state-${id}`);
               bar.max = item.total;
               bar.value = item.completed;
-              bar.setAttribute("aria-label", `${item.title}: ${item.completed} of ${item.total} ${item.unit}`);
-              count.textContent = `${item.completed} / ${item.total} ${item.unit}`;
-              state.dataset.state = item.state;
+              const waived = item.waived || 0;
+              const suffix = waived ? ` (${waived} waived)` : "";
+              bar.setAttribute("aria-label", `${item.title}: ${item.completed} of ${item.total} ${item.unit}${suffix}`);
+              count.textContent = `${item.completed} / ${item.total} ${item.unit}${suffix}`;
               state.textContent = ({not_started:"Not started",running:"Running",complete:"Complete",failed:"Failed"})[item.state];
             }
             const announcement = `Run ${run.state.replaceAll("_"," ")}. Updated ${run.updated_at || "just now"}.`;
@@ -151,16 +151,16 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
     <section class="panel" aria-labelledby="scope-title">
       <h2 class="panel-title" id="scope-title">Scope boundary</h2>
       <div class="scope">
-        <div><span class="label">CLEAR TABLE DATA IN FIVE STORES</span><p>MDM · RDM · Silver · Bookkeeping · Change Journal</p></div>
-        <div><span class="label">PRESERVE</span><p>Rules config · instance and databases · schemas · roles and logins · captured source files</p></div>
+        <div><span class="label">DROP AND RECREATE</span><p>Data database · Control database</p></div>
+        <div><span class="label">PRESERVE</span><p>Rules config · hosted instance · roles and logins · captured source files</p></div>
       </div>
-      <p class="muted scope-note">This is a table reset, not an instance or database drop. Recheck mirror state before any future run; a live mirror needs its own suspend, restart and read-back gates.</p>
+      <p class="muted scope-note">The reset script recreates the databases and restores their owners and grants. Store init scripts create schemas and tables. The mirror stays suspended until read-back passes.</p>
     </section>
     <section class="panel" aria-labelledby="steps-title">
       <h2 class="panel-title" id="steps-title">Ordered steps · verified counters</h2>
       <ol class="steps">{''.join(step_rows)}</ol>
     </section>
-    <footer>Progress comes from run-scoped step events. This page is read-only; cleanup commands require their separate manifests, digests and approval words. No cleanup run has been started by this preview.</footer>
+    <footer>Progress comes from run-scoped step events. This page is read-only. It cannot start a reset; follow the runbook and approve the database-reset script with exact words.</footer>
   </main>
   {live_script}
 </body>

@@ -38,6 +38,7 @@ from sqlalchemy.engine import make_url
 # The data database (mdm, rdm, silver) and the control database (bookkeeping, change_journal). The config database (rules) is
 # never reset: it says how the data is processed, and a reload needs it.
 DATABASES = ("data", "control")
+DATABASE_STORES = {"data": ("mdm", "rdm", "silver"), "control": ("bookkeeping", "change_journal")}
 PRIVILEGES = {"C": "CREATE", "T": "TEMPORARY", "c": "CONNECT"}
 
 
@@ -87,28 +88,62 @@ def clear_run_files(stores: Path) -> Path | None:
     return folder
 
 
-def classify_sessions(sessions) -> tuple[dict[str, int], dict[str, int]]:
-    """Return blocking sessions and idle extension workers the approved reset may disconnect."""
+def disconnectable_session(session, *, mirror_suspended: bool) -> bool:
+    database, backend_type, state, xact_start = session[:4]
+    idle_worker = backend_type == "pg base extension worker" and state in (None, "idle") and xact_start is None
+    suspended_mirror_sender = (
+        mirror_suspended and database == "data" and backend_type == "walsender" and xact_start is None
+    )
+    return idle_worker or suspended_mirror_sender
+
+
+def classify_sessions(sessions, *, mirror_suspended: bool = False) -> tuple[dict[str, int], dict[str, int]]:
+    """Return blockers and sessions the approved reset may disconnect."""
     blockers: dict[str, int] = {}
-    extension_workers: dict[str, int] = {}
-    for database, backend_type, state, xact_start in sessions:
-        if backend_type == "pg base extension worker" and state is None and xact_start is None:
-            extension_workers[database] = extension_workers.get(database, 0) + 1
-        else:
-            blockers[database] = blockers.get(database, 0) + 1
-    return blockers, extension_workers
+    disconnectable: dict[str, int] = {}
+    for session in sessions:
+        database = session[0]
+        group = disconnectable if disconnectable_session(session, mirror_suspended=mirror_suspended) else blockers
+        group[database] = group.get(database, 0) + 1
+    return blockers, disconnectable
+
+
+def describe_blocker(session) -> str:
+    database, backend_type, state, xact_start, *tail = session
+    pid = tail[0] if tail else "unknown"
+    transaction = "open" if xact_start is not None else "none"
+    return (f"{database}: blocking session pid={pid} backend={backend_type} "
+            f"state={state or 'none'} transaction={transaction}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--words", help="Drop and create them again: the operator's exact words approving this drop "
                                         "(without it, only list them)")
+    parser.add_argument("--progress-run-id", help="record database reset progress in this clear run")
+    parser.add_argument("--stores-folder", type=Path, help="private hosted stores folder")
     args = parser.parse_args()
     if args.words is not None and not args.words.strip():
         print("--words must hold the operator's exact approval.", file=sys.stderr)
         return 2
+    if args.words is not None and not args.progress_run_id:
+        print("--apply requires --progress-run-id so the reset is tracked.", file=sys.stderr)
+        return 2
     from edgar_warehouse.database_connections import instance_url
 
+    stores_folder = args.stores_folder or Path(os.environ.get("STORES_FOLDER") or Path.home() / ".config" / "edgartools" / "hosted")
+    try:
+        if args.progress_run_id:
+            from edgar_warehouse.hosted_store_clear_progress import (
+                record_unit, require_steps_complete, snapshot,
+            )
+            require_steps_complete(args.progress_run_id, ("preflight", "backups", "plans"), stores_folder)
+            progress = snapshot(args.progress_run_id, stores_folder)
+            if progress["steps"]["mirror_suspend"]["units"].get("suspended") != "completed":
+                raise ValueError("The clear run has no verified suspended-mirror status")
+    except (FileNotFoundError, ValueError) as blocked:
+        print(str(blocked), file=sys.stderr)
+        return 2
     try:
         url = instance_url()
     except KeyError as missing:
@@ -130,14 +165,17 @@ def main() -> int:
                 held[name] = (row[0], row[1], row[2])
                 print(f"{name}: {row[2]}, owner {row[0]}, {len(grants(row[1], row[0]))} grants")
             sessions = conn.execute(sa.text(
-                "SELECT datname, backend_type, state, xact_start FROM pg_stat_activity "
+                "SELECT datname, backend_type, state, xact_start, pid FROM pg_stat_activity "
                 "WHERE datname = ANY(:d) AND pid <> pg_backend_pid()"),
                 {"d": list(DATABASES)}).all()
-            blockers, extension_workers = classify_sessions(sessions)
+            mirror_suspended = bool(args.progress_run_id)
+            blockers, extension_workers = classify_sessions(sessions, mirror_suspended=mirror_suspended)
             for name, count in extension_workers.items():
-                print(f"{name}: {count} idle extension worker session(s); an approved reset will disconnect these")
-            for name, count in blockers.items():
-                print(f"{name}: {count} other session(s) connected")
+                print(f"{name}: {count} idle worker or suspended-mirror walsender session(s); "
+                      "an approved reset will disconnect these")
+            for session in sessions:
+                if not disconnectable_session(session, mirror_suspended=mirror_suspended):
+                    print(describe_blocker(session))
             if blockers:
                 print("Refusing: stop every client session and active transaction before resetting.", file=sys.stderr)
                 return 3
@@ -146,14 +184,31 @@ def main() -> int:
                 return 0
             sign_off(approvals_log(), args.words.strip(), {n: held[n][2] for n in held}, extension_workers)
             for name, (owner, acl, _) in held.items():
-                conn.exec_driver_sql(f"DROP DATABASE IF EXISTS {quote(name)} WITH (FORCE)")
-                conn.exec_driver_sql(f"CREATE DATABASE {quote(name)} OWNER {quote(owner)}")
-                conn.exec_driver_sql(f"REVOKE ALL ON DATABASE {quote(name)} FROM PUBLIC")
-                for grantee, privilege in grants(acl, owner):
-                    who = grantee if grantee == "PUBLIC" else quote(grantee)
-                    conn.exec_driver_sql(f"GRANT {privilege} ON DATABASE {quote(name)} TO {who}")
-                print(f"{name}: created again, {len(grants(acl, owner))} grants put back")
+                stores = DATABASE_STORES[name]
+                if args.progress_run_id:
+                    for store in stores:
+                        record_unit(args.progress_run_id, "reset", store, "running", stores_folder)
+                try:
+                    conn.exec_driver_sql(f"DROP DATABASE IF EXISTS {quote(name)} WITH (FORCE)")
+                    conn.exec_driver_sql(f"CREATE DATABASE {quote(name)} OWNER {quote(owner)}")
+                    conn.exec_driver_sql(f"REVOKE ALL ON DATABASE {quote(name)} FROM PUBLIC")
+                    for grantee, privilege in grants(acl, owner):
+                        who = grantee if grantee == "PUBLIC" else quote(grantee)
+                        conn.exec_driver_sql(f"GRANT {privilege} ON DATABASE {quote(name)} TO {who}")
+                    if args.progress_run_id:
+                        for store in stores:
+                            record_unit(args.progress_run_id, "reset", store, "completed", stores_folder)
+                    print(f"{name}: created again, {len(grants(acl, owner))} grants put back")
+                except Exception:
+                    if args.progress_run_id:
+                        for store in stores:
+                            record_unit(args.progress_run_id, "reset", store, "failed", stores_folder)
+                    raise
+            if args.progress_run_id:
+                record_unit(args.progress_run_id, "archive", "load_files", "running", stores_folder)
             gone = clear_run_files(approvals_log().parent)
+            if args.progress_run_id:
+                record_unit(args.progress_run_id, "archive", "load_files", "completed", stores_folder)
             print(f"Run files of the dropped stores deleted: {gone}" if gone else "No run files to delete")
     finally:
         engine.dispose()
