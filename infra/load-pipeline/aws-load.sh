@@ -73,6 +73,9 @@ if ! aws ecr describe-images --repository-name edgartools-prod-images --image-id
   docker tag "$source_image" "$image"
   docker push -q "$image" >/dev/null
   docker logout "$registry" >/dev/null
+  # The push is not trusted: the tag is read back from ECR before anything is copied or billed.
+  aws ecr describe-images --repository-name edgartools-prod-images --image-ids "imageTag=loader-sha-${commit}" >/dev/null 2>&1 || {
+    echo "the loader image for main's commit ${commit:0:8} is not in ECR after the push: stopping" >&2; exit 2; }
 fi
 echo "image: commit ${commit:0:8} is in ECR"
 
