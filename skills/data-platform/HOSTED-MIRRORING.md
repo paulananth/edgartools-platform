@@ -126,12 +126,15 @@ and an exposed table nothing in Snowflake reads stays out. The catalog publishes
 after the current mirror's readback passes. A prior successful readback does not qualify an absent or reset target.
 Changing the table list changes the mirror: record the operator's words, then use `scripts/exposure/mirror_sql.py alter`.
 
-**Add a table to the existing mirror** (never a new mirror, rename or retire):
-1. Approve the table on the exposure list, state its size, then list it in `sources/managed-mirror.yaml` with `verified: false`.
-2. The table must exist in the `data` database. For a recreated schema, reconcile the PostgreSQL publication first with `mirror_run.py --rebind-publication` (see the reset runbook).
-3. Read the mirror: `mirror_sql.py verify | mirror_run.py | jq -c '[.[]|"\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"|ascii_downcase]' > mirrored.json`.
-4. `mirror_sql.py alter --mirrored mirrored.json --add-only` prints the `ALTER_MIRROR` (empty output means nothing to add; `--add-only` refuses any removal). Run it as the mirror operator with the operator's approval.
-5. `mirror_sql.py verify | mirror_run.py --progress-unit readback`: require the table `REPLICATING` and exact membership. Then `mirror_refresh.py`, set `verified: true`, and rerun `readiness.py` (`MIRRORED`).
+### Add a table to the existing mirror
+
+Never a new mirror, rename or retire. Let `EXPO` be this skill's `scripts/exposure` folder; `mirror_sql.py` prints SQL, and `mirror_run.py` runs it as the mirror operator.
+1. Approve the table on the exposure list, state its size (`pg_total_relation_size` on the source), and list it in `sources/managed-mirror.yaml`. Record the operator's words for the change; merge the record to `main` before the readiness gate, which needs a clean worktree.
+2. The table must exist in the `data` database and be on `destination/authorised_data_sharing.yaml`. After a store reset, first run the rebind in [Hosted reset](../data-operations/HOSTED-RESET.md) (step 6).
+3. Read the listing: `uv run --no-sync python $EXPO/mirror_sql.py verify | uv run --no-sync python $EXPO/mirror_run.py > listing.json`. An empty listing means metadata has not filled yet: wait and read again, because `alter` would otherwise plan every recorded table.
+4. Plan: `jq -c '[.[]|"\(.SOURCE_SCHEMA_NAME).\(.SOURCE_TABLE_NAME)"|ascii_downcase]' listing.json > mirrored.json`, then `uv run --no-sync python $EXPO/mirror_sql.py alter --mirrored mirrored.json --add-only`. Empty output means nothing to add: stop. `--add-only` refuses any removal; ask the operator if removals are meant. Show the `ALTER_MIRROR` text and the table sizes, and get the operator's approval.
+5. Apply: pipe the same `alter` command into `uv run --no-sync python $EXPO/mirror_run.py`.
+6. Read back: `mirror_sql.py status | mirror_run.py` must show `ACTIVE`; repeat step 3; `uv run --no-sync python $EXPO/mirror_sql.py readback --listing listing.json` must show exact membership with every table `REPLICATING`. A new table shows `SNAPSHOTTING` first: wait and read again. Then `uv run --no-sync python $EXPO/mirror_refresh.py`, and rerun the readiness gate (`MIRRORED`). If readback fails, set `verified: false` and keep loads off.
 Working tables (the merge stage, reviews, decisions, lookups, progress) are never mirrored. Each mirrored table is a full copy
 kept current at the refresh interval, so its size is a cost: state every table's size in the plan. A table removal needs approval.
 
@@ -151,7 +154,7 @@ to raise it; until then, choose the two the readers need first. Read the limit a
 
 **Database names are configuration** (`rules/snowflake.yaml`, one block per part); no script, profile or grant repeats one.
 
-**A live target is owned by the Snowflake application, not by the owner role; an orphan can be moved and dropped.** Proved on a probe mirror: while a mirror
+**A live target is owned by the Snowflake application, not by the owner role; an orphan can be moved and dropped.** While a mirror
 replicates (active or suspended) `GRANT OWNERSHIP` on its target is refused ("cannot be transferred while the mirror is active"), `CREATE_MIRROR` refuses a
 database that already exists (even one the mirror operator owns, so ownership cannot be arranged in advance), and `ALTER DATABASE ... RENAME` and
 `DROP DATABASE` are refused for the administrator and for the mirror operator ("must have OWNERSHIP"). A target left by
@@ -208,15 +211,9 @@ The create plan names the one source database, its tables per schema, its target
 the record with every table REPLICATING; then set `verified: true` in `sources/managed-mirror.yaml`. **After a load the mirror is refreshed, never waited for:** it applies changes only at its refresh interval, so a load that ends just after an apply reaches Gold up to an interval later. `mirror_refresh.py` (as the mirror operator) calls `REFRESH_MIRROR`, which applies the pending changes now, and waits until `LIST_MIRRORS` shows the mirror's last apply time set again (the refresh clears it, the apply sets it). Both launchers (`aws-load.sh`, `load.sh`) run it after every load that succeeds; its `mirror: applied at` line is when Gold reads the load. A mirror with nothing pending applies nothing, so its wait ends at its minutes. Read the snapshot cost from metering history
 (`SERVERLESS_TASK` lines lag by hours) against the 5-credit bound.
 
-For a hosted reset that keeps the mirror, follow [Reset hosted stores for a
-fresh load](../data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
-`SUSPENDED` pauses Snowflake apply but does not remove the PostgreSQL
-`snowflake_cdc` slot. PostgreSQL refuses `DROP DATABASE` even with `FORCE`.
-Keep the database, mirror, target, slot and publication. After recreating
-tables, reconcile the PostgreSQL publication with `mirror_run.py
---rebind-publication`. The Snowflake listing can still show tables whose
-source bindings were removed by the drop. Reattach only missing approved
-bindings, then restart and sync the same mirror. Verify exact target membership
-and that every table is `REPLICATING`. An `ACTIVE` mirror with missing target
-tables is not ready. Inspect snapshot status and mirror errors; do not rename,
-retire, or replace the mirror.
+To clear the stores and keep this mirror, follow [Hosted reset](../data-operations/HOSTED-RESET.md).
+`SUSPENDED` pauses apply but leaves the PostgreSQL `snowflake_cdc` slot, so
+the databases stay. After the stores are recreated, `mirror_run.py
+--rebind-publication` reattaches only the missing approved tables to the
+publication; then restart, sync and read back the same mirror. A mirror
+counts as ready only when every table is `REPLICATING`.

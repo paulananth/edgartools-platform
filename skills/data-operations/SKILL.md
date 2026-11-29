@@ -77,7 +77,7 @@ start back on a machine with memory to spare.
 
 ## Start with live state
 
-Follow the [hosted reset workflow](HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load): suspend, preflight, approve, drop, initialize, rebind, restart, sync, verify, then load. Ask one specific question if approval is unclear. Never start loads on source bindings or a restart receipt alone. Resolve the requested environment, source and retained delivery from existing
+Follow the [hosted reset](HOSTED-RESET.md) page for any store clear: it covers the request wording, approvals, order of steps and stop conditions. Resolve the requested environment, source and retained delivery from existing
 configuration and evidence. Reuse the current authorization for that scope.
 Read the source's runbook and live Bookkeeping runs/leases before starting work;
 another agent's in-flight work is a dependency, not a cleanup target.

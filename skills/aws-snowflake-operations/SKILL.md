@@ -54,7 +54,7 @@ and observation time in ET, and identify estimated charges and tax.
 Gold reads the managed Iceberg mirror of the PostgreSQL data database. The
 `MIRRORED` readiness gate requires exact readback against `sources/managed-mirror.yaml`.
 For a reset, keep the existing mirror and databases; follow the
-[hosted reset runbook](../data-operations/HOSTED-LOADS.md#reset-hosted-stores-for-a-fresh-load).
+[hosted reset](../data-operations/HOSTED-RESET.md).
 Inventory live rehearsal targets first. If only production is available,
 obtain explicit approval for isolated test resources before provisioning;
 production never substitutes for a rehearsal.
