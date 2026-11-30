@@ -48,17 +48,20 @@ without waiting for it, and publishes it to both registries; a load only reads i
   `aws stepfunctions start-execution --region us-east-1 --state-machine-arn arn:aws:states:us-east-1:690839588395:stateMachine:edgartools-prod-load-run --name aws-<date ET>`.
   The execution's name is the run's label (lowercase letters, digits and hyphens; never one used before). Optional `--input` JSON: `steps`, `inlanes`,
   `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every lane, read only, and
-  `{"steps": ["<step>"], "plan": true}` one step. The execution refuses a second load, starts one 16 vCPU, 120 GB ARM Fargate task, waits for its
-  worker, runs the load state machine, and stops the task however the load ended. The task first copies the captures (its log says
-  `captures: N files after S s`; the copy fails after 20 minutes). It holds no provider identity (captured files only). It costs about 1 USD an hour
-  and stops itself after `max_hours` (24).
+  `{"steps": ["<step>"], "plan": true}` one step. The execution refuses a second load (another execution, or a load task still running), starts one
+  16 vCPU, 120 GB ARM Fargate task, waits for its worker, runs the load state machine, and stops the task however the load ended. It holds no
+  provider identity (captured files only). It costs about 1 USD an hour and stops itself after `max_hours` (24).
+- **An AWS load reads the captures where they are**, under `s3://<bronze>/load/captures/` (`CAPTURES`): each object as it is needed, checked
+  against its receipt. The task copies no capture; a large file is on its disk only while it is read. A load is slow to start only if something
+  copies files first: never add such a step.
 - **Before an AWS load, each only when it changed, from a checkout:** `infra/load-pipeline/aws-deploy.sh` (the machine and the image it runs: after
-  the build publishes a `main` commit, or the machine changes), `aws-publish.sh captures` (the captures, to `s3://<bronze>/load/`) and
-  `aws-publish.sh logins` (to Secrets Manager). A load runs the image last deployed.
+  the build publishes a `main` commit, or the machine changes), `aws-publish.sh captures` (to `s3://<bronze>/load/captures/`: it compares the two
+  listings first and copies only the files the bucket lacks) and `aws-publish.sh logins` (to Secrets Manager). A load runs the image last deployed.
 - **An AWS load's log is in CloudWatch and nowhere else** (`/edgartools/prod/load`, kept 30 days): the worker's stream holds each task's output and
-  the state file's lines, the `keep` stream every line of the state file, each step's log and the loader's error log under the file's name. Nothing a
-  load writes goes to the bucket. A task lost mid-run cannot resume its unfinished runs: start the load again under a new name (a load is idempotent;
-  each step carries on from what its store already holds). To stop one, stop the execution, then its task (`aws ecs stop-task`).
+  the state file's lines, the `keep` stream every line of the state file, each step's log and the loader's error log under the file's name, database
+  addresses and secrets hidden. Nothing a load writes goes to the bucket. A task lost mid-run cannot resume its unfinished runs: start the load again
+  under a new name (a load is idempotent; each step carries on from what its store already holds). To stop one, stop the execution: its task ends
+  itself within about two minutes (`aws ecs stop-task` ends it at once).
 - **On this Mac:** `infra/load-pipeline/load.sh [--plan] [--finish] [<step>...]` pulls the image, starts Step Functions Local and one
   worker, runs readiness, then every lane and the finish. Stop OpenMetadata first (`infra/scripts/catalog-services.sh stop-catalog`): its stack
   (about 1.3 GB of heap) and the lanes share the container runtime's memory.
@@ -95,10 +98,11 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
   vcpu) is set by data-operations, shown by load-monitoring, read by database-monitoring; change it only from those readings, as a changed
   `stores:` line on its own branch, never from the compute's idle CPU. A resize of the instance needs the operator's approval.
 - **A failure stops only what depends on it.** A failed step stops its lane and records the lane's later steps as not started; a step of another
-  lane that needs one of them stops at once. Other lanes go on, the execution fails at the end with no finish. Fix, merge, start again with the
-  same `RUN`: done steps cost one call each. A step this load runs is done only once this load finishes it.
+  lane that needs one of them stops at once. Other lanes go on, the execution fails at the end with no finish. Fix, merge, start again: on the Mac
+  with the same `RUN` (done steps cost one call each); on AWS a new execution, whose steps leave out what the Change Journal holds (name `steps` to
+  run only what is left). A step this load runs is done only once this load finishes it.
 - **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `lookups`) and no `chain done`; the log is
-  `chain-<RUN>-links.log`. Fix it and start again: done steps cost one call each, then the finish runs.
+  `chain-<RUN>-links.log`. Fix it and start again as above, then the finish runs.
 
 ## While a load runs
 - **One scheduler per run label.** A second `load_jobs.py --auto` on the same label doubles every step: look for one (`ps`) before starting one,

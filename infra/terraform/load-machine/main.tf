@@ -62,14 +62,8 @@ variable "max_hours" {
   default     = 24
 }
 
-variable "fetch_minutes" {
-  description = "The task's copy of the captures fails after this many minutes, and the load with it."
-  type        = number
-  default     = 20
-}
-
 variable "disk_gib" {
-  description = "Task disk: the captures, the run documents and the logs of one load."
+  description = "Task disk: the run documents and logs of one load, and each large capture file while it is read."
   type        = number
   default     = 200
 }
@@ -102,50 +96,20 @@ locals {
 
   run_arn = "arn:aws:states:${var.aws_region}:${var.expected_aws_account_id}:stateMachine:${local.name}-run"
 
-  fetch = join("\n", concat(
+  # What the task writes before its other containers start: its folders, and the logins from the secret.
+  setup = join("\n", concat(
     [
       "set -eu",
       "umask 077",
       "config=${local.home}/.config/edgartools",
-      "mkdir -p $config/hosted $config/mirror-operator /data/mdm/captures ${local.logs_dir} /data/manifests",
+      "mkdir -p $config/hosted $config/mirror-operator ${local.logs_dir} /data/manifests",
     ],
     [for key, file in local.logins : "printf '%s' \"$${${key}}\" | base64 -d > $config/${file}"],
-    [
-      # A capture is tens of thousands of small files: their number, not their size, sets the time.
-      "aws configure set default.s3.max_concurrent_requests 100",
-      "timeout ${var.fetch_minutes * 60} aws s3 sync --only-show-errors ${local.s3}/captures /data/mdm/captures & copy=$!",
-      "began=$(date +%s)",
-      "while kill -0 $copy 2>/dev/null; do",
-      "  sleep 20",
-      "  echo \"captures: $(find /data/mdm/captures -type f 2>/dev/null | wc -l) files after $(($(date +%s) - began)) s\"",
-      "done",
-      "wait $copy || { code=$?; echo \"captures: the copy failed with exit $code (124: over ${var.fetch_minutes} minutes)\"; exit $code; }",
-    ],
   ))
-
-  # This container bounds the task: when it ends after `max_hours`, the task stops with it. It also sends every file of the
-  # run's logs (its state file, each step's log, the loader's error log) to the task's log, each line under its file's name:
-  # the task's disk ends with the task, and the bucket holds the captures and nothing a load writes. It starts first and so
-  # stops last, with the last lines sent.
-  keep = <<-EOT
-    seen='|'
-    follow() {
-      for file in ${local.logs_dir}/* ${local.errors}; do
-        [ -f "$file" ] || continue
-        case "$seen" in *"|$file|"*) continue ;; esac
-        seen="$seen$file|"
-        tail -n +1 -F "$file" 2>/dev/null | sed -u "s|^|$${file##*/}: |" &
-      done
-    }
-    trap 'follow; sleep 10; exit 0' TERM
-    end=$(($(date +%s) + ${var.max_hours} * 3600))
-    while [ "$(date +%s)" -lt "$end" ]; do follow; sleep 10 & wait $!; done
-    echo "the load task reached its bound of ${var.max_hours} hours: stopping"
-  EOT
 
   exporter_port = 9108
 
-  log = { for name in ["fetch", "keep", "worker", "exporter"] : name => {
+  log = { for name in ["setup", "keep", "worker", "exporter"] : name => {
     logDriver = "awslogs"
     options = {
       awslogs-group         = aws_cloudwatch_log_group.load.name
@@ -255,22 +219,17 @@ data "aws_iam_policy_document" "task" {
     resources = ["*"]
   }
 
-  statement {
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${local.bucket}"]
-
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["load/*"]
-    }
-  }
-
+  # The captures, read where they are: a load reads the objects its receipts name and writes none.
   statement {
     actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${local.bucket}/load/*"]
+    resources = ["arn:aws:s3:::${local.bucket}/load/captures/*"]
   }
 
+  # The keeper ends the task once the run that started it is no longer running.
+  statement {
+    actions   = ["states:DescribeExecution"]
+    resources = ["arn:aws:states:${var.aws_region}:${var.expected_aws_account_id}:execution:${local.name}-run:*"]
+  }
 }
 
 resource "aws_iam_role_policy" "task" {
@@ -306,24 +265,29 @@ resource "aws_ecs_task_definition" "load" {
 
   container_definitions = jsonencode([
     {
-      name             = "fetch"
+      name             = "setup"
       image            = local.aws_image
       essential        = false
       entryPoint       = ["/bin/sh", "-c"]
-      command          = [local.fetch]
+      command          = [local.setup]
       secrets          = [for key, file in local.logins : { name = key, valueFrom = "${aws_secretsmanager_secret.logins.arn}:${key}::" }]
       mountPoints      = [{ sourceVolume = "data", containerPath = "/data" }]
-      logConfiguration = local.log["fetch"]
+      logConfiguration = local.log["setup"]
     },
     {
+      # This container bounds the task: when it ends (after `max_hours`, or once the run that started the task is over), the
+      # task stops with it. It also sends the lines of the run's logs (its state file, each step's log, the loader's error
+      # log) to the task's log, addresses and secrets hidden: the task's disk ends with the task, and the bucket holds
+      # nothing a load writes. It starts first and so stops last, with the last lines sent.
       name             = "keep"
-      image            = local.aws_image
+      image            = var.image
       essential        = true
-      entryPoint       = ["/bin/sh", "-c"]
-      command          = [local.keep]
-      dependsOn        = [{ containerName = "fetch", condition = "SUCCESS" }]
+      entryPoint       = ["python", "/app/skills/data-operations/scripts/keep_logs.py"]
+      command          = ["--logs", local.logs_dir, "--errors", local.errors, "--hours", tostring(var.max_hours)]
+      dependsOn        = [{ containerName = "setup", condition = "SUCCESS" }]
+      environment      = [{ name = "AWS_DEFAULT_REGION", value = var.aws_region }]
       stopTimeout      = 120
-      mountPoints      = [{ sourceVolume = "data", containerPath = "/data" }]
+      mountPoints      = [{ sourceVolume = "data", containerPath = "/data", readOnly = true }]
       logConfiguration = local.log["keep"]
     },
     {
@@ -331,14 +295,14 @@ resource "aws_ecs_task_definition" "load" {
       image     = var.image
       essential = true
       # The record's keeper starts first, so it stops last.
-      dependsOn       = [{ containerName = "fetch", condition = "SUCCESS" }, { containerName = "keep", condition = "START" }]
+      dependsOn       = [{ containerName = "setup", condition = "SUCCESS" }, { containerName = "keep", condition = "START" }]
       linuxParameters = { initProcessEnabled = true }
       stopTimeout     = 120
       environment = [for name, value in {
         HOME               = local.home
         STORES             = "${local.home}/.config/edgartools/hosted"
-        CAPTURES           = "/data/mdm/captures"
-        LOGS               = "/data/load-logs"
+        CAPTURES           = "${local.s3}/captures" # read where they are: the task copies none
+        LOGS               = local.logs_dir
         LOAD_STORE         = "hosted"
         ACTIVITY_ARN       = aws_sfn_activity.load.id
         AWS_DEFAULT_REGION = var.aws_region
@@ -352,12 +316,12 @@ resource "aws_ecs_task_definition" "load" {
       image        = var.image
       essential    = false
       entryPoint   = ["python", "/app/skills/load-monitoring/scripts/exporter.py", "serve"]
-      dependsOn    = [{ containerName = "fetch", condition = "SUCCESS" }]
+      dependsOn    = [{ containerName = "setup", condition = "SUCCESS" }]
       portMappings = [{ containerPort = local.exporter_port, protocol = "tcp" }]
       environment = [for name, value in {
         HOME       = local.home
         STORES     = "${local.home}/.config/edgartools/hosted"
-        LOGS       = "/data/load-logs"
+        LOGS       = local.logs_dir
         CAPACITY   = "local"
         LOAD_STORE = "hosted"
       } : { name = name, value = value }]
@@ -397,6 +361,18 @@ data "aws_iam_policy_document" "run" {
   statement {
     actions   = ["ecs:RunTask"]
     resources = ["${aws_ecs_task_definition.load.arn_without_revision}:*"]
+  }
+
+  # Listing tasks takes no resource: the condition holds it to the cluster.
+  statement {
+    actions   = ["ecs:ListTasks"]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "ecs:cluster"
+      values   = [data.aws_ecs_cluster.prod.arn]
+    }
   }
 
   statement {
@@ -441,6 +417,7 @@ resource "aws_sfn_state_machine" "run" {
     subnets         = join("\",\"", sort(data.aws_subnets.public.ids))
     security_groups = join("\",\"", [data.aws_security_group.tasks.id, aws_security_group.metrics.id])
     load_machine    = aws_sfn_state_machine.load.arn
+    family          = aws_ecs_task_definition.load.family
   })
 
   depends_on = [aws_iam_role_policy.run]
@@ -448,25 +425,5 @@ resource "aws_sfn_state_machine" "run" {
 
 output "run_state_machine_arn" {
   value = aws_sfn_state_machine.run.arn
-}
-
-output "state_machine_arn" {
-  value = aws_sfn_state_machine.load.arn
-}
-
-output "task_definition_arn" {
-  value = aws_ecs_task_definition.load.arn
-}
-
-output "metrics_security_group_id" {
-  value = aws_security_group.metrics.id
-}
-
-output "exporter_port" {
-  value = local.exporter_port
-}
-
-output "secret_arn" {
-  value = aws_secretsmanager_secret.logins.arn
 }
 

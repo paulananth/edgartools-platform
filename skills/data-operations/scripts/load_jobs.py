@@ -20,7 +20,7 @@
 Each step is the same resumable `load` command, run again until it finishes (a stopped attempt names why in its log and
 the next carries on from where it stopped). The load stops at the first step that does not finish in its attempts.
 STORES (default ~/.config/edgartools/hosted) is the stores folder, whose worker.env holds the logins; CAPTURES
-and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
+(a folder, or s3://bucket/prefix, read where it is) and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
 capture runs are the load jobs file's `capture_label`). The machine stays awake for all the load jobs
 (a sleep drops a hosted connection). Run it from the checkout whose code should load.
 """
@@ -50,7 +50,7 @@ import yaml
 ROOT = Path(os.environ.get("ROOT") or Path(__file__).resolve().parents[3])
 HOME = Path.home()
 STORES = Path(os.environ.get("STORES") or HOME / ".config/edgartools/hosted")
-CAPTURES = Path(os.environ.get("CAPTURES") or HOME / ".local/share/edgartools/mdm/captures")
+CAPTURES = os.environ.get("CAPTURES") or str(HOME / ".local/share/edgartools/mdm/captures")  # a folder, or s3://bucket/prefix
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
 FORCE = "LOAD_FORCE"  # set by `--force` to the load's time (UTC) for this process and the steps it starts: a load is forced as a whole
@@ -1477,9 +1477,13 @@ def worker_budget(steps: list[dict], capacity: str = "local") -> dict:
     return {"workers": max(1, workers), "limit": limit}
 
 
+def capture_of(step: dict) -> str:
+    """The step's capture folder under the captures folder, which a load reads where it is: on this disk or in S3."""
+    return f"{str(CAPTURES).rstrip('/')}/{step['capture']}"
+
+
 def arguments(step: dict) -> list[str]:
-    capture = CAPTURES / step["capture"]
-    args = ["--source", step["source"], "--target", step["target"], "--capture", str(capture),
+    args = ["--source", step["source"], "--target", step["target"], "--capture", capture_of(step),
             "--capture-run", step["capture_run"], "--stores", str(STORES),
             "--workers", str(step["workers"]), "--bundles", str(step["bundles"]), "--minutes", str(step["minutes"]),
             "--no-links"]  # the links table is built once, in `finish`
@@ -1668,15 +1672,21 @@ def retry_is_pointless(previous: str, current: str, errors: str = "") -> bool:
     return bool(previous) and previous == current and not CLEARS_ITSELF.search(current)
 
 
-SECRET_KEY = r"(?:password|passwd|secret|token|api[_-]?key|private[_-]?key|dsn|url|credential)\w*"
+# A name that holds one of these words, and is no exception's own name (`KeyError: ...` stays readable).
+SECRET_KEY = r"(?!\w*(?-i:Error|Exception)\b)\w*(?:password|passwd|secret|token|key|dsn|url|credential)\w*"
+SERVER_HOSTS = r"(?:[\w-]+\.)+(?:snowflakecomputing\.com|snowflake\.app|amazonaws\.com|databricks\.com)"
 
 
 def redact(text: str) -> str:
-    """Hide every address (`postgres://`, `postgresql+driver://`, `https://`) and the value of any key named like a secret
-    (`password=`, `token:`, `api_key=`, `dsn=`, `url=`), so a log line kept on disk never carries one."""
+    """Hide every database address and the value of any key whose name holds `password`, `secret`, `token`, `key`, `dsn`,
+    `url` or `credential`: a URL, `host=`, a server a driver's message names in words, a hosted server's name and an IP
+    address. A log line that is kept or sent anywhere passes here first."""
     text = re.sub(r"(?:postgres(?:ql)?(?:\+\w+)?|https?)://\S+", "<addr>", text)
-    text = re.sub(rf"(\b{SECRET_KEY}\s*[=:]\s*)(?:'[^']*'|\"[^\"]*\"|\S+)", r"\1<hidden>", text, flags=re.I)
-    return re.sub(r"\bhost=\S+", "host=<hidden>", text)
+    text = re.sub(rf"(\b{SECRET_KEY}[\"']?\s*[=:]\s*)(?:'[^']*'|\"[^\"]*\"|\S+)", r"\1<hidden>", text, flags=re.I)
+    text = re.sub(r"\bhost=\S+", "host=<hidden>", text)
+    text = re.sub(r"\b(server at|host name|host)(\s+)\"[^\"]*\"(?:\s*\([^)]*\))?", r"\1\2<hidden>", text)
+    text = re.sub(rf"\b{SERVER_HOSTS}\b", "<hidden>", text, flags=re.I)
+    return re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "<hidden>", text)
 
 
 def errors_since(path: Path, start, source: str | None = None, target: str | None = None) -> str:

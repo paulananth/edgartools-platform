@@ -18,13 +18,19 @@ config="${CONFIG_HOME:-$HOME/.config/edgartools}"
 data="${DATA_HOME:-$HOME/.local/share/edgartools/mdm}"
 
 if [ "$what" = captures ]; then
-  # The captures the load jobs file reads, and no other folder. A folder already copied costs one listing.
+  # The captures the load jobs file reads, and no other folder. Each is checked before it is copied: the two listings are
+  # compared, and only a file the bucket lacks, or holds at another size, is copied (a capture is immutable; its receipts
+  # file grows).
   private="$(mktemp -d)"; trap 'rm -rf "$private"' EXIT
   (cd "$here/../.." && uv run --no-project --with pyyaml python -c 'import sys; sys.path.insert(0, "skills/data-operations/scripts"); import load_jobs as L
 print("\n".join(sorted({d["capture"] for s in L.load_jobs() for d in s.get("deliveries", ())})))') > "$private/folders"
   while read -r folder; do
-    echo "captures: $folder"
-    aws s3 sync --only-show-errors --exclude '.DS_Store' --exclude '*/.DS_Store' "$data/captures/$folder" "s3://$bucket/load/captures/$folder"
+    copy=(aws s3 sync --size-only --exclude '.DS_Store' --exclude '*/.DS_Store' "$data/captures/$folder" "s3://$bucket/load/captures/$folder")
+    "${copy[@]}" --dryrun < /dev/null > "$private/missing"
+    count="$(grep -c . "$private/missing" || true)"
+    if [ "$count" = 0 ]; then echo "captures: $folder: the bucket holds it"; continue; fi
+    echo "captures: $folder: copying $count files"
+    "${copy[@]}" --only-show-errors < /dev/null
   done < "$private/folders"
   echo "captures: in s3://$bucket/load"
   exit 0

@@ -22,13 +22,13 @@ mac="$(curl -fsS --max-time 20 https://checkip.amazonaws.com | tr -d '[:space:]'
 [[ "$mac" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "this Mac's public address could not be read" >&2; exit 2; }
 group="$(aws ec2 describe-security-groups --filters "Name=group-name,Values=$name-metrics" --query 'SecurityGroups[0].GroupId' --output text)"
 held="$(aws ec2 describe-security-groups --group-ids "$group" --query 'SecurityGroups[0].IpPermissions[].IpRanges[].CidrIp' --output text)"
+open=""
 for cidr in $held; do
-  [ "$cidr" = "$mac/32" ] || aws ec2 revoke-security-group-ingress --group-id "$group" --protocol tcp --port "$port" --cidr "$cidr" >/dev/null
+  if [ "$cidr" = "$mac/32" ]; then open=yes
+  else aws ec2 revoke-security-group-ingress --group-id "$group" --protocol tcp --port "$port" --cidr "$cidr" >/dev/null
+  fi
 done
-case " $held " in
-  *"$mac/32"*) ;;
-  *) aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp --port "$port" --cidr "$mac/32" >/dev/null ;;
-esac
+[ -n "$open" ] || aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp --port "$port" --cidr "$mac/32" >/dev/null
 eni="$(aws ecs describe-tasks --cluster "$cluster" --tasks "$task" --query \
   'tasks[0].attachments[?type==`ElasticNetworkInterface`] | [0].details[?name==`networkInterfaceId`].value | [0]' --output text)"
 address="$(aws ec2 describe-network-interfaces --network-interface-ids "$eni" --query 'NetworkInterfaces[0].Association.PublicIp' --output text)"

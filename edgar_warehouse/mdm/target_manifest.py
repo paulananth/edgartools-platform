@@ -306,7 +306,7 @@ def write_manifest(
             raise ValueError(f"Run file {name} ({path}) is not a readable JSON file: {error}") from None
     capture_properties = {"receipts_sha256": None}
     for match in declared["matches"]:
-        receipts_raw, _ = raw_capture.receipts(Path(capture).resolve())
+        receipts_raw, _ = raw_capture.receipts(raw_capture.located(capture))
         capture_properties["receipts_sha256"] = hashlib.sha256(receipts_raw).hexdigest()
         found = loaded[match["file"]]
         for part in match["path"].split("."):
@@ -346,7 +346,7 @@ def write_manifest(
     if prepare:
         _prepared_shape(by_name, prepare[0], keys_of, contracts)
     limit = reading["execution"]["max_artifacts"]
-    folder = Path(capture).resolve()
+    folder = raw_capture.located(capture)
     receipts_raw, receipts = raw_capture.receipts(folder)
     rows = raw_capture.rows(receipts_raw)
     keys = json.loads(read_bounded(Path(documents).resolve(), DOCUMENTS_BYTES))

@@ -218,7 +218,7 @@ def plan_missing(env: dict) -> int:
     def loadable(step: dict) -> bool:
         try:
             for one in load_jobs.loads(step):
-                raw_capture.receipts(load_jobs.CAPTURES / one["capture"])
+                raw_capture.receipts(raw_capture.located(load_jobs.capture_of(one)))
             return step["target"] in (rules_files.source(step["source"]).get("bookkeeping") or {}).get("targets", {})
         except Exception:  # noqa: BLE001  (missing, oversized or malformed receipts; an unknown source)
             return False

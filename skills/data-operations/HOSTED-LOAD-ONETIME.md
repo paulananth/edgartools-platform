@@ -34,7 +34,8 @@ takes over.
    the lanes, never the changed part. Plan it against the operator's 2-hour window (`LOAD_DEADLINE_HOURS`; a miss is reported once, never a stop).
 2. Start it with no step names, so every lane starts at once and the finish follows: an AWS execution (or on this Mac `infra/load-pipeline/load.sh`); HOSTED-LOADS, "Where a load runs", has the flags and what follows a success (the mirror's refresh, the catalog's publish).
 3. Done when the state file has `chain done`, every step of the load jobs file is done, and the report names each step's loaded counts. A step
-   that fails stops only what depends on it: fix, merge, and start again with the printed `RUN`; done steps cost one call each.
+   that fails stops only what depends on it: fix, merge, and start again (HOSTED-LOADS, "How a load behaves": the same `RUN` on the Mac, a new
+   execution on AWS).
 4. A forced replay (`--force`, every document again) is not a first load: only when the operator names it, with its own fresh label.
 5. Hand over: from the next delivery on, run the daily load. Do not reset the store to "start clean" for a daily run.
 6. Gold's dbt build (init step 8c) runs once after this first load, not after each daily load: Gold is views over the mirror, which carries every load's writes.

@@ -172,7 +172,7 @@ Read [INSTALL-SOURCE.md](INSTALL-SOURCE.md) when the task is to load and master 
 
 ## Load a capture
 
-One command loads a captured delivery through one source's target, from start to finish. It knows no source, target or store by name. Everything comes from the rules files and the stores folder you give it.
+One command loads a captured delivery through one source's target, from start to finish. It knows no source, target or store by name. Everything comes from the rules files and the stores folder you give it. `--capture` is a folder or `s3://bucket/prefix`, read where it is: never copy a capture to load it.
 
 ```bash
 edgar-warehouse load \
@@ -288,8 +288,8 @@ securities and 13F securities in the same way.
 
 ### Where retained files are
 
-Under `~/.local/share/edgartools/mdm/`, `captures/` holds every delivery a load reads. A source names
-its own: `sources/<source>/inputs.yaml` lists each delivery by name with its folder under `captures/`,
+The captures folder (`CAPTURES`) holds every delivery a load reads: `~/.local/share/edgartools/mdm/captures/` on this machine,
+`s3://<bronze>/load/captures/` for an AWS load. A load reads it where it is. `sources/<source>/inputs.yaml` lists each delivery with its folder there,
 and a step of `rules/load-jobs.yaml` loads them all in order, or names one kind with `input:`. A step's name holds no date: a new file is a line there. Read that file, never a list copied here; `load_jobs.py --list` shows each step's resolved folder.
 
 **A load never proves.** It reads its deliveries from `captures/` only, at every stage (extract, transformation, merge,

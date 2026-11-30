@@ -126,7 +126,7 @@ The read-only relay queries Prometheus through Grafana's authenticated proxy. It
 
 In chat, launch it as a background job with notifications matching `^LOAD_PROGRESS ` and forward those events through `out://`; ignore poll ticks. Stopping the relay stops observation only, not the load.
 
-The repository's loopback load chat (`apps/load-chat`) renders these same milestones in a Vercel AI SDK conversation. Follow the execution ARN printed by either launcher. Step Functions confirms the load outcome independently of Prometheus; mirror refresh is separate.
+The repository's loopback load chat (`apps/load-chat`) renders these same milestones in a Vercel AI SDK conversation. Follow the load's execution ARN. Step Functions confirms the load outcome independently of Prometheus; a mirror refresh that fails leaves a load complete.
 
 **Rules the relay follows (learned from its scenario tests; change them only with a scenario):**
 - One done-count change prints the summary once. Never print "N/M steps complete" both as a change and in the summary.

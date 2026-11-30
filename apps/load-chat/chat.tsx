@@ -48,7 +48,7 @@ function Chat() {
     </section>
     <form onSubmit={attach}>
       <label htmlFor="execution">Execution ARN</label>
-      <p id="hint">Paste the value after “Load chat execution” in the launcher output.</p>
+      <p id="hint">On AWS, the executionArn the start printed; on this machine, the value after “Load chat execution”.</p>
       <div className="actions">
         <input id="execution" aria-describedby="hint" value={execution} onChange={event => setExecution(event.target.value)} spellCheck={false} required />
         {active ? <button type="button" onClick={() => { setStopped(true); void stop(); }}>Stop watching</button>

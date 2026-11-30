@@ -945,6 +945,16 @@ def test_redaction_hides_every_address_form_and_every_value_named_like_a_secret(
     assert "ValueError" in hidden and "<addr>" in hidden and "<hidden>" in hidden
 
 
+def test_redaction_hides_a_server_a_driver_names_in_words_and_every_name_holding_a_secret_word_but_keeps_an_exceptions_name():
+    text = ('connection to server at "db.invalid" (10.1.2.3), port 5432 failed; could not translate host name "other.invalid" to address; '
+            "account abc-xy1.snowflakecomputing.com refused; MDM_DB_URL=v1 publication_key: v2 {\"access_token\": \"v3\"} "
+            "KeyError: 'letters' URLError: timed out")
+    hidden = chain.redact(text)
+    for leaked in ("db.invalid", "10.1.2.3", "other.invalid", "snowflakecomputing.com", "v1", "v2", "v3"):
+        assert leaked not in hidden, (leaked, hidden)
+    assert "port 5432 failed" in hidden and "KeyError: 'letters'" in hidden and "URLError: timed out" in hidden
+
+
 PS = """  100     1 0:10.00  50000 uv run --no-sync edgar-warehouse load --source gleif --target mastering --capture /c
   101   100 14:00.00 80000 /x/python /x/edgar_warehouse/driver.py
   102   101 3:00.00  90000 /x/python -c from edgar_warehouse.cli import main; ... rules run --source gleif --target mastering

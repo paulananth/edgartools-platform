@@ -1,6 +1,7 @@
 """A receipt-bound raw capture, read through configured workers.
 
-A capture is a folder with `receipts.jsonl` (each captured object's key and
+A capture is a folder, on a disk or in S3 (`s3://bucket/prefix`), read where
+it is. It holds `receipts.jsonl` (each captured object's key and
 sha256) and the objects under `bronze/`, keyed as `warehouse/bronze/...`; or a
 receipt names its object by `file`, a path inside the capture folder. A
 receipt may also hold a companion file's sha256 (a request beside its answer). Name
@@ -14,17 +15,55 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
+from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
 from edgar_warehouse.workers import source_read
 
 from .store import Conflict
 
 BRONZE = "warehouse/bronze/"
 RECEIPTS_BYTES = 64 * 1024**2
+S3 = "s3://"
+_OBJECTS = Artifacts()  # one S3 client a process, made at its first read
 
 
-def read_bounded(path: Path, limit: int) -> bytes:
+@dataclass(frozen=True)
+class S3Path:
+    """A capture folder or file in S3: what a reader of a capture asks of a `Path`, and no more."""
+
+    uri: str
+
+    def __truediv__(self, relative: str) -> S3Path:
+        return S3Path(f"{self.uri}/{relative}")
+
+    def __str__(self) -> str:
+        return self.uri
+
+    def as_uri(self) -> str:
+        return self.uri
+
+    @property
+    def name(self) -> str:
+        return self.uri.rsplit("/", 1)[-1]
+
+    def read_bytes(self, max_bytes: int | None = None) -> bytes:
+        return _OBJECTS.read(self.uri, max_bytes=max_bytes)
+
+
+def located(capture: str | Path | S3Path) -> Path | S3Path:
+    """The capture folder a caller names: `s3://bucket/prefix`, else a folder on this disk."""
+    if isinstance(capture, S3Path):
+        return capture
+    if str(capture).startswith(S3):
+        return S3Path(str(capture).rstrip("/"))
+    return Path(capture).expanduser().resolve()
+
+
+def read_bounded(path: Path | S3Path, limit: int) -> bytes:
+    if isinstance(path, S3Path):
+        return path.read_bytes(limit)
     with path.open("rb") as stream:
         data = stream.read(limit + 1)
     if len(data) > limit:

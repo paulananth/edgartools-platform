@@ -10,7 +10,7 @@ const root = resolve(import.meta.dir, '../..');
 const exec = promisify(execFile);
 const localArgs = ['--endpoint-url', 'http://localhost:8083'];
 const terminal: Partial<Record<string, [Progress['state'], string]>> = {
-  SUCCEEDED: ['Complete', 'Step Functions confirmed the load completed. Mirror refresh is tracked separately.'],
+  SUCCEEDED: ['Complete', 'Step Functions confirmed the load completed. A mirror refresh that failed leaves it complete: the worker\'s log says.'],
   FAILED: ['Failed', 'Step Functions reported a failure. Check the execution history for the failing stage.'],
   ABORTED: ['Cancelled', 'Step Functions confirmed the execution was aborted. This does not confirm all workers stopped.'],
   TIMED_OUT: ['Timed out', 'The Step Functions execution timed out. Check the execution history before resuming.'],
@@ -53,14 +53,16 @@ export async function chat(request: Request): Promise<Response> {
   let arn: unknown;
   try { ({ execution: arn } = await request.json()); } catch { /* invalid request */ }
   if (typeof arn !== 'string' || !executionPattern.test(arn)) {
-    return new Response('Paste the Load chat execution ARN printed by the launcher.', { status: 400 });
+    return new Response('Paste the load\'s execution ARN, as its start printed it.', { status: 400 });
   }
   const id = arn;
   const local = id.includes(':execution:edgartools-load:');
   const first = await describe(id, local, request.signal).catch(() => null);
-  if (!first) return new Response('Execution could not be read. Check the launcher and read access.', { status: 502 });
+  if (!first) return new Response('Execution could not be read. Check the ARN and read access.', { status: 502 });
   let input;
   try { input = JSON.parse(first.input); } catch { /* unsupported execution input */ }
+  // An AWS run takes its label from the execution's name and is no plan, unless its input says otherwise.
+  if (input && !local) input = { run: id.split(':').at(-1), plan: false, ...input };
   const run = input?.run;
   if (typeof run !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(run) || input.plan !== false) {
     return new Response('This execution is not a load launched with a supported RUN label.', { status: 422 });
