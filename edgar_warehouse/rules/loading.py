@@ -4,8 +4,9 @@ One command for every source and target, with nothing named after either:
 
 1. Finish first: a run of this source and target that is still running or waiting
    is driven to the end before anything new is submitted. A run that cannot be finished
-   (its retry fails) is named and left as it is: a replacement needs a new run, and the
-   Change Journal, which holds only what was verified, loads its documents again.
+   (its retry fails, or its prepared files are not on this machine) is named and left as
+   it is: a replacement needs a new run, and the Change Journal, which holds only what
+   was verified, loads its documents again.
 2. The documents are the capture's receipts the target reads: those matching its
    first step's `files` pattern (all of them when it names none).
 3. They are cut into bundles of the source's `execution.max_artifacts`. Each bundle
@@ -25,10 +26,12 @@ import json
 import re
 import shutil
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
@@ -77,6 +80,12 @@ def bundles(keys: list[str], size: int) -> list[list[str]]:
     if size < 1:
         raise RunStopped("A bundle holds at least one document")
     return [keys[start:start + size] for start in range(0, len(keys), size)]
+
+
+def missing_here(ref: dict) -> bool:
+    """Whether a frozen reference names a file of this machine's disk that is not on it."""
+    location = urlparse(ref["uri"])
+    return location.scheme == "file" and not Path(unquote(location.path)).is_file()
 
 
 def target_of(source: str, target: str) -> dict:
@@ -154,8 +163,9 @@ class Loader:
         """Runs of this source and target to finish first, oldest first, and the runs left as they
         are, each with why. A blocked run under the rules as they are stops the load: its
         documents would otherwise be submitted again. A blocked run under other rules, or
-        an open run pinned to other worker code (which this checkout cannot finish), stays as it
-        is: the Change Journal loads its documents again in a new run."""
+        an open run this checkout cannot finish (pinned to other worker code, or its prepared files
+        are not on this machine), stays as it is: the Change Journal loads its documents again in a
+        new run."""
         active = digest(self.reading)[:12]  # the version a run of the files as they are would carry
         left = {}
         for run in self.mine("blocked"):
@@ -167,10 +177,13 @@ class Loader:
             left[str(run["run_id"])] = f"blocked under other rules ({version})"
         unfinished = []
         for run in sorted((r for state in OPEN for r in self.mine(state)), key=lambda r: str(r["created_at"])):
-            pinned = self.commands.status(str(run["run_id"]))["run"].get("runtimes") or {}
+            held = self.commands.status(str(run["run_id"]))["run"]
+            pinned = held.get("runtimes") or {}
             other = sorted(p for p, digest in pinned.items() if digest != self.runtime(p))
             if other:
                 left[str(run["run_id"])] = f"pinned to other worker code ({', '.join(other)})"
+            elif any(missing_here(held["submission"][name]) for name in ("rules", "inputs")):
+                left[str(run["run_id"])] = "its prepared files are not on this machine"
             else:
                 unfinished.append(str(run["run_id"]))
         return unfinished, left
@@ -196,8 +209,9 @@ class Loader:
     def bundle(self, number: int, total: int, keys: list[str], *, folder: Path, capture: Path, capture_run: str,
                as_of: str, revision: int, extra: list[str]) -> dict:
         """Prepare one bundle, then submit and drive it unless every document is loaded already."""
-        where = folder / f"bundle-{number:03d}"
-        where.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
+        # A folder of its own: a forced load keeps one `--as-of` for every process, and no run's file is written over.
+        where = Path(tempfile.mkdtemp(prefix=f"bundle-{number:03d}-", dir=folder))
         (where / "documents.json").write_text(json.dumps(keys))
         prepared = json.loads(self.commands(
             "worker", "mdm", "prepare-capture", "--source", self.source, "--target", self.target,
