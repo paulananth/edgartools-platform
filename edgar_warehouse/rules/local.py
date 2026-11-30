@@ -67,6 +67,7 @@ class Extracts:
 
     def __init__(self, folder: Path, runtimes: dict[str, str], artifacts):
         self.folder, self.runtimes, self.artifacts = folder, runtimes, artifacts
+        self.taken: list[str] = []  # the files of the extracts handed to this run
 
     @classmethod
     def of_the_stores(cls, artifacts, modules: dict) -> "Extracts | None":
@@ -98,7 +99,10 @@ class Extracts:
         except (OSError, ValueError):
             return None
         found = _written(self.artifacts, held["uri"])
-        return found if found == held else None
+        if found != held:
+            return None
+        self.taken.append(held["uri"])
+        return found
 
     def keep(self, step: dict, envelope: dict, receipt: dict) -> None:
         file = self._file(step, envelope)
@@ -142,6 +146,20 @@ def _work_in_process(operation: str, envelope: dict, checked: bool) -> tuple[dic
 
 def run_local(steps: list[dict], items: list[dict], modules: dict, artifacts, *, every: bool = False,
               extra=None, workers: int = 1, extracts: "Extracts | None" = None) -> dict[tuple[str, str], dict]:
+    """`_run_steps`, taking other runs' extracts. A taken extract goes when the run that wrote it removes its files, at
+    any moment: a run refused for such a file is worked again making its own."""
+    options = {"every": every, "extra": extra, "workers": workers}
+    try:
+        return _run_steps(steps, items, modules, artifacts, extracts=extracts, **options)
+    except Blocked as refused:
+        # The refusal names the file, or one of the pieces written beside it.
+        if extracts is None or not any(uri in str(refused) for uri in extracts.taken):
+            raise
+    return _run_steps(steps, items, modules, artifacts, extracts=None, **options)
+
+
+def _run_steps(steps: list[dict], items: list[dict], modules: dict, artifacts, *, every: bool, extra, workers: int,
+               extracts: "Extracts | None") -> dict[tuple[str, str], dict]:
     """The receipt of every local unit, by (step, key). `steps` are the target's configured steps in order,
     `items` its worklist, `modules` the worker module of each local operation. With `every`, all the steps run
     here (a target at grain `run`): `extra(step, item)` adds what a worker reads of its run to the envelope, and

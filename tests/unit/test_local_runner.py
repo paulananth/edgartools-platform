@@ -1,6 +1,8 @@
 """Source read and source combine run in the loader's own process (ticket 210): no claim, lease, heartbeat,
 verifier or database. The runner resolves each unit's input from the receipts of earlier units, calls the
 worker module's `execute` with the three fields it reads, and returns every unit's receipt."""
+import shutil
+
 import pytest
 
 from edgar_warehouse.control_contract import Blocked
@@ -206,6 +208,46 @@ def worked(tmp_path, name, module, runtime="code-1", **options):
     extracts = local.Extracts(tmp_path / "extracts", {"source.read": runtime, "source.combine": runtime}, artifacts)
     return local.run_local(steps, items, {"source.read": module, "source.combine": module}, artifacts, every=True,
                            extracts=extracts)
+
+
+class CombineFails(Extracting):
+    """A run that reads, then is refused at its combine; before that, another process may remove `goes`, a folder."""
+
+    def __init__(self, goes=None, error=None):
+        super().__init__()
+        self.goes, self.error = goes, error
+
+    def execute(self, envelope, store):
+        if envelope["keys"]["unit"] == "all":
+            if self.goes and self.goes.exists():
+                shutil.rmtree(self.goes)
+            if self.error:
+                raise Blocked(self.error)
+            store.verified(envelope["input"])
+        return super().execute(envelope, store)
+
+
+def test_a_run_makes_its_own_extract_when_the_one_it_took_is_removed_before_it_is_read(tmp_path):
+    """Runs working at once share an extract; the run that wrote it removes its files when it is complete."""
+    with pytest.raises(Blocked, match="not yet"):
+        worked(tmp_path, "mastering", CombineFails(error="not yet"))  # still working: its read is written and kept
+    second = CombineFails(goes=tmp_path / "mastering")
+
+    done = worked(tmp_path, "silver", second)
+
+    assert done[("read", "one")]["uri"] == (tmp_path / "silver" / "read").as_uri()
+    assert second.calls == [(tmp_path / "silver" / "read").as_uri(), (tmp_path / "silver" / "combine").as_uri()]
+
+
+def test_a_refusal_that_names_no_taken_extract_is_not_worked_again(tmp_path):
+    with pytest.raises(Blocked, match="not yet"):
+        worked(tmp_path, "mastering", CombineFails(error="not yet"))
+    second = CombineFails(goes=tmp_path / "mastering", error="another refusal")
+
+    with pytest.raises(Blocked, match="another refusal"):
+        worked(tmp_path, "silver", second)
+
+    assert second.calls == []  # its read was taken, and nothing was read again
 
 
 def test_a_second_target_takes_the_extracts_another_target_wrote_from_the_same_content(tmp_path):
