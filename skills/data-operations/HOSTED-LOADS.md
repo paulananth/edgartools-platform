@@ -50,8 +50,8 @@ without waiting for it, and publishes it to both registries; a load only reads i
   `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every lane, read only, and
   `{"steps": ["<step>"], "plan": true}` one step. Each AWS task starts with an empty state file, so named `steps` start only with every step they
   wait for named before them (`waits_for` in `rules/load-jobs.yaml`). The execution refuses a second load (another execution, or a load task still running), starts one
-  16 vCPU, 120 GB ARM Fargate task, waits for its worker, runs the load state machine, and stops the task however the load ended. It holds no
-  provider identity (captured files only). It costs about 1 USD an hour and stops itself after `max_hours` (24).
+  16 vCPU, 32 GB ARM Fargate task, waits for its worker, runs the load state machine, and stops the task however the load ended. It holds no
+  provider identity (captured files only). It costs about 0.65 USD an hour and stops itself after `max_hours` (24).
 - **An AWS load reads the captures where they are**, under `s3://<bronze>/load/captures/` (`CAPTURES`): each object as it is needed, checked
   against its receipt. The task copies no capture; a large file is on its disk only while it is read. Never add a step that copies the captures first
   ([never copy without a check](../testing/SKILL.md#never-copy-without-a-check)). A loop over many captured objects reads them ahead, 32 at once
@@ -95,8 +95,8 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
   completes, and never a step of one bundle, one declared `one_document`, or one shed earlier in its attempt. The state file says
   `controller moves <step> from N to M workers`. A step that shows `attempt 1 start` again and again with `scheduler moves` lines between is
   losing its work: stop the scheduler (not the steps), let the step finish, then run what follows with `--only` and `--finish`.
-- **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries four workers to a
-  core and half its memory in `work_mem` shares; a step waits (`waits for the store`) rather than overload it. `53200: memory` is the store
+- **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries its `workers`, a
+  limit set from readings of the running database, else four workers to a core within half its memory in `work_mem` shares; a step waits (`waits for the store`) rather than overload it. `53200: memory` is the store
   full: read the instance's log and metrics (`database-monitoring`). The one worker limit (`worker_budget`, its `limit` naming store, memory or
   vcpu) is set by data-operations, shown by load-monitoring, read by database-monitoring; change it only from those readings, as a changed
   `stores:` line on its own branch, never from the compute's idle CPU. A resize of the instance needs the operator's approval.
