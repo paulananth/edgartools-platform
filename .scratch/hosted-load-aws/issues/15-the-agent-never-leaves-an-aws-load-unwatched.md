@@ -18,7 +18,7 @@ Pre-code consult (`gof-refactor-reviewer`'s judgement): no pattern; one script, 
 - [x] Proved on real AWS data, read only: the watcher gave `aws-20261130`'s 31 finished steps and its end, a second one nothing new; the hook found no running load (2026-11-30 11:52 ET).
 - [x] The skill states the rule and `data-operations` points to it (2026-11-30 11:52 ET).
 - [x] Review fixed: a missing script no longer holds every turn; a watcher is a held lock, not a process id; a second watcher is refused; failed reads end the watcher and are never read as quiet; the turn's second end gives a notice; `remove` keeps a hook sharing the entry (`tests/unit/test_aws_watch.py`) (2026-11-30 12:00 ET).
-- [ ] Code review (Standards, Spec, GoF) and merge.
-- [ ] Installed from the main checkout; the temporary hook taken out of the settings, then its folder removed.
+- [x] Code review (Standards, Spec, GoF) and merge: #2278 on main (2026-11-30 12:08 ET).
+- [x] Installed from the main checkout; the temporary hook taken out of the settings, then its folder removed; the installed command, run with no load, let the turn end (2026-11-30 12:08 ET).
 - [ ] Seen on a load: the hook holds a turn that ends with no watcher.
 - [x] Learning → skill: `skills/load-monitoring/SKILL.md`, "Watching an AWS load from the agent" (2026-11-30 11:52 ET).
