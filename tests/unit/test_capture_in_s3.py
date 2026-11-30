@@ -17,6 +17,7 @@ from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.mdm import raw_capture
 from edgar_warehouse.mdm.store import Conflict
 from edgar_warehouse.rules import loading
+from tests.support.patching import checked
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "skills" / "data-operations" / "scripts"))
@@ -137,3 +138,27 @@ def test_a_large_object_is_streamed_when_its_turn_comes_not_held_ahead(monkeypat
         with store.verified_stream(group[0], max_bytes=64) as snapshot:
             assert snapshot.read() == b"longer than the bound"
     assert len(store.s3.read) == 2  # asked ahead and left, then streamed
+
+
+def test_a_processs_artifact_stores_share_one_s3_client(monkeypatch):
+    import boto3
+
+    made = []
+    checked(monkeypatch, boto3, "client", lambda *args, **kwargs: made.append(args) or Bucket({}))
+    artifact_store._client.cache_clear()
+    try:
+        assert Artifacts().s3 is Artifacts().s3 and made == [("s3",)]
+    finally:
+        artifact_store._client.cache_clear()
+
+
+def test_what_is_held_ahead_stays_within_the_groups_bound_and_every_object_is_still_read(monkeypatch):
+    bodies, found = many(8)
+    bound = 3 * len(bodies["load/captures/x/0.json"])
+    monkeypatch.setattr(artifact_store, "AHEAD_GROUP_BYTES", bound)
+    store = Artifacts(s3=Bucket(bodies))
+    monkeypatch.setattr(raw_capture, "_OBJECTS", store)
+    capture = raw_capture.located("s3://invented/load/captures/x")
+    for key in raw_capture.ahead(capture, list(found)):
+        assert sum(map(len, store._ahead.values())) <= bound
+        assert raw_capture.document_bytes(capture, found, key) == bodies[f"load/captures/x/{key}"]

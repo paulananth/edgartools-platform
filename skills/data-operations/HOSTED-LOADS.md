@@ -49,13 +49,14 @@ without waiting for it, and publishes it to both registries; a load only reads i
   The execution's name is the run's label (lowercase letters, digits and hyphens; never one used before). Optional `--input` JSON: `steps`, `inlanes`,
   `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every lane, read only, and
   `{"steps": ["<step>"], "plan": true}` one step. Each AWS task starts with an empty state file, so named `steps` start only with every step they
-  wait for named before them (`--list` shows the waits). The execution refuses a second load (another execution, or a load task still running), starts one
+  wait for named before them (`waits_for` in `rules/load-jobs.yaml`). The execution refuses a second load (another execution, or a load task still running), starts one
   16 vCPU, 120 GB ARM Fargate task, waits for its worker, runs the load state machine, and stops the task however the load ended. It holds no
   provider identity (captured files only). It costs about 1 USD an hour and stops itself after `max_hours` (24).
 - **An AWS load reads the captures where they are**, under `s3://<bronze>/load/captures/` (`CAPTURES`): each object as it is needed, checked
   against its receipt. The task copies no capture; a large file is on its disk only while it is read. Never add a step that copies the captures first
   ([never copy without a check](../testing/SKILL.md#never-copy-without-a-check)). A loop over many captured objects reads them ahead, 32 at once
-  (`Artifacts.ahead`): in region one read takes about 50 ms, so thousands read one at a time take an hour.
+  (`Artifacts.ahead`): in region one read takes about 50 ms, so tens of thousands read one at a time take an hour. A step whose units are one file each
+  (`units: {each: file}`) reads one object a unit, as many at once as it has workers.
 - **Before an AWS load, each only when it changed, from a checkout:** `infra/load-pipeline/aws-deploy.sh` (the machine and the image it runs: after
   the build publishes a `main` commit, or the machine changes), `aws-publish.sh captures` (to `s3://<bronze>/load/captures/`: it compares the two
   listings first and copies only the files the bucket lacks) and `aws-publish.sh logins` (to Secrets Manager). A load runs the image last deployed.

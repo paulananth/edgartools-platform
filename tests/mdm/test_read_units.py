@@ -1,12 +1,14 @@
 """A declared read's units (ticket 14, slice 2c): templates, companions and their refusals.
 The chain they form runs end to end in `tests/integration/test_declared_chain_postgres.py`."""
 import copy
+import io
 import json
+import threading
 
 import pytest
 
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm import read_units
+from edgar_warehouse.mdm import raw_capture, read_units
 from edgar_warehouse.mdm.store import Conflict
 from edgar_warehouse.mdm.target_manifest import write_manifest
 from edgar_warehouse.rules import files
@@ -330,3 +332,31 @@ def test_a_document_no_companion_step_reads_needs_no_companion(tmp_path, monkeyp
                             facts={"ticker_file_date": "2026-09-02"})
     steps = Artifacts().json(report["manifest"])["steps"]
     assert len(steps["sec_tickers"]) == 1 and len(steps["requests"]) == 8
+
+
+class RequestsTogether:
+    """`get_object` as boto3's S3 client answers it, over a capture folder; a request file is answered only once every
+    request file of the bundle is being asked for, so a reader that asks for them one at a time fails."""
+
+    def __init__(self, folder, requests):
+        self.folder, self.waiting = folder, threading.Barrier(requests, timeout=10)
+
+    def get_object(self, Bucket, Key):
+        if Key.endswith(".request.json"):
+            self.waiting.wait()
+        body = (self.folder / Key.removeprefix("capture/")).read_bytes()
+        return {"Body": io.BytesIO(body), "ContentLength": len(body)}
+
+
+def test_companions_in_s3_are_fetched_together_though_each_unit_holds_one_file(tmp_path, monkeypatch):
+    body = chain.declared(monkeypatch)
+    keys = chain.capture(tmp_path / "capture", words=("cusip",))
+    answers = [key for key in keys if key.startswith("id_cusip/")]  # each has its request beside it
+    assert body["bookkeeping"]["targets"][chain.TARGET]["steps"][0]["units"] == {"each": "file"} and len(answers) > 1
+    monkeypatch.setattr(raw_capture, "_OBJECTS", Artifacts(s3=RequestsTogether(tmp_path / "capture", len(answers))))
+    listed = tmp_path / "documents.json"
+    listed.write_text(json.dumps(keys))
+    report = write_manifest(source="openfigi", target="mastering", capture="s3://invented/capture", documents=str(listed),
+                            capture_run="c", output=str(tmp_path / "bundle"), as_of="2026-10-17T00:00:00Z", revision=0,
+                            journal=MemoryJournal(), facts={"ticker_file_date": "2026-09-02"})
+    assert len(Artifacts().json(report["manifest"])["steps"]["requests"]) == len(answers)

@@ -36,7 +36,8 @@ the CLI's native transfer client copied 121,359 files (7,722,917,703 bytes) in 3
 - [x] A task left running or a load execution still running blocks the next load, and a task not yet listed is waited for: AWS `test-state` and the Choice tests (2026-11-30 07:53 ET).
 - [x] The task ends itself once its run is over: `tests/unit/test_keep_logs.py` (an abort has not been run live) (2026-11-30 07:53 ET).
 - [x] Documents in S3 are read 32 at once: in region one read took 49.4 ms alone and 2.6 ms among 32 (one-off task, 1,024 company documents); a streamed source with companion files and a 13F source then loaded from S3 into disposable stores (2026-11-30 07:53 ET).
-- [ ] The company step's time reading from S3, measured in the real hosted load.
+- [x] Third review round fixed: companion files fetched ahead across a step's units (`test_companions_in_s3_are_fetched_together_though_each_unit_holds_one_file` failed on the earlier loop), a total bound on what is held ahead, one S3 client a process (2026-11-30 08:00 ET).
+- [ ] The `company` and `ipo` steps' times reading from S3, measured in the real hosted load (`ipo` reads one document a unit).
 - [x] Second review round (Standards, Spec) fixed: redaction forms, the AWS restart text, the one-load guard, recorded branch answers, the GLEIF pairing read from S3 (2026-11-30 07:53 ET).
 - [x] Publishing captures checks the listings first and copies only what the bucket lacks (`test_publishing_captures_checks_each_folder_and_copies_only_where_the_bucket_lacks_a_file`) (2026-11-30 07:35 ET).
 - [x] Runbooks, skills and the load chat describe the load that reads S3 and starts as one execution (grep for the copy step and old launch lines finds none; load chat tests 2 passed) (2026-11-30 07:35 ET).
