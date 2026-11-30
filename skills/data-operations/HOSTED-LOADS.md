@@ -95,8 +95,10 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
   completes, and never a step of one bundle, one declared `one_document`, or one shed earlier in its attempt. The state file says
   `controller moves <step> from N to M workers`. A step that shows `attempt 1 start` again and again with `scheduler moves` lines between is
   losing its work: stop the scheduler (not the steps), let the step finish, then run what follows with `--only` and `--finish`.
-- **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries its `workers`, a
-  limit set from readings of the running database, else four workers to a core within half its memory in `work_mem` shares; a step waits (`waits for the store`) rather than overload it. `53200: memory` is the store
+- **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries four workers to a
+  core and half its memory in `work_mem` shares; a step waits (`waits for the store`) rather than overload it. A step is admitted on its
+  declared workers and then charged the database sessions it is measured to open, so `workers in use` can pass the limit until the
+  controller sheds. Judge the limit over a whole load: its first minutes leave idle a database that later steps fill. `53200: memory` is the store
   full: read the instance's log and metrics (`database-monitoring`). The one worker limit (`worker_budget`, its `limit` naming store, memory or
   vcpu) is set by data-operations, shown by load-monitoring, read by database-monitoring; change it only from those readings, as a changed
   `stores:` line on its own branch, never from the compute's idle CPU. A resize of the instance needs the operator's approval.
