@@ -42,7 +42,7 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 
 ## Where a load runs
 A load runs in the loader image, never in a checkout. The build owns the image: `.github/workflows/loader-image.yml` builds it from each `main` commit, beside CI and
-without waiting for it, and publishes it to both registries; a load only reads it. `bash infra/load-pipeline/image-status.sh` says where it stands.
+without waiting for it, and publishes it to both registries; a load only reads it.
 - **On AWS (a whole load, and any large write):** one execution of the `edgartools-prod-load-run` state machine, started from anywhere, with no checkout
   and no Mac:
   `aws stepfunctions start-execution --region us-east-1 --state-machine-arn arn:aws:states:us-east-1:690839588395:stateMachine:edgartools-prod-load-run --name aws-<date ET>`.
@@ -57,29 +57,19 @@ without waiting for it, and publishes it to both registries; a load only reads i
   ([never copy without a check](../testing/SKILL.md#never-copy-without-a-check)). A loop over many captured objects reads them ahead, 32 at once
   (`Artifacts.ahead`): in region one read takes about 50 ms, so tens of thousands read one at a time take an hour. A step whose units are one file each
   (`units: {each: file}`) reads one object a unit, as many at once as it has workers.
-- **Before an AWS load, each only when it changed, from a checkout:** `infra/load-pipeline/aws-deploy.sh` (the machine and the image it runs: after
-  the build publishes a `main` commit, or the machine changes), `aws-publish.sh captures` (to `s3://<bronze>/load/captures/`: it compares the two
-  listings first and copies only the files the bucket lacks) and `aws-publish.sh logins` (to Secrets Manager). A load runs the image last deployed.
-- **No secret is kept while no load needs it** (operator). The logins secret scheduled for deletion is not billed and cannot be read, so a
-  load cannot start and `aws-deploy.sh` fails: first `aws secretsmanager restore-secret --secret-id edgartools-prod-load/logins`. Past its
-  30-day window, `aws-deploy.sh` makes the secret anew and `aws-publish.sh logins` fills it. After a load, once nothing runs:
-  `aws secretsmanager delete-secret --secret-id edgartools-prod-load/logins --recovery-window-in-days 30`.
 - **An AWS load's log is in CloudWatch and nowhere else** (`/edgartools/prod/load`, kept 30 days): the worker's stream holds each task's output and
   the state file's lines, the `keep` stream every line of the state file, each step's log and the loader's error log under the file's name, database
   addresses and secrets hidden. Nothing a load writes goes to the bucket. A task lost mid-run cannot resume its unfinished runs: start the load again
   under a new name (a load is idempotent; each step carries on from what its store already holds). To stop one, stop the execution: its task ends
   itself within about two minutes (`aws ecs stop-task` ends it at once).
 - **On this Mac:** `infra/load-pipeline/load.sh [--plan] [--finish] [<step>...]` pulls the image, starts Step Functions Local and one
-  worker, runs readiness, then every lane and the finish. Stop OpenMetadata first (`infra/scripts/catalog-services.sh stop-catalog`): its stack
-  (about 1.3 GB of heap) and the lanes share the container runtime's memory.
+  worker, runs readiness, then every lane and the finish. Stop OpenMetadata first: its stack (about 1.3 GB of heap) and the lanes share the container runtime's memory.
 - **Both:** no step names means every lane at once, then the finish. A load runs no plan: its first state is readiness. `--force` (never with
   `--plan`) is force publish for every job of the run, with one time and one revision per job; it gets its own fresh label; run it only when the operator names
   it, and say the estimate against the 2-hour window first. On the Mac, restart a forced load with `--force --in-lanes <the steps left>`: without
   `--in-lanes` a forced load repeats every job in full (on AWS the named steps include those they wait for, which are forced again). `LOAD_DEADLINE_HOURS` (default 2) is the operator's window: a miss is reported once, never a stop.
 - **Last, unless a plan, the load refreshes the mirror** so Gold reads it at once; a refresh that fails leaves the load done.
-- **The catalog and Grafana are on the Mac, and no load depends on them.** After a load, `infra/load-pipeline/aws-catalog.sh <run>` publishes each
-  done step's quality results and status (it reads the run's log from CloudWatch into a folder it removes); locally, `load_jobs.py --catalog-status`.
-  During an AWS load, `aws-monitor.sh` shows it in Grafana (`load-monitoring`, "Where the exporter runs").
+- **The catalog and Grafana are on the Mac, and no load depends on them.**
 
 ## Plan a load without loading it (read-only)
 In a checkout: run `uv sync --extra s3 --extra mdm-runtime --extra mirror` once, then from the repository root `uv run --no-sync python <data-operations skill>/scripts/load_jobs.py ...`.
