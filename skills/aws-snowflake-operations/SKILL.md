@@ -332,6 +332,10 @@ hand holds the full 40-character commit, and a shortened one names nothing. The 
 only, the workflow warns, and an AWS load refuses. To publish an earlier `main` commit again, run the workflow by hand with that commit.
 `infra/scripts/cleanup-ecr-images.sh` prunes ECR: a dry run unless `--apply`, which keeps every tagged image, refuses while a load runs
 and records who ran it and when. Add no non-AWS registry targets, SDKs, ODBC drivers or deployment steps to the image without an explicit architecture change.
+The image carries the runtime environment and the repository's code, nothing else: the Rust toolchain, `uv`, `pip` upgrades, wheels and the project and lock files
+stay in build stages, and a package enters the image only when code in it imports it (the seven wastes: a package nothing imports is inventory that every push,
+pull and ECR copy pays for). A layer that deletes a file does not shrink the image, so build in an earlier stage and copy the result. Check a change's size with
+the image's compressed size (the size ECR stores), not the unpacked one.
 
 **Publishing from this machine (Mac or Windows).** When the build cannot publish (the role is not applied yet, or its ECR step failed), the operator copies the image
 the build already made: from this skill's scripts folder run `uv run --with tzdata python publish_image.py` (in Terminal on a Mac, in PowerShell on Windows; the same
