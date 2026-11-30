@@ -128,15 +128,15 @@ locals {
       # A capture is tens of thousands of small files: their number, not their size, sets the time.
       "aws configure set default.s3.max_concurrent_requests 100",
       "aws s3 sync --only-show-errors ${local.s3}/captures /data/mdm/captures",
-      # A task started again for the same run carries on from its state file and its run documents.
+      # A task started again for the same run takes its state file and logs back.
       "aws s3 sync --only-show-errors ${local.s3}/runs/${var.run}/logs /data/load-logs",
-      "aws s3 sync --only-show-errors ${local.s3}/runs/${var.run}/manifests /data/manifests",
     ],
   ))
 
-  # The run's record outlives the task: its logs, its run documents and the loader's error log are copied every minute,
-  # each by its own loop so a long copy holds up no other, and the first two once more at the stop. This container also
-  # bounds the task: when it ends after `max_hours`, the task stops with it.
+  # The run's record outlives the task: its logs (the state file and the monitor's evidence) and the loader's error log are
+  # copied every minute and once more at the stop. The run documents (frozen rules, input manifests: hundreds of thousands
+  # of files) stay on the task's disk: the task is their only reader, and a copy every minute costs more than the
+  # reading it would save. This container also bounds the task: when it ends after `max_hours`, the task stops with it.
   keep = <<-EOT
     record=${local.s3}/runs/${var.run}
     errors=${local.home}/.config/edgartools/hosted/load-errors.log
@@ -145,12 +145,10 @@ locals {
       aws s3 sync --only-show-errors /data/load-logs $record/logs
       [ ! -f $errors ] || aws s3 cp --only-show-errors $errors $record/errors/load-errors-$started.log
     }
-    documents() { aws s3 sync --only-show-errors /data/manifests $record/manifests; }
     while true; do logs || true; sleep 60; done & copying_logs=$!
-    while true; do documents || true; sleep 60; done & copying_documents=$!
     finish() {
-      kill $copying_logs $copying_documents 2>/dev/null
-      logs; documents
+      kill $copying_logs 2>/dev/null
+      logs
       exit 0
     }
     trap finish TERM
