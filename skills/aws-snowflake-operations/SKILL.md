@@ -332,6 +332,13 @@ only, the workflow warns, and an AWS load refuses. To publish an earlier commit 
 with a green CI). `infra/scripts/cleanup-ecr-images.sh` prunes ECR: a dry run unless `--apply`, which keeps every tagged image, refuses while a load runs
 and records who ran it and when. Add no non-AWS registry targets, SDKs, ODBC drivers or deployment steps to the image without an explicit architecture change.
 
+**Publishing from this machine (Mac or Windows).** When the build cannot publish (the role is not applied yet, or its ECR step failed), the operator copies the image
+CI already built: from this skill's scripts folder run `uv run --with tzdata python publish_image.py` (in Terminal on a Mac, in PowerShell on Windows; the same
+command, with a full 40-character commit after it to publish one other than main's newest). It builds nothing, so the image stays the one CI built. It needs Docker
+(Docker Desktop with Linux containers on Windows), the AWS CLI signed in to the platform account, `gh` signed in, and `uv`. It refuses a commit that is not on `main`,
+has no green CI or was not built by CI; it leaves an image already in ECR alone; it reads the ECR tag back before it says "published"; and it appends who ran it and
+when to `image-publish.log` under `.local/share/edgartools` in the home folder (`--with tzdata` is what lets Windows write ET; without it the log says UTC).
+
 ## Sizing a worker runtime
 
 Judge a cheaper profile on validated output (correctness, completeness,
