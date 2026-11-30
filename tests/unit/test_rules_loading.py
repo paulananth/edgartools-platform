@@ -147,33 +147,55 @@ class Publishes(Recorded):
         if args[:2] == ("mdm", "prepare-capture"):
             self.output = args[args.index("--output") + 1]
         if args[:2] == ("rules", "run"):
+            Artifacts().put_bytes((Path(self.output) / "frozen.json").as_uri(), b"{}")
             return json.dumps({"run": {"run_id": self.output}})
         return super().__call__(duty, *args)
 
+    def status(self, run_id):
+        found = super().status(run_id)
+        if Path(run_id).is_absolute():  # a run of this fake: its input manifest is in its bundle's folder
+            found["run"]["submission"]["inputs"]["uri"] = (Path(run_id) / "frozen.json").as_uri()
+        return found
+
     def drive(self, run_id, steps):
-        if self.stops:
-            raise driving.RunStopped("the step was ended")
         written = f"run {len(self.published) + 1}".encode()
         self.published.append(Artifacts().put_bytes((Path(run_id) / "processed.json").as_uri(), written))
+        if self.stops:
+            raise driving.RunStopped("the step was ended")
         return {"run": {"state": "complete"}, "counts": {"verified": 2}}
 
 
-def test_a_forced_load_started_again_writes_nothing_over_an_earlier_runs_files(tmp_path, monkeypatch):
-    """A forced load keeps one `--as-of` for every process of a step, so the second process finishes the run the first
-    left and then loads the same bundle again."""
-    folder = capture(tmp_path / "c", "letters/a.json")
-    asked = dict(capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[],
-                 force=True)
+def stopped_forced_load(tmp_path, monkeypatch):
+    """A forced load of one bundle, ended after its run wrote a file, and what the same command asks for again: a
+    forced load keeps one `--as-of` for every process of a step."""
+    asked = dict(capture=capture(tmp_path / "c", "letters/a.json"), capture_run="capture-1",
+                 as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], force=True)
     first = Publishes(stops=True)
     with pytest.raises(driving.RunStopped):
         loader(tmp_path, monkeypatch, first).load(**asked)
+    return first, asked
+
+
+def test_a_forced_load_started_again_finishes_the_open_run_and_loads_its_bundle_again(tmp_path, monkeypatch):
+    first, asked = stopped_forced_load(tmp_path, monkeypatch)
     second = Publishes(open_runs=[(first.output, "example", "by_letter", "running")])
 
     result = loader(tmp_path, monkeypatch, second).load(**asked)
 
     assert result["finished_open_runs"] == [first.output]
     assert result["bundles"][0]["run_id"] != first.output
-    assert Artifacts().verified(second.published[0]) == b"run 1"  # the finished run's file, as it wrote it
+    assert not list((tmp_path / "m" / "load").rglob("bundle-*"))  # both runs are complete: neither keeps its files
+
+
+def test_a_bundle_is_never_prepared_in_the_folder_of_a_run_left_as_it_is(tmp_path, monkeypatch):
+    first, asked = stopped_forced_load(tmp_path, monkeypatch)
+    second = Publishes(open_runs=[(first.output, "example", "by_letter", "running")],
+                       pinned={first.output: {"source.read": "other-code"}})
+
+    result = loader(tmp_path, monkeypatch, second).load(**asked)
+
+    assert result["bundles"][0]["run_id"] != first.output
+    assert Artifacts().verified(first.published[0]) == b"run 1"  # the left run's file, as it wrote it
 
 
 def test_a_run_whose_prepared_files_are_not_on_this_machine_is_left_and_the_load_goes_on(tmp_path, monkeypatch):

@@ -206,6 +206,13 @@ class Loader:
         self.say(f"  run {run_id} complete in {round((time.monotonic() - began) / 60, 1)} min")
         return final
 
+    def remove_files(self, run_id: str) -> None:
+        """A complete run's bundle folder, when this source and target's folder on this disk holds it."""
+        inputs = self.commands.status(run_id)["run"]["submission"]["inputs"]["uri"]
+        where = Path(unquote(urlparse(inputs).path)).parent.parent  # <bundle folder>/manifest/<input manifest>
+        if where.name.startswith("bundle-") and where.parent.parent == self.root.resolve():
+            shutil.rmtree(where, ignore_errors=True)
+
     def bundle(self, number: int, total: int, keys: list[str], *, folder: Path, capture: Path, capture_run: str,
                as_of: str, revision: int, extra: list[str]) -> dict:
         """Prepare one bundle, then submit and drive it unless every document is loaded already."""
@@ -343,6 +350,7 @@ class Loader:
                 self.say(f"Run {run_id} was abandoned: {stopped}")
             else:
                 result["finished_open_runs"].append(run_id)
+                self.remove_files(run_id)
         self.at_once([(f"run {run_id}", lambda run_id=run_id: finish(run_id)) for run_id in unfinished])
         result["finished_open_runs"] = [run_id for run_id in unfinished if run_id in result["finished_open_runs"]]
         result["preparation"] = prepare_load(reading=self.reading, target=self.target, capture=capture,

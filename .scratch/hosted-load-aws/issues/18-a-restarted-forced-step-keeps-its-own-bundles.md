@@ -22,10 +22,11 @@ shares the Bookkeeping and is still loading.
 The other error of that load (`company`, a catalog reading missing) has another cause: ticket 19.
 
 ## Checklist
-- [x] A failing test: `test_a_forced_load_started_again_writes_nothing_over_an_earlier_runs_files` failed on the old code with "Artifact hash mismatch". (2026-11-30 15:03 ET)
-- [x] Each bundle is prepared in a folder of its own: that test passes. (2026-11-30 15:03 ET)
+- [x] A failing test: `test_a_forced_load_started_again_finishes_the_open_run_and_loads_its_bundle_again`; on the old code its second load raised `RunStopped` ("Artifact hash mismatch") before its assertions. (2026-11-30 15:03 ET)
+- [x] Each bundle is prepared in a folder of its own: that test and `test_a_bundle_is_never_prepared_in_the_folder_of_a_run_left_as_it_is` pass. (2026-11-30 15:03 ET)
 - [x] A run whose frozen files are not on this machine is left and named, and the load goes on: `test_a_run_whose_prepared_files_are_not_on_this_machine_is_left_and_the_load_goes_on` failed on the old code on `left_as_they_are` being empty. (2026-11-30 15:03 ET)
 - [x] The comment on a forced load's attempts says each prepares every document again, as the stopped load's log shows. (2026-11-30 15:03 ET)
+- [x] A run finished by a later process removes its bundle folder (spec review): the first test failed on `assert not list(...rglob("bundle-*"))` before. (2026-11-30 15:06 ET)
 - [ ] Reviewed and merged.
 - [ ] Built and deployed.
 - [ ] Seen on a load: the 9 runs named as left, and their steps load.
