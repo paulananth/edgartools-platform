@@ -62,6 +62,15 @@ first registry, the AWS one ECR); `bash infra/load-pipeline/image-status.sh` say
   cannot reach this Mac's catalog). OpenMetadata stays up for a load on AWS. The catalog takes no part in the load itself.
 - **Grafana** on the Mac shows the load (`load-monitoring`, "Where the exporter runs"); `aws-load.sh` points its Prometheus at the task's exporter.
 
+## Plan a load without loading it (read-only)
+In a checkout: run `uv sync --extra s3 --extra mdm-runtime --extra mirror` once, then from the repository root `uv run --no-sync python <data-operations skill>/scripts/load_jobs.py ...`.
+`--list` prints every step with its lane, source, target and capture (no store is read); `--plan --only <step>` (or `--lane <lane>`) prints a step's documents, bundles
+and the open runs a load would finish first, reading the captures and the stores `worker.env` names (a few seconds a step); `--plan` alone plans every step and takes minutes.
+It changes nothing and needs no readiness pass. A bare `python3` fails on the missing `PyYAML`, and `uv run --no-project --with pyyaml` cannot work either: the script
+imports this project's own packages, so only the project's environment runs it.
+To plan inside the loader image as a load would (a changed pipeline, a doubt about one step), `infra/load-pipeline/load.sh --plan <step>` on this Mac, or
+`infra/load-pipeline/aws-load.sh --plan <step>` on AWS, which runs readiness first and starts the load machine's task, so use it only for a changed pipeline.
+
 ## How a load behaves
 - **Every lane starts at once; the longest chain of steps sets the time.** Each lane runs its steps in order, each holding until the steps it
   needs are done. The lane count is the workers the compute carries over the widest first step's workers: more lanes are killed by memory.
