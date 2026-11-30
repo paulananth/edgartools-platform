@@ -29,7 +29,8 @@ class Bookkeeping:
                                   "checks": [quality.QUALITY_CHECK]}]}
         self.expected = expected or [{"step": "land", "key": row["unit_key"]} for row in rows]
 
-    def _frozen(self, _run_id):
+    def _frozen(self, _run_id, *, block=True):
+        assert block is False, "quality reporting must not mutate the Bookkeeping run"
         return self.run, self.config, {}, self.expected
 
     def _verify_completed(self, _run_id, _config):

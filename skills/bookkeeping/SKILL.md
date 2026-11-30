@@ -378,6 +378,10 @@ Use the runtime connection selected through the central connection section.
 attempt and an error. This aggregate omits unit keys and error text; do not copy
 `items[].error` into OpenMetadata.
 
+A command that only reads a run leaves it as it is, `rules catalog publish --bookkeeping-run` included: where the run's
+documents cannot be read (they are on another machine's disk), it is refused. Work on a run (claim, finalize, resume,
+delivery) blocks a run whose documents do not read back, so work a run only on a machine that holds its files.
+
 ## Recover mode
 
 Before resuming a run that stopped, find why it stopped by the [five whys](../data-platform/ROOT-CAUSE.md), silently: resuming
