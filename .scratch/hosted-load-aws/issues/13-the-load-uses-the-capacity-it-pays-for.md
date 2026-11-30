@@ -25,7 +25,7 @@ disk (another, 17:17 to 19:00 ET). The store keeps the rule's 8 workers: it is n
 - [x] The task is 16 vCPU, 32 GB, 200 GB disk: about 0.65 USD an hour against 0.95 at 120 GB (list prices, an estimate); the peaks above fit it (2026-11-30 11:41 ET).
 - [x] Read over the whole load: database, task and state file, read only (2026-11-30 11:41 ET).
 - [ ] ~~Merged, built, deployed and the load restarted on it.~~ deferred to the two parts below: the load finished first, and a new one would skip every document.
-- [ ] Merged, built and deployed.
+- [x] Merged, built and deployed: #2277; the image's first build was refused by the public registry's download limit (429) and the rerun passed; task definition revision 10 runs that commit's image with 16 vCPU, 32768 MiB, 200 GiB, and a second plan changed nothing (2026-11-30 12:08 ET).
 - [ ] ~~Read on the restarted load: database CPU, lock waiters, memory errors, workers in use; raise or lower from them.~~ deferred to the next part: the load finished first.
 - [ ] On the next load of a new delivery: database CPU, lock waiters, memory errors and workers in use; the task's memory peak against 32 GB and its disk peak against 200 GB.
 - [ ] ~~A step on the longest chain starts before smaller steps take the store's workers.~~ deferred to 14: admission takes steps in the order they ask.
