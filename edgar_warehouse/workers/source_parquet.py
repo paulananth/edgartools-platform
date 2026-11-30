@@ -17,10 +17,11 @@ from pathlib import Path
 
 def runtime_files():
     """The files of the Parquet reader a run pins, found without importing it: pyarrow and numpy cost tens of megabytes
-    in every worker, and only a source that reads Parquet needs them."""
+    in every worker, and only a source that reads Parquet needs them. Where pyarrow is not installed (the loader image carries
+    none) a run pins no reader, and a Parquet source stops with a named error when it reads."""
     spec = find_spec("pyarrow")
     if spec is None or not spec.origin:
-        raise ImportError("pyarrow is not installed: a Parquet source needs it")
+        return []
     root = Path(spec.origin).parent
     reader = root / "parquet" / "__init__.py"
     codec = next((path for path in sorted(root.glob("_parquet.*")) if path.suffix in (".so", ".pyd", ".dylib")), None)
@@ -63,6 +64,8 @@ def document(data, contract):
     take = settings.get("take")
     if take is not None and (type(take) is not int or not 1 <= take <= 1000):
         raise ValueError("Parquet take is 1..1000 or omitted")
+    if find_spec("pyarrow") is None:
+        raise ImportError("pyarrow is not installed: a Parquet source needs it")
     import pyarrow.parquet as pq  # only a Parquet read pays for it
 
     parquet = pq.ParquetFile(io.BytesIO(data))

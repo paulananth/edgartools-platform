@@ -310,7 +310,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
-    { name = "pyarrow" },
     { name = "pyyaml" },
 ]
 
@@ -347,6 +346,7 @@ dev = [
     { name = "ijson" },
     { name = "lxml" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "pyarrow" },
     { name = "pymssql" },
     { name = "pymysql", extra = ["rsa"] },
     { name = "pytest" },
@@ -365,7 +365,6 @@ requires-dist = [
     { name = "openpyxl", marker = "extra == 'mdm'", specifier = ">=3.1" },
     { name = "psycopg2-binary", marker = "extra == 'mdm'", specifier = ">=2.9.9" },
     { name = "psycopg2-binary", marker = "extra == 'mdm-runtime'", specifier = ">=2.9.9" },
-    { name = "pyarrow", specifier = ">=17.0.0" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "snowflake-connector-python", marker = "extra == 'mirror'", specifier = ">=5.2" },
     { name = "source-contract", marker = "extra == 'engine'", directory = "crates/source-contract" },
@@ -382,6 +381,7 @@ dev = [
     { name = "ijson", specifier = ">=3.3,<4" },
     { name = "lxml", specifier = ">=5.3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pyarrow", specifier = ">=17.0.0" },
     { name = "pymssql", specifier = ">=2.3,<3" },
     { name = "pymysql", extras = ["rsa"], specifier = ">=1.1,<2" },
     { name = "pytest", specifier = ">=9.0.3" },

@@ -210,6 +210,10 @@ the top of a module a worker loads for every source. Measure before and after: `
 read `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss`, and `footprint -p <pid>` on a running worker (macOS). A file a
 run pins (`runtime_files`) is named without importing it, so the processing identity does not change. A worker's data
 dominates a large load: bound what it holds (stream, never collect a whole file) before trimming a library.
+
+The loader image carries no pyarrow: the loads read every source through the rules and the Rust engine, and Parquet reading belongs to onboarding (the
+`dev` dependency group has it). Without pyarrow a run pins no Parquet reader, and a source whose contract reads Parquet stops with the named error
+"pyarrow is not installed". A source that needs it in a load adds it to the image on its own change, not by default.
 `tests/unit/test_worker_imports_stay_small.py` holds the line.
 
 Every load runs several worker processes. A worker holds a bounded piece of its input, never the whole of it: what must
