@@ -119,7 +119,7 @@ aws secretsmanager put-secret-value \
 ## AWS Image Publish
 
 No AWS pipeline deploy script exists. Terraform and the live AWS objects change only on a teardown or apply the
-operator approves. The one image is built by CI and copied to ECR by `infra/load-pipeline/aws-load.sh`.
+operator approves. The one image is built and published to ECR by CI; a load only reads it.
 
 ## AWS MDM
 

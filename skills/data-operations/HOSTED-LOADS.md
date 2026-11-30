@@ -42,9 +42,10 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   beside the worker. A plan or smoke run before a load repeats readiness and is skipped.
 
 ## Where a load runs
-A load runs in the loader image, never in a checkout: `.github/workflows/loader-image.yml` builds it only from a `main` commit that passed CI
-(`loader-sha-<commit>` on ghcr.io); both scripts refuse while the image of `main`'s newest commit is not built; `bash infra/load-pipeline/image-status.sh` says whether it is (GHCR) and whether `aws-load.sh` has copied it to ECR yet (it does so when a load starts).
-- **On AWS (a whole load, and any large write):** `infra/load-pipeline/aws-load.sh [--finish] [<step>...]` copies the image to ECR, the
+A load runs in the loader image, never in a checkout. The build owns the image: `.github/workflows/loader-image.yml` builds it only from a `main` commit that passed
+CI and publishes it to both registries; a load only reads it. Both scripts refuse while the image of `main`'s newest commit is not published (the local one reads the
+first registry, the AWS one ECR); `bash infra/load-pipeline/image-status.sh` says where it stands.
+- **On AWS (a whole load, and any large write):** `infra/load-pipeline/aws-load.sh [--finish] [<step>...]` copies the
   captures to `s3://<bronze>/load/`, the logins to Secrets Manager; applies `infra/terraform/load-machine` (one Step Functions state machine and
   one 16 vCPU, 120 GB ARM Fargate task); runs one execution; stops the task when it ends. `--plan <step>` runs readiness and plans, read only;
   `--prepare` stops before the task; `--catalog` publishes a finished run to the catalog. The task holds no provider identity (captured files

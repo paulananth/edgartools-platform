@@ -431,7 +431,7 @@ Named profile:
   aws_secret_access_key = $secret_key
   region                = $REGION
 
-Use for application rollout only (for example, copying the image to ECR):
+Use for application rollout only (for example, starting a load):
 
   AWS_PROFILE=${DEPLOYER_NAME} bash infra/load-pipeline/aws-load.sh
 

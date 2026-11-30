@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Run a load on AWS: the loader image CI built for the newest main commit, on one large Fargate task, driven by
-# AWS Step Functions. It copies the image to ECR, the captures to the bronze bucket and the logins to Secrets Manager,
+# Run a load on AWS: the loader image the build published to ECR for the newest main commit, on one large Fargate task, driven by
+# AWS Step Functions. It only reads that image (the build owns publishing: .github/workflows/loader-image.yml); it copies the
+# captures to the bronze bucket and the logins to Secrets Manager,
 # applies infra/terraform/load-machine, starts the task and one execution, and stops the task when it ends. The task
 # also stops itself after the root's max_hours, should this script or its machine be gone. While it runs, the Mac's load
 # monitor (skills/load-monitoring, Grafana) reads the task's exporter, whose port is open to this Mac's address only.
@@ -62,24 +63,17 @@ if [ "$catalog_only" = true ]; then publish_catalog; exit; fi
 
 caffeinate -dimsu -w $$ 2>/dev/null &
 
-# The image: main's newest commit, copied from ghcr.io to ECR once.
+# The image: main's newest commit, as the build published it to ECR. This script reads it and never builds, copies or pushes one.
 commit="$(git ls-remote https://github.com/paulananth/edgartools-platform.git refs/heads/main | cut -f1)"
-source_image="ghcr.io/paulananth/edgartools-platform:loader-sha-${commit}"
 image="$registry/edgartools-prod-images:loader-sha-${commit}"
-docker pull -q --platform linux/arm64 "$source_image" >/dev/null || {
-  echo "no loader image for main's commit ${commit:0:8} yet: wait for CI and the Loader image workflow on it" >&2; exit 2; }
-if ! aws ecr describe-images --repository-name edgartools-prod-images --image-ids "imageTag=loader-sha-${commit}" >/dev/null 2>&1; then
-  aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" >/dev/null
-  docker tag "$source_image" "$image"
-  docker push -q "$image" >/dev/null
-  docker logout "$registry" >/dev/null
-  # The push is not trusted: the tag is read back from ECR before anything is copied or billed.
-  aws ecr describe-images --repository-name edgartools-prod-images --image-ids "imageTag=loader-sha-${commit}" >/dev/null 2>&1 || {
-    echo "the loader image for main's commit ${commit:0:8} is not in ECR after the push: stopping" >&2; exit 2; }
-fi
+aws ecr describe-images --repository-name edgartools-prod-images --image-ids "imageTag=loader-sha-${commit}" >/dev/null 2>&1 || {
+  echo "the loader image for main's commit ${commit:0:8} is not in ECR: the build publishes it (the Loader image workflow); infra/load-pipeline/image-status.sh says where it stands" >&2; exit 2; }
+aws ecr get-login-password | docker login --username AWS --password-stdin "$registry" >/dev/null
+docker pull -q --platform linux/arm64 "$image" >/dev/null || { echo "cannot pull the loader image from ECR" >&2; docker logout "$registry" >/dev/null; exit 2; }
+docker logout "$registry" >/dev/null
 echo "image: commit ${commit:0:8} is in ECR"
 
-in_image() { docker run --rm --network none --entrypoint python "$source_image" "$@"; }
+in_image() { docker run --rm --network none --entrypoint python "$image" "$@"; }
 jobs=/app/skills/data-operations/scripts/load_jobs.py
 lanes="$(in_image "$jobs" --lane-count)"
 names="$(in_image "$jobs" --list | awk '{print $3}')"
