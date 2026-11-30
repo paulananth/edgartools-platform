@@ -146,6 +146,7 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
   and exporter. Stop the watchers too. A step stopped mid-bundle redoes that bundle on restart; keep the run's bundle folders.
 
 ## Run files
-A load writes each bundle's prepared files under `<manifest root>/load/<source>/<target>/<run>/bundle-NNN` and deletes them once the bundle's run
-is verified complete. Only a run that stopped keeps its files, so it can resume; files kept with nothing that refers to them fill the disk
-until the load machine's disk is full.
+A load writes each bundle's prepared files in a folder of its own, `<manifest root>/load/<source>/<target>/<run>/bundle-NNN-<id>`, and deletes
+them once the bundle's run is verified complete. A run that stopped keeps its files, so a later load on the same disk finishes it. A load that
+does not find a run's files (another machine, or a task that has ended) names the run, leaves it and loads its documents again. Leaving a run
+does not stop it: load no source and target another machine is loading. A forced load's restarted step prepares every document again. Files kept with nothing that refers to them fill the disk until the load machine's disk is full.
