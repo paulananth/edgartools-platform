@@ -1,4 +1,4 @@
-"""publish_image.py copies the CI-built image to ECR only for a main commit with a green CI that CI built, reads the tag back, and records who ran it."""
+"""publish_image.py copies the build's image to ECR only for a main commit the build made, reads the tag back, and records who ran it."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ esac
 GH = """#!/usr/bin/env bash
 case "$*" in
   *compare*) echo "$COMPARE" ;;
-  *"run list"*) echo "$GREEN" ;;
 esac
 """
 DOCKER = """#!/usr/bin/env bash
@@ -34,7 +33,7 @@ esac
 """
 
 
-def run(tmp_path, commit=COMMIT, *, compare="identical", green="1", built="1", in_ecr=False, push_loses=""):
+def run(tmp_path, commit=COMMIT, *, compare="identical", built="1", in_ecr=False, push_loses=""):
     state = tmp_path / "state"
     (tmp_path / "bin").mkdir(exist_ok=True)
     state.mkdir(exist_ok=True)
@@ -45,7 +44,7 @@ def run(tmp_path, commit=COMMIT, *, compare="identical", green="1", built="1", i
     if in_ecr:
         (state / "in_ecr").write_text("")
     env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "HOME": str(tmp_path), "STATE": str(state),
-           "COMPARE": compare, "GREEN": green, "BUILT": built, "PUSH_LOSES": push_loses}
+           "COMPARE": compare, "BUILT": built, "PUSH_LOSES": push_loses}
     done = subprocess.run([sys.executable, str(SCRIPT), commit], env=env, capture_output=True, text=True, timeout=60)
     docker = (state / "docker.txt").read_text() if (state / "docker.txt").exists() else ""
     log = tmp_path / ".local/share/edgartools/image-publish.log"
@@ -70,10 +69,9 @@ def test_an_image_already_in_ecr_is_left_alone(tmp_path):
 @pytest.mark.parametrize("kwargs, words", [
     ({"commit": "abc123"}, "full 40-character"),
     ({"compare": "ahead"}, "not on main"),
-    ({"green": "0"}, "CI has not passed"),
-    ({"built": ""}, "CI has not built"),
+    ({"built": ""}, "the build has not built"),
 ])
-def test_it_refuses_a_commit_that_is_short_off_main_without_a_green_ci_or_not_built_by_ci(tmp_path, kwargs, words):
+def test_it_refuses_a_commit_that_is_short_off_main_or_not_built(tmp_path, kwargs, words):
     done, docker, log = run(tmp_path, **kwargs)
     assert done.returncode != 0 and words in done.stderr
     assert "push" not in docker and not log.exists()

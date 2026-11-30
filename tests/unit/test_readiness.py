@@ -216,8 +216,7 @@ def test_a_step_has_a_capture_when_its_folder_holds_receipts_and_the_check_plans
 
 
 def test_an_image_names_the_commit_ci_built_it_from_and_runs_neither_git_nor_gh(tmp_path, monkeypatch):
-    """A loader image has no git checkout: CI writes the commit it built from into the image, and only builds a commit
-    that passed CI on main."""
+    """A loader image has no git checkout: the build writes the commit it built from into the image, and builds only main commits."""
     (tmp_path / readiness.IMAGE_COMMIT).write_text("abc123\n")
 
     def no_command(*args, **kwargs):

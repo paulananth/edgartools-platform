@@ -16,8 +16,7 @@ store generation (a reset closes the gate) and one day; a new commit leaves it o
 a pass on the Mac proves only the Mac, so a check reads through a Python driver the image installs, never a command-line tool.
 
 The gate holds only operations controls: a fact about the live stores, logins, captures or mirror that the build cannot fix and that a load
-cannot cheaply discover for itself. Build-time controls are not re-checked here: that the code is `main`'s and passed CI (the image is built only from
-such a commit, and `aws-load.sh` runs only the image of `main`'s newest), that the skills' commands resolve, the engine loads and the image holds the rules
+cannot cheaply discover for itself. Build-time controls are not re-checked here: that the code is `main`'s (the image is built only from a main commit, and `aws-load.sh` runs only the image of `main`'s newest), that the skills' commands resolve, the engine loads and the image holds the rules
 and sources (the engine tests and the image's smoke run), and the task's disk and CPU (Terraform). The access audit is not a load control: it runs on
 its own and on every access change (access-audit skill).
 
@@ -42,8 +41,8 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   beside the worker. A plan or smoke run before a load repeats readiness and is skipped.
 
 ## Where a load runs
-A load runs in the loader image, never in a checkout. The build owns the image: `.github/workflows/loader-image.yml` builds it only from a `main` commit that passed
-CI and publishes it to both registries; a load only reads it. Both scripts refuse while the image of `main`'s newest commit is not published (the local one reads the
+A load runs in the loader image, never in a checkout. The build owns the image: `.github/workflows/loader-image.yml` builds it from each `main` commit, beside CI and
+without waiting for it, and publishes it to both registries; a load only reads it. Both scripts refuse while the image of `main`'s newest commit is not published (the local one reads the
 first registry, the AWS one ECR); `bash infra/load-pipeline/image-status.sh` says where it stands.
 - **On AWS (a whole load, and any large write):** `infra/load-pipeline/aws-load.sh [--finish] [<step>...]` copies the
   captures to `s3://<bronze>/load/`, the logins to Secrets Manager; applies `infra/terraform/load-machine` (one Step Functions state machine and

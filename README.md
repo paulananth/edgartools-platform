@@ -666,7 +666,7 @@ Terraform separates passive infrastructure from access control. Administrators
 provision infrastructure; application rollout uses the deployer principal;
 runtime uses service-assumed roles. Passive roots do not create runnable
 workloads, schedules, image rollouts or runtime secret values; the one workload
-root is the [load machine](infra/terraform/README.md#the-load-machine). The one image is built and published by CI
+root is the [load machine](infra/terraform/README.md#the-load-machine). The one image is built and published by the Loader image workflow
 (["Image management"](skills/aws-snowflake-operations/SKILL.md#image-management)).
 
 ## Repository guide

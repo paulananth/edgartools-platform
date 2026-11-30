@@ -31,7 +31,7 @@ MAX_AGE = timedelta(hours=24)
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 LOADER = "edgar_loader"
-IMAGE_COMMIT = "COMMIT"  # in a loader image: the commit CI built it from, only ever one that passed CI on main
+IMAGE_COMMIT = "COMMIT"  # in a loader image: the commit the build built it from, always a main commit
 GUARDS = ("work_mem", "statement_timeout", "idle_in_transaction_session_timeout")
 CHECKS = {
     "GUARDS": "The loader holds its connection limit, memory ceiling and timeouts",

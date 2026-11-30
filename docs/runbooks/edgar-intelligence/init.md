@@ -122,7 +122,7 @@ count from the current loader's job list. Start the complete plan with `bash inf
 arguments): with no `RUN` set it makes a fresh label (`run-label.sh`, never one used before) and prints it. Set
 `RUN=<that label>` only to resume this same load.
 
-A load runs only in the loader image CI built from `main`, started by `infra/load-pipeline/load.sh [--plan|--force] [--finish] <step>...`
+A load runs only in the loader image the build published from `main`, started by `infra/load-pipeline/load.sh [--plan|--force] [--finish] <step>...`
 (data-operations, HOSTED-LOADS.md, "Where a load runs"). In a checkout `load_jobs.py` reads (`--plan`, `--list`, `--status`) and
 refuses to start, resume or finish a load. The commands below are what the image's worker runs:
 

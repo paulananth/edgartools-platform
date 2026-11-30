@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Copy the CI-built loader image of a main commit from GHCR to ECR, from this machine (Mac or Windows).
+"""Copy the loader image the build made for a main commit from GHCR to ECR, from this machine (Mac or Windows).
 
     uv run --with tzdata python publish_image.py [<full 40-character commit>]      default: main's newest commit
 
 The break-glass path of the build's own publish step (`.github/workflows/loader-image.yml`): it builds nothing, so the
-image stays the one CI built. It refuses a commit that is not on main with a green CI, and one CI has not built; it reads
+image stays the one the build made. It refuses a commit that is not on main, and one the build has not built; it reads
 the tag back from ECR before it says published; and it records who ran it and when. Needs docker, the AWS CLI, git and gh.
 """
 from __future__ import annotations
@@ -50,12 +50,9 @@ def main(argv: list[str]) -> int:
         return 0
     if run("gh", "api", f"repos/{REPO}/compare/main...{commit}", "--jq", ".status") not in ("identical", "behind"):
         sys.exit(f"{commit[:8]} is not on main")
-    green = run("gh", "run", "list", "--repo", REPO, "--workflow", "CI", "--commit", commit, "--status", "success", "--json", "databaseId", "--jq", "length")
-    if green in ("", "0"):
-        sys.exit(f"CI has not passed on {commit[:8]}")
     source, target = f"{GHCR}:{tag}", f"{registry}/{REPOSITORY}:{tag}"
     if subprocess.run(["docker", "manifest", "inspect", source], capture_output=True).returncode:
-        sys.exit(f"CI has not built {commit[:8]}: the Loader image workflow has not finished on it")
+        sys.exit(f"the build has not built {commit[:8]}: the Loader image workflow has not finished on it")
     who = run("aws", "sts", "get-caller-identity", "--query", "Arn", "--output", "text")
     run("docker", "pull", "-q", "--platform", "linux/arm64", source)
     run("docker", "login", "--username", "AWS", "--password-stdin", registry,

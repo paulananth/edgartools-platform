@@ -1,4 +1,4 @@
-# The one image: the loader, which runs a load's tasks (readiness, then load jobs) from a commit that passed CI on main.
+# The one image: the loader, which runs a load's tasks (readiness, then load jobs) from a main commit.
 # Built only by .github/workflows/loader-image.yml. Stage 1 compiles the configured source engine's wheels with the Rust
 # toolchain; the image gets only the wheels, the locked dependencies and the repository's code.
 FROM public.ecr.aws/docker/library/rust:1-slim-bookworm AS rust
