@@ -56,3 +56,21 @@ def test_a_worktree_with_unsaved_files_is_kept(tmp_path):
     done, work, branches = run_script(tmp_path, "claude/topic", dirty=True)
     assert done.returncode == 0, done.stderr
     assert (work / "unsaved.txt").exists()
+
+
+def test_a_gh_that_cannot_run_for_a_moment_does_not_end_the_watcher(tmp_path):
+    """The watcher died three times on `gh: cannot execute: required file not found`; it now retries and still merges."""
+    main = tmp_path / "main"
+    main.mkdir()
+    git(main, "init", "-q", "-b", "main")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(f'#!/usr/bin/env bash\ncount=$(cat "{tmp_path}/n" 2>/dev/null || echo 0); echo $((count + 1)) > "{tmp_path}/n"\n'
+                  '[ "$count" -ge 3 ] || { echo "gh: cannot execute: required file not found" >&2; exit 127; }\n'
+                  + FAKE_GH.split("\n", 1)[1])
+    gh.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "MERGE_POLL_SECONDS": "0"}
+    done = subprocess.run(["bash", str(SCRIPT), "7", "1"], cwd=main, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert "merged" in done.stdout
