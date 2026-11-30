@@ -948,9 +948,10 @@ def test_redaction_hides_every_address_form_and_every_value_named_like_a_secret(
 def test_redaction_hides_a_server_a_driver_names_in_words_and_every_name_holding_a_secret_word_but_keeps_an_exceptions_name():
     text = ('connection to server at "db.invalid" (10.1.2.3), port 5432 failed; could not translate host name "other.invalid" to address; '
             "account abc-xy1.snowflakecomputing.com refused; MDM_DB_URL=v1 publication_key: v2 {\"access_token\": \"v3\"} "
-            "KeyError: 'letters' URLError: timed out")
+            "KeyError: 'letters' URLError: timed out {'host': 'inner.invalid', \"hostname\": \"third.invalid\"} hostaddr=10.9.8.7")
     hidden = chain.redact(text)
-    for leaked in ("db.invalid", "10.1.2.3", "other.invalid", "snowflakecomputing.com", "v1", "v2", "v3"):
+    for leaked in ("db.invalid", "10.1.2.3", "other.invalid", "snowflakecomputing.com", "v1", "v2", "v3", "inner.invalid",
+                   "third.invalid", "10.9.8.7"):
         assert leaked not in hidden, (leaked, hidden)
     assert "port 5432 failed" in hidden and "KeyError: 'letters'" in hidden and "URLError: timed out" in hidden
 

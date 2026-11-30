@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
@@ -91,6 +92,12 @@ def path(capture: Path, key: str) -> Path:
     if not relative or relative.startswith("/") or ".." in relative.split("/"):
         raise Conflict(f"A capture key stays inside the capture: {key}")
     return capture / relative
+
+
+def ahead(capture: Path | S3Path, items, key=lambda item: item):
+    """`items` in order, for a loop that reads each one's captured object (`key(item)`): in S3 they are fetched ahead, many
+    at once (`Artifacts.ahead`)."""
+    return chain.from_iterable(_OBJECTS.ahead(items, lambda item: str(path(capture, key(item)))))
 
 
 def verified(capture: Path, key: str, sha256: str) -> tuple[dict, bytes]:

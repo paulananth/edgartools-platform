@@ -379,7 +379,8 @@ COMPARE = {"BooleanEquals": lambda a, b: a is b, "StringEquals": lambda a, b: a 
 
 def holds(rule: dict, data: dict) -> bool:
     """One Choice rule as Step Functions reads it, for the operators the run machine uses. A path that is not there is an
-    error unless the rule asks `IsPresent`."""
+    error unless the rule asks `IsPresent`. The next state each test below expects is the one AWS TestState answered for
+    that state and input (the execution's input given in the state's input, since TestState takes no context there)."""
     if "And" in rule:
         return all(holds(each, data) for each in rule["And"])
     value, present = data, True
@@ -402,8 +403,10 @@ def goes_to(name: str, data: dict) -> str:
 
 
 def test_the_aws_run_refuses_a_second_load_whether_its_execution_or_only_its_task_still_runs():
-    assert goes_to("Another load?", {"running": {"count": 1}}) == "Load tasks"  # this execution is the one running
+    assert goes_to("Another load?", {"running": {"count": 1}}) == "Running load executions"  # this execution is the one running
     assert goes_to("Another load?", {"running": {"count": 2}}) == "A load is running"
+    assert goes_to("A load execution already?", {"inner": {"count": 0}}) == "Load tasks"
+    assert goes_to("A load execution already?", {"inner": {"count": 1}}) == "A load is running"
     assert goes_to("A load task already?", {"tasks": {"count": 0}}) == "What is loaded?"
     assert goes_to("A load task already?", {"tasks": {"count": 1}}) == "A load is running"
 

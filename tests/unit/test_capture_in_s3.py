@@ -6,11 +6,14 @@ import hashlib
 import io
 import json
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 
+from edgar_warehouse.bookkeeping.clean import artifacts as artifact_store
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
+from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.mdm import raw_capture
 from edgar_warehouse.mdm.store import Conflict
 from edgar_warehouse.rules import loading
@@ -85,3 +88,52 @@ def test_a_step_is_handed_its_capture_under_an_s3_captures_folder(root, monkeypa
     step = load_jobs.loads(next(s for s in load_jobs.load_jobs() if s.get("deliveries")))[0]
     given = load_jobs.arguments(step)
     assert given[given.index("--capture") + 1] == f"s3://invented/load/captures/{step['capture']}"
+
+
+class Together(Bucket):
+    """A bucket whose reads answer only once `at_once` of them are waiting, so a reader that asks one at a time fails."""
+
+    def __init__(self, objects, at_once):
+        super().__init__(objects)
+        self.waiting = threading.Barrier(at_once, timeout=30)
+
+    def get_object(self, Bucket, Key):
+        self.waiting.wait()
+        return super().get_object(Bucket, Key)
+
+
+def many(count):
+    bodies = {f"load/captures/x/{n}.json": f'{{"n": {n}}}'.encode() for n in range(count)}
+    return bodies, {f"{n}.json": hashlib.sha256(bodies[f"load/captures/x/{n}.json"]).hexdigest() for n in range(count)}
+
+
+def test_a_loop_over_captured_objects_in_s3_fetches_them_together_and_reads_each_once_in_order(monkeypatch):
+    bodies, found = many(2 * artifact_store.READERS)
+    held = Together(bodies, artifact_store.READERS)
+    monkeypatch.setattr(raw_capture, "_OBJECTS", Artifacts(s3=held))
+    capture = raw_capture.located("s3://invented/load/captures/x")
+    keys = list(found)
+    read = [raw_capture.document_bytes(capture, found, key) for key in raw_capture.ahead(capture, keys)]
+    assert read == [bodies[f"load/captures/x/{key}"] for key in keys]
+    assert sorted(held.read) == sorted(("invented", name) for name in bodies)  # one request an object: none asked twice
+
+
+def test_an_object_that_cannot_be_fetched_ahead_is_refused_when_it_is_read(monkeypatch):
+    bodies, found = many(2)
+    del bodies["load/captures/x/1.json"]
+    monkeypatch.setattr(raw_capture, "_OBJECTS", Artifacts(s3=Bucket(bodies)))
+    capture = raw_capture.located("s3://invented/load/captures/x")
+    reading = raw_capture.ahead(capture, list(found))
+    assert raw_capture.document_bytes(capture, found, next(reading))
+    with pytest.raises(Blocked):
+        raw_capture.document_bytes(capture, found, next(reading))
+
+
+def test_a_large_object_is_streamed_when_its_turn_comes_not_held_ahead(monkeypatch):
+    monkeypatch.setattr(artifact_store, "AHEAD_BYTES", 3)
+    store = Artifacts(s3=Bucket({"a": b"longer than the bound"}))
+    ref = {"uri": "s3://invented/a", "sha256": hashlib.sha256(b"longer than the bound").hexdigest()}
+    for group in store.ahead([ref], lambda item: item["uri"]):
+        with store.verified_stream(group[0], max_bytes=64) as snapshot:
+            assert snapshot.read() == b"longer than the bound"
+    assert len(store.s3.read) == 2  # asked ahead and left, then streamed

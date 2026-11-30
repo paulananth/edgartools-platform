@@ -2,15 +2,22 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import math
 import os
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from .config import Blocked, canonical, reference
+
+# S3 objects fetched at once. In region one small read waits about 50 ms alone and about 3 ms among 32, so thousands read one
+# at a time take an hour.
+READERS = 32
+AHEAD_BYTES = 32 * 1024**2  # an object over this is not fetched ahead: it is read, or streamed, when its turn comes
 
 
 def json_value(data: bytes):
@@ -59,19 +66,59 @@ def _read_bounded(stream, max_bytes: int, size: int | None = None) -> bytes:
 class Artifacts:
     def __init__(self, s3=None):
         self._s3 = s3
+        self._ahead: dict[str, bytes] = {}  # fetched ahead and not yet read
 
     @property
     def s3(self):
         if self._s3 is None:
             import boto3
-            self._s3 = boto3.client("s3")
+            from botocore.config import Config
+            self._s3 = boto3.client("s3", config=Config(max_pool_connections=READERS))
         return self._s3
+
+    def ahead(self, items, uri):
+        """`items` in order, in groups of READERS. Before a group is handed out, the S3 objects `uri(item)` names are
+        fetched together; the next read or stream of one takes it from here. A local file is not fetched ahead, and a
+        fetch that fails is left to its read, which says why."""
+        items = list(items)
+        for start in range(0, len(items), READERS):
+            group = items[start:start + READERS]
+            wanted = [name for name in dict.fromkeys(map(uri, group)) if name.startswith("s3://")]
+            try:
+                if wanted:
+                    _ = self.s3  # made once, before the threads share it
+                    with ThreadPoolExecutor(READERS) as pool:
+                        for name, data in zip(wanted, pool.map(self._small, wanted)):
+                            if data is not None:
+                                self._ahead[name] = data
+                yield group
+            finally:
+                for name in wanted:
+                    self._ahead.pop(name, None)
+
+    def _object(self, uri: str):
+        location = urlparse(uri)
+        return self.s3.get_object(Bucket=location.netloc, Key=location.path.lstrip("/"))
+
+    def _small(self, uri: str) -> bytes | None:
+        try:
+            response = self._object(uri)
+            stream = response["Body"]
+            try:
+                size = response.get("ContentLength")
+                return stream.read() if type(size) is int and 0 <= size <= AHEAD_BYTES else None
+            finally:
+                stream.close()
+        except Exception:  # noqa: BLE001  its own read raises it
+            return None
 
     def read(self, uri: str, *, max_bytes: int | None = None) -> bytes:
         location = urlparse(uri)
         try:
             if location.scheme == "s3":
-                response = self.s3.get_object(Bucket=location.netloc, Key=location.path.lstrip("/"))
+                held = self._ahead.pop(uri, None)
+                response = ({"Body": io.BytesIO(held), "ContentLength": len(held)} if held is not None
+                            else self._object(uri))
                 stream = response["Body"]
                 try:
                     if max_bytes is None:
@@ -122,7 +169,8 @@ class Artifacts:
         with tempfile.TemporaryFile(mode="w+b") as snapshot:
             try:
                 if location.scheme == "s3":
-                    source = self.s3.get_object(Bucket=location.netloc, Key=location.path.lstrip("/"))["Body"]
+                    held = self._ahead.pop(ref["uri"], None)
+                    source = io.BytesIO(held) if held is not None else self._object(ref["uri"])["Body"]
                 elif location.scheme == "file" and location.netloc in ("", "localhost"):
                     source = Path(unquote(location.path)).open("rb")
                 else:

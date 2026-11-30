@@ -355,7 +355,7 @@ resource "aws_iam_role" "run" {
 data "aws_iam_policy_document" "run" {
   statement {
     actions   = ["states:ListExecutions"]
-    resources = [local.run_arn]
+    resources = [local.run_arn, aws_sfn_state_machine.load.arn]
   }
 
   statement {

@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--logs", required=True, type=Path)
     parser.add_argument("--errors", required=True, type=Path)
-    parser.add_argument("--hours", required=True, type=float)
+    parser.add_argument("--hours", required=True, type=int)
     args = parser.parse_args(argv)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
         over = Run(execution, boto3.client("stepfunctions")).over
     why = keep(follower, stop, args.hours * 3600, over=over)
     if why == "bound":
-        print(f"the load task reached its bound of {args.hours:g} hours: stopping", flush=True)
+        print(f"the load task reached its bound of {args.hours} hours: stopping", flush=True)
     if why == "over":
         print("the run execution that started this task is over: stopping", flush=True)
     return 0

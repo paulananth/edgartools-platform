@@ -1678,12 +1678,13 @@ SERVER_HOSTS = r"(?:[\w-]+\.)+(?:snowflakecomputing\.com|snowflake\.app|amazonaw
 
 
 def redact(text: str) -> str:
-    """Hide every database address and the value of any key whose name holds `password`, `secret`, `token`, `key`, `dsn`,
-    `url` or `credential`: a URL, `host=`, a server a driver's message names in words, a hosted server's name and an IP
-    address. A log line that is kept or sent anywhere passes here first."""
+    """Hide database addresses (a URL, a `host=` or `'host':` value, a server a driver's message names in words, a hosted
+    server's name, an IP address) and the value of any key whose name holds `password`, `secret`, `token`, `key`, `dsn`,
+    `url` or `credential`. Pass a log line through here before keeping or sending it."""
     text = re.sub(r"(?:postgres(?:ql)?(?:\+\w+)?|https?)://\S+", "<addr>", text)
     text = re.sub(rf"(\b{SECRET_KEY}[\"']?\s*[=:]\s*)(?:'[^']*'|\"[^\"]*\"|\S+)", r"\1<hidden>", text, flags=re.I)
-    text = re.sub(r"\bhost=\S+", "host=<hidden>", text)
+    text = re.sub(r"\b(host(?:addr)?)=\S+", r"\1=<hidden>", text)
+    text = re.sub(r"([\"']host(?:name|addr)?[\"']\s*:\s*)(?:'[^']*'|\"[^\"]*\")", r"\1<hidden>", text)
     text = re.sub(r"\b(server at|host name|host)(\s+)\"[^\"]*\"(?:\s*\([^)]*\))?", r"\1\2<hidden>", text)
     text = re.sub(rf"\b{SERVER_HOSTS}\b", "<hidden>", text, flags=re.I)
     return re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "<hidden>", text)

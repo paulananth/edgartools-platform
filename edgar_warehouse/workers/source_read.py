@@ -286,9 +286,8 @@ def _output(envelope: dict, artifacts, documents=None, sink=None) -> bytes:
     with tempfile.TemporaryFile(mode="w+b") as spool:
         spooled = []  # (offset, length, input bytes) per input, in order
         with ThreadPoolExecutor(max_workers=execution["workers"]) as pool:
-            batch = 4 * execution["workers"]
-            for start in range(0, len(inputs), batch):
-                for encoded, input_bytes in pool.map(read_one, inputs[start:start + batch]):
+            for group in artifacts.ahead(inputs, lambda entry: _entry(manifest, entry)["uri"]):
+                for encoded, input_bytes in pool.map(read_one, group):
                     spooled.append((spool.tell(), len(encoded), input_bytes))
                     spool.write(encoded)
 
