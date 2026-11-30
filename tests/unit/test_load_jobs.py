@@ -2109,6 +2109,35 @@ def test_a_waiter_that_fails_lets_go_of_the_gate_and_its_mark(failing, tmp_path)
     assert not chain.admitting(tmp_path / "gate")
 
 
+def test_a_lower_priority_step_waits_while_an_urgent_step_waits_on_the_store(tmp_path):
+    """A priority 2 or 3 step with store workers to spare still waits while a priority 1 step waits for the store, so
+    the store's workers go to the urgent step first. It starts once the urgent step is admitted."""
+    lock, ahead, waits = tmp_path / "gate", threading.Event(), []
+    ahead.set()
+
+    def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 2:
+            ahead.clear()
+
+    granted = chain.admit(4, 0.4, lock, free=lambda: 9.0, running=lambda: True, pressed=lambda: False, sleep=sleep,
+                          settle=0, store=lambda: 8, ahead=ahead.is_set)
+    assert granted == 4 and len(waits) == 2
+
+
+def test_an_urgent_step_waiting_on_the_store_is_marked_until_it_is_admitted(tmp_path):
+    lock, store, seen = tmp_path / "gate", [0], []
+
+    def sleep(seconds):
+        seen.append(chain.urgent_waiting(lock))
+        store[0] = 8
+
+    granted = chain.admit(4, 0.4, lock, free=lambda: 9.0, running=lambda: True, pressed=lambda: False, sleep=sleep,
+                          settle=0, store=lambda: store[0], urgent=True)
+    assert granted == 4 and seen == [True]
+    assert not chain.urgent_waiting(lock)
+
+
 def test_a_read_that_fails_while_a_step_waits_does_not_keep_the_lock(tmp_path):
     def broken():
         raise OSError("unreadable")
