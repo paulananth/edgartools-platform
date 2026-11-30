@@ -56,8 +56,8 @@ including the hosted Bookkeeping control group.
 | Rules | `edgar-warehouse rules init --agent-role <role>`, in the config database |
 | Silver | `edgar-warehouse silver init --runtime-role <role>` |
 
-`init` is the whole step on a fresh store. `migrate` (each store has one) applies a schema file that arrives later and
-prints the same checksums when nothing has.
+`init` is the whole step on a fresh store, and it brings an initialized one to current: it applies a schema file that arrives later and prints the
+same checksums when nothing has. Only the Rules Database also has a `migrate` command.
 
 **Where each table's shape is written.** Each store's definition sits beside the code that writes and migrates it (a silver
 source's spec sits under `rules/`), so the two change in one commit. That file is the source: the Data Catalog's columns and the DDL a spec registers are

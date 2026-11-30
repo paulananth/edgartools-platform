@@ -1,6 +1,6 @@
 ---
 name: bookkeeping
-description: Initialize or migrate Bookkeeping, or plan, validate, run, inspect and recover work through loader-independent control and its worker task protocol. Enforce separation of worklists, leases, checkpoints and verified evidence from external workload execution and destination verification. Source interpretation belongs outside Bookkeeping.
+description: Initialize Bookkeeping, or plan, validate, run, inspect and recover work through loader-independent control and its worker task protocol. Enforce separation of worklists, leases, checkpoints and verified evidence from external workload execution and destination verification. Source interpretation belongs outside Bookkeeping.
 ---
 
 # Bookkeeping
@@ -67,8 +67,8 @@ $bookkeeping init
 
 These are **skill arguments**, not warehouse CLI commands. Plan, validate and
 run name the source; they name a feed only for live acquisition (a run over
-files already captured names none). Init and migrate operate on the whole
-fresh control store, so they do not take source or feed. Preserve values already
+files already captured names none). Init operates on the whole
+fresh control store, so it does not take source or feed. Preserve values already
 provided in the conversation; ask for missing source or feed only when a
 feed-scoped mode needs them. Additional inputs are a target/stage range,
 environment, bounded input references and,
@@ -249,13 +249,13 @@ Then load every target once at the new grain on a disposable store (the load job
 target whose input the loader cannot resolve stops loudly at its first bundle, and no unit test shows it. Not built: a
 grain between the two (one unit a step, or one unit a load).
 
-## Init and migrate modes
+## Init mode
 
-Use `init` for an empty Bookkeeping database on PostgreSQL 16 or MySQL 8;
-use `migrate` only for its already initialized, checksummed storage.
-Both install the selected engine's frozen migrations and refresh restricted runtime grants.
-`migrate` refuses to create a missing schema; checksum drift or an untracked
-schema blocks both. These modes create no run, import no legacy history or
+Use `init` for an empty Bookkeeping database on PostgreSQL 16 or MySQL 8, and for an
+already initialized one to bring its checksummed storage to current.
+It installs the selected engine's frozen migrations and refreshes restricted runtime grants.
+Checksum drift or an untracked
+schema blocks it. This mode creates no run, import no legacy history or
 checkpoints, and do not change Rules, Change Journal or destination schemas.
 
 Select the migration-owner connection through
@@ -271,14 +271,14 @@ edgar-warehouse bookkeeping init --runtime-role <role>
 ```
 
 The database defaults to `bookkeeping`. An explicitly approved different name
-uses `--database-name <database>` on either command; the selected owner must
+uses `--database-name <database>` on the command; the selected owner must
 target that exact database. Driver setup is in the central connection section.
 Keep the existing runtime account's host restriction: MySQL resolves its unique
 account and refuses ambiguous same-name accounts rather than widening access.
 
 MySQL's incomplete migration marker refuses normal writes, including cached
 callers. Repair an interrupted installation with the same build, then rerun
-`migrate` for each configured runtime principal to restore its grants. Missing
+`init` for each configured runtime principal to restore its grants. Missing
 initialized tables or changed installed guards/indexes require owner diagnosis
 and restoration; migration does not replace lost control history with empty data.
 Qualify populated recovery, both duties, actual index use and completion delayed

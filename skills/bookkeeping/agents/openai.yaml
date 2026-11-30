@@ -1,4 +1,4 @@
 interface:
   display_name: "Bookkeeping"
   short_description: "Manage work control without loader dependencies"
-  default_prompt: "Use $bookkeeping to init, migrate, plan, validate, run, inspect or recover work. Require loader-independent control with external workers and verifiers; report current runtime gaps explicitly."
+  default_prompt: "Use $bookkeeping to init, plan, validate, run, inspect or recover work. Require loader-independent control with external workers and verifiers; report current runtime gaps explicitly."
