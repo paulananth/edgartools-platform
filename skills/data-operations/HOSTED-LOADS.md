@@ -60,6 +60,10 @@ without waiting for it, and publishes it to both registries; a load only reads i
 - **Before an AWS load, each only when it changed, from a checkout:** `infra/load-pipeline/aws-deploy.sh` (the machine and the image it runs: after
   the build publishes a `main` commit, or the machine changes), `aws-publish.sh captures` (to `s3://<bronze>/load/captures/`: it compares the two
   listings first and copies only the files the bucket lacks) and `aws-publish.sh logins` (to Secrets Manager). A load runs the image last deployed.
+- **No secret is kept while no load needs it** (operator). The logins secret scheduled for deletion is not billed and cannot be read, so a
+  load cannot start and `aws-deploy.sh` fails: first `aws secretsmanager restore-secret --secret-id edgartools-prod-load/logins`. Past its
+  30-day window, `aws-deploy.sh` makes the secret anew and `aws-publish.sh logins` fills it. After a load, once nothing runs:
+  `aws secretsmanager delete-secret --secret-id edgartools-prod-load/logins --recovery-window-in-days 30`.
 - **An AWS load's log is in CloudWatch and nowhere else** (`/edgartools/prod/load`, kept 30 days): the worker's stream holds each task's output and
   the state file's lines, the `keep` stream every line of the state file, each step's log and the loader's error log under the file's name, database
   addresses and secrets hidden. Nothing a load writes goes to the bucket. A task lost mid-run cannot resume its unfinished runs: start the load again
