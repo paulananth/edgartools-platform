@@ -3,10 +3,13 @@
 
     load_limits.py show                                   the limits now, with their version
     load_limits.py set [--store-workers N] [--step NAME=N]... [--unset-step NAME]... [--pause LANE]... [--resume LANE]...
-                       [--drain | --no-drain] [--clear]   change them; a running load follows within a minute
+                       [--drain | --no-drain] [--clear] [--reason "<why>"]   change them; a running load follows within a minute
+
+Scaling up comes first. A change that scales anything down (fewer workers, a lane held, a drain) is refused without
+`--reason`, and the load's state file shows the reason.
 
 Limits are one JSON object, every key optional; `{}` is the load jobs file's own limits:
-    {"store_workers": 8, "steps": {"<step>": 2}, "paused_lanes": ["<lane>"], "drain": false}
+    {"store_workers": 8, "steps": {"<step>": 2}, "paused_lanes": ["<lane>"], "drain": false, "reason": "<why>"}
 
 A load reads them from `LOAD_LIMITS`: `ssm:<parameter name>` (its AWS parameter, `PARAMETER` here) or a file. One reader
 in the load keeps the last good value beside its state file (`<state>.limits`), which every step reads. The load decides
@@ -23,6 +26,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 PARAMETER = "/edgartools-prod-load/limits"
 REGION = "us-east-1"
+STORE = "hosted"  # the load jobs file's store a hosted load writes to
+REASON_CHARS = 200
 
 
 def parse(text: str, steps: list[dict]) -> dict:
@@ -34,7 +39,7 @@ def parse(text: str, steps: list[dict]) -> dict:
         raise ValueError("not JSON") from None
     if not isinstance(held, dict):
         raise ValueError("not a JSON object")
-    if unknown := sorted(set(held) - {"store_workers", "steps", "paused_lanes", "drain"}):
+    if unknown := sorted(set(held) - {"store_workers", "steps", "paused_lanes", "drain", "reason"}):
         raise ValueError(f"unknown key {', '.join(unknown)}")
 
     def count(value, what: str) -> None:
@@ -58,6 +63,9 @@ def parse(text: str, steps: list[dict]) -> dict:
         raise ValueError(f"no lane named {', '.join(unknown)}")
     if not isinstance(held.get("drain", False), bool):
         raise ValueError("drain is not true or false")
+    reason = held.get("reason")
+    if reason is not None and not (isinstance(reason, str) and 0 < len(reason.strip()) <= REASON_CHARS):
+        raise ValueError(f"reason is not a text of at most {REASON_CHARS} characters")
     return held
 
 
@@ -69,7 +77,8 @@ def said(limits: dict) -> str:
         parts.append(f"paused lanes {', '.join(sorted(limits['paused_lanes']))}")
     if limits.get("drain"):
         parts.append("draining")
-    return "; ".join(parts) or "the load jobs file's own"
+    stated = "; ".join(parts) or "the load jobs file's own"
+    return f"{stated} (reason: {' '.join(limits['reason'].split())})" if limits.get("reason") else stated
 
 
 def parameters():
@@ -115,6 +124,7 @@ def applied(state: Path) -> dict:
 def changed(limits: dict, args) -> dict:
     """The limits after the changes a `set` command names."""
     new = {} if args.clear else dict(limits)
+    new.pop("reason", None)  # a reason is of one change
     if args.store_workers is not None:
         new["store_workers"] = args.store_workers
     by_step = dict(new.get("steps", {}))
@@ -134,6 +144,29 @@ def changed(limits: dict, args) -> dict:
         else:
             new.pop(key, None)
     return new
+
+
+def scales_down(old: dict, new: dict, store_rule: int, step_rules: dict[str, int]) -> list[str]:
+    """What a change takes away from the load, against the limits before it and, where none was stated, the rules'."""
+    taken = []
+    if new.get("store_workers", store_rule) < old.get("store_workers", store_rule):
+        taken.append("the database's workers")
+    for name in sorted(set(old.get("steps", {})) | set(new.get("steps", {}))):
+        if new.get("steps", {}).get(name, step_rules[name]) < old.get("steps", {}).get(name, step_rules[name]):
+            taken.append(f"the workers of {name}")
+    if lanes := sorted(set(new.get("paused_lanes", [])) - set(old.get("paused_lanes", []))):
+        taken.append(f"lane {', '.join(lanes)} held")
+    if new.get("drain") and not old.get("drain"):
+        taken.append("a drain")
+    return taken
+
+
+def rules() -> tuple[int, dict[str, int]]:
+    """The database's workers and each step's, as the load jobs file states them."""
+    import load_jobs
+
+    store = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())["stores"][STORE]
+    return load_jobs.rule_workers(store), {step["name"]: step["workers"] for step in load_jobs.load_jobs()}
 
 
 def jobs() -> list[dict]:
@@ -157,6 +190,7 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
     drain.add_argument("--drain", dest="drain", action="store_true", default=None, help="start no more steps; the load ends unfinished")
     drain.add_argument("--no-drain", dest="drain", action="store_false")
     setting.add_argument("--clear", action="store_true", help="drop every limit first")
+    setting.add_argument("--reason", help="why: needed to scale anything down")
     args = parser.parse_args(argv)
     found = read(f"ssm:{PARAMETER}", client)
     if found is None:
@@ -167,9 +201,13 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
         print(f"version {version}: {value}")
         return 0
     try:
-        limits = {} if args.clear else parse(value, jobs())
+        limits = parse(value, jobs())
         new = changed(limits, args)
+        if args.reason:
+            new["reason"] = args.reason
         parse(json.dumps(new), jobs())
+        if (taken := scales_down(limits, new, *rules())) and not args.reason:
+            raise ValueError(f"scaling down ({', '.join(taken)}) needs --reason")
     except ValueError as wrong:
         print(f"limits unchanged: {wrong}", file=sys.stderr)
         return 1

@@ -413,6 +413,11 @@ def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None =
     store = stores[name]
     if stated := load_limits.applied(LOGS / f"chain-{RUN}.log").get("store_workers"):
         return stated
+    return rule_workers(store)
+
+
+def rule_workers(store: dict) -> int:
+    """The workers a `stores:` entry carries by rule: four to a core, within half its memory in work_mem shares."""
     return max(1, min(int(store["vcpu"] * WORKERS_PER_VCPU), int(store["memory_gb"] / 2 / store["work_mem_gb"] + 1e-9)))
 
 

@@ -98,17 +98,23 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
 
 ## Adjusting a running load
 
+**Scaling up comes first; scaling down needs a valid reason** (operator). While steps wait and the database and the task have room, raise.
+Lower a count, hold a lane or drain only for evidence that holds: the database busy in two readings running, an error that names a full
+resource (`53200`, out of connections), a failure that more workers repeat, or the operator's word. Never lower on one busy reading, or on a
+guess. `load_limits.py` refuses to scale anything down without `--reason`, and the state file shows it.
+
 The load reads its limits while it runs, so a change takes effect within about a minute, with no build, deploy or restart. On AWS they are one
-parameter (`scripts/load_limits.py`, `PARAMETER`); the next load reads them too, so clear what was meant for one.
+parameter (`scripts/load_limits.py`, `PARAMETER`; a standard parameter, which AWS does not charge for); the next load reads them too, so
+clear what was meant for one.
 
 | To | Command (`uv run --no-sync python <data-operations skill>/scripts/...`) |
 |---|---|
 | Read the limits | `load_limits.py show` |
-| Set the database's workers | `load_limits.py set --store-workers 10` |
+| Set the database's workers | `load_limits.py set --store-workers 10` (lower than now: with `--reason "<why>"`) |
 | Set a step's workers | `load_limits.py set --step <step>=4` (`--unset-step <step>` returns it to the load jobs file) |
-| Hold a lane, then let it go | `load_limits.py set --pause F`, `load_limits.py set --resume F` |
-| End the load after the steps under way | `load_limits.py set --drain` |
-| Back to the load jobs file | `load_limits.py set --clear` |
+| Hold a lane, then let it go | `load_limits.py set --pause F --reason "<why>"`, `load_limits.py set --resume F` |
+| End the load after the steps under way | `load_limits.py set --drain --reason "<why>"` |
+| Back to the load jobs file | `load_limits.py set --clear` (with a reason where that lowers anything) |
 | Scale the database's workers from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
 
 - **A step's new count** is taken at its start, or, for a running step, just after one of its bundles completes: its load restarts and carries on.
@@ -118,17 +124,11 @@ parameter (`scripts/load_limits.py`, `PARAMETER`); the next load reads them too,
   one forces again every step it names, so pause a lane to hold work and drain only to end it.
 - **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key, step or lane is refused and the last
   limits stand.
-- **`load_scale.py`** lowers the database's workers by two when its CPU is under 15% idle, its disk wait over 15% or three sessions wait on
-  locks; it raises them by two, to at most 16, only with 40% idle, under 10% disk wait, no lock waiter, the limit holding steps back and the
-  task under 85% of its CPU and memory. Set `MONITOR_SNOWFLAKE_CONNECTION` and source the reader's env file first. It runs outside the load:
-  with no one running it, the load keeps its limits as they are.
-
-- **A failure stops only what depends on it.** A failed step stops its lane and records the lane's later steps as not started; a step of another
-  lane that needs one of them stops at once. Other lanes go on, the execution fails at the end with no finish. Fix, merge, start again: on the Mac
-  with the same `RUN` (done steps cost one call each); on AWS a new execution with no `steps`: every step runs, leaving out what the Change Journal
-  holds, then the finish. A step this load runs is done only once this load finishes it.
-- **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `lookups`) and no `chain done`; the log is
-  `chain-<RUN>-links.log`. Fix it and start again as above, then the finish runs.
+- **`load_scale.py`** raises the database's workers by two, to at most 16, whenever the limit holds steps back, no reading shows the database
+  busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. It lowers them by two only when both of the last two
+  readings are busy (CPU under 15% idle, disk wait over 15%, or three sessions waiting on locks), and writes both readings as the reason. Set
+  `MONITOR_SNOWFLAKE_CONNECTION` and source the reader's env file first. It runs outside the load: with no one running it, the load keeps its
+  limits as they are.
 
 ## While a load runs
 - **One scheduler per run label.** A second `load_jobs.py --auto` on the same label doubles every step: look for one (`ps`) before starting one,

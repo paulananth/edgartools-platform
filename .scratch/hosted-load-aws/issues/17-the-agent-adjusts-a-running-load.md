@@ -4,7 +4,8 @@ Status: claimed
 Type: task
 
 Operator, 2026-11-30: "It must adjust the load based on CPU and db"; "You need to be able to adjust lanes and workers
-with out rebuild"; "The auto scaling must not be in the image the agent must be able to adjust the lanes and workers".
+with out rebuild"; "The auto scaling must not be in the image the agent must be able to adjust the lanes and workers"; "Scaling up is a
+priority scale down must have valid reason make it part of the skills".
 
 The load's controller moved workers by rules built into the image: the task's memory and CPU, lock waiters, and a fixed
 database limit. It did not read the database's CPU, and a change of any rule or limit needed a build.
@@ -19,6 +20,8 @@ choosing of moves goes.
 - [x] A script outside the image reads database and task CPU and sets the limits. Verified: `load_scale.py`; its three readings read the live load `aws-20261130-force` at 14:39 ET: database 15% idle, 28% disk wait, 12 workers against 8, so it would set 6 (2026-11-30 14:40 ET).
 - [ ] Terraform: the parameter (its value kept across deploys) and the task role's read of it.
 - [x] Runbook and skills state this design. Verified: HOSTED-LOADS "Adjusting a running load", data-operations, init.md (2026-11-30 14:40 ET).
+- [x] Up first, down only for a reason: the script lowers only after two busy readings and every lowering needs a written reason (`test_the_database_limit_goes_up_first_and_down_only_for_a_reason_that_holds`, `test_scaling_down_is_refused_without_a_reason_and_written_with_one`); the rule is in HOSTED-LOADS "Adjusting a running load" (2026-11-30 14:44 ET).
+- [ ] A step restarted with other workers in a forced load gets its own bundle folder: until then the two forced steps the load restarted failed (ticket 18).
 - [ ] Code review (Standards, Spec, GoF) and merge.
 - [ ] Built and deployed.
 - [ ] Seen on a load: a changed limit applied, a waiting step admitted, a step moved at a bundle boundary.
