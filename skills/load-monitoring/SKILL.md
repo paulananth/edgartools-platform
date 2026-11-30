@@ -1,6 +1,6 @@
 ---
 name: load-monitoring
-description: Watch a platform load in Grafana - one dashboard of lanes, steps, stalls and restarts fed by the load jobs' own status. Use when asked to monitor, watch or dashboard a load, to bring the monitor up or down, or to change what it shows. The load itself is data-operations'; this skill only reads it.
+description: Watch a platform load in Grafana - one dashboard of lanes, steps, stalls and restarts fed by the load jobs' own status. Use when asked to monitor, watch or dashboard a load, to bring the monitor up or down, to change what it shows, or when the agent starts or watches a load on AWS (its watcher and Stop hook). The load itself is data-operations'; this skill only reads it.
 ---
 
 # Load monitoring
@@ -60,6 +60,24 @@ its `stores:` line.
 A watcher reads the log of the run label it watches, never "the newest log": the newest one replays an old run's events as if they
 were new. After the runtime restarts, an execution it held no longer exists (`ExecutionDoesNotExist`): that is the restart, not a
 failed load; read the new execution and the run's state file.
+
+## Watching an AWS load from the agent
+
+The agent watches a load on AWS itself, from CloudWatch and the run's execution (`scripts/aws_watch.py`, read only on AWS,
+no Grafana, checkout of the load or dashboard needed). Grafana and the `stream` relay below show a load; they wake nobody.
+
+| When | Command | What it does |
+|---|---|---|
+| A load starts | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py install` | Adds the Stop hook to the project's `.claude/settings.local.json` (run from the project's root, with the skill linked from the main checkout) |
+| Right after, in the background | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py watch <run>` | Prints finished, failed and store lines; ends when the execution ends (0), a step is given up on or the run cannot be read (1), or 30 minutes pass (2, `--minutes`) |
+| The load has ended | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py remove` | Takes the hook out; every other setting stays |
+
+- **The watcher's exit wakes the agent.** It reports what it must from that output and, while the execution runs, starts the
+  next watcher, which prints only what is new.
+- **The hook holds the agent to it.** When a turn ends with a load running and no watcher process on it, the turn stays open
+  once with the command to run. When AWS cannot be read it says so and lets the turn end. It works in Claude Code only;
+  another runtime starts the watcher the same way and has no hook.
+- Watching stops when the agent's session closes or the machine sleeps; the load does not depend on either.
 
 ## The design
 
@@ -141,4 +159,4 @@ These use fabricated Prometheus replies: they prove the relay's rules, not a liv
 start the monitor, run a load, watch `stream` against the dashboard, then stop the exporter to see the outage line.
 ## Handshake
 
-Reads and shows; changes nothing. Tells [data-operations](../data-operations/SKILL.md) what stalls (the runtime first, then workers against the limit), sends a lock, a slow statement or a store at its limit to [database-monitoring](../database-monitoring/SKILL.md) and an unexplained failure to [production-support](../production-support/SKILL.md). Its numbers come from data-operations' `worker_budget`; the two change together, in the loop of HOSTED-LOADS, "How a load behaves". The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
+Reads and shows; changes nothing of a load (its hook writes the project's local settings). Tells [data-operations](../data-operations/SKILL.md) what stalls (the runtime first, then workers against the limit), sends a lock, a slow statement or a store at its limit to [database-monitoring](../database-monitoring/SKILL.md) and an unexplained failure to [production-support](../production-support/SKILL.md). Its numbers come from data-operations' `worker_budget`; the two change together, in the loop of HOSTED-LOADS, "How a load behaves". The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).

@@ -55,7 +55,7 @@ A step's workers are found by their parentage (a spawned worker's command line n
 the load was started with; a step that reads 0% CPU with several workers is a status that missed them, not an idle step.
 A single-document step has no progress in its log: say so, and report its database rows and sessions. A store's rows are
 shared by every step that writes it and cannot be split: say which steps share it. Check a running load every 30 minutes
-and report what changed, with the evidence, not that it is still going.
+and report what changed, with the evidence, not that it is still going ([on AWS](../load-monitoring/SKILL.md#watching-an-aws-load-from-the-agent)).
 
 ## One login for every load
 
