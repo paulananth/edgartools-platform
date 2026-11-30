@@ -441,11 +441,21 @@ def workers_in_use(listing: str, charges: dict[tuple[str, str], int] | None = No
     return sum(charges.get(load, declared) for load, declared in loads.items())
 
 
-def store_left(listing: str | None = None, charges: dict[tuple[str, str], int] | None = None) -> int | None:
-    """The workers the store can still take (below zero when the running steps hold more); None with no store declared."""
+def priority_extra(carried: int, path: Path = ROOT / "rules/load-jobs.yaml") -> int:
+    """The workers past `carried` a priority 1 step may take: the loaded store's `priority_extra_percent` of it, 0 unsaid."""
+    store = ((yaml.safe_load(path.read_text()) or {}).get("stores") or {}).get(os.environ.get(STORE)) or {}
+    return carried * int(store.get("priority_extra_percent", 0)) // 100
+
+
+def store_left(listing: str | None = None, charges: dict[tuple[str, str], int] | None = None,
+               urgent: bool = False) -> int | None:
+    """The workers the store can still take (below zero when the running steps hold more); None with no store declared. An
+    `urgent` (priority 1) step also has the store's `priority_extra`."""
     carried_by_store = store_workers()
     if carried_by_store is None:
         return None
+    if urgent:
+        carried_by_store += priority_extra(carried_by_store)
     return carried_by_store - workers_in_use(process_listing() if listing is None else listing, charges)
 
 
@@ -2038,7 +2048,8 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True) ->
         workers = admit(want, step.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
                         base=step["workers"], had=workers if asked_for else None,
                         held_back=(lambda: held_back(step, state)) if fresh else lambda: False,
-                        store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year))),
+                        store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year)),
+                                                 urgent=step.get("priority", 3) == 1),
                         one_document=step.get("one_document", False), peak_gb=step.get("peak_gb", 0.0),
                         urgent=step.get("priority", 3) == 1, ahead=lambda: urgent_waiting(gate_path(state)),
                         reserved=(lambda: unreached_peaks(peaked, process_listing(), besides=name)) if peaked else lambda: 0.0)
