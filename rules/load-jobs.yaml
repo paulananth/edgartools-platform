@@ -33,7 +33,7 @@ capacity:
 # store carries four workers to a core and half its memory in work_mem shares (the rest is its shared buffers, the mirror's
 # change export and the system), across every running step. Admission stays inside it, unless a running load's limits state another, and the
 # lane budget names it when it is the limit. A resize is a changed line here. A priority 1 step may take
-# `priority_extra_percent` more than the store carries (operator, 2026-11-30: 50% more workers when a priority load waits).
+# `priority_extra_percent` more than the store carries.
 stores:
   hosted: {vcpu: 2, memory_gb: 8, work_mem_gb: 0.375, priority_extra_percent: 50}
 # What a step takes unless it says otherwise. `priority` (1 first, then 2, then 3) is the order among steps that can start now:
