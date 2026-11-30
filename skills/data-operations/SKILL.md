@@ -290,10 +290,10 @@ securities and 13F securities in the same way.
 
 Under `~/.local/share/edgartools/mdm/`, `captures/` holds every delivery a load reads. A source names
 its own: `sources/<source>/inputs.yaml` lists each delivery by name with its folder under `captures/`,
-and a step of `rules/load-jobs.yaml` loads them all in order, or names one kind with `input:`. A step's name holds no date: a new file is a line there. Read that file, never a list copied here;
-`load_jobs.py --list` shows each step's resolved folder. A new delivery is a new entry there.
+and a step of `rules/load-jobs.yaml` loads them all in order, or names one kind with `input:`. A step's name holds no date: a new file is a line there. Read that file, never a list copied here; `load_jobs.py --list` shows each step's resolved folder.
 
-`~/edgar-local-tmp/` holds working copies from earlier tests.
+**A load never proves.** It reads its deliveries from `captures/` only, at every stage (extract, transformation, merge,
+silver): no second root, no proving run before or inside it. Check a rule change on a disposable store ([cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
 
 ### When it stops
 
