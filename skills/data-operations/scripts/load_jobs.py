@@ -19,7 +19,7 @@
 
 Each step is the same resumable `load` command, run again until it finishes (a stopped attempt names why in its log and
 the next carries on from where it stopped). The load stops at the first step that does not finish in its attempts.
-STORES (default ~/.config/edgartools/hosted) is the stores folder, whose worker.env holds the logins; CAPTURES, PROVING
+STORES (default ~/.config/edgartools/hosted) is the stores folder, whose worker.env holds the logins; CAPTURES
 and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
 capture runs are the load jobs file's `capture_label`). The machine stays awake for all the load jobs
 (a sleep drops a hosted connection). Run it from the checkout whose code should load.
@@ -50,8 +50,7 @@ import yaml
 ROOT = Path(os.environ.get("ROOT") or Path(__file__).resolve().parents[3])
 HOME = Path.home()
 STORES = Path(os.environ.get("STORES") or HOME / ".config/edgartools/hosted")
-ROOTS = {"captures": Path(os.environ.get("CAPTURES") or HOME / ".local/share/edgartools/mdm/captures"),
-         "proving": Path(os.environ.get("PROVING") or HOME / ".local/share/edgartools/mdm/proving")}
+CAPTURES = Path(os.environ.get("CAPTURES") or HOME / ".local/share/edgartools/mdm/captures")
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
 ELSEWHERE = "LOAD_ELSEWHERE"  # "1": the load's processes run on another machine (its logs copied here), so a step started
@@ -103,17 +102,16 @@ def resolve_input(step: dict, sources: Path) -> dict:
         raise ValueError(f"{step['name']}: a revision belongs to one file: state it on the delivery in {step['source']}/inputs.yaml")
     deliveries = []
     for name in names:
-        folder, root = held[name].get("folder"), held[name].get("root", "captures")
+        folder = held[name].get("folder")
+        if "root" in held[name]:
+            raise ValueError(f"{step['name']}: input {name!r} states a root: every input is a folder under the captures folder")
         if not isinstance(folder, str) or not folder or folder.startswith("/") or ".." in Path(folder).parts:
-            raise ValueError(f"{step['name']}: input {name!r} needs a folder under its root, not {folder!r}")
-        if root not in ROOTS:
-            raise ValueError(f"{step['name']}: input {name!r} has root {root!r}, not one of {sorted(ROOTS)}")
+            raise ValueError(f"{step['name']}: input {name!r} needs a folder under the captures folder, not {folder!r}")
         called = held[name].get("capture_name", name)
         run = step["capture_run"] + (f"-{called}" if called else "")
         deliveries.append({"delivery": name, "capture": folder, "capture_run": run, "minutes": step["minutes"],
                            "facts": {**(step.get("facts") or {}), **taken(held[name].get("facts") or {}, step, sources)},
-                           **({"revision": held[name]["revision"]} if "revision" in held[name] else {}),
-                           **({"capture_root": root} if root != "captures" else {})})
+                           **({"revision": held[name]["revision"]} if "revision" in held[name] else {})})
     # The step may take its minutes once a delivery: its bound is all of them, each load's is the file's.
     return {**step, "deliveries": deliveries, "minutes": step["minutes"] * len(deliveries)}
 
@@ -1489,7 +1487,7 @@ def worker_budget(steps: list[dict], capacity: str = "local") -> dict:
 
 
 def arguments(step: dict) -> list[str]:
-    capture = ROOTS[step.get("capture_root", "captures")] / step["capture"]
+    capture = CAPTURES / step["capture"]
     args = ["--source", step["source"], "--target", step["target"], "--capture", str(capture),
             "--capture-run", step["capture_run"], "--stores", str(STORES),
             "--workers", str(step["workers"]), "--bundles", str(step["bundles"]), "--minutes", str(step["minutes"]),

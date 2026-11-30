@@ -1,4 +1,4 @@
-# The files this source loads from: each delivery by name, its folder under the captures root (or `root: proving`).
+# The files this source loads from: each delivery by name, its folder under the captures folder.
 # A load step loads them all, in this order, or the one it names with `input:`. Read by the load only: no rules version holds it.
 # `capture_name` is what the delivery is called in its capture run, an input of its records, so it stays as the store was loaded.
 inputs:

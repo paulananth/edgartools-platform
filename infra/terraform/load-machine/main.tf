@@ -121,14 +121,13 @@ locals {
       "set -eu",
       "umask 077",
       "config=${local.home}/.config/edgartools",
-      "mkdir -p $config/hosted $config/mirror-operator /data/mdm/captures /data/mdm/proving /data/load-logs /data/manifests",
+      "mkdir -p $config/hosted $config/mirror-operator /data/mdm/captures /data/load-logs /data/manifests",
     ],
     [for key, file in local.logins : "printf '%s' \"$${${key}}\" | base64 -d > $config/${file}"],
     [
       # A capture is tens of thousands of small files: their number, not their size, sets the time.
       "aws configure set default.s3.max_concurrent_requests 100",
       "aws s3 sync --only-show-errors ${local.s3}/captures /data/mdm/captures",
-      "aws s3 sync --only-show-errors ${local.s3}/proving /data/mdm/proving",
       # A task started again for the same run carries on from its state file and its run documents.
       "aws s3 sync --only-show-errors ${local.s3}/runs/${var.run}/logs /data/load-logs",
       "aws s3 sync --only-show-errors ${local.s3}/runs/${var.run}/manifests /data/manifests",
@@ -370,7 +369,6 @@ resource "aws_ecs_task_definition" "load" {
         HOME               = local.home
         STORES             = "${local.home}/.config/edgartools/hosted"
         CAPTURES           = "/data/mdm/captures"
-        PROVING            = "/data/mdm/proving"
         LOGS               = "/data/load-logs"
         RUN                = var.run
         LOAD_STORE         = "hosted"
