@@ -50,6 +50,20 @@ locals {
   silver_landing_export_prefix = "${trimsuffix(local.provisioning.snowflake_export_prefix, "snowflake_exports/")}silver_landing/"
 }
 
+# The build's role: the Loader image workflow assumes it from main to push the one image to ECR and read its tag back.
+module "github_actions_ecr" {
+  source = "../../modules/github_actions_ecr"
+
+  environment          = local.environment
+  name_prefix          = local.name_prefix
+  github_org           = "paulananth"
+  github_repo          = "edgartools-platform"
+  ecr_name_prefix      = local.name_prefix
+  ecr_repository_names = ["${local.name_prefix}-images"]
+  subject_patterns     = ["repo:paulananth/edgartools-platform:ref:refs/heads/main"]
+  tags                 = var.tags
+}
+
 module "runtime_access" {
   source = "../../modules/runtime_access"
 

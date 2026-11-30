@@ -67,3 +67,8 @@ output "identity_refresh_operator_alert_topic_arn" {
   description = "Existing operator SNS topic used for per-deferral notification and the 18-hour timeout alarm. It must have a confirmed subscription before alarm enablement."
   value       = local.identity_refresh_alert_topic_arn
 }
+
+output "github_actions_ecr_role_arn" {
+  description = "The role the Loader image workflow assumes to push the image to ECR: set it as the repository variable ECR_PUSH_ROLE_ARN."
+  value       = module.github_actions_ecr.role_arn
+}

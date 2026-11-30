@@ -1,4 +1,4 @@
-"""image-status.sh: built means in GHCR; ECR lagging is normal; a short commit is refused rather than reported as missing."""
+"""image-status.sh: ready means the build published to GHCR and ECR; a short commit is refused rather than reported as missing."""
 
 from __future__ import annotations
 
@@ -26,11 +26,11 @@ def run(tmp_path, *args, ghcr=False, ecr=False):
 
 
 @pytest.mark.parametrize("ghcr, ecr, code, words", [
-    (True, False, 0, ["GHCR: built", "ECR: not copied"]),
-    (True, True, 0, ["GHCR: built", "ECR: copied"]),
-    (False, False, 1, ["GHCR: not built", "ECR: not copied"]),
+    (True, False, 1, ["GHCR: published", "ECR: not published"]),
+    (True, True, 0, ["GHCR: published", "ECR: published"]),
+    (False, False, 1, ["GHCR: not published", "ECR: not published"]),
 ])
-def test_built_means_in_ghcr_and_ecr_behind_main_is_reported_not_failed(tmp_path, ghcr, ecr, code, words):
+def test_ready_means_the_build_published_to_both_registries(tmp_path, ghcr, ecr, code, words):
     done = run(tmp_path, COMMIT, ghcr=ghcr, ecr=ecr)
     assert done.returncode == code and all(word in done.stdout for word in words)
 

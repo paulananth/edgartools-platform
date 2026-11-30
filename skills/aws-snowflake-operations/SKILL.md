@@ -323,7 +323,14 @@ rule and the probe method.
 
 ## Image management
 
-Read [IMAGES.md](IMAGES.md) before building, tagging, publishing or pruning a container image, or changing an ECR repository.
+There is one container image, and the build owns publishing it: the Loader image workflow (`.github/workflows/loader-image.yml`) builds it from a `main`
+commit that passed CI, pushes it to both registries and reads the ECR tag back. A load only reads the image: neither load script builds, copies or
+pushes one, and nobody pushes by hand. Ask `bash infra/load-pipeline/image-status.sh` whether the newest `main` commit's image is published; a tag typed by
+hand holds the full 40-character commit, and a shortened one names nothing. The build signs in to AWS with a role the prod access Terraform root creates
+(its `github_actions_ecr_role_arn` output, set as the repository variable `ECR_PUSH_ROLE_ARN`); without the variable the image is in the first registry
+only, the workflow warns, and an AWS load refuses. To publish an earlier commit again, run the workflow by hand with that commit (it must be on `main`
+with a green CI). `infra/scripts/cleanup-ecr-images.sh` prunes ECR: a dry run unless `--apply`, which keeps every tagged image, refuses while a load runs
+and records who ran it and when. Add no non-AWS registry targets, SDKs, ODBC drivers or deployment steps to the image without an explicit architecture change.
 
 ## Sizing a worker runtime
 

@@ -13,7 +13,7 @@ locals {
   )
 }
 
-# The image repository: one image, tagged loader-sha-<commit> (see skills/aws-snowflake-operations/IMAGES.md).
+# The image repository: the one image the build publishes (see "Image management" in skills/aws-snowflake-operations/SKILL.md).
 resource "aws_ecr_repository" "images" {
   name         = "${local.name_prefix}-images"
   force_delete = var.ecr_force_delete

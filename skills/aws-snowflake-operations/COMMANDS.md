@@ -11,7 +11,7 @@ Part of the `aws-snowflake-operations` skill: [SKILL.md](SKILL.md) says when to 
 >
 > **Docker runtime:** use the Docker context already configured on the machine.
 > Leave `DOCKER_HOST` unset. The one image is built by CI from `main`
-> (`.github/workflows/loader-image.yml`), see [IMAGES.md](IMAGES.md).
+> (`.github/workflows/loader-image.yml`); see "Image management" in [SKILL.md](SKILL.md).
 > Local PostgreSQL 16 for agents is the shared server in
 > "Initialize shared local PostgreSQL" (`docs/local-agent-testing.md` in the repository).
 

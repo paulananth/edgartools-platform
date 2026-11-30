@@ -1,12 +1,20 @@
 name: Loader image
 
-# Builds the one image from a main commit once CI passed on it, and pushes it as loader-sha-<commit>.
+# The build owns publishing: it builds the one image from a main commit once CI passed on it, pushes it to GHCR (the local load)
+# and to ECR (the AWS load), and reads the ECR tag back. A load only reads the image; it never builds, copies or pushes one.
 # On a pull request that changes the image, it builds without pushing, to test the build.
+# `workflow_dispatch` publishes a commit's image again (the same checks: it must be on main with a green CI), for a commit built
+# before the ECR role existed or one whose ECR push failed.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "The full main commit to publish; main's newest when empty"
+        required: false
   pull_request:
     branches: [main]
     paths:
@@ -16,23 +24,38 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read
+  id-token: write
 
 env:
   IMAGE: ghcr.io/paulananth/edgartools-platform
+  ECR_REGION: us-east-1
+  ECR_REPOSITORY: edgartools-prod-images
 
 jobs:
   image:
-    if: github.event_name == 'pull_request' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ inputs.commit || github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
 
       - name: Name the commit
         id: names
         run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Require main with a green CI (a manual publish only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="${{ steps.names.outputs.commit }}"
+          git merge-base --is-ancestor "$sha" origin/main || { echo "$sha is not on main" >&2; exit 1; }
+          green=$(gh run list --workflow CI --commit "$sha" --status success --json databaseId --jq length)
+          [ "$green" -gt 0 ] || { echo "CI has not passed on $sha" >&2; exit 1; }
 
       - uses: docker/setup-buildx-action@v3
 
@@ -62,6 +85,30 @@ jobs:
              cd /app/skills/data-operations/scripts; python readiness.py --list >/dev/null; python load_jobs.py --list >/dev/null
              ps -o pid= -p 1 >/dev/null; pgrep -f . >/dev/null'
 
-      - name: Push the loader image
+      - name: Push to GHCR
         if: github.event_name != 'pull_request'
         run: docker push "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}"
+
+      - name: Sign in to AWS
+        id: aws
+        if: github.event_name != 'pull_request' && vars.ECR_PUSH_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ env.ECR_REGION }}
+
+      - name: Push to ECR and read the tag back
+        if: steps.aws.outcome == 'success'
+        run: |
+          registry=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.${ECR_REGION}.amazonaws.com
+          tag="loader-sha-${{ steps.names.outputs.commit }}"
+          aws ecr get-login-password --region "$ECR_REGION" | docker login --username AWS --password-stdin "$registry"
+          docker tag "${IMAGE}:${tag}" "${registry}/${ECR_REPOSITORY}:${tag}"
+          docker push "${registry}/${ECR_REPOSITORY}:${tag}"
+          aws ecr describe-images --region "$ECR_REGION" --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=${tag}" >/dev/null \
+            || { echo "the image is not in ECR after the push" >&2; exit 1; }
+
+      - name: Say when ECR was not published
+        if: github.event_name != 'pull_request' && vars.ECR_PUSH_ROLE_ARN == ''
+        run: |
+          echo "::warning::ECR_PUSH_ROLE_ARN is not set, so the image is in GHCR only and an AWS load refuses until the build publishes it to ECR"
