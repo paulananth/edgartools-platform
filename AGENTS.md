@@ -57,4 +57,4 @@ Grok need beyond it.
 
 - [AWS: Terraform, principals, infra flow, image publish, MDM, runtime settings](docs/agents/aws.md)
 - [High-value files](docs/agents/architecture.md)
-- [Watching runs and choosing tests](docs/agents/watching-and-testing.md)
+- [Testing, watching runs and copying files](skills/testing/SKILL.md)

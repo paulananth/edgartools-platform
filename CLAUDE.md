@@ -32,7 +32,8 @@ never copies a rule, since copies drift (ticket 63, 2026-11-03; ticket 213).
 - **Before a load, or for delivery readiness, file changes, resource sizing and
   run recovery**: [data-operations](skills/data-operations/SKILL.md); before
   SEC, GLEIF or OpenFIGI loads also [the load sequence](docs/initial-and-daily-source-load.md).
-- **Choosing tests, or starting a watcher**: [the recipes](docs/agents/watching-and-testing.md).
+- **Choosing or writing tests, starting a watcher, or copying files** (never copy without a check):
+  [testing](skills/testing/SKILL.md).
 - **Starting, backing up or copying the local stores**:
   [Initialize shared local PostgreSQL](docs/local-agent-testing.md).
 - **Choosing a skill, or installing them**: [the skills index](skills/README.md)
@@ -123,7 +124,7 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
 
 **Tests**
 - No test is expected to fail: CI is green on `main`. Locally, run only the
-  tests a change can affect, by [the recipes](docs/agents/watching-and-testing.md);
+  tests a change can affect, by [the recipes](skills/testing/SKILL.md#which-tests-to-run);
   no local test run may take more than five minutes; CI runs everything. A
   skills, tickets or docs change needs no environment. Storage-adapter tests
   run through `bash scripts/dev/adapter_test.sh <tests>`.
@@ -136,7 +137,7 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
 - A fix PR names the test that failed before the fix and how it failed (the
   assertion, not just "red"): a test that passes on the old code proves nothing
   (ticket 152's first test did, 2026-11-01). The Standards reviewer checks the line.
-- **Writing a test:** follow [the test-writing rules](docs/agents/watching-and-testing.md#writing-a-test)
+- **Writing a test:** follow [the test-writing rules](skills/testing/SKILL.md#writing-a-test)
   (operator, 2026-11-16): assert behaviour, never a file's text, a copied count or a mock's own answer.
 - A conclusion reached by reading code is not proof of behaviour: test each
   case the claim covers (one test per kind, per source), since the untested
@@ -180,7 +181,7 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   nothing changed sends no message. A failure, a finished part, or the end
   is reported at that check.
 - Every background watcher has a deadline and an exit for every outcome, and test
-  containers stop when a run ends ([the detail](docs/agents/watching-and-testing.md)).
+  containers stop when a run ends ([the detail](skills/testing/SKILL.md#watchers)).
 
 **Commits, PRs and secrets**
 - Commit and PR text from a file: `git commit -F <file>`, `gh pr create --body-file <file>`.
