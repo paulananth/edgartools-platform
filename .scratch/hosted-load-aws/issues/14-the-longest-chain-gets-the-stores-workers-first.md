@@ -7,7 +7,7 @@ On the load `aws-20261130`, `company` (priority 1, the longest chain; `gleif` wa
 (`waits for the store`) while steps of lower priority started. A load run as one state machine starts every lane at once, and
 admission takes a step in the order it asks: `priority` and chain length order only `load_jobs.py --auto`.
 
-Over that whole load, `company` waited from 08:14 to 08:25 ET and `gleif` from 08:43 to 08:48 ET for the store; `gleif`
+Over that whole load, `company` waited from 08:13 to 08:25 ET and `gleif` from 08:43 to 08:48 ET for the store; `gleif`
 then ran to 09:52 ET and the load ended at 10:00 ET. Admitting the chain first could end such a load up to about 17
 minutes sooner (an estimate).
 

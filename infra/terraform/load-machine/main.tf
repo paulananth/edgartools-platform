@@ -63,7 +63,7 @@ variable "max_hours" {
 }
 
 variable "disk_gib" {
-  description = "Task disk: the run documents and logs of one load, and each large capture file while it is read. A load has used 47 GB of it."
+  description = "Task disk: the run documents and logs of one load, and each large capture file while it is read. A full load's measured peak is 23.6 GB."
   type        = number
   default     = 200
 }
