@@ -169,7 +169,7 @@ def test_a_write_that_lands_over_another_one_says_so():
 
     said = []
     load_scale.once("r", True, {"logs": logs_with_room(), "ssm": Raced("{}")}, database=lambda: [ROOMY, ROOMY], say=said.append)
-    assert "check with load_limits.py show" in said[-1]
+    assert "was overwritten: set it again" in said[-1]
 
 
 def test_clearing_recovers_a_value_that_cannot_be_read():

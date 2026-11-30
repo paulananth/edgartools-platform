@@ -2272,7 +2272,7 @@ def test_a_step_is_settled_from_the_last_start_its_state_file_names():
 def _following(monkeypatch, tmp_path, limits, free=2.5, counts=(2, 2), one_document=(), log=None):
     """Two lanes' steps running under the stated `limits`; returns the state file, the moves asked, and a cycle that sees one
     more bundle completed than the cycle before."""
-    steps = [{**_step(name, lane), "worker_gb": 0.4, **({"one_document": True} if name in one_document else {})}
+    steps = [{**_step(name, lane), "workers": 2, "worker_gb": 0.4, **({"one_document": True} if name in one_document else {})}
              for name, lane in (("first", "A"), ("second", "B"))]
     state, asked, done = tmp_path / "state.log", [], [0]
     state.write_text("".join(f"11-25 15:00:00 ET {s['name']} attempt 1 start\n" for s in steps))
@@ -2341,12 +2341,39 @@ def test_a_raise_stays_inside_what_the_store_can_still_take(monkeypatch, tmp_pat
     assert asked == asked_for
 
 
-def test_a_restarted_step_takes_what_the_store_has_instead_of_waiting_for_half_of_its_count(tmp_path):
-    assert gate(tmp_path, want=8, free=100.0, store=lambda: 1, base=1) == 1
-    assert gate(tmp_path, want=8, free=100.0, store=lambda: 2, base=2) == 2  # stated 8 over its own 2: half of its own
+@pytest.mark.parametrize("counts, charged, stated, asked_for", [
+    ((2, 6), 1, 4, []),  # one session measured: its restart would get its own charge and the one left, no more than it has
+    ((5, 3), 2, 8, []),
+    ((8, 1), 5, 16, []),  # a count past what the store carries is held to it
+    ((2, 5), 1, 4, [("first", 3)]),
+    ((2, 2), 2, 4, [("first", 4)]),
+])
+def test_a_raise_is_asked_only_for_a_count_its_restart_would_get(monkeypatch, tmp_path, counts, charged, stated, asked_for):
+    """The store carries eight. A step is charged the sessions it was measured to open, which its restart gives back."""
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": stated}}, free=100.0, counts=counts)
+    checked(monkeypatch, chain, "store_workers", lambda path=None, name=None: 8)
+    checked(monkeypatch, chain, "session_charges", lambda state, steps, since, readings=2: {("first", "mastering"): charged})
+    cycle(), cycle()
+    assert asked == asked_for
+    for name, count in asked:  # the restart is given exactly the count asked, so the next bundle moves it no further
+        others = counts[1]
+        assert chain.admit(count, 0.4, tmp_path / "gate", free=lambda: 100.0, running=lambda: True, pressed=lambda: False,
+                           sleep=lambda s: pytest.fail("it waited"), settle=0, had=counts[0], store=lambda: 8 - others) == count
 
 
-def test_a_moved_steps_restart_waits_for_one_worker_and_a_stated_count_never_passes_the_stores(monkeypatch, tmp_path):
+@pytest.mark.parametrize("want, had, left, free, starts", [
+    (2, 4, -2, 100.0, 2),  # lowered while the store is over its limit: it starts at once with what it was lowered to
+    (8, 2, 0, 100.0, 2),  # raised, and another load took the room meanwhile: it keeps what it had
+    (8, 2, 3, 100.0, 3),
+    (8, 2, None, 0.1, 8),  # the controller weighed the memory when it asked
+])
+def test_a_moved_steps_restart_never_waits(tmp_path, want, had, left, free, starts):
+    got = chain.admit(want, 0.4, tmp_path / "gate", free=lambda: free, running=lambda: True, pressed=lambda: True,
+                      sleep=lambda s: pytest.fail("it waited"), settle=0, had=had, store=lambda: left)
+    assert got == starts
+
+
+def test_a_restart_is_told_what_the_step_had_and_a_stated_count_never_passes_the_stores(monkeypatch, tmp_path):
     state, asked, ends = tmp_path / "state.log", [], [(-15, ""), (0, "Done: 0 documents loaded")]
     state.write_text("")
     monkeypatch.setattr(chain, "LOGS", tmp_path)
@@ -2357,7 +2384,7 @@ def test_a_moved_steps_restart_waits_for_one_worker_and_a_stated_count_never_pas
     checked(monkeypatch, chain, "take_move", lambda state, name: 6 if len(ends) == 1 and len(asked) == 1 else None)
 
     def admit(want, worker_gb, lock, **kwargs):
-        asked.append((want, kwargs["base"]))
+        asked.append((want, kwargs["had"]))
         return want
 
     def deliveries(step, env, log):
@@ -2368,7 +2395,21 @@ def test_a_moved_steps_restart_waits_for_one_worker_and_a_stated_count_never_pas
     checked(monkeypatch, chain, "run_deliveries", deliveries)
     chain.load_limits.keep(state, {"steps": {"first": 40}})
     assert chain.attempt_loop({**_step("first", "A"), "workers": 2, "attempts": 1}, {}, state) is True
-    assert asked == [(8, 2), (6, 1)]
+    assert asked == [(8, None), (6, 8)]
+
+
+def test_a_step_of_another_lane_waiting_on_a_drained_step_is_no_failure(monkeypatch, tmp_path):
+    state = tmp_path / "state.log"
+    steps = [{**_step("a1", "A"), "attempts": 1}, {**_step("b1", "B", waits=["a1"]), "attempts": 1}]
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    checked(monkeypatch, chain, "load_jobs", lambda: steps)
+    chain.begin_load(state)
+    chain.load_limits.keep(state, {"drain": True})
+    for lane in ("A", "B"):
+        assert chain.run_steps(steps, {}, state, lane=lane) is False
+        chain.mark_lane_stopped(steps, state, lane)
+    stopped = [line.split(" ET ")[1] for line in state.read_text().splitlines() if " stopped:" in line]
+    assert stopped == [f"{name} stopped: not started, the load is draining" for name in ("a1", "b1")]
 
 
 def test_every_step_a_drain_leaves_unstarted_says_so_and_nothing_calls_it_a_failure(monkeypatch, tmp_path):

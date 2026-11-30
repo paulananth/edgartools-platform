@@ -124,9 +124,10 @@ clear what was meant for one.
 | Scale the database's workers from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
 
 - **A step's new count** is taken at its start, or, for a running step, just after one of its bundles completes: its load restarts and carries on.
-  A step of one document or one bundle keeps the count it started with. A raise stays inside the task's free memory and what the store can
-  still take; a restarted step starts with what the store has, one worker at least. No step starts with more than the store carries. In a forced
-  load a restarted step prepares every document again: move one only when the gain covers that.
+  A step of one document or one bundle keeps the count it started with. A step is moved up only to a count its restart will be given, inside
+  the task's free memory and what the store can still take, and its restart never waits. A stated count is held to what the store carries (the
+  step's own count where that is more). In a forced load a restarted step prepares every document again: move one only when the gain covers
+  that.
 - **A paused lane** starts no further step; the step under way finishes. **Drain** starts no step in any lane: those left say `stopped: not
   started, the load is draining`, and the load ends failed, with no finish and no mirror refresh. A new execution loads what is left, and a forced
   one forces again every step it names, so pause a lane to hold work and drain only to end it.

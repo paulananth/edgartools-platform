@@ -333,7 +333,7 @@ def cpu_level() -> str:
 def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_running, pressed=lambda: cpu_level() == "high",
           sleep=time.sleep, settle: int = GATE_SETTLE_SECONDS, poll: int = GATE_POLL_SECONDS, say=lambda text: None,
           one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False,
-          base: int | None = None) -> int:
+          base: int | None = None, had: int | None = None) -> int:
     """The workers a step starts with: its own `want` when the memory is there, fewer when it is not (at least half of them;
     all of them for a step of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed, unless no other load runs, when waiting would never end. One step is
     admitted at a time: the lock is held through the settle window, so the next one reads the memory this one takes; a step
@@ -345,7 +345,8 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
     no more than the store has left. A step of one document waits for one free store worker only, not all of its own: it
     starts with all of them, past the store's limit. A wait ends with 0 workers when the step is `held_back` (its lane is
     paused, or the load drains). With a `base`, the floor is half of the smaller of it and `want`: a stated count waits for no
-    more than the step's own workers ask, and a moved step's restart (`base` one) for one worker."""
+    more than the step's own workers ask. With `had`, the workers a moved step's load ran with, it is a restart: it never
+    waits, since it takes back what it gave up, and starts with `want`, a raise held to what the store has left."""
     floor = want if one_document else max(1, min(want, base or want) // 2)
     store_floor = 1 if one_document else floor
     waited, waiting = False, None  # a waiter holds `<gate>.wait` shared, so the controller raises nothing meanwhile
@@ -366,7 +367,7 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
                 full = left is not None and left < store_floor
                 short = room is not None and room < need
                 busy = not short and not full and pressed()
-                if not (short or full or busy) or not running():
+                if had is not None or not (short or full or busy) or not running():
                     break  # admitted: the gate stays held through the settle window
                 if waiting is None:  # marked before the gate is let go, so the controller never sees a moment with neither held
                     waiting = wait_path(lock).open("a")
@@ -388,6 +389,8 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
     timer = threading.Timer(settle, handle.close)  # closing the file releases the lock
     timer.daemon = True
     timer.start()
+    if had is not None:  # the controller weighed the memory when it asked for the move
+        return want if left is None else max(min(want, had), min(want, left))
     granted = want if room is None else max(floor, min(want, int(room / worker_gb + 1e-9)))
     return granted if left is None else max(floor, min(granted, left))
 
@@ -705,6 +708,14 @@ def ask_move(step: dict, count: int, state: Path) -> bool:
     return True
 
 
+def stated_count(limits: dict, step: dict) -> int | None:
+    """The workers stated for a step, never past what the store carries (or the step's own count where that is more): a count
+    no start would be given is asked of none. None when no limit names the step."""
+    want = limits.get("steps", {}).get(step["name"])
+    carried = store_workers()
+    return want if want is None or carried is None else min(want, max(carried, step["workers"]))
+
+
 def apply_limits(source: str | None, steps: list[dict], state: Path, memory: Memory, read=load_limits.read) -> dict:
     """The limits the load follows from now (`load_limits`): a new version of its source is kept for the steps and named in the
     state file once; a value that cannot be read, or is refused, leaves the last good one."""
@@ -761,20 +772,21 @@ def control_cycle(steps: list[dict], state: Path, memory: Memory, reader_url: st
         text = step_log_text(name)
         progress = bundle_progress(text)
         boundary = progress is not None and just_completed(memory, name, progress[0], now)
-        want = limits.get("steps", {}).get(name)
-        if moved or not boundary or not want or want == count or step.get("one_document") or not movable(text):
+        want = stated_count(limits, step)
+        if moved or not boundary or want is None or want == count or step.get("one_document") or not movable(text):
             continue
         free = free_gb()
         if want > count:
             if admitting(gate_path(state)):  # the memory read now is not yet what the admitted step takes
                 continue
-            left = store_left(listing, session_charges(state, steps, starts))
-            if left is not None:  # its restart gets its own workers back and what is left: more asked would move it again
-                want = min(want, count + max(left, 0))
+            charges = session_charges(state, steps, starts)
+            left = store_left(listing, charges)
+            if left is not None:  # its restart gets what is left and what it is charged: more asked would move it again
+                want = min(want, left + charges.get((step["source"], step["target"]), count))
             if free is not None:  # a running step still growing to its measured peak holds that memory already
                 free -= unreached_peaks(steps, listing)
             want = headroom(count, (1, want), free, step.get("worker_gb", WORKER_GB))[1]
-            if want == count:
+            if want <= count:
                 continue
         if ask_move(step, want, state):
             note(f"controller moves {name} from {count} to {want} workers (stated limit)", state)
@@ -1711,7 +1723,9 @@ def wait_for(step: dict, state: Path, poll: int = 30, others_run: bool = True) -
     while needed - done_steps(state):
         blocked = needed & failed_steps(state) if others_run else needed - done_steps(state)
         if blocked:
-            note(f"{step['name']} stopped: blocked by {', '.join(sorted(blocked))}", state)
+            why = ("not started, the load is draining" if load_limits.applied(state).get("drain")
+                   else f"blocked by {', '.join(sorted(blocked))}")
+            note(f"{step['name']} stopped: {why}", state)
             return blocked
         time.sleep(poll)
     pattern = f"edgar-warehouse load .*--source {re.escape(step['source'])} --target {re.escape(step['target'])}( |$)"
@@ -1997,11 +2011,9 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True) ->
         fresh = attempt == 1 and not moved  # a pause or a drain holds back a step that has not started, never one under way
         if fresh and not may_start(step, state):
             return False
-        want = asked_for or load_limits.applied(state).get("steps", {}).get(name, step["workers"])
-        if (carried := store_workers()) is not None:  # a count past what the store carries would start past its limit
-            want = min(want, max(carried, step["workers"]))
+        want = asked_for or stated_count(load_limits.applied(state), step) or step["workers"]
         workers = admit(want, step.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
-                        base=1 if asked_for else step["workers"],
+                        base=step["workers"], had=workers if asked_for else None,
                         held_back=(lambda: held_back(step, state)) if fresh else lambda: False,
                         store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year))),
                         one_document=step.get("one_document", False), peak_gb=step.get("peak_gb", 0.0),

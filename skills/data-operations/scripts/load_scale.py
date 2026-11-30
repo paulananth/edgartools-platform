@@ -122,7 +122,7 @@ def once(run: str, apply: bool, clients: dict, database=read_database, say=print
         say(f"{at} database limit would go from {limit} to {new}: {why}")
     else:
         version = load_limits.store(clients["ssm"], {**limits, "store_workers": new, "reason": why[:load_limits.REASON_CHARS]})
-        raced = "" if int(version) == int(found[1]) + 1 else "; another change landed meanwhile: check with load_limits.py show"
+        raced = "" if int(version) == int(found[1]) + 1 else "; a change made meanwhile was overwritten: set it again"
         say(f"{at} database limit from {limit} to {new} (version {version}): {why}{raced}")
 
 
@@ -149,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as error:  # noqa: BLE001  one reading that breaks changes nothing; an error can quote an address
             failed = True
             print(f"reading failed: {type(error).__name__}; nothing changed", flush=True)
+            if type(error).__name__ == "ExecutionDoesNotExist":  # a wrong run label: no later reading can differ
+                return 1
         if time.monotonic() + args.every * 60 > end:
             return 2 if args.minutes else int(failed)
         time.sleep(args.every * 60)
