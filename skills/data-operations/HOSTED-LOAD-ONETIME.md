@@ -38,3 +38,4 @@ takes over.
    that fails stops only what depends on it: fix, merge, and start again with the printed `RUN`; done steps cost one call each.
 4. A forced replay (`--force`, every document again) is not a first load: only when the operator names it, with its own fresh label.
 5. Hand over: from the next delivery on, run the daily load. Do not reset the store to "start clean" for a daily run.
+6. Gold's dbt build (init step 8c) runs once after this first load, not after each daily load: Gold is views over the mirror, which carries every load's writes.

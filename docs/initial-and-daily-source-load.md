@@ -124,21 +124,19 @@ the Change Journal), linked to each Company by CIK.
 ## What exists and what blocks the full load
 
 The five shared stores and separate execution logins were initialized locally.
-Current committed configuration has nine sources and thirteen Dataset Contracts.
+The committed configuration names its sources in `sources/` and its load order, steps and targets in `rules/load-jobs.yaml`, which is the current order.
 
 | Requirement | Current state |
 | --- | --- |
-| Initial Rules | Nine source documents, two pipelines and one merge policy can be saved: twelve versions. They are drafts until the real lifecycle requirements are satisfied. |
-| Initial RDM | Three published version-1 code sets: 309 SEC place codes, 4 place types and 20 ownership transaction codes. Restore their complete labels/crosswalks and verify their existing pins. |
-| MDM registration | A source registers its datasets when its version activates: proven on a test run over captured files and approved (operator, 2026-10-19: the pipes switch on apart from live data). It must declare its acquisition feeds; live acquisition also needs a real acquisition run's proof (ticket 71). |
-| Complete source runs | Company and Person have `mastering` targets; GLEIF has a merge target. Ownership, ADV, 13F and N-PORT lack complete source-owned mastering targets. The 13F reading pipeline only reads. |
-| N-PORT run construction | Quarter context and publication revision/time semantics exist, but their full run builder remains ticket 79's gap. Several declared matching rules are not switched on. |
-| Standalone OpenFIGI enrichment | Captured answers support N-PORT identifier agreement; listing/ticker/exchange onboarding remains ticket 80. |
+| Initial Rules | The source documents, pipelines and merge policy under `rules/` and `sources/` can be saved. They are drafts until the real lifecycle requirements are satisfied. |
+| Initial RDM | The published code sets under `rules/reference` are restored with their complete labels and crosswalks, and their existing pins verified. |
+| MDM registration | A source registers its datasets when its version activates: proven on a test run over captured files and approved (operator, 2026-10-19: the pipes switch on apart from live data). It must declare its acquisition feeds; live acquisition also needs a real acquisition run's proof. |
+| Source runs | Every source in the load jobs file has its targets, `mastering` and `silver` among them: Company, Person, GLEIF, ownership, ADV, 13F, N-CEN, N-PORT (registrant, Fund, Security) and OpenFIGI (answers, tickers, registration tickers). OpenFIGI's listing steps need the SEC ticker file dated by the step's `ticker_file_date` fact. |
 | Daily automation | A proposed dependency sequence, not an installed scheduler or authorized provider acquisition. Do not revive retired daily/bootstrap commands. |
 
-These are implementation/qualification gaps, not reasons to narrow the input
-to a successful cohort or silently omit a required source. MDM completion must
-wait for their supported paths; report the missing source and stage explicitly.
+A source or stage that is not built is a gap, not a reason to narrow the input to a successful cohort or silently omit a required source. MDM completion
+waits for its supported path; report the missing source and stage explicitly. After a load the mirror is refreshed and each step's quality results and status
+are published to the catalog (HOSTED-LOADS); Gold's dbt build runs once (init step 8c), not per load.
 
 ## Verification and recovery record
 
