@@ -21,28 +21,41 @@ set -euo pipefail
 
 pr="$1"
 
+# A gh that cannot run for a moment (an exec failure, the network) must not end the watcher: each call is tried five times, and a
+# round whose reads still fail is skipped, so the next round reads again. The deadline is the only way out besides a verdict.
+gh() {
+  local tries=0
+  until command gh "$@"; do
+    tries=$(( tries + 1 ))
+    (( tries < 5 )) || return 1
+    sleep "${MERGE_POLL_SECONDS:-60}"
+  done
+}
+
 deadline=$(( $(date +%s) + ${2:-60} * 60 ))
 
 while (( $(date +%s) < deadline )); do
   sleep "${MERGE_POLL_SECONDS:-60}"
-  state=$(gh pr view "$pr" --json state -q .state)
+  state=$(gh pr view "$pr" --json state -q .state) || continue
   if [[ "$state" != OPEN ]]; then echo "PR $pr is $state"; exit 0; fi
-  head=$(gh pr view "$pr" --json headRefOid -q .headRefOid)
-  if [[ $(gh pr view "$pr" --json mergeStateStatus -q .mergeStateStatus) == DIRTY ]]; then
+  head=$(gh pr view "$pr" --json headRefOid -q .headRefOid) || continue
+  merge_state=$(gh pr view "$pr" --json mergeStateStatus -q .mergeStateStatus) || continue
+  if [[ "$merge_state" == DIRTY ]]; then
     echo "PR $pr conflicts with main, so GitHub starts no CI: git rebase origin/main, resolve, push with --force-with-lease, then watch again"
     exit 1
   fi
   runs=$(gh run list --commit "$head" --json status,conclusion,name \
-           -q '.[] | .name + "\t" + .status + "\t" + (.conclusion // "")')
+           -q '.[] | .name + "\t" + .status + "\t" + (.conclusion // "")') || continue
   [[ -z "$runs" ]] && continue                      # CI not started on this head yet
   if awk -F'\t' '$2 != "completed" {found = 1} END {exit !found}' <<<"$runs"; then continue; fi
   failed=$(awk -F'\t' '$3 !~ /^(success|skipped|neutral)$/' <<<"$runs")
   if [[ -n "$failed" ]]; then echo "CI failed on ${head:0:8}:"; echo "$failed"; exit 1; fi
-  if [[ $(gh pr view "$pr" --json mergeStateStatus -q .mergeStateStatus) == BEHIND ]]; then
+  merge_state=$(gh pr view "$pr" --json mergeStateStatus -q .mergeStateStatus) || continue
+  if [[ "$merge_state" == BEHIND ]]; then
     gh pr update-branch "$pr" >/dev/null && echo "base moved: updated, waiting for CI again"
     continue
   fi
-  gh pr merge "$pr" --squash --match-head-commit "$head"
+  gh pr merge "$pr" --squash --match-head-commit "$head" || continue
   echo "merged ${head:0:8}"
   exit 0
 done
