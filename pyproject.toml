@@ -16,7 +16,6 @@ authors = [
 # now that we are using rust for most work"): the Rust engine reads and
 # combines the source files.
 dependencies = [
-    "pyarrow>=17.0.0",
     "httpx>=0.25.0",
     "PyYAML>=6.0.2",
 ]
@@ -91,6 +90,9 @@ source-contract = { path = "crates/source-contract" }
 dev = [
     "pytest>=9.0.3",
     "pytest-testmon>=2.2.0",
+    # Parquet reading is onboarding's: the loads read every source through the rules and the Rust engine, so the loader image carries no
+    # pyarrow. The Parquet tests and a Parquet source's onboarding use this group.
+    "pyarrow>=17.0.0",
     # Tests only: the profiling skill's scripts (which bring duckdb themselves
     # when run, `uv run --with duckdb`), the Snowflake Streamlit app's test, and
     # the archive parity tests' independent JSON and XML decoders.

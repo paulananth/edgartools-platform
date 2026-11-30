@@ -42,7 +42,21 @@ def test_a_pyarrow_without_a_compiled_reader_fails_with_a_named_error_not_a_stop
     monkeypatch.setattr(source_parquet, "find_spec", lambda name: types.SimpleNamespace(origin=str(package / "__init__.py")))
     with pytest.raises(ImportError, match="no compiled Parquet reader"):
         source_parquet.runtime_files()
-    monkeypatch.setattr(source_parquet, "find_spec", lambda name: None)
-    with pytest.raises(ImportError, match="pyarrow is not installed"):
-        source_parquet.runtime_files()
     assert importlib.util.find_spec("pyarrow") is not None  # the real one is untouched
+
+
+def test_without_pyarrow_a_run_pins_no_reader_and_a_parquet_source_stops_with_a_named_error(monkeypatch):
+    """The loader image carries no pyarrow: every load pins the worker's files, and only a Parquet source needs the reader."""
+    import pytest
+
+    from edgar_warehouse.workers import source_parquet
+
+    monkeypatch.setattr(source_parquet, "find_spec", lambda name: None)
+    assert source_parquet.runtime_files() == []
+    from edgar_warehouse.rules import preparation
+    from edgar_warehouse.workers import source_read
+
+    assert source_read.runtime_files() and preparation._runtime()  # every load hashes these: none may need pyarrow
+    contract = {"read": {"parquet": {}, "limits": {"max_records": 10}}}
+    with pytest.raises(ImportError, match="pyarrow is not installed"):
+        source_parquet.document(b"PAR1", contract)
