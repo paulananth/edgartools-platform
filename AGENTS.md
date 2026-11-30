@@ -24,7 +24,7 @@ Grok need beyond it.
 - Use `uv` for Python dependency management and Python command execution: `uv sync`, `uv pip install` for deliberate one-off installs, or `uv run --with <package>` for transient tools, never bare `pip`.
 - Common setup: `uv sync --extra s3 --extra mdm-runtime`.
 - Project dependency source is PyPI. Declare only the libraries the code imports; `edgartools` is not a dependency (operator, 2026-10-28: "Remove it entirely").
-- Docker images use AWS ECR for deployable artifacts. Use the Docker context already configured on the machine. Leave `DOCKER_HOST` unset. The one image is built by CI from `main` (`.github/workflows/loader-image.yml`) and published to ECR by the same workflow; a load only reads it.
+- Docker images use AWS ECR for deployable artifacts. Use the Docker context already configured on the machine. Leave `DOCKER_HOST` unset. The one image is built by the Loader image workflow from `main` (`.github/workflows/loader-image.yml`) and published to ECR by the same workflow; a load only reads it.
 - After a local image build, inspect `docker system df` and clear unused build cache with `docker builder prune`. Keep named volumes unless the operator names a volume to remove. If `docker info` cannot reach the daemon, report that blocker.
 - OpenMetadata UI is permitted only for login and personal access token
   creation, using Playwright when the operator requests the UI or API/CLI

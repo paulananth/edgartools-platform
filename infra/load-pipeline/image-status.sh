@@ -12,7 +12,7 @@ tag="loader-sha-${commit}"
 if docker manifest inspect "ghcr.io/paulananth/edgartools-platform:${tag}" >/dev/null 2>&1; then
   ghcr=true; echo "GHCR: published (${commit:0:8})"
 else
-  ghcr=false; echo "GHCR: not published (${commit:0:8}): CI or the Loader image workflow has not finished on it"
+  ghcr=false; echo "GHCR: not published (${commit:0:8}): the Loader image workflow has not finished on it"
 fi
 if aws ecr describe-images --region us-east-1 --repository-name edgartools-prod-images --image-ids "imageTag=${tag}" >/dev/null 2>&1; then
   ecr=true; echo "ECR: published (${commit:0:8})"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start a load on the pipeline: the loader image CI built for the newest main commit runs readiness, then the load.
+# Start a load on the pipeline: the loader image the build published for the newest main commit runs readiness, then the load.
 #
 #   infra/load-pipeline/load.sh [--plan|--force]                every lane of the load jobs file at once, then the finish, then the mirror's refresh
 #   --force: force publish: each load ignores the Change Journal and processes every document of its source again (use a new RUN)
@@ -8,8 +8,8 @@
 #
 # The lanes, their steps, order and waits come from the load jobs file in the image: every lane starts, and each step runs when
 # the container has the memory for it, with the workers that fit (up to the load jobs file's).
-# Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (CI has not
-# passed on it, or the image is still building), and while another execution runs (one load at a time). It waits, up to
+# Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
+# finished on it), and while another execution runs (one load at a time). It waits, up to
 # LOAD_DEADLINE_HOURS (default 2: the operator's window; a miss is reported once and the load goes on), and exits 0 only when the execution succeeded.
 # RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, CAPTURES, PROVING, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults.
 set -euo pipefail

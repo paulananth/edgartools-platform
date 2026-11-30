@@ -1,14 +1,11 @@
 name: Loader image
 
-# The build owns publishing: it builds the one image from a main commit once CI passed on it, pushes it to GHCR (the local load)
-# and to ECR (the AWS load), and reads the ECR tag back. A load only reads the image; it never builds, copies or pushes one.
-# On a pull request that changes the image, it builds without pushing, to test the build.
-# `workflow_dispatch` publishes a commit's image again (the same checks: it must be on main with a green CI), for a commit built
-# before the ECR role existed or one whose ECR push failed.
+# The build owns publishing: on every push to main it builds the one image, smokes it, pushes it to GHCR (the local load) and to ECR
+# (the AWS load) and reads the ECR tag back. It does not wait for CI: building needs no test result, so the two run side by side. A load
+# only reads the image; it never builds, copies or pushes one. On a pull request that changes the image it builds without pushing.
+# `workflow_dispatch` publishes a main commit's image again, for a commit built before the ECR role existed or one whose ECR push failed.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -24,7 +21,6 @@ on:
 permissions:
   contents: read
   packages: write
-  actions: read
   id-token: write
 
 env:
@@ -34,28 +30,21 @@ env:
 
 jobs:
   image:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.commit || github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ inputs.commit || github.sha }}
           fetch-depth: 0
 
       - name: Name the commit
         id: names
         run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Require main with a green CI (a manual publish only)
+      - name: Require a main commit (a manual publish only)
         if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha="${{ steps.names.outputs.commit }}"
-          git merge-base --is-ancestor "$sha" origin/main || { echo "$sha is not on main" >&2; exit 1; }
-          green=$(gh run list --workflow CI --commit "$sha" --status success --json databaseId --jq length)
-          [ "$green" -gt 0 ] || { echo "CI has not passed on $sha" >&2; exit 1; }
+        run: git merge-base --is-ancestor "${{ steps.names.outputs.commit }}" origin/main || { echo "${{ steps.names.outputs.commit }} is not on main" >&2; exit 1; }
 
       - uses: docker/setup-buildx-action@v3
 
