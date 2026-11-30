@@ -69,13 +69,13 @@ no Grafana, checkout of the load or dashboard needed). Grafana and the `stream` 
 | When | Command | What it does |
 |---|---|---|
 | A load starts | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py install` | Adds the Stop hook to the project's `.claude/settings.local.json` (run from the project's root, with the skill linked from the main checkout) |
-| Right after, in the background | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py watch <run>` | Prints finished, failed and store lines; ends when the execution ends (0), a step is given up on or the run cannot be read (1), or 30 minutes pass (2, `--minutes`) |
+| Right after, in the background | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py watch <run>` | Prints finished, failed and store lines; ends when the execution ends (0); a step is given up on, AWS cannot be read or the run already has a watcher (1); or 30 minutes pass (2, `--minutes`) |
 | The load has ended | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py remove` | Takes the hook out; every other setting stays |
 
 - **The watcher's exit wakes the agent.** It reports what it must from that output and, while the execution runs, starts the
   next watcher, which prints only what is new.
 - **The hook holds the agent to it.** When a turn ends with a load running and no watcher process on it, the turn stays open
-  once with the command to run. When AWS cannot be read it says so and lets the turn end. It works in Claude Code only;
+  once with the command to run. A turn that then ends with the load still unwatched, or with AWS not readable, ends with a notice. It works in Claude Code only;
   another runtime starts the watcher the same way and has no hook.
 - Watching stops when the agent's session closes or the machine sleeps; the load does not depend on either.
 
