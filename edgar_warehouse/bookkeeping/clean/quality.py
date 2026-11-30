@@ -45,7 +45,7 @@ def _history_timestamp(value) -> str:
 
 def _aggregate_silver(bookkeeping, run_id: str) -> dict:
     """Return per-unit silver results plus a load summary; incomplete evidence is unknown."""
-    run, config, _, expected_items = bookkeeping._frozen(run_id)
+    run, config, _, expected_items = bookkeeping._frozen(run_id, block=False)
     steps = {step["name"]: step for step in config["steps"]
              if step["operation"] == "silver.land" and QUALITY_CHECK in step["checks"]}
     if not steps:
@@ -246,7 +246,7 @@ def _aggregate_mdm(bookkeeping, run_id: str, run: dict, steps: dict, expected_it
 
 def aggregate(bookkeeping, run_id: str) -> dict:
     """Combine every configured quality adapter into one admitted run summary."""
-    run, config, _, expected_items = bookkeeping._frozen(run_id)
+    run, config, _, expected_items = bookkeeping._frozen(run_id, block=False)
     silver_configured = any(step["operation"] == "silver.land" and QUALITY_CHECK in step["checks"]
                             for step in config["steps"])
     mdm_steps = {step["name"]: step for step in config["steps"]

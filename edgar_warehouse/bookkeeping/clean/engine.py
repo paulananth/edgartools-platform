@@ -102,7 +102,9 @@ class Bookkeeping:
         export, config, manifest, items = found
         return export, config, manifest, list(items)  # a run adds its generated work to its own copy
 
-    def _frozen(self, run_id: str):
+    def _frozen(self, run_id: str, *, block: bool = True):
+        """The run, its rules, manifest and worklist, each read back as frozen. Work on a run whose documents do not read back
+        blocks it. A reader that works nothing passes `block=False` and is only refused: its machine may not hold them."""
         runs, stored = storage.frozen(self.engine, run_id)
         if not runs:
             raise Blocked("Unknown run")
@@ -145,7 +147,8 @@ class Bookkeeping:
                     raise Blocked("Stored work differs from frozen or generated manifest")
             return run, config, manifest, items
         except (Blocked, KeyError, TypeError) as exc:
-            self._transition("block_run", r=run_id, m=str(exc))
+            if block:
+                self._transition("block_run", r=run_id, m=str(exc))
             if isinstance(exc, Blocked):
                 raise
             raise Blocked("Corrupt frozen submission") from exc
@@ -278,8 +281,8 @@ class Bookkeeping:
         return found[0]
 
     def check(self, run_id: str) -> dict:
-        """The run's own checks; control computes every one of them."""
-        run, config, _, _ = self._frozen(run_id)
+        """The run's own checks; control computes every one of them. It reads only."""
+        run, config, _, _ = self._frozen(run_id, block=False)
         return self._checks(run, config, storage.completion_observations(self.engine, run_id))
 
     def _checks(self, run, config, observations):
