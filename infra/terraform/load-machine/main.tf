@@ -51,7 +51,7 @@ variable "cpu" {
 }
 
 variable "memory" {
-  description = "Task memory in MiB (32768 is 32 GB, the least a 16 vCPU task takes; a load has used about 6 GB of it)."
+  description = "Task memory in MiB (32768 is 32 GB, the least a 16 vCPU task takes; a load's measured peak is 11,098 MiB)."
   type        = number
   default     = 32768
 }
@@ -63,9 +63,9 @@ variable "max_hours" {
 }
 
 variable "disk_gib" {
-  description = "Task disk: the run documents and logs of one load, and each large capture file while it is read."
+  description = "Task disk: the run documents and logs of one load, and each large capture file while it is read. A full load's measured peak is 23.6 GB."
   type        = number
-  default     = 50
+  default     = 200
 }
 
 locals {

@@ -395,9 +395,8 @@ STORE = "LOAD_STORE"  # the name of the database the load writes to, a `stores:`
 
 
 def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None = None) -> int | None:
-    """The workers the named store carries at once across every running step (`LOAD_STORE` unless named): its `workers`, a limit
-    set from readings of the running database, else four to a core within half its memory in work_mem shares. None when
-    the load names no store."""
+    """The workers the named store carries at once across every running step (`LOAD_STORE` unless named): four to a core, and
+    half its memory in work_mem shares. None when the load names no store."""
     name = name if name is not None else os.environ.get(STORE)
     if not name:
         return None
@@ -405,10 +404,6 @@ def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None =
     if name not in stores:
         raise SystemExit(f"No store named {name}: {', '.join(sorted(stores)) or 'the load jobs file names none'}")
     store = stores[name]
-    if "workers" in store:
-        if type(store["workers"]) is not int or store["workers"] < 1:
-            raise SystemExit(f"Store {name}: workers is a positive whole number")
-        return store["workers"]
     return max(1, min(int(store["vcpu"] * WORKERS_PER_VCPU), int(store["memory_gb"] / 2 / store["work_mem_gb"] + 1e-9)))
 
 

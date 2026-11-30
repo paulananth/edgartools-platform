@@ -2609,23 +2609,14 @@ def test_a_catalog_command_cut_off_at_its_timeout_is_reaped(monkeypatch):
     ("xl", 16),     # STANDARD_XL: four to a core
     ("m", 4),       # STANDARD_M: four to its one core
     ("wide", 10),   # memory-bound: half of 8 GB in 384 MB shares
-    ("read", 12),   # a limit set from readings stands in place of the rule
     ("", None),     # a load that names no store has no store bound
 ])
 def test_the_store_carries_four_workers_a_core_and_half_its_memory_in_work_mem_shares(tmp_path, monkeypatch, named, carries):
     (tmp_path / "jobs.yaml").write_text("stores:\n  xl: {vcpu: 4, memory_gb: 16, work_mem_gb: 0.375}\n"
                                         "  m: {vcpu: 1, memory_gb: 4, work_mem_gb: 0.375}\n"
-                                        "  wide: {vcpu: 8, memory_gb: 8, work_mem_gb: 0.375}\n"
-                                        "  read: {vcpu: 2, memory_gb: 8, work_mem_gb: 0.375, workers: 12}\n")
+                                        "  wide: {vcpu: 8, memory_gb: 8, work_mem_gb: 0.375}\n")
     monkeypatch.setenv("LOAD_STORE", named)
     assert chain.store_workers(tmp_path / "jobs.yaml") == carries
-
-
-@pytest.mark.parametrize("workers", ["0", "1.5", "true", "twelve"])
-def test_a_stores_stated_limit_that_is_no_positive_whole_number_stops_the_load(tmp_path, workers):
-    (tmp_path / "jobs.yaml").write_text(f"stores:\n  s: {{vcpu: 2, memory_gb: 8, work_mem_gb: 0.375, workers: {workers}}}\n")
-    with pytest.raises(SystemExit, match="positive whole number"):
-        chain.store_workers(tmp_path / "jobs.yaml", "s")
 
 
 def test_the_workers_in_use_are_every_running_loads_own_count_once_and_a_plan_holds_none():

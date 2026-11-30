@@ -37,14 +37,14 @@ the CLI's native transfer client copied 121,359 files (7,722,917,703 bytes) in 3
 - [x] The task ends itself once its run is over: `tests/unit/test_keep_logs.py` (an abort has not been run live) (2026-11-30 07:53 ET).
 - [x] Documents in S3 are read 32 at once: in region one read took 49.4 ms alone and 2.6 ms among 32 (one-off task, 1,024 company documents); a streamed source with companion files and a 13F source then loaded from S3 into disposable stores (2026-11-30 07:53 ET).
 - [x] Third review round fixed: companion files fetched ahead across a step's units (`test_companions_in_s3_are_fetched_together_though_each_unit_holds_one_file` failed on the earlier loop), a total bound on what is held ahead, one S3 client a process (2026-11-30 08:00 ET).
-- [ ] The `company` and `ipo` steps' times reading from S3, measured in the real hosted load (`ipo` reads one document a unit).
+- [x] The `company` and `ipo` steps' times reading from S3, measured in the real hosted load (`ipo` reads one document a unit): `company` 76,380 documents, 08:25:48 to 08:42:52 ET; `ipo` 76,230 documents, 08:32:40 to 09:12:54 ET (state file of `aws-20261130`; both include the controller's moves) (2026-11-30 11:41 ET).
 - [x] Second review round (Standards, Spec) fixed: redaction forms, the AWS restart text, the one-load guard, recorded branch answers, the GLEIF pairing read from S3 (2026-11-30 07:53 ET).
 - [x] Publishing captures checks the listings first and copies only what the bucket lacks (`test_publishing_captures_checks_each_folder_and_copies_only_where_the_bucket_lacks_a_file`) (2026-11-30 07:35 ET).
 - [x] Runbooks, skills and the load chat describe the load that reads S3 and starts as one execution (grep for the copy step and old launch lines finds none; load chat tests 2 passed) (2026-11-30 07:35 ET).
 - [x] Prove it: every step planned from S3 against the hosted stores (read only): 31 steps in 212 s, none blocked, the same 31 lines as the earlier plan from disk (this Mac, branch code) (2026-11-30 07:35 ET).
 - [x] Prove it: sources loaded from S3 into disposable stores: 13F filings (silver, 10 documents) and one N-CEN registrant quarter (mastering, 459 records); each rerun loaded nothing (2026-11-30 07:35 ET).
-- [ ] Prove it: a real hosted load.
-- [ ] Code review (Standards, Spec, GoF) and merge.
-- [ ] The merged commit's image published to ECR and deployed; the mirror refresh seen in a load.
+- [x] Prove it: a real hosted load: `aws-20261130` succeeded, 08:12:20 to 10:01:47 ET, 31 of 31 steps done, no failure or retry; no execution or task left running (2026-11-30 11:41 ET).
+- [x] Code review (Standards, Spec, GoF) and merge: #2274 on main (2026-11-30 11:41 ET).
+- [x] The merged commit's image published to ECR and deployed; the mirror refresh seen in a load: `aws-20261130` ran that image and its `Refresh the mirror` state applied it (2026-11-30 11:41 ET).
 - [ ] Set the `ECR_PUSH_ROLE_ARN` repository variable, so the build publishes to ECR without an operator.
-- [ ] Learning → skill: `skills/data-operations/HOSTED-LOADS.md`, "Where a load runs" (a start needs nothing outside AWS; a load reads S3 where it is, many objects at once) and `skills/testing/SKILL.md`, "Never copy without a check".
+- [x] Learning → skill: `skills/data-operations/HOSTED-LOADS.md`, "Where a load runs" (a start needs nothing outside AWS; a load reads S3 where it is, many objects at once) and `skills/testing/SKILL.md`, "Never copy without a check", both on main (2026-11-30 11:41 ET).
