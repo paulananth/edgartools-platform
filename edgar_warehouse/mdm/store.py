@@ -251,7 +251,7 @@ def _check_details(adapter: dict) -> None:
             not isinstance(name, str) or not NAMESPACE.fullmatch(name) or not isinstance(key, str) or not key
             for name, key in keys.items()):
         raise ValueError("detail_keys maps each detail list, lower-case words, to the field that keys its rows")
-    if "kind" not in adapter:
+    if "kind" not in adapter and not (adapter.get("classification") or {}).get("kind"):  # a classification rule states one too
         raise ValueError("Detail lists require a stated kind")
     columns = ((adapter.get("reading") or {}).get("read", {}).get("tables", {}).get("mapped", {}).get("columns", {}))
     if "details" not in columns:
