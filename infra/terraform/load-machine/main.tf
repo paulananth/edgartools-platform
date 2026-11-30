@@ -207,7 +207,24 @@ resource "aws_iam_role" "task" {
   assume_role_policy = data.aws_iam_policy_document.assume["ecs-tasks.amazonaws.com"].json
 }
 
+# The limits a running load follows (skills/data-operations/scripts/load_limits.py): database workers, a step's workers,
+# paused lanes and drain. Its value belongs to whoever runs loads, so a deploy never writes it again.
+resource "aws_ssm_parameter" "limits" {
+  name        = "/${local.name}/limits"
+  description = "The limits a running load follows, as JSON; {} is the load jobs file's own."
+  type        = "String"
+  value       = "{}"
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 data "aws_iam_policy_document" "task" {
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = [aws_ssm_parameter.limits.arn]
+  }
   statement {
     actions   = ["states:GetActivityTask"]
     resources = [aws_sfn_activity.load.id]
@@ -304,6 +321,7 @@ resource "aws_ecs_task_definition" "load" {
         CAPTURES           = "${local.s3}/captures" # read where they are: the task copies none
         LOGS               = local.logs_dir
         LOAD_STORE         = "hosted"
+        LOAD_LIMITS        = "ssm:${aws_ssm_parameter.limits.name}"
         ACTIVITY_ARN       = aws_sfn_activity.load.id
         AWS_DEFAULT_REGION = var.aws_region
       } : { name = name, value = value }]

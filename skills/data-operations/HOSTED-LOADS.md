@@ -85,21 +85,44 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
 ## How a load behaves
 - **Every lane starts at once; the longest chain of steps sets the time.** Each lane runs its steps in order, each holding until the steps it
   needs are done. The lane count is the workers the compute carries over the widest first step's workers: more lanes are killed by memory.
-- **Admission and the controller follow free memory and the store, never a fixed number** (`admit` and `control` in `load_jobs.py`). A step
-  starts when the container's free memory covers half its declared workers and the store carries its floor, then with as many as fit; with no
-  other load running it starts at that half. A thread moves at most one running step's workers every 30 seconds, only just after a bundle
-  completes, and never a step of one bundle, one declared `one_document`, or one shed earlier in its attempt. The state file says
-  `controller moves <step> from N to M workers`. A step that shows `attempt 1 start` again and again with `scheduler moves` lines between is
-  losing its work: stop the scheduler (not the steps), let the step finish, then run what follows with `--only` and `--finish`.
+- **A load decides no worker count of its own.** A step starts when the container's free memory covers half its workers and the store carries
+  its floor, then with as many as fit; with no other load running it starts at that half (`admit` in `load_jobs.py`). A running step's workers
+  change only when a limit states them (below): the state file says `controller moves <step> from N to M workers`.
 - **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries four workers to a
-  core and half its memory in `work_mem` shares; a step waits (`waits for the store`) rather than overload it. A step is admitted once the
-  store has room for half its workers (one worker for a one-document step, which then starts with all of its own). A running step is
-  charged its workers until its database sessions are read, then its peak sessions, so `workers in use` can pass the limit and stays there
-  until the controller can shed a movable step or steps finish. Judge the limit over a whole load: its first minutes leave idle a database
-  that later steps fill. `53200: memory` is the store
-  full: read the instance's log and metrics (`database-monitoring`). The one worker limit (`worker_budget`, its `limit` naming store, memory or
-  vcpu) is set by data-operations, shown by load-monitoring, read by database-monitoring; change it only from those readings, as a changed
-  `stores:` line on its own branch, never from the compute's idle CPU. A resize of the instance needs the operator's approval.
+  core and half its memory in `work_mem` shares, unless a limit states `store_workers`; a step waits (`waits for the store`) rather than
+  overload it. A step is admitted once the store has room for half its workers (one worker for a one-document step, which then starts with all
+  of its own). A running step is charged its workers until its database sessions are read, then its peak sessions, so `workers in use` can pass
+  the limit and stays there until steps finish or are given fewer workers. Judge the limit over a whole load: its first minutes leave idle a
+  database that later steps fill. `53200: memory` is the store full: read the instance's log and metrics (`database-monitoring`). A resize of
+  the instance needs the operator's approval.
+
+## Adjusting a running load
+
+The load reads its limits while it runs, so a change takes effect within about a minute, with no build, deploy or restart. On AWS they are one
+parameter (`scripts/load_limits.py`, `PARAMETER`); the next load reads them too, so clear what was meant for one.
+
+| To | Command (`uv run --no-sync python <data-operations skill>/scripts/...`) |
+|---|---|
+| Read the limits | `load_limits.py show` |
+| Set the database's workers | `load_limits.py set --store-workers 10` |
+| Set a step's workers | `load_limits.py set --step <step>=4` (`--unset-step <step>` returns it to the load jobs file) |
+| Hold a lane, then let it go | `load_limits.py set --pause F`, `load_limits.py set --resume F` |
+| End the load after the steps under way | `load_limits.py set --drain` |
+| Back to the load jobs file | `load_limits.py set --clear` |
+| Scale the database's workers from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
+
+- **A step's new count** is taken at its start, or, for a running step, just after one of its bundles completes: its load restarts and carries on.
+  A step of one document or one bundle keeps the count it started with. A raise stays inside the task's free memory.
+- **A paused lane** starts no further step; the step under way finishes. **Drain** starts no step in any lane: those left say `stopped: not
+  started, the load is draining`, and the load ends failed, with no finish and no mirror refresh. A new execution loads what is left, and a forced
+  one forces again every step it names, so pause a lane to hold work and drain only to end it.
+- **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key, step or lane is refused and the last
+  limits stand.
+- **`load_scale.py`** lowers the database's workers by two when its CPU is under 15% idle, its disk wait over 15% or three sessions wait on
+  locks; it raises them by two, to at most 16, only with 40% idle, under 10% disk wait, no lock waiter, the limit holding steps back and the
+  task under 85% of its CPU and memory. Set `MONITOR_SNOWFLAKE_CONNECTION` and source the reader's env file first. It runs outside the load:
+  with no one running it, the load keeps its limits as they are.
+
 - **A failure stops only what depends on it.** A failed step stops its lane and records the lane's later steps as not started; a step of another
   lane that needs one of them stops at once. Other lanes go on, the execution fails at the end with no finish. Fix, merge, start again: on the Mac
   with the same `RUN` (done steps cost one call each); on AWS a new execution with no `steps`: every step runs, leaving out what the Change Journal

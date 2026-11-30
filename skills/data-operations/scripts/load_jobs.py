@@ -14,8 +14,11 @@
     python load_jobs.py --status --run <label>  what the named load is doing: progress, rate, processes, a verdict
     python load_jobs.py --status --json --run <label>  the named load's state and the running steps, stores and machine
     python load_jobs.py --auto [--slots N] [--hours H | --deadline HH:MM]
-                                              watch the loads: start each step when its lane is free, move its
-                                              workers (within --capacity) with the machine, report a missed deadline and go on (see `auto`)
+                                              watch the loads: start each step when its lane is free, with its workers held
+                                              to --capacity, report a missed deadline and go on (see `auto`)
+
+A running load follows the limits stated outside it (`load_limits.py`): the database's workers, a step's workers, paused
+lanes and drain. It decides none of them.
 
 Each step is the same resumable `load` command, run again until it finishes (a stopped attempt names why in its log and
 the next carries on from where it stopped). The load stops at the first step that does not finish in its attempts.
@@ -46,6 +49,9 @@ from urllib.parse import parse_qs, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # load_limits sits beside this file
+import load_limits  # noqa: E402
 
 ROOT = Path(os.environ.get("ROOT") or Path(__file__).resolve().parents[3])
 HOME = Path.home()
@@ -268,11 +274,7 @@ def swap_fraction(text: str) -> float | None:
     return float(found.group(2)) / float(found.group(1)) if found and float(found.group(1)) else None
 
 
-MOVE_EVERY = timedelta(minutes=10)  # a step is raised (stopped and started again) at most this often: each move abandons its bundles in flight
 BOUNDARY_MINUTES = 1.0  # a step is moved this soon after one of its bundles completes, so next to nothing is abandoned
-MIN_LEFT_MINUTES = 30  # a step with less than this to go is left alone: a move costs a restart and the bundle in flight
-SHED_AFTER = 4  # consecutive pressed cycles before a step is shed: a spike that passes costs a restart for nothing
-RAISE_GAIN = 1.2  # a step is raised again only if the last raise raised its measured rate by this factor
 WORKER_GB = 0.5  # the memory a worker is sized for
 PEAK_SAMPLE_SECONDS = 10  # how often a running step's memory is read for the peak its done or stopped line names
 WORKERS_PER_VCPU = 4  # a worker waits on the database much of the time, so a vCPU carries several
@@ -336,7 +338,7 @@ def cpu_level() -> str:
 
 def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_running, pressed=lambda: cpu_level() == "high",
           sleep=time.sleep, settle: int = GATE_SETTLE_SECONDS, poll: int = GATE_POLL_SECONDS, say=lambda text: None,
-          one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None) -> int:
+          one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False) -> int:
     """The workers a step starts with: its own `want` when the memory is there, fewer when it is not (at least half of them;
     all of them for a step of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed (the controller would take back what a pressed
     machine admits), unless no other load runs, when waiting would never end. One step is
@@ -347,7 +349,8 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
     theirs (`reserved`, `unreached_peaks`): a step still growing to its peak is not free memory. The store bounds it too
     (`store`, the workers it can still take, `store_left`): a step waits until the store carries its floor, and starts with
     no more than the store has left. A step of one document waits for one free store worker only, not all of its own: it
-    starts with all of them, and the controller sheds the movable steps if the store goes over."""
+    starts with all of them, past the store's limit. A wait ends with 0 workers when the step is `held_back` (its lane is
+    paused, or the load drains)."""
     floor = want if one_document else max(1, want // 2)
     store_floor = 1 if one_document else floor
     waited, waiting = False, None  # a waiter holds `<gate>.wait` shared, so the controller raises nothing meanwhile
@@ -356,6 +359,9 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
             handle = lock.open("a")
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX)
+                if held_back():
+                    handle.close()
+                    return 0
                 room, held = free(), 0.0
                 if room is not None:
                     held = reserved()
@@ -395,8 +401,9 @@ STORE = "LOAD_STORE"  # the name of the database the load writes to, a `stores:`
 
 
 def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None = None) -> int | None:
-    """The workers the named store carries at once across every running step (`LOAD_STORE` unless named): four to a core, and
-    half its memory in work_mem shares. None when the load names no store."""
+    """The workers the named store carries at once across every running step (`LOAD_STORE` unless named): the limit stated for
+    the running load (`load_limits`), else four to a core within half its memory in work_mem shares. None when the load
+    names no store."""
     name = name if name is not None else os.environ.get(STORE)
     if not name:
         return None
@@ -404,6 +411,8 @@ def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None =
     if name not in stores:
         raise SystemExit(f"No store named {name}: {', '.join(sorted(stores)) or 'the load jobs file names none'}")
     store = stores[name]
+    if stated := load_limits.applied(LOGS / f"chain-{RUN}.log").get("store_workers"):
+        return stated
     return max(1, min(int(store["vcpu"] * WORKERS_PER_VCPU), int(store["memory_gb"] / 2 / store["work_mem_gb"] + 1e-9)))
 
 
@@ -474,13 +483,6 @@ def session_charges(state: Path, steps: list[dict], since: dict[str, datetime], 
             if name in by_name and name in since and one.get("since") == since[name].isoformat() and one.get("readings", 0) >= readings}
 
 
-def store_bounds(bounds: dict[str, tuple[int, int]], workers: dict[str, int], left: int | None) -> dict[str, tuple[int, int]]:
-    """Each running step's range, its top no higher than its workers and what the store has left: a raise stays inside it."""
-    if left is None:
-        return bounds
-    return {name: (low, max(low, min(top, workers[name] + max(left, 0)))) for name, (low, top) in bounds.items()}
-
-
 STORE_NOTE_SECONDS = 600  # a store line in the state file every ten minutes: rows commit late, so a short window reads none
 
 
@@ -503,15 +505,6 @@ def store_note(memory: "Memory", reader_url: str | None, in_use: int, waiters: i
     rows = ", ".join(f"{name} {per_minute:,.0f}" for name, per_minute in sorted(rate.items()) if per_minute) or "none"
     locks = "lock waiters unknown" if waiters is None else f"{waiters} waiting on locks"
     return f"store {os.environ.get(STORE)}: {in_use} of {limit} workers in use; rows written a minute: {rows}; {locks}"
-
-
-def store_level(level: str, left: int | None) -> str:
-    """The controller's level within the store: no raise when the store is full, a shed when the steps hold more than it carries."""
-    if left is None:
-        return level
-    if left < 0:
-        return "high"
-    return "ok" if left == 0 and level == "low" else level
 
 
 def capacity_profiles(path: Path = ROOT / "rules/load-jobs.yaml") -> dict[str, dict]:
@@ -582,19 +575,6 @@ def clamped(steps: list[dict], name: str, capacity: tuple[float, float] | None =
     return held
 
 
-def rescale(workers: dict[str, int], priority: dict[str, int], level: str, bounds: dict[str, tuple[int, int]]) -> tuple[str, int] | None:
-    """One change of workers within each step's own range (`bounds` by step: the capacity's, for the step's measured
-    memory): with room (`low`) the step with the longest chain behind it doubles, up to its top; when pressed (`high`) the
-    step with the shortest halves, down to its floor. Anything else changes nothing."""
-    order = sorted(workers, key=lambda name: -priority[name])
-    if level == "low":
-        return next(((name, min(bounds[name][1], workers[name] * 2)) for name in order if workers[name] < bounds[name][1]), None)
-    if level == "high":
-        return next(((name, max(bounds[name][0], workers[name] // 2)) for name in reversed(order)
-                     if workers[name] > bounds[name][0]), None)
-    return None
-
-
 def behind(elapsed: float, window: float, done: int, total: int) -> bool:
     """More of the window used than of the work done (by the steps' `minutes`), with a tenth of slack."""
     return total > 0 and (elapsed >= window or elapsed / window > done / total + 0.1)  # a window that has run out is behind
@@ -658,77 +638,11 @@ def stop(child: subprocess.Popen) -> None:
 
 @dataclass
 class Memory:
-    """What choosing a move keeps from one cycle to the next."""
-    finished: dict[str, tuple[int, datetime]] = field(default_factory=dict)  # a step's bundles done, and when that count last changed
-    rates: dict[str, dict[int, float]] = field(default_factory=dict)  # a step's measured bundles a minute at each worker count
-    pressed: int = 0  # consecutive cycles at `high`
+    """What the controller keeps from one cycle to the next."""
+    finished: dict[str, tuple[int, datetime | None]] = field(default_factory=dict)  # a step's bundles done, and when seen to change
+    limits_version: str | None = None  # the version of the limits last read
+    limits_said: str | None = None  # the line about them the state file has yet to hold
     writes: tuple[float, dict[str, int]] | None = None  # the stores' cumulative rows written, and when (monotonic) they were read
-
-
-MOVE_LINE = re.compile(r" ET (?:controller|scheduler) moves (\S+) from (\d+) to (\d+) workers")
-ATTEMPT_LINE = re.compile(r" ET (\S+) attempt (\d+) start")
-
-
-def shed_this_attempt(text: str) -> set[str]:
-    """The steps a move took workers from in their current attempt (a state file's lines, as `controller moves` and `scheduler
-    moves` write them). Such a step is not moved again in it."""
-    attempt: dict[str, str] = {}
-    shed: set[str] = set()
-    for line in text.splitlines():
-        if started := ATTEMPT_LINE.search(line):
-            name, number = started.groups()
-            if attempt.get(name) != number:
-                shed.discard(name)
-            attempt[name] = number
-        elif (moved := MOVE_LINE.search(line)) and int(moved.group(3)) < int(moved.group(2)):
-            shed.add(moved.group(1))
-    return shed
-
-
-def unmovable(steps: list[dict], text: str) -> frozenset[str]:
-    """The steps no move may touch: those the load jobs file declares one document each (`one_document: true`) and those shed
-    earlier in their attempt (`shed_this_attempt` of the state file's `text`)."""
-    return frozenset(step["name"] for step in steps if step.get("one_document")) | shed_this_attempt(text)
-
-
-def choose_move(level: str, workers: dict[str, int], length: dict[str, float], bounds: dict[str, tuple[int, int]],
-                logs: dict[str, str], since: dict[str, datetime], memory: Memory, now: datetime,
-                fixed: frozenset[str] | set[str] = frozenset()) -> tuple[str, int] | None:
-    """The one change of workers that pays in this cycle, or None. `workers`, `bounds`, `logs` and `since` (when the step last started
-    or moved) name the running steps. A step in `fixed` is never moved: a step of one document (a move abandons it) or one shed
-    earlier in its attempt (`shed_this_attempt`). Raising a step waits for it to settle; a pressed machine sheds the step with the shortest chain,
-    whenever it last moved."""
-    settled = set(workers) if level == "high" else {name for name in workers if now - since[name] >= MOVE_EVERY}
-    memory.pressed = memory.pressed + 1 if level == "high" else 0
-    left_of: dict[str, float | None] = {}
-    for name, text in logs.items():  # what a move would cost and gain, read from each step's own log
-        progress = bundle_progress(text)
-        if progress is None:
-            continue
-        if memory.finished.get(name, (None, None))[0] != progress[0]:
-            memory.finished[name] = (progress[0], now)
-        attempt = (now - since[name]).total_seconds() / 60
-        ran = bundles_run(text)
-        if ran >= 2 and attempt >= 3:
-            memory.rates.setdefault(name, {})[workers[name]] = ran / attempt
-        left_of[name] = minutes_left(progress[0], progress[1], attempt, ran)
-    settled = {name for name in settled if name not in fixed and movable(logs[name]) and worth_moving(
-        level, left=left_of.get(name), abandoned=(now - memory.finished.get(name, (0, now))[1]).total_seconds() / 60, pressed=memory.pressed,
-        rates=memory.rates.get(name, {}), workers=workers[name]) is None}  # a move abandons the bundle in flight
-    return rescale({n: workers[n] for n in settled}, {n: length[n] for n in settled}, level, {n: bounds[n] for n in settled})
-
-
-def memory_level(free: float | None) -> str:
-    """The container's free memory as a level: `high` under one worker's share (`WORKER_GB`), `low` with two or more free, else `ok`
-    (also where it cannot be read)."""
-    if free is None:
-        return "ok"
-    return "high" if free < WORKER_GB else "low" if free >= 2 * WORKER_GB else "ok"
-
-
-def both(one: str, other: str) -> str:
-    """Pressed if either is; room only where both have it."""
-    return "high" if "high" in (one, other) else "low" if one == other == "low" else "ok"
 
 
 def headroom(workers: int, span: tuple[int, int], free: float | None, worker_gb: float) -> tuple[int, int]:
@@ -799,56 +713,85 @@ def ask_move(step: dict, count: int, state: Path) -> bool:
     return True
 
 
-def control_cycle(steps: list[dict], state: Path, memory: Memory, reader_url: str | None = None, connections: int = 250) -> None:
-    """Move at most one running step of the lanes to another worker count, by the container's free memory, its CPU and the database.
-    Nothing is raised while a step is being admitted: the memory read then is not yet what its load takes."""
+def apply_limits(source: str | None, steps: list[dict], state: Path, memory: Memory, read=load_limits.read) -> dict:
+    """The limits the load follows from now (`load_limits`): a new version of its source is kept for the steps and named in the
+    state file once; a value that cannot be read, or is refused, leaves the last good one."""
+    found = read(source) if source else None
+    if found and found[1] != memory.limits_version:
+        value, memory.limits_version = found
+        try:
+            limits = load_limits.parse(value, steps)
+        except ValueError as wrong:
+            memory.limits_said = f"limits refused: version {memory.limits_version}: {wrong}; the last ones stand"
+        else:
+            load_limits.keep(state, limits)
+            memory.limits_said = f"limits applied: version {memory.limits_version}: {load_limits.said(limits)}"
+    if memory.limits_said and state.exists():  # a state file is the load's own: nothing is written before the load begins it
+        note(memory.limits_said, state)
+        memory.limits_said = None
+    return load_limits.applied(state)
+
+
+def just_completed(memory: Memory, name: str, done: int, now: datetime) -> bool:
+    """Whether a bundle of the step completed within BOUNDARY_MINUTES, seen here: the moment a move abandons next to nothing."""
+    before = memory.finished.get(name)
+    if before is None or before[0] != done:
+        memory.finished[name] = (done, now if before else None)
+    changed_at = memory.finished[name][1]
+    return changed_at is not None and now - changed_at <= timedelta(minutes=BOUNDARY_MINUTES)
+
+
+def control_cycle(steps: list[dict], state: Path, memory: Memory, reader_url: str | None = None, source: str | None = None) -> None:
+    """Follow the stated limits: move at most one running step to the workers stated for it, just after one of its bundles
+    completes, never a step of one document or one bundle. A raise stays inside the free memory, and none is made while a
+    step is being admitted. Nothing is moved that no limit names: the load decides no worker count of its own."""
+    limits = apply_limits(source, steps, state, memory)
     if not state.exists():
         return
     listing = process_listing()
-    text, over, now = state.read_text(), done_steps(state) | failed_steps(state), clock()
-    since = last_starts(text, now.year)
+    over, now = done_steps(state) | failed_steps(state), clock()
+    since = last_starts(state.read_text(), now.year)
     running = {s["name"]: (s, count) for s in steps if s["name"] in since and s["name"] not in over
                for count in [load_workers(listing, s["source"], s["target"])] if count}
     if not running:
         return
-    free, reading = free_gb(), database_load(reader_url)
-    if free is not None:  # a running step still growing to its measured peak holds that memory already, for a raise too
-        free -= unreached_peaks(steps, listing)
-    level = worst(both(memory_level(free), cpu_level()), db_level(**reading) if reading else "ok")
-    if reading:
-        level = room(level, reading["connections"], connections)
-    if level == "low" and admitting(gate_path(state)):
-        level = "ok"
     starts = {name: since[name] for name in running}
     measure_store(state, reader_url, starts)
     held = session_charges(state, steps, starts, readings=1)
-    left = store_left(listing, session_charges(state, steps, starts))
-    level = store_level(level, store_left(listing, held))
+    reading = database_load(reader_url)
     if said := store_note(memory, reader_url, workers_in_use(listing, held), (reading or {}).get("lock_waiters"), time.monotonic()):
         note(said, state)
-    workers = {name: count for name, (_, count) in running.items()}
-    bounds = {name: headroom(count, bounds_for("local", s.get("worker_gb", WORKER_GB)), free, s.get("worker_gb", WORKER_GB))
-              for name, (s, count) in running.items()}
-    bounds = store_bounds(bounds, workers, left)
-    change = choose_move(level, workers, chain_length(steps, estimates(steps, measured(text))), bounds,
-                         {name: step_log_text(name) for name in running}, {name: since[name] for name in running}, memory, now,
-                         unmovable(steps, text))
-    if change and ask_move(running[change[0]][0], change[1], state):
-        name, count = change
-        note(f"controller moves {name} from {workers[name]} to {count} workers ({level} load, "
-             f"{'?' if free is None else f'{free:.1f}'} GB free)", state)
-        memory.finished.pop(name, None)
-        memory.pressed = 0  # the move shows in the readings before another is judged
+    moved = False
+    for name, (step, count) in running.items():
+        text = step_log_text(name)
+        progress = bundle_progress(text)
+        boundary = progress is not None and just_completed(memory, name, progress[0], now)
+        want = limits.get("steps", {}).get(name)
+        if moved or not boundary or not want or want == count or step.get("one_document") or not movable(text):
+            continue
+        free = free_gb()
+        if want > count:
+            if admitting(gate_path(state)):  # the memory read now is not yet what the admitted step takes
+                continue
+            if free is not None:  # a running step still growing to its measured peak holds that memory already
+                free -= unreached_peaks(steps, listing)
+            want = headroom(count, (1, want), free, step.get("worker_gb", WORKER_GB))[1]
+            if want == count:
+                continue
+        if ask_move(step, want, state):
+            note(f"controller moves {name} from {count} to {want} workers (stated limit)", state)
+            memory.finished.pop(name, None)
+            moved = True
 
 
 def control(poll: int = 30) -> None:
-    """The lane controller: a cycle every `poll` seconds for as long as the worker lives. A cycle that breaks is reported by its kind
-    (a driver error can quote an address) and the next one goes on."""
+    """The lane controller: a cycle every `poll` seconds for as long as the worker lives, following the limits of `LOAD_LIMITS`.
+    A cycle that breaks is reported by its kind (a driver error can quote an address) and the next one goes on."""
     steps, state, memory = load_jobs(), LOGS / f"chain-{RUN}.log", Memory()
-    reader = STORES / "reader.env"
+    reader, source = STORES / "reader.env", os.environ.get("LOAD_LIMITS")
     while True:
         try:
-            control_cycle(steps, state, memory, data_url(load_env(reader)) if reader.exists() else None)
+            control_cycle(steps, state, memory, data_url(load_env(reader)) if reader.exists() else None, source)
         except Exception as error:  # noqa: BLE001
             print(f"lane controller: {type(error).__name__}; next cycle", flush=True)
         time.sleep(poll)
@@ -859,10 +802,8 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
          capacity: str = "local") -> int:
     """Watch the loads and start the next ready step whenever a slot is free and the machine is not pressed. One start
     a cycle: the load average lags, so a started step is counted running before the next is judged. Each step runs as
-    `load_jobs.py --only <step> --workers <n>` (the attempt loop). The workers follow the machine within the capacity's
-    range (`bounds`; the machine's own when not given): with room
-    the step with the longest chain behind it doubles, when pressed the step with the shortest halves, one change a
-    cycle, by stopping the step's load and starting it again (a load resumes where it stopped). With a `deadline`, a run
+    `load_jobs.py --only <step> --workers <n>` (the attempt loop), with its own workers held to the capacity's
+    range (`bounds`; the machine's own when not given); a running step's workers are not changed. With a `deadline`, a run
     behind its schedule (more of the window used than of the work done) is allowed twice the cores in load; at the
     deadline the miss is reported once, naming what is left, and the loads go on: a deadline never stops one (a stopped step
     loses the work of its attempt), and the run says how long after the deadline it finished. A step that uses up its attempts
@@ -872,16 +813,12 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
         return bounds or bounds_for(capacity, by_name[name].get("worker_gb", WORKER_GB))
 
     children: dict[str, subprocess.Popen] = {}
-    workers: dict[str, int] = {}
     failed: set[str] = set()
     by_name = {step["name"]: step for step in steps}
-    started, cycle, began, moved, missed = clock(), 0, {}, {}, False
-    memory = Memory()
+    started, cycle, missed = clock(), 0, False
     total = sum(step["minutes"] for step in steps)
 
     def spawn(name: str, count: int) -> None:
-        workers[name] = count
-        began.setdefault(name, clock())
         children[name] = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--only", name,
                                            "--workers", str(count), "--capacity", capacity], start_new_session=True)
 
@@ -889,7 +826,6 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
         for name, child in list(children.items()):
             if child.poll() is not None:
                 del children[name]
-                workers.pop(name, None)
                 if child.returncode != 0:
                     failed.add(name)
         done = done_steps(state)
@@ -911,10 +847,7 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
         if reading:
             level = room(level, reading["connections"], connections)
         text = state.read_text() if state.exists() else ""
-        starts_now = {n: s for n, s in last_starts(text, clock().year).items() if n in workers}
-        measure_store(state, reader_url, starts_now)
-        left = store_left(charges=session_charges(state, steps, starts_now))
-        level = store_level(level, store_left(charges=session_charges(state, steps, starts_now, readings=1)))
+        measure_store(state, reader_url, {n: s for n, s in last_starts(text, clock().year).items() if n in children})
         estimate = estimates(steps, measured(state.read_text()) if state.exists() else {})
         length = chain_length(steps, estimate)
         cycle += 1
@@ -933,17 +866,6 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
             count = min(max(by_name[name].get("workers", low), low), top)
             note(f"scheduler starts {name} (priority {by_name[name].get('priority', 3)}) at {count} workers", state)
             spawn(name, count)
-        change = choose_move(level, workers, length, store_bounds({n: range_of(n) for n in workers}, workers, left),
-                             {n: step_log_text(n) for n in workers},
-                             {n: moved.get(n, began[n]) for n in workers}, memory, clock(),
-                             unmovable(steps, state.read_text() if state.exists() else ""))
-        if change and not starts:
-            name, count = change
-            note(f"scheduler moves {name} from {workers[name]} to {count} workers ({level} load)", state)
-            stop(children[name])
-            spawn(name, count)
-            moved[name] = clock()
-            memory.finished.pop(name, None)
         if not children and not busy and not ready(steps, done, set(), failed, len(steps)):
             left = sorted(set(by_name) - done)
             blockers = f"{', '.join(sorted(failed))} failed, so " if failed else "no step can follow what it waits for, so "
@@ -960,35 +882,6 @@ def bundle_progress(text: str) -> tuple[int, int] | None:
     found = re.findall(r"^Bundle \d+/(\d+):", text, re.M)
     finished = len(re.findall(r"^\s+run \S+ complete in", text, re.M)) + len(re.findall(r"^Bundle \d+/\d+: all \d+ documents already loaded", text, re.M))
     return (finished, int(found[-1])) if found else None
-
-
-def raise_pays(rates: dict[int, float], workers: int) -> bool:
-    """Whether raising a step again is worth a restart: the last raise must have raised its measured rate (bundles a minute) by
-    RAISE_GAIN. A step never raised before is tried; one whose last raise is not measured yet, or gained nothing, is held."""
-    lower = [w for w in rates if w < workers]
-    if not lower:
-        return True  # the first raise is tried
-    if workers not in rates:
-        return False  # the last raise is not measured yet: wait for its rate before judging another
-    return rates[workers] >= RAISE_GAIN * rates[max(lower)]
-
-
-def worth_moving(level: str, *, left: float | None, abandoned: float, pressed: int, rates: dict[int, float], workers: int) -> str | None:
-    """None when moving a step (a restart that abandons the bundle in flight) pays; otherwise why not, in a sentence.
-    Either needs a moment just after a bundle completed, so nothing is abandoned. Shedding needs pressure that has lasted. Raising
-    needs enough left to repay the restart and a measured gain from the last raise."""
-    if level == "high":
-        if pressed < SHED_AFTER:
-            return "the pressure has not lasted"
-        return "a bundle is in flight" if abandoned > BOUNDARY_MINUTES else None
-    if level == "low":
-        if left is None or left < MIN_LEFT_MINUTES:
-            return "too little left to repay a restart"
-        if abandoned > BOUNDARY_MINUTES:
-            return "a bundle is in flight"
-        if not raise_pays(rates, workers):
-            return "the last raise did not raise the rate"
-    return None
 
 
 def step_log_text(name: str) -> str:
@@ -2071,6 +1964,25 @@ def attempt_done_line(moved: list[str], text: str) -> str:
 ENDED_BY_SIGNAL = (-signal.SIGTERM, 128 + signal.SIGTERM)  # as a child of this process, or through a shell or launcher
 
 
+def held_back(step: dict, state: Path) -> bool:
+    limits = load_limits.applied(state)
+    return bool(limits.get("drain")) or step["lane"] in limits.get("paused_lanes", ())
+
+
+def may_start(step: dict, state: Path, sleep=time.sleep, poll: int = GATE_POLL_SECONDS) -> bool:
+    """Wait while the step's lane is paused. False when the load drains: the step does not start."""
+    said = False
+    while held_back(step, state):
+        if load_limits.applied(state).get("drain"):
+            note(f"{step['name']} stopped: not started, the load is draining", state)
+            return False
+        if not said:
+            note(f"{step['name']} waits: lane {step['lane']} is paused", state)
+            said = True
+        sleep(poll)
+    return True
+
+
 def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True) -> bool:
     name, log = step["name"], LOGS / f"chain-{RUN}-{step['name']}.log"
     if wait_for(step, state, others_run=others_run):
@@ -2080,14 +1992,22 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True) ->
     errors, offset, previous = STORES / "load-errors.log", (0, 0), ""
     jobs = load_jobs()
     peaked = [one for one in jobs if "peak_gb" in one]  # the steps whose unreached peak this one's admission leaves out
-    attempt, want, attempt_peak = 1, step["workers"], 0.0  # the peak of every load of this attempt, moves included
+    attempt, asked_for, attempt_peak = 1, None, 0.0  # the peak of every load of this attempt, moves included
     moved = []  # the output of this attempt's processes that a move ended, kept as `<log>.attempt-<n>.move-<m>`
     while attempt <= step["attempts"]:
+        fresh = attempt == 1 and not moved  # a pause or a drain holds back a step that has not started, never one under way
+        if fresh and not may_start(step, state):
+            return False
+        want = asked_for or load_limits.applied(state).get("steps", {}).get(name, step["workers"])
         workers = admit(want, step.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
+                        held_back=(lambda: held_back(step, state)) if fresh else lambda: False,
                         store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year))),
                         one_document=step.get("one_document", False), peak_gb=step.get("peak_gb", 0.0),
                         reserved=(lambda: unreached_peaks(peaked, process_listing(), besides=name)) if peaked else lambda: 0.0)
-        note(f"{name} attempt {attempt} start" + (f" with {workers} of its {step['workers']} workers" if workers != step["workers"] else ""), state)
+        if not workers:
+            continue
+        asked_for = None
+        note(f"{name} attempt {attempt} start" + (f" with {workers} of its {want} workers" if workers != step["workers"] else ""), state)
         offset = error_log.position(errors)
         take_move(state, name)  # a request left for a load that had ended is not this one's
         with sampled_peak(step["source"], step["target"]) as peak:
@@ -2101,7 +2021,7 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True) ->
         if asked and code in ENDED_BY_SIGNAL:  # moved, not failed: the same attempt goes on with other workers
             moved.append(text)
             log.rename(log.with_name(log.name + f".attempt-{attempt}.move-{len(moved)}"))
-            want = asked
+            asked_for = asked
             continue
         why = [line for line in text.splitlines() if re.search(r"stopped|did not finish|Error", line)]
         note(f"{name} attempt {attempt} stopped rc={code}: "

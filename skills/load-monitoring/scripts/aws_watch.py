@@ -29,8 +29,9 @@ MACHINE = "edgartools-prod-load-run"  # one execution is one load, named by its 
 LOG_GROUP = "/edgartools/prod/load"
 POLL_SECONDS = 30
 MISSES = 10  # polls in a row that could not be read end the watcher
-REPORTED = re.compile(r" ET (?:store |chain done|scheduler stops|finish took)| done: | stopped| failed")
-PROBLEM = re.compile(r" ET (?:\S+ stopped:|scheduler stops:)")  # a step or the finish is given up on; an attempt is retried
+REPORTED = re.compile(r" ET (?:store |limits |chain done|scheduler stops|finish took|controller moves)| done: | stopped| failed| is paused")
+# a step or the finish is given up on (an attempt is retried; a step a drain holds back was asked to stay unstarted)
+PROBLEM = re.compile(r" ET (?:\S+ stopped:(?! not started, the load is draining)|scheduler stops:)")
 
 
 def aws(*args, timeout=12):
