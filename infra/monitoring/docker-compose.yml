@@ -1,7 +1,7 @@
 # The load monitor: Prometheus scrapes the exporter on the host, Grafana shows it. Only Grafana's port reaches the host,
 # on 127.0.0.1. Nothing is mounted from a checkout (a bind of a repository path ties a container to that worktree);
 # Prometheus's scrape file is inline `configs` content. The exporter it reads is named in `targets/load.json`, on a named
-# volume: the Mac's exporter, or a load task's on AWS while infra/load-pipeline/aws-load.sh runs (`monitoring.py target`). The dashboard and its data source are pushed by
+# volume: the Mac's exporter, or a load task's on AWS while infra/load-pipeline/aws-monitor.sh points at it (`monitoring.py target`). The dashboard and its data source are pushed by
 # `skills/load-monitoring/scripts/monitoring.py`, not mounted.
 #
 #   uv run --no-sync python skills/load-monitoring/scripts/monitoring.py up

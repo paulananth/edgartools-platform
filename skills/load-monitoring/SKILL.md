@@ -36,15 +36,11 @@ inherits its `RUN`; it needs no checkout and sees a load running in a container.
 only when nothing answers on the port; pass `--run <label>` for a standalone load.
 
 Prometheus reads one exporter at a time, named in a file on its own named volume, so no count is summed twice. A load on
-AWS (`infra/load-pipeline/aws-load.sh`) runs the same exporter in its Fargate task, sharing the task's processes (each
-step's CPU and memory show), on a port open to this Mac's public address only: the script names the task's exporter
-while the load runs and this Mac's again when it ends. Bring the monitor up before the load so it is there to read it.
-The port serves counts and step names over plain HTTP to the one address the Mac shows the internet (every machine
-behind the same router shares it); a changed address stops the scrape until the next load. A launch script killed
-outright leaves Prometheus on the task's address: `monitoring.py target` names this Mac's again.
-
-An exporter that reads a load's logs copied from another machine (none of its processes here) runs with
-`LOAD_ELSEWHERE=1`: a step started and not ended is running, and its CPU and memory are not published (never a zero).
+AWS runs the same exporter in its Fargate task, sharing the task's processes (each step's CPU and memory show).
+`infra/load-pipeline/aws-monitor.sh` opens its port to this Mac's public address only and names it to Prometheus; run it
+again when no load task runs to name this Mac's exporter, and again if the Mac's address changes. The port serves counts
+and step names over plain HTTP to the one address the Mac shows the internet (every machine behind the same router shares
+it). The load never depends on it.
 
 `load.sh` recreates the worker, and the exporter with it, at every start: for a minute `monitoring.py status` says the
 exporter is not answering, then `load_monitor_up 1`. A host exporter served from a checkout goes blind when that

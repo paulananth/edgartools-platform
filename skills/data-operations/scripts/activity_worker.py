@@ -6,7 +6,8 @@
 A task's input says what to run: `{"action": "readiness"}`, `{"action": "begin", "steps": [...]}` (named steps: refuse the
 load when a wait could never end, else mark its start), `{"action": "lanes"}` (the same for every lane, then the load jobs file's
 lanes, in order, as the task's output), `{"action": "lane", "lane": "<name>", "plan": false}`, `{"action": "step", "step": "<name>", "plan": false}`,
-or `{"action": "finish"}` (what follows the loads: links and lookups). The worker runs one task per lane at once, each with
+`{"action": "finish"}` (what follows the loads: links and lookups), or `{"action": "refresh"}` (the mirror applies the load's
+writes now). The worker runs one task per lane at once, each with
 the workers its step declares; the load jobs file's waits hold a step until the steps it needs are done. It
 sends a heartbeat while a task runs, so the state machine learns of a worker that died. Each task's output goes to this
 container's log; the run's own logs stay in `LOGS`. Beside the tasks, the lane controller (`load_jobs.control`) moves the running
@@ -25,6 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # load_jobs sits beside this file
+MIRROR_REFRESH = HERE.parents[1] / "data-platform" / "scripts" / "exposure" / "mirror_refresh.py"
 HEARTBEAT_SECONDS = 60
 RETRY_POLL_SECONDS = 5
 
@@ -52,9 +54,11 @@ def command(task: dict) -> list[str]:
         return [sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], *(["--plan"] if task.get("plan") else []), *forced(task)]
     if task.get("action") == "finish":
         return [sys.executable, str(HERE / "load_jobs.py"), "--finish"]
+    if task.get("action") == "refresh":
+        return [sys.executable, str(MIRROR_REFRESH)]
     if task.get("action") == "step" and isinstance(task.get("step"), str) and task["step"]:
         return [sys.executable, str(HERE / "load_jobs.py"), "--only", task["step"], *(["--plan"] if task.get("plan") else []), *forced(task)]
-    raise ValueError(f"a task is readiness, begin with its steps, lanes, a lane or a step with its name, or finish, not {sorted(task)}")
+    raise ValueError(f"a task is readiness, begin with its steps, lanes, a lane or a step with its name, finish or refresh, not {sorted(task)}")
 
 
 def run_task(client, token: str, task: dict, start=subprocess.Popen, every: float = HEARTBEAT_SECONDS) -> int:

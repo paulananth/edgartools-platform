@@ -24,7 +24,7 @@ A load neither reads nor writes it. After a load, `load_jobs.py --catalog-status
 verified quality results (`rules catalog publish --bookkeeping-run`, the flag that carries a load's quality receipts; `--results` is a direct
 silver run's file, ignored beside it), then the target Pipeline's status (`rules catalog status --bookkeeping-run`), when the catalog's address
 and token are in its private file (`OPENMETADATA_ENV_FILE`, else `~/.config/edgartools/openmetadata.env`, else the checkout's `.env`). After a
-load on AWS, `aws-load.sh` brings the run's logs back from the bronze bucket and publishes (`--catalog` does only that). What cannot be
+load on AWS, `infra/load-pipeline/aws-catalog.sh <run>` reads the run's log from CloudWatch and publishes. What cannot be
 published is a note in the run's state file, and a step's status is published whether or not its quality results were.
 
 After a reset the catalog still says "Successful" for each step from before: history, which each step's new run supersedes. Read a status

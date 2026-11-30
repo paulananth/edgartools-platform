@@ -1,5 +1,6 @@
-# The hosted load on AWS: one Step Functions state machine, its activity, and one large ARM Fargate task that runs the
-# loader image. Applied and run by infra/load-pipeline/aws-load.sh, which names the image, the run and the lane count.
+# The hosted load on AWS: the run state machine (one whole load: it starts and stops the task), the load state machine it
+# runs, its activity, and one large ARM Fargate task that runs the loader image. Applied by infra/load-pipeline/aws-deploy.sh,
+# which names the image. A load is one execution of the run state machine and needs nothing outside AWS.
 
 terraform {
   required_version = ">= 1.14.7"
@@ -43,21 +44,6 @@ variable "image" {
   type        = string
 }
 
-variable "run" {
-  description = "The load's run label: its state file, logs and run documents."
-  type        = string
-
-  validation {
-    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,60}$", var.run))
-    error_message = "A run label is lowercase letters, digits and hyphens."
-  }
-}
-
-variable "lanes" {
-  description = "The load jobs file's lane count: every lane runs at once."
-  type        = number
-}
-
 variable "cpu" {
   description = "Task CPU units (16384 is 16 vCPU, Fargate's largest)."
   type        = number
@@ -76,15 +62,10 @@ variable "max_hours" {
   default     = 24
 }
 
-variable "metrics_cidr" {
-  description = "The one address (a /32) that may read the task's load exporter: the operator's Mac, whose Prometheus scrapes it. Null opens nothing."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = var.metrics_cidr == null || (can(cidrhost(var.metrics_cidr, 0)) && endswith(coalesce(var.metrics_cidr, "-"), "/32"))
-    error_message = "metrics_cidr is one IPv4 address as a /32, or null."
-  }
+variable "fetch_minutes" {
+  description = "The task's copy of the captures fails after this many minutes, and the load with it."
+  type        = number
+  default     = 20
 }
 
 variable "disk_gib" {
@@ -114,29 +95,51 @@ locals {
   # The load's one state machine definition, with every lane running at once.
   machine = jsondecode(templatefile("${path.module}/../../load-pipeline/state-machine.asl.json",
   { activity = aws_sfn_activity.load.id }))
-  run_lanes = merge(local.machine.States["Run lanes"], { MaxConcurrency = var.lanes })
+  run_lanes = merge(local.machine.States["Run lanes"], { MaxConcurrency = 0 }) # every lane at once
+
+  logs_dir = "/data/load-logs"
+  errors   = "${local.home}/.config/edgartools/hosted/load-errors.log"
+
+  run_arn = "arn:aws:states:${var.aws_region}:${var.expected_aws_account_id}:stateMachine:${local.name}-run"
 
   fetch = join("\n", concat(
     [
       "set -eu",
       "umask 077",
       "config=${local.home}/.config/edgartools",
-      "mkdir -p $config/hosted $config/mirror-operator /data/mdm/captures /data/load-logs /data/manifests",
+      "mkdir -p $config/hosted $config/mirror-operator /data/mdm/captures ${local.logs_dir} /data/manifests",
     ],
     [for key, file in local.logins : "printf '%s' \"$${${key}}\" | base64 -d > $config/${file}"],
     [
       # A capture is tens of thousands of small files: their number, not their size, sets the time.
       "aws configure set default.s3.max_concurrent_requests 100",
-      "aws s3 sync --only-show-errors ${local.s3}/captures /data/mdm/captures",
+      "timeout ${var.fetch_minutes * 60} aws s3 sync --only-show-errors ${local.s3}/captures /data/mdm/captures & copy=$!",
+      "began=$(date +%s)",
+      "while kill -0 $copy 2>/dev/null; do",
+      "  sleep 20",
+      "  echo \"captures: $(find /data/mdm/captures -type f 2>/dev/null | wc -l) files after $(($(date +%s) - began)) s\"",
+      "done",
+      "wait $copy || { code=$?; echo \"captures: the copy failed with exit $code (124: over ${var.fetch_minutes} minutes)\"; exit $code; }",
     ],
   ))
 
-  # This container bounds the task: when it ends after `max_hours`, the task stops with it. The run's state file and logs stay
-  # on the task's disk, and the launch script takes them from the exporter before it stops the task: the bucket holds the
-  # captures and nothing a load writes. The run documents (frozen rules, input manifests) are the task's own too.
+  # This container bounds the task: when it ends after `max_hours`, the task stops with it. It also sends every file of the
+  # run's logs (its state file, each step's log, the loader's error log) to the task's log, each line under its file's name:
+  # the task's disk ends with the task, and the bucket holds the captures and nothing a load writes. It starts first and so
+  # stops last, with the last lines sent.
   keep = <<-EOT
-    trap 'exit 0' TERM
-    sleep $((${var.max_hours} * 3600)) & wait $!
+    seen='|'
+    follow() {
+      for file in ${local.logs_dir}/* ${local.errors}; do
+        [ -f "$file" ] || continue
+        case "$seen" in *"|$file|"*) continue ;; esac
+        seen="$seen$file|"
+        tail -n +1 -F "$file" 2>/dev/null | sed -u "s|^|$${file##*/}: |" &
+      done
+    }
+    trap 'follow; sleep 10; exit 0' TERM
+    end=$(($(date +%s) + ${var.max_hours} * 3600))
+    while [ "$(date +%s)" -lt "$end" ]; do follow; sleep 10 & wait $!; done
     echo "the load task reached its bound of ${var.max_hours} hours: stopping"
   EOT
 
@@ -165,22 +168,12 @@ data "aws_vpc" "prod" {
   tags = { Name = "edgartools-prod-vpc" }
 }
 
-# The load exporter's port, open to the operator's Mac only. The task's other traffic goes through the cluster's own group.
+# The load exporter's port. Closed here: infra/load-pipeline/aws-monitor.sh opens it to the operator's Mac when asked. The
+# task's other traffic goes through the cluster's own group.
 resource "aws_security_group" "metrics" {
   name        = "${local.name}-metrics"
   description = "The load exporter, read by the operator Mac Prometheus"
   vpc_id      = data.aws_vpc.prod.id
-
-  dynamic "ingress" {
-    for_each = var.metrics_cidr == null ? [] : [var.metrics_cidr]
-    content {
-      description = "Prometheus on the operator Mac"
-      protocol    = "tcp"
-      from_port   = local.exporter_port
-      to_port     = local.exporter_port
-      cidr_blocks = [ingress.value]
-    }
-  }
 }
 
 resource "aws_cloudwatch_log_group" "load" {
@@ -188,7 +181,7 @@ resource "aws_cloudwatch_log_group" "load" {
   retention_in_days = 30
 }
 
-# Its value is written by aws-load.sh from the operator's private files, never by Terraform, so no login is in its state.
+# Its value is written by aws-publish.sh from the operator's private files, never by Terraform, so no login is in its state.
 resource "aws_secretsmanager_secret" "logins" {
   name                    = "${local.name}/logins"
   recovery_window_in_days = 7
@@ -346,7 +339,6 @@ resource "aws_ecs_task_definition" "load" {
         STORES             = "${local.home}/.config/edgartools/hosted"
         CAPTURES           = "/data/mdm/captures"
         LOGS               = "/data/load-logs"
-        RUN                = var.run
         LOAD_STORE         = "hosted"
         ACTIVITY_ARN       = aws_sfn_activity.load.id
         AWS_DEFAULT_REGION = var.aws_region
@@ -366,7 +358,6 @@ resource "aws_ecs_task_definition" "load" {
         HOME       = local.home
         STORES     = "${local.home}/.config/edgartools/hosted"
         LOGS       = "/data/load-logs"
-        RUN        = var.run
         CAPACITY   = "local"
         LOAD_STORE = "hosted"
       } : { name = name, value = value }]
@@ -374,6 +365,89 @@ resource "aws_ecs_task_definition" "load" {
       logConfiguration = local.log["exporter"]
     },
   ])
+}
+
+data "aws_ecs_cluster" "prod" {
+  cluster_name = "edgartools-prod-warehouse"
+}
+
+data "aws_subnets" "public" {
+  filter {
+    name   = "tag:Name"
+    values = ["edgartools-prod-public-*"]
+  }
+}
+
+data "aws_security_group" "tasks" {
+  name   = "edgartools-prod-ecs-public"
+  vpc_id = data.aws_vpc.prod.id
+}
+
+resource "aws_iam_role" "run" {
+  name               = "${local.name}-run"
+  assume_role_policy = data.aws_iam_policy_document.assume["states.amazonaws.com"].json
+}
+
+data "aws_iam_policy_document" "run" {
+  statement {
+    actions   = ["states:ListExecutions"]
+    resources = [local.run_arn]
+  }
+
+  statement {
+    actions   = ["ecs:RunTask"]
+    resources = ["${aws_ecs_task_definition.load.arn_without_revision}:*"]
+  }
+
+  statement {
+    actions   = ["iam:PassRole"]
+    resources = [aws_iam_role.execution.arn, aws_iam_role.task.arn]
+  }
+
+  statement {
+    actions   = ["ecs:DescribeTasks", "ecs:StopTask"]
+    resources = ["arn:aws:ecs:${var.aws_region}:${var.expected_aws_account_id}:task/${data.aws_ecs_cluster.prod.cluster_name}/*"]
+  }
+
+  statement {
+    actions   = ["states:StartExecution"]
+    resources = [aws_sfn_state_machine.load.arn]
+  }
+
+  statement {
+    actions   = ["states:DescribeExecution", "states:StopExecution"]
+    resources = ["arn:aws:states:${var.aws_region}:${var.expected_aws_account_id}:execution:${local.name}:*"]
+  }
+
+  # Step Functions learns that the load's execution ended through this managed rule.
+  statement {
+    actions   = ["events:PutTargets", "events:PutRule", "events:DescribeRule"]
+    resources = ["arn:aws:events:${var.aws_region}:${var.expected_aws_account_id}:rule/StepFunctionsGetEventsForStepFunctionsExecutionRule"]
+  }
+}
+
+resource "aws_iam_role_policy" "run" {
+  name   = "run"
+  role   = aws_iam_role.run.id
+  policy = data.aws_iam_policy_document.run.json
+}
+
+resource "aws_sfn_state_machine" "run" {
+  name     = "${local.name}-run"
+  role_arn = aws_iam_role.run.arn
+  definition = templatefile("${path.module}/../../load-pipeline/aws-run.asl.json", {
+    cluster         = data.aws_ecs_cluster.prod.arn
+    task_definition = aws_ecs_task_definition.load.arn
+    subnets         = join("\",\"", sort(data.aws_subnets.public.ids))
+    security_groups = join("\",\"", [data.aws_security_group.tasks.id, aws_security_group.metrics.id])
+    load_machine    = aws_sfn_state_machine.load.arn
+  })
+
+  depends_on = [aws_iam_role_policy.run]
+}
+
+output "run_state_machine_arn" {
+  value = aws_sfn_state_machine.run.arn
 }
 
 output "state_machine_arn" {

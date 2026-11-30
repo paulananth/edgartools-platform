@@ -104,8 +104,3 @@ echo "execution ${execution##*:} ${status}"
     | (.taskFailedEventDetails // .taskTimedOutEventDetails // .executionFailedEventDetails
        // .executionTimedOutEventDetails // .executionAbortedEventDetails // empty) | "\(.error // "-"): \(.cause // "-")"' | head -3
   exit 1; }
-
-# The mirror applies the load's writes now, not at its next interval, and Gold reads them once it returns. A refresh that
-# fails leaves the load done: the mirror applies them at its interval.
-[ "$plan" = false ] || exit 0
-(cd "$here/../.." && uv run --no-sync python skills/data-platform/scripts/exposure/mirror_refresh.py) || true

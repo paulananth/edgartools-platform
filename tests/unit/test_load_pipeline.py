@@ -107,9 +107,9 @@ def test_the_state_machine_runs_readiness_then_the_given_steps_in_order_and_stop
     assert step["Parameters"] == {"action": "step", "step.$": "States.ArrayGetItem($.steps, $.next)", "plan.$": "$.plan", "force.$": "$.force"}
     assert step["Next"] == "Advance" and "Catch" not in step and "Retry" not in step
     assert states["Advance"]["Parameters"]["next.$"] == "States.MathAdd($.next, 1)" and states["Advance"]["Next"] == "More"
-    assert states["More"]["Default"] == "Finish?" and states["Finish?"]["Default"] == "Done"
+    assert states["More"]["Default"] == "Finish?" and states["Finish?"]["Default"] == "Mirror?"
     assert states["Finish?"]["Choices"] == [{"Variable": "$.finish", "BooleanEquals": True, "Next": "Finish"}]
-    assert states["Finish"]["Parameters"] == {"action": "finish"} and states["Finish"]["Next"] == "Done"
+    assert states["Finish"]["Parameters"] == {"action": "finish"} and states["Finish"]["Next"] == "Mirror?"
     for task in (states["Readiness"], step, states["Finish"]):
         assert task["Resource"] == "${activity}" and task["HeartbeatSeconds"] > 2 * activity_worker.HEARTBEAT_SECONDS
     chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
@@ -333,6 +333,60 @@ def test_named_steps_with_in_lanes_run_in_their_lanes_at_once_and_a_restart_repe
     started = []
     activity_worker.work(client, "arn", lambda argv: started.append(argv[2:]) or Process(0), tasks=1)
     assert started == [["--begin", "--steps", "a1,b1"]]  # the begin records the named steps, so each lane skips what is not named
+
+
+def test_after_a_load_the_mirror_is_refreshed_a_plan_never_does_and_a_failed_refresh_leaves_the_load_done():
+    states = json.loads(MACHINE.read_text())["States"]
+    assert states["Mirror?"]["Choices"] == [{"Variable": "$.plan", "BooleanEquals": True, "Next": "Done"}]
+    assert states["Mirror?"]["Default"] == "Refresh the mirror" and "plan.$" in states["Count"]["Parameters"]
+    refresh = states["Refresh the mirror"]
+    assert refresh["Next"] == "Done" and refresh["Catch"] == [{"ErrorEquals": ["States.ALL"], "ResultPath": None, "Next": "Done"}]
+    started = []
+    client = Client([refresh["Parameters"]])
+    activity_worker.work(client, "arn", lambda argv: started.append(Path(argv[1])) or Process(0), tasks=1)
+    assert [path.name for path in started] == ["mirror_refresh.py"] and started[0].is_file()
+
+
+RUN_MACHINE = MACHINE.parent / "aws-run.asl.json"
+
+
+def after(state: dict) -> list[str]:
+    """Every state the given one can go to."""
+    named = [state.get("Next"), state.get("Default")]
+    named += [way.get("Next") for way in [*state.get("Choices", []), *state.get("Catch", [])]]
+    return [name for name in named if name]
+
+
+def test_once_the_aws_load_task_is_started_no_way_ends_the_load_without_stopping_it():
+    """The task is billed while it runs, and nothing outside AWS stops it."""
+    states = json.loads(RUN_MACHINE.read_text())["States"]
+    stops = {name for name, s in states.items() if s.get("Resource", "").endswith(":ecs:stopTask")}
+    seen, todo = set(), after(states["Start the task"])
+    while todo:
+        name = todo.pop()
+        if name in seen or name in stops:
+            continue
+        seen.add(name)
+        assert states[name]["Type"] not in ("Succeed", "Fail") and not states[name].get("End"), name
+        todo += after(states[name])
+    assert stops and {"Load", "Look at the task"} <= seen
+    for name in ("Load", "Look at the task"):  # a failure of the load, or of looking at the task, stops it too
+        assert states[name]["Catch"][0]["ErrorEquals"] == ["States.ALL"] and states[name]["Catch"][0]["Next"] in stops
+
+
+def test_the_aws_run_refuses_a_second_load_and_a_plan_with_a_finish_before_it_starts_a_task():
+    states = json.loads(RUN_MACHINE.read_text())["States"]
+    seen, todo = [], ["Running loads"]
+    while todo:
+        name = todo.pop()
+        if name in seen or name == "Start the task":
+            continue
+        seen.append(name)
+        todo += after(states[name])
+    assert {"A load is running", "A plan has no finish"} <= {n for n in seen if states[n]["Type"] == "Fail"}
+    assert states["Defaults of a whole load"]["Parameters"]["finish"] is True
+    assert states["Defaults of a part"]["Parameters"]["finish"] is False
+    assert states["Defaults of a whole load"]["Parameters"]["run.$"] == "$$.Execution.Name"
 
 
 def run_label(tmp_path, *, run=None, day="20261129", kind="local"):

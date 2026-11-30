@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Publish to AWS what the hosted load reads: the captures the load jobs file names, to the bronze bucket's load/captures,
+# and the logins, to the load's secret in Secrets Manager. Run when either changes, never as part of a load.
+#
+#   infra/load-pipeline/aws-publish.sh captures | logins
+#
+# CONFIG_HOME names the logins' folder and DATA_HOME the folder that holds `captures/`, on the machine that publishes.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+what="${1:-}"
+[ "$what" = captures ] || [ "$what" = logins ] || { echo "usage: aws-publish.sh captures | logins" >&2; exit 2; }
+
+export AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
+account=690839588395
+[ "$(aws sts get-caller-identity --query Account --output text)" = "$account" ] || { echo "not the platform's AWS account" >&2; exit 2; }
+bucket="edgartools-prod-bronze-$account"
+config="${CONFIG_HOME:-$HOME/.config/edgartools}"
+data="${DATA_HOME:-$HOME/.local/share/edgartools/mdm}"
+
+if [ "$what" = captures ]; then
+  # The captures the load jobs file reads, and no other folder. A folder already copied costs one listing.
+  private="$(mktemp -d)"; trap 'rm -rf "$private"' EXIT
+  (cd "$here/../.." && uv run --no-project --with pyyaml python -c 'import sys; sys.path.insert(0, "skills/data-operations/scripts"); import load_jobs as L
+print("\n".join(sorted({d["capture"] for s in L.load_jobs() for d in s.get("deliveries", ())})))') > "$private/folders"
+  while read -r folder; do
+    echo "captures: $folder"
+    aws s3 sync --only-show-errors --exclude '.DS_Store' --exclude '*/.DS_Store' "$data/captures/$folder" "s3://$bucket/load/captures/$folder"
+  done < "$private/folders"
+  echo "captures: in s3://$bucket/load"
+  exit 0
+fi
+
+# The logins, each file in base64 under its key. The two settings that name a path name the task's.
+private="$(mktemp -d)"; trap 'rm -rf "$private"' EXIT
+CONFIG="$config" python3 - "$private/logins.json" <<'PY'
+import base64, json, os, re, sys
+from pathlib import Path
+
+config, task = Path(os.environ["CONFIG"]), "/data/home/.config/edgartools"
+paths = {"WORKER_ENV": ("BOOKKEEPING_MANIFEST_ROOT", "file:///data/manifests"),
+         "MIRROR_ENV": ("MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", f"{task}/mirror-operator/mirror-operator.p8")}
+files = {"OWNER_ENV": "hosted/owner.env", "WORKER_ENV": "hosted/worker.env", "GOVERNANCE_ENV": "hosted/governance.env",
+         "READER_ENV": "hosted/reader.env", "MIRROR_ENV": "mirror-operator/mirror-operator.env",
+         "MIRROR_KEY": "mirror-operator/mirror-operator.p8"}
+held = {}
+for key, file in files.items():
+    body = (config / file).read_bytes()
+    if key in paths:
+        setting, value = paths[key]
+        text, found = re.subn(rf"(?m)^(export\s+)?{setting}=.*$", lambda m: f"{m.group(1) or ''}{setting}={value}", body.decode())
+        if not found:
+            raise SystemExit(f"{file} sets no {setting}")
+        body = text.encode()
+    held[key] = base64.b64encode(body).decode()
+Path(sys.argv[1]).write_text(json.dumps(held))
+PY
+aws secretsmanager put-secret-value --secret-id edgartools-prod-load/logins --secret-string "file://$private/logins.json" >/dev/null
+echo "logins: in Secrets Manager"
