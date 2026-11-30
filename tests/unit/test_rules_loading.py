@@ -4,9 +4,11 @@ Every name below is invented: the command knows no source or store by name."""
 import json
 import copy
 import threading
+from pathlib import Path
 
 import pytest
 
+from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
 from edgar_warehouse.rules import driving, loading
 
 READING = {
@@ -20,6 +22,7 @@ READING = {
 
 
 CURRENT = loading.digest(READING)[:12]  # the version a run of the files as they are carries
+HELD = Path(__file__).as_uri()  # a frozen file that is on this machine
 
 
 def capture(folder, *keys):
@@ -44,12 +47,12 @@ def test_bundles_hold_at_most_the_sources_limit_in_key_order():
 class Recorded:
     """The platform's commands, answered from invented state, and every call kept."""
 
-    def __init__(self, open_runs=(), processed=(), versions=None, pinned=None):
+    def __init__(self, open_runs=(), processed=(), versions=None, pinned=None, gone=()):
         self.calls, self.open, self.processed, self.submitted = [], list(open_runs), set(processed), 0
         self.revisions, self.checked, self.prepared = [], [], []
         self.held = {"created": True, "same": True}
         self.deadline = float("inf")
-        self.versions, self.pinned = versions or {}, pinned or {}
+        self.versions, self.pinned, self.gone = versions or {}, pinned or {}, set(gone)
 
     def __call__(self, duty, *args):
         self.calls.append(args[:2])
@@ -80,8 +83,10 @@ class Recorded:
         raise AssertionError(args)
 
     def status(self, run_id):
+        inputs = f"file:///not-here/{run_id}" if run_id in self.gone else HELD
         return {"run": {"state": next((state for key, _, _, state in self.open if key == run_id), "running"),
-                        "submission": {"rules": {"uri": f"file:///frozen/{run_id}", "sha256": "2" * 64},
+                        "submission": {"rules": {"uri": HELD, "sha256": "2" * 64},
+                                       "inputs": {"uri": inputs, "sha256": "3" * 64},
                                        "rule_version": self.versions.get(run_id, CURRENT)},
                         "runtimes": self.pinned.get(run_id, {"source.read": "this-checkout"})}}
 
@@ -126,7 +131,84 @@ def test_a_bundle_whose_run_stops_keeps_its_files_so_the_run_can_resume(tmp_path
     with pytest.raises(driving.RunStopped):
         loader(tmp_path, monkeypatch, commands).load(
             capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
-    assert (tmp_path / "m" / "load" / "example" / "by_letter" / "2026-10-25T000000Z" / "bundle-001" / "documents.json").is_file()
+    kept = (tmp_path / "m" / "load" / "example" / "by_letter" / "2026-10-25T000000Z").glob("bundle-001-*/documents.json")
+    assert len(list(kept)) == 1
+
+
+class Publishes(Recorded):
+    """A run is named by its bundle's folder and writes one file there, different for each run and never overwritten, as
+    a run's list of processed documents is."""
+
+    def __init__(self, stops=False, **state):
+        super().__init__(**state)
+        self.stops, self.published = stops, []
+
+    def __call__(self, duty, *args):
+        if args[:2] == ("mdm", "prepare-capture"):
+            self.output = args[args.index("--output") + 1]
+        if args[:2] == ("rules", "run"):
+            Artifacts().put_bytes((Path(self.output) / "frozen.json").as_uri(), b"{}")
+            return json.dumps({"run": {"run_id": self.output}})
+        return super().__call__(duty, *args)
+
+    def status(self, run_id):
+        found = super().status(run_id)
+        if Path(run_id).is_absolute():  # a run of this fake: its input manifest is in its bundle's folder
+            found["run"]["submission"]["inputs"]["uri"] = (Path(run_id) / "frozen.json").as_uri()
+        return found
+
+    def drive(self, run_id, steps):
+        written = f"run {len(self.published) + 1}".encode()
+        self.published.append(Artifacts().put_bytes((Path(run_id) / "processed.json").as_uri(), written))
+        if self.stops:
+            raise driving.RunStopped("the step was ended")
+        return {"run": {"state": "complete"}, "counts": {"verified": 2}}
+
+
+def stopped_forced_load(tmp_path, monkeypatch):
+    """A forced load of one bundle, ended after its run wrote a file, and what the same command asks for again: a
+    forced load keeps one `--as-of` for every process of a step."""
+    asked = dict(capture=capture(tmp_path / "c", "letters/a.json"), capture_run="capture-1",
+                 as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], force=True)
+    first = Publishes(stops=True)
+    with pytest.raises(driving.RunStopped):
+        loader(tmp_path, monkeypatch, first).load(**asked)
+    return first, asked
+
+
+def test_a_forced_load_started_again_finishes_the_open_run_and_loads_its_bundle_again(tmp_path, monkeypatch):
+    first, asked = stopped_forced_load(tmp_path, monkeypatch)
+    second = Publishes(open_runs=[(first.output, "example", "by_letter", "running")])
+
+    result = loader(tmp_path, monkeypatch, second).load(**asked)
+
+    assert result["finished_open_runs"] == [first.output]
+    assert result["bundles"][0]["run_id"] != first.output
+    assert not list((tmp_path / "m" / "load").rglob("bundle-*"))  # both runs are complete: neither keeps its files
+
+
+def test_a_bundle_is_never_prepared_in_the_folder_of_a_run_left_as_it_is(tmp_path, monkeypatch):
+    first, asked = stopped_forced_load(tmp_path, monkeypatch)
+    second = Publishes(open_runs=[(first.output, "example", "by_letter", "running")],
+                       pinned={first.output: {"source.read": "other-code"}})
+
+    result = loader(tmp_path, monkeypatch, second).load(**asked)
+
+    assert result["bundles"][0]["run_id"] != first.output
+    assert Artifacts().verified(first.published[0]) == b"run 1"  # the left run's file, as it wrote it
+
+
+def test_a_run_whose_prepared_files_are_not_on_this_machine_is_left_and_the_load_goes_on(tmp_path, monkeypatch):
+    """A stopped load's machine takes its disk with it, and Bookkeeping still lists its runs."""
+    commands = Recorded(open_runs=[("old", "example", "by_letter", "running")], gone={"old"})
+    folder = capture(tmp_path / "c", "letters/a.json")
+
+    result = loader(tmp_path, monkeypatch, commands).load(
+        capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+
+    assert result["left_as_they_are"] == {"old": "its prepared files are not on this machine"}
+    assert not [call for call in commands.calls if call[:2] == ("drive", "old")]
+    assert [b["run_id"] for b in result["bundles"]] == ["new-1"]
 
 
 def test_automatic_preparation_finishes_before_the_bundles(tmp_path, monkeypatch):
@@ -369,7 +451,7 @@ def test_bundles_of_one_target_load_at_once_and_report_in_order(tmp_path, monkey
 
     assert commands.most == 3
     assert [b["bundle"] for b in result["bundles"]] == [1, 2, 3]
-    assert all(b["run_id"].endswith(f"bundle-00{b['bundle']}/manifest") for b in result["bundles"])
+    assert all(Path(b["run_id"]).parent.name.startswith(f"bundle-00{b['bundle']}-") for b in result["bundles"])
 
 
 def test_a_bundle_that_stops_does_not_stop_the_others_and_is_named(tmp_path, monkeypatch):

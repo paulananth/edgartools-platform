@@ -1381,8 +1381,8 @@ def arguments(step: dict) -> list[str]:
     for name, value in (step.get("facts") or {}).items():
         args += ["--fact", f"{name}={value}"]
     if os.environ.get(FORCE):  # a forced load: the Change Journal is ignored and every document is processed again
-        # The engine names a forced run `<run>+force-<its time>`: one time for every attempt, so an attempt that is stopped
-        # at its bound carries on in the same run, as an unforced one does, instead of starting a run of its own.
+        # The engine names a forced capture run `<run>+force-<its time>`: one time for every attempt, so all of them are one
+        # publication. Each attempt prepares every document again (`--all`), those an earlier attempt loaded too.
         # A forced load is a new publication: the engine refuses the same revision with other content (the run name changed), so
         # its revision is the forced time as digits (YYYYMMDDHHMMSS) and the job's place: above every delivery date and every earlier forced run.
         # The engine refuses one revision with other content, and a source's jobs (its quarters) each publish their own: so each job's
