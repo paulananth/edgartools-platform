@@ -20,6 +20,13 @@ entrypoint. Nothing else in the repository builds an image.
 Use AWS ECR only for deployable images. Do not add non-AWS registry targets, SDKs, ODBC drivers or deployment steps to the image
 unless the platform architecture changes explicitly.
 
+## Is the image there
+
+Ask the script, never a hand-typed tag: `bash infra/load-pipeline/image-status.sh` reads main's newest commit and says whether CI built the image (GHCR) and
+whether `aws-load.sh` has copied it to ECR. The tag holds the full 40-character commit; a shortened one names a tag that does not exist, and "not found" for it
+means nothing. GHCR built is all a load needs. ECR holds only the commits `aws-load.sh` has copied, so it is normally behind main until a load starts:
+that is not a gap, and nobody builds or pushes an image by hand. The images in the local Docker daemon are pulls of CI's builds, never local builds.
+
 ## Building and checking it
 
 A change to `Dockerfile`, `uv.lock`, `crates/` or any copied folder reaches a load only through the workflow: merge to `main`,
