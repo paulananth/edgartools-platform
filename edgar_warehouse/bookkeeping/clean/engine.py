@@ -281,8 +281,8 @@ class Bookkeeping:
         return found[0]
 
     def check(self, run_id: str) -> dict:
-        """The run's own checks; control computes every one of them."""
-        run, config, _, _ = self._frozen(run_id)
+        """The run's own checks; control computes every one of them. It reads only."""
+        run, config, _, _ = self._frozen(run_id, block=False)
         return self._checks(run, config, storage.completion_observations(self.engine, run_id))
 
     def _checks(self, run, config, observations):

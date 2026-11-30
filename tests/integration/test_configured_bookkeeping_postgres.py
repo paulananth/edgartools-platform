@@ -596,8 +596,9 @@ def test_no_work_starts_on_a_changed_manifest(databases, tmp_path, damage):
 
 
 @pytest.mark.parametrize("damage", ["missing", "corrupt"])
-def test_reading_a_runs_quality_leaves_a_complete_run_as_it_is(databases, tmp_path, damage):
-    """A machine that cannot read a run's documents (another host's disk) is refused its quality, and the run stays complete."""
+@pytest.mark.parametrize("reading", [quality.aggregate, Bookkeeping.check], ids=["quality", "checks"])
+def test_reading_a_run_leaves_a_complete_run_as_it_is(databases, tmp_path, reading, damage):
+    """A machine that cannot read a run's documents (another host's disk) is refused what it reads, and the run stays complete."""
     book, rid, inputs, _ = submit(databases, tmp_path, count=1)
     complete(book, rid, "0")
     book.deliver(databases.ledger, rid)
@@ -609,7 +610,7 @@ def test_reading_a_runs_quality_leaves_a_complete_run_as_it_is(databases, tmp_pa
     else:
         path.write_text("not a manifest")
     with pytest.raises(Blocked):
-        quality.aggregate(Bookkeeping(databases.runtime), rid)
+        reading(Bookkeeping(databases.runtime), rid)
     assert book.status(rid)["run"] == before
 
 
