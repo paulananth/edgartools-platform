@@ -48,9 +48,9 @@ first registry, the AWS one ECR); `bash infra/load-pipeline/image-status.sh` say
   captures to `s3://<bronze>/load/`, the logins to Secrets Manager; applies `infra/terraform/load-machine` (one Step Functions state machine and
   one 16 vCPU, 120 GB ARM Fargate task); runs one execution; stops the task when it ends. `--plan <step>` runs readiness and plans, read only;
   `--prepare` stops before the task; `--catalog` publishes a finished run to the catalog. The task holds no provider identity (captured files
-  only). Its state file and logs are in `s3://<bronze>/load/runs/<RUN>/` (copied every minute and at a stop); the run documents stay on the
-  task's disk, so a task lost mid-run cannot resume its unfinished runs: start the load again under a new `RUN` (a load is idempotent;
-  each step carries on from what its store already holds). It costs about 1 USD an hour and stops itself after `max_hours` (24).
+  only). Nothing a load writes goes to the bucket: the task keeps the run's state file, logs and documents on its disk, and the script takes the
+  logs (and the loader's error log) from the task's exporter before it stops the task. A task lost mid-run cannot resume its unfinished runs:
+  start the load again under a new `RUN` (a load is idempotent; each step carries on from what its store already holds). It costs about 1 USD an hour and stops itself after `max_hours` (24).
 - **On this Mac:** `infra/load-pipeline/load.sh [--plan] [--finish] [<step>...]` pulls the image, starts Step Functions Local and one
   worker, runs readiness, then every lane and the finish. Stop OpenMetadata first (`infra/scripts/catalog-services.sh stop-catalog`): its stack
   (about 1.3 GB of heap) and the lanes share the container runtime's memory.
