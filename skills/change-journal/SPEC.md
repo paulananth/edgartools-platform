@@ -22,8 +22,8 @@ The journal core contains only `store.py`, `database.py`, `cli.py`, exports and
 checksummed SQL migrations. Its warehouse dependency is the pure
 `control_contract.py` module. It imports no Bookkeeping, Rules, MDM, acquisition,
 Silver, loader or parser implementation. Standalone operations are available as
-`edgar-warehouse change-journal` (or the journal wheel's own `edgar-change-journal`) with init/migrate/status/
-events/verify; no domain registry or callback is constructed there.
+`edgar-warehouse change-journal` (or the journal wheel's own `edgar-change-journal`) with init/status/
+events/verify/recover; no domain registry or callback is constructed there.
 
 Provider capture belongs to `acquisition.capture`; policy/registration authority
 to `rules.acquisition_authority`; source inventories to

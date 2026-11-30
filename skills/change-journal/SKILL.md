@@ -1,6 +1,6 @@
 ---
 name: change-journal
-description: Initialize or migrate the independent Change Journal, plan or validate journal event delivery, inspect receipts and coordinate owner-controlled delivery recovery. Enforce a journal-only dependency boundary; loaders, source interpretation, Rules approval, work execution and producer outboxes remain outside the journal.
+description: Initialize the independent Change Journal, plan or validate journal event delivery, inspect receipts and coordinate owner-controlled delivery recovery. Enforce a journal-only dependency boundary; loaders, source interpretation, Rules approval, work execution and producer outboxes remain outside the journal.
 ---
 
 # Change Journal
@@ -11,7 +11,7 @@ Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#
 > commands. Start there for setup (install, stores, `edgar-warehouse doctor`)
 > and for the whole flow; this skill holds one step's detail.
 
-**Modes:** init, migrate, plan, validate, deploy, status, recover-delivery.
+**Modes:** init, plan, validate, deploy, status, recover-delivery.
 The journal records immutable events and verifies durable delivery. It owns no
 loader, acquisition policy, work scheduler, business verifier or producer outbox.
 
@@ -48,7 +48,7 @@ semantics. Resolve the skill's physical path when following relative references.
 
 ## Inputs and commands
 
-Init and migrate operate on the whole fresh store. Other modes use the provided
+Init operates on the whole fresh store. Other modes use the provided
 producer/event key, receipt, run id or bounded metadata filters as appropriate.
 Source/feed are opaque event labels and optional inspection filters: the journal
 does not resolve an active feed through Bookkeeping or query a Rules document.
@@ -62,16 +62,16 @@ Use the independent wheel in a dedicated virtual environment as described in
 edgar-warehouse change-journal --help
 ```
 
-This CLI exposes only init, migrate, status, events and verify. Existing
+This CLI exposes only init, status, events, verify and recover. Existing
 `edgar-warehouse change-journal` routes compose the same core operations with
 application-owned outbox recovery; the warehouse CLI itself imports other
 platform modules and is not the independence proof.
 
-## Init and migrate
+## Init
 
 Use init for an empty Journal database on its selected PostgreSQL 16, MySQL 8
-or SQL Server 2022 target; migrate only its already initialized checksummed
-storage. Qualify the actual selected engine and independent installation.
+or SQL Server 2022 target, and for an already initialized one to bring its checksummed
+storage to current. Qualify the actual selected engine and independent installation.
 Select the journal's separate migration-owner and restricted runtime duties
 through [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
 Check the exact database, version and roles without printing secrets. Journal
@@ -138,7 +138,7 @@ Distinguish isolated core qualification from owner integration and deployment.
 
 Apply only journal-store provisioning/migrations included in the user's scope
 and qualified by the exact validation evidence. Use the existing separate-owner
-init/migrate path. There is no current journal AWS rollout command; report that
+init path. There is no current journal AWS rollout command; report that
 gap if rollout is requested. This mode does not submit a feed, instantiate
 Bookkeeping or MDM, change Rules approval or drain another owner's outbox.
 An existing approval/authorization remains effective within its original scope.

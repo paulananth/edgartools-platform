@@ -31,7 +31,7 @@ handler ownership is also checked.
 `tests/integration/test_change_journal_independence_postgres.py` builds and
 installs the independent wheel in a clean virtual environment. It checks the
 exact packaged files and absence of domain libraries, then runs actual
-init/migrate, append/retry/conflict, event listing and receipt verification
+init, append/retry/conflict, event listing and receipt verification
 against PostgreSQL 16. Isolated interpreter mode prevents repository imports;
 the import guard also rejects domain dependencies. The runtime role has no
 direct table access. Missing prerequisites fail.
