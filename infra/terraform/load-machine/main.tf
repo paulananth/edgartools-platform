@@ -51,9 +51,9 @@ variable "cpu" {
 }
 
 variable "memory" {
-  description = "Task memory in MiB (122880 is 120 GB, Fargate's largest)."
+  description = "Task memory in MiB (32768 is 32 GB, the least a 16 vCPU task takes; a load has used about 6 GB of it)."
   type        = number
-  default     = 122880
+  default     = 32768
 }
 
 variable "max_hours" {
@@ -65,7 +65,7 @@ variable "max_hours" {
 variable "disk_gib" {
   description = "Task disk: the run documents and logs of one load, and each large capture file while it is read."
   type        = number
-  default     = 200
+  default     = 50
 }
 
 locals {
