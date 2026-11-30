@@ -7,8 +7,8 @@ Scaling up comes first: the limit is lowered only for a reason that holds, writt
 
 It reads the database's CPU and lock waiters (`database-monitoring` telemetry: set `MONITOR_SNOWFLAKE_CONNECTION` and source
 the reader's env file first), the load task's CPU and memory (Container Insights) and the load's store line (CloudWatch), and
-writes `store_workers` to the load's limits (`load_limits`). The thresholds are here, never in the load's image: a change of
-them takes no build.
+writes `store_workers` to the load's limits (`load_limits`). It runs outside the load: a change of its thresholds takes no
+build or deploy.
 """
 import argparse
 import json
@@ -54,13 +54,15 @@ def suggest(database: list[dict] | None, task: dict | None, store: dict | None, 
     idle = sum(row["idle"] for row in database) / len(database)
     if len(found) == 2 and all(found):
         why = f"database busy in two readings running: {found[0]}, then {found[1]}"
+        if store and store["in_use"] > limit:  # steps under way keep their workers: lowering again adds nothing yet
+            return None, f"{why}: the last lowering is not yet in effect"
         return (max(LOW, limit - STEP) if limit > LOW else None), why
     seen = f"database CPU {idle:.0f}% idle"
     if any(found):
         return None, f"{seen}: busy in one reading ({next(filter(None, found))}), no reason yet to lower"
     if idle < ROOM_IDLE:
         return None, f"{seen}: no room to add"
-    if store is None or store["in_use"] < limit:
+    if store is None or store["limit"] != limit or store["in_use"] < limit:  # a line of another limit shows nothing of this
         return None, f"{seen}: the limit holds no step back"
     if task is None or task["cpu"] >= TASK_FULL or task["memory"] >= TASK_FULL:
         return None, f"{seen}: the task has no room or could not be read"
@@ -108,10 +110,11 @@ def read_store(logs, run: str) -> dict | None:
 def once(run: str, apply: bool, clients: dict, database=read_database, say=print) -> None:
     """One reading and, with `apply`, the change it calls for."""
     store, task = read_store(clients["logs"], run), read_task(clients["logs"])
+    rows = database()  # up to two minutes: before the limits are read, so a change made meanwhile is the one built on
     found = load_limits.read(f"ssm:{load_limits.PARAMETER}", lambda: clients["ssm"])
     limits = load_limits.parse(found[0], load_limits.jobs()) if found else None
     limit = (limits or {}).get("store_workers") or (store or {}).get("limit")
-    new, why = suggest(database() if limits is not None else None, task, store, limit)
+    new, why = suggest(rows if limits is not None else None, task, store, limit)
     at = datetime.now(ZoneInfo("America/New_York")).strftime("%H:%M ET")
     if new is None:
         say(f"{at} database limit stays {limit}: {why}")
@@ -119,7 +122,8 @@ def once(run: str, apply: bool, clients: dict, database=read_database, say=print
         say(f"{at} database limit would go from {limit} to {new}: {why}")
     else:
         version = load_limits.store(clients["ssm"], {**limits, "store_workers": new, "reason": why[:load_limits.REASON_CHARS]})
-        say(f"{at} database limit from {limit} to {new} (version {version}): {why}")
+        raced = "" if int(version) == int(found[1]) + 1 else "; another change landed meanwhile: check with load_limits.py show"
+        say(f"{at} database limit from {limit} to {new} (version {version}): {why}{raced}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -136,15 +140,17 @@ def main(argv: list[str] | None = None) -> int:
     execution = EXECUTION.format(account=clients["sts"].get_caller_identity()["Account"], run=args.run)
     end = time.monotonic() + args.minutes * 60
     while True:
-        if clients["states"].describe_execution(executionArn=execution)["status"] != "RUNNING":
-            print(f"execution {args.run} has ended")
-            return 0
+        failed = False
         try:
+            if clients["states"].describe_execution(executionArn=execution)["status"] != "RUNNING":
+                print(f"execution {args.run} has ended")
+                return 0
             once(args.run, args.apply, clients, say=lambda text: print(text, flush=True))
         except Exception as error:  # noqa: BLE001  one reading that breaks changes nothing; an error can quote an address
+            failed = True
             print(f"reading failed: {type(error).__name__}; nothing changed", flush=True)
         if time.monotonic() + args.every * 60 > end:
-            return 0 if not args.minutes else 2
+            return 2 if args.minutes else int(failed)
         time.sleep(args.every * 60)
 
 

@@ -243,12 +243,6 @@ def remaining(steps: list[dict], done: set[str], running: dict[str, float], esti
     return max(chain_length(steps, cost).values(), default=0.0)
 
 
-def room(level: str, connections: int, target: int) -> str:
-    """Room to add workers needs the database's connections below the target as well as a machine with room: at the
-    target, more workers add nothing the database was asked to carry."""
-    return "ok" if level == "low" and connections >= target else level
-
-
 def ready(steps: list[dict], done: set[str], running: set[str], failed: set[str], free: int,
           busy: frozenset | set = frozenset(), estimate: dict[str, float] | None = None) -> list[str]:
     """The steps to start now: each follows only done steps, is not blocked by a failure, and does not share its source
@@ -332,16 +326,16 @@ def load_running() -> bool:
 
 
 def cpu_level() -> str:
-    """The machine's CPU pressure now, as the controller reads it: `high` above one and a half times the cores in load average."""
+    """The machine's CPU pressure now, as admission reads it: `high` above one and a half times the cores in load average."""
     return pressure(os.getloadavg()[0], os.cpu_count() or 1, None)
 
 
 def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_running, pressed=lambda: cpu_level() == "high",
           sleep=time.sleep, settle: int = GATE_SETTLE_SECONDS, poll: int = GATE_POLL_SECONDS, say=lambda text: None,
-          one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False) -> int:
+          one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False,
+          base: int | None = None) -> int:
     """The workers a step starts with: its own `want` when the memory is there, fewer when it is not (at least half of them;
-    all of them for a step of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed (the controller would take back what a pressed
-    machine admits), unless no other load runs, when waiting would never end. One step is
+    all of them for a step of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed, unless no other load runs, when waiting would never end. One step is
     admitted at a time: the lock is held through the settle window, so the next one reads the memory this one takes; a step
     that waits holds it only while it reads, so a step that fits is admitted meanwhile. A
     container whose memory cannot be read gives the step its own workers. One load runs in one container. The floor's memory is
@@ -350,8 +344,9 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
     (`store`, the workers it can still take, `store_left`): a step waits until the store carries its floor, and starts with
     no more than the store has left. A step of one document waits for one free store worker only, not all of its own: it
     starts with all of them, past the store's limit. A wait ends with 0 workers when the step is `held_back` (its lane is
-    paused, or the load drains)."""
-    floor = want if one_document else max(1, want // 2)
+    paused, or the load drains). With a `base`, the floor is half of the smaller of it and `want`: a stated count waits for no
+    more than the step's own workers ask, and a moved step's restart (`base` one) for one worker."""
+    floor = want if one_document else max(1, min(want, base or want) // 2)
     store_floor = 1 if one_document else floor
     waited, waiting = False, None  # a waiter holds `<gate>.wait` shared, so the controller raises nothing meanwhile
     try:
@@ -477,8 +472,8 @@ def measure_store(state: Path, reader_url: str | None, since: dict[str, datetime
 def session_charges(state: Path, steps: list[dict], since: dict[str, datetime], readings: int = 2) -> dict[tuple[str, str], int]:
     """The store workers each running step is measured to hold, by its source and target: its peak sessions in its current start
     (`since`; a peak of an earlier start is no measure of this one), once read `readings` times. Admitting and raising ask two
-    readings (a step just started has opened few yet); shedding asks one, so it acts on the sessions the store holds, never on
-    the declared workers of a step not yet read. A step not measured is charged its declared workers."""
+    readings (a step just started has opened few yet); the state file's store line asks one, so it shows the sessions the store
+    holds. A step not measured is charged its declared workers."""
     try:
         kept = json.loads(sessions_path(state).read_text())
     except (OSError, ValueError):
@@ -633,14 +628,6 @@ def external_loads() -> set[tuple[str, str]]:
             for m in [re.search(r"--source (\S+) --target (\S+)", line)] if m}
 
 
-def stop(child: subprocess.Popen) -> None:
-    """End a started step and the load under it (the load resumes where it stopped)."""
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(child.pid, signal.SIGTERM)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        child.wait(timeout=60)
-
-
 @dataclass
 class Memory:
     """What the controller keeps from one cycle to the next."""
@@ -722,6 +709,9 @@ def apply_limits(source: str | None, steps: list[dict], state: Path, memory: Mem
     """The limits the load follows from now (`load_limits`): a new version of its source is kept for the steps and named in the
     state file once; a value that cannot be read, or is refused, leaves the last good one."""
     found = read(source) if source else None
+    if source and not found and memory.limits_version is None:
+        memory.limits_version = ""  # said once
+        memory.limits_said = "limits cannot be read: the load jobs file's own stand until they are"
     if found and found[1] != memory.limits_version:
         value, memory.limits_version = found
         try:
@@ -748,8 +738,8 @@ def just_completed(memory: Memory, name: str, done: int, now: datetime) -> bool:
 
 def control_cycle(steps: list[dict], state: Path, memory: Memory, reader_url: str | None = None, source: str | None = None) -> None:
     """Follow the stated limits: move at most one running step to the workers stated for it, just after one of its bundles
-    completes, never a step of one document or one bundle. A raise stays inside the free memory, and none is made while a
-    step is being admitted. Nothing is moved that no limit names: the load decides no worker count of its own."""
+    completes, never a step of one document or one bundle. A raise stays inside the free memory and what the store can still
+    take, and none is made while a step is being admitted. Nothing is moved that no limit names: the load decides no worker count of its own."""
     limits = apply_limits(source, steps, state, memory)
     if not state.exists():
         return
@@ -778,6 +768,9 @@ def control_cycle(steps: list[dict], state: Path, memory: Memory, reader_url: st
         if want > count:
             if admitting(gate_path(state)):  # the memory read now is not yet what the admitted step takes
                 continue
+            left = store_left(listing, session_charges(state, steps, starts))
+            if left is not None:  # its restart gets its own workers back and what is left: more asked would move it again
+                want = min(want, count + max(left, 0))
             if free is not None:  # a running step still growing to its measured peak holds that memory already
                 free -= unreached_peaks(steps, listing)
             want = headroom(count, (1, want), free, step.get("worker_gb", WORKER_GB))[1]
@@ -849,8 +842,6 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
             note(f"database pressed: {reading['lock_waiters']} waiting on locks (longest {reading['longest_wait']:.0f} s), "
                  f"{reading['connections']} of {reading['max_connections']} connections", state)
         level = worst(machine_pressure(relaxed=slow), database)
-        if reading:
-            level = room(level, reading["connections"], connections)
         text = state.read_text() if state.exists() else ""
         measure_store(state, reader_url, {n: s for n, s in last_starts(text, clock().year).items() if n in children})
         estimate = estimates(steps, measured(state.read_text()) if state.exists() else {})
@@ -1642,6 +1633,9 @@ def mark_lane_stopped(steps: list[dict], state: Path, lane: str) -> None:
     """Record every step of a lane that this load has not finished as stopped: its process ended without saying so (a
     signal, a lost container), and a step of another lane waiting on one of them must stop, not wait."""
     done = done_steps(state)
+    lines = state.read_text().splitlines() if state.exists() else []
+    text = "\n".join(lines[this_load(lines)[0] + 1:])  # this load's own lines
+    done |= set(re.findall(r" ET (\S+) stopped: not started, the load is draining", text))  # said, and no failure
     for step in steps:
         if step["lane"] == lane and step["name"] not in done:
             note(f"{step['name']} stopped: not done, its lane's process ended", state)
@@ -2004,7 +1998,10 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True) ->
         if fresh and not may_start(step, state):
             return False
         want = asked_for or load_limits.applied(state).get("steps", {}).get(name, step["workers"])
+        if (carried := store_workers()) is not None:  # a count past what the store carries would start past its limit
+            want = min(want, max(carried, step["workers"]))
         workers = admit(want, step.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
+                        base=1 if asked_for else step["workers"],
                         held_back=(lambda: held_back(step, state)) if fresh else lambda: False,
                         store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year))),
                         one_document=step.get("one_document", False), peak_gb=step.get("peak_gb", 0.0),
@@ -2072,8 +2069,10 @@ def run_steps(steps: list[dict], env: dict, state: Path, lane: str | None = None
             raise
         if not ok:
             if lane:
+                why = ("the load is draining" if load_limits.applied(state).get("drain")
+                       else f"its lane stopped at {step['name']}")
                 for later in chosen[i + 1:]:
-                    note(f"{later['name']} stopped: not started, its lane stopped at {step['name']}", state)
+                    note(f"{later['name']} stopped: not started, {why}", state)
             return False
     return True
 
@@ -2122,7 +2121,7 @@ def main() -> int:
     parser.add_argument("--capacity", default="local",
                         help="the compute: local (this machine, measured) or a profile of the load jobs file (aws-small, aws-medium, aws-large)")
     parser.add_argument("--connections", type=int, default=250,
-                        help="with --auto: the database connections to aim for; workers rise until they are used")
+                        help="with --auto: the database connections the progress line compares with")
     parser.add_argument("--deadline", help="with --auto: HH:MM ET today, the run's schedule: a miss is reported once and the loads go on")
     parser.add_argument("--hours", type=float, help="with --auto: a deadline this many hours from now")
     parser.add_argument("--begin", action="store_true",

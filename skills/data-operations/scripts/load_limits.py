@@ -201,7 +201,12 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
         print(f"version {version}: {value}")
         return 0
     try:
-        limits = parse(value, jobs())
+        try:
+            limits = parse(value, jobs())
+        except ValueError:
+            if not args.clear:
+                raise
+            limits = {}  # a value no load follows takes nothing away
         new = changed(limits, args)
         if args.reason:
             new["reason"] = args.reason

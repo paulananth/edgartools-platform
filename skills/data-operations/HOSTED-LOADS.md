@@ -95,6 +95,12 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
   the limit and stays there until steps finish or are given fewer workers. Judge the limit over a whole load: its first minutes leave idle a
   database that later steps fill. `53200: memory` is the store full: read the instance's log and metrics (`database-monitoring`). A resize of
   the instance needs the operator's approval.
+- **A failure stops only what depends on it.** A failed step stops its lane and records the lane's later steps as not started; a step of another
+  lane that needs one of them stops at once. Other lanes go on, the execution fails at the end with no finish. Fix, merge, start again: on the Mac
+  with the same `RUN` (done steps cost one call each); on AWS a new execution with no `steps`: every step runs, leaving out what the Change Journal
+  holds, then the finish. A step this load runs is done only once this load finishes it.
+- **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `lookups`) and no `chain done`; the log is
+  `chain-<RUN>-links.log`. Fix it and start again as above, then the finish runs.
 
 ## Adjusting a running load
 
@@ -118,7 +124,9 @@ clear what was meant for one.
 | Scale the database's workers from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
 
 - **A step's new count** is taken at its start, or, for a running step, just after one of its bundles completes: its load restarts and carries on.
-  A step of one document or one bundle keeps the count it started with. A raise stays inside the task's free memory.
+  A step of one document or one bundle keeps the count it started with. A raise stays inside the task's free memory and what the store can
+  still take; a restarted step starts with what the store has, one worker at least. No step starts with more than the store carries. In a forced
+  load a restarted step prepares every document again: move one only when the gain covers that.
 - **A paused lane** starts no further step; the step under way finishes. **Drain** starts no step in any lane: those left say `stopped: not
   started, the load is draining`, and the load ends failed, with no finish and no mirror refresh. A new execution loads what is left, and a forced
   one forces again every step it names, so pause a lane to hold work and drain only to end it.

@@ -122,7 +122,9 @@ FULL = {"in_use": 8, "limit": 8}
     ([BUSY], SPARE, FULL, 8, None),
     ([BUSY, BUSY], SPARE, FULL, 8, 6),
     ([BUSY, WAITING], None, None, 8, 6),  # busy both times lowers it whatever else is unread
-    ([LOCKS, LOCKS], SPARE, FULL, 3, 2),  # the floor
+    ([LOCKS, LOCKS], SPARE, {"in_use": 3, "limit": 3}, 3, 2),  # the floor
+    ([BUSY, BUSY], SPARE, FULL, 6, None),  # the last lowering is not yet in effect: 8 still in use
+    ([ROOMY, ROOMY], SPARE, {"in_use": 12, "limit": 12}, 10, None),  # a store line taken under another limit
     ([BUSY, BUSY], SPARE, FULL, 2, None),
     (None, SPARE, FULL, 8, None),
     ([ROOMY, ROOMY], SPARE, FULL, None, None),
@@ -141,6 +143,38 @@ def test_the_telemetry_reading_is_its_last_two_rows():
     assert load_scale.telemetry_reading("== telemetry (3)\n" + text) == [
         {"idle": 20.0, "wait": 2.0, "locks": 2.0}, {"idle": 40.0, "wait": 4.0, "locks": 4.0}]
     assert load_scale.telemetry_reading("== telemetry (0)\n") is None
+
+
+def logs_with_room():
+    return Logs("chain-r.log: 11-30 14:00:00 ET store hosted: 8 of 8 workers in use; rows written a minute: none",
+                {"CpuUtilized": 4000, "CpuReserved": 16000, "MemoryUtilized": 4000, "MemoryReserved": 32000})
+
+
+def test_a_change_made_while_the_database_is_read_is_kept():
+    held = Parameters("{}")
+
+    def database():
+        held.put_parameter("x", '{"drain": true, "reason": "end it"}', "String", True)
+        return [ROOMY, ROOMY]
+
+    load_scale.once("r", True, {"logs": logs_with_room(), "ssm": held}, database=database, say=lambda text: None)
+    assert held.written[-1]["drain"] is True and held.written[-1]["store_workers"] == 10
+
+
+def test_a_write_that_lands_over_another_one_says_so():
+    class Raced(Parameters):
+        def put_parameter(self, **change):
+            self.version += 1  # someone else's write came between the reading and this one
+            return super().put_parameter(**change)
+
+    said = []
+    load_scale.once("r", True, {"logs": logs_with_room(), "ssm": Raced("{}")}, database=lambda: [ROOMY, ROOMY], say=said.append)
+    assert "check with load_limits.py show" in said[-1]
+
+
+def test_clearing_recovers_a_value_that_cannot_be_read():
+    held = Parameters("not json")
+    assert load_limits.main(["set", "--clear"], client=lambda: held) == 0 and held.written == [{}]
 
 
 class Logs:

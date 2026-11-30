@@ -508,13 +508,6 @@ def test_priority_uses_the_measured_time_when_it_is_given():
     assert chain.chain_length(steps, {"short_bound": 300.0, "long_bound": 20.0}) == {"short_bound": 300.0, "long_bound": 20.0}
 
 
-def test_room_to_scale_up_needs_connections_below_the_target_as_well_as_a_machine_with_room():
-    assert chain.room("low", connections=40, target=250) == "low"
-    assert chain.room("low", connections=250, target=250) == "ok"  # the target is used: more workers add nothing
-    assert chain.room("high", connections=10, target=250) == "high"
-    assert chain.room("ok", connections=10, target=250) == "ok"
-
-
 def completing_log():
     """A step log that has just completed one more bundle each time it is read: every reading is a bundle boundary."""
     done = itertools.count(1)
@@ -2336,6 +2329,69 @@ def test_a_raise_stays_inside_the_free_memory(monkeypatch, tmp_path):
     _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 9}}, free=0.3)
     cycle(), cycle()
     assert asked == []
+
+
+@pytest.mark.parametrize("left, asked_for", [(0, []), (-2, []), (1, [("first", 3)]), (None, [("first", 4)])])
+def test_a_raise_stays_inside_what_the_store_can_still_take(monkeypatch, tmp_path, left, asked_for):
+    """A moved step gives its own workers back, so it can have those and what the store has left: never a count the
+    restarted step would not get, which would move it again at every bundle."""
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 4}}, free=100.0)
+    checked(monkeypatch, chain, "store_left", lambda listing=None, charges=None: left)
+    cycle(), cycle()
+    assert asked == asked_for
+
+
+def test_a_restarted_step_takes_what_the_store_has_instead_of_waiting_for_half_of_its_count(tmp_path):
+    assert gate(tmp_path, want=8, free=100.0, store=lambda: 1, base=1) == 1
+    assert gate(tmp_path, want=8, free=100.0, store=lambda: 2, base=2) == 2  # stated 8 over its own 2: half of its own
+
+
+def test_a_moved_steps_restart_waits_for_one_worker_and_a_stated_count_never_passes_the_stores(monkeypatch, tmp_path):
+    state, asked, ends = tmp_path / "state.log", [], [(-15, ""), (0, "Done: 0 documents loaded")]
+    state.write_text("")
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    monkeypatch.setattr(chain, "STORES", tmp_path)
+    checked(monkeypatch, chain, "load_jobs", lambda: [])
+    checked(monkeypatch, chain, "wait_for", lambda step, state, others_run=True: False)
+    checked(monkeypatch, chain, "store_workers", lambda path=None, name=None: 8)
+    checked(monkeypatch, chain, "take_move", lambda state, name: 6 if len(ends) == 1 and len(asked) == 1 else None)
+
+    def admit(want, worker_gb, lock, **kwargs):
+        asked.append((want, kwargs["base"]))
+        return want
+
+    def deliveries(step, env, log):
+        log.write_text("")
+        return ends.pop(0)
+
+    monkeypatch.setattr(chain, "admit", admit)
+    checked(monkeypatch, chain, "run_deliveries", deliveries)
+    chain.load_limits.keep(state, {"steps": {"first": 40}})
+    assert chain.attempt_loop({**_step("first", "A"), "workers": 2, "attempts": 1}, {}, state) is True
+    assert asked == [(8, 2), (6, 1)]
+
+
+def test_every_step_a_drain_leaves_unstarted_says_so_and_nothing_calls_it_a_failure(monkeypatch, tmp_path):
+    state, steps = tmp_path / "state.log", [{**_step(name, "A"), "attempts": 1} for name in ("a1", "a2", "a3")]
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    checked(monkeypatch, chain, "wait_for", lambda step, state, others_run=True: False)
+    checked(monkeypatch, chain, "load_jobs", lambda: steps)
+    chain.begin_load(state)
+    chain.load_limits.keep(state, {"drain": True})
+    assert chain.run_steps(steps, {}, state, lane="A") is False
+    chain.mark_lane_stopped(steps, state, "A")  # the lane's process ends without success
+    stopped = [line.split(" ET ")[1] for line in state.read_text().splitlines() if " stopped:" in line]
+    assert stopped == [f"{name} stopped: not started, the load is draining" for name in ("a1", "a2", "a3")]
+
+
+def test_limits_that_were_never_read_are_said_once_and_a_later_reading_is_applied(monkeypatch, tmp_path):
+    state, source, memory = tmp_path / "state.log", tmp_path / "limits.json", chain.Memory()
+    state.write_text("")
+    for _ in range(3):
+        assert chain.apply_limits(str(source), [], state, memory) == {}
+    assert state.read_text().count("limits cannot be read") == 1
+    source.write_text('{"store_workers": 9}')
+    assert chain.apply_limits(str(source), [], state, memory) == {"store_workers": 9}
 
 
 def test_nothing_is_raised_while_a_step_is_being_admitted(monkeypatch, tmp_path):

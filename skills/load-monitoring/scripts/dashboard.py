@@ -54,7 +54,7 @@ def header() -> list[dict]:
              counted("Stalled or locked"), 9, zero_green(d.RED), graph="none", links=shows("Stalled or locked")),
         stat("Lock waiters", "Sessions waiting on database locks: one is normal (amber), three is the scheduler's limit (red).",
              "load_lock_waiters", 12, steps((None, d.GREEN), (d.LOCK_WAITERS[0], d.AMBER), (d.LOCK_WAITERS[1], d.RED)), graph="none"),
-        stat("Memory free", "Share of memory free. Short under a quarter (amber), pressed under a tenth (red): the controller holds lanes back.",
+        stat("Memory free", "Share of memory free. Short under a quarter (amber), pressed under a tenth (red): admission holds steps back.",
              "load_machine_memory_free_ratio", 15,
              steps((None, d.RED), (d.MEMORY_FREE[0], d.AMBER), (d.MEMORY_FREE[1], d.GREEN)), unit="percentunit"),
         stat("Workers running", "The workers of the running steps, every lane together. It should sit at the worker limit beside it while "
