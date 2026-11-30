@@ -137,14 +137,10 @@ python <data-operations skill>/scripts/load_jobs.py --from <step>   # carry on; 
 first, while a slot is free (`--slots`, by default half the machine's gigabytes, at most its cores, at least two) and the machine has
 headroom (a load average under one and a half times the cores, and memory not short: swap over three quarters used counts only while less than a quarter of memory is free, since the system keeps swap long after the load that filled it; under a tenth of memory free presses on its own, and an unreadable memory counts as short); it also reads the database as the reader login (a step starts only while fewer than three sessions wait on locks, none for a minute, and
 less than four fifths of its connections are in use), and it starts one step a
-cycle, since the load average lags. It moves each running step's workers within its capacity profile's range (`--capacity`) by the readings: a step is raised at most once in ten minutes, counted from its start or its last move (a move stops its load and starts it again, abandoning the bundles in flight), while a pressed machine sheds the step with the shortest chain at once: the step with the
-longest chain behind it doubles when there is room, and the step with the shortest halves when the machine or the
-database is pressed, by stopping its load and starting it again (a load resumes where it stopped). Priorities and the projected end use each step's measured minutes (its first start to its `done` line) where it has run, and
+cycle, since the load average lags. It changes no running step's workers: those change only by the limits stated for the load
+(HOSTED-LOADS, "Adjusting a running load"). Priorities and the projected end use each step's measured minutes (its first start to its `done` line) where it has run, and
 an estimate where it has not: its bound times the share of its bound the done steps used. A running step that outruns its
-estimate has disproved it, and the projection then counts its bound, so it is an upper bound, never a promise. The
-scheduler aims for `--connections N` database connections (250 by default): workers rise while fewer are in use and the
-machine has room, and it says when the machine, not the database, is the limit; to use more connections, run the loaders
-on more compute (production runs them on AWS). With `--hours H` or
+estimate has disproved it, and the projection then counts its bound, so it is an upper bound, never a promise. With `--hours H` or
 `--deadline HH:MM ET` the run is held to that schedule: a run behind it is allowed twice the cores in load, and at the
 deadline the miss is reported once, naming what is left, while every load goes on (a deadline never stops one; the run says how long
 after it the last step finished). A step that uses up its attempts blocks its lane and whatever waits for it; the

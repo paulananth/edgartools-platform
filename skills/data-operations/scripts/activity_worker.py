@@ -10,8 +10,8 @@ lanes, in order, as the task's output), `{"action": "lane", "lane": "<name>", "p
 writes now). The worker runs one task per lane at once, each with
 the workers its step declares; the load jobs file's waits hold a step until the steps it needs are done. It
 sends a heartbeat while a task runs, so the state machine learns of a worker that died. Each task's output goes to this
-container's log; the run's own logs stay in `LOGS`. Beside the tasks, the lane controller (`load_jobs.control`) moves the running
-steps' workers with the container's free memory, its CPU and the database.
+container's log; the run's own logs stay in `LOGS`. Beside the tasks, the controller (`load_jobs.control`) follows the limits
+stated outside the load (`load_limits`, from `LOAD_LIMITS`): it moves a running step only to the workers stated for it.
 """
 from __future__ import annotations
 

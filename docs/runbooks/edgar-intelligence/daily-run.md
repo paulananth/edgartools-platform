@@ -142,8 +142,8 @@ A slow load has one saturated tier. Throttling hides which, so it comes last.
    - the database, when its CPU or connections are the limit and its lock waits are not: resize the hosted instance
      (an approved, billable change; see aws-snowflake-operations). More compute does not shorten a lock queue;
    - connections: fewer, wider workers, or a pool.
-4. **Throttle last:** workers move within the capacity profile's range with the readings, and fall when the database is
-   locking or the machine is pressed.
+4. **Throttle last:** a running load's workers change only by its limits ([data-operations HOSTED-LOADS](../../../skills/data-operations/HOSTED-LOADS.md),
+   "Adjusting a running load").
 5. Record the readings, the change and its effect in the ticket.
 
 ## Progress, failure and recovery

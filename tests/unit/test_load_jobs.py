@@ -339,16 +339,6 @@ def test_compute_pressure_is_low_ok_or_high_and_relaxes_when_the_run_is_behind()
 EVERY = {name: (2, 8) for name in ("long", "mid", "short")}
 
 
-def test_workers_double_on_the_longest_chain_first_and_halve_on_the_shortest_within_the_profiles_range():
-    priority = {"long": 900, "mid": 300, "short": 50}
-    assert chain.rescale({"long": 2, "mid": 2, "short": 2}, priority, "low", EVERY) == ("long", 4)
-    assert chain.rescale({"long": 8, "mid": 2, "short": 2}, priority, "low", EVERY) == ("mid", 4)
-    assert chain.rescale({"long": 8, "mid": 8, "short": 8}, priority, "low", EVERY) is None  # the ceiling is the profile's
-    assert chain.rescale({"long": 8, "mid": 4, "short": 4}, priority, "high", EVERY) == ("short", 2)
-    assert chain.rescale({"long": 2, "mid": 2, "short": 2}, priority, "high", EVERY) is None  # the floor is the profile's
-    assert chain.rescale({"long": 4, "mid": 4, "short": 4}, priority, "ok", EVERY) is None
-
-
 def test_a_run_is_behind_when_more_of_the_window_is_used_than_of_the_work_done():
     assert not chain.behind(elapsed=30, window=120, done=300, total=1000)  # 25% of the time, 30% of the work
     assert not chain.behind(elapsed=36, window=120, done=200, total=1000)  # 30% against 20%: within a tenth
@@ -469,82 +459,6 @@ def _paced(monkeypatch, started, now, per_worker=None, flat=None, total=149):
     monkeypatch.setattr(chain, "step_log_text", text)
 
 
-def test_a_running_step_is_restarted_with_more_workers_when_the_machine_has_room_and_each_raise_pays(monkeypatch, tmp_path):
-    steps = [_step("a1", "A", minutes=600)]
-    steps[0]["workers"] = 2
-    state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=5, cycles=40)
-    _paced(monkeypatch, started, now, per_worker=0.1)  # the rate doubles with the workers: every raise pays
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "low")
-    _run_auto(steps, state, slots=2)
-    assert [workers for _, workers in started][:3] == [2, 4, 8]  # doubled while there was room, stopping at 8
-    assert len(killed) >= 2
-
-
-def test_a_step_is_not_raised_again_when_the_last_raise_did_not_raise_its_rate(monkeypatch, tmp_path):
-    """The restart is waste if the extra workers wait on the same bottleneck."""
-    steps = [_step("a1", "A", minutes=600)]
-    steps[0]["workers"] = 2
-    state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=5, cycles=60)
-    _paced(monkeypatch, started, now, flat=0.2)  # the same bundles a minute at any count
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "low")
-    _run_auto(steps, state, slots=2)
-    assert [workers for _, workers in started] == [2, 4]  # one try; it gained nothing, so it is held at 4
-
-
-def test_a_short_spike_of_pressure_sheds_nothing_and_lasting_pressure_does(monkeypatch, tmp_path):
-    steps = [_step("a1", "A", minutes=600)]
-    steps[0]["workers"] = 8
-    state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=2, cycles=12)
-    _paced(monkeypatch, started, now, per_worker=0.05)
-    spike = iter(["ok", "high", "high", "ok"] + ["ok"] * 20)
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: next(spike, "ok"))
-    _run_auto(steps, state, slots=2)
-    assert [workers for _, workers in started] == [8]  # two pressed cycles are a spike, not a reason to restart
-    steps2 = [_step("a1", "A", minutes=600)]
-    steps2[0]["workers"] = 8
-    state2, started2, killed2, now2 = _timed(monkeypatch, tmp_path, steps2, ticks=2, cycles=12)
-    _paced(monkeypatch, started2, now2, per_worker=0.05)
-    pressed = iter(["ok"] + ["high"] * 30)  # it starts at `ok` (nothing starts while pressed), then the pressure lasts
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: next(pressed, "high"))
-    _run_auto(steps2, state2, slots=2)
-    assert started2[1] == ("a1", 4)  # pressure that lasted sheds
-
-
-@pytest.mark.parametrize("level, kwargs, reason", [
-    ("low", {"left": 10.0, "abandoned": 0.0}, "too little left"),
-    ("low", {"left": None, "abandoned": 0.0}, "too little left"),
-    ("low", {"left": 300.0, "abandoned": 3.0}, "bundle is in flight"),
-    ("high", {"left": 300.0, "abandoned": 0.0, "pressed": 1}, "has not lasted"),
-    ("high", {"left": 300.0, "abandoned": 3.0, "pressed": 4}, "bundle is in flight"),
-])
-def test_a_move_that_would_not_repay_its_restart_names_why(level, kwargs, reason):
-    base = {"left": 300.0, "abandoned": 0.0, "pressed": 0, "rates": {}, "workers": 4}
-    assert reason in chain.worth_moving(level, **{**base, **kwargs})
-    assert chain.worth_moving("low", **base) is None  # plenty left, a bundle just completed, nothing measured against it
-    assert chain.worth_moving("high", **{**base, "pressed": 4}) is None
-
-
-def test_a_step_shed_in_this_attempt_is_read_from_the_state_file_and_a_new_attempt_clears_it():
-    text = ("11-25 21:09:26 ET a1 attempt 1 start\n"
-            "11-25 21:12:41 ET controller moves a1 from 4 to 2 workers (high load, 0.1 GB free)\n"
-            "11-25 21:12:45 ET a1 attempt 1 start with 2 of its 4 workers\n"
-            "11-25 21:13:00 ET b1 attempt 1 start\n"
-            "11-25 21:20:00 ET scheduler moves b1 from 2 to 4 workers (low load)\n"
-            "11-25 21:30:00 ET c1 attempt 1 start\n"
-            "11-25 21:31:00 ET scheduler moves c1 from 4 to 2 workers (high load)\n"
-            "11-25 22:00:00 ET c1 attempt 1 stopped rc=1: broken\n"
-            "11-25 22:00:01 ET c1 attempt 2 start with 2 of its 4 workers\n")
-    assert chain.shed_this_attempt(text) == {"a1"}  # b1 was raised, not shed; c1's shed was in its first attempt
-
-
-def test_a_raise_pays_only_when_the_last_one_raised_the_measured_rate_by_a_fifth():
-    assert chain.raise_pays({}, 4) and chain.raise_pays({4: 0.2}, 4)  # never raised: tried
-    assert not chain.raise_pays({2: 0.2}, 4)  # raised to 4 but not measured there yet: wait
-    assert chain.raise_pays({2: 0.2, 4: 0.4}, 4) and chain.raise_pays({2: 0.2, 4: 0.25}, 4)
-    assert not chain.raise_pays({2: 0.2, 4: 0.21}, 4)
-
-
-
 def test_the_database_is_pressed_by_lock_waits_or_by_connections_and_pressure_takes_the_worse():
     ok = {"active": 4, "connections": 20, "max_connections": 100, "lock_waiters": 0, "longest_wait": 0.0}
     assert chain.db_level(**ok) == "ok"
@@ -554,22 +468,6 @@ def test_the_database_is_pressed_by_lock_waits_or_by_connections_and_pressure_ta
     assert chain.worst("low", "high") == "high" and chain.worst("high", "ok") == "high"
     assert chain.worst("low", "ok") == "low" and chain.worst("ok", "ok") == "ok"
     assert chain.database_load(None) is None
-
-
-def test_workers_fall_while_the_database_is_locking_even_when_the_machine_has_room(monkeypatch, tmp_path):
-    monkeypatch.setattr(chain, "step_log_text", completing_log())  # many bundles, each reading just after one completed
-    steps = [_step("a1", "A", minutes=600), _step("b1", "B", minutes=60)]
-    for step in steps:
-        step["workers"] = 8
-    state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=10)
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "low")
-    locking = {"active": 9, "connections": 30, "max_connections": 100, "lock_waiters": 5, "longest_wait": 90.0}
-    quiet = {**locking, "lock_waiters": 0, "longest_wait": 0.0}
-    readings = iter([quiet, quiet])  # both steps start while the store is quiet, then it locks
-    monkeypatch.setattr(chain, "database_load", lambda reader_url: next(readings, locking))
-    _run_auto(steps, state, slots=2, deadline=now["t"] + chain.timedelta(minutes=45), reader_url="x")
-    assert started[:2] == [("a1", 8), ("b1", 8)]
-    assert ("b1", 4) in started  # the shortest chain halved while the store was locking, with the machine at `low`
 
 
 STATE = """11-18 06:33:30 ET a1 attempt 1 start
@@ -608,13 +506,6 @@ def test_priority_uses_the_measured_time_when_it_is_given():
     steps = [_step("short_bound", "A", minutes=10), _step("long_bound", "B", minutes=500)]
     assert chain.chain_length(steps)["long_bound"] == 500
     assert chain.chain_length(steps, {"short_bound": 300.0, "long_bound": 20.0}) == {"short_bound": 300.0, "long_bound": 20.0}
-
-
-def test_room_to_scale_up_needs_connections_below_the_target_as_well_as_a_machine_with_room():
-    assert chain.room("low", connections=40, target=250) == "low"
-    assert chain.room("low", connections=250, target=250) == "ok"  # the target is used: more workers add nothing
-    assert chain.room("high", connections=10, target=250) == "high"
-    assert chain.room("ok", connections=10, target=250) == "ok"
 
 
 def completing_log():
@@ -1030,19 +921,6 @@ def test_a_worker_memory_that_is_not_a_positive_finite_number_is_refused_and_the
             chain.load_jobs(path)
 
 
-def test_the_start_count_and_the_rescale_use_each_steps_own_measured_range(monkeypatch, tmp_path):
-    steps = [_step("gleif", "A", minutes=600), _step("plain", "B", minutes=60)]
-    steps[0].update(workers=16, worker_gb=0.4)
-    steps[1].update(workers=16)
-    monkeypatch.setattr(chain, "capacity_of", lambda name: (8, 4.0))  # 4 GB: GLEIF carries 10, a half-gigabyte worker 8
-    state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=10)
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "ok")
-    _run_auto(steps, state, slots=2, deadline=now["t"] + chain.timedelta(minutes=30))
-    assert dict(started) == {"gleif": 10, "plain": 8}
-    assert chain.rescale({"gleif": 5}, {"gleif": 1}, "low", {"gleif": (1, 10)}) == ("gleif", 10)
-    assert chain.rescale({"gleif": 5}, {"gleif": 1}, "low", {"gleif": (1, 8)}) == ("gleif", 8)
-
-
 STEP_LOG = """Bundle 1/2: 512 of 512 documents to load
   run 11111111-1111-4111-8111-111111111111 complete in 1.6 min
 Bundle 2/2: 512 of 512 documents to load
@@ -1324,33 +1202,6 @@ def test_the_memory_edges_of_pressure():
     assert chain.pressure(2.0, 8, 0.60, memory_free=0.39) == "ok"
     assert chain.pressure(2.0, 8, 0.76, memory_free=None) == "high"  # unreadable memory counts as short
     assert chain.pressure(13.0, 8, 0.95, relaxed=True, memory_free=0.5) == "ok"  # behind: the relaxed load limit still holds
-
-
-def test_a_running_step_is_moved_at_most_once_in_ten_minutes_however_the_pressure_swings(monkeypatch, tmp_path):
-    """Each move stops the step's load and starts it again, abandoning the bundles in flight and paying a start: the second
-    hosted load moved IPO between 1 and 2 workers five times in twenty minutes as the load average crossed a line."""
-    steps = [_step("a1", "A", minutes=600)]
-    steps[0]["workers"] = 1
-    state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=1, cycles=25)
-    _paced(monkeypatch, started, now, per_worker=0.5)
-    swings = iter(["low", "high"] * 40)
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: next(swings))
-    _run_auto(steps, state, slots=2)
-    assert len(started) - 1 <= 2  # a swing that does not last sheds nothing; a raise waits for a bundle boundary and ten minutes
-
-
-def test_a_pressed_machine_sheds_the_step_with_the_shortest_chain_and_the_next_shed_lands_on_another_step(monkeypatch, tmp_path):
-    monkeypatch.setattr(chain, "step_log_text", completing_log())  # many bundles, each reading just after one completed
-    steps = [_step("long", "A", minutes=600), _step("short", "B", minutes=60)]
-    for step in steps:
-        step["workers"] = 8
-    state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=5, cycles=6)
-    monkeypatch.setattr(chain, "note", lambda message, path: path.open("a").write(f"11-25 15:00:00 ET {message}\n") and None)
-    levels = iter(["ok", "ok", "high", "high", "high", "high"])
-    monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: next(levels, "high"))
-    _run_auto(steps, state, slots=2)
-    moves = [move for move in started[2:]]
-    assert moves[:2] == [("short", 4), ("long", 4)]  # a step shed in this attempt is not moved again in it
 
 
 def test_a_higher_priority_step_starts_before_one_with_a_longer_chain_behind_it():
@@ -2405,16 +2256,6 @@ def test_a_load_that_has_ended_is_asked_nothing(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("free, level", [(None, "ok"), (0.4, "high"), (0.5, "ok"), (0.9, "ok"), (1.0, "low")])
-def test_the_containers_free_memory_is_a_level(free, level):
-    assert chain.memory_level(free) == level
-
-
-def test_there_is_room_only_where_the_memory_and_the_cpu_both_have_it():
-    assert chain.both("low", "low") == "low" and chain.both("low", "ok") == "ok" and chain.both("ok", "low") == "ok"
-    assert chain.both("high", "low") == "high" and chain.both("low", "high") == "high"
-
-
 def test_a_raise_is_held_to_the_workers_the_free_memory_carries_with_a_share_left_over():
     assert chain.headroom(2, (1, 9), 1.3, 0.4) == (1, 4)  # 0.8 GB above the share left over: two more
     assert chain.headroom(2, (1, 3), 9.0, 0.4) == (1, 3)  # never above the capacity
@@ -2428,110 +2269,274 @@ def test_a_step_is_settled_from_the_last_start_its_state_file_names():
     assert chain.last_starts(text, 2026) == {"a1": NOW.replace(hour=15, minute=31)}
 
 
-def _controlled(monkeypatch, tmp_path, free, load=0.2, started="15:00:00", counts=(2, 2), reading=None, one_document=()):
-    """Two lanes' steps running, their logs at a bundle just completed; returns a cycle and what it asked."""
-    steps = [{**_step(name, lane, minutes=minutes), **({"one_document": True} if name in one_document else {})}
-             for name, lane, minutes in (("long", "A", 900), ("short", "B", 100))]
-    state, asked = tmp_path / "state.log", []
-    state.write_text("".join(f"11-25 {started} ET {s['name']} attempt 1 start\n" for s in steps))
+def _following(monkeypatch, tmp_path, limits, free=2.5, counts=(2, 2), one_document=(), log=None):
+    """Two lanes' steps running under the stated `limits`; returns the state file, the moves asked, and a cycle that sees one
+    more bundle completed than the cycle before."""
+    steps = [{**_step(name, lane), "workers": 2, "worker_gb": 0.4, **({"one_document": True} if name in one_document else {})}
+             for name, lane in (("first", "A"), ("second", "B"))]
+    state, asked, done = tmp_path / "state.log", [], [0]
+    state.write_text("".join(f"11-25 15:00:00 ET {s['name']} attempt 1 start\n" for s in steps))
     listing = "".join(f"{i} 1 0:01 100 edgar-warehouse load --source {s['source']} --target mastering --workers {n}\n"
                       for i, (s, n) in enumerate(zip(steps, counts), 10))
+    source = tmp_path / "limits.json"
+    source.write_text(json.dumps(limits))
     checked(monkeypatch, chain, "process_listing", lambda: listing)
-    checked(monkeypatch, chain, "step_log_text", lambda name: LOG)
+    checked(monkeypatch, chain, "step_log_text", log or (lambda name: "".join(
+        f"Bundle {n}/9:\n  run r{n} complete in 1 s\n" for n in range(1, done[0] + 1)) or "Bundle 1/9:\n"))
     checked(monkeypatch, chain, "free_gb", lambda root=None, meminfo=None: free)
-    monkeypatch.setattr(chain.os, "getloadavg", lambda: (load, load, load))
-    monkeypatch.setattr(chain.os, "cpu_count", lambda: 8)
-    checked(monkeypatch, chain, "bounds_for", lambda name, worker_gb=chain.WORKER_GB: (1, 9))
-    checked(monkeypatch, chain, "database_load", lambda reader_url: reading)
+    checked(monkeypatch, chain, "database_load", lambda reader_url: None)
     checked(monkeypatch, chain, "clock", lambda: NOW)
     checked(monkeypatch, chain, "ask_move", lambda step, count, state: asked.append((step["name"], count)) or True)
     memory = chain.Memory()
-    return state, asked, lambda: chain.control_cycle(steps, state, memory)
+
+    def cycle():
+        chain.control_cycle(steps, state, memory, source=str(source))
+        done[0] += 1
+
+    return state, asked, cycle
 
 
-LOCKING = {"active": 9, "connections": 30, "max_connections": 100, "lock_waiters": 5, "longest_wait": 90.0}
-
-
-def test_with_room_the_controller_doubles_the_longest_chains_step(monkeypatch, tmp_path):
-    state, asked, cycle = _controlled(monkeypatch, tmp_path, free=2.5)
+def test_a_step_is_moved_to_the_workers_stated_for_it_once_a_bundle_completes(monkeypatch, tmp_path):
+    state, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"second": 4}})
     cycle()
-    assert asked == [("long", 4)]
-    assert "controller moves long from 2 to 4 workers (low load, 2.5 GB free)" in state.read_text()
-
-
-@pytest.mark.parametrize("more", [{"load": 7.0}, {"started": "15:55:00"}, {"free": 0.8}, {"reading": {**LOCKING, "lock_waiters": 0, "longest_wait": 0.0, "connections": 260, "max_connections": 900}}])
-def test_the_controller_raises_nothing_without_cpu_memory_or_connections_or_before_the_step_has_settled(monkeypatch, tmp_path, more):
-    _, asked, cycle = _controlled(monkeypatch, tmp_path, **{"free": 2.5, **more})
+    assert asked == []  # the first look names no completion: a bundle may be in flight
     cycle()
-    assert asked == []
+    assert asked == [("second", 4)]
+    text = state.read_text()
+    assert "controller moves second from 2 to 4 workers (stated limit)" in text
+    assert "limits applied: version" in text and "second 4" in text
 
 
-@pytest.mark.parametrize("free, load", [(2.5, 0.2), (0.1, 7.0)])
-def test_the_controller_never_moves_a_step_declared_one_document(monkeypatch, tmp_path, free, load):
-    """A move abandons its one document, whatever its log shows: with room or pressed, only the other step is ever moved."""
-    for declared in ({"long", "short"}, {"long"}):
-        _, asked, cycle = _controlled(monkeypatch, tmp_path, free=free, load=load, counts=(4, 4), one_document=declared)
-        for _ in range(4):
+@pytest.mark.parametrize("limits", [{}, {"store_workers": 3}, {"steps": {"first": 2, "second": 2}}])
+def test_nothing_is_moved_that_no_limit_changes_whatever_the_machine_reads(monkeypatch, tmp_path, limits):
+    for free in (0.05, 100.0):
+        _, asked, cycle = _following(monkeypatch, tmp_path, limits, free=free)
+        for _ in range(6):
             cycle()
-        assert {name for name, _ in asked} <= {"long", "short"} - declared
-    if free > 1:
-        assert asked and {name for name, _ in asked} == {"short"}  # with room the other step is raised in its place
+        assert asked == []
 
 
-def test_the_controller_never_moves_a_step_it_shed_earlier_in_the_same_attempt(monkeypatch, tmp_path):
-    state, asked, cycle = _controlled(monkeypatch, tmp_path, free=2.5)
-    with state.open("a") as out:
-        out.write("11-25 15:01:00 ET controller moves long from 4 to 2 workers (high load, 0.1 GB free)\n"
-                  "11-25 15:01:05 ET long attempt 1 start with 2 of its 4 workers\n")
-    cycle()
-    assert [name for name, _ in asked] == ["short"]  # with room, the step not shed is raised in its place
+def test_a_lower_stated_count_is_followed_with_no_memory_to_spare(monkeypatch, tmp_path):
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 1}}, free=0.05)
+    cycle(), cycle()
+    assert asked == [("first", 1)]
 
 
-def test_the_controller_raises_nothing_into_a_running_steps_unreached_peak(monkeypatch, tmp_path):
-    _, asked, cycle = _controlled(monkeypatch, tmp_path, free=2.5)
-    monkeypatch.setattr(chain, "unreached_peaks", lambda steps, listing, besides=None: 2.0)  # 2.5 GB free, 2.0 still to come
-    cycle()
+def test_a_raise_stays_inside_the_free_memory(monkeypatch, tmp_path):
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 9}}, free=1.3)  # room for two more at 0.4 GB
+    cycle(), cycle()
+    assert asked == [("first", 4)]
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 9}}, free=0.3)
+    cycle(), cycle()
     assert asked == []
+
+
+@pytest.mark.parametrize("left, asked_for", [(0, []), (-2, []), (1, [("first", 3)]), (None, [("first", 4)])])
+def test_a_raise_stays_inside_what_the_store_can_still_take(monkeypatch, tmp_path, left, asked_for):
+    """A moved step gives its own workers back, so it can have those and what the store has left: never a count the
+    restarted step would not get, which would move it again at every bundle."""
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 4}}, free=100.0)
+    checked(monkeypatch, chain, "store_left", lambda listing=None, charges=None: left)
+    cycle(), cycle()
+    assert asked == asked_for
+
+
+@pytest.mark.parametrize("counts, charged, stated, asked_for", [
+    ((2, 6), 1, 4, []),  # one session measured: its restart would get its own charge and the one left, no more than it has
+    ((5, 3), 2, 8, []),
+    ((8, 1), 5, 16, []),  # a count past what the store carries is held to it
+    ((2, 5), 1, 4, [("first", 3)]),
+    ((2, 2), 2, 4, [("first", 4)]),
+])
+def test_a_raise_is_asked_only_for_a_count_its_restart_would_get(monkeypatch, tmp_path, counts, charged, stated, asked_for):
+    """The store carries eight. A step is charged the sessions it was measured to open, which its restart gives back."""
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": stated}}, free=100.0, counts=counts)
+    checked(monkeypatch, chain, "store_workers", lambda path=None, name=None: 8)
+    checked(monkeypatch, chain, "session_charges", lambda state, steps, since, readings=2: {("first", "mastering"): charged})
+    cycle(), cycle()
+    assert asked == asked_for
+    for name, count in asked:  # the restart is given exactly the count asked, so the next bundle moves it no further
+        others = counts[1]
+        assert chain.admit(count, 0.4, tmp_path / "gate", free=lambda: 100.0, running=lambda: True, pressed=lambda: False,
+                           sleep=lambda s: pytest.fail("it waited"), settle=0, had=counts[0], store=lambda: 8 - others) == count
+
+
+@pytest.mark.parametrize("want, had, left, free, starts", [
+    (2, 4, -2, 100.0, 2),  # lowered while the store is over its limit: it starts at once with what it was lowered to
+    (8, 2, 0, 100.0, 2),  # raised, and another load took the room meanwhile: it keeps what it had
+    (8, 2, 3, 100.0, 3),
+    (8, 2, None, 0.1, 8),  # the controller weighed the memory when it asked
+])
+def test_a_moved_steps_restart_never_waits(tmp_path, want, had, left, free, starts):
+    got = chain.admit(want, 0.4, tmp_path / "gate", free=lambda: free, running=lambda: True, pressed=lambda: True,
+                      sleep=lambda s: pytest.fail("it waited"), settle=0, had=had, store=lambda: left)
+    assert got == starts
+
+
+def test_a_restart_is_told_what_the_step_had_and_a_stated_count_never_passes_the_stores(monkeypatch, tmp_path):
+    state, asked, ends = tmp_path / "state.log", [], [(-15, ""), (0, "Done: 0 documents loaded")]
+    state.write_text("")
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    monkeypatch.setattr(chain, "STORES", tmp_path)
+    checked(monkeypatch, chain, "load_jobs", lambda: [])
+    checked(monkeypatch, chain, "wait_for", lambda step, state, others_run=True: False)
+    checked(monkeypatch, chain, "store_workers", lambda path=None, name=None: 8)
+    checked(monkeypatch, chain, "take_move", lambda state, name: 6 if len(ends) == 1 and len(asked) == 1 else None)
+
+    def admit(want, worker_gb, lock, **kwargs):
+        asked.append((want, kwargs["had"]))
+        return want
+
+    def deliveries(step, env, log):
+        log.write_text("")
+        return ends.pop(0)
+
+    monkeypatch.setattr(chain, "admit", admit)
+    checked(monkeypatch, chain, "run_deliveries", deliveries)
+    chain.load_limits.keep(state, {"steps": {"first": 40}})
+    assert chain.attempt_loop({**_step("first", "A"), "workers": 2, "attempts": 1}, {}, state) is True
+    assert asked == [(8, None), (6, 8)]
+
+
+def test_a_step_of_another_lane_waiting_on_a_drained_step_is_no_failure(monkeypatch, tmp_path):
+    state = tmp_path / "state.log"
+    steps = [{**_step("a1", "A"), "attempts": 1}, {**_step("b1", "B", waits=["a1"]), "attempts": 1}]
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    checked(monkeypatch, chain, "load_jobs", lambda: steps)
+    chain.begin_load(state)
+    chain.load_limits.keep(state, {"drain": True})
+    for lane in ("A", "B"):
+        assert chain.run_steps(steps, {}, state, lane=lane) is False
+        chain.mark_lane_stopped(steps, state, lane)
+    stopped = [line.split(" ET ")[1] for line in state.read_text().splitlines() if " stopped:" in line]
+    assert stopped == [f"{name} stopped: not started, the load is draining" for name in ("a1", "b1")]
+
+
+def test_every_step_a_drain_leaves_unstarted_says_so_and_nothing_calls_it_a_failure(monkeypatch, tmp_path):
+    state, steps = tmp_path / "state.log", [{**_step(name, "A"), "attempts": 1} for name in ("a1", "a2", "a3")]
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    checked(monkeypatch, chain, "wait_for", lambda step, state, others_run=True: False)
+    checked(monkeypatch, chain, "load_jobs", lambda: steps)
+    chain.begin_load(state)
+    chain.load_limits.keep(state, {"drain": True})
+    assert chain.run_steps(steps, {}, state, lane="A") is False
+    chain.mark_lane_stopped(steps, state, "A")  # the lane's process ends without success
+    stopped = [line.split(" ET ")[1] for line in state.read_text().splitlines() if " stopped:" in line]
+    assert stopped == [f"{name} stopped: not started, the load is draining" for name in ("a1", "a2", "a3")]
+
+
+def test_limits_that_were_never_read_are_said_once_and_a_later_reading_is_applied(monkeypatch, tmp_path):
+    state, source, memory = tmp_path / "state.log", tmp_path / "limits.json", chain.Memory()
+    state.write_text("")
+    for _ in range(3):
+        assert chain.apply_limits(str(source), [], state, memory) == {}
+    assert state.read_text().count("limits cannot be read") == 1
+    source.write_text('{"store_workers": 9}')
+    assert chain.apply_limits(str(source), [], state, memory) == {"store_workers": 9}
 
 
 def test_nothing_is_raised_while_a_step_is_being_admitted(monkeypatch, tmp_path):
-    state, asked, cycle = _controlled(monkeypatch, tmp_path, free=2.5)
+    state, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 4}})
     with chain.gate_path(state).open("a") as held:
         chain.fcntl.flock(held, chain.fcntl.LOCK_EX)
-        cycle()
+        cycle(), cycle()
         assert asked == []
     cycle()
-    assert asked == [("long", 4)]
+    assert asked == [("first", 4)]
 
 
-@pytest.mark.parametrize("more", [{"free": 0.3}, {"free": 2.5, "reading": LOCKING}])
-def test_memory_or_locks_pressed_four_cycles_halve_the_shortest_chains_step_though_a_step_waits_to_be_admitted(monkeypatch, tmp_path, more):
-    state, asked, cycle = _controlled(monkeypatch, tmp_path, counts=(8, 8), **more)
-    with chain.gate_path(state).open("a") as held:
-        chain.fcntl.flock(held, chain.fcntl.LOCK_EX)
-        for _ in range(3):
-            cycle()
-        assert asked == []
+def test_a_step_of_one_document_or_one_bundle_is_never_moved(monkeypatch, tmp_path):
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 4}}, one_document={"first"})
+    for _ in range(4):
         cycle()
-    assert asked == [("short", 4)]
-
-
-def test_a_step_that_is_done_or_has_no_load_running_is_never_moved(monkeypatch, tmp_path):
-    state, asked, cycle = _controlled(monkeypatch, tmp_path, free=2.5)
-    with state.open("a") as handle:
-        handle.write("11-25 15:40:00 ET long done: Done\n")
-    cycle()
-    assert asked == [("short", 4)]
-    checked(monkeypatch, chain, "process_listing", lambda: "")
-    asked.clear()
-    cycle()
     assert asked == []
+    _, asked, cycle = _following(monkeypatch, tmp_path, {"steps": {"first": 4}}, log=lambda name: "Bundle 1/1:\n")
+    for _ in range(4):
+        cycle()
+    assert asked == []
+
+
+def test_a_refused_or_unreadable_value_keeps_the_last_limits_and_each_new_version_is_said_once(tmp_path):
+    state, source, memory = tmp_path / "state.log", tmp_path / "limits.json", chain.Memory()
+    steps = [_step("first", "A")]
+    state.write_text("")
+    source.write_text('{"store_workers": 5}')
+    assert chain.apply_limits(str(source), steps, state, memory) == {"store_workers": 5}
+    assert chain.apply_limits(str(source), steps, state, memory) == {"store_workers": 5}
+    source.write_text('{"store_workers": 0}')
+    assert chain.apply_limits(str(source), steps, state, memory) == {"store_workers": 5}
+    source.unlink()
+    assert chain.apply_limits(str(source), steps, state, memory) == {"store_workers": 5}
+    said = [line.split(" ET ", 1)[1] for line in state.read_text().splitlines()]
+    assert len(said) == 2 and said[0].startswith("limits applied: version") and said[0].endswith("store 5")
+    assert "limits refused" in said[1] and "store_workers is not a positive whole number" in said[1]
+
+
+def test_limits_read_before_the_load_begins_are_kept_and_said_once_it_has(tmp_path):
+    state, source, memory = tmp_path / "logs" / "state.log", tmp_path / "limits.json", chain.Memory()
+    source.write_text('{"paused_lanes": ["A"]}')
+    assert chain.apply_limits(str(source), [_step("first", "A")], state, memory) == {"paused_lanes": ["A"]}
+    assert not state.exists()
+    state.write_text("")
+    chain.apply_limits(str(source), [_step("first", "A")], state, memory)
+    assert "paused lanes A" in state.read_text()
+
+
+def test_the_stated_store_limit_stands_in_place_of_the_rule(tmp_path, monkeypatch):
+    (tmp_path / "jobs.yaml").write_text("stores:\n  s: {vcpu: 2, memory_gb: 8, work_mem_gb: 0.375}\n")
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    monkeypatch.setattr(chain, "RUN", "r")
+    assert chain.store_workers(tmp_path / "jobs.yaml", "s") == 8
+    chain.load_limits.keep(tmp_path / "chain-r.log", {"store_workers": 12})
+    assert chain.store_workers(tmp_path / "jobs.yaml", "s") == 12
+
+
+def test_a_paused_lanes_step_waits_until_it_is_resumed_and_a_drain_stops_it_unstarted(tmp_path):
+    state, step = tmp_path / "state.log", _step("first", "A")
+    state.write_text("")
+    chain.load_limits.keep(state, {"paused_lanes": ["A"]})
+    assert chain.may_start(step, state, sleep=lambda s: chain.load_limits.keep(state, {}), poll=0) is True
+    assert "first waits: lane A is paused" in state.read_text()
+    chain.load_limits.keep(state, {"drain": True})
+    assert chain.may_start(step, state, sleep=lambda s: pytest.fail("it waited"), poll=0) is False
+    assert "first stopped: not started, the load is draining" in state.read_text()
+    assert chain.may_start(_step("other", "B"), state) is False  # a drain holds every lane
+
+
+def test_a_step_waiting_for_room_is_let_go_when_it_is_held_back(tmp_path):
+    held = iter([False, True])
+    got = chain.admit(8, 0.4, tmp_path / "gate", free=lambda: 100.0, running=lambda: True, pressed=lambda: False,
+                      sleep=lambda s: None, settle=0, store=lambda: 0, held_back=lambda: next(held))
+    assert got == 0
+
+
+def test_a_step_starts_with_the_workers_stated_for_it_and_a_drained_load_starts_none(monkeypatch, tmp_path):
+    state, asked = tmp_path / "state.log", []
+    state.write_text("")
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    monkeypatch.setattr(chain, "STORES", tmp_path)
+    checked(monkeypatch, chain, "load_jobs", lambda: [])
+    checked(monkeypatch, chain, "wait_for", lambda step, state, others_run=True: False)
+
+    def admit(want, worker_gb, lock, **kwargs):
+        asked.append(want)
+        return want
+
+    monkeypatch.setattr(chain, "admit", admit)
+    checked(monkeypatch, chain, "run_deliveries", lambda step, env, log: (0, "Done: 0 documents loaded"))
+    chain.load_limits.keep(state, {"steps": {"first": 5}})
+    step = {**_step("first", "A"), "workers": 2, "attempts": 1}
+    assert chain.attempt_loop(step, {}, state) is True
+    assert asked == [5] and "first attempt 1 start with 5 of its 5 workers" in state.read_text()
+    chain.load_limits.keep(state, {"drain": True})
+    assert chain.attempt_loop({**step, "name": "second"}, {}, state) is False
+    assert asked == [5] and "second stopped: not started, the load is draining" in state.read_text()
 
 
 def test_a_controller_cycle_that_breaks_names_its_kind_only_and_the_next_goes_on(monkeypatch, tmp_path, capsys):
     cycles = []
 
-    def broken(steps, state, memory, reader_url=None, connections=250):
+    def broken(steps, state, memory, reader_url=None, source=None):
         cycles.append(1)
         raise RuntimeError("postgresql://address")
 
@@ -2546,15 +2551,6 @@ def test_a_controller_cycle_that_breaks_names_its_kind_only_and_the_next_goes_on
         chain.control()
     said = capsys.readouterr().out
     assert said.count("RuntimeError") == 2 and "postgresql" not in said
-
-
-def test_after_a_shed_the_next_waits_for_four_more_pressed_cycles(monkeypatch, tmp_path):
-    _, asked, cycle = _controlled(monkeypatch, tmp_path, free=0.3, counts=(8, 8))
-    for _ in range(7):
-        cycle()
-    assert asked == [("short", 4)]
-    cycle()
-    assert len(asked) == 2
 
 
 def test_the_driver_of_a_load_is_found_though_a_worker_has_a_lower_pid_and_a_plan_is_no_load():
@@ -2666,7 +2662,7 @@ def test_a_sessions_reading_that_fails_keeps_the_peaks_and_counts_no_reading(tmp
 
 def test_a_one_document_step_starts_with_all_its_workers_once_the_store_has_one_free(tmp_path):
     """`gleif` (one document, 8 workers) waited 21 minutes for all 8 of the store's workers while smaller steps took each one
-    as it freed; it starts with one free and the controller sheds the movable steps if the store goes over."""
+    as it freed; it starts with one free, past the store's limit if it must."""
     got = chain.admit(8, 0.4, tmp_path / "gate", free=lambda: 100.0, running=lambda: True, pressed=lambda: False,
                       sleep=lambda s: pytest.fail("it waited"), settle=0, one_document=True, store=lambda: 1)
     assert got == 8
@@ -2679,16 +2675,6 @@ def test_a_step_waits_while_the_store_is_full_and_starts_with_no_more_than_it_ha
                       sleep=lambda s: None, settle=0, say=said.append, store=lambda: next(left))
     assert got == 6  # it waited for its floor (half of its 8), then took the 6 the store had left, not its 8
     assert said == ["waits for the store: it takes 1 more workers, 4 needed"]
-
-
-def test_the_controller_raises_nothing_into_a_full_store_and_sheds_from_one_held_past_it():
-    assert chain.store_bounds({"a": (1, 16), "b": (1, 16)}, {"a": 4, "b": 2}, 3) == {"a": (1, 7), "b": (1, 5)}
-    assert chain.store_bounds({"a": (1, 16)}, {"a": 4}, -2) == {"a": (1, 4)}  # held past it: no raise
-    assert chain.store_bounds({"a": (1, 16)}, {"a": 4}, None) == {"a": (1, 16)}
-    assert chain.store_level("low", 0) == "ok"
-    assert chain.store_level("low", -2) == "high"
-    assert chain.store_level("low", 3) == "low"
-    assert chain.store_level("ok", None) == "ok"
 
 
 def test_the_worker_budget_names_the_store_when_the_database_carries_fewer_workers_than_the_compute(monkeypatch):

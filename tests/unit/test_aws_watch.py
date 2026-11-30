@@ -89,8 +89,9 @@ def test_a_step_given_up_on_ends_the_watcher(line):
     assert code == 1 and line in said[0] and "given up on" in said[-1]
 
 
-@pytest.mark.parametrize("line", ["ipo attempt 1 stopped rc=1: connection lost", "chain done"])
-def test_a_retried_attempt_and_the_end_of_the_steps_do_not_end_the_watcher(line):
+@pytest.mark.parametrize("line", ["ipo attempt 1 stopped rc=1: connection lost", "chain done",
+                                  "ipo stopped: not started, the load is draining", "limits applied: version 3: store 10"])
+def test_a_retried_attempt_a_drain_and_the_end_of_the_steps_do_not_end_the_watcher(line):
     code, said = run_watch(Cloud(statuses=["RUNNING", "SUCCEEDED"], events=[event(1, line)]))
     assert code == 0 and line in said[0]
 

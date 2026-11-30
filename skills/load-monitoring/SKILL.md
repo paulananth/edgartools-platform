@@ -69,7 +69,7 @@ no Grafana, checkout of the load or dashboard needed). Grafana and the `stream` 
 | When | Command | What it does |
 |---|---|---|
 | A load starts | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py install` | Adds the Stop hook to the project's `.claude/settings.local.json` (run from the project's root, with the skill linked from the main checkout) |
-| Right after, in the background | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py watch <run>` | Prints finished, failed and store lines; ends when the execution ends (0); a step is given up on, AWS cannot be read or the run already has a watcher (1); or 30 minutes pass (2, `--minutes`) |
+| Right after, in the background | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py watch <run>` | Prints finished, failed, store and limit lines; ends when the execution ends (0); a step is given up on, AWS cannot be read or the run already has a watcher (1); or 30 minutes pass (2, `--minutes`) |
 | The load has ended | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py remove` | Takes the hook out; every other setting stays |
 
 - **The watcher's exit wakes the agent.** It reports what it must from that output and, while the execution runs, starts the
@@ -98,7 +98,7 @@ decorated, and a number is never rounded to look calm.
 | A failure | The Failed tile turns red from one, the bar goes red, an annotation marks the moment |
 | The load ends | A green "Load complete" annotation at the `chain done` line; every lane goes grey, the tiles keep their counts |
 | Database pressure | Lock waiters: amber at one, red at three (the scheduler's own limit) |
-| Memory pressure | Memory free: amber under a quarter, red under a tenth (the controller's own limits) |
+| Memory pressure | Memory free: amber under a quarter, red under a tenth (the load's own limits) |
 | A rate that has gone flat | Rows written a minute per store, beside the bars |
 
 Grafana recolours and redraws; it does not animate. A pulse, a rewind shake or
@@ -112,7 +112,7 @@ dependency lines need a custom panel plugin, which is a separate decision.
 - **Every panel says in its description which interaction it carries and what a
   reading means.** A test holds this.
 - **The same limits as the load jobs.** Thresholds are the verdict's and the
-  controller's own, so the dashboard and `--status` never disagree.
+  load's own, so the dashboard and `--status` never disagree.
 - **Counts, states and times only.** Never a row value, a name from the data, an
   address or a login in a metric or a panel: the repository is public.
 - **The dashboard is code.** It is pushed on every `up` and cannot be edited in

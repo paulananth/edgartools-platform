@@ -31,7 +31,7 @@ capacity:
 # memory and work_mem. `hosted` is the hosted instance (STANDARD_L: 2 cores, 8 GB, Snowflake's sizes page; work_mem 384 MB,
 # read from the instance). A step's worker holds a session there, and one sort or hash of a session may take work_mem: so a
 # store carries four workers to a core and half its memory in work_mem shares (the rest is its shared buffers, the mirror's
-# change export and the system), across every running step. Admission and the controller's raises stay inside it, and the
+# change export and the system), across every running step. Admission stays inside it, unless a running load's limits state another, and the
 # lane budget names it when it is the limit. A resize is a changed line here.
 stores:
   hosted: {vcpu: 2, memory_gb: 8, work_mem_gb: 0.375}
