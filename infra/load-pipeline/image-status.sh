@@ -17,6 +17,6 @@ fi
 if aws ecr describe-images --region us-east-1 --repository-name edgartools-prod-images --image-ids "imageTag=${tag}" >/dev/null 2>&1; then
   ecr=true; echo "ECR: published (${commit:0:8})"
 else
-  ecr=false; echo "ECR: not published (${commit:0:8}): the Loader image workflow pushes it, so an AWS load waits for it (a workflow that warns ECR_PUSH_ROLE_ARN is not set needs the build's AWS role first)"
+  ecr=false; echo "ECR: not published (${commit:0:8}): the build's AWS sign-in is skipped when ECR_PUSH_ROLE_ARN is unset, so a green workflow can leave it absent; apply the prod access role and set the variable, or run publish_image.py (skills/aws-snowflake-operations)"
 fi
 [ "$ghcr" = true ] && [ "$ecr" = true ]

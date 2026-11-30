@@ -329,7 +329,10 @@ copies or pushes one, and nobody pushes by hand. An image can exist for a commit
 commit, whose image replaces it as the newest. Ask `bash infra/load-pipeline/image-status.sh` whether the newest `main` commit's image is published; a tag typed by
 hand holds the full 40-character commit, and a shortened one names nothing. The build signs in to AWS with a role the prod access Terraform root creates
 (its `github_actions_ecr_role_arn` output, set as the repository variable `ECR_PUSH_ROLE_ARN`); without the variable the image is in the first registry
-only, the workflow warns, and an AWS load refuses. To publish an earlier `main` commit again, run the workflow by hand with that commit.
+only, the workflow warns, and an AWS load refuses. A green workflow does not prove ECR has the image: with the variable empty the "Sign in to AWS" and
+"Push to ECR" steps are skipped (`gh run view <id>` shows both skipped; `gh variable get ECR_PUSH_ROLE_ARN` is empty), so ask `image-status.sh`, never the run's colour.
+Two ways out, the operator's choice: apply the role and set the variable (the build then publishes every later commit), or publish this one from the operator's
+machine (below). To publish an earlier `main` commit again, run the workflow by hand with that commit.
 `infra/scripts/cleanup-ecr-images.sh` prunes ECR: a dry run unless `--apply`, which keeps every tagged image, refuses while a load runs
 and records who ran it and when. Add no non-AWS registry targets, SDKs, ODBC drivers or deployment steps to the image without an explicit architecture change.
 The image carries the runtime environment and the repository's code, nothing else: the Rust toolchain, `uv`, `pip` upgrades, wheels and the project and lock files
