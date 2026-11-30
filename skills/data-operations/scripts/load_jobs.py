@@ -333,7 +333,7 @@ def cpu_level() -> str:
 def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_running, pressed=lambda: cpu_level() == "high",
           sleep=time.sleep, settle: int = GATE_SETTLE_SECONDS, poll: int = GATE_POLL_SECONDS, say=lambda text: None,
           one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False,
-          base: int | None = None, had: int | None = None) -> int:
+          base: int | None = None, had: int | None = None, urgent: bool = False, ahead=lambda: False) -> int:
     """The workers a step starts with: its own `want` when the memory is there, fewer when it is not (at least half of them;
     all of them for a step of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed, unless no other load runs, when waiting would never end. One step is
     admitted at a time: the lock is held through the settle window, so the next one reads the memory this one takes; a step
@@ -346,10 +346,12 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
     starts with all of them, past the store's limit. A wait ends with 0 workers when the step is `held_back` (its lane is
     paused, or the load drains). With a `base`, the floor is half of the smaller of it and `want`: a stated count waits for no
     more than the step's own workers ask. With `had`, the workers a moved step's load ran with, it is a restart: it never
-    waits, since it takes back what it gave up, and starts with `want`, a raise held to what the store has left."""
+    waits, since it takes back what it gave up, and starts with `want`, a raise held to what the store has left. An `urgent`
+    step (priority 1) that waits for the store holds `<gate>.urgent` shared, and a step that is not urgent waits while `ahead`
+    says one does, so the store's workers go to the urgent step first."""
     floor = want if one_document else max(1, min(want, base or want) // 2)
     store_floor = 1 if one_document else floor
-    waited, waiting = False, None  # a waiter holds `<gate>.wait` shared, so the controller raises nothing meanwhile
+    waited, waiting, marked = False, None, None  # a waiter holds `<gate>.wait` shared, so the controller raises nothing meanwhile
     try:
         while True:  # the lock is held for a reading and an admission only: a step that waits lets the others be admitted
             handle = lock.open("a")
@@ -367,11 +369,15 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
                 full = left is not None and left < store_floor
                 short = room is not None and room < need
                 busy = not short and not full and pressed()
-                if had is not None or not (short or full or busy) or not running():
+                yields = not urgent and ahead()
+                if had is not None or not (short or full or busy or yields) or not running():
                     break  # admitted: the gate stays held through the settle window
                 if waiting is None:  # marked before the gate is let go, so the controller never sees a moment with neither held
                     waiting = wait_path(lock).open("a")
                     fcntl.flock(waiting, fcntl.LOCK_SH)
+                if urgent and full and marked is None:
+                    marked = urgent_path(lock).open("a")
+                    fcntl.flock(marked, fcntl.LOCK_SH)
             except BaseException:
                 handle.close()
                 raise
@@ -380,12 +386,15 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
                 say(f"waits for {need:.1f} GB of free memory ({room:.1f} GB now"
                     + (f", {held:.2f} GB more held for running steps' peaks)" if held else ")") if short else
                     f"waits for the store: it takes {max(left, 0)} more workers, {store_floor} needed" if full else
+                    "waits for an urgent step on the store" if yields else
                     "waits for the CPU (the machine is pressed)")
                 waited = True
             sleep(poll)
     finally:
         if waiting is not None:
             waiting.close()
+        if marked is not None:
+            marked.close()
     timer = threading.Timer(settle, handle.close)  # closing the file releases the lock
     timer.daemon = True
     timer.start()
@@ -673,6 +682,20 @@ def last_starts(text: str, year: int) -> dict[str, datetime]:
 
 def wait_path(gate: Path) -> Path:
     return gate.with_name(gate.name + ".wait")
+
+
+def urgent_path(gate: Path) -> Path:
+    return gate.with_name(gate.name + ".urgent")
+
+
+def urgent_waiting(gate: Path) -> bool:
+    """A priority 1 step is waiting for the store: it holds `<gate>.urgent` shared."""
+    with urgent_path(gate).open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
 
 
 def admitting(gate: Path) -> bool:
@@ -2017,6 +2040,7 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True) ->
                         held_back=(lambda: held_back(step, state)) if fresh else lambda: False,
                         store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year))),
                         one_document=step.get("one_document", False), peak_gb=step.get("peak_gb", 0.0),
+                        urgent=step.get("priority", 3) == 1, ahead=lambda: urgent_waiting(gate_path(state)),
                         reserved=(lambda: unreached_peaks(peaked, process_listing(), besides=name)) if peaked else lambda: 0.0)
         if not workers:
             continue
