@@ -21,7 +21,7 @@ choosing of moves goes.
 - [ ] Terraform: the parameter (its value kept across deploys) and the task role's read of it.
 - [x] Runbook and skills state this design. Verified: HOSTED-LOADS "Adjusting a running load", data-operations, init.md (2026-11-30 14:40 ET).
 - [x] Up first, down only for a reason: the script lowers only after two busy readings and every lowering needs a written reason (`test_the_database_limit_goes_up_first_and_down_only_for_a_reason_that_holds`, `test_scaling_down_is_refused_without_a_reason_and_written_with_one`); the rule is in HOSTED-LOADS "Adjusting a running load" (2026-11-30 14:44 ET).
-- [ ] A step restarted with other workers in a forced load gets its own bundle folder: until then the two forced steps the load restarted failed (ticket 18).
+- [x] A step restarted with other workers in a forced load gets its own bundle folder: ticket 18, merged as #2285 and merged into this branch; `tests/unit/test_rules_loading.py` passes here. (2026-11-30 15:16 ET)
 - [x] Review findings fixed: a raise stays inside what the store can take, a restart waits for one worker, a stated count stops at the store's, a drain is named on every step it holds, unreadable limits are said, the scaler builds on the latest limits and waits for a lowering to take effect, `--clear` recovers a bad value, HOSTED-LOADS states the recovery rules. Twelve new tests failed before (`test_load_jobs.py`, `test_load_limits.py`). (2026-11-30 15:12 ET)
 - [ ] Code review (Standards, Spec, GoF) and merge.
 - [ ] Built and deployed.
