@@ -1808,16 +1808,15 @@ def _chain_with_sources(tmp_path, steps, inputs):
     return tmp_path / "chain.yaml", tmp_path / "sources"
 
 
-def test_a_step_names_its_input_and_the_source_holds_the_folder_and_its_root(tmp_path):
+def test_a_step_names_its_input_and_the_source_holds_the_folder(tmp_path):
     path, sources = _chain_with_sources(tmp_path, [
         {"name": "a", "source": "s", "target": "t", "input": "d2", "minutes": 1},
         {"name": "b", "source": "s", "target": "t", "input": "d1", "minutes": 1},
         {"name": "c", "source": "p", "target": "t", "minutes": 1}], {
-        "s": {"inputs": {"d1": {"folder": "s/d1"}, "d2": {"folder": "s/d2", "root": "proving"}}},
+        "s": {"inputs": {"d1": {"folder": "s/d1"}, "d2": {"folder": "s/d2"}}},
         "p": {"inputs": {"only": {"folder": "p/only"}}}})
-    got = {s["name"]: [(one["capture"], one.get("capture_root", "captures"), one["capture_run"]) for one in chain.loads(s)]
-           for s in chain.load_jobs(path, sources)}
-    assert got == {"a": [("s/d2", "proving", "l-a-d2")], "b": [("s/d1", "captures", "l-b-d1")], "c": [("p/only", "captures", "l-c-only")]}
+    got = {s["name"]: [(one["capture"], one["capture_run"]) for one in chain.loads(s)] for s in chain.load_jobs(path, sources)}
+    assert got == {"a": [("s/d2", "l-a-d2")], "b": [("s/d1", "l-b-d1")], "c": [("p/only", "l-c-only")]}
 
 
 def several(tmp_path):
@@ -1914,39 +1913,41 @@ def test_the_chain_file_holds_no_capture_folder_and_every_source_holds_its_own_i
 
 def test_each_step_resolves_to_the_folder_its_source_names():
     """The answer of every step, written once while it agreed with the load jobs file as it was before inputs moved to the sources."""
-    got = {name: [(one["capture"], one.get("capture_root", "captures")) for one in chain.loads(BY_NAME[name])] for name in BY_NAME}
+    got = {name: [one["capture"] for one in chain.loads(BY_NAME[name])] for name in BY_NAME}
+    ncen = ['sec.ncen-datasets/2025q4', 'sec.ncen-datasets/2026q1', 'sec.ncen-datasets/2026q2', 'sec.ncen-datasets/2026q3']
+    adv = ['iapd.adv/p07-2026-03', 'iapd.adv/p07-2026-06']
     assert got == {
-        'company': [('sec.submissions.company/all-76230', 'captures')],
-        'nport-registrant': [('sec.nport-datasets/2026q2', 'captures')],
-        'nport-fund': [('sec.nport-datasets/2026q2', 'captures')],
-        'person': [('sec.submissions.company/all-76230', 'captures')],
-        'openfigi-answers': [('openfigi/2026q2-nport', 'captures')],
-        'openfigi-tickers': [('openfigi/form4-tickers-20261109', 'captures')],
-        'openfigi-registration-tickers': [('openfigi/registration-tickers-20261127', 'captures')],
-        '13f-securities': [('sec.thirteenf.securities/p07-cohort', 'captures')],
-        '13f-securities-silver': [('sec.thirteenf.securities/p07-cohort', 'captures')],
-        'ncen-registrant': [('sec.ncen-datasets/2025q4', 'captures'), ('sec.ncen-datasets/2026q1', 'captures'), ('sec.ncen-datasets/2026q2', 'captures'), ('sec.ncen-datasets/2026q3', 'captures')],
-        'ncen-adviser': [('sec.ncen-datasets/2025q4', 'captures'), ('sec.ncen-datasets/2026q1', 'captures'), ('sec.ncen-datasets/2026q2', 'captures'), ('sec.ncen-datasets/2026q3', 'captures')],
-        'adv-mastering': [('iapd.adv/p07-2026-03', 'captures'), ('iapd.adv/p07-2026-06', 'captures')],
-        'adv-silver': [('iapd.adv/p07-2026-03', 'captures'), ('iapd.adv/p07-2026-06', 'captures')],
-        'adv-funds': [('iapd.adv/p07-2026-03', 'captures'), ('iapd.adv/p07-2026-06', 'captures')],
-        'adv-fund-advisers': [('iapd.adv/p07-2026-03', 'captures'), ('iapd.adv/p07-2026-06', 'captures')],
-        'ncen-fund': [('sec.ncen-datasets/2025q4', 'captures'), ('sec.ncen-datasets/2026q1', 'captures'), ('sec.ncen-datasets/2026q2', 'captures'), ('sec.ncen-datasets/2026q3', 'captures')],
-        'nport-security': [('sec.nport-datasets/2026q2', 'captures')],
-        'nport-security-other-keys': [('sec.nport-datasets/2026q2', 'captures')],
-        'ncen-class': [('sec.ncen-datasets/2025q4', 'captures'), ('sec.ncen-datasets/2026q1', 'captures'), ('sec.ncen-datasets/2026q2', 'captures'), ('sec.ncen-datasets/2026q3', 'captures')],
-        'nport-security-silver': [('sec.nport-datasets/2026q2', 'captures')],
-        'gleif-pairs': [('gleif/20260911-1600-publisher', 'captures')],
-        'gleif': [('gleif/20260911-1600-publisher', 'captures')],
-        'adv-custodians': [('iapd.adv/p07-2026-03', 'captures'), ('iapd.adv/p07-2026-06', 'captures')],
-        'ownership': [('sec.ownership/p07-cohort', 'captures')],
-        'ownership-symbols': [('sec.ownership/p07-cohort', 'captures')],
-        'ownership-silver': [('sec.ownership/p07-cohort', 'captures')],
-        '13f-filings': [('sec.thirteenf.filings/p07-managers', 'captures')],
-        'company-facts': [('company-facts/cohort-json', 'proving')],
-        'registration': [('sec.registration/s1-f1-originals', 'captures')],
-        'ipo': [('sec.submissions.company/all-76230', 'captures')],
-        'prospectus': [('sec.prospectus/first-424b4', 'captures')],
+        'company': ['sec.submissions.company/all-76230'],
+        'nport-registrant': ['sec.nport-datasets/2026q2'],
+        'nport-fund': ['sec.nport-datasets/2026q2'],
+        'person': ['sec.submissions.company/all-76230'],
+        'openfigi-answers': ['openfigi/2026q2-nport'],
+        'openfigi-tickers': ['openfigi/form4-tickers-20261109'],
+        'openfigi-registration-tickers': ['openfigi/registration-tickers-20261127'],
+        '13f-securities': ['sec.thirteenf.securities/p07-cohort'],
+        '13f-securities-silver': ['sec.thirteenf.securities/p07-cohort'],
+        'ncen-registrant': ncen,
+        'ncen-adviser': ncen,
+        'adv-mastering': adv,
+        'adv-silver': adv,
+        'adv-funds': adv,
+        'adv-fund-advisers': adv,
+        'ncen-fund': ncen,
+        'nport-security': ['sec.nport-datasets/2026q2'],
+        'nport-security-other-keys': ['sec.nport-datasets/2026q2'],
+        'ncen-class': ncen,
+        'nport-security-silver': ['sec.nport-datasets/2026q2'],
+        'gleif-pairs': ['gleif/20260911-1600-publisher'],
+        'gleif': ['gleif/20260911-1600-publisher'],
+        'adv-custodians': adv,
+        'ownership': ['sec.ownership/p07-cohort'],
+        'ownership-symbols': ['sec.ownership/p07-cohort'],
+        'ownership-silver': ['sec.ownership/p07-cohort'],
+        '13f-filings': ['sec.thirteenf.filings/p07-managers'],
+        'company-facts': ['company-facts/cohort-json'],
+        'registration': ['sec.registration/s1-f1-originals'],
+        'ipo': ['sec.submissions.company/all-76230'],
+        'prospectus': ['sec.prospectus/first-424b4'],
     }
 
 

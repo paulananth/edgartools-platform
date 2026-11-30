@@ -17,7 +17,6 @@ services:
       HOME: ${HOME}
       STORES: ${STORES:?}
       CAPTURES: ${CAPTURES:?}
-      PROVING: ${PROVING:?}
       LOGS: ${LOGS:?}
       RUN: ${RUN:?}
       LOAD_STORE: hosted  # the hosted stores: their instance bounds the load (load jobs file `stores:`)
@@ -33,7 +32,6 @@ services:
       - ${LOGS}:${LOGS}
       - ${MANIFESTS:?load.sh names the run documents' folder}:${MANIFESTS}
       - ${CAPTURES}:${CAPTURES}:ro
-      - ${PROVING}:${PROVING}:ro
 
   # Reads the worker's processes and the run's logs and serves them to Prometheus: Grafana shows the load with no checkout.
   # It shares the worker's process space (a `ps` here lists the load) and mounts every folder it only reads.

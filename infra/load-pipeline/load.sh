@@ -11,7 +11,7 @@
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
 # finished on it), and while another execution runs (one load at a time). It waits, up to
 # LOAD_DEADLINE_HOURS (default 2: the operator's window; a miss is reported once and the load goes on), and exits 0 only when the execution succeeded.
-# RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, CAPTURES, PROVING, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults.
+# RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, CAPTURES, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 plan=false finish=false force=false inlanes=false
@@ -32,7 +32,6 @@ docker pull -q "$image" >/dev/null || {
 export COMMIT="$commit"
 export STORES="${STORES:-$HOME/.config/edgartools/hosted}"
 export CAPTURES="${CAPTURES:-$HOME/.local/share/edgartools/mdm/captures}"
-export PROVING="${PROVING:-$HOME/.local/share/edgartools/mdm/proving}"
 export LOGS="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
 mkdir -p "$LOGS"
 RUN="$(bash "$here/run-label.sh" local)"

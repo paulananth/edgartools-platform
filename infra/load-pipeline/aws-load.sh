@@ -81,11 +81,11 @@ for step; do  # a name the image does not know is refused before anything is cop
   printf '%s\n' "$names" | grep -qx -- "$step" || { echo "no step named $step in the loader image" >&2; exit 2; }
 done
 
-# The captures the load jobs file reads, each under the root its source names, and no other folder. A folder already copied costs one listing.
+# The captures the load jobs file reads, and no other folder. A folder already copied costs one listing.
 folders="$(in_image -c 'import sys; sys.path.insert(0, "/app/skills/data-operations/scripts"); import load_jobs as L
-print("\n".join(sorted({d.get("capture_root", "captures") + " " + d["capture"] for s in L.load_jobs() for d in s.get("deliveries", ())})))')"
-while read -r root folder; do
-  aws s3 sync --only-show-errors --exclude '.DS_Store' --exclude '*/.DS_Store' "$data/$root/$folder" "s3://$bucket/load/$root/$folder"
+print("\n".join(sorted({d["capture"] for s in L.load_jobs() for d in s.get("deliveries", ())})))')"
+while read -r folder; do
+  aws s3 sync --only-show-errors --exclude '.DS_Store' --exclude '*/.DS_Store' "$data/captures/$folder" "s3://$bucket/load/captures/$folder"
 done <<< "$folders"
 echo "captures: in s3://$bucket/load"
 
