@@ -128,35 +128,16 @@ locals {
       # A capture is tens of thousands of small files: their number, not their size, sets the time.
       "aws configure set default.s3.max_concurrent_requests 100",
       "aws s3 sync --only-show-errors ${local.s3}/captures /data/mdm/captures",
-      # A task started again for the same run carries on from its state file and its run documents.
-      "aws s3 sync --only-show-errors ${local.s3}/runs/${var.run}/logs /data/load-logs",
-      "aws s3 sync --only-show-errors ${local.s3}/runs/${var.run}/manifests /data/manifests",
     ],
   ))
 
-  # The run's record outlives the task: its logs, its run documents and the loader's error log are copied every minute,
-  # each by its own loop so a long copy holds up no other, and the first two once more at the stop. This container also
-  # bounds the task: when it ends after `max_hours`, the task stops with it.
+  # This container bounds the task: when it ends after `max_hours`, the task stops with it. The run's state file and logs stay
+  # on the task's disk, and the launch script takes them from the exporter before it stops the task: the bucket holds the
+  # captures and nothing a load writes. The run documents (frozen rules, input manifests) are the task's own too.
   keep = <<-EOT
-    record=${local.s3}/runs/${var.run}
-    errors=${local.home}/.config/edgartools/hosted/load-errors.log
-    started=$(date +%s)
-    logs() {
-      aws s3 sync --only-show-errors /data/load-logs $record/logs
-      [ ! -f $errors ] || aws s3 cp --only-show-errors $errors $record/errors/load-errors-$started.log
-    }
-    documents() { aws s3 sync --only-show-errors /data/manifests $record/manifests; }
-    while true; do logs || true; sleep 60; done & copying_logs=$!
-    while true; do documents || true; sleep 60; done & copying_documents=$!
-    finish() {
-      kill $copying_logs $copying_documents 2>/dev/null
-      logs; documents
-      exit 0
-    }
-    trap finish TERM
+    trap 'exit 0' TERM
     sleep $((${var.max_hours} * 3600)) & wait $!
     echo "the load task reached its bound of ${var.max_hours} hours: stopping"
-    finish
   EOT
 
   exporter_port = 9108
@@ -297,11 +278,6 @@ data "aws_iam_policy_document" "task" {
     resources = ["arn:aws:s3:::${local.bucket}/load/*"]
   }
 
-  # The captures are read only: a task writes its own run's record and nothing else.
-  statement {
-    actions   = ["s3:PutObject"]
-    resources = ["arn:aws:s3:::${local.bucket}/load/runs/${var.run}/*"]
-  }
 }
 
 resource "aws_iam_role_policy" "task" {
@@ -420,6 +396,3 @@ output "secret_arn" {
   value = aws_secretsmanager_secret.logins.arn
 }
 
-output "record" {
-  value = "${local.s3}/runs/${var.run}"
-}

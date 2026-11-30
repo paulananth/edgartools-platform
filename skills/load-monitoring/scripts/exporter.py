@@ -10,10 +10,11 @@ Run it from the checkout whose code should be read, with the repository's enviro
 """
 import argparse
 import importlib.util
+import io
 import os
 import sys
+import tarfile
 import threading
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -120,13 +121,34 @@ class Reading:
             time.sleep(self.interval)
 
 
+def logs_archive(logs: Path, errors: Path) -> bytes:
+    """The run's logs folder (its state file and every step's log) and the loader's error log, as one tar: what a load
+    leaves behind, taken from the task before it stops. Small text files; nothing else is read."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w") as tar:
+        for path in sorted(logs.iterdir()) if logs.is_dir() else []:
+            if path.is_file():
+                tar.add(path, arcname=path.name)
+        if errors.is_file():
+            tar.add(errors, arcname=errors.name)
+    return out.getvalue()
+
+
 def serve(port: int, interval: int, sample_seconds: int, run: str) -> None:
     reading = Reading(interval, sample_seconds, run)
     threading.Thread(target=reading.loop, daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
-            if self.path.split("?")[0] != "/metrics":
+            route = self.path.split("?")[0]
+            if route == "/logs.tar":
+                body = logs_archive(Path(os.environ["LOGS"]), Path(os.environ["STORES"]) / "load-errors.log")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-tar")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if route != "/metrics":
                 self.send_error(404)
                 return
             age = time.time() - reading.at if reading.at else 0.0

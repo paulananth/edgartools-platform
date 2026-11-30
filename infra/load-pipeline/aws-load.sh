@@ -14,10 +14,10 @@
 #
 # RUN names the load: unset, the script makes a fresh label (run-label.sh: aws-<date>, never one used before, as a cleared store needs);
 # set, it resumes that load. It prints the label. `--catalog` needs the finished run's RUN. One load at a time. The load reads captured
-# files only: the task holds no provider identity. The run's state file and logs are in s3://<bronze>/load/runs/<RUN>/. When
-# the execution succeeds, the run's logs are copied to this Mac and each done step's quality results and status are published
-# to the catalog (OpenMetadata on this Mac, which the task cannot reach): the catalog's server must be up, else the outcome
-# is a note and `--catalog` publishes it later.
+# files only: the task holds no provider identity. Nothing a load writes goes to the bucket: the task keeps the run's state file, logs
+# and documents on its disk, and the script takes the logs from the task's exporter before it stops the task. When
+# the execution ends, each done step's quality results and status are published to the catalog (OpenMetadata on this Mac, which
+# the task cannot reach): the catalog's server must be up, else the outcome is a note and `--catalog` publishes it later.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 terraform_root="$here/../terraform/load-machine"
@@ -48,13 +48,10 @@ else
 fi
 export RUN
 
-# The run's logs (its state file and every step's log) come back from the bronze bucket to where load_jobs.py reads them, and it
-# publishes each done step's quality results and status (`--catalog-status`). Never a reason to fail a load.
+# The run's logs (its state file and every step's log) are on this Mac once a load has ended (`pull_logs`); this publishes each
+# done step's quality results and status (`--catalog-status`). Never a reason to fail a load.
 publish_catalog() {
-  local logs="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
-  mkdir -p "$logs"
-  aws s3 sync --only-show-errors "s3://$bucket/load/runs/$RUN/logs" "$logs" &&
-    (cd "$here/../.." && uv run --no-sync python skills/data-operations/scripts/load_jobs.py --run "$RUN" --catalog-status)
+  (cd "$here/../.." && uv run --no-sync python skills/data-operations/scripts/load_jobs.py --run "$RUN" --catalog-status)
 }
 if [ "$catalog_only" = true ]; then publish_catalog; exit; fi
 
@@ -147,10 +144,21 @@ echo "task ${task##*/}: starting"
 execution='' result=''
 # The load monitor runs in the repository's environment (`uv run`), as its skill does: the system python3 can be too old for it.
 monitor() { (cd "$here/../.." && uv run --no-sync python skills/load-monitoring/scripts/monitoring.py target "$@") >/dev/null 2>&1; }
-stop() {  # whatever ends this script: no execution is left waiting, and the task is gone, its record copied, before it returns
+# The run's state file and logs are on the task's disk: they come to this Mac, from the task's exporter, before the task is stopped.
+pull_logs() {
+  local logs="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
+  mkdir -p "$logs"
+  if [[ "${address:-}" =~ $ipv4 ]] && curl -fsS --max-time 120 "http://$address:$exporter_port/logs.tar" | tar -x -C "$logs"; then
+    logs_taken=true
+  else
+    echo "logs: could not be taken from the task's exporter: the run's state file is lost with the task" >&2
+  fi
+}
+stop() {  # whatever ends this script: no execution is left waiting, and the task is gone, its logs taken, before it returns
   monitor || echo "monitor: could not point Grafana back at this Mac's exporter: monitoring.py target" >&2
   [ -z "$execution" ] || [ "$result" != RUNNING ] ||
     aws stepfunctions stop-execution --execution-arn "$execution" --cause "the launch script ended" >/dev/null || true
+  [ "${logs_taken:-false}" = true ] || pull_logs || true
   aws ecs stop-task --cluster "$cluster" --task "$task" --reason "the load ended" >/dev/null &&
     aws ecs wait tasks-stopped --cluster "$cluster" --tasks "$task" && echo "task ${task##*/}: stopped"
 }
@@ -205,7 +213,8 @@ while [ "$result" = RUNNING ]; do
     result=TASK_STOPPED
   fi
 done
-echo "execution ${execution##*:} ${result}; record: $(tf output -raw record)"
+echo "execution ${execution##*:} ${result}"
+pull_logs
 [ "$result" = SUCCEEDED ] || {
   aws stepfunctions get-execution-history --execution-arn "$execution" --reverse-order --max-results 20 | jq -r '.events[]
     | (.taskFailedEventDetails // .taskTimedOutEventDetails // .executionFailedEventDetails

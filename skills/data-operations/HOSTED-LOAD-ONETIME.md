@@ -13,7 +13,7 @@ takes over.
    owner login), the merge policy and every Dataset Contract registered, every worker profile granted, the silver tables created. The report
    says which steps ran and which did not; never write a step off without reading why.
 4. Do not set `RUN`: the load scripts make a fresh label (`infra/load-pipeline/run-label.sh`: `aws-<date ET>` or `local-<date ET>`, `-2`, `-3` when
-   taken; taken means a state file in the logs folder or, on AWS, a run folder in the bronze bucket) and print it. Confirm the state is fresh (zero
+   taken; taken means a state file in the logs folder, where a load's logs come to this Mac when it ends) and print it. Confirm the state is fresh (zero
    done steps) and take the step count from the current loader's job list. Set `RUN=<printed label>` only to resume this same load.
 
 ## Add: a source or a step

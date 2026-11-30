@@ -333,3 +333,21 @@ def test_agent_relay_queries_the_existing_prometheus_datasource():
     assert called[0][0] == "GET"
     assert called[0][1].startswith("/api/datasources/proxy/uid/prometheus/api/v1/query?")
     assert "%7B__name__%3D~%22load_." in called[0][1]
+
+
+def test_the_logs_archive_holds_the_state_file_every_step_log_and_the_error_log_and_nothing_else(tmp_path):
+    import io
+    import tarfile
+
+    logs = tmp_path / "logs"
+    (logs / "nested").mkdir(parents=True)
+    (logs / "chain-r.log").write_text("state")
+    (logs / "chain-r-company.log").write_text("step")
+    (logs / "nested" / "deep.log").write_text("not taken")
+    errors = tmp_path / "load-errors.log"
+    errors.write_text("errors")
+    with tarfile.open(fileobj=io.BytesIO(exporter.logs_archive(logs, errors))) as tar:
+        assert {member.name: tar.extractfile(member).read() for member in tar} == {
+            "chain-r-company.log": b"step", "chain-r.log": b"state", "load-errors.log": b"errors"}
+    with tarfile.open(fileobj=io.BytesIO(exporter.logs_archive(tmp_path / "none", tmp_path / "none.log"))) as tar:
+        assert tar.getnames() == []
