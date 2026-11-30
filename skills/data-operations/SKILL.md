@@ -293,12 +293,8 @@ its own: `sources/<source>/inputs.yaml` lists each delivery by name with its fol
 and a step of `rules/load-jobs.yaml` loads them all in order, or names one kind with `input:`. A step's name holds no date: a new file is a line there. Read that file, never a list copied here;
 `load_jobs.py --list` shows each step's resolved folder. A new delivery is a new entry there.
 
-**A load never proves.** It reads the deliveries its steps name from `captures/` only: there is no second root for a
-proving folder, and no proving run comes before a load or inside it. This holds for every stage a step runs (extract,
-transformation, merge, silver). A check of a rule change belongs to
-[Choose the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof), on a disposable store, never in a load.
-
-`~/edgar-local-tmp/` holds working copies from earlier tests.
+**A load never proves.** It reads its deliveries from `captures/` only, at every stage (extract, transformation, merge,
+silver): no second root, no proving run before or inside it. Check a rule change on a disposable store ([cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
 
 ### When it stops
 
