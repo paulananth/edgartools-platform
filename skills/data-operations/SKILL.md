@@ -397,7 +397,7 @@ merges, expand every source's targets into one table, setting by setting (grain,
 lease settings, workers), and explain each difference by the data. A setting no code reads at that target's
 grain is deleted. A captured file is read once however many targets read it: a load takes the extract another
 target of the stores wrote from the same content with the same rules and worker code (kept by content under the
-manifest root's `extracts` folder), so give two targets that need the same extract the same rules file and context.
+manifest root's `extracts` folder; a run makes its own when a taken one is removed), so give two targets that need the same extract the same rules file and context.
 A second target stays only where it is a second publication or lands another table. Do not write a source-specific driver script: a missing step is a gap in
 `load`, fixed there. `--workers` is the one setting an operator sizes: processes on each step. A source's
 `execution.workers` is threads inside one read unit, worth setting to 2 only where a unit reads many files.
