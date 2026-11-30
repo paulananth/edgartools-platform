@@ -11,7 +11,7 @@ SQL procedures/tasks, access-control bindings, or runtime secret values.
 
 ```text
 bootstrap-state/
-load-machine/             # the hosted load: state machine, activity, task definition, their roles, empty secret, exporter port
+load-machine/             # the hosted load: its state machines, activity, task definition, roles, empty secret, exporter port
 access/
   aws/accounts/{dev,prod}/        # IAM, SNS trust policies, ECS task roles
 accounts/
@@ -26,11 +26,11 @@ modules/
 
 ## The load machine
 
-`load-machine/` holds the one workload: the load's Step Functions state machine and activity, the Fargate task that
-runs the loader image, the roles those two assume and the empty secret its logins go in. It uses the passive roots'
+`load-machine/` holds the one workload: the run state machine (one whole load), the load state machine and activity it
+runs, the Fargate task that runs the loader image, their roles and the empty secret its logins go in. It uses the passive roots'
 network, cluster, registry and bronze bucket by name and changes none of them.
-`infra/load-pipeline/aws-load.sh` applies it with an AWS admin profile, writes the secret's value and starts a load
-([hosted loads](../../skills/data-operations/HOSTED-LOADS.md#where-a-load-runs)). Applying it runs nothing.
+`infra/load-pipeline/aws-deploy.sh` applies it with an AWS admin profile; `aws-publish.sh` writes the secret's value; a load
+is an execution of the run state machine ([hosted loads](../../skills/data-operations/HOSTED-LOADS.md#where-a-load-runs)). Applying it runs nothing.
 
 ## AWS Principal Model
 

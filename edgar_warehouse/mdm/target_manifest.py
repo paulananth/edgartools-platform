@@ -181,7 +181,8 @@ def _record(step: dict, run: _Run, units: dict) -> list[dict]:
                 *({"key": key, **raw_capture.document(run.folder, run.receipts, key)}
                   for key in run.keys if key not in run.always),
                 *({"key": other, **raw_capture.verified(run.folder, other, sha256)[0]}
-                  for key in run.keys for other, sha256 in run.companions[key])])))]
+                  for other, sha256 in raw_capture.ahead(
+                      run.folder, [held for key in run.keys for held in run.companions[key]], lambda held: held[0]))])))]
 
 
 def _read_step_of(step: dict, run: _Run) -> str:
@@ -306,7 +307,7 @@ def write_manifest(
             raise ValueError(f"Run file {name} ({path}) is not a readable JSON file: {error}") from None
     capture_properties = {"receipts_sha256": None}
     for match in declared["matches"]:
-        receipts_raw, _ = raw_capture.receipts(Path(capture).resolve())
+        receipts_raw, _ = raw_capture.receipts(raw_capture.located(capture))
         capture_properties["receipts_sha256"] = hashlib.sha256(receipts_raw).hexdigest()
         found = loaded[match["file"]]
         for part in match["path"].split("."):
@@ -346,7 +347,7 @@ def write_manifest(
     if prepare:
         _prepared_shape(by_name, prepare[0], keys_of, contracts)
     limit = reading["execution"]["max_artifacts"]
-    folder = Path(capture).resolve()
+    folder = raw_capture.located(capture)
     receipts_raw, receipts = raw_capture.receipts(folder)
     rows = raw_capture.rows(receipts_raw)
     keys = json.loads(read_bounded(Path(documents).resolve(), DOCUMENTS_BYTES))
@@ -379,7 +380,7 @@ def write_manifest(
         return {"source": source, "source_code": dataset, "target": target, "manifest": None,
                 "publication": None, "policy_digest": policy, "scope": scope}
     # Each document equal to its receipt before it is frozen; its size cuts the read units.
-    sized = [(key, len(raw_capture.document_bytes(folder, receipts, key))) for key in keys]
+    sized = [(key, len(raw_capture.document_bytes(folder, receipts, key))) for key in raw_capture.ahead(folder, keys)]
     # The publication is the documents themselves (key and receipt), not the
     # list file's bytes: the same documents are one publication.
     documents_hash = digest([[key, receipts[key], *paired[key]] for key in keys])

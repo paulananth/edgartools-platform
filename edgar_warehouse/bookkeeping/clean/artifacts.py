@@ -2,15 +2,37 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import math
 import os
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from .config import Blocked, canonical, reference
+
+# S3 objects fetched at once. In region one small read waits about 50 ms alone and about 3 ms among 32, so tens of
+# thousands read one at a time take an hour.
+READERS = 32
+# What is held fetched ahead: no object over the first bound, no group over the second. Any other is read, or streamed,
+# when its turn comes.
+AHEAD_BYTES = 8 * 1024**2
+AHEAD_GROUP_BYTES = 64 * 1024**2
+
+
+@lru_cache(maxsize=None)
+def _client(process: int):
+    """One S3 client a process, shared by its artifact stores: making one, and its first connection, costs many reads, and
+    a step of one-file units reads through a store of its own each. Keyed by the process, since a forked one must not
+    share its parent's connections."""
+    import boto3
+    from botocore.config import Config
+    return boto3.client("s3", config=Config(max_pool_connections=READERS))
 
 
 def json_value(data: bytes):
@@ -56,22 +78,76 @@ def _read_bounded(stream, max_bytes: int, size: int | None = None) -> bytes:
     return bytes(data)
 
 
+class _Room:
+    """The bytes a group may still hold, shared by the threads that fetch it."""
+
+    def __init__(self, size: int):
+        self.left, self.lock = size, threading.Lock()
+
+    def take(self, size: int) -> bool:
+        with self.lock:
+            if size > self.left:
+                return False
+            self.left -= size
+            return True
+
+
 class Artifacts:
     def __init__(self, s3=None):
         self._s3 = s3
+        self._ahead: dict[str, bytes] = {}  # fetched ahead and not yet read
 
     @property
     def s3(self):
         if self._s3 is None:
-            import boto3
-            self._s3 = boto3.client("s3")
+            self._s3 = _client(os.getpid())
         return self._s3
+
+    def ahead(self, items, uri):
+        """`items` in order, in groups of READERS. Before a group is handed out, the S3 objects `uri(item)` names are
+        fetched together; the next read or stream of one takes it from here. A local file is not fetched ahead, and a
+        fetch that fails is left to its read, which says why."""
+        items = list(items)
+        for start in range(0, len(items), READERS):
+            group = items[start:start + READERS]
+            wanted = [name for name in dict.fromkeys(map(uri, group)) if name.startswith("s3://")]
+            try:
+                if wanted:
+                    _ = self.s3  # made once, before the threads share it
+                    room = _Room(AHEAD_GROUP_BYTES)
+                    with ThreadPoolExecutor(READERS) as pool:
+                        for name, data in zip(wanted, pool.map(lambda name: self._small(name, room), wanted)):
+                            if data is not None:
+                                self._ahead[name] = data
+                yield group
+            finally:
+                for name in wanted:
+                    self._ahead.pop(name, None)
+
+    def _object(self, uri: str):
+        location = urlparse(uri)
+        return self.s3.get_object(Bucket=location.netloc, Key=location.path.lstrip("/"))
+
+    def _small(self, uri: str, room: "_Room") -> bytes | None:
+        try:
+            response = self._object(uri)
+            stream = response["Body"]
+            try:
+                size = response.get("ContentLength")
+                fits = type(size) is int and 0 <= size <= AHEAD_BYTES and room.take(size)
+                return stream.read() if fits else None
+            finally:
+                stream.close()
+        except Exception:  # noqa: BLE001  its own read raises it
+            return None
 
     def read(self, uri: str, *, max_bytes: int | None = None) -> bytes:
         location = urlparse(uri)
         try:
             if location.scheme == "s3":
-                response = self.s3.get_object(Bucket=location.netloc, Key=location.path.lstrip("/"))
+                held = self._ahead.pop(uri, None)
+                response = ({"Body": io.BytesIO(held), "ContentLength": len(held)} if held is not None
+                            else self._object(uri))
                 stream = response["Body"]
                 try:
                     if max_bytes is None:
@@ -122,7 +198,8 @@ class Artifacts:
         with tempfile.TemporaryFile(mode="w+b") as snapshot:
             try:
                 if location.scheme == "s3":
-                    source = self.s3.get_object(Bucket=location.netloc, Key=location.path.lstrip("/"))["Body"]
+                    held = self._ahead.pop(ref["uri"], None)
+                    source = io.BytesIO(held) if held is not None else self._object(ref["uri"])["Body"]
                 elif location.scheme == "file" and location.netloc in ("", "localhost"):
                     source = Path(unquote(location.path)).open("rb")
                 else:

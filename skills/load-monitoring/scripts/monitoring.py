@@ -5,7 +5,7 @@
     uv run --no-sync python monitoring.py status    what runs, whether Prometheus scrapes the exporter, whether the dashboard is there
     uv run --no-sync python monitoring.py stop      stop the exporter and the containers; the dashboard's data stays
     uv run --no-sync python monitoring.py target [<host:port>]   the exporter Prometheus reads: a load task's on AWS, or
-                                                    with no address this Mac's (infra/load-pipeline/aws-load.sh sets both)
+                                                    with no address this Mac's (infra/load-pipeline/aws-monitor.sh sets both)
     uv run --no-sync python monitoring.py stream --run <label>  emit only meaningful progress events from Prometheus
 
 The admin login is generated once into a private file (mode 0600) and never printed. The dashboard is pushed from

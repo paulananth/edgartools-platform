@@ -26,7 +26,7 @@ def register_mdm_subparser(subparsers: argparse._SubParsersAction) -> None:
                                  "captured documents, from the source's Bookkeeping section (version 2)")
     capture.add_argument("--source", required=True, help="The source under sources/")
     capture.add_argument("--target", default="mastering", help="The source's Bookkeeping target (default mastering)")
-    capture.add_argument("--capture", required=True, help="A capture folder: receipts.jsonl and bronze/")
+    capture.add_argument("--capture", required=True, help="A capture folder (receipts.jsonl and bronze/): on this disk, or s3://bucket/prefix")
     capture.add_argument("--documents", required=True, help="JSON file: this bundle's documents by receipt key (at most 512)")
     capture.add_argument("--capture-run", required=True, help="Approved capture run ID")
     capture.add_argument("--output", required=True)

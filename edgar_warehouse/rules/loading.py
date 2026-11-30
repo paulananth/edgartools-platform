@@ -366,11 +366,11 @@ def _handle(args) -> int:
         loader = Loader(source=args.source, target=args.target, stores=args.stores.expanduser(),
                         workers=args.workers, minutes=args.minutes, at_a_time=args.bundles)
         if args.plan:
-            print(json.dumps(loader.plan(capture=args.capture.expanduser()), indent=1, sort_keys=True))
+            print(json.dumps(loader.plan(capture=args.capture), indent=1, sort_keys=True))
             return 0
         if not args.capture_run:
             raise RunStopped("--capture-run is required unless --plan")
-        result = loader.load(capture=args.capture.expanduser(), capture_run=args.capture_run,
+        result = loader.load(capture=args.capture, capture_run=args.capture_run,
                              as_of=args.as_of or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                              facts=args.fact or [], run_files=args.file or [], revision=args.revision, force=args.force,
                              links=not args.no_links)
@@ -391,7 +391,8 @@ def register(subparsers) -> None:
         description=__doc__.split("\n\n", 1)[1], formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", required=True, help="The source, a folder under sources/")
     parser.add_argument("--target", default="mastering", help="Its Bookkeeping target (default mastering)")
-    parser.add_argument("--capture", required=True, type=Path, help="The capture folder (receipts.jsonl and its files)")
+    parser.add_argument("--capture", required=True, type=raw_capture.located,
+                        help="The capture folder (receipts.jsonl and its files): on this disk, or s3://bucket/prefix")
     parser.add_argument("--capture-run", help="The capture's approved run ID (not needed with --plan)")
     parser.add_argument("--plan", action="store_true",
                         help="Print what this load would do (runs it would finish or leave and why, documents, "

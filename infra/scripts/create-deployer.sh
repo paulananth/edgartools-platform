@@ -433,7 +433,8 @@ Named profile:
 
 Use for application rollout only (for example, starting a load):
 
-  AWS_PROFILE=${DEPLOYER_NAME} bash infra/load-pipeline/aws-load.sh
+  AWS_PROFILE=${DEPLOYER_NAME} aws stepfunctions start-execution --region ${REGION} --name aws-<date> \\
+    --state-machine-arn arn:aws:states:${REGION}:<account>:stateMachine:edgartools-prod-load-run
 
 Do not use this key for Terraform admin applies. Store it immediately and rotate
 or delete it when you move to IAM Identity Center or CI OIDC.

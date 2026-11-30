@@ -187,7 +187,8 @@ when a run last completed.
 
 - The target is `sec.company` / `mastering` in hosted MDM (Snowflake Postgres),
   not Gold or `sec.company-facts`.
-- Search `~/.local/share/edgartools/load-logs/` and
+- An AWS load's log is in CloudWatch (`/edgartools/prod/load`). For a load on
+  this machine, search `~/.local/share/edgartools/load-logs/` and
   `~/.local/share/edgartools/hosted-prod/manifests/load/sec.company/mastering/`.
 - Use the same private store environment as the load; never print connection URLs.
 

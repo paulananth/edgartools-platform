@@ -10,10 +10,8 @@ Run it from the checkout whose code should be read, with the repository's enviro
 """
 import argparse
 import importlib.util
-import io
 import os
 import sys
-import tarfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -66,9 +64,8 @@ def render(snapshot: dict, age: float = 0.0) -> str:
                   sample("load_step_elapsed_minutes", row["elapsed"], **who),
                   sample("load_step_bound_minutes", row["bound"], **who),
                   sample("load_step_log_age_minutes", row["log_age"], **who),
-                  *([] if row["cpu"] is None else
-                    [sample("load_step_cpu_percent", row["cpu"], **who),
-                     sample("load_step_memory_mb", row["memory_mb"], **who)]),
+                  sample("load_step_cpu_percent", row["cpu"], **who),
+                  sample("load_step_memory_mb", row["memory_mb"], **who),
                   sample("load_step_rows_per_minute", row["rows_per_min"], store=row["store"], **who),
                   sample("load_step_cause", 1, **who, cause=row["why"][-1])]
         if row.get("bundles") is not None:
@@ -121,19 +118,6 @@ class Reading:
             time.sleep(self.interval)
 
 
-def logs_archive(logs: Path, errors: Path) -> bytes:
-    """The run's logs folder (its state file and every step's log) and the loader's error log, as one tar: what a load
-    leaves behind, taken from the task before it stops. Small text files; nothing else is read."""
-    out = io.BytesIO()
-    with tarfile.open(fileobj=out, mode="w") as tar:
-        for path in sorted(logs.iterdir()) if logs.is_dir() else []:
-            if path.is_file():
-                tar.add(path, arcname=path.name)
-        if errors.is_file():
-            tar.add(errors, arcname=errors.name)
-    return out.getvalue()
-
-
 def serve(port: int, interval: int, sample_seconds: int, run: str) -> None:
     reading = Reading(interval, sample_seconds, run)
     threading.Thread(target=reading.loop, daemon=True).start()
@@ -141,13 +125,6 @@ def serve(port: int, interval: int, sample_seconds: int, run: str) -> None:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
             route = self.path.split("?")[0]
-            if route == "/logs.tar":
-                body = logs_archive(Path(os.environ["LOGS"]), Path(os.environ["STORES"]) / "load-errors.log")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/x-tar")
-                self.end_headers()
-                self.wfile.write(body)
-                return
             if route != "/metrics":
                 self.send_error(404)
                 return

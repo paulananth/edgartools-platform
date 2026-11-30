@@ -247,12 +247,6 @@ def test_status_reads_an_aws_target_without_asking_for_the_macs_exporter(monkeyp
     assert "a load task's on AWS: 192.0.2.10:9108" in capsys.readouterr().out
 
 
-def test_a_step_whose_processes_run_elsewhere_publishes_no_cpu_or_memory_rather_than_a_zero():
-    row = {**SNAPSHOT["running"][0], "cpu": None, "memory_mb": None}
-    text = exporter.render({**SNAPSHOT, "running": [row]})
-    assert "load_step_attempt{" in text
-    assert "load_step_cpu_percent" not in text and "load_step_memory_mb" not in text
-
 def prometheus_load_response(run_hash="5e09562eab856465261e35c5fbf0b4e0874cafa93c19e5729b225f3f6fbc453b",
                              state="progressing", bundles=2, complete=0, done=1, failed="failed",
                              bundle_total=100, attempt=1):
@@ -333,21 +327,3 @@ def test_agent_relay_queries_the_existing_prometheus_datasource():
     assert called[0][0] == "GET"
     assert called[0][1].startswith("/api/datasources/proxy/uid/prometheus/api/v1/query?")
     assert "%7B__name__%3D~%22load_." in called[0][1]
-
-
-def test_the_logs_archive_holds_the_state_file_every_step_log_and_the_error_log_and_nothing_else(tmp_path):
-    import io
-    import tarfile
-
-    logs = tmp_path / "logs"
-    (logs / "nested").mkdir(parents=True)
-    (logs / "chain-r.log").write_text("state")
-    (logs / "chain-r-company.log").write_text("step")
-    (logs / "nested" / "deep.log").write_text("not taken")
-    errors = tmp_path / "load-errors.log"
-    errors.write_text("errors")
-    with tarfile.open(fileobj=io.BytesIO(exporter.logs_archive(logs, errors))) as tar:
-        assert {member.name: tar.extractfile(member).read() for member in tar} == {
-            "chain-r-company.log": b"step", "chain-r.log": b"state", "load-errors.log": b"errors"}
-    with tarfile.open(fileobj=io.BytesIO(exporter.logs_archive(tmp_path / "none", tmp_path / "none.log"))) as tar:
-        assert tar.getnames() == []

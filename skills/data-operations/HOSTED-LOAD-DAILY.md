@@ -14,14 +14,13 @@ every step and writes nothing: that is a normal result, not a failure. Daily nam
    competing run over the same resources, and never take a new label to hide a failed one.
 2. **The delivery is there.** Acquisition supplies the files and completion evidence; the gate's `CAPTURES` check proves each step's receipts are readable.
    Replaying an old capture is not fresh data. A source whose delivery is absent or partial is deferred with its genuine dependants; independent work proceeds.
-3. **Start it.** `infra/load-pipeline/aws-load.sh` with no `RUN`: it makes a fresh label (`aws-<date ET>`, `-2`, `-3` for another run the same day), prints it, runs the
-   gate as the first state, then every lane and the finish. Never `--force`, never a reset, never a hand-picked label for a new run.
+3. **Start it.** One execution of `edgartools-prod-load-run`, named `aws-<date ET>` (`-2`, `-3` for another run the same day: HOSTED-LOADS, "Where a load
+   runs", has the command). It runs the gate as the first state, then every lane, the finish and the mirror's refresh. Never `force`, never a reset.
 4. **Read the result.** `chain done` in the state file; each step's loaded counts. New or changed files are loaded; unchanged files cost one call each; a changed rule,
    policy, RDM version or other shared input changes the processing identity, so the files it covers load again by design. Columns, keys or meaning that drifted
    hold the affected step for onboarding, refining-rules or data-quality: they are not repaired in the load.
-5. **After it.** The mirror is refreshed and each step's quality results and status are published to the catalog by `aws-load.sh` (OpenMetadata up); `aws-load.sh --catalog`
-   with the run's `RUN` does the publish alone if the catalog was down.
-6. **Failure or a stop.** The same label resumes (HOSTED-LOADS, "A failure stops only what depends on it"; "Stopping loads"). A load that ends at once with no step run read a stale state
+5. **After it.** `infra/load-pipeline/aws-catalog.sh <run>` publishes each step's quality results and status to the catalog (OpenMetadata up).
+6. **Failure or a stop.** On the Mac the same label resumes; on AWS a new execution carries on from what each store holds (HOSTED-LOADS, "A failure stops only what depends on it"; "Stopping loads"). A load that ends at once with no step run read a stale state
    file after a reset: that is a one-time-load matter.
 
 ## Prove an unchanged rerun

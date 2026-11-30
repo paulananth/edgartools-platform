@@ -24,7 +24,7 @@ A load neither reads nor writes it. After a load, `load_jobs.py --catalog-status
 verified quality results (`rules catalog publish --bookkeeping-run`, the flag that carries a load's quality receipts; `--results` is a direct
 silver run's file, ignored beside it), then the target Pipeline's status (`rules catalog status --bookkeeping-run`), when the catalog's address
 and token are in its private file (`OPENMETADATA_ENV_FILE`, else `~/.config/edgartools/openmetadata.env`, else the checkout's `.env`). After a
-load on AWS, `aws-load.sh` brings the run's logs back from the bronze bucket and publishes (`--catalog` does only that). What cannot be
+load on AWS, `infra/load-pipeline/aws-catalog.sh <run>` reads the run's log from CloudWatch and publishes. What cannot be
 published is a note in the run's state file, and a step's status is published whether or not its quality results were.
 
 After a reset the catalog still says "Successful" for each step from before: history, which each step's new run supersedes. Read a status
@@ -172,7 +172,7 @@ Read [INSTALL-SOURCE.md](INSTALL-SOURCE.md) when the task is to load and master 
 
 ## Load a capture
 
-One command loads a captured delivery through one source's target, from start to finish. It knows no source, target or store by name. Everything comes from the rules files and the stores folder you give it.
+One command loads a captured delivery through one source's target, from start to finish. It knows no source, target or store by name. Everything comes from the rules files and the stores folder you give it. `--capture` is a folder or `s3://bucket/prefix`, read where it is: never copy a capture to load it.
 
 ```bash
 edgar-warehouse load \
@@ -288,8 +288,8 @@ securities and 13F securities in the same way.
 
 ### Where retained files are
 
-Under `~/.local/share/edgartools/mdm/`, `captures/` holds every delivery a load reads. A source names
-its own: `sources/<source>/inputs.yaml` lists each delivery by name with its folder under `captures/`,
+The captures folder (`CAPTURES`) holds every delivery a load reads: `~/.local/share/edgartools/mdm/captures/` on this machine,
+`s3://<bronze>/load/captures/` for an AWS load. A load reads it where it is. `sources/<source>/inputs.yaml` lists each delivery with its folder there,
 and a step of `rules/load-jobs.yaml` loads them all in order, or names one kind with `input:`. A step's name holds no date: a new file is a line there. Read that file, never a list copied here; `load_jobs.py --list` shows each step's resolved folder.
 
 **A load never proves.** It reads its deliveries from `captures/` only, at every stage (extract, transformation, merge,

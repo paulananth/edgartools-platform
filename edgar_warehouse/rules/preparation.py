@@ -202,7 +202,7 @@ def prepare_load(*, reading, target, capture, folder, facts, as_of, deadline, sa
     for step in declared:
         if step["method"] not in METHODS:
             raise RunStopped(f"Unknown automatic preparation method {step['method']}")
-    return [METHODS[step["method"]](options=step["options"], capture=capture.resolve(),
+    return [METHODS[step["method"]](options=step["options"], capture=raw_capture.located(capture),
             folder=folder.resolve() / str(i), facts=named, as_of=as_of, deadline=deadline, say=say,
             environment=environment)
             for i, step in enumerate(declared)]

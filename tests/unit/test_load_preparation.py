@@ -1,11 +1,14 @@
 """Automatic whole-capture preparation, with invented records and real Rust reading."""
 import copy
+import io
 import json
 import zipfile
 from contextlib import contextmanager
 
 import pytest
 
+from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
+from edgar_warehouse.mdm import raw_capture
 from edgar_warehouse.mdm.evidence import assertion
 from edgar_warehouse.rules import files, preparation
 from edgar_warehouse.rules.driving import RunStopped
@@ -73,6 +76,29 @@ def test_complete_native_capture_prepares_a_unique_pair_and_unchanged_repeat_doe
     assert db.calls[-1] == db.calls[0]  # the same pairs again: whether the merge has them already is its own test
     assert repeated["publication"]["evidence"] == "source-declared-complete-capture"
     assert "content_date" not in repeated["publication"]
+
+
+class S3Capture:
+    """`get_object` as boto3's S3 client answers it, over the files of a capture folder."""
+
+    def __init__(self, folder):
+        self.folder = folder
+
+    def get_object(self, Bucket, Key):
+        body = (self.folder / Key.removeprefix("capture/")).read_bytes()
+        return {"Body": io.BytesIO(body), "ContentLength": len(body)}
+
+
+def test_a_capture_in_s3_prepares_the_same_pair_and_an_unchanged_repeat_checks_the_archive_there(tmp_path, monkeypatch):
+    db = Store([filer()])
+    serve(monkeypatch, db)
+    held = S3Capture(capture(tmp_path / "capture", [native()]))
+    monkeypatch.setattr(raw_capture, "_OBJECTS", Artifacts(s3=held))
+    monkeypatch.setattr(preparation, "Artifacts", lambda: Artifacts(s3=held))
+    folder = raw_capture.located("s3://invented/capture")
+    first = run(folder, tmp_path / "prepared")
+    assert (first["filers"], first["pairs"], first["applied"]) == (1, 1, 1)
+    assert run(folder, tmp_path / "prepared")["input_digest"] == first["input_digest"]
 
 
 def test_no_store_connection_is_open_while_the_capture_is_read(tmp_path, monkeypatch):

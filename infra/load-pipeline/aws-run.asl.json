@@ -1,0 +1,341 @@
+{
+  "Comment": "A hosted load, whole, on AWS: nothing outside AWS takes part. It refuses a second load, starts the load task, waits until its worker runs, runs the load state machine, and stops the task however the load ended. Input, all optional: {\"run\": <label, default the execution's name>, \"steps\": [<name>, ...], \"inlanes\": true, \"plan\": false, \"force\": false, \"finish\": <default true for every lane, false with steps or a plan>}.",
+  "StartAt": "Running loads",
+  "States": {
+    "Running loads": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:sfn:listExecutions",
+      "Parameters": {
+        "StateMachineArn.$": "$$.StateMachine.Id",
+        "StatusFilter": "RUNNING"
+      },
+      "ResultSelector": {
+        "count.$": "States.ArrayLength($.Executions)"
+      },
+      "ResultPath": "$.running",
+      "Next": "Another load?"
+    },
+    "Another load?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.running.count",
+          "NumericGreaterThan": 1,
+          "Next": "A load is running"
+        }
+      ],
+      "Default": "Running load executions"
+    },
+    "Running load executions": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:sfn:listExecutions",
+      "Parameters": {
+        "StateMachineArn": "${load_machine}",
+        "StatusFilter": "RUNNING"
+      },
+      "ResultSelector": {
+        "count.$": "States.ArrayLength($.Executions)"
+      },
+      "ResultPath": "$.inner",
+      "Next": "A load execution already?"
+    },
+    "A load execution already?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.inner.count",
+          "NumericGreaterThan": 0,
+          "Next": "A load is running"
+        }
+      ],
+      "Default": "Load tasks"
+    },
+    "Load tasks": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ecs:listTasks",
+      "Parameters": {
+        "Cluster": "${cluster}",
+        "Family": "${family}"
+      },
+      "ResultSelector": {
+        "count.$": "States.ArrayLength($.TaskArns)"
+      },
+      "ResultPath": "$.tasks",
+      "Next": "A load task already?"
+    },
+    "A load task already?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.tasks.count",
+          "NumericGreaterThan": 0,
+          "Next": "A load is running"
+        }
+      ],
+      "Default": "What is loaded?"
+    },
+    "A load is running": {
+      "Type": "Fail",
+      "Error": "ALoadIsRunning",
+      "Cause": "one load at a time: a run or load execution is already running, or a load task is"
+    },
+    "What is loaded?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$$.Execution.Input.steps",
+          "IsPresent": true,
+          "Next": "Defaults of a part"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$$.Execution.Input.plan",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$$.Execution.Input.plan",
+              "BooleanEquals": true
+            }
+          ],
+          "Next": "Defaults of a part"
+        }
+      ],
+      "Default": "Defaults of a whole load"
+    },
+    "Defaults of a whole load": {
+      "Type": "Pass",
+      "Parameters": {
+        "run.$": "$$.Execution.Name",
+        "plan": false,
+        "force": false,
+        "finish": true
+      },
+      "ResultPath": "$.defaults",
+      "Next": "Input"
+    },
+    "Defaults of a part": {
+      "Type": "Pass",
+      "Parameters": {
+        "run.$": "$$.Execution.Name",
+        "plan": false,
+        "force": false,
+        "finish": false
+      },
+      "ResultPath": "$.defaults",
+      "Next": "Input"
+    },
+    "Input": {
+      "Type": "Pass",
+      "Parameters": {
+        "load.$": "States.JsonMerge($.defaults, $$.Execution.Input, false)"
+      },
+      "Next": "Plan or finish?"
+    },
+    "Plan or finish?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.load.plan",
+              "BooleanEquals": true
+            },
+            {
+              "Variable": "$.load.finish",
+              "BooleanEquals": true
+            }
+          ],
+          "Next": "A plan has no finish"
+        }
+      ],
+      "Default": "Start the task"
+    },
+    "A plan has no finish": {
+      "Type": "Fail",
+      "Error": "APlanHasNoFinish",
+      "Cause": "the finish writes the links tables: a plan is read only"
+    },
+    "Start the task": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask",
+      "Parameters": {
+        "Cluster": "${cluster}",
+        "TaskDefinition": "${task_definition}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": ["${subnets}"],
+            "SecurityGroups": ["${security_groups}"],
+            "AssignPublicIp": "ENABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "keep",
+              "Environment": [
+                {
+                  "Name": "RUN_EXECUTION",
+                  "Value.$": "$$.Execution.Id"
+                }
+              ]
+            },
+            {
+              "Name": "worker",
+              "Environment": [
+                {
+                  "Name": "RUN",
+                  "Value.$": "$.load.run"
+                }
+              ]
+            },
+            {
+              "Name": "exporter",
+              "Environment": [
+                {
+                  "Name": "RUN",
+                  "Value.$": "$.load.run"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "ResultSelector": {
+        "arn.$": "$.Tasks[0].TaskArn"
+      },
+      "ResultPath": "$.task",
+      "Next": "Wait for the task"
+    },
+    "Wait for the task": {
+      "Type": "Wait",
+      "Seconds": 15,
+      "Next": "Look at the task"
+    },
+    "Look at the task": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ecs:describeTasks",
+      "Parameters": {
+        "Cluster": "${cluster}",
+        "Tasks.$": "States.Array($.task.arn)"
+      },
+      "ResultSelector": {
+        "task.$": "$.Tasks[*].LastStatus",
+        "worker.$": "$.Tasks[*].Containers[?(@.Name=='worker')].LastStatus"
+      },
+      "ResultPath": "$.seen",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 15,
+          "MaxAttempts": 8,
+          "BackoffRate": 1.5
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": null,
+          "Next": "Stop the failed load's task"
+        }
+      ],
+      "Next": "Is the worker running?"
+    },
+    "Is the worker running?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.seen.task[0]",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.seen.task[0]",
+              "StringEquals": "STOPPED"
+            }
+          ],
+          "Next": "Stop the failed load's task"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.seen.worker[0]",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.seen.worker[0]",
+              "StringEquals": "RUNNING"
+            }
+          ],
+          "Next": "Load"
+        }
+      ],
+      "Default": "Wait for the task"
+    },
+    "Load": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::states:startExecution.sync:2",
+      "Parameters": {
+        "StateMachineArn": "${load_machine}",
+        "Input.$": "$.load"
+      },
+      "ResultPath": null,
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": null,
+          "Next": "Stop the failed load's task"
+        }
+      ],
+      "Next": "Stop the task"
+    },
+    "Stop the task": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ecs:stopTask",
+      "Parameters": {
+        "Cluster": "${cluster}",
+        "Task.$": "$.task.arn",
+        "Reason": "the load ended"
+      },
+      "ResultPath": null,
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 15,
+          "MaxAttempts": 8,
+          "BackoffRate": 1.5
+        }
+      ],
+      "Next": "Done"
+    },
+    "Done": {
+      "Type": "Succeed"
+    },
+    "Stop the failed load's task": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ecs:stopTask",
+      "Parameters": {
+        "Cluster": "${cluster}",
+        "Task.$": "$.task.arn",
+        "Reason": "the load failed"
+      },
+      "ResultPath": null,
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 15,
+          "MaxAttempts": 8,
+          "BackoffRate": 1.5
+        }
+      ],
+      "Next": "The load failed"
+    },
+    "The load failed": {
+      "Type": "Fail",
+      "Error": "LoadFailed",
+      "Cause": "see the load state machine's execution and the task's logs (/edgartools/prod/load)"
+    }
+  }
+}

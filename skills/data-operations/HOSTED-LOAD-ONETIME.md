@@ -12,9 +12,9 @@ takes over.
 3. Walk every step of the init runbook (`docs/runbooks/edgar-intelligence/init.md`): the roles (`infra/scripts/harden-hosted-roles.py --confirm`,
    owner login), the merge policy and every Dataset Contract registered, every worker profile granted, the silver tables created. The report
    says which steps ran and which did not; never write a step off without reading why.
-4. Do not set `RUN`: the load scripts make a fresh label (`infra/load-pipeline/run-label.sh`: `aws-<date ET>` or `local-<date ET>`, `-2`, `-3` when
-   taken; taken means a state file in the logs folder, where a load's logs come to this Mac when it ends) and print it. Confirm the state is fresh (zero
-   done steps) and take the step count from the current loader's job list. Set `RUN=<printed label>` only to resume this same load.
+4. Use a fresh run label. On AWS it is the execution's name (`aws-<date ET>`, never one used before). On the Mac do not set `RUN`: the load script makes
+   one (`infra/load-pipeline/run-label.sh`: `local-<date ET>`, `-2`, `-3` when its state file is in the logs folder) and prints it; set `RUN=<printed label>`
+   only to resume that load. Confirm the state is fresh (zero done steps) and take the step count from the current loader's job list.
 
 ## Add: a source or a step
 1. Wire and check the source: [INSTALL-SOURCE.md](INSTALL-SOURCE.md) (`rules sequence check`, `rules check`, `rules register`; silver tables
@@ -32,10 +32,10 @@ takes over.
 ## The first full load
 1. The gate prints `READY` (HOSTED-LOADS, "The gate"). The Change Journal is empty, so every file of every delivery is selected: the time is the whole of
    the lanes, never the changed part. Plan it against the operator's 2-hour window (`LOAD_DEADLINE_HOURS`; a miss is reported once, never a stop).
-2. Start it: `infra/load-pipeline/aws-load.sh` (on this Mac, `infra/load-pipeline/load.sh`), with no step names, so every lane starts at once and the finish
-   follows; HOSTED-LOADS, "Where a load runs", has the flags and what follows a success (the mirror's refresh, the catalog's publish).
+2. Start it with no step names, so every lane starts at once and the finish follows: an AWS execution (or on this Mac `infra/load-pipeline/load.sh`); HOSTED-LOADS, "Where a load runs", has the flags and what follows a success (the mirror's refresh, the catalog's publish).
 3. Done when the state file has `chain done`, every step of the load jobs file is done, and the report names each step's loaded counts. A step
-   that fails stops only what depends on it: fix, merge, and start again with the printed `RUN`; done steps cost one call each.
+   that fails stops only what depends on it: fix, merge, and start again (HOSTED-LOADS, "How a load behaves": the same `RUN` on the Mac, a new
+   execution on AWS).
 4. A forced replay (`--force`, every document again) is not a first load: only when the operator names it, with its own fresh label.
 5. Hand over: from the next delivery on, run the daily load. Do not reset the store to "start clean" for a daily run.
 6. Gold's dbt build (init step 8c) runs once after this first load, not after each daily load: Gold is views over the mirror, which carries every load's writes.

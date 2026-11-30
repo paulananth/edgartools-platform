@@ -34,7 +34,7 @@ export STORES="${STORES:-$HOME/.config/edgartools/hosted}"
 export CAPTURES="${CAPTURES:-$HOME/.local/share/edgartools/mdm/captures}"
 export LOGS="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
 mkdir -p "$LOGS"
-RUN="$(bash "$here/run-label.sh" local)"
+RUN="$(bash "$here/run-label.sh")"
 export RUN
 echo "run: $RUN (resume this load with RUN=$RUN)"
 # The run documents (frozen rules, input manifests) sit where worker.env names BOOKKEEPING_MANIFEST_ROOT. A run driven again reads them,
@@ -104,8 +104,3 @@ echo "execution ${execution##*:} ${status}"
     | (.taskFailedEventDetails // .taskTimedOutEventDetails // .executionFailedEventDetails
        // .executionTimedOutEventDetails // .executionAbortedEventDetails // empty) | "\(.error // "-"): \(.cause // "-")"' | head -3
   exit 1; }
-
-# The mirror applies the load's writes now, not at its next interval, and Gold reads them once it returns. A refresh that
-# fails leaves the load done: the mirror applies them at its interval.
-[ "$plan" = false ] || exit 0
-(cd "$here/../.." && uv run --no-sync python skills/data-platform/scripts/exposure/mirror_refresh.py) || true

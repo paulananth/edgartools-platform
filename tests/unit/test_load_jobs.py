@@ -945,6 +945,17 @@ def test_redaction_hides_every_address_form_and_every_value_named_like_a_secret(
     assert "ValueError" in hidden and "<addr>" in hidden and "<hidden>" in hidden
 
 
+def test_redaction_hides_a_server_a_driver_names_in_words_and_every_name_holding_a_secret_word_but_keeps_an_exceptions_name():
+    text = ('connection to server at "db.invalid" (10.1.2.3), port 5432 failed; could not translate host name "other.invalid" to address; '
+            "account abc-xy1.snowflakecomputing.com refused; MDM_DB_URL=v1 publication_key: v2 {\"access_token\": \"v3\"} "
+            "KeyError: 'letters' URLError: timed out {'host': 'inner.invalid', \"hostname\": \"third.invalid\"} hostaddr=10.9.8.7")
+    hidden = chain.redact(text)
+    for leaked in ("db.invalid", "10.1.2.3", "other.invalid", "snowflakecomputing.com", "v1", "v2", "v3", "inner.invalid",
+                   "third.invalid", "10.9.8.7"):
+        assert leaked not in hidden, (leaked, hidden)
+    assert "port 5432 failed" in hidden and "KeyError: 'letters'" in hidden and "URLError: timed out" in hidden
+
+
 PS = """  100     1 0:10.00  50000 uv run --no-sync edgar-warehouse load --source gleif --target mastering --capture /c
   101   100 14:00.00 80000 /x/python /x/edgar_warehouse/driver.py
   102   101 3:00.00  90000 /x/python -c from edgar_warehouse.cli import main; ... rules run --source gleif --target mastering
@@ -1459,35 +1470,6 @@ def test_a_snapshot_names_the_state_of_every_step_and_what_a_waiting_step_waits_
     assert (row["name"], row["attempt"], row["store"], row["rows_per_min"]) == ("c1", 2, "mdm", 900.0)
     assert (snap["done"], snap["total"], snap["machine"]["memory_free"]) == (1, 3, 0.2)
     assert "c1 (lane C, attempt 2" in "\n".join(chain.status_lines(snap))  # the text is the snapshot written out
-
-
-def test_a_load_whose_processes_run_elsewhere_shows_each_started_step_running_from_its_copied_logs(tmp_path, monkeypatch):
-    steps = [{"name": n, "lane": n[0].upper(), "source": f"s-{n}", "target": "mastering", "minutes": 60, "attempts": 3, "workers": 2}
-             for n in ("a1", "b1", "c1", "d1", "e1")]
-    state = tmp_path / "state.log"
-    state.write_text("11-23 07:00:00 ET a1 attempt 1 start\n11-23 07:10:00 ET a1 done: 5 min\n"
-                     "11-23 07:11:00 ET b1 attempt 1 start\n11-23 07:12:00 ET b1 attempt 1 stopped rc=1: boom\n"
-                     "11-23 07:12:00 ET b1 attempt 2 start\n"
-                     "11-23 07:13:00 ET c1 attempt 1 start\n11-23 07:14:00 ET c1 stopped: the same failure came back\n"
-                     "11-23 07:15:00 ET e1 attempt 1 start\n11-23 07:16:00 ET e1 attempt 1 stopped rc=1: between attempts\n")
-    (tmp_path / "chain-x-b1.log").write_text("Bundle 1/3: 5 of 5 documents to load\n")
-    os.utime(tmp_path / "chain-x-b1.log", (0, 0))  # silent for long: the verdict cannot lean on a CPU it did not measure
-    monkeypatch.setenv("LOAD_ELSEWHERE", "1")
-    monkeypatch.setattr(chain, "RUN", "x")
-    monkeypatch.setattr(chain, "LOGS", tmp_path)
-    checked(monkeypatch, chain, "external_loads", lambda: pytest.fail("this machine's processes were read"))
-    checked(monkeypatch, chain, "process_use", lambda source, target: ({}, 0.0))
-    checked(monkeypatch, chain, "process_listing", lambda: "")
-    checked(monkeypatch, chain, "machine_reading", lambda: {"load": 1.0, "cores": 8, "memory_free": 0.2})
-    monkeypatch.setattr(chain.time, "sleep", lambda s: None)
-    snap = chain.status_snapshot(steps, state, None, sample=1)
-    assert {s["name"]: s["state"] for s in snap["steps"]} == {"a1": "done", "b1": "stalled", "c1": "failed", "d1": "waiting",
-                                                              "e1": "waiting"}
-    (row,) = snap["running"]
-    assert (row["name"], row["attempt"], row["cpu"], row["memory_mb"]) == ("b1", 2, None, None)
-    assert "run on another machine, not measured here" in row["why"][0]
-    assert "CPU" not in row["verdict"]
-    assert "processes on another machine" in "\n".join(chain.status_lines(snap))
 
 
 def test_a_step_the_scheduler_gave_up_on_is_failed_until_it_starts_again(tmp_path):

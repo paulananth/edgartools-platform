@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
+from itertools import chain
 
 from .source_traversal import Traversal
 
@@ -45,7 +46,8 @@ def output(envelope, artifacts, documents, context_for, lookup_for, *, publish, 
     with tempfile.TemporaryFile(mode="w+b") as spool:
         staged, readings = [], []
         total_rows = 0
-        for entry in inputs:
+        # Version 1 names each input's file alone; later versions name it as the entry's `input`.
+        for entry in chain.from_iterable(artifacts.ahead(inputs, lambda entry: entry.get("input", entry)["uri"])):
             ref, context, evidence = context_for(manifest, entry, artifacts)
             lookups, lookup_evidence = lookup_for(manifest, entry, artifacts, contract)
             evidence.update(lookup_evidence)

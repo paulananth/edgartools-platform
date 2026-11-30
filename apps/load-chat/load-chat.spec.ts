@@ -10,7 +10,7 @@ for (const where of ['Local', 'AWS'] as const) {
   test(`${where} chat updates one trace and retains the execution's outcome`, async ({ page }) => {
     const dir = await mkdtemp(join(tmpdir(), 'load-chat-test-'));
     const local = where === 'Local';
-    const arn = `arn:aws:states:us-east-1:${local ? '123456789012:execution:edgartools-load' : '690839588395:execution:edgartools-prod-load'}:chat-test`;
+    const arn = `arn:aws:states:us-east-1:${local ? '123456789012:execution:edgartools-load' : '690839588395:execution:edgartools-prod-load-run'}:chat-test`;
     const advance = join(dir, 'advance');
     const finish = join(dir, 'finish');
     await writeFile(join(dir, 'aws'), `#!/usr/bin/env node
@@ -19,7 +19,7 @@ const args = process.argv;
 const arn = args[args.indexOf('--execution-arn') + 1];
 if (arn !== ${JSON.stringify(arn)} || args.includes('--endpoint-url') !== ${local}) process.exit(2);
 const status = existsSync(${JSON.stringify(finish)}) ? '${local ? 'SUCCEEDED' : 'FAILED'}' : 'RUNNING';
-console.log(JSON.stringify({ executionArn: arn, status, input: JSON.stringify({run:'chat-test', plan:false}) }));
+console.log(JSON.stringify({ executionArn: arn, status, input: JSON.stringify(${local ? "{run:'chat-test', plan:false}" : '{}'}) }));
 `, { mode: 0o700 });
     await writeFile(join(dir, 'uv'), `#!/usr/bin/env node
 const { existsSync } = require('node:fs');

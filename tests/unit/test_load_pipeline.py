@@ -107,9 +107,9 @@ def test_the_state_machine_runs_readiness_then_the_given_steps_in_order_and_stop
     assert step["Parameters"] == {"action": "step", "step.$": "States.ArrayGetItem($.steps, $.next)", "plan.$": "$.plan", "force.$": "$.force"}
     assert step["Next"] == "Advance" and "Catch" not in step and "Retry" not in step
     assert states["Advance"]["Parameters"]["next.$"] == "States.MathAdd($.next, 1)" and states["Advance"]["Next"] == "More"
-    assert states["More"]["Default"] == "Finish?" and states["Finish?"]["Default"] == "Done"
+    assert states["More"]["Default"] == "Finish?" and states["Finish?"]["Default"] == "Mirror?"
     assert states["Finish?"]["Choices"] == [{"Variable": "$.finish", "BooleanEquals": True, "Next": "Finish"}]
-    assert states["Finish"]["Parameters"] == {"action": "finish"} and states["Finish"]["Next"] == "Done"
+    assert states["Finish"]["Parameters"] == {"action": "finish"} and states["Finish"]["Next"] == "Mirror?"
     for task in (states["Readiness"], step, states["Finish"]):
         assert task["Resource"] == "${activity}" and task["HeartbeatSeconds"] > 2 * activity_worker.HEARTBEAT_SECONDS
     chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
@@ -335,12 +335,130 @@ def test_named_steps_with_in_lanes_run_in_their_lanes_at_once_and_a_restart_repe
     assert started == [["--begin", "--steps", "a1,b1"]]  # the begin records the named steps, so each lane skips what is not named
 
 
-def run_label(tmp_path, *, run=None, day="20261129", kind="local"):
+def test_after_a_load_the_mirror_is_refreshed_a_plan_never_does_and_a_failed_refresh_leaves_the_load_done():
+    states = json.loads(MACHINE.read_text())["States"]
+    assert states["Mirror?"]["Choices"] == [{"Variable": "$.plan", "BooleanEquals": True, "Next": "Done"}]
+    assert states["Mirror?"]["Default"] == "Refresh the mirror" and "plan.$" in states["Count"]["Parameters"]
+    refresh = states["Refresh the mirror"]
+    assert refresh["Next"] == "Done" and refresh["Catch"] == [{"ErrorEquals": ["States.ALL"], "ResultPath": None, "Next": "Done"}]
+    started = []
+    client = Client([refresh["Parameters"]])
+    activity_worker.work(client, "arn", lambda argv: started.append(Path(argv[1])) or Process(0), tasks=1)
+    assert [path.name for path in started] == ["mirror_refresh.py"] and started[0].is_file()
+
+
+RUN_MACHINE = MACHINE.parent / "aws-run.asl.json"
+
+
+def after(state: dict) -> list[str]:
+    """Every state the given one can go to."""
+    named = [state.get("Next"), state.get("Default")]
+    named += [way.get("Next") for way in [*state.get("Choices", []), *state.get("Catch", [])]]
+    return [name for name in named if name]
+
+
+def test_once_the_aws_load_task_is_started_no_way_ends_the_load_without_stopping_it():
+    """The task is billed while it runs, and nothing outside AWS stops it."""
+    states = json.loads(RUN_MACHINE.read_text())["States"]
+    stops = {name for name, s in states.items() if s.get("Resource", "").endswith(":ecs:stopTask")}
+    seen, todo = set(), after(states["Start the task"])
+    while todo:
+        name = todo.pop()
+        if name in seen or name in stops:
+            continue
+        seen.add(name)
+        assert states[name]["Type"] not in ("Succeed", "Fail") and not states[name].get("End"), name
+        todo += after(states[name])
+    assert stops and {"Load", "Look at the task"} <= seen
+    for name in ("Load", "Look at the task"):  # a failure of the load, or of looking at the task, stops it too
+        assert states[name]["Catch"][0]["ErrorEquals"] == ["States.ALL"] and states[name]["Catch"][0]["Next"] in stops
+
+
+COMPARE = {"BooleanEquals": lambda a, b: a is b, "StringEquals": lambda a, b: a == b, "NumericGreaterThan": lambda a, b: a > b}
+
+
+def holds(rule: dict, data: dict) -> bool:
+    """One Choice rule as Step Functions reads it, for the operators the run machine uses. A path that is not there is an
+    error unless the rule asks `IsPresent`. The next state each test below expects is the one AWS TestState answered for
+    that state and input (the execution's input given in the state's input, since TestState takes no context there)."""
+    if "And" in rule:
+        return all(holds(each, data) for each in rule["And"])
+    value, present = data, True
+    for part in rule["Variable"].removeprefix("$$.").removeprefix("$.").replace("[0]", ".0").split("."):
+        try:
+            value = value[int(part)] if part == "0" else value[part]
+        except (KeyError, IndexError):
+            present = False
+            break
+    if "IsPresent" in rule:
+        return present is rule["IsPresent"]
+    assert present, f"States.Runtime: {rule['Variable']} is not there"
+    ((operator, expected),) = [(key, value_) for key, value_ in rule.items() if key in COMPARE]
+    return COMPARE[operator](value, expected)
+
+
+def goes_to(name: str, data: dict) -> str:
+    state = json.loads(RUN_MACHINE.read_text())["States"][name]
+    return next((way["Next"] for way in state["Choices"] if holds(way, data)), state["Default"])
+
+
+def test_the_aws_run_refuses_a_second_load_whether_its_execution_or_only_its_task_still_runs():
+    assert goes_to("Another load?", {"running": {"count": 1}}) == "Running load executions"  # this execution is the one running
+    assert goes_to("Another load?", {"running": {"count": 2}}) == "A load is running"
+    assert goes_to("A load execution already?", {"inner": {"count": 0}}) == "Load tasks"
+    assert goes_to("A load execution already?", {"inner": {"count": 1}}) == "A load is running"
+    assert goes_to("A load task already?", {"tasks": {"count": 0}}) == "What is loaded?"
+    assert goes_to("A load task already?", {"tasks": {"count": 1}}) == "A load is running"
+
+
+@pytest.mark.parametrize(("given", "defaults"), [
+    ({}, "Defaults of a whole load"), ({"force": True}, "Defaults of a whole load"), ({"plan": False}, "Defaults of a whole load"),
+    ({"plan": True}, "Defaults of a part"), ({"steps": ["a1"]}, "Defaults of a part")])
+def test_a_whole_aws_load_finishes_and_a_plan_or_named_steps_do_not(given, defaults):
+    assert goes_to("What is loaded?", {"Execution": {"Input": given}}) == defaults
+    states = json.loads(RUN_MACHINE.read_text())["States"]
+    assert states[defaults]["Parameters"]["finish"] is (defaults == "Defaults of a whole load")
+
+
+def test_the_aws_run_refuses_a_plan_with_a_finish_before_it_starts_a_task():
+    assert goes_to("Plan or finish?", {"load": {"plan": True, "finish": True}}) == "A plan has no finish"
+    for plan, finish in ((True, False), (False, True), (False, False)):
+        assert goes_to("Plan or finish?", {"load": {"plan": plan, "finish": finish}}) == "Start the task"
+
+
+def test_the_load_starts_once_the_worker_runs_and_a_task_not_yet_listed_is_waited_for():
+    assert goes_to("Is the worker running?", {"seen": {"task": [], "worker": []}}) == "Wait for the task"
+    assert goes_to("Is the worker running?", {"seen": {"task": ["PENDING"], "worker": ["PENDING"]}}) == "Wait for the task"
+    assert goes_to("Is the worker running?", {"seen": {"task": ["RUNNING"], "worker": ["RUNNING"]}}) == "Load"
+    assert goes_to("Is the worker running?", {"seen": {"task": ["STOPPED"], "worker": ["STOPPED"]}}) == "Stop the failed load's task"
+
+
+def run_label(tmp_path, *, run=None, day="20261129"):
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "LOGS": str(tmp_path), "RUN_LABEL_DATE": day}
     if run:
         env["RUN"] = run
     script = Path(__file__).resolve().parents[2] / "infra/load-pipeline/run-label.sh"
-    return subprocess.run(["bash", str(script), kind], env=env, capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_publishing_captures_checks_each_folder_and_copies_only_where_the_bucket_lacks_a_file(tmp_path):
+    """A stand-in `aws`: a dry run lists a file only for the folder the bucket does not hold in full."""
+    calls = tmp_path / "calls"
+    (tmp_path / "aws").write_text(f'''#!/bin/sh
+echo "$@" >> "{calls}"
+case "$1 $2" in
+  "sts get-caller-identity") echo 690839588395 ;;
+  "s3 sync") case "$*" in *--dryrun*) case "$*" in *invented/short*) echo "(dryrun) upload: one" ;; esac ;; esac ;;
+esac
+''')
+    (tmp_path / "uv").write_text("#!/bin/sh\nprintf 'invented/held\\ninvented/short\\n'\n")
+    for name in ("aws", "uv"):
+        (tmp_path / name).chmod(0o755)
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "HOME": str(tmp_path), "DATA_HOME": str(tmp_path / "data")}
+    done = subprocess.run(["bash", str(MACHINE.parent / "aws-publish.sh"), "captures"], env=env, capture_output=True, text=True, check=True)
+    copied = [line for line in calls.read_text().splitlines() if line.startswith("s3 sync") and "--dryrun" not in line]
+    assert len(copied) == 1 and "captures/invented/short" in copied[0] and "--size-only" in copied[0]
+    assert "invented/held: the bucket holds it" in done.stdout and "invented/short: copying 1 files" in done.stdout
 
 
 def test_a_load_without_a_run_label_gets_a_fresh_one_no_earlier_load_used(tmp_path):

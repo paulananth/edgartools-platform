@@ -126,10 +126,9 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
    last passing readback. If the file disagrees with the readback you just ran,
    correct it and merge that change to `main`: the loader image is built from `main`.
    Run `uv run --no-sync python "$OPS/readiness.py" --stores "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-step readiness`;
-   it must print the line `READY: a load may start`. Only then, on the operator's request,
-   `infra/load-pipeline/aws-load.sh` (a full load; it makes a fresh `RUN` label and prints it, one Fargate
-   task). The launcher rechecks readiness in the loader image and refreshes the
-   mirror after a successful load. Report the load's actual status;
+   it must print the line `READY: a load may start`. Only then, on the operator's request, publish what changed (`aws-publish.sh`,
+   `aws-deploy.sh`) and start one execution of `edgartools-prod-load-run` under a fresh name ([Where a load runs](HOSTED-LOADS.md#where-a-load-runs)).
+   The load rechecks readiness in the loader image first and refreshes the mirror last. Report the load's actual status;
    initialization is not a load.
 
 ## Rehearsal

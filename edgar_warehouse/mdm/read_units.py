@@ -113,6 +113,14 @@ def _document(step: dict, run, key: str) -> dict:
     return raw_capture.verified(run.folder, companion, dict(run.companions[key])[companion])[0]
 
 
+def _in_turn(step: dict, run, documents: list[str]):
+    """The documents in order; those read as their companion have it fetched ahead."""
+    beside = step.get("input", {}).get("beside")
+    if beside is None:
+        return documents
+    return raw_capture.ahead(run.folder, documents, lambda key: fill(beside["path"], key))
+
+
 def _check_run_inputs(name: str, shape: dict, body: dict, run) -> None:
     """A run's facts and files fit the contract they fill, checked before any unit is written."""
     read = body.get("read") or {}
@@ -220,9 +228,13 @@ def form(step: dict, run, units: dict) -> list[dict]:
         if run.by_name[value["from"]].get("units") != {"each": "file"}:
             raise ValueError(f"Step {name}: a lookup reads the same file's unit of a step whose units are each file")
     found = []
-    for key_of_unit, label, documents in _cut(step, run, keys):
+    cuts = _cut(step, run, keys)
+    # One walk over every unit's documents, so companions are fetched many at once however small the units are.
+    turns = iter(_in_turn(step, run, [key for _, _, documents in cuts for key in documents]))
+    for key_of_unit, label, documents in cuts:
         artifacts, slots = [], {}
         for position, key in enumerate(documents):
+            next(turns)
             source = _document(step, run, key)
             artifact = {"input": source}
             if "context" in shape or lookups:  # a lookup needs a context receipt, empty values when none is declared
