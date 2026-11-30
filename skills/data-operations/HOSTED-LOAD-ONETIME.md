@@ -22,7 +22,7 @@ takes over.
 2. Add its steps to the load jobs file, which alone decides what runs: the state machine names no lane and no step. A step names its lane,
    its `workers`, the steps it needs (in any lane) and `one_document: true` when its delivery is one document (it waits for all its workers
    and is never moved). Start each step at its declared workers; declare a measured `peak_gb` from the `sampled peak` on its `done` line.
-3. Plan it: `load_jobs.py --plan --only <step>` (or `--lane`) prints the documents, the bundles and the open runs a load would finish first.
+3. Plan it (HOSTED-LOADS, "Plan a load without loading it"): `load_jobs.py --plan --only <step>` (or `--lane`) prints the documents, the bundles and the open runs a load would finish first.
    A plan of every step takes minutes. `--begin` and a plan refuse a step that waits on a step that does not exist, on lanes that cannot finish, or,
    for named steps, on a step neither done nor earlier in the run.
 4. A run label names state and logs, never an input: a new `RUN` loads the same records. A changed `capture_label` or fact is a new input of every
