@@ -16,7 +16,7 @@ Both rules stay: a verified bundle's files are removed (chain-state ticket 05), 
 already written (rebuild-priorities ticket 252).
 
 ## Checklist
-- [x] A failing test: `test_a_run_makes_its_own_extract_when_the_one_it_took_is_removed_before_it_is_read` failed on the old code with `Blocked: Artifact missing or unreadable` on the first run's read. (2026-11-30 15:07 ET)
+- [x] A failing test: `test_a_run_makes_its_own_extract_when_the_one_it_took_is_removed_before_it_is_read` failed on the old code: the second run's combine raised `Blocked: Artifact missing or unreadable` for the file of the first run's read. (2026-11-30 15:07 ET)
 - [x] A run refused for a taken file is worked again with its own extracts; any other refusal is raised once (`test_a_refusal_that_names_no_taken_extract_is_not_worked_again`). (2026-11-30 15:07 ET)
 - [ ] Reviewed and merged.
 - [ ] Built and deployed.

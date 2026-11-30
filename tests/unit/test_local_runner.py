@@ -239,6 +239,22 @@ def test_a_run_makes_its_own_extract_when_the_one_it_took_is_removed_before_it_i
     assert second.calls == [(tmp_path / "silver" / "read").as_uri(), (tmp_path / "silver" / "combine").as_uri()]
 
 
+def test_a_run_is_worked_again_when_a_piece_beside_a_taken_extract_is_removed(tmp_path):
+    with pytest.raises(Blocked, match="not yet"):
+        worked(tmp_path, "mastering", CombineFails(error="not yet"))
+    piece = f"{(tmp_path / 'mastering' / 'read').as_uri()}.parts/piece.json"
+
+    class PieceGone(Extracting):
+        def execute(self, envelope, store):
+            if envelope["keys"]["unit"] == "all" and envelope["input"]["uri"] != (tmp_path / "silver" / "read").as_uri():
+                raise Blocked(f"Artifact missing or unreadable: {piece}")
+            return super().execute(envelope, store)
+
+    done = worked(tmp_path, "silver", PieceGone())
+
+    assert done[("read", "one")]["uri"] == (tmp_path / "silver" / "read").as_uri()
+
+
 def test_a_refusal_that_names_no_taken_extract_is_not_worked_again(tmp_path):
     with pytest.raises(Blocked, match="not yet"):
         worked(tmp_path, "mastering", CombineFails(error="not yet"))
