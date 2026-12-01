@@ -133,6 +133,13 @@ names as roots. If no grouping is recorded, ask before reporting a top-level
 count. List pipelines separately: some belong to a source group, and others are
 standalone.
 
+### What a provider says about a source
+
+A source's provider, authoritative page, cadence and access rules are shown on the source's pipeline service and its
+pipelines, read from the source folder's provider file (`sources/providers.yaml`), which copies settled facts from the
+provider registry in the [data-operations](../data-operations/PROVIDERS.md) skill. Edit the registry row first, then the
+entry; a fact the registry marks unverified is never written to the catalog.
+
 ### Trace a source and domain through the pipeline
 
 When asked how a source supplies a domain, trace the configured path end to

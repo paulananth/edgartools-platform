@@ -353,7 +353,34 @@ def _visible_name(raw: str) -> str:
     return " ".join(_VISIBLE_WORDS.get(part.lower(), part.capitalize()) for part in parts)
 
 
-def _pipeline_services(pipelines: list[dict], root: Path) -> list[dict]:
+PROVIDERS = "providers.yaml"
+PROVIDER_FIELDS = ("provider", "authority", "publishes", "changes", "cadence", "access", "capture")
+PROVIDER_REQUIRED = ("provider", "authority", "cadence", "access")
+
+
+def _providers(root: Path, sources: dict[Path, dict]) -> dict[str, str]:
+    """What each source's provider says about it, as a paragraph per source, from `sources/providers.yaml`.
+    A source with no entry has no paragraph; an entry naming no declared source is refused."""
+    path = files.sources_root(root) / PROVIDERS
+    if not path.is_file():
+        return {}
+    entries = files.load(path).get("sources") or {}
+    declared = {source_path.parent.name for source_path in sources}
+    if not isinstance(entries, dict) or set(entries) - declared:
+        raise CatalogError(f"{path}: sources must map declared source names, not {sorted(set(entries) - declared)}")
+    found = {}
+    for name, entry in sorted(entries.items()):
+        if (not isinstance(entry, dict) or set(entry) - set(PROVIDER_FIELDS)
+                or any(not isinstance(entry.get(key), str) or not entry[key].strip() for key in PROVIDER_REQUIRED)):
+            raise CatalogError(f"{path}: {name} needs {PROVIDER_REQUIRED} as text and may add only {PROVIDER_FIELDS}")
+        labels = (("provider", "Provider"), ("authority", "Authoritative page"), ("publishes", "Publishes"),
+                  ("changes", "Learn what changed"), ("cadence", "Cadence"), ("access", "Access rules"),
+                  ("capture", "Our capture"))
+        found[name] = " ".join(f"{label}: {str(entry[key]).strip().rstrip('.')}." for key, label in labels if entry.get(key))
+    return found
+
+
+def _pipeline_services(pipelines: list[dict], root: Path, providers: dict[str, str]) -> list[dict]:
     by_name = {}
     for pipeline in pipelines:
         by_name.setdefault(pipeline["service"], pipeline)
@@ -363,8 +390,15 @@ def _pipeline_services(pipelines: list[dict], root: Path) -> list[dict]:
              "serviceType": "CustomPipeline",
              "description": "Configured source and standalone pipeline definitions; "
                             f"rules digest `{digest}`. "
-                            "This catalog does not enable schedules or run workloads."}
+                            "This catalog does not enable schedules or run workloads."
+                            + _provider_paragraph(pipeline, providers)}
             for name, pipeline in sorted(by_name.items())]
+
+
+def _provider_paragraph(pipeline: dict, providers: dict[str, str]) -> str:
+    """The provider paragraph of a source pipeline's owner, set after the description; empty for a standalone pipeline."""
+    scope, owner = pipeline["name"].split(":", 2)[:2]
+    return f" {providers[owner]}" if scope == "source" and owner in providers else ""
 
 
 # What a step does, for the steps a steward can see fail. Any other step is plumbing and is not drawn.
@@ -410,7 +444,7 @@ def _step_pipelines(pipeline: dict, target: dict) -> list[dict]:
             for step in _steward_steps(target)]
 
 
-def _pipelines(root: Path, sources: dict[Path, dict]) -> list[dict]:
+def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str]) -> list[dict]:
     """Native catalog pipelines for every declared source and standalone target."""
     owners = {}
     result = []
@@ -455,7 +489,9 @@ def _pipelines(root: Path, sources: dict[Path, dict]) -> list[dict]:
                             "service": service_name,
                             "description": f"Configured {scope} `{path.parent.name}`, target `{name}`. "
                                            f"Definition only; approval, activation and runs are separate. "
-                                           f"Run checks: {target.get('checks') or []}.",
+                                           f"Run checks: {target.get('checks') or []}."
+                                           + (f" {providers[path.parent.name]}"
+                                              if scope == "source" and path.parent.name in providers else ""),
                             "pipelineLocation": _location(root, path), "tasks": tasks}
                 result.append(pipeline)
                 if scope == "source":
@@ -1040,8 +1076,9 @@ def plan(root: Path | None = None) -> dict:
                        "description": f"One {_display(kind)} in the master data. "
                                       "The first dataset with a value fills each field."
                                       + _kind_profile_text(kind, profiles)})
-    pipelines = _pipelines(root, bodies)
-    pipeline_services = _pipeline_services(pipelines, root)
+    providers = _providers(root, bodies)
+    pipelines = _pipelines(root, bodies, providers)
+    pipeline_services = _pipeline_services(pipelines, root, providers)
     governed_tables, governed_lineage, service_lineage = _governed(pipelines, tables, lineage, root, captured, bodies)
     tables += governed_tables
     lineage += governed_lineage

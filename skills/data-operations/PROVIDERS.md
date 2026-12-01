@@ -17,6 +17,12 @@ never data files, and asks the operator before each request to a provider.
   `docs/research/sec-sources-authority.md`, `docs/research/non-sec-sources-authority.md` and
   `docs/research/sec-file-lists.md`.
 
+- A source with a row here may also have an entry in `sources/providers.yaml`: the catalog publish shows that entry on the
+  source's pipeline service and its pipelines, so a steward sees the provider, authoritative page, cadence and access
+  rules beside the lineage. The row stays the one place to edit; the entry copies its settled facts and carries no
+  unverified one. Adding a source to the file is a block of text and no code; a test fails when an entry has no row or
+  names a page the registry does not.
+
 ## Rules that hold for every SEC row
 
 - Declare a user agent; no key. 10 requests a second across all machines. The page gives no status code or block length

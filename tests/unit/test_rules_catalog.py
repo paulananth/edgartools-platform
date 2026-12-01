@@ -1354,3 +1354,56 @@ def test_pipeline_status_publication_requires_matching_readback():
 
     with pytest.raises(catalog.CatalogError, match="status readback did not match"):
         catalog.publish_pipeline_status(plan, server, update)
+
+
+def test_a_source_pipeline_and_its_service_state_what_the_provider_says():
+    plan = catalog.plan()
+    service = next(s for s in plan["pipeline_services"] if s["name"].endswith("-source-gleif"))
+    target = next(p for p in plan["pipelines"] if p["name"] == "source:gleif:subfund-pairs")
+    step = next(p for p in plan["pipelines"] if p["name"].startswith("source:gleif:") and p["name"].count(":") == 3)
+    for text in (service["description"], target["description"]):
+        assert "Provider: GLEIF" in text
+        assert "Authoritative page: https://www.gleif.org/en/lei-data/gleif-golden-copy." in text
+        assert "Cadence: Three sets daily" in text
+    assert "Provider:" not in step["description"]  # a step is one task of the pipeline, not its source
+
+
+def test_each_source_the_company_submissions_feed_names_the_one_provider_page():
+    plan = catalog.plan()
+    for owner in ("sec.company", "sec.submissions.person", "sec.ipo"):
+        service = next(s for s in plan["pipeline_services"] if s["name"].endswith("-source-" + owner.replace(".", "-")))
+        assert "Provider: SEC." in service["description"]
+        assert "edgar-application-programming-interfaces" in service["description"]
+
+
+def test_a_source_without_a_provider_entry_has_no_provider_paragraph():
+    plan = catalog.plan()
+    service = next(s for s in plan["pipeline_services"] if s["name"].endswith("-source-sec-ownership"))
+    assert "Provider:" not in service["description"]
+
+
+def test_a_provider_entry_for_an_undeclared_source_is_refused(tmp_path):
+    shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
+    shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
+    path = tmp_path / "sources" / "providers.yaml"
+    path.write_text(path.read_text() + "  no.such.source:\n    provider: X\n    authority: https://x\n    cadence: x\n    access: x\n")
+    with pytest.raises(catalog.CatalogError, match="no.such.source"):
+        catalog.plan(tmp_path / "rules")
+
+
+def test_a_provider_entry_missing_its_authority_is_refused(tmp_path):
+    shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
+    shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
+    path = tmp_path / "sources" / "providers.yaml"
+    path.write_text("sources:\n  gleif:\n    provider: X\n    cadence: x\n    access: x\n")
+    with pytest.raises(catalog.CatalogError, match="authority"):
+        catalog.plan(tmp_path / "rules")
+
+
+def test_every_source_with_a_provider_entry_has_its_row_in_the_registry():
+    registry = (Path(catalog.files.ROOT).parent / "skills/data-operations/PROVIDERS.md").read_text()
+    entries = catalog.files.load(catalog.files.sources_root() / "providers.yaml")["sources"]
+    for name, entry in entries.items():
+        row = next((line for line in registry.splitlines() if line.startswith(f"| {name} ")), None)
+        assert row is not None, f"{name} has no row in the registry"
+        assert entry["authority"] in registry  # the page the catalog shows is a page the registry names
