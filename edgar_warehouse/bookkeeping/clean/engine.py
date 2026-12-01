@@ -102,9 +102,16 @@ class Bookkeeping:
         export, config, manifest, items = found
         return export, config, manifest, list(items)  # a run adds its generated work to its own copy
 
+    def _block(self, run_id: str, message: str) -> None:
+        """Stop an unfinished run. A complete run has no work to stop; its state is read now, since another
+        command may have completed it meanwhile."""
+        if self._run(run_id)["state"] != "complete":
+            self._transition("block_run", r=run_id, m=message)
+
     def _frozen(self, run_id: str, *, block: bool = True):
         """The run, its rules, manifest and worklist, each read back as frozen. Work on a run whose documents do not read back
-        blocks it. A reader that works nothing passes `block=False` and is only refused: its machine may not hold them."""
+        blocks it, unless it is complete: no work is left to stop. A reader that works nothing passes `block=False` and is
+        only refused: its machine may not hold them."""
         runs, stored = storage.frozen(self.engine, run_id)
         if not runs:
             raise Blocked("Unknown run")
@@ -148,7 +155,7 @@ class Bookkeeping:
             return run, config, manifest, items
         except (Blocked, KeyError, TypeError) as exc:
             if block:
-                self._transition("block_run", r=run_id, m=str(exc))
+                self._block(run_id, str(exc))
             if isinstance(exc, Blocked):
                 raise
             raise Blocked("Corrupt frozen submission") from exc
@@ -366,7 +373,7 @@ class Bookkeeping:
                     found.append(self.envelope(claim))
                 except (Blocked, KeyError, TypeError) as exc:
                     # Corrupt or missing prerequisite evidence: no work starts on it.
-                    self._transition("block_run", r=run_id, m=str(exc))
+                    self._block(run_id, str(exc))
                     raise Blocked(str(exc)) from exc
         return found
 
