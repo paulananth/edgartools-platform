@@ -9,7 +9,7 @@ sources:
     changes: The delta file that matches the gap since the last load; the daily load takes the full Level 1 file
     cadence: Three sets daily at 02:00, 10:00 and 18:00 UTC
     access: Free through the Access Service under the LEI Data Terms of Use (CC0); no rate limit stated
-    capture: scripts/ops/gleif_daily_capture.py writes one gleif/daily folder with the latest full Level 1 file
+    capture: scripts/ops/gleif_daily_capture.py writes one gleif/daily-<yyyymmdd-hhmm> folder with the latest full Level 1 file
   sec.company:
     provider: SEC
     authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
@@ -17,7 +17,7 @@ sources:
     changes: The day's form index names the companies that filed; the weekly full index corrects it
     cadence: Submissions in real time; daily index nightly from about 10 p.m. ET; submissions.zip about 3 a.m. ET
     access: No key; declare a user agent; 10 requests a second across all machines
-    capture: scripts/ops/sec_daily_capture.py writes one sec.submissions.company/daily folder per business day
+    capture: scripts/ops/sec_daily_capture.py writes one sec.submissions.company/daily-<yyyymmdd> folder per business day
   sec.submissions.person:
     provider: SEC
     authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces

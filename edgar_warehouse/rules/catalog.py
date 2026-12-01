@@ -93,7 +93,7 @@ def fqn(*parts: str) -> str:
 def rules_digest(root: Path) -> str:
     """Which rules the catalog shows: one sha256 over every rules file."""
     digest = hashlib.sha256()
-    named = [(_location(root, path), path) for folder in (root, files.sources_root(root)) for path in folder.rglob("*.yaml") if path.name != files.INPUTS]
+    named = [(_location(root, path), path) for folder in (root, files.sources_root(root)) for path in folder.rglob("*.yaml") if path.name not in (files.INPUTS, PROVIDERS)]
     for name, path in sorted(named):
         digest.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()
@@ -391,13 +391,12 @@ def _pipeline_services(pipelines: list[dict], root: Path, providers: dict[str, s
              "description": "Configured source and standalone pipeline definitions; "
                             f"rules digest `{digest}`. "
                             "This catalog does not enable schedules or run workloads."
-                            + _provider_paragraph(pipeline, providers)}
+                            + _provider_paragraph(*pipeline["name"].split(":", 2)[:2], providers)}
             for name, pipeline in sorted(by_name.items())]
 
 
-def _provider_paragraph(pipeline: dict, providers: dict[str, str]) -> str:
-    """The provider paragraph of a source pipeline's owner, set after the description; empty for a standalone pipeline."""
-    scope, owner = pipeline["name"].split(":", 2)[:2]
+def _provider_paragraph(scope: str, owner: str, providers: dict[str, str]) -> str:
+    """The provider paragraph of a source's pipelines, set after their description; empty for a standalone pipeline."""
     return f" {providers[owner]}" if scope == "source" and owner in providers else ""
 
 
@@ -490,8 +489,7 @@ def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str])
                             "description": f"Configured {scope} `{path.parent.name}`, target `{name}`. "
                                            f"Definition only; approval, activation and runs are separate. "
                                            f"Run checks: {target.get('checks') or []}."
-                                           + (f" {providers[path.parent.name]}"
-                                              if scope == "source" and path.parent.name in providers else ""),
+                                           + _provider_paragraph(scope, path.parent.name, providers),
                             "pipelineLocation": _location(root, path), "tasks": tasks}
                 result.append(pipeline)
                 if scope == "source":

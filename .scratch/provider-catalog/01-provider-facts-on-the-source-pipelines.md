@@ -17,4 +17,4 @@ source's pipeline service and its target pipelines. The unverified list and the 
 - [ ] The other sources' entries (ownership, 13F, N-PORT, N-CEN, company facts, prospectus, registration, ADV, OpenFIGI): a block each, copied from settled registry rows.
 - [ ] Live publish to OpenMetadata and readback of one service and one pipeline description (the publisher compares the pipeline projections already; not run here).
 - [ ] Reference sets and captured folders (the registry's reference rows) on their dataset entities, if the operator wants them there.
-- [ ] Learning → skill: `skills/data-catalog/SKILL.md` ("What a provider says about a source") and `skills/data-operations/PROVIDERS.md` carry the rule.
+- [x] Learning → skill: `skills/data-catalog/SKILL.md` ("What a provider says about a source") and `skills/data-operations/PROVIDERS.md` carry the rule (2026-12-01 18:09 ET; skill lints 183 passed).

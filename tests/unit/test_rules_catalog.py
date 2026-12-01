@@ -1407,3 +1407,12 @@ def test_every_source_with_a_provider_entry_has_its_row_in_the_registry():
         row = next((line for line in registry.splitlines() if line.startswith(f"| {name} ")), None)
         assert row is not None, f"{name} has no row in the registry"
         assert entry["authority"] in registry  # the page the catalog shows is a page the registry names
+
+
+def test_editing_a_provider_entry_leaves_the_rules_digest_alone(tmp_path):
+    shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
+    shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
+    before = catalog.rules_digest(tmp_path / "rules")
+    path = tmp_path / "sources" / "providers.yaml"
+    path.write_text(path.read_text().replace("Free through", "Free of charge through"))
+    assert catalog.rules_digest(tmp_path / "rules") == before

@@ -137,8 +137,8 @@ standalone.
 
 A source's provider, authoritative page, cadence and access rules are shown on the source's pipeline service and its
 pipelines, read from the source folder's provider file (`sources/providers.yaml`), which copies settled facts from the
-provider registry in the [data-operations](../data-operations/PROVIDERS.md) skill. Edit the registry row first, then the
-entry; a fact the registry marks unverified is never written to the catalog.
+provider registry in the [data-operations](../data-operations/PROVIDERS.md) skill. Edit the registry row and the entry together: a test fails when an entry has no row or names a page the
+registry lacks, but it cannot compare their wording. A fact the registry marks unverified is never written to the catalog.
 
 ### Trace a source and domain through the pipeline
 
