@@ -30,7 +30,8 @@ EXEMPT = {
     "aws-snowflake-operations",
 }
 # The ownership table names every skill, and two skills carry a source's or a kind's name: the page is a list of skill names, not a how-to.
-EXEMPT_FILES = {"skills/data-platform/OWNERSHIP.md"}
+# The provider registry is a list of the providers and sources this platform loads (operator, 2026-12-01: "authoritative source for each source currently covered and document in data operations skills"): naming them is its purpose.
+EXEMPT_FILES = {"skills/data-platform/OWNERSHIP.md", "skills/data-operations/PROVIDERS.md"}
 SCOPE = tuple(
     f"skills/{d.name}" for d in sorted((ROOT / "skills").iterdir()) if d.is_dir() and d.name not in EXEMPT
 ) + ("docs/specs/rdm", "docs/specs/agent-context", "docs/specs/profiling")
