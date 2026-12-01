@@ -1,0 +1,119 @@
+# The SEC daily index selects the changed documents
+
+Status: open
+Type: feature
+
+Operator, 2026-12-01: "there use to be a loader to download changed documents from sec can you check", then "yes, write up
+what restoring it needs". The capture "starts wit sec company with edgar identity". This ticket says what restoring it needs;
+nothing is built yet.
+
+## What the removed loader did
+
+Removed in #764 (commit `7f753322e`, "Remove the legacy code the enabled commands cannot reach"). Read at `7f753322e^`.
+
+- `daily-incremental` took every business date since the last successful one (weekends and US federal holidays skipped) up
+  to the latest date whose index is due (06:00 ET the next day), and for each date downloaded SEC's daily form index
+  (`Archives/edgar/daily-index/<year>/QTR<n>/form.<yyyymmdd>.idx`), wrote it to bronze and kept a checkpoint per date.
+- Each index line gave a form, company name, CIK, filing date and file name; the accession came from the file name.
+- Only the CIKs in those lines had their submissions fetched again, then the listed filings' documents. Form 15 filers
+  were marked deregistered.
+- `catch-up-daily-form-index` filled missed dates; `load-daily-form-index-for-date` loaded one date.
+- SEC requests went through one 9-a-second limiter and one platform-wide SEC fetch lease.
+- An EventBridge rule, off by default, started it Monday to Saturday at 12:00 UTC.
+- Its comments give a run of about 7 hours, later about 2 to 2.5 hours. Those are the removed code's notes, not measured here.
+
+## What exists today
+
+- `sources/sec.company/source.yaml` declares the `submissions` feed: `provider.capture` with `fetch: sec.conditional`, one
+  unit per CIK file under `https://data.sec.gov/submissions/`. An unchanged file answers 304 against its earlier receipt.
+- `edgar_warehouse/workers/provider_capture.py`: a frozen request per unit, 1 to 9 requests a second, the `provider:sec`
+  lease, `EDGAR_IDENTITY` as the User-Agent, receipts and immutable writes to S3. Qualified offline only;
+  `docs/configured-capture.md` names live SEC acquisition as Issue 20 L8 work.
+- A load reads the folders its source's `inputs.yaml` names (`sec.company`: `sec.submissions.company/all-76230`), and the
+  Change Journal skips a file with the same key, hash and processing identity.
+
+## What restoring needs
+
+1. **The day's index as a capture.** A feed for the daily index file. It is plain text: `provider.capture` keeps a `text`
+   feed's bytes and reads nothing, so a configured reading of its lines (CIK and accession) is needed.
+2. **The date window.** The first date not yet captured to the latest one due, weekends and federal holidays skipped, a date
+   not yet due waits. Bookkeeping's run grain holds only a run's start and completion; the per-date record needs a home
+   (a Change Journal receipt for each index file, keyed by its date, is one candidate).
+3. **Changed companies only.** A frozen request for each CIK the index names, into a dated folder
+   (`sec.submissions.company/daily-<date>`), conditional on its earlier receipt.
+4. **The load finds the dated folders.** `load_jobs.py` `resolve_input` takes fixed folders by name. An `inputs.yaml` entry
+   naming a folder pattern, listed in date order, each folder its own delivery (decided below).
+5. **The capture on AWS.** A capture state before the load. The load task holds no provider identity, and the identity
+   secret (`edgartools-prod-edgar-identity`) is scheduled for deletion: it is restored for a capture only and deleted again,
+   as the daily-run runbook says.
+6. **A schedule.** Loads start by hand today. A daily schedule is a new switch-on.
+7. **Live qualification.** Issue 20 L8: a real capture of a few dates, with the operator's permission for those requests.
+8. **Other sources.** Ownership and 13F filings take their accessions from the same index lines. GLEIF publishes its own
+   24-hour Golden Copy deltas (CONTEXT.md, "GLEIF Daily Delta Refresh"); they are a separate capture.
+
+## Decisions
+
+Operator, 2026-12-01: "1. daily index, 2.keep it as is for now, 3.started by hand now in future want to schedue with zero
+cost, 4. download folder must be aligned with current processing".
+
+- **The daily index** selects the companies to fetch, not a conditional fetch of all 76,230.
+- **The identity stays as it is**: the secret is restored for a capture only and its deletion scheduled again afterwards.
+- **Started by hand.** A schedule comes later and must cost nothing of its own.
+- **The download folder follows the current captures' layout** (`receipts.jsonl` and
+  `bronze/submissions/sec/cik=<cik>/main/<yyyy>/<mm>/<dd>/CIK<cik>.json` under `sec.submissions.company/<delivery>/`),
+  so the current load and Change Journal read it as they read today's captures. Gap 4 is kept as small as that allows.
+- **One folder a day, found by a pattern** (operator, 2026-12-01, after a seven-wastes analysis: "Pattern"). A load reads one
+  `receipts.jsonl` per folder (`edgar_warehouse/mdm/raw_capture.py:85`) and a receipts file is never replaced
+  (`skills/data-operations/scripts/capture_receipts.py:10`, `:40`), so one folder that grows is refused. A new `inputs.yaml`
+  line each day is a commit and a wait before every load. An `inputs.yaml` entry naming `sec.submissions.company/daily-*`,
+  listed by `load_jobs.py` `resolve_input`, is one change made once. Its cost: each load lists past days again, the Change
+  Journal skipping their files at one call each, and the daily folders accumulate; neither is measured yet.
+- **GLEIF: the daily run takes the full golden copy** (operator, 2026-12-01: "GLEIF needs a decision. take the full
+  file"). The GLEIF load reads `*lei2-golden-copy*` only, so the daily capture downloads the latest full JSON golden copy
+  into a new publisher folder; the 24-hour delta is not captured. Its size from GLEIF's publication listing on 2026-12-01:
+  1.08 GB, 3,512,566 records.
+
+## Test by hand: a few downloads in the decided layout
+
+Operator, 2026-12-01: "test it by downloading a few diffrant sources": the permission for these provider requests. Cap:
+one SEC daily form index, at most 10 SEC submissions files and the SEC ticker catalog, and one GLEIF delta file only if the
+repo names its address. Written to a local folder, never to the bronze bucket; `edgar-warehouse load --plan` then reads it.
+Operator, mid-test: "check openfigi too": one OpenFIGI mapping request added.
+
+Sent: 12 SEC requests (the 2026-11-30 form index, the ticker catalog, 10 company submissions), 2 GLEIF requests (the
+publication listing, one 24-hour LEI delta) and 1 OpenFIGI request. Each folder was written in its source's current layout
+and planned against the hosted store, read only:
+
+| Source | Folder | Plan |
+|---|---|---|
+| SEC company | `sec.submissions.company/daily-20261130`, `all-76230` layout, 11 files | 11 documents, 1 bundle, not blocked |
+| GLEIF | `gleif/daily-20261201-0800`, publisher layout, the 5.3 MB delta of 15,076 records | **0 documents**: the delta's name does not match `files: '*lei2-golden-copy*'` |
+| OpenFIGI | `openfigi/daily-registration-tickers-20261201`, 54 tickers in 1 request | 2 documents, 1 bundle, not blocked |
+
+- The day's index named 4,922 filings by 2,376 companies; 1,937 are in `all-76230` and 439 are not. At 9 a second that is
+  about 4.4 minutes of submissions requests, against about 2.4 hours for all 76,230 (estimates from the limit).
+- A GLEIF delta loads nothing today and reads like "nothing new": the GLEIF load takes the full golden copy only.
+- OpenFIGI's dated folders each carry a `revision` and a `ticker_file_date`; the pattern must give each daily folder both.
+- All 13 files the SEC and OpenFIGI plans name are new keys, so the plans do not show the Change Journal skipping a file.
+
+## Checklist
+- [x] Decide: the daily index, or a conditional fetch of every company: the daily index (operator's words above) (2026-12-01 06:38 ET)
+- [x] Decide: where the EDGAR identity is held for an AWS capture: as it is, restored per capture (operator) (2026-12-01 06:38 ET)
+- [x] Decide: a daily schedule, or started by hand: by hand now (operator) (2026-12-01 06:38 ET)
+- [x] Decide: the download folder: the current captures' layout (operator) (2026-12-01 06:38 ET)
+- [x] Decide: how the load finds the daily folders: a pattern in `inputs.yaml` (operator, seven-wastes analysis) (2026-12-01 06:42 ET)
+- [ ] A schedule with no cost of its own (operator: later)
+- [ ] Measure what listing past days costs a load, and a rule for how long daily folders are kept
+- [x] Test by hand: SEC company and OpenFIGI daily folders in today's layout plan unchanged; GLEIF's delta plans 0 documents
+  (15 provider requests, `load --plan` on the hosted store, table above) (2026-12-01 06:48 ET)
+- [x] Decide: GLEIF reads a 24-hour delta, or the daily run takes the full golden copy: the full golden copy (operator) (2026-12-01 06:55 ET)
+- [ ] GLEIF's full golden copy captured into a new dated publisher folder, and the load finds it
+- [ ] The pattern gives each daily folder its revision and its facts (OpenFIGI `revision`, `ticker_file_date`)
+- [ ] The daily index captured, and a configured reading of its lines
+- [ ] The date window and its per-date record
+- [ ] Changed companies captured into a dated folder
+- [ ] The load reads dated folders
+- [ ] The capture runs on AWS before the load
+- [ ] Live qualification on real dates, with the operator's permission
+- [ ] The daily-run runbook's capture step names the commands
+- [ ] Learning → skill
