@@ -141,4 +141,5 @@ and planned against the hosted store, read only:
 - [ ] Capturing from this Mac is slow: SEC 2026-11-30 took 15 min (2,378 requests plus 2,377 uploads one at a time) against about 4.4 min of requests at 9 a second. 41 more dates would take about 10 hours (estimate)
 - [ ] Prove an unchanged rerun on AWS: the daily folder's files skipped by the Change Journal (only the local proof exists)
 - [ ] `finish` took 15.8 min against its 6 min bound without lookups: find what the bound should be
+- [ ] Ownership and 13F daily captures: the daily index filtered to Forms 3, 4, 5 and 13F-HR names the filings, and each filing's directory lists its documents (the research note, A1 and A2); no command fetches them yet
 - [x] Learning → skill: data-operations SKILL.md "Where retained files are": folders by pattern, a daily folder's own revision, and why a capture command approves its own URLs; testing SKILL.md: scripts and delegated agents run with AWS pointed at nothing (2026-12-01 08:04 ET)
