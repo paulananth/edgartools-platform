@@ -5,17 +5,24 @@ A folder is complete when it holds `receipts.jsonl`: a load reads the files it n
 
     complete(captures, "<source>/daily-*")                  the complete folders a pattern names, by name
     delivery(captures, folder)                               what a folder's `delivery.json` states, {} without one
+    write(captures, folder, files, delivery)                 a new folder: every file, `delivery.json`, then the receipts
 """
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import os
+import shutil
+import tempfile
 from pathlib import Path, PurePosixPath
+from typing import Iterable
 
 CAPTURES = os.environ.get("CAPTURES") or str(Path.home() / ".local/share/edgartools/mdm/captures")
 RECEIPTS = "receipts.jsonl"
 DELIVERY = "delivery.json"
+BRONZE = "warehouse/bronze/"  # a receipt's bronze key is kept under `bronze/` in its folder
+BLOCK = 1024 * 1024
 DELIVERY_BYTES = 1024 * 1024
 GLOB = frozenset("*?[")
 
@@ -47,6 +54,33 @@ class Disk:
         if len(data) > limit:
             raise ValueError(f"{relative} exceeds {limit} bytes")
         return data
+
+    def staged(self, relative: str, data: bytes | Path) -> tuple[Path, str]:
+        """The file written whole beside where it goes, under a name no reader takes."""
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(prefix=".writing-", dir=path.parent)
+        with os.fdopen(descriptor, "wb") as stream:
+            if isinstance(data, Path):
+                with data.open("rb") as source:
+                    shutil.copyfileobj(source, stream, BLOCK)
+            else:
+                stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return path, temporary
+
+    def put(self, relative: str, data: bytes | Path) -> None:
+        path, temporary = self.staged(relative, data)
+        os.replace(temporary, path)
+
+    def create(self, relative: str, data: bytes) -> None:
+        """Written only where nothing is: a link fails on an existing name, so two writers never both succeed."""
+        path, temporary = self.staged(relative, data)
+        try:
+            os.link(temporary, path)
+        finally:
+            os.unlink(temporary)
 
 
 class Bucket:
@@ -87,6 +121,22 @@ class Bucket:
             raise ValueError(f"{relative} exceeds {limit} bytes")
         return data
 
+    def put(self, relative: str, data: bytes | Path) -> None:
+        if isinstance(data, Path):
+            self.client.upload_file(str(data), self.bucket, self.key(relative))  # in parts: never held in memory
+        else:
+            self.client.put_object(Bucket=self.bucket, Key=self.key(relative), Body=data)
+
+    def create(self, relative: str, data: bytes) -> None:
+        """Written only where nothing is (`IfNoneMatch='*'`): S3 refuses the write when the object exists (412) or another
+        conditional write of it is under way (409)."""
+        try:
+            self.client.put_object(Bucket=self.bucket, Key=self.key(relative), Body=data, IfNoneMatch="*")
+        except Exception as refused:
+            if getattr(refused, "response", {}).get("ResponseMetadata", {}).get("HTTPStatusCode") in (409, 412):
+                raise FileExistsError(f"{relative} exists") from None
+            raise
+
 
 def located(captures: str | Path) -> Disk | Bucket:
     text = str(captures)
@@ -120,9 +170,63 @@ def delivery(captures: str | Path, folder: str) -> dict:
     store = located(captures)
     if DELIVERY not in store.files(folder):
         return {}
-    stated = json.loads(store.read(f"{folder}/{DELIVERY}", DELIVERY_BYTES))
+    return checked(json.loads(store.read(f"{folder}/{DELIVERY}", DELIVERY_BYTES)), folder)
+
+
+def checked(stated, folder: str) -> dict:
     if not isinstance(stated, dict) or set(stated) - {"facts", "revision"} or not isinstance(stated.get("facts", {}), dict):
         raise ValueError(f"{folder}/{DELIVERY} states only `facts` (an object) and `revision`")
     if "revision" in stated and (type(stated["revision"]) is not int or stated["revision"] < 0):
         raise ValueError(f"{folder}/{DELIVERY}: a revision is a whole number of zero or more, not {stated['revision']!r}")
     return stated
+
+
+def inside(key: str) -> str:
+    """Where a file is kept in its folder: a bronze key under `bronze/`, any other as it is (as a load reads it)."""
+    relative = "bronze/" + key[len(BRONZE):] if isinstance(key, str) and key.startswith(BRONZE) else key
+    path = PurePosixPath(relative) if isinstance(relative, str) else None
+    if path is None or not relative or relative.startswith("/") or ".." in path.parts or relative in (RECEIPTS, DELIVERY):
+        raise ValueError(f"A file is kept inside its folder, never as its receipts or delivery: {key!r}")
+    return relative
+
+
+def measured(data: bytes | Path) -> tuple[int, str]:
+    if not isinstance(data, Path):
+        return len(data), hashlib.sha256(data).hexdigest()
+    sha, size = hashlib.sha256(), 0
+    with data.open("rb") as stream:
+        for block in iter(lambda: stream.read(BLOCK), b""):
+            sha.update(block)
+            size += len(block)
+    return size, sha.hexdigest()
+
+
+def write(captures: str | Path, folder: str, files: Iterable[tuple[str, bytes | Path]], delivery: dict,
+          kept: Iterable[tuple[str, bytes]] = ()) -> list[dict]:
+    """Write a new capture folder: each file (its key, and its bytes or a file on this disk) as it comes, the `kept` files
+    no receipt names, `delivery.json`, and `receipts.jsonl` last, one row a file (`bytes`, `key`, `sha256`) sorted by key.
+    A complete folder is refused, and so is one whose receipts another capture writes meanwhile: receipts are never
+    replaced. A folder a stopped capture left without receipts is no capture yet, and its files are written over."""
+    store = located(captures)
+    if RECEIPTS in store.files(folder):
+        raise FileExistsError(f"{folder} is complete: a capture's receipts are never replaced")
+    checked(delivery, folder)
+    rows: dict[str, dict] = {}
+    for key, data in files:
+        relative = inside(key)
+        if key in rows:
+            raise ValueError(f"{key} is written twice")
+        size, sha = measured(data)
+        store.put(f"{folder}/{relative}", data)
+        rows[key] = {"bytes": size, "key": key, "sha256": sha}
+    if not rows:
+        raise ValueError(f"{folder}: a capture with no file")
+    for relative, data in kept:
+        store.put(f"{folder}/{inside(relative)}", data)
+    store.put(f"{folder}/{DELIVERY}", json.dumps(delivery, sort_keys=True).encode())
+    receipts = [rows[key] for key in sorted(rows)]
+    try:
+        store.create(f"{folder}/{RECEIPTS}", "".join(json.dumps(row, sort_keys=True) + "\n" for row in receipts).encode())
+    except FileExistsError:
+        raise FileExistsError(f"{folder} was completed by another capture meanwhile: its receipts are never replaced") from None
+    return receipts
