@@ -1,0 +1,73 @@
+# The SEC daily index selects the changed documents
+
+Status: open
+Type: feature
+
+Operator, 2026-12-01: "there use to be a loader to download changed documents from sec can you check", then "yes, write up
+what restoring it needs". The capture "starts wit sec company with edgar identity". This ticket says what restoring it needs;
+nothing is built yet.
+
+## What the removed loader did
+
+Removed in #764 (commit `7f753322e`, "Remove the legacy code the enabled commands cannot reach"). Read at `7f753322e^`.
+
+- `daily-incremental` took every business date since the last successful one (weekends and US federal holidays skipped) up
+  to the latest date whose index is due (06:00 ET the next day), and for each date downloaded SEC's daily form index
+  (`Archives/edgar/daily-index/<year>/QTR<n>/form.<yyyymmdd>.idx`), wrote it to bronze and kept a checkpoint per date.
+- Each index line gave a form, company name, CIK, filing date and file name; the accession came from the file name.
+- Only the CIKs in those lines had their submissions fetched again, then the listed filings' documents. Form 15 filers
+  were marked deregistered.
+- `catch-up-daily-form-index` filled missed dates; `load-daily-form-index-for-date` loaded one date.
+- SEC requests went through one 9-a-second limiter and one platform-wide SEC fetch lease.
+- An EventBridge rule, off by default, started it Monday to Saturday at 12:00 UTC.
+- Its comments give a run of about 7 hours, later about 2 to 2.5 hours. Those are the removed code's notes, not measured here.
+
+## What exists today
+
+- `sources/sec.company/source.yaml` declares the `submissions` feed: `provider.capture` with `fetch: sec.conditional`, one
+  unit per CIK file under `https://data.sec.gov/submissions/`. An unchanged file answers 304 against its earlier receipt.
+- `edgar_warehouse/workers/provider_capture.py`: a frozen request per unit, 1 to 9 requests a second, the `provider:sec`
+  lease, `EDGAR_IDENTITY` as the User-Agent, receipts and immutable writes to S3. Qualified offline only;
+  `docs/configured-capture.md` names live SEC acquisition as Issue 20 L8 work.
+- A load reads the folders its source's `inputs.yaml` names (`sec.company`: `sec.submissions.company/all-76230`), and the
+  Change Journal skips a file with the same key, hash and processing identity.
+
+## What restoring needs
+
+1. **The day's index as a capture.** A feed for the daily index file. It is plain text: `provider.capture` keeps a `text`
+   feed's bytes and reads nothing, so a configured reading of its lines (CIK and accession) is needed.
+2. **The date window.** The first date not yet captured to the latest one due, weekends and federal holidays skipped, a date
+   not yet due waits. Bookkeeping's run grain holds only a run's start and completion; the per-date record needs a home
+   (a Change Journal receipt for each index file, keyed by its date, is one candidate).
+3. **Changed companies only.** A frozen request for each CIK the index names, into a dated folder
+   (`sec.submissions.company/daily-<date>`), conditional on its earlier receipt.
+4. **The load finds the dated folders.** `load_jobs.py` `resolve_input` takes fixed folders by name, so a daily folder means a
+   new `inputs.yaml` line each day. An input naming a folder pattern is needed.
+5. **The capture on AWS.** A capture state before the load. The load task holds no provider identity, and the identity
+   secret (`edgartools-prod-edgar-identity`) is scheduled for deletion: it is restored for a capture only and deleted again,
+   as the daily-run runbook says.
+6. **A schedule.** Loads start by hand today. A daily schedule is a new switch-on.
+7. **Live qualification.** Issue 20 L8: a real capture of a few dates, with the operator's permission for those requests.
+8. **Other sources.** Ownership and 13F filings take their accessions from the same index lines. GLEIF publishes its own
+   24-hour Golden Copy deltas (CONTEXT.md, "GLEIF Daily Delta Refresh"); they are a separate capture.
+
+## Decisions for the operator
+
+- **Index or every company.** The index narrows each day to the CIKs that filed. A conditional fetch of every company needs
+  no index, but at 9 a second, 76,230 requests take about 2.4 hours (an estimate from the limit, not measured). How many
+  CIKs a day's index names is not measured.
+- **Where the identity is held** for a capture on AWS.
+- **Whether it runs on a schedule.**
+
+## Checklist
+- [ ] Decide: the daily index, or a conditional fetch of every company
+- [ ] Decide: where the EDGAR identity is held for an AWS capture
+- [ ] Decide: a daily schedule, or started by hand
+- [ ] The daily index captured, and a configured reading of its lines
+- [ ] The date window and its per-date record
+- [ ] Changed companies captured into a dated folder
+- [ ] The load reads dated folders
+- [ ] The capture runs on AWS before the load
+- [ ] Live qualification on real dates, with the operator's permission
+- [ ] The daily-run runbook's capture step names the commands
+- [ ] Learning → skill
