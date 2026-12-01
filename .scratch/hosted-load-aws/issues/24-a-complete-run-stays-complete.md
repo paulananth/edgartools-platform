@@ -1,0 +1,33 @@
+# A complete run stays complete
+
+Status: open
+Type: bug
+
+The 31 runs a catalog read blocked on 2026-11-30 (ticket 22) were under the current rules, so a load stopped at each of
+their 29 source targets: `load --source gleif --target mastering --plan` printed `blocked`. Their documents were on the
+finished task's disk. Operator, asked for a repair: "no chang the bookkeeping simplify use 7 waste analysis"; offered the
+two steps below, "do both steps" (2026-11-30).
+
+## Seven wastes
+
+- Defects: a finished run became blocked when a command could not read its documents. No work is left to stop.
+- Waiting: one blocked run stops its source target's next load.
+- Over-processing: 30 of 32 targets hold only a run's start and completion, yet later commands read its documents again,
+  and a load removes a finished bundle's input manifest.
+- Motion: rebuilding the lost documents to repair the runs. Not done.
+- Inventory: the 31 blocked runs, and 9 unfinished runs a load leaves as they are.
+- Over-production: unit grain is declared by the two `capture` targets only, and the load jobs file names neither.
+
+## Checklist
+- [x] Close the 31 with `Bookkeeping.abandon` on the runtime login, each checked first (blocked by "Corrupt control
+  document", finalized with nothing pending, from the forced load): 31 abandoned, 0 blocked; the loader's `open_runs`
+  stopped at none of the 29 source targets, and the `gleif` plan printed no block (2026-11-30 21:24 ET)
+- [x] A failing test, then the change:
+  `test_a_complete_run_stays_complete_when_its_documents_do_not_read_back` failed for `finalize`, `resume` and `claim`
+  (missing and corrupt, 6 cases) with the run `blocked` where `complete` was expected; 68 Bookkeeping tests passed after,
+  on PostgreSQL (2026-11-30 21:24 ET)
+- [ ] Deploy: the loader image.
+- [ ] ~~Stop reading a finished run's documents~~ deferred: the change above removes the harm.
+- [ ] ~~Remove unit grain~~ deferred: other uses of it are not checked.
+- [ ] ~~The 9 unfinished runs~~ deferred: a load leaves them as they are.
+- [x] Learning → skill: bookkeeping "Status mode" says a complete run stays complete (2026-11-30 21:24 ET)

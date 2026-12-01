@@ -380,7 +380,8 @@ attempt and an error. This aggregate omits unit keys and error text; do not copy
 
 A command that only reads a run leaves it as it is, `rules catalog publish --bookkeeping-run` included: where the run's
 documents cannot be read (they are on another machine's disk), it is refused. Work on a run (claim, finalize, resume,
-delivery) blocks a run whose documents do not read back, so work a run only on a machine that holds its files.
+delivery) blocks an unfinished run whose documents do not read back, so work a run only on a machine that holds its files.
+A complete run stays complete: the command is refused.
 
 ## Recover mode
 
