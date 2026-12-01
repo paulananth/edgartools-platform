@@ -29,7 +29,8 @@ two steps below, "do both steps" (2026-11-30).
   completed during another command's read; both go through one check, and
   `test_a_run_completed_while_another_command_reads_it_stays_complete` failed first with `blocked` where `complete` was
   expected; 152 tests passed after, all nine Bookkeeping test files, on PostgreSQL (2026-11-30 21:28 ET)
-- [ ] Deploy: the loader image.
+- [x] Deploy: image f18cb960 published to ECR and applied as `edgartools-prod-load:15`; the live containers read that
+  tag and a second Terraform plan showed no changes; the logins secret is scheduled for deletion again (2026-11-30 21:54 ET)
 - [ ] ~~Refuse it inside the database's `block_run`~~ deferred to this ticket's record: it needs the owner to change the
   hosted schema, to close the instant between that check and the write.
 - [ ] ~~Stop reading a finished run's documents~~ deferred to this ticket's record: the change above removes the harm.
