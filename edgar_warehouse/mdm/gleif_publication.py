@@ -69,7 +69,7 @@ def dataset_contract(member: str, *, level1_source: str | None = None) -> dict:
 
 
 def attest_publication(stream, *, member, metadata, expected_sha256, on_record=None,
-                       max_compressed=1024**3, max_expanded=16*1024**3, max_record=1024**2):
+                       max_record=1024**2):
     """Verify all captured records; authority comes from the pinned manifest."""
     validate_metadata(member, metadata)
     format_name = metadata["format"].split(".")[0]
@@ -77,7 +77,7 @@ def attest_publication(stream, *, member, metadata, expected_sha256, on_record=N
                           / f"{member.replace('_', '-')}-{format_name}.yaml")
     read = contract["read"]
     spec = read["stream"]
-    spec.update(max_input_bytes=max_compressed, max_bytes=max_expanded, max_record=max(1, max_record))
+    spec.update(max_record=max(1, max_record))
     read["limits"]["max_bytes"] = max(1, max_record)
     if "header_read" in spec:
         spec["max_header"] = max(1, max_record) + 65536

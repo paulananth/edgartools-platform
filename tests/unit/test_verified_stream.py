@@ -55,6 +55,12 @@ def test_s3_short_reads_authenticate_eof_and_close_transport_before_consumer():
     assert len(source.requests) > 2
 
 
+def test_a_snapshot_given_no_bound_holds_the_whole_file_whatever_its_size():
+    body = b"x" * 100000
+    with Artifacts(S3(ShortReads(body))).verified_stream(ref("s3://captured/input.json", body)) as snapshot:
+        assert snapshot.read() == body
+
+
 def test_oversized_snapshot_refuses_without_reading_full_source():
     source = ShortReads(b"x" * 100000)
     with pytest.raises(Blocked, match="bounded snapshot"):

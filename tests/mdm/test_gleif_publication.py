@@ -81,8 +81,7 @@ def test_malformed_native_json_is_never_verified(payload):
         )
 
 
-@pytest.mark.parametrize("bound", ["max_compressed", "max_expanded", "max_record"])
-def test_archive_limits_fail_closed(bound):
+def test_a_record_over_its_bound_fails_closed():
     raw = archive_bytes(b'{"records":[{"large":"' + b"x" * 1000 + b'"}]}')
     with pytest.raises(Conflict, match="bound"):
         inspect_archive(
@@ -90,7 +89,7 @@ def test_archive_limits_fail_closed(bound):
             member="level1",
             metadata=metadata(),
             expected_sha256=hashlib.sha256(raw).hexdigest(),
-            **{bound: 10},
+            max_record=10,
         )
 
 

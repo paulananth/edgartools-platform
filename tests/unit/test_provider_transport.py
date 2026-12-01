@@ -163,17 +163,18 @@ def test_a_caller_that_accepts_absence_is_told_404_and_every_other_status_is_sti
             fetch(before_request=lambda: None, absent_ok=True)
 
 
-def test_a_body_streamed_to_a_sink_is_never_held_and_keeps_its_own_bound(monkeypatch):
+def test_a_body_streamed_to_a_sink_is_never_held_and_has_no_size_limit_unless_the_caller_expects_one(monkeypatch):
     import io
 
     monkeypatch.setattr(transport.time, 'sleep', lambda pause: None)
     body = b'z' * 200_000
     client(monkeypatch, lambda request: httpx.Response(200, content=body))
-    sink = io.BytesIO()
-    got = transport.fetch(URL, 'test test@example.com', max_bytes=transport.MAX_BYTES + len(body), requests_per_second=9,
-                          before_request=lambda: None, sink=sink)
-    assert (got, sink.getvalue()) == (transport.Response(200, b'', None, None), body)
-    with pytest.raises(ValueError, match='byte bound'):
+    for expected in (None, 2**50):  # no limit, or the size a listing states, however large
+        sink = io.BytesIO()
+        got = transport.fetch(URL, 'test test@example.com', max_bytes=expected, requests_per_second=9,
+                              before_request=lambda: None, sink=sink)
+        assert (got, sink.getvalue()) == (transport.Response(200, b'', None, None), body)
+    with pytest.raises(ValueError, match='byte bound'):  # longer than the caller expects is not the file asked for
         transport.fetch(URL, 'test test@example.com', max_bytes=len(body) - 1, requests_per_second=9,
                         before_request=lambda: None, sink=io.BytesIO())
     with pytest.raises(ValueError, match='byte bound'):  # a body held in memory keeps the held bound

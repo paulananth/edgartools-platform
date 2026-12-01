@@ -78,8 +78,27 @@ def test_zip_stream_projects_one_authenticated_member(tmp_path):
     assert store.json(reading["partitions"][0]["receipt"])["tables"]["rows"] == [{"n": 9007199254740993, "index": 1}]
 
 
-@pytest.mark.parametrize("changes", [{"partition_bytes": 1}, {"max_spool_bytes": 1},
-                                    {"max_output_rows": 1}, {"max_partitions": 1}])
+@pytest.mark.parametrize("declared", [
+    {},  # a reading states no file size
+    {"max_input_bytes": 1, "max_bytes": 1, "max_spool_bytes": 1, "max_partitions": 1}])  # and one it states refuses nothing
+@pytest.mark.parametrize("container", ["none", "zip"])
+def test_a_file_is_never_refused_for_its_size(tmp_path, declared, container):
+    store = Artifacts()
+    rules = contract()
+    for key in ("max_input_bytes", "max_bytes", "max_spool_bytes", "max_partitions"):
+        del rules["read"]["stream"][key]
+    rules["read"]["stream"].update(declared, container=container)
+    body = b'{"records":[{"n":1},{"n":2},{"n":3}]}'
+    if container == "zip":
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("captured.json", body)
+        body = buffer.getvalue()
+    receipt = source_read.execute(task(tmp_path, store, [body], rules), store)
+    assert store.json(receipt)["artifacts"][0]["record_count"] == 3
+
+
+@pytest.mark.parametrize("changes", [{"partition_bytes": 1}, {"max_output_rows": 1}])
 def test_projection_bounds_fail_without_publishing(tmp_path, changes):
     store = Artifacts()
     rules = contract()
@@ -164,17 +183,6 @@ def test_partition_byte_accounting_handles_nested_unicode_and_escaped_values(tmp
     parts = store.json(receipt)["artifacts"][0]["partitions"]
     assert parts[0]["record_count"] == 1
     assert parts[0]["bytes"] == rules["read"]["stream"]["partition_bytes"]
-    assert source_read.check({**envelope, "candidate": receipt}, store) == ({"source.output": True}, [])
-
-
-def test_expanded_policy_can_represent_the_actual_gleif_capture_size(tmp_path):
-    store = Artifacts()
-    rules = contract()
-    # ZIP central-directory preflight of the cached capture: this verifies
-    # contract representability, not the archive's bytes or complete parsing.
-    rules["read"]["stream"]["max_bytes"] = 13252301819
-    envelope = task(tmp_path, store, [b'{"records":[{"n":1}]}'], rules)
-    receipt = source_read.execute(envelope, store)
     assert source_read.check({**envelope, "candidate": receipt}, store) == ({"source.output": True}, [])
 
 

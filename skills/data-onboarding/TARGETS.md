@@ -62,9 +62,9 @@ Every step says what differs for each target.
   - **Rows for silver get their own reading**, beside the master's, so the
     master's reading and its pinned digests do not change.
   - **Limits on a production feed are the engine's ceilings** (operator: "No limit on production", "I asked to remove all limits").
-    The engine requires each to be declared, so "no limit" means its ceiling:
-    a stream's `max_input_bytes`, `max_bytes` and `max_spool_bytes` 1 TiB,
-    `max_records` and `max_output_rows` 10^12, `max_partitions` 10^7,
+    A file's size has none: a stream states no byte or partition limit for its file ([reading](../data-platform/READING.md)).
+    The engine requires each other limit to be declared, so "no limit" means its ceiling:
+    `max_records` and `max_output_rows` 10^12,
     `max_record` 32 MiB, `partition_bytes` 8 MiB, `partition_records`
     100,000; a lookup set's `max_values` 100,000,000, `max_bytes` 16 GiB,
     `max_value_bytes` 16,384; a combine's `max_rows` 40,000,000; a reading

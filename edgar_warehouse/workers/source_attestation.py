@@ -76,8 +76,6 @@ all source facts, including facts outside an approved mastering cohort.
         with tempfile.TemporaryFile() as snapshot:
             while raw := stream.read(1024**2):
                 size += len(raw)
-                if size > spec["max_input_bytes"]:
-                    raise ValueError("Compressed source size exceeds bound")
                 snapshot.write(raw)
                 sha.update(raw)
             if sha.hexdigest() != expected_sha256:

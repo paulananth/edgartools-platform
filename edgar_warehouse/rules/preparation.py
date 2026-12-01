@@ -152,7 +152,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
             raise RunStopped("Cached waterfall preparation names different inputs")
         # Reuse projection, not unchecked bytes: a receipt retained beside a damaged capture
         # must not let the cached answer reach the database. Hash compressed bytes once.
-        with artifacts.verified_stream(archive, max_bytes=recipe["read"]["stream"]["max_input_bytes"]):
+        with artifacts.verified_stream(archive):
             pass
     else:
         wanted = sorted(waterfall.wanted_names(filers))
