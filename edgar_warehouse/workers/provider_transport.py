@@ -10,6 +10,7 @@ import httpx
 
 SEC_HOSTS = frozenset({'www.sec.gov', 'sec.gov', 'data.sec.gov', 'reports.adviserinfo.sec.gov'})
 MAX_BYTES = 128 * 1024**2
+STREAM_BYTES = 8 * 1024**3  # a body written to a sink is never held in memory
 
 
 def approved_url(url: str, prefixes: list[str], capability: str) -> str:
@@ -62,10 +63,12 @@ class Response:
 
 def fetch(url: str, identity: str, *, max_bytes: int, requests_per_second: int,
           before_request, etag=None, last_modified=None, method='GET', body=None,
-          extra_headers=None) -> Response:
+          extra_headers=None, absent_ok=False, sink=None) -> Response:
     """A POST sends `body` with `extra_headers` (a key the caller read for this request
-    only) and takes status 200 only; it is never conditional."""
-    if type(max_bytes) is not int or not 1 <= max_bytes <= MAX_BYTES:
+    only) and takes status 200 only; it is never conditional. With `absent_ok` a 404
+    answers `Response(404, b'')`: the resource does not exist. With `sink` a 200 body is
+    written to it as it arrives, never held, and the response holds no content."""
+    if type(max_bytes) is not int or not 1 <= max_bytes <= (MAX_BYTES if sink is None else STREAM_BYTES):
         raise ValueError('Capture requires a supported explicit response byte bound')
     if type(requests_per_second) is not int or not 1 <= requests_per_second <= 9:
         raise ValueError('Capture rate must be an exact integer from 1 to 9')
@@ -88,6 +91,8 @@ def fetch(url: str, identity: str, *, max_bytes: int, requests_per_second: int,
         started = time.monotonic()
         try:
             with client.stream(method, url, headers=headers, content=body) as response:
+                if absent_ok and response.status_code == 404:
+                    return Response(404, b'', None, None)
                 if response.status_code not in ((200, 304) if method == 'GET' else (200,)):
                     raise ValueError('Provider did not return 200 or conditional 304')
                 found_etag = validator(response.headers.get('etag'))
@@ -101,7 +106,10 @@ def fetch(url: str, identity: str, *, max_bytes: int, requests_per_second: int,
                     size += len(chunk)
                     if size > max_bytes:
                         raise ValueError('Provider response exceeds its approved byte bound')
-                    chunks.append(chunk)
+                    if sink is None:
+                        chunks.append(chunk)
+                    else:
+                        sink.write(chunk)
                 return Response(200, b''.join(chunks), found_etag, modified)
         except httpx.HTTPError as error:
             # An httpx error holds the request and its headers, so a key could ride
