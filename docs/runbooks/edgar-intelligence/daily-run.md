@@ -53,7 +53,8 @@ Each daily run, in this order:
    the day's form index, the exchange ticker catalog and the submissions file of each company the index names, at most
    9 requests a second. The first capture names its first date with `--since YYYY-MM-DD`; later runs ask every date
    without a folder from the first captured one, a date whose index answered 404 included. `--until` and `--max-dates`
-   shorten the window. An answer that is not wholly a form index stops the run.
+   shorten the window. An answer that is not wholly a form index stops the run; a date that stops every run is passed over
+   with a `--since` after it.
 
    The GLEIF capture downloads the latest full Level 1 golden copy into `gleif/daily-<yyyymmdd-hhmm>`, unless that
    folder is complete already, and the GLEIF load takes the newest such folder. It refuses a file larger than the load
