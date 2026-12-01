@@ -1811,13 +1811,15 @@ def test_a_dated_folder_that_states_no_delivery_stops_the_load_by_name(tmp_path,
         chain.load_jobs(path, sources)
 
 
-def test_the_company_load_takes_each_complete_daily_folder_after_its_own(tmp_path, monkeypatch):
+@pytest.mark.parametrize("step, observed", [("company", "2026-12-01T11:00:00+00:00"), ("person", None),
+                                            ("ipo", "2026-12-01T11:00:00+00:00")])
+def test_each_load_of_the_company_submissions_takes_each_complete_daily_folder_after_its_own(tmp_path, monkeypatch, step, observed):
     captures = tmp_path / "captures"
     dated(captures, "sec.submissions.company/daily-20261130", {"facts": {"observed_at": "2026-12-01T11:00:00+00:00"}, "revision": 20261130})
     monkeypatch.setattr(chain, "CAPTURES", str(captures))
-    company = chain.loads({step["name"]: step for step in chain.load_jobs()}["company"])
-    assert [(one["capture"], one["capture_run"], one["facts"]["observed_at"], one.get("revision")) for one in company][1:] == [
-        ("sec.submissions.company/daily-20261130", "fresh-v1-company-daily-20261130", "2026-12-01T11:00:00+00:00", 20261130)]
+    loads = chain.loads({job["name"]: job for job in chain.load_jobs()}[step])
+    assert [(one["capture"], one["capture_run"], one["facts"].get("observed_at"), one.get("revision")) for one in loads][1:] == [
+        ("sec.submissions.company/daily-20261130", f"fresh-v1-{step}-daily-20261130", observed, 20261130)]
 
 
 def test_the_chain_file_holds_no_capture_folder_and_every_source_holds_its_own_inputs():
