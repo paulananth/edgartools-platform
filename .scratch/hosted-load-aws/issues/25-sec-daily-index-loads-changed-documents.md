@@ -68,6 +68,10 @@ cost, 4. download folder must be aligned with current processing".
   line each day is a commit and a wait before every load. An `inputs.yaml` entry naming `sec.submissions.company/daily-*`,
   listed by `load_jobs.py` `resolve_input`, is one change made once. Its cost: each load lists past days again, the Change
   Journal skipping their files at one call each, and the daily folders accumulate; neither is measured yet.
+- **GLEIF: the daily run takes the full golden copy** (operator, 2026-12-01: "GLEIF needs a decision. take the full
+  file"). The GLEIF load reads `*lei2-golden-copy*` only, so the daily capture downloads the latest full JSON golden copy
+  into a new publisher folder; the 24-hour delta is not captured. Its size from GLEIF's publication listing on 2026-12-01:
+  1.08 GB, 3,512,566 records.
 
 ## Test by hand: a few downloads in the decided layout
 
@@ -102,7 +106,8 @@ and planned against the hosted store, read only:
 - [ ] Measure what listing past days costs a load, and a rule for how long daily folders are kept
 - [x] Test by hand: SEC company and OpenFIGI daily folders in today's layout plan unchanged; GLEIF's delta plans 0 documents
   (15 provider requests, `load --plan` on the hosted store, table above) (2026-12-01 06:48 ET)
-- [ ] GLEIF: the load reads a 24-hour delta, or the daily run takes the full golden copy
+- [x] Decide: GLEIF reads a 24-hour delta, or the daily run takes the full golden copy: the full golden copy (operator) (2026-12-01 06:55 ET)
+- [ ] GLEIF's full golden copy captured into a new dated publisher folder, and the load finds it
 - [ ] The pattern gives each daily folder its revision and its facts (OpenFIGI `revision`, `ticker_file_date`)
 - [ ] The daily index captured, and a configured reading of its lines
 - [ ] The date window and its per-date record
