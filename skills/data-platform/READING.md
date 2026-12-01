@@ -46,8 +46,6 @@ read:
   stream:
     wrapper: records
     container: none
-    max_input_bytes: 65536
-    max_bytes: 65536
     max_record: 4096
     max_records: 100
     max_depth: 64
@@ -56,8 +54,6 @@ read:
     ordinal_context: source_index
     partition_bytes: 4096
     partition_records: 2
-    max_partitions: 10
-    max_spool_bytes: 65536
     max_output_rows: 100
   tables:
     rows:
@@ -73,13 +69,13 @@ Write `null`: a bare `wrapper:` line is also no value. Each still refuses the ot
 a list inside each record (`each: data`) gives every row its record's position,
 so rows of a nested list stay tied to the element they came from.
 
-Every stream field is required. `container` is `none` or `zip`; ZIP requires
-one unencrypted file, verifies its CRC through EOF and enforces the expanded
-byte limit. `max_input_bytes` bounds the authenticated snapshot and
-`max_bytes` the expanded bytes (each at most 1 TiB); the private spool is a
-file (at most 1 TiB), `max_partitions` at most 10,000,000, and each partition
-at most 8 MiB and 100,000 records (only one record, `max_record`,
-is bounded below the machine). `max_record` applies the explicitly selected
+**No file is refused for its size** (operator: "We should never have a limit on file size"): not by a
+capture, not by a load, zipped or unzipped. A stream states no `max_input_bytes`, `max_bytes`, `max_spool_bytes` or
+`max_partitions`, and nothing reads them where one does. The snapshot and the spool are private files, so a file too
+large for the machine fails on disk space. The hash, the size a provider's listing states and the record count are
+checked. Every other stream field in the example is required. `container` is `none` or `zip`; ZIP requires one
+unencrypted file and verifies its CRC through EOF. Each partition is at most 8 MiB and 100,000 records, and one record
+at most `max_record`. `max_record` applies the explicitly selected
 native or Python compact JSON encoding. Recursive object key order is retained
 before projection. `read.limits` bounds each projected record, and assertions
 run on each record. Ordinary `ordinal` expressions refer to rows within that
@@ -99,8 +95,7 @@ verification. Approved custom expressions keep their registered step boundary.
 This avoids converting and serializing every raw record through Python.
 
 Projected tables and deferred records accumulate in private partitions.
-Partition count, bytes, record count, aggregate spool bytes and output rows
-are independently bounded. Every input must authenticate and reach valid EOF
+Partition bytes, a partition's record count and output rows are independently bounded. Every input must authenticate and reach valid EOF
 before any partition is written. The version-2 source-extract index names immutable
 content-addressed partitions, their byte sizes, source ordinal ranges and
 declared table names (at most 64 distinct names).

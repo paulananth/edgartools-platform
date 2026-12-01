@@ -7,12 +7,17 @@ from __future__ import annotations
 
 import copy
 import fnmatch
+import sys
 import zipfile
 from contextlib import ExitStack
 from pathlib import Path
 
 from edgar_warehouse.rules import source_engine
 from . import source_readings
+
+
+# A file is never refused for its size. A reading may still state these; nothing reads them.
+FILE_SIZE_KEYS = frozenset({"max_input_bytes", "max_bytes", "max_spool_bytes", "max_partitions"})
 
 
 def runtime_files():
@@ -22,14 +27,11 @@ def runtime_files():
 def _compile(contract):
     read = contract["read"]
     spec = read["stream"]
-    # Ceilings a contract may declare (ticket 83): the spool is a private
-    # file and the index names any number of pieces, so only one record (and
-    # one piece) is bounded below the machine.
-    maxima = {"max_input_bytes": 2**40, "max_bytes": 2**40,
-              "max_record": 32 * 1024**2, "max_records": 10**12,
+    # The spool is a private file and the index names any number of pieces, so
+    # only one record (and one piece) is bounded below the machine.
+    maxima = {"max_record": 32 * 1024**2, "max_records": 10**12,
               "max_depth": 64, "partition_bytes": 8 * 1024**2,
-              "partition_records": 100_000, "max_partitions": 10**7,
-              "max_spool_bytes": 2**40, "max_output_rows": 10**12}
+              "partition_records": 100_000, "max_output_rows": 10**12}
     framing = spec.get("framing", "json_array") if isinstance(spec, dict) else None
     if framing not in ("json_array", "xml_records", "delimited"):
         raise ValueError("Unknown configured stream framing")
@@ -38,7 +40,7 @@ def _compile(contract):
                  "xml_records": {"framing", "xml", "header_read"},
                  "delimited": {"framing", "delimited"}}[framing]
     if (not isinstance(spec, dict) or not required <= set(spec)
-            or set(spec) - required - {"expected_records_context", "framing", "member"} -
+            or set(spec) - required - {"expected_records_context", "framing", "member"} - FILE_SIZE_KEYS -
                 ({"max_header"} if framing == "xml_records" else set())):
         raise ValueError("read.stream must declare every framing, partition and spool bound")
     member = spec.get("member")
@@ -176,12 +178,9 @@ class Traversal:
                     raise ValueError("Source requires one unencrypted ZIP member" if whole else
                         "Stream ZIP requires exactly one unencrypted file"
                         + (" matching its member pattern" if "member" in spec else ""))
-                if members[0].file_size > spec["max_bytes"]:
-                    raise ValueError("Expanded source size exceeds bound" if whole else
-                                     "Stream ZIP member exceeds expanded byte bound")
                 member_size = members[0].file_size
                 stream = stack.enter_context(archive.open(members[0]))
-            arguments = {key: spec[key] for key in ("max_bytes", "max_record")}
+            arguments = {"max_bytes": sys.maxsize, "max_record": spec["max_record"]}
             arguments.update(max_records=expected_count if whole else spec["max_records"],
                              context=context, ordinal_context=spec["ordinal_context"], on_reading=on_reading)
             if spec.get("framing") == "delimited":

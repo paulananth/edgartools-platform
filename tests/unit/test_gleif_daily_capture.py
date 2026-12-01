@@ -83,11 +83,11 @@ def test_a_file_the_load_would_not_read_is_refused_before_it_is_downloaded(tmp_p
     assert gleif.asked == [capture.LISTING]
 
 
-def test_a_file_larger_than_the_load_reads_is_refused_before_it_is_downloaded(tmp_path):
-    gleif = Gleif(listing(size=capture.input_bound() + 1))
-    with pytest.raises(ValueError, match="load reads at most"):
+def test_a_file_is_downloaded_whatever_size_the_listing_states(tmp_path):
+    gleif = Gleif(listing(size=10**13))
+    with pytest.raises(ValueError, match="the listing states"):  # the invented body is shorter than listed
         capture.capture(str(tmp_path), gleif.get, gleif.download, NOON)
-    assert gleif.asked == [capture.LISTING] and capture_folders.complete(str(tmp_path), "gleif/daily-*") == []
+    assert gleif.asked == [capture.LISTING, FILE]
 
 
 def test_a_download_that_differs_from_the_size_the_listing_states_leaves_no_capture(tmp_path):

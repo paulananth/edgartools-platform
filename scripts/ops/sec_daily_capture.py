@@ -23,6 +23,7 @@ Every request carries the EDGAR identity (`EDGAR_IDENTITY`, from ~/.config/edgar
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -191,10 +192,10 @@ def sec_get(identity: str, rate: int) -> Get:
     approved = prefixes()
 
     def get(url: str) -> bytes | None:
-        answer = transport.fetch(transport.approved_url(url, approved, "sec.conditional"), identity,
-                                 max_bytes=transport.MAX_BYTES, requests_per_second=rate, before_request=lambda: None,
-                                 absent_ok=True)
-        return None if answer.status == 404 else answer.content
+        body = io.BytesIO()
+        answer = transport.fetch(transport.approved_url(url, approved, "sec.conditional"), identity, max_bytes=None,
+                                 requests_per_second=rate, before_request=lambda: None, absent_ok=True, sink=body)
+        return None if answer.status == 404 else body.getvalue()
     return get
 
 

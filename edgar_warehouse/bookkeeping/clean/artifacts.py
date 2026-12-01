@@ -184,15 +184,16 @@ class Artifacts:
         return data
 
     @contextmanager
-    def verified_stream(self, ref: dict, *, max_bytes: int):
+    def verified_stream(self, ref: dict, *, max_bytes: int | None = None):
         """Yield a private, hash-verified snapshot with bounded memory.
 
         Authentication completes before the consumer can read any bytes.
         The snapshot prevents a mutable source from changing between hash
-        verification and parsing. Its disk usage is bounded by max_bytes.
+        verification and parsing. It holds the whole file on disk, or at most
+        max_bytes where the caller names one.
         """
         reference(ref)
-        if type(max_bytes) is not int or not 1 <= max_bytes <= 2**63 - 1:
+        if max_bytes is not None and (type(max_bytes) is not int or not 1 <= max_bytes <= 2**63 - 1):
             raise Blocked("Stream snapshot requires a positive signed byte bound")
         location = urlparse(ref["uri"])
         with tempfile.TemporaryFile(mode="w+b") as snapshot:
@@ -207,14 +208,14 @@ class Artifacts:
                 checksum, size = hashlib.sha256(), 0
                 try:
                     while True:
-                        requested = min(65536, max_bytes - size + 1)
+                        requested = 65536 if max_bytes is None else min(65536, max_bytes - size + 1)
                         chunk = source.read(requested)
                         if not isinstance(chunk, bytes) or len(chunk) > requested:
                             raise Blocked("Artifact stream violated its bounded read contract")
                         if not chunk:
                             break
                         size += len(chunk)
-                        if size > max_bytes:
+                        if max_bytes is not None and size > max_bytes:
                             raise Blocked("Artifact exceeds its bounded snapshot size")
                         snapshot.write(chunk)
                         checksum.update(chunk)

@@ -57,8 +57,8 @@ Each daily run, in this order:
    with a `--since` after it.
 
    The GLEIF capture downloads the latest full Level 1 golden copy into `gleif/daily-<yyyymmdd-hhmm>`, unless that
-   folder is complete already, and the GLEIF load takes the newest such folder. It refuses a file larger than the load
-   reads (`max_input_bytes` in `sources/gleif/level1-json.yaml`) before downloading it.
+   folder is complete already, and the GLEIF load takes the newest such folder. No capture or load refuses a file for
+   its size: a file too large for the machine fails on disk space.
 
    Each folder states its facts and revision in `delivery.json` and writes its receipts last: a capture that stops leaves
    no folder a load reads, and the next run takes that date again. Run one capture of a source at a time. The company and
