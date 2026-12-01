@@ -72,6 +72,11 @@ cost, 4. download folder must be aligned with current processing".
   file"). The GLEIF load reads `*lei2-golden-copy*` only, so the daily capture downloads the latest full JSON golden copy
   into a new publisher folder; the 24-hour delta is not captured. Its size from GLEIF's publication listing on 2026-12-01:
   1.08 GB, 3,512,566 records.
+- **A capture command writes today's layout** (operator, 2026-12-01, "Command, today's layout"). `provider.capture` keeps
+  each download as a `.capture.zip` with `{file, sha256}` receipts, and no company read takes a zip. A daily capture
+  command writes the dated folder as `all-76230` is laid out, through the existing SEC request code
+  (`provider_transport.fetch`: the EDGAR identity, at most 9 requests a second). The load is unchanged. Its cost: a second
+  capture path beside `provider.capture`.
 
 ## Test by hand: a few downloads in the decided layout
 
@@ -107,6 +112,7 @@ and planned against the hosted store, read only:
 - [x] Test by hand: SEC company and OpenFIGI daily folders in today's layout plan unchanged; GLEIF's delta plans 0 documents
   (15 provider requests, `load --plan` on the hosted store, table above) (2026-12-01 06:48 ET)
 - [x] Decide: GLEIF reads a 24-hour delta, or the daily run takes the full golden copy: the full golden copy (operator) (2026-12-01 06:55 ET)
+- [x] Decide: `provider.capture` as built, or a command writing today's layout: the command (operator) (2026-12-01 07:28 ET)
 - [ ] GLEIF's full golden copy captured into a new dated publisher folder, and the load finds it
 - [ ] The pattern gives each daily folder its revision and its facts (OpenFIGI `revision`, `ticker_file_date`)
 - [ ] The daily index captured, and a configured reading of its lines
