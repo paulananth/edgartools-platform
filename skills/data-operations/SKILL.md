@@ -100,6 +100,29 @@ For how long each load took, use [retained load timings](TIMING-REPORTS.md): res
 
 This skill creates no table, and neither does a load. A store's schemas and every committed silver table are data-platform's ([STORES.md](../data-platform/STORES.md)); a new source's silver tables are data-onboarding's ([TARGETS.md](../data-onboarding/TARGETS.md)). When a load stops on a missing table, hand it to one of the two. Pass one command's owner URL as `KEY=value command args` (a binary may use `env KEY=value command`; a shell function takes the assignment only).
 
+## Accept an onboarded source
+
+Operationalize each source once onboarding hands over its checked configuration,
+agreed mappings, retained capture provenance, initial load, reconciliation and
+zero-work replay evidence. Reuse that proof while its inputs and configuration
+match; record gaps against the affected target.
+
+1. Follow **Operationalize every domain** for active processing versions, RDM
+   dependencies and registered Silver tables.
+2. Record the operational owner, approved capture method and request scope,
+   delivery cadence, freshness threshold and expected delivery completeness in
+   the source runbook. Keep unknown provider cadence explicit; define how it is
+   checked before promising freshness.
+3. Configure capture and load jobs with their dependency order and execution
+   window. Use **Schedule a recurring load** for scheduling and its acquisition
+   boundary; carry the operator's existing authorization for the requested scope.
+4. Record monitoring for missing or stale deliveries, schema drift, failed or
+   stalled runs and unresolved records, with the recovery/resume procedure and
+   completion evidence required by **Operate the recurring loop**.
+
+Report the source operational only after these entries and configured jobs are
+verified. Configuration or a successful initial load alone leaves this handoff open.
+
 ## Operationalize every domain
 
 Do this after the five schemas are current, for every domain. A domain is one
