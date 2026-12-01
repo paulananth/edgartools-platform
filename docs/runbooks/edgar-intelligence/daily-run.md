@@ -21,6 +21,33 @@ time and local file modification time describe different facts.
 | Relationship endpoint has not arrived | Retain the unresolved relationship with evidence; process independent facts when their required inputs are ready. |
 | A run already owns this work | Resume or observe that run under its original pins. Respect current leases; do not start competing work. |
 
+## Fresh SEC and GLEIF delivery
+
+A daily load processes only the captures already in bronze (`s3://<bronze>/load/captures/`). It cannot load a newer
+publication than those captures hold, and replaying an old capture is not fresh data. Fetching a new publication is a
+separate acquisition step, and its qualified path is not yet enabled: [initial-and-daily-source-load.md](../../initial-and-daily-source-load.md),
+step 2 of the daily sequence. Until that path is qualified, a daily run reports the age of each capture and stops at the
+delivery check; it does not fetch from SEC or GLEIF.
+
+Each daily run, in this order:
+
+1. **Age of the captures.** Read the newest publication in each source's capture folder and its receipt time. Report
+   the publication date, the receipt time and the age, per source (SEC submissions, ownership, 13F, N-PORT, GLEIF).
+2. **Newer publication.** Check whether the provider has published a newer full delivery. This request to a provider
+   needs the operator's permission for that request, given in the run, and it is recorded with its ET time.
+3. **Capture, SEC company first.** The fresh capture starts with `sec.submissions.company` (folder `all-76230`, the
+   source the Company, Person and IPO sources read), fetched through the configured provider capture (`provider.capture`,
+   [configured-capture.md](../../configured-capture.md)). Every SEC request reads its User-Agent from `EDGAR_IDENTITY`,
+   which must hold an email address. Restore the identity secret (`edgartools-prod-edgar-identity`) only for this capture
+   and schedule its deletion again afterwards (30-day window), as for the logins secret. Write each new file under the
+   source's capture folder with a receipt per file (hash, size, publication identity), never over an existing capture.
+   Live SEC acquisition is not yet qualified (configured-capture.md: "Live SEC acquisition ... remain Issue 20 L8 work"),
+   so this step cannot run until that work lands. The later sources (GLEIF, ownership, 13F, N-PORT) follow the company capture.
+4. **Verify.** Read every receipt back and compare each file's hash before the delivery check accepts it (see
+   "Delivery availability" above).
+5. **Load.** Run the daily load in [HOSTED-LOAD-DAILY.md](../../../skills/data-operations/HOSTED-LOAD-DAILY.md) on the
+   verified captures. A delivery that fails verification is deferred with its dependants; independent sources proceed.
+
 ## File and rule changes
 
 Inventory every delivery, including unchanged files. Match stable source-defined
