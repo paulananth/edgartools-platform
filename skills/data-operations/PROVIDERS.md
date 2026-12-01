@@ -13,9 +13,9 @@ never data files, and asks the operator before each request to a provider.
   what changed, cadence, access rules, our capture and what is still unverified.
 - Sources with no provider (our own sets) say so: `financial-line-items`, `mdm-kinds` and `mdm-relationship-types` are
   ours; `sec-place-types` is our grouping; `company-catalog-dictionary` has no recorded origin.
-- The reading notes behind the rows, with fetch logs and the checks a person would run, are
-  [SEC](../../docs/research/sec-sources-authority.md), [other providers](../../docs/research/non-sec-sources-authority.md)
-  and [SEC file lists](../../docs/research/sec-file-lists.md).
+- The reading notes behind the rows, with fetch logs and the checks a person would run, are the repository files
+  `docs/research/sec-sources-authority.md`, `docs/research/non-sec-sources-authority.md` and
+  `docs/research/sec-file-lists.md`.
 
 ## Rules that hold for every SEC row
 
