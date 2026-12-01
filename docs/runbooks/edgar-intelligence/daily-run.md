@@ -71,7 +71,7 @@ Each daily run, in this order:
 
 ### What each source publishes
 
-What the providers document, from [the research note](../../research/sec-file-lists-2026-12-01.md) (documentation pages only; its
+What the providers document, from [the research note](../../research/sec-file-lists.md) (documentation pages only; its
 "unverified" lines stay open there).
 
 | Source | The list to read | When it refreshes |
@@ -79,7 +79,7 @@ What the providers document, from [the research note](../../research/sec-file-li
 | SEC filings (company, ownership, 13F, prospectus, registration) | The daily index, filtered by form type. It never reflects a later removal; the weekly full index does | Nightly from about 10 p.m. ET; Forms 3, 4 and 5 and any filing after 5:30 p.m. ET appear a business day later |
 | SEC submissions per company | The submissions file, no list | Real time (under a second of processing) |
 | SEC `submissions.zip`, `companyfacts.zip` | None; full history | About 3 a.m. ET nightly |
-| SEC N-PORT, N-CEN, Financial Statement, 13F, insider and Form D data sets | A table of quarterly files on each data-set page | One new file a quarter |
+| SEC N-PORT, N-CEN, 13F, insider and Form D data sets (Financial Statement sets are monthly) | A table of files on each data-set page | One new file a period |
 | SEC Form ADV adviser reports | A table of monthly files | Monthly |
 | GLEIF | The full file and delta files for 8 hours, 24 hours, 7 days and 1 month; a daily ISIN-to-LEI file list | Three publications a day |
 | OpenFIGI | None: an API of 25 requests a minute without a key and 250 with one | On request |

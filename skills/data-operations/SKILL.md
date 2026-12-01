@@ -7,6 +7,8 @@ description: "Operates every domain and applies the DDL for MDM, RDM, Bookkeepin
 
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
+Before researching any data provider (where a file comes from, what it publishes, how to learn what changed, its cadence and access rules), read [the provider registry](PROVIDERS.md); a row there is settled, and only a fact marked unverified is left to look up.
+
 Operate existing sources repeatedly using their configured engines. Maintain the
 source's operational runbook and report verified progress with counts and reasons.
 Acquisition supplies completed deliveries independently. A catalog `Pipeline` entry describes a

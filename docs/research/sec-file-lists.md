@@ -120,7 +120,7 @@ Documented quarterly data sets, all from the SEC data-set pages (fetched):
 |---|---|---|---|
 | Form N-PORT | Oct 2019 to Sep 2026 | quarterly; filings after 5:30 p.m. ET on the last business day roll to the next posting | Yes, table of quarterly ZIPs |
 | Form N-CEN | Sep 2018 to Sep 2026 | quarterly, about one-quarter lag | Yes, table of ZIPs (also mentions a metadata JSON file not linked) |
-| Financial Statement Data Sets | Jan 2009 to Sep 2026 | quarterly | Yes, table from 2009 Q1 |
+| Financial Statement Data Sets | Jan 2009 to Sep 2026 | monthly (corrected by the provider registry) | Yes, table from 2009 Q1 |
 | Insider Transactions (Forms 3, 4, 5 XML) | Jan 2006 to Sep 2026 | quarterly | Yes, table of ZIPs |
 | Form 13F | Jul 2013 to Aug 2026 | quarterly; since March 2024, three-month windows ending in Feb, May, Aug and Nov | Yes, table of ZIPs |
 | Form D | Sep 2009 to Sep 2026 | quarterly | Yes, table from 2026 Q3 back to 2008 Q1 |
@@ -142,7 +142,7 @@ Each of these pages states no access rules, rate limit, identification requireme
 ## C. Access rules that bound a capture (SEC)
 
 - **Rate limit**: "Current max request rate: 10 requests/second" (documented, Accessing EDGAR Data). Developer Resources: "regardless of the number of machines used" (documented). The SEC "reserves the right to limit request rates" (documented).
-- **Enforcement**: the 429 status for an exceeded limit on the API (documented, Developer Resources, based on the search snippet of the page). The temporary block and 10-minute wait are **unverified** (the snippet is from the 2021 announcement, not fetched).
+- **Enforcement**: a 429 status for an exceeded limit (a search snippet only; the fetched page states none, see the provider registry). The temporary block and 10-minute wait are **unverified** (the snippet is from the 2021 announcement, not fetched).
 - **Identification (User-Agent)**: "declare your user agent in request headers" (documented as a request, Accessing EDGAR Data, with a sample of a company name and an admin email). The page does not call it a hard requirement. A 400 response for a missing User-Agent is **unverified** (search snippet only).
 - **Crawling**: "The SEC does not allow botnets or automated tools to crawl the site" (documented, Accessing EDGAR Data). Developer Resources: "does not allow 'unclassified' bots or automated tools to crawl the site" (documented).
 - **Bulk download**: "Download only what you need" and "moderate requests to minimize server load" (documented). The SEC offers its zip bulk files (section A6) and data sets (section C); it states no preference between them.
