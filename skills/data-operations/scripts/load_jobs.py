@@ -31,6 +31,7 @@ import argparse
 import contextlib
 import fcntl
 from collections import Counter
+import functools
 import hashlib
 import json
 import os
@@ -44,22 +45,24 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # load_limits sits beside this file
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # load_limits and capture_folders sit beside this file
+import capture_folders  # noqa: E402
 import load_limits  # noqa: E402
 
 ROOT = Path(os.environ.get("ROOT") or Path(__file__).resolve().parents[3])
 HOME = Path.home()
 STORES = Path(os.environ.get("STORES") or HOME / ".config/edgartools/hosted")
-CAPTURES = os.environ.get("CAPTURES") or str(HOME / ".local/share/edgartools/mdm/captures")  # a folder, or s3://bucket/prefix
+CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
 FORCE = "LOAD_FORCE"  # set by `--force` to the load's time (UTC) for this process and the steps it starts: a load is forced as a whole
+PLACES = 5  # a forced revision's digits after the forced time's 14: every revision stays within a signed 64-bit integer
 def engine_command(environ: dict) -> list[str]:
     """The command that runs `edgar-warehouse`: the executable `EDGAR_WAREHOUSE` names (a checkout whose environment is
     built elsewhere), else `uv run --no-sync` in the checkout."""
@@ -86,11 +89,12 @@ def worker_env() -> dict:
 
 
 def resolve_input(step: dict, sources: Path) -> dict:
-    """The step with its `deliveries`, read from its source's `inputs.yaml`, which holds the folders by name: the one the step
-    names with `input`, else every one, in that file's order. A step is named after what it loads, never after a file. Each
-    has its own capture run: the step's, then the delivery's name (or its `capture_name`; empty for a delivery loaded under
-    the step's alone), so a delivery added to the file renames no earlier one's. The
-    `facts` and `revision` that belong to one file are its delivery's."""
+    """The step with its `deliveries`, read from its source's `inputs.yaml`, which holds the inputs by name: the ones the step
+    names with `input` (a name, or a list of names), else every one, in that order. An input is one folder (`folder`), or every
+    complete folder a pattern names (`folders`, see `found`). A step is named after what it loads, never after a file. Each
+    delivery has its own capture run: the step's, then the delivery's name (or its `capture_name`; empty for a delivery loaded
+    under the step's alone), so a delivery added to the file, or a folder found beside the others, renames no earlier one's.
+    The `facts` and `revision` that belong to one file are its delivery's."""
     if "source" not in step:
         return step
     path = sources / step["source"] / "inputs.yaml"
@@ -99,25 +103,51 @@ def resolve_input(step: dict, sources: Path) -> dict:
         held = (yaml.safe_load(path.read_text()) or {}).get("inputs") or {}
     if not held:
         raise ValueError(f"{step['name']}: names no input, and {step['source']} holds none")
-    if "input" in step and step["input"] not in held:
-        raise ValueError(f"{step['name']}: {step['source']} has no input {step['input']!r} (it holds {sorted(held)})")
-    names = [step["input"]] if "input" in step else list(held)
+    wanted = step.get("input", list(held))
+    names = [wanted] if isinstance(wanted, str) else wanted
+    if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
+        raise ValueError(f"{step['name']}: input is a name or a list of names, not {wanted!r}")
+    for name in names:
+        if name not in held:
+            raise ValueError(f"{step['name']}: {step['source']} has no input {name!r} (it holds {sorted(held)})")
     if "revision" in step:
         raise ValueError(f"{step['name']}: a revision belongs to one file: state it on the delivery in {step['source']}/inputs.yaml")
     deliveries = []
     for name in names:
-        folder = held[name].get("folder")
-        if "root" in held[name]:
-            raise ValueError(f"{step['name']}: input {name!r} states a root: every input is a folder under the captures folder")
-        if not isinstance(folder, str) or not folder or folder.startswith("/") or ".." in Path(folder).parts:
-            raise ValueError(f"{step['name']}: input {name!r} needs a folder under the captures folder, not {folder!r}")
-        called = held[name].get("capture_name", name)
-        run = step["capture_run"] + (f"-{called}" if called else "")
-        deliveries.append({"delivery": name, "capture": folder, "capture_run": run, "minutes": step["minutes"],
-                           "facts": {**(step.get("facts") or {}), **taken(held[name].get("facts") or {}, step, sources)},
-                           **({"revision": held[name]["revision"]} if "revision" in held[name] else {})})
+        for called, entry in held_deliveries(step, name, held[name]):
+            folder = entry.get("folder")
+            if "root" in entry:
+                raise ValueError(f"{step['name']}: input {name!r} states a root: every input is a folder under the captures folder")
+            if not isinstance(folder, str) or not folder or folder.startswith("/") or ".." in Path(folder).parts:
+                raise ValueError(f"{step['name']}: input {name!r} needs a folder under the captures folder, not {folder!r}")
+            called_as = entry.get("capture_name", called)
+            run = step["capture_run"] + (f"-{called_as}" if called_as else "")
+            deliveries.append({"delivery": called, "capture": folder, "capture_run": run, "minutes": step["minutes"],
+                               "facts": {**(step.get("facts") or {}), **taken(entry.get("facts") or {}, step, sources)},
+                               **({"revision": entry["revision"]} if "revision" in entry else {})})
     # The step may take its minutes once a delivery: its bound is all of them, each load's is the file's.
     return {**step, "deliveries": deliveries, "minutes": step["minutes"] * len(deliveries)}
+
+
+def held_deliveries(step: dict, name: str, entry: dict) -> list[tuple[str, dict]]:
+    """An input's deliveries, by name: the input itself, or one a folder its pattern finds, named after that folder, with the
+    facts and revision the folder states over the input's facts."""
+    if "folders" not in entry:
+        return [(name, entry)]
+    if {"folder", "revision", "capture_name"} & set(entry):
+        raise ValueError(f"{step['name']}: input {name!r} names its folders by a pattern: a folder, a revision and a capture "
+                         "name belong to one folder")
+    return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
+                                          **({"revision": stated["revision"]} if "revision" in stated else {})})
+            for folder, stated in found(str(CAPTURES), entry["folders"])]
+
+
+@functools.cache
+def found(captures: str, pattern: str) -> tuple[tuple[str, dict], ...]:
+    """Each complete folder under the captures folder that a pattern (a glob on the folder's last part) names, in name order,
+    with what its `delivery.json` states. Listed once a process: every attempt of a step resolves the load jobs again, and
+    the deliveries a process loads are the ones it found when it started."""
+    return tuple((folder, capture_folders.delivery(captures, folder)) for folder in capture_folders.complete(captures, pattern))
 
 
 def taken(facts: dict, step: dict, sources: Path) -> dict:
@@ -1432,8 +1462,13 @@ def arguments(step: dict) -> list[str]:
         # its revision is the forced time as digits (YYYYMMDDHHMMSS) and the job's place: above every delivery date and every earlier forced run.
         # The engine refuses one revision with other content, and a source's jobs (its quarters) each publish their own: so each job's
         # revision is the forced time's digits, then its place in the file in three digits (monotonic with the file's order).
+        # The place has a fixed width, so a later forced load's revision is above an earlier one's however many deliveries
+        # dated folders add before this one.
+        position = step.get("position", 0)
+        if position >= 10**PLACES:
+            raise ValueError(f"A forced revision places {10**PLACES} deliveries at most, not {position + 1}")
         args += ["--force", "--as-of", os.environ[FORCE],
-                 "--revision", re.sub(r"[^0-9]", "", os.environ[FORCE]) + f"{step.get('position', 0):03d}"]
+                 "--revision", re.sub(r"[^0-9]", "", os.environ[FORCE]) + f"{position:0{PLACES}d}"]
     return args
 
 
@@ -1449,9 +1484,12 @@ def run(args: list[str], env: dict, log: Path | None = None, append: bool = Fals
         return subprocess.run([*ENGINE, *args], env=env, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT).returncode
 
 
+NO_DELIVERY = "no complete folder matches its inputs"
+
+
 def plan(step: dict, env: dict) -> str:
     """What each delivery of the step would load."""
-    return "; ".join(plan_one(one, env) for one in loads(step))
+    return "; ".join(plan_one(one, env) for one in loads(step)) or f"no delivery: {NO_DELIVERY}"
 
 
 def plan_one(step: dict, env: dict) -> str:
@@ -1962,7 +2000,7 @@ def run_deliveries(step: dict, env: dict, log: Path) -> tuple[int, str]:
     """Load every delivery of the step in order into one log, up to the first that does not finish; its exit code and the log's
     text. One an earlier attempt loaded is a short call that finds it done."""
     code, parts = 0, loads(step)
-    log.write_text("")
+    log.write_text("" if parts else f"Done: 0 documents loaded, 0 already loaded before: {NO_DELIVERY}\n")
     for number, one in enumerate(parts, 1):
         if len(parts) > 1:
             with log.open("a") as handle:

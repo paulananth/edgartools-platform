@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("load_jobs", ROOT / "skills/data-operations/scripts/load_jobs.py")
 chain = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(chain)
+chain.CAPTURES = str(ROOT / "tests/unit/no-captures")  # the real load jobs find no dated folder: none on this machine changes an answer
 STEPS = chain.load_jobs()
 INFER = importlib.util.spec_from_file_location("infer_dependencies", ROOT / "skills/data-operations/scripts/infer_dependencies.py")
 infer = importlib.util.module_from_spec(INFER)
@@ -1730,12 +1731,71 @@ def test_the_capture_runs_stay_as_the_store_was_loaded():
     ({"input": "nope"}, {"d1": {"folder": "s/d1"}}, "no input"),
     ({}, {}, "names no input"),
     ({"input": "d1"}, {"d1": {"folder": "s/d1", "root": "elsewhere"}}, "root"),
-    ({"input": "d1"}, {"d1": {"folder": "/abs/path"}}, "folder")])
+    ({"input": "d1"}, {"d1": {"folder": "/abs/path"}}, "folder"),
+    ({"input": ["d1", "nope"]}, {"d1": {"folder": "s/d1"}}, "no input 'nope'"),
+    ({"input": []}, {"d1": {"folder": "s/d1"}}, "a name or a list of names"),
+    ({"input": "d1"}, {"d1": {"folders": "s/d-*", "revision": 1}}, "belong to one folder"),
+    ({"input": "d1"}, {"d1": {"folders": "s/d-*", "folder": "s/d1"}}, "belong to one folder"),
+    ({"input": "d1"}, {"d1": {"folders": "s/d1"}}, "folders must be")])
 def test_an_input_that_cannot_be_resolved_is_refused_by_name(tmp_path, step, inputs, words):
     path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 1, **step}],
                                         {"s": {"inputs": inputs}})
     with pytest.raises(ValueError, match=words):
         chain.load_jobs(path, sources)
+
+
+def dated(captures: Path, folder: str, delivery: dict | None = None) -> None:
+    """A complete invented capture folder, with what its `delivery.json` states."""
+    (captures / folder).mkdir(parents=True)
+    (captures / folder / "receipts.jsonl").write_text("{}\n")
+    if delivery is not None:
+        (captures / folder / "delivery.json").write_text(json.dumps(delivery))
+
+
+def test_a_pattern_is_one_delivery_a_complete_folder_in_name_order_each_with_its_run_facts_and_revision(tmp_path, monkeypatch):
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2}], {"s": {"inputs": {
+        "all": {"folder": "s/all", "capture_name": ""},
+        "daily": {"folders": "s/daily-*", "facts": {"seen": "entry", "kind": "daily"}}}}})
+    (sources / "s" / "source.yaml").write_text(yaml.safe_dump({"bookkeeping": {"targets": {"t": {"run": {"facts": ["seen", "kind"]}}}}}))
+    captures = tmp_path / "captures"
+    dated(captures, "s/daily-20261202", {"facts": {"seen": "2026-12-02T11:00:00+00:00", "of another target": "x"}, "revision": 20261202})
+    dated(captures, "s/daily-20261130", {"revision": 20261130})
+    (captures / "s" / "daily-20261203").mkdir()  # a capture still writing: no receipts yet
+    monkeypatch.setattr(chain, "CAPTURES", str(captures))
+    (step,) = chain.load_jobs(path, sources)
+    assert [(o["delivery"], o["capture"], o["capture_run"], o["facts"], o.get("revision"), o["position"]) for o in chain.loads(step)] == [
+        ("all", "s/all", "l-a", {}, None, 0),
+        ("daily-20261130", "s/daily-20261130", "l-a-daily-20261130", {"seen": "entry", "kind": "daily"}, 20261130, 1),
+        ("daily-20261202", "s/daily-20261202", "l-a-daily-20261202", {"seen": "2026-12-02T11:00:00+00:00", "kind": "daily"}, 20261202, 2)]
+    assert step["minutes"] == 6
+
+
+def test_a_step_whose_pattern_finds_no_complete_folder_has_no_delivery_plans_none_and_loads_nothing(tmp_path, monkeypatch):
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2}],
+                                        {"s": {"inputs": {"daily": {"folders": "s/daily-*"}}}})
+    monkeypatch.setattr(chain, "CAPTURES", str(tmp_path / "captures"))
+    (step,) = chain.load_jobs(path, sources)
+    assert (chain.loads(step), step["minutes"]) == ([], 0)
+    checked(monkeypatch, chain.subprocess, "run", lambda *a, **k: pytest.fail("a step with no delivery runs no command"))
+    assert chain.plan(step, {}) == "no delivery: no complete folder matches its inputs"
+    code, text = chain.run_deliveries(step, {}, tmp_path / "log")
+    assert (code, chain.done_line(text)) == (0, "Done: 0 documents loaded, 0 already loaded before: no complete folder matches its inputs")
+
+
+def test_a_step_may_name_several_inputs_and_takes_them_in_its_own_order(tmp_path):
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "input": ["d2", "d1"], "minutes": 1}],
+                                        {"s": {"inputs": {"d1": {"folder": "s/d1"}, "d2": {"folder": "s/d2"}, "d3": {"folder": "s/d3"}}}})
+    assert [one["capture"] for one in chain.loads(chain.load_jobs(path, sources)[0])] == ["s/d2", "s/d1"]
+
+
+def test_the_company_load_takes_each_complete_daily_folder_after_its_own(tmp_path, monkeypatch):
+    captures = tmp_path / "captures"
+    dated(captures, "sec.submissions.company/daily-20261130", {"facts": {"observed_at": "2026-12-01T11:00:00+00:00"}, "revision": 20261130})
+    monkeypatch.setattr(chain, "CAPTURES", str(captures))
+    company = chain.loads({step["name"]: step for step in chain.load_jobs()}["company"])
+    assert [(one["capture"], one["capture_run"], one["facts"]["observed_at"], one.get("revision")) for one in company] == [
+        ("sec.submissions.company/all-76230", "fresh-v1-company", "2026-09-30T02:20:28+00:00", None),
+        ("sec.submissions.company/daily-20261130", "fresh-v1-company-daily-20261130", "2026-12-01T11:00:00+00:00", 20261130)]
 
 
 def test_the_chain_file_holds_no_capture_folder_and_every_source_holds_its_own_inputs():
@@ -1803,7 +1863,7 @@ def test_a_forced_run_gives_every_load_force_publish_and_an_ordinary_run_gives_n
     assert "--force" not in chain.arguments(step)
     monkeypatch.setenv(chain.FORCE, "2026-11-23T20:00:00Z")
     forced = chain.arguments(step)
-    assert forced[-5:] == ["--force", "--as-of", "2026-11-23T20:00:00Z", "--revision", "20261123200000000"]
+    assert forced[-5:] == ["--force", "--as-of", "2026-11-23T20:00:00Z", "--revision", "2026112320000000000"]
     assert chain.arguments(step) == forced  # an attempt that follows one stopped at its bound names the same run
 
 
@@ -1830,7 +1890,7 @@ def test_a_forced_load_is_a_new_publication_with_a_revision_above_the_one_the_fi
     assert chain.arguments(step)[chain.arguments(step).index("--revision") + 1] == "1"
     monkeypatch.setenv(chain.FORCE, "2026-11-24T12:19:19Z")
     args = chain.arguments(step)
-    assert args.count("--revision") == 1 and args[args.index("--revision") + 1] == "20261124121919000"
+    assert args.count("--revision") == 1 and args[args.index("--revision") + 1] == "2026112412191900000"
 
 
 @pytest.mark.parametrize("capacity, widest, carried, limit", [("local", 2, 8, "memory"), ("aws-large", 2, 8, "vcpu"),
@@ -1859,8 +1919,23 @@ def test_each_job_of_a_forced_load_publishes_its_own_revision_so_a_sources_quart
     first = {"name": "q4", "source": "s", "target": "t", "capture": "a/b", "workers": 2, "bundles": 1, "minutes": 5, "capture_run": "l-q4", "position": 11}
     second = {**first, "name": "q1", "capture_run": "l-q1", "position": 12}
     revisions = [a[a.index("--revision") + 1] for a in (chain.arguments(first), chain.arguments(second))]
-    assert revisions == ["20261124121919011", "20261124121919012"] and revisions[0] < revisions[1]
+    assert revisions == ["2026112412191900011", "2026112412191900012"] and revisions[0] < revisions[1]
     assert all(one["position"] == place for place, one in enumerate(one for step in chain.load_jobs() for one in chain.loads(step)))
+
+
+def test_a_later_forced_load_publishes_above_an_earlier_one_however_many_deliveries_come_before(monkeypatch):
+    """Each daily folder adds a delivery before every later one: a place of four digits made an earlier forced load's revision
+    longer, so larger, than a later one's (the engine orders revisions by length, then digits)."""
+    step = {"name": "x", "source": "s", "target": "t", "capture": "a/b", "workers": 2, "bundles": 1, "minutes": 5, "capture_run": "l-x"}
+
+    def revision(at: str, position: int) -> int:
+        monkeypatch.setenv(chain.FORCE, at)
+        given = chain.arguments({**step, "position": position})
+        return int(given[given.index("--revision") + 1])
+    assert revision("2026-11-24T12:19:20Z", 0) > revision("2026-11-24T12:19:19Z", 1000)
+    assert revision("2026-11-24T12:19:19Z", 99999) < 2**63  # within a signed 64-bit integer
+    with pytest.raises(ValueError, match="100000 deliveries"):
+        revision("2026-11-24T12:19:19Z", 100000)
 
 
 def test_inside_the_loader_container_local_is_the_whole_memory_the_runtime_gives_and_the_measured_worker_size_sets_the_workers(monkeypatch):

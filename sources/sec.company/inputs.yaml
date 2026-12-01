@@ -6,3 +6,6 @@ inputs:
     folder: sec.submissions.company/all-76230
     capture_name: ""
     facts: {observed_at: "2026-09-30T02:20:28+00:00"}
+  # One folder a day, written by `sec_daily_capture.py`: each states its `observed_at` and revision in its `delivery.json`.
+  daily:
+    folders: "sec.submissions.company/daily-*"

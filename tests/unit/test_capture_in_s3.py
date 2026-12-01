@@ -17,6 +17,7 @@ from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.mdm import raw_capture
 from edgar_warehouse.mdm.store import Conflict
 from edgar_warehouse.rules import loading
+from tests.support import s3
 from tests.support.patching import checked
 
 REPO = Path(__file__).resolve().parents[2]
@@ -86,6 +87,7 @@ def test_a_local_capture_is_the_folder_it_names(tmp_path, monkeypatch):
 @pytest.mark.parametrize("root", ["s3://invented/load/captures", "s3://invented/load/captures/"])
 def test_a_step_is_handed_its_capture_under_an_s3_captures_folder(root, monkeypatch):
     monkeypatch.setattr(load_jobs, "CAPTURES", root)
+    monkeypatch.setattr(load_jobs.capture_folders, "s3_client", lambda: s3.Bucket())  # no dated folder in the bucket
     step = load_jobs.loads(next(s for s in load_jobs.load_jobs() if s.get("deliveries")))[0]
     given = load_jobs.arguments(step)
     assert given[given.index("--capture") + 1] == f"s3://invented/load/captures/{step['capture']}"

@@ -238,7 +238,7 @@ securities and 13F securities in the same way.
 
 The captures folder (`CAPTURES`) holds every delivery a load reads: `~/.local/share/edgartools/mdm/captures/` on this machine,
 `s3://<bronze>/load/captures/` for an AWS load. A load reads it where it is. `sources/<source>/inputs.yaml` lists each delivery with its folder there,
-and a step of `rules/load-jobs.yaml` loads them all in order, or names one kind with `input:`. A step's name holds no date: a new file is a line there. Read that file, never a list copied here; `load_jobs.py --list` shows each step's resolved folder.
+and a step of `rules/load-jobs.yaml` loads them all in order, or names the ones it takes with `input:` (a name or a list). A step's name holds no date: a new file is a line there. A source captured every day names its folders by a pattern instead (`folders: <parent>/daily-*`): each complete folder (one holding `receipts.jsonl`) is a delivery named after it, in name order, with the facts and revision its `delivery.json` states. Read that file, never a list copied here; `load_jobs.py --list` shows each step's resolved folder.
 
 **A load never proves.** It reads its deliveries from `captures/` only, at every stage (extract, transformation, merge,
 silver): no second root, no proving run before or inside it. Check a rule change on a disposable store ([cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
