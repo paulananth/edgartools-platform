@@ -1,0 +1,36 @@
+# What each source's provider says about it, shown on the source's pipelines in the catalog. The authoritative page
+# is the provider's own; a fact no provider page states is not written here. The method and every unverified fact are in
+# skills/data-operations/PROVIDERS.md, which holds a row for each source named here.
+sources:
+  gleif:
+    provider: GLEIF (Global Legal Entity Identifier Foundation)
+    authority: https://www.gleif.org/en/lei-data/gleif-golden-copy
+    publishes: Golden Copy full files (Level 1 LEI records, Level 2 relationships, reporting exceptions) in XML, JSON and CSV, and delta files for changes over 8 hours, 24 hours, 7 days and 31 days
+    changes: The delta file that matches the gap since the last load; the daily load takes the full Level 1 file
+    cadence: Three sets daily at 02:00, 10:00 and 18:00 UTC
+    access: Free through the Access Service under the LEI Data Terms of Use (CC0); no rate limit stated
+    capture: scripts/ops/gleif_daily_capture.py writes one gleif/daily-<yyyymmdd-hhmm> folder with the latest full Level 1 file
+  sec.company:
+    provider: SEC
+    authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+    publishes: One submissions JSON per company, a daily form index and submissions.zip
+    changes: The day's form index names the companies that filed; the weekly full index corrects it
+    cadence: Submissions in real time; daily index nightly from about 10 p.m. ET; submissions.zip about 3 a.m. ET
+    access: No key; declare a user agent; 10 requests a second across all machines
+    capture: scripts/ops/sec_daily_capture.py writes one sec.submissions.company/daily-<yyyymmdd> folder per business day
+  sec.submissions.person:
+    provider: SEC
+    authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+    publishes: The same submissions JSON files as the company source, read for every filer
+    changes: The day's form index names the filers that filed; the weekly full index corrects it
+    cadence: Submissions in real time; daily index nightly from about 10 p.m. ET
+    access: No key; declare a user agent; 10 requests a second across all machines
+    capture: Reads the daily company folders; makes no request of its own
+  sec.ipo:
+    provider: SEC
+    authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+    publishes: The submissions JSON of companies that filed registration forms, whose form types the load reads
+    changes: The day's form index names the filers that filed; the weekly full index corrects it
+    cadence: Submissions in real time; daily index nightly from about 10 p.m. ET
+    access: No key; declare a user agent; 10 requests a second across all machines
+    capture: Reads the daily company folders; makes no request of its own
