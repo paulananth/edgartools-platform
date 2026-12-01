@@ -41,8 +41,8 @@ Removed in #764 (commit `7f753322e`, "Remove the legacy code the enabled command
    (a Change Journal receipt for each index file, keyed by its date, is one candidate).
 3. **Changed companies only.** A frozen request for each CIK the index names, into a dated folder
    (`sec.submissions.company/daily-<date>`), conditional on its earlier receipt.
-4. **The load finds the dated folders.** `load_jobs.py` `resolve_input` takes fixed folders by name, so a daily folder means a
-   new `inputs.yaml` line each day. An input naming a folder pattern is needed.
+4. **The load finds the dated folders.** `load_jobs.py` `resolve_input` takes fixed folders by name. An `inputs.yaml` entry
+   naming a folder pattern, listed in date order, each folder its own delivery (decided below).
 5. **The capture on AWS.** A capture state before the load. The load task holds no provider identity, and the identity
    secret (`edgartools-prod-edgar-identity`) is scheduled for deletion: it is restored for a capture only and deleted again,
    as the daily-run runbook says.
@@ -62,13 +62,21 @@ cost, 4. download folder must be aligned with current processing".
 - **The download folder follows the current captures' layout** (`receipts.jsonl` and
   `bronze/submissions/sec/cik=<cik>/main/<yyyy>/<mm>/<dd>/CIK<cik>.json` under `sec.submissions.company/<delivery>/`),
   so the current load and Change Journal read it as they read today's captures. Gap 4 is kept as small as that allows.
+- **One folder a day, found by a pattern** (operator, 2026-12-01, after a seven-wastes analysis: "Pattern"). A load reads one
+  `receipts.jsonl` per folder (`edgar_warehouse/mdm/raw_capture.py:85`) and a receipts file is never replaced
+  (`skills/data-operations/scripts/capture_receipts.py:10`, `:40`), so one folder that grows is refused. A new `inputs.yaml`
+  line each day is a commit and a wait before every load. An `inputs.yaml` entry naming `sec.submissions.company/daily-*`,
+  listed by `load_jobs.py` `resolve_input`, is one change made once. Its cost: each load lists past days again, the Change
+  Journal skipping their files at one call each, and the daily folders accumulate; neither is measured yet.
 
 ## Checklist
 - [x] Decide: the daily index, or a conditional fetch of every company: the daily index (operator's words above) (2026-12-01 06:38 ET)
 - [x] Decide: where the EDGAR identity is held for an AWS capture: as it is, restored per capture (operator) (2026-12-01 06:38 ET)
 - [x] Decide: a daily schedule, or started by hand: by hand now (operator) (2026-12-01 06:38 ET)
 - [x] Decide: the download folder: the current captures' layout (operator) (2026-12-01 06:38 ET)
+- [x] Decide: how the load finds the daily folders: a pattern in `inputs.yaml` (operator, seven-wastes analysis) (2026-12-01 06:42 ET)
 - [ ] A schedule with no cost of its own (operator: later)
+- [ ] Measure what listing past days costs a load, and a rule for how long daily folders are kept
 - [ ] The daily index captured, and a configured reading of its lines
 - [ ] The date window and its per-date record
 - [ ] Changed companies captured into a dated folder
