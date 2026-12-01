@@ -122,7 +122,7 @@ and planned against the hosted store, read only:
 - [ ] The capture runs on AWS before the load
 - [ ] Live qualification on real dates, with the operator's permission
 - [x] The daily-run runbook's capture step names the commands (docs/runbooks/edgar-intelligence/daily-run.md) (2026-12-01 08:04 ET)
-- [x] Decide: each daily folder's revision: the index date as yyyymmdd (SEC), the publication time as yyyymmddhhmm (GLEIF), above the fixed folders' 0; one revision with other records is refused as a contradictory publication (2026-12-01 08:04 ET)
+- [x] Decide: each daily folder's revision: the capture's start (UTC, to the second) then the date's place in the run, the scale a forced load's revision is on, so a folder captured after a forced load ranks above it in the merge (test_sec_daily_capture.py, through current_claims); one revision with other records is refused as a contradictory publication (2026-12-01 08:15 ET)
 - [x] A forced revision's place has five digits: past 999 deliveries a fourth made an earlier forced load rank above a later one (test_load_jobs.py) (2026-12-01 08:04 ET)
 - [ ] Whether `sec.ipo` (and any other reader of `all-76230`) also takes the daily folders
 - [ ] A capture on AWS: the commands hold no `provider:sec` lease, so two SEC captures at once could pass 9 a second

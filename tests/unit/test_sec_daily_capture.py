@@ -94,7 +94,7 @@ def test_a_date_is_captured_into_the_folder_the_company_load_reads_with_its_obse
         "warehouse/bronze/submissions/sec/cik=2000001/main/2026/12/01/CIK0002000001.json"]
     assert (folder / "index/form.20261130.idx").read_text() == INDEX
     assert capture_folders.delivery(str(tmp_path), "sec.submissions.company/daily-20261130") == {
-        "facts": {"observed_at": "2026-12-01T12:00:00+00:00"}, "revision": 20261130}
+        "facts": {"observed_at": "2026-12-01T12:00:00+00:00"}, "revision": 2026120112000000000}
 
     spec = importlib.util.spec_from_file_location("load_jobs_for_capture", ROOT / "skills/data-operations/scripts/load_jobs.py")
     jobs = importlib.util.module_from_spec(spec)
@@ -102,7 +102,7 @@ def test_a_date_is_captured_into_the_folder_the_company_load_reads_with_its_obse
     jobs.CAPTURES = str(tmp_path)
     company = jobs.loads({step["name"]: step for step in jobs.load_jobs()}["company"])
     assert [(one["capture"], one["facts"]["observed_at"], one.get("revision")) for one in company][1:] == [
-        ("sec.submissions.company/daily-20261130", "2026-12-01T12:00:00+00:00", 20261130)]
+        ("sec.submissions.company/daily-20261130", "2026-12-01T12:00:00+00:00", 2026120112000000000)]
 
 
 def test_later_dates_take_later_revisions_and_the_ticker_catalog_is_asked_once_a_run(tmp_path):
@@ -179,3 +179,33 @@ def test_a_request_carries_the_identity_takes_404_as_absent_and_never_leaves_its
     with pytest.raises(ValueError, match="outside"):
         get("https://www.sec.gov/cgi-bin/browse-edgar")
     assert len(seen) == 2
+
+
+def test_a_daily_folder_ranks_in_the_merge_above_a_forced_load_before_it_and_below_one_after_it(tmp_path, monkeypatch):
+    """A forced load publishes every delivery at its own time's revision; a daily folder captured after it must still
+    supersede it, or every later day's records lose to it."""
+    from edgar_warehouse.mdm.evidence import assertion
+    from edgar_warehouse.mdm.survivorship import current_claims
+
+    spec = importlib.util.spec_from_file_location("load_jobs_for_ranks", ROOT / "skills/data-operations/scripts/load_jobs.py")
+    jobs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(jobs)
+
+    def forced(at: str) -> int:
+        monkeypatch.setenv(jobs.FORCE, at)
+        given = jobs.arguments({"name": "company", "source": "s", "target": "t", "capture": "a/b", "workers": 1, "bundles": 1,
+                                "minutes": 5, "capture_run": "l-company", "position": 7})
+        return int(given[given.index("--revision") + 1])
+
+    capture.capture(str(tmp_path), [date(2026, 11, 30)], provider(), clock=lambda: NOON)
+    daily = capture_folders.delivery(str(tmp_path), "sec.submissions.company/daily-20261130")["revision"]
+
+    def chosen(*published: tuple[int, str]) -> str:
+        readings = [assertion(source_code="sec.company", record_key="2000001", publication_key=f"p{revision}", revision=revision,
+                              effective_at="2026-09-01T00:00:00+00:00", kind="company", fields={"legal_name": name})
+                    for revision, name in published]
+        (claim,) = current_claims(readings, "2026-12-31T00:00:00+00:00", set()).values()
+        return claim["fields"]["legal_name"]["value"]
+    assert chosen((0, "INVENTED ALPHA OLD"), (daily, "INVENTED ALPHA NEW")) == "INVENTED ALPHA NEW"
+    assert chosen((forced("2026-12-01T11:00:00Z"), "INVENTED ALPHA FORCED"), (daily, "INVENTED ALPHA NEW")) == "INVENTED ALPHA NEW"
+    assert chosen((forced("2026-12-01T13:00:00Z"), "INVENTED ALPHA FORCED"), (daily, "INVENTED ALPHA NEW")) == "INVENTED ALPHA FORCED"

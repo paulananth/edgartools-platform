@@ -62,7 +62,6 @@ CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
 FORCE = "LOAD_FORCE"  # set by `--force` to the load's time (UTC) for this process and the steps it starts: a load is forced as a whole
-PLACES = 5  # a forced revision's digits after the forced time's 14: every revision stays within a signed 64-bit integer
 def engine_command(environ: dict) -> list[str]:
     """The command that runs `edgar-warehouse`: the executable `EDGAR_WAREHOUSE` names (a checkout whose environment is
     built elsewhere), else `uv run --no-sync` in the checkout."""
@@ -1463,12 +1462,9 @@ def arguments(step: dict) -> list[str]:
         # The engine refuses one revision with other content, and a source's jobs (its quarters) each publish their own: so each job's
         # revision is the forced time's digits, then its place in the file in three digits (monotonic with the file's order).
         # The place has a fixed width, so a later forced load's revision is above an earlier one's however many deliveries
-        # dated folders add before this one.
-        position = step.get("position", 0)
-        if position >= 10**PLACES:
-            raise ValueError(f"A forced revision places {10**PLACES} deliveries at most, not {position + 1}")
-        args += ["--force", "--as-of", os.environ[FORCE],
-                 "--revision", re.sub(r"[^0-9]", "", os.environ[FORCE]) + f"{position:0{PLACES}d}"]
+        # dated folders add before this one, and a folder captured after the forced load is above both.
+        at = datetime.strptime(os.environ[FORCE], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        args += ["--force", "--as-of", os.environ[FORCE], "--revision", str(capture_folders.revision(at, step.get("position", 0)))]
     return args
 
 

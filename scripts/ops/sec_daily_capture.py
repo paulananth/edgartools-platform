@@ -12,8 +12,8 @@ time the next day. Saturdays, Sundays and US federal holidays have none.
 For each date: the form index (a 404 means the SEC published none that day: no folder, and the run goes on), the exchange
 ticker catalog (once a run), and the submissions file of each company the index names (a 404 skips that company and is
 counted). Any other failure stops the run. The folder holds them as `all-76230` does, keyed by the date they were fetched,
-with the index beside them (`index/`) and `delivery.json`: the fetch's start as `observed_at`, and the date as the revision,
-so a later date's records rank above an earlier one's. Its receipts are written last: a date the run did not finish has
+with the index beside them (`index/`) and `delivery.json`: the fetch's start as `observed_at`, and a revision of that time
+and the date's place in the run, so a later date's records rank above an earlier one's, and above a forced load's before it. Its receipts are written last: a date the run did not finish has
 none, and the next run captures it again.
 
 Every request carries the EDGAR identity (`EDGAR_IDENTITY`, from ~/.config/edgartools/edgar.env; never printed), at most
@@ -140,7 +140,7 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
         return catalog[0]
 
     done = []
-    for day in dates:
+    for place, day in enumerate(dates):
         asked, started = 0, clock()
         index = counted(index_url(day))
         if index is None:
@@ -162,7 +162,7 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
                 yield f"warehouse/bronze/submissions/sec/cik={cik}/main/{fetched_on(clock())}/CIK{cik:010d}.json", body
 
         stated = {"facts": {"observed_at": started.astimezone(timezone.utc).replace(microsecond=0).isoformat()},
-                  "revision": int(f"{day:%Y%m%d}")}
+                  "revision": capture_folders.revision(started, place)}
         rows = capture_folders.write(captures, f"sec.submissions.company/daily-{day:%Y%m%d}", files(), stated,
                                      kept=[(f"index/form.{day:%Y%m%d}.idx", index)])
         done.append({"date": day.isoformat(), "index_lines": len(named), "companies": len(companies), "files": len(rows),

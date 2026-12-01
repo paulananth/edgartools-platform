@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
@@ -22,6 +23,7 @@ SPEC.loader.exec_module(capture)
 NAME = "20261201-0800-gleif-goldencopy-lei2-golden-copy.json.zip"
 FILE = f"https://goldencopy.gleif.org/storage/golden-copy-files/2026/12/01/1/{NAME}"
 BODY = b"PK invented archive bytes"
+NOON = partial(datetime, 2026, 12, 1, 12, 0, tzinfo=timezone.utc)  # the capture's clock
 
 
 def listing(url: str = FILE, size: int = len(BODY)) -> bytes:
@@ -46,13 +48,13 @@ class Gleif:
 
 def test_the_latest_publication_is_captured_into_a_folder_the_gleif_load_reads_after_the_publisher_one(tmp_path):
     gleif = Gleif(listing())
-    assert capture.capture(str(tmp_path), gleif.get, gleif.download) == {
+    assert capture.capture(str(tmp_path), gleif.get, gleif.download, NOON) == {
         "folder": "gleif/daily-20261201-0800", "publication_count": 7, "bytes": len(BODY), "requests": 2}
     folder = raw_capture.located(tmp_path / "gleif/daily-20261201-0800")
     _, receipts = raw_capture.receipts(folder)
     assert {key: raw_capture.document_bytes(folder, receipts, key) for key in receipts} == {NAME: BODY}
     assert capture_folders.delivery(str(tmp_path), "gleif/daily-20261201-0800") == {
-        "facts": {"publication_count": 7}, "revision": 202612010800}
+        "facts": {"publication_count": 7}, "revision": 2026120112000000000}
 
     spec = importlib.util.spec_from_file_location("load_jobs_for_gleif", ROOT / "skills/data-operations/scripts/load_jobs.py")
     jobs = importlib.util.module_from_spec(spec)
@@ -61,14 +63,14 @@ def test_the_latest_publication_is_captured_into_a_folder_the_gleif_load_reads_a
     steps = {step["name"]: step for step in jobs.load_jobs()}
     assert [(one["capture"], one["facts"], one.get("revision")) for one in jobs.loads(steps["gleif"])] == [
         ("gleif/20260911-1600-publisher", {"publication_count": "3428477"}, None),
-        ("gleif/daily-20261201-0800", {"publication_count": 7}, 202612010800)]
+        ("gleif/daily-20261201-0800", {"publication_count": 7}, 2026120112000000000)]
     assert [one["capture"] for one in jobs.loads(steps["gleif-pairs"])] == ["gleif/20260911-1600-publisher"]  # it reads rr
 
 
 def test_a_publication_already_captured_is_not_downloaded_again(tmp_path):
-    capture.capture(str(tmp_path), Gleif(listing()).get, Gleif(listing()).download)
+    capture.capture(str(tmp_path), Gleif(listing()).get, Gleif(listing()).download, NOON)
     again = Gleif(listing())
-    assert capture.capture(str(tmp_path), again.get, again.download) == {
+    assert capture.capture(str(tmp_path), again.get, again.download, NOON) == {
         "folder": "gleif/daily-20261201-0800", "complete": True, "requests": 1}
     assert again.asked == [capture.LISTING]
 
@@ -78,14 +80,14 @@ def test_a_publication_already_captured_is_not_downloaded_again(tmp_path):
 def test_a_file_the_load_would_not_read_is_refused_before_it_is_downloaded(tmp_path, url):
     gleif = Gleif(listing(url))
     with pytest.raises(ValueError, match="full golden copy"):
-        capture.capture(str(tmp_path), gleif.get, gleif.download)
+        capture.capture(str(tmp_path), gleif.get, gleif.download, NOON)
     assert gleif.asked == [capture.LISTING]
 
 
 def test_a_download_that_differs_from_the_size_the_listing_states_leaves_no_capture(tmp_path):
     gleif = Gleif(listing(size=len(BODY) + 1))
     with pytest.raises(ValueError, match="states"):
-        capture.capture(str(tmp_path), gleif.get, gleif.download)
+        capture.capture(str(tmp_path), gleif.get, gleif.download, NOON)
     assert capture_folders.complete(str(tmp_path), "gleif/daily-*") == []
 
 
@@ -113,3 +115,9 @@ def test_a_plan_names_the_newest_capture_and_sends_no_request(tmp_path, monkeypa
     checked(monkeypatch, capture, "gleif_requests", lambda: pytest.fail("a plan sends no request"))
     assert capture.main(["--plan", "--captures", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out) == {"newest": "gleif/daily-20261130-1600", "asks": capture.LISTING}
+
+
+def test_the_listing_is_kept_beside_the_file_as_gleif_sent_it(tmp_path):
+    gleif = Gleif(listing())
+    capture.capture(str(tmp_path), gleif.get, gleif.download, NOON)
+    assert (tmp_path / "gleif/daily-20261201-0800/publication/latest.json").read_bytes() == listing()

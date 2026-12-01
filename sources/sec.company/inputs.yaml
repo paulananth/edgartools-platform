@@ -1,5 +1,6 @@
 # The files this source loads from: each delivery by name, its folder under the captures folder.
-# A load step loads them all, in this order, or the one it names with `input:`. Read by the load only: no rules version holds it.
+# A load step loads them all, in this order, or the ones it names with `input:`. An input named by `folders:` is every
+# complete folder its pattern finds. Read by the load only: no rules version holds it.
 # `capture_name` is what the delivery is called in its capture run, an input of its records, so it stays as the store was loaded.
 inputs:
   all-76230:

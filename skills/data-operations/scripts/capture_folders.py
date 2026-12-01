@@ -6,15 +6,18 @@ A folder is complete when it holds `receipts.jsonl`: a load reads the files it n
     complete(captures, "<source>/daily-*")                  the complete folders a pattern names, by name
     delivery(captures, folder)                               what a folder's `delivery.json` states, {} without one
     write(captures, folder, files, delivery)                 a new folder: every file, `delivery.json`, then the receipts
+    revision(at, place)                                      a revision on the scale a forced load's is on
 """
 from __future__ import annotations
 
 import fnmatch
+import functools
 import hashlib
 import json
 import os
 import shutil
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
@@ -25,10 +28,20 @@ BRONZE = "warehouse/bronze/"  # a receipt's bronze key is kept under `bronze/` i
 BLOCK = 1024 * 1024
 DELIVERY_BYTES = 1024 * 1024
 GLOB = frozenset("*?[")
+PLACES = 5  # a revision's digits after its time's 14: every revision stays within a signed 64-bit integer
 
 
+def revision(at: datetime, place: int = 0) -> int:
+    """A revision on the time scale: `at` (UTC) to the second, then `place` in five digits. A forced load's revision and a
+    capture's are both on it, so in the merge (which ranks a longer revision above a shorter one) the later ranks above."""
+    if not 0 <= place < 10**PLACES:
+        raise ValueError(f"A revision places {10**PLACES} deliveries at most, not {place + 1}")
+    return int(f"{at.astimezone(timezone.utc):%Y%m%d%H%M%S}") * 10**PLACES + place
+
+
+@functools.cache
 def s3_client():
-    """The S3 client a captures folder in S3 is read and written with (tests replace it)."""
+    """The S3 client a captures folder in S3 is read and written with, one a process (tests replace it)."""
     import boto3
 
     return boto3.client("s3")

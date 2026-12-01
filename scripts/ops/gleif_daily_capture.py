@@ -7,8 +7,8 @@
 GLEIF's publication listing names the latest full JSON golden copy: its address, record count and size. The file goes to
 `gleif/daily-<yyyymmdd-hhmm>` (its publication time) under the captures folder (`CAPTURES` or `--captures`: a folder, or
 s3://bucket/prefix), named as GLEIF names it, the one receipt of the folder, with the listing kept beside it
-(`publication/`). `delivery.json` states the record count as `publication_count` and the publication time as the revision,
-so a later publication's records rank above an earlier one's. The file is streamed to disk and written in parts, never held
+(`publication/`). `delivery.json` states the record count as `publication_count` and a revision of the capture's start, so
+a later capture's records rank above an earlier one's, and above a forced load's before it. The file is streamed to disk and written in parts, never held
 in memory; it must have the size the listing states, and a name the GLEIF load reads (`sources/gleif/source.yaml`), before
 it is downloaded. stdout holds counts only.
 """
@@ -20,7 +20,7 @@ import json
 import re
 import sys
 import tempfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Callable
 from urllib.parse import urlparse
@@ -48,9 +48,11 @@ def full_file_names() -> tuple[str, re.Pattern]:
     raise ValueError("The GLEIF load declares no full-publication file name")
 
 
-def capture(captures: str, get: Get, download: Download) -> dict:
+def capture(captures: str, get: Get, download: Download, clock: Callable[[], datetime]) -> dict:
     """The latest publication captured into its folder (or found complete already), as counts."""
-    stated = json.loads(get(LISTING))["data"]["lei2"]
+    started = clock()
+    listing = get(LISTING)
+    stated = json.loads(listing)["data"]["lei2"]
     full = stated["full_file"]["json"]
     published = datetime.fromisoformat(stated["publish_date"])
     folder = f"gleif/daily-{published:%Y%m%d-%H%M}"
@@ -69,8 +71,8 @@ def capture(captures: str, get: Get, download: Download) -> dict:
         if path.stat().st_size != size:
             raise ValueError(f"{name} is {path.stat().st_size} bytes; the listing states {size}")
         capture_folders.write(captures, folder, [(name, path)],
-                              {"facts": {"publication_count": count}, "revision": int(f"{published:%Y%m%d%H%M}")},
-                              kept=[("publication/latest.json", json.dumps({"data": {"lei2": stated}}, sort_keys=True).encode())])
+                              {"facts": {"publication_count": count}, "revision": capture_folders.revision(started)},
+                              kept=[("publication/latest.json", listing)])
     return {"folder": folder, "publication_count": count, "bytes": size, "requests": 2}
 
 
@@ -105,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         found = capture_folders.complete(args.captures, FOLDERS)
         print(json.dumps({"newest": found[-1] if found else None, "asks": LISTING}))
         return 0
-    print(json.dumps(capture(args.captures, *gleif_requests())))
+    print(json.dumps(capture(args.captures, *gleif_requests(), lambda: datetime.now(timezone.utc))))
     return 0
 
 
