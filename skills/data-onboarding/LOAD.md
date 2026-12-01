@@ -19,7 +19,7 @@ whole Rules tree; use it for a full-tree validation, not a narrow edit. The
 local commit guard validates changed `source.yaml`/`quality.yaml`, merge and
 pipeline documents, and checks Dataset Contract identity. It does not parse
 unrelated Source Extract files; run their owner-specific tests when they
-change. CI retains full-tree validation. A refusal in an unchanged legacy
+change. CI retains full-tree validation. A refusal in an unchanged
 document is not a reason to weaken or rewrite it during an unrelated change.
 
 For a mapping or a quality rule you want to see at work first, run the configured rules over a few invented

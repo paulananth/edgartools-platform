@@ -11,8 +11,10 @@ Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#
 > commands. Start there for setup (install, stores, `edgar-warehouse doctor`)
 > and for the whole flow; this skill holds one step's detail.
 
-Brings something **new** into MDM (and silver): a feed with no rules
-file yet, or a domain (a kind) with no merge rules yet.
+Onboarding is the one-time setup and qualification of a new feed or domain.
+After onboarding, hand the source to Data Operations for operationalization
+and recurring deliveries. A new feed has no rules file; a new domain (kind)
+has no merge rules.
 
 For a live feed, use **refining-rules**. Other handoffs are in
 [Decisions, artifacts and handoffs](#decisions-artifacts-and-handoffs).
@@ -30,7 +32,7 @@ Read these before anything else. Breaking one is never the right call.
 | Edit code while onboarding, even for a code ticket the operator approved | Configuration only: write the ticket for the code, and ask before coding |
 | Invent a command this skill does not name | Follow "When a command is missing" |
 | Ask several questions at once | Ask one, in plain words, with your recommendation |
-| Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there (operator: "all master data fields must be on mdm"; operator: "silver must not have duplicate fields, it contredits the data governance principle one system of record"): in the kind's fields and the Dataset Contract. A silver row holds the transaction's own facts and its link keys |
+| Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there: in the kind's fields and the Dataset Contract. A silver row holds the transaction's own facts and its link keys |
 
 ## Tell the discovery story as you work
 
@@ -103,7 +105,7 @@ Every step says what differs for each target. Read [TARGETS.md](TARGETS.md) befo
   `files.write_source`. Change an existing file as text instead, since those
   functions drop its comments, which hold decisions. Either way, check it
   with `edgar-warehouse rules check --source <source>`.
-- **Where you write.** On your own branch, write straight into the repo's
+- **Where you write.** On your own branch, write source configuration into `sources/<source>/` and shared rules into
   `rules/`; the PR is the review. To draft without touching the repo (a
   trial, a sandbox), copy `rules/` to a folder and pass that folder:
   - to Python: `root=<folder>` in `files.source`, `files.mdm_contract` and
@@ -133,10 +135,10 @@ not there (**init**).
 
 ### The files are the rules
 
-A source or domain is finished when changed source, merge and pipeline
-documents pass their scoped checks, changed Source Extracts pass their
-owner-specific tests, the capture loads, and full-tree CI passes. Unchanged
-legacy documents are not reparsed as a side effect of a narrow change.
+Onboarding is complete when approved findings and Mapping Documents match the
+configuration, scoped checks and affected tests pass, Data Operations retains
+the initial capture-load and repeat-check evidence, full-tree CI passes, and
+the operational handoff below names every target and unresolved blocker.
 
 - The run's inputs are named where the source declares them: each fact and file its target needs, how it is
   produced, and where its captured files are (`sources/<source>/inputs.yaml`, never the load jobs file). Write how each is
@@ -197,7 +199,7 @@ of the data.
 
 ### discover: profile the whole data set first
 
-**Know the source first** (operator). Before the one profiling
+**Know the source first.** Before the one profiling
 run, read once what is already known about the source, and write it in the
 onboarding log under "The source":
 - the repo: `rules/identifiers/` (each identifier type: shape, check digit,
@@ -244,8 +246,7 @@ findings.
 
 ### plan-parts: one onboarding per part, in dependency order
 
-From the approved findings, list one onboarding per part, in this order
-(operator: "first do mdm"):
+From the approved findings, list one onboarding per part, in this order:
 1. master parts (MDM), each with the relationships marked `onboard: together`;
 2. reference parts: the findings' `code_sets` become RDM code sets, needed
    where a value's meaning comes from a code (a master keeps its values as
@@ -419,20 +420,16 @@ Source Extracts. The local guard checks changed merge and pipeline documents;
 CI validates the full Rules tree. Data Operations runs initial source loads with
 [Load a capture](../data-operations/SKILL.md#load-a-capture); Bookkeeping owns run-control/completion and Change Journal receipt evidence.
 
+## Operational handoff
+
+After the initial proof, follow [Operational handoff](HANDOFF.md) to transfer
+qualification evidence and source semantics to Data Operations.
+
 ## When a command is missing
 
-This skill names some commands before they are built. When you reach one:
-- if the step says what to do instead, do that in your scratchpad;
-- if it does not, stop at that step and tell the operator.
-
-Either way, write it in the log.
-
-| Command | State | What to do | Built by |
-|---|---|---|---|
-| Preview (matches against a copy of MDM) | not built | A load into a disposable store (**check and load**) | the rules skill |
-| Silver writer to a warehouse store | not built: the writer lands on PostgreSQL 16 only | Land on PostgreSQL 16 (**Two targets**) | a warehouse sink ticket (plan decision 36) |
-| Flat export of a nested part | not built | Land flat parts; record each nested part as a gap | a profiling follow-up |
-| Silver output worker in a pipeline | built: a `silver.land` step lands a reading's table | Add the step after the merge that makes the master ids the rows link to (**Two targets**); `silver land` by hand only for a table whose source has no such step | none |
+Discover current capabilities through CLI help. Use the documented alternative
+when one exists; otherwise record the exact refusal and hand the capability gap
+to its owning skill. Keep the unfinished step in the onboarding log.
 
 ## Examples (this repo's sources)
 
@@ -452,8 +449,6 @@ These name today's sources only as examples; nothing above depends on them.
   its consumer spec (`docs/specs/person/consumer.md`, "The Person
   projection") holds them. A list-shaped field: Person's `name_variants[]`.
 - **Another kind's value:** a ticker belongs to Security, not Company.
-- **Joining identifiers:** today `cik` (the one Identifier Contract); the SEC-to-GLEIF waterfall
-  passes (`sec-gleif-name-city-or-postcode`) bind by name.
 - **Classification:** SEC types people and firms alike as `other`; the SEC
   Company contract names its rule under `adapter.classification`; a
   `company` verdict in a Person rule is deferred with `probable_kind`
@@ -461,8 +456,8 @@ These name today's sources only as examples; nothing above depends on them.
   `company-cik`. SEC submissions carry no effective date, so Company sets
   `allow_unknown_effective`.
 - **A mastering target to copy:** `sources/sec.submissions.person/source.yaml`,
-  `bookkeeping.targets.mastering` (read, prepare, merge, with each step's
-  units and input).
+  `bookkeeping.targets.mastering` (read, prepare, merge, with the target's
+  grain and each step's input).
 - **Platform facts the SEC Company chain needs:** its code reads the
   switched-on `sec-company-candidate` from the policy when it loads; its
   preparation (`edgar-warehouse mdm prepare-capture --source sec.company`) reads the

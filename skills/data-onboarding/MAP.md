@@ -36,10 +36,8 @@ missing, go on and log it.
   Dataset Contract explicitly. For complete JSON evidence, `value: {path: .}`
   preserves the object in a named column; `mdm.prepare` selects that column
   with `record_column`. For projected rows, map from the configured columns.
-  Retained source readers are comparison oracles during retirement: compare
-  types, rows, refusals, assertion identities and provenance against them.
-  What is still unfinished for each live source is in its ticket, not here;
-  a raw projection does not qualify a full pipeline.
+  Qualify types, rows, refusals, assertion identities and provenance on the
+  retained capture; a raw projection does not qualify a full pipeline.
 - The source's public documentation on the web: field definitions,
   identifiers, how often it publishes, full files or changes only.
   Third-party pages are hints, not authority. When the provider is ruled out
@@ -53,7 +51,7 @@ missing, go on and log it.
   The order is part of each record's identity.
   - **No publication time in a record key.** A delivery's date belongs in its
     publication, not the key, or each delivery makes a new record of the same
-    entity (operator: "Fix 5"). A feed that restates its records
+    entity. A feed that restates its records
     in every delivery gives each delivery its own `publication_key` and a
     rising `revision` (its period, for example YYYYMM) in `mdm.prepare`, with
     `effective_at` its period end; a restatement left at revision 1 is
@@ -66,12 +64,11 @@ missing, go on and log it.
     `rules/identifiers/<name>.yaml` from its profiling finding
     ([REFERENCE.md](REFERENCE.md), "Identifier types").
   - Recommend keeping a cross-reference identifier as lookup-only, under its
-    own name (operator): map it under `cross_references`
+    own name: map it under `cross_references`
     ([REFERENCE.md](REFERENCE.md)).
   - Only an identifier a binding rule matches on joins two records into one;
-    a name joins only through a proven name rule (operator:
-    "Proven name rules may bind"), and a name id stays lookup only. Adding a
-    joining identifier is a merge-rule change for the operator.
+    a name joins only through a proven name rule, and a name id stays lookup
+    only. Adding a joining identifier is a merge-rule change for the operator.
   - An identifier another authority issues is named for who stated it
     (`<stating source>_<id>`), never for the issuer.
   - A flag, role or type the source states about a record is evidence for a
@@ -81,20 +78,17 @@ missing, go on and log it.
   the findings name (and each fact every row repeats about the master) and
   check it is in the kind's fields and the Dataset Contract, and that no
   silver table spec carries it (a link's source key excepted); one found in
-  silver is a defect, not a choice (six master fields were once found in
-  silver only, ruled for MDM three days before).
+  silver is a defect.
 - **Fields:** use the kind's names. A list-shaped field has no contract
   syntax yet: leave it out, say so, and log a ticket.
   - **A date that usually changes stays out of MDM** unless it adds meaning
-    to the entity or switches it on or off (operator: "date that
-    changes usually should not be in MDM unless it adds meaning to the entity
-    or turn on or off"). A source's record-keeping dates (last updated, next
-    renewal) change the master's version without changing the entity: keep
+    to the entity or switches it on or off. A source's record-keeping dates
+    (last updated, next renewal) change the master's version without changing the entity: keep
     them in silver, or as the record's own effective time. A creation date, or
     a status change with its date, stays.
   - **Evidence about a link stays on the silver row**, not on the master: the
     issuer's identifier a holding names is the holding's, while the held
-    entity reaches its issuer by the link (operator: "Fix 1").
+    entity reaches its issuer by the link.
 - **Relationships:** type, the other end's key, the source it lives in,
   start and end. List every type the source carries. Label each mapped one's
   `scope` `<Provider> <relationship family>`.
@@ -102,8 +96,7 @@ missing, go on and log it.
     parent, an issuer, a role, a fund's adviser, which change rarely. A
     position or an event (a holding, a transaction), restated in every report
     with its amount, is a silver row carrying the MDM ids of both ends and
-    its as-of date, the date it holds at, beside the date it was reported (operator: "Agreed Remove HOLDS from MDM's relationship types", "Don't
-    we need a as of date for holdings").
+    its as-of date, the date it holds at, beside the date it was reported.
     When a source states two report dates, tell them apart by their values
     before choosing: the as-of date falls just before the delivery, while a
     period end such as a fiscal year end often lies after it. Count the
@@ -128,7 +121,7 @@ missing, go on and log it.
   a task. Never decide from the row alone.
 - **A value of another kind** (an identifier of a different kind of entity)
   stays out of this kind; log it for that kind.
-- **Provenance:** trace stays beside the record (operator).
+- **Provenance:** trace stays beside the record.
   Capture hashes, run ids and sync times never go into `provenance`. Only
   the source's own record may, when the reader keeps it (`native_record`).
 - **An unmapped source value:** first test whether configured `value`, paths,
