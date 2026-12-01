@@ -207,7 +207,7 @@ steps:
     waits_for: [company]
     source: gleif
     target: mastering
-    input: publisher
+    input: [publisher, daily]
     minutes: 240
     # `worker_gb` is the memory one worker of this merge was measured to hold (`load_jobs.py --status` shows a load's
     # memory and CPU). The compute holds the workers to the range it carries; raise `workers` on a task with the memory

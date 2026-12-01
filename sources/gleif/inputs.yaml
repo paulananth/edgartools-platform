@@ -9,3 +9,7 @@ inputs:
     folder: gleif/20260911-1600-publisher
     capture_name: ""
     facts: {publication_count: "3428477"}
+  # One folder a publication, written by `gleif_daily_capture.py`: the full Level 1 golden copy, with its record count and
+  # revision in `delivery.json`. Only the Level 1 load takes it: the sub-fund pairs read the relationship file it lacks.
+  daily:
+    folders: "gleif/daily-*"
