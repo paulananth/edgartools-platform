@@ -69,6 +69,29 @@ cost, 4. download folder must be aligned with current processing".
   listed by `load_jobs.py` `resolve_input`, is one change made once. Its cost: each load lists past days again, the Change
   Journal skipping their files at one call each, and the daily folders accumulate; neither is measured yet.
 
+## Test by hand: a few downloads in the decided layout
+
+Operator, 2026-12-01: "test it by downloading a few diffrant sources": the permission for these provider requests. Cap:
+one SEC daily form index, at most 10 SEC submissions files and the SEC ticker catalog, and one GLEIF delta file only if the
+repo names its address. Written to a local folder, never to the bronze bucket; `edgar-warehouse load --plan` then reads it.
+Operator, mid-test: "check openfigi too": one OpenFIGI mapping request added.
+
+Sent: 12 SEC requests (the 2026-11-30 form index, the ticker catalog, 10 company submissions), 2 GLEIF requests (the
+publication listing, one 24-hour LEI delta) and 1 OpenFIGI request. Each folder was written in its source's current layout
+and planned against the hosted store, read only:
+
+| Source | Folder | Plan |
+|---|---|---|
+| SEC company | `sec.submissions.company/daily-20261130`, `all-76230` layout, 11 files | 11 documents, 1 bundle, not blocked |
+| GLEIF | `gleif/daily-20261201-0800`, publisher layout, the 5.3 MB delta of 15,076 records | **0 documents**: the delta's name does not match `files: '*lei2-golden-copy*'` |
+| OpenFIGI | `openfigi/daily-registration-tickers-20261201`, 54 tickers in 1 request | 2 documents, 1 bundle, not blocked |
+
+- The day's index named 4,922 filings by 2,376 companies; 1,937 are in `all-76230` and 439 are not. At 9 a second that is
+  about 4.4 minutes of submissions requests, against about 2.4 hours for all 76,230 (estimates from the limit).
+- A GLEIF delta loads nothing today and reads like "nothing new": the GLEIF load takes the full golden copy only.
+- OpenFIGI's dated folders each carry a `revision` and a `ticker_file_date`; the pattern must give each daily folder both.
+- All 13 files the SEC and OpenFIGI plans name are new keys, so the plans do not show the Change Journal skipping a file.
+
 ## Checklist
 - [x] Decide: the daily index, or a conditional fetch of every company: the daily index (operator's words above) (2026-12-01 06:38 ET)
 - [x] Decide: where the EDGAR identity is held for an AWS capture: as it is, restored per capture (operator) (2026-12-01 06:38 ET)
@@ -77,6 +100,10 @@ cost, 4. download folder must be aligned with current processing".
 - [x] Decide: how the load finds the daily folders: a pattern in `inputs.yaml` (operator, seven-wastes analysis) (2026-12-01 06:42 ET)
 - [ ] A schedule with no cost of its own (operator: later)
 - [ ] Measure what listing past days costs a load, and a rule for how long daily folders are kept
+- [x] Test by hand: SEC company and OpenFIGI daily folders in today's layout plan unchanged; GLEIF's delta plans 0 documents
+  (15 provider requests, `load --plan` on the hosted store, table above) (2026-12-01 06:48 ET)
+- [ ] GLEIF: the load reads a 24-hour delta, or the daily run takes the full golden copy
+- [ ] The pattern gives each daily folder its revision and its facts (OpenFIGI `revision`, `ticker_file_date`)
 - [ ] The daily index captured, and a configured reading of its lines
 - [ ] The date window and its per-date record
 - [ ] Changed companies captured into a dated folder
