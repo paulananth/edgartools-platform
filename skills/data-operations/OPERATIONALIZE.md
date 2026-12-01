@@ -84,4 +84,3 @@ the one the store was built with: `up` stops at "Installed migration checksum
 differs" otherwise, with the container running but its env files still naming
 the old port. Such a store is not upgraded in place; master into a fresh store
 instead of rebuilding one that holds other work's data.
-

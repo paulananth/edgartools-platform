@@ -18,4 +18,3 @@ after its initial proof. Record in the onboarding log:
 
 Report onboarding completion separately from operational readiness. Later deliveries
 use Data Operations; changed mappings use Refining Rules.
-
