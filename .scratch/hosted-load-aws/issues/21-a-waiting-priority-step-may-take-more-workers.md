@@ -18,7 +18,8 @@ the limit a running load states. Steps of a lower priority do not.
   with the extra set to 0 (2026-11-30 20:34 ET)
 - [ ] ~~A moved lower-priority step restarts without waiting while a priority 1 step waits~~ deferred to this ticket's
   record: a restart takes back what it gave up, and the controller raises nothing while a step waits.
-- [ ] Deploy: the loader image, before the next load.
+- [x] Deploy: image 61715c2d published to ECR and applied as `edgartools-prod-load:14`; the live containers read that tag
+  and a second Terraform plan showed no changes; the logins secret is scheduled for deletion again (2026-11-30 21:09 ET)
 - [ ] Seen on a deployed load: a priority 1 step starting past the limit, and the store with no `53200` error.
 - [x] Learning → skill: data-operations HOSTED-LOADS, "The store bounds the load", states the extra workers, how far a
   one-document step takes the total, and the memory they can pass (2026-11-30 20:34 ET)
