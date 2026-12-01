@@ -149,3 +149,33 @@ def test_a_post_is_frozen_and_never_conditional(monkeypatch, kwargs):
     with pytest.raises(ValueError):
         fetch(before_request=lambda: None, **kwargs)
     assert not calls
+
+
+def test_a_caller_that_accepts_absence_is_told_404_and_every_other_status_is_still_refused(monkeypatch):
+    monkeypatch.setattr(transport.time, 'sleep', lambda pause: None)
+    client(monkeypatch, lambda request: httpx.Response(404, content=b'no such file'))
+    assert fetch(before_request=lambda: None, absent_ok=True) == transport.Response(404, b'', None, None)
+    with pytest.raises(ValueError, match='did not return'):
+        fetch(before_request=lambda: None)
+    for status in (403, 429, 500):
+        client(monkeypatch, lambda request, status=status: httpx.Response(status))
+        with pytest.raises(ValueError, match='did not return'):
+            fetch(before_request=lambda: None, absent_ok=True)
+
+
+def test_a_body_streamed_to_a_sink_is_never_held_and_keeps_its_own_bound(monkeypatch):
+    import io
+
+    monkeypatch.setattr(transport.time, 'sleep', lambda pause: None)
+    body = b'z' * 200_000
+    client(monkeypatch, lambda request: httpx.Response(200, content=body))
+    sink = io.BytesIO()
+    got = transport.fetch(URL, 'test test@example.com', max_bytes=transport.MAX_BYTES + len(body), requests_per_second=9,
+                          before_request=lambda: None, sink=sink)
+    assert (got, sink.getvalue()) == (transport.Response(200, b'', None, None), body)
+    with pytest.raises(ValueError, match='byte bound'):
+        transport.fetch(URL, 'test test@example.com', max_bytes=len(body) - 1, requests_per_second=9,
+                        before_request=lambda: None, sink=io.BytesIO())
+    with pytest.raises(ValueError, match='byte bound'):  # a body held in memory keeps the held bound
+        transport.fetch(URL, 'test test@example.com', max_bytes=transport.MAX_BYTES + 1, requests_per_second=9,
+                        before_request=lambda: None)

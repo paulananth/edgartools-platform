@@ -55,6 +55,10 @@ merging or closing. Stop test containers when a run ends, however it ends.
 - **Storage-adapter scenarios** run locally on MySQL with `CI=true SKILL_ADAPTER_TEST_ENGINE=mysql uv run --no-sync
   pytest tests/storage_adapters/...` (the database clients are in the `dev` group); remove the `skill-adapter-proof-*`
   containers after.
+- **A script or a delegated agent that imports load or capture code** runs with AWS pointed at nothing, since reading the
+  load jobs lists the captures folder, S3 included, and the unit tests' guard covers only the unit tests. Put this in the
+  agent's brief: `export AWS_ENDPOINT_URL=http://127.0.0.1:9 AWS_ACCESS_KEY_ID=invalid AWS_SECRET_ACCESS_KEY=invalid
+  AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true; unset AWS_PROFILE`.
 
 ## Writing a test
 

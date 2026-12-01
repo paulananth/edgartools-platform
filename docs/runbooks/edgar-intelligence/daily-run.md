@@ -25,9 +25,9 @@ time and local file modification time describe different facts.
 
 A daily load processes only the captures already in bronze (`s3://<bronze>/load/captures/`). It cannot load a newer
 publication than those captures hold, and replaying an old capture is not fresh data. Fetching a new publication is a
-separate acquisition step, and its qualified path is not yet enabled: [initial-and-daily-source-load.md](../../initial-and-daily-source-load.md),
-step 2 of the daily sequence. Until that path is qualified, a daily run reports the age of each capture and stops at the
-delivery check; it does not fetch from SEC or GLEIF.
+separate acquisition step ([initial-and-daily-source-load.md](../../initial-and-daily-source-load.md), step 2 of the daily
+sequence), run by hand with the two capture commands below. Live acquisition is not yet qualified (Issue 20 L8), so every
+provider request needs the operator's permission, given in the run and recorded with its ET time.
 
 Each daily run, in this order:
 
@@ -35,14 +35,35 @@ Each daily run, in this order:
    the publication date, the receipt time and the age, per source (SEC submissions, ownership, 13F, N-PORT, GLEIF).
 2. **Newer publication.** Check whether the provider has published a newer full delivery. This request to a provider
    needs the operator's permission for that request, given in the run, and it is recorded with its ET time.
-3. **Capture, SEC company first.** The fresh capture starts with `sec.submissions.company` (folder `all-76230`, the
-   source the Company, Person and IPO sources read), fetched through the configured provider capture (`provider.capture`,
-   [configured-capture.md](../../configured-capture.md)). Every SEC request reads its User-Agent from `EDGAR_IDENTITY`,
-   which must hold an email address. Restore the identity secret (`edgartools-prod-edgar-identity`) only for this capture
-   and schedule its deletion again afterwards (30-day window), as for the logins secret. Write each new file under the
-   source's capture folder with a receipt per file (hash, size, publication identity), never over an existing capture.
-   Live SEC acquisition is not yet qualified (configured-capture.md: "Live SEC acquisition ... remain Issue 20 L8 work"),
-   so this step cannot run until that work lands. The later sources (GLEIF, ownership, 13F, N-PORT) follow the company capture.
+3. **Capture, SEC company first.** Run both commands from the checkout, with `CAPTURES` naming the captures folder the
+   load reads (`s3://<bronze>/load/captures`, or a local folder for a test). The SEC capture reads its User-Agent from
+   `EDGAR_IDENTITY`, which must hold an email address: `source ~/.config/edgartools/edgar.env` in the same terminal; no
+   command prints it. A capture on AWS restores the identity secret (`edgartools-prod-edgar-identity`) only for that
+   capture and schedules its deletion again afterwards (30-day window), as for the logins secret. Plan first: a plan
+   sends no request.
+
+   ```bash
+   uv run --no-sync python scripts/ops/sec_daily_capture.py --plan
+   uv run --no-sync python scripts/ops/sec_daily_capture.py
+   uv run --no-sync python scripts/ops/gleif_daily_capture.py --plan
+   uv run --no-sync python scripts/ops/gleif_daily_capture.py
+   ```
+
+   The SEC capture writes one `sec.submissions.company/daily-<yyyymmdd>` folder for each business date that has none:
+   the day's form index, the exchange ticker catalog and the submissions file of each company the index names, at most
+   9 requests a second. The first capture names its first date with `--since YYYY-MM-DD`; later runs ask every date
+   without a folder from the first captured one, a date whose index answered 404 included. `--until` and `--max-dates`
+   shorten the window. An answer that is not wholly a form index stops the run; a date that stops every run is passed over
+   with a `--since` after it.
+
+   The GLEIF capture downloads the latest full Level 1 golden copy into `gleif/daily-<yyyymmdd-hhmm>`, unless that
+   folder is complete already, and the GLEIF load takes the newest such folder. It refuses a file larger than the load
+   reads (`max_input_bytes` in `sources/gleif/level1-json.yaml`) before downloading it.
+
+   Each folder states its facts and revision in `delivery.json` and writes its receipts last: a capture that stops leaves
+   no folder a load reads, and the next run takes that date again. Run one capture of a source at a time. The company and
+   GLEIF loads find the folders by the pattern in their source's `inputs.yaml`. Ownership, 13F and N-PORT follow the
+   company capture.
 4. **Verify.** Read every receipt back and compare each file's hash before the delivery check accepts it (see
    "Delivery availability" above).
 5. **Load.** Run the daily load in [HOSTED-LOAD-DAILY.md](../../../skills/data-operations/HOSTED-LOAD-DAILY.md) on the
