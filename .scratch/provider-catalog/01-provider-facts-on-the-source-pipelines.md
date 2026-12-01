@@ -14,7 +14,7 @@ source's pipeline service and its target pipelines. The unverified list and the 
 - [x] The catalog plan reads it and adds a provider paragraph to the source's pipeline service and target pipelines; a step pipeline gets none (2026-12-01 18:07 ET; `tests/unit/test_rules_catalog.py` provider tests: 6 passed).
 - [x] An entry naming no declared source, or missing its provider, authority, cadence or access, is refused (2026-12-01 18:07 ET; two tests).
 - [x] A test fails when an entry has no registry row or names a page the registry does not (2026-12-01 18:07 ET).
-- [ ] The other sources' entries (ownership, 13F, N-PORT, N-CEN, company facts, prospectus, registration, ADV, OpenFIGI): a block each, copied from settled registry rows.
+- [x] The other sources' entries: all 20 declared sources carry one, copied from settled registry rows, and a test fails when a source has none (2026-12-01 18:39 ET; test_rules_catalog provider tests).
 - [ ] Live publish to OpenMetadata and readback of one service and one pipeline description (the publisher compares the pipeline projections already; not run here).
 - [ ] Reference sets and captured folders (the registry's reference rows) on their dataset entities, if the operator wants them there.
 - [x] Learning → skill: `skills/data-catalog/SKILL.md` ("What a provider says about a source") and `skills/data-operations/PROVIDERS.md` carry the rule (2026-12-01 18:09 ET; skill lints 183 passed).
