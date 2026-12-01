@@ -616,6 +616,23 @@ def test_a_complete_run_stays_complete_when_its_documents_do_not_read_back(datab
     assert book.status(rid)["run"] == before
 
 
+def test_a_run_completed_while_another_command_reads_it_stays_complete(databases, tmp_path):
+    book, rid, _, _ = submit(databases, tmp_path, count=1)
+    complete(book, rid, "0")
+    book.deliver(databases.ledger, rid)
+
+    class CompletedMeanwhile:
+        def json(self, ref):
+            assert book.finalize(rid)["run"]["state"] == "complete"
+            raise Blocked("Artifact missing or unreadable")
+
+    elsewhere = Bookkeeping(databases.runtime)
+    elsewhere.artifacts = CompletedMeanwhile()
+    with pytest.raises(Blocked):
+        elsewhere.finalize(rid)
+    assert book.status(rid)["run"]["state"] == "complete"
+
+
 def test_a_worker_runtime_is_pinned_for_the_run(databases, tmp_path):
     from edgar_warehouse.workers.control import report_document
     book, rid, _, _ = submit(databases, tmp_path, count=2)

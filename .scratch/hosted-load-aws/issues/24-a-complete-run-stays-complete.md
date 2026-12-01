@@ -24,10 +24,15 @@ two steps below, "do both steps" (2026-11-30).
   stopped at none of the 29 source targets, and the `gleif` plan printed no block (2026-11-30 21:24 ET)
 - [x] A failing test, then the change:
   `test_a_complete_run_stays_complete_when_its_documents_do_not_read_back` failed for `finalize`, `resume` and `claim`
-  (missing and corrupt, 6 cases) with the run `blocked` where `complete` was expected; 68 Bookkeeping tests passed after,
-  on PostgreSQL (2026-11-30 21:24 ET)
+  (missing and corrupt, 6 cases) with the run `blocked` where `complete` was expected (2026-11-30 21:24 ET)
+- [x] Review (Standards, Spec, GoF), agent `reviewer`: GoF leave it. Spec found a second place that blocks and a run
+  completed during another command's read; both go through one check, and
+  `test_a_run_completed_while_another_command_reads_it_stays_complete` failed first with `blocked` where `complete` was
+  expected; 152 tests passed after, all nine Bookkeeping test files, on PostgreSQL (2026-11-30 21:28 ET)
 - [ ] Deploy: the loader image.
-- [ ] ~~Stop reading a finished run's documents~~ deferred: the change above removes the harm.
-- [ ] ~~Remove unit grain~~ deferred: other uses of it are not checked.
-- [ ] ~~The 9 unfinished runs~~ deferred: a load leaves them as they are.
+- [ ] ~~Refuse it inside the database's `block_run`~~ deferred to this ticket's record: it needs the owner to change the
+  hosted schema, to close the instant between that check and the write.
+- [ ] ~~Stop reading a finished run's documents~~ deferred to this ticket's record: the change above removes the harm.
+- [ ] ~~Remove unit grain~~ deferred to this ticket's record: other uses of it are not checked.
+- [ ] ~~The 9 unfinished runs~~ deferred to this ticket's record: a load leaves them as they are.
 - [x] Learning → skill: bookkeeping "Status mode" says a complete run stays complete (2026-11-30 21:24 ET)
