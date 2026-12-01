@@ -92,7 +92,10 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
 - **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries four workers to a
   core and half its memory in `work_mem` shares, unless a limit states `store_workers`; a step waits (`waits for the store`) rather than
   overload it. A step is admitted once the store has room for half its workers (one worker for a one-document step, which then starts with all
-  of its own). A running step is charged its workers until its database sessions are read, then its peak sessions, so `workers in use` can pass
+  of its own). A priority 1 step may take the store's `priority_extra_percent` more than that limit (50 on `hosted`, so 12
+  where the limit is 8), and while it still waits no step of a lower priority starts. A one-document priority 1 step starts
+  once one of those is free, with all of its own, so the total can pass them (19 where its own are 8). Workers past the limit can
+  pass half the store's memory in `work_mem` shares. A running step is charged its workers until its database sessions are read, then its peak sessions, so `workers in use` can pass
   the limit and stays there until steps finish or are given fewer workers. Judge the limit over a whole load: its first minutes leave idle a
   database that later steps fill. `53200: memory` is the store full: read the instance's log and metrics (`database-monitoring`). A resize of
   the instance needs the operator's approval.

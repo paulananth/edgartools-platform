@@ -2402,6 +2402,47 @@ def test_a_moved_steps_restart_never_waits(tmp_path, want, had, left, free, star
     assert got == starts
 
 
+@pytest.mark.parametrize("priority, more", [(1, 4), (2, 0), (3, 0)])
+def test_a_priority_1_step_may_take_half_as_many_store_workers_again(monkeypatch, tmp_path, priority, more):
+    """With the store's workers all in use, a priority 1 step still finds half the store's limit again; another finds none."""
+    state, found = tmp_path / "state.log", []
+    state.write_text("")
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    monkeypatch.setattr(chain, "STORES", tmp_path)
+    monkeypatch.setenv("LOAD_STORE", "hosted")
+    checked(monkeypatch, chain, "load_jobs", lambda: [])
+    checked(monkeypatch, chain, "wait_for", lambda step, state, others_run=True: False)
+    checked(monkeypatch, chain, "store_workers", lambda path=None, name=None: 8)
+    checked(monkeypatch, chain, "process_listing",
+            lambda: "edgar-warehouse load --source other --target silver --workers 8\n")
+    checked(monkeypatch, chain, "run_deliveries", lambda step, env, log: log.write_text("") or (0, "Done: 0 documents loaded"))
+    monkeypatch.setattr(chain, "admit", lambda want, gb, lock, **kwargs: found.append(kwargs["store"]()) or want)
+    assert chain.attempt_loop({**_step("first", "A"), "workers": 8, "priority": priority, "attempts": 1}, {}, state) is True
+    assert found == [more]
+
+
+def test_a_one_document_priority_1_step_starts_with_all_its_workers_while_one_of_the_extra_ones_is_free(monkeypatch, tmp_path):
+    """11 workers in use where the store's limit is 8: one of the 12 is free, and the step starts with all 8 of its own."""
+    state, started, admit = tmp_path / "state.log", [], chain.admit
+    state.write_text("")
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    monkeypatch.setattr(chain, "STORES", tmp_path)
+    monkeypatch.setenv("LOAD_STORE", "hosted")
+    checked(monkeypatch, chain, "load_jobs", lambda: [])
+    checked(monkeypatch, chain, "wait_for", lambda step, state, others_run=True: False)
+    checked(monkeypatch, chain, "store_workers", lambda path=None, name=None: 8)
+    checked(monkeypatch, chain, "process_listing",
+            lambda: "edgar-warehouse load --source other --target silver --workers 11\n")
+    monkeypatch.setattr(chain, "admit", lambda want, gb, lock, **kwargs: admit(want, gb, lock, **{
+        **kwargs, "free": lambda: 100.0, "running": lambda: True, "pressed": lambda: False, "settle": 0,
+        "sleep": lambda seconds: pytest.fail("it waited")}))
+    checked(monkeypatch, chain, "run_deliveries",
+            lambda step, env, log: started.append(step["workers"]) or log.write_text("") or (0, "Done: 0 documents loaded"))
+    step = {**_step("first", "A"), "workers": 8, "priority": 1, "one_document": True, "attempts": 1}
+    assert chain.attempt_loop(step, {}, state) is True
+    assert started == [8]
+
+
 def test_a_restart_is_told_what_the_step_had_and_a_stated_count_never_passes_the_stores(monkeypatch, tmp_path):
     state, asked, ends = tmp_path / "state.log", [], [(-15, ""), (0, "Done: 0 documents loaded")]
     state.write_text("")
