@@ -68,6 +68,26 @@ def test_a_failed_reading_is_a_down_metric_not_a_crash():
     assert exporter.down() == "load_monitor_up 0\n"
 
 
+def test_the_print_command_writes_one_reading_of_the_load(monkeypatch, capsys):
+    class Jobs:
+        def load_jobs(self):
+            return []
+
+        def status_inputs(self):
+            return None, None, None
+
+        def status_snapshot(self, steps, counted, reader_url, sample_seconds):
+            return dict(SNAPSHOT)
+
+        def worker_budget(self, steps, capacity):
+            return {"workers": 8, "limit": "store"}
+
+    monkeypatch.setattr(exporter, "jobs_module", Jobs)
+    monkeypatch.setattr(sys, "argv", ["exporter.py", "print", "--run", "example"])
+    assert exporter.main() == 0
+    assert "load_monitor_up 1" in capsys.readouterr().out
+
+
 def test_every_panel_says_what_it_shows_and_the_ones_with_data_share_one_source():
     panels = dashboard.build()["panels"]
     assert all(len(p["description"]) > 40 for p in panels)
