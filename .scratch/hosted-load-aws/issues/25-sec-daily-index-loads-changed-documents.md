@@ -113,13 +113,17 @@ and planned against the hosted store, read only:
   (15 provider requests, `load --plan` on the hosted store, table above) (2026-12-01 06:48 ET)
 - [x] Decide: GLEIF reads a 24-hour delta, or the daily run takes the full golden copy: the full golden copy (operator) (2026-12-01 06:55 ET)
 - [x] Decide: `provider.capture` as built, or a command writing today's layout: the command (operator) (2026-12-01 07:28 ET)
-- [ ] GLEIF's full golden copy captured into a new dated publisher folder, and the load finds it
-- [ ] The pattern gives each daily folder its revision and its facts (OpenFIGI `revision`, `ticker_file_date`)
-- [ ] The daily index captured, and a configured reading of its lines
-- [ ] The date window and its per-date record
-- [ ] Changed companies captured into a dated folder
-- [ ] The load reads dated folders
+- [x] GLEIF's full golden copy captured into a new dated publisher folder, and the load finds it: `scripts/ops/gleif_daily_capture.py` writes `gleif/daily-<yyyymmdd-hhmm>`, the `gleif` step takes `[publisher, daily]` (offline tests, no live request; test_gleif_daily_capture.py) (2026-12-01 08:04 ET)
+- [x] The pattern gives each daily folder its revision and its facts (OpenFIGI `revision`, `ticker_file_date`): each folder's `delivery.json`, over the entry's facts (test_load_jobs.py, pattern tests) (2026-12-01 08:04 ET)
+- [x] The daily index captured, and a configured reading of its lines: the command reads its lines (form, CIK), as the capture-command decision gives, and keeps the index in the folder beside the receipts (offline tests, no live request) (2026-12-01 08:04 ET)
+- [x] The date window and its per-date record: business dates after the newest complete daily folder to the latest due; the complete folder is the per-date record (test_sec_daily_capture.py, invented dates) (2026-12-01 08:04 ET)
+- [x] Changed companies captured into a dated folder: `scripts/ops/sec_daily_capture.py` (offline tests, no live request) (2026-12-01 08:04 ET)
+- [x] The load reads dated folders: `folders:` in `inputs.yaml`, listed on this disk or in S3; `load_jobs.py --list` showed two invented complete daily folders after `all-76230` and left out one without receipts (2026-12-01 08:04 ET)
 - [ ] The capture runs on AWS before the load
 - [ ] Live qualification on real dates, with the operator's permission
-- [ ] The daily-run runbook's capture step names the commands
-- [ ] Learning → skill
+- [x] The daily-run runbook's capture step names the commands (docs/runbooks/edgar-intelligence/daily-run.md) (2026-12-01 08:04 ET)
+- [x] Decide: each daily folder's revision: the index date as yyyymmdd (SEC), the publication time as yyyymmddhhmm (GLEIF), above the fixed folders' 0; one revision with other records is refused as a contradictory publication (2026-12-01 08:04 ET)
+- [x] A forced revision's place has five digits: past 999 deliveries a fourth made an earlier forced load rank above a later one (test_load_jobs.py) (2026-12-01 08:04 ET)
+- [ ] Whether `sec.ipo` (and any other reader of `all-76230`) also takes the daily folders
+- [ ] A capture on AWS: the commands hold no `provider:sec` lease, so two SEC captures at once could pass 9 a second
+- [x] Learning → skill: data-operations SKILL.md "Where retained files are": folders by pattern, a daily folder's own revision, and why a capture command approves its own URLs (2026-12-01 08:04 ET)
