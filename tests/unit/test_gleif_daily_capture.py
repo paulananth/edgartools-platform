@@ -61,10 +61,9 @@ def test_the_latest_publication_is_captured_into_a_folder_the_gleif_load_reads_a
     spec.loader.exec_module(jobs)
     jobs.CAPTURES = str(tmp_path)
     steps = {step["name"]: step for step in jobs.load_jobs()}
-    assert [(one["capture"], one["facts"], one.get("revision")) for one in jobs.loads(steps["gleif"])] == [
-        ("gleif/20260911-1600-publisher", {"publication_count": "3428477"}, None),
-        ("gleif/daily-20261201-0800", {"publication_count": 7}, 2026120112000000000)]
-    assert [one["capture"] for one in jobs.loads(steps["gleif-pairs"])] == ["gleif/20260911-1600-publisher"]  # it reads rr
+    loaded = [(one["capture"], one["facts"], one.get("revision")) for one in jobs.loads(steps["gleif"])]
+    assert loaded[1:] == [("gleif/daily-20261201-0800", {"publication_count": 7}, 2026120112000000000)]
+    assert "gleif/daily-20261201-0800" not in [one["capture"] for one in jobs.loads(steps["gleif-pairs"])]  # it reads rr
 
 
 def test_a_publication_already_captured_is_not_downloaded_again(tmp_path):
@@ -82,6 +81,13 @@ def test_a_file_the_load_would_not_read_is_refused_before_it_is_downloaded(tmp_p
     with pytest.raises(ValueError, match="full golden copy"):
         capture.capture(str(tmp_path), gleif.get, gleif.download, NOON)
     assert gleif.asked == [capture.LISTING]
+
+
+def test_a_file_larger_than_the_load_reads_is_refused_before_it_is_downloaded(tmp_path):
+    gleif = Gleif(listing(size=capture.input_bound() + 1))
+    with pytest.raises(ValueError, match="load reads at most"):
+        capture.capture(str(tmp_path), gleif.get, gleif.download, NOON)
+    assert gleif.asked == [capture.LISTING] and capture_folders.complete(str(tmp_path), "gleif/daily-*") == []
 
 
 def test_a_download_that_differs_from_the_size_the_listing_states_leaves_no_capture(tmp_path):

@@ -5,11 +5,12 @@
     sec_daily_capture.py [--until D] [--max-dates N]  capture them, oldest first
     sec_daily_capture.py --since D ...                the first capture, when no daily folder exists yet
 
-The dates run from the day after the newest complete `sec.submissions.company/daily-<yyyymmdd>` folder under the captures
-folder (`CAPTURES` or `--captures`: a folder, or s3://bucket/prefix) to the latest date whose index is due: 06:00 New York
-time the next day. Saturdays, Sundays and US federal holidays have none.
+The dates are every business date with no complete `sec.submissions.company/daily-<yyyymmdd>` folder under the captures
+folder (`CAPTURES` or `--captures`: a folder, or s3://bucket/prefix), from the first captured date (or `--since`) to the
+latest date whose index is due: 06:00 New York time the next day. Saturdays, Sundays and US federal holidays have none.
 
-For each date: the form index (a 404 means the SEC published none that day: no folder, and the run goes on), the exchange
+For each date: the form index (a 404 means the SEC published none: no folder, the run goes on, and the next run asks
+again; an answer that names no filing, or holds a filing line that cannot be read, stops the run), the exchange
 ticker catalog (once a run), and the submissions file of each company the index names (a 404 skips that company and is
 counted). Any other failure stops the run. The folder holds them as `all-76230` does, keyed by the date they were fetched,
 with the index beside them (`index/`) and `delivery.json`: the fetch's start as `observed_at`, and a revision of that time
@@ -80,26 +81,24 @@ def latest_due(now: datetime) -> date:
     return (now.astimezone(NEW_YORK) - timedelta(hours=DUE_HOUR)).date() - timedelta(days=1)
 
 
-def window(newest: date | None, since: date | None, until: date | None, most: int | None, now: datetime) -> list[date]:
-    """The business dates to capture, oldest first: from the day after the newest complete folder (or `since`, for the first
-    capture) to the latest date due, or `until`, at most `most` of them."""
-    if newest is not None and since is not None:
-        raise ValueError(f"The dates start after the newest daily folder ({newest}): --since is for the first capture only")
-    if newest is None and since is None:
+def window(held: set[date], since: date | None, until: date | None, most: int | None, now: datetime) -> list[date]:
+    """The business dates to capture, oldest first: those with no folder from `since` (else the first captured date) to the
+    latest date due, or `until`, at most `most` of them."""
+    if not held and since is None:
         raise ValueError("No daily folder exists yet: name the first date with --since")
-    start = since or newest + timedelta(days=1)
+    start = since or min(held)
     end = min(until, latest_due(now)) if until else latest_due(now)
     dates = [start + timedelta(days=n) for n in range((end - start).days + 1)]
-    return [day for day in dates if business_day(day)][:most]
+    return [day for day in dates if business_day(day) and day not in held][:most]
 
 
-def newest(captures: str) -> date | None:
-    """The date of the newest complete daily folder, or None when there is none."""
+def captured(captures: str) -> set[date]:
+    """The dates that have a complete daily folder."""
     found = capture_folders.complete(captures, FOLDERS)
     for folder in found:
         if not DATED.fullmatch(Path(folder).name):
             raise ValueError(f"{folder} is not a daily folder (daily-<yyyymmdd>): every folder the pattern names is loaded")
-    return datetime.strptime(Path(found[-1]).name[len("daily-"):], "%Y%m%d").date() if found else None
+    return {datetime.strptime(Path(folder).name[len("daily-"):], "%Y%m%d").date() for folder in found}
 
 
 def index_url(day: date) -> str:
@@ -111,9 +110,15 @@ def submissions_url(cik: int) -> str:
 
 
 def filings(index: bytes) -> list[tuple[str, int]]:
-    """Each filing line of a form index as (form, CIK); its header and rule lines name no filing."""
-    found = (LINE.match(line) for line in index.decode("latin-1").splitlines())
-    return [(match["form"], int(match["cik"])) for match in found if match]
+    """Each filing line of a form index as (form, CIK); its header and rule lines name no filing. Refused unless it names a
+    filing and every line that names a filed document is read: a company of an unread line would never be captured."""
+    lines = index.decode("latin-1").splitlines()
+    found = [(line, LINE.match(line)) for line in lines]
+    unread = sum(1 for line, match in found if not match and "edgar/data/" in line)
+    named = [(match["form"], int(match["cik"])) for _, match in found if match]
+    if unread or not named:
+        raise ValueError(f"Not a form index this capture reads: {len(named)} filing lines read, {unread} unread")
+    return named
 
 
 def fetched_on(at: datetime) -> str:
@@ -197,23 +202,31 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def at_least_one(text: str) -> int:
+    count = int(text)
+    if count < 1:
+        raise argparse.ArgumentTypeError(f"a whole number of one or more, not {count}")
+    return count
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plan", action="store_true", help="print the dates it would capture and send no request")
     parser.add_argument("--captures", default=capture_folders.CAPTURES, help="the captures folder (default: CAPTURES)")
-    parser.add_argument("--since", type=date.fromisoformat, help="the first date, when no daily folder exists yet")
+    parser.add_argument("--since", type=date.fromisoformat,
+                        help="the first date (default: the first captured; required when no daily folder exists)")
     parser.add_argument("--until", type=date.fromisoformat, help="the last date (default: the latest due)")
-    parser.add_argument("--max-dates", type=int, help="capture at most this many dates")
+    parser.add_argument("--max-dates", type=at_least_one, help="capture at most this many dates")
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
     try:
-        held = newest(args.captures)
+        held = captured(args.captures)
         dates = window(held, args.since, args.until, args.max_dates, now())
     except ValueError as refused:
         print(refused, file=sys.stderr)
         return 2
     if args.plan:
-        print(json.dumps({"newest": held.isoformat() if held else None, "dates": [day.isoformat() for day in dates]}))
+        print(json.dumps({"newest": max(held).isoformat() if held else None, "dates": [day.isoformat() for day in dates]}))
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
     if not identity:

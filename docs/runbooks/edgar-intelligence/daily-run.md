@@ -49,14 +49,20 @@ Each daily run, in this order:
    uv run --no-sync python scripts/ops/gleif_daily_capture.py
    ```
 
-   The SEC capture writes one `sec.submissions.company/daily-<yyyymmdd>` folder for each business day not yet captured:
+   The SEC capture writes one `sec.submissions.company/daily-<yyyymmdd>` folder for each business date that has none:
    the day's form index, the exchange ticker catalog and the submissions file of each company the index names, at most
-   9 requests a second. The first capture names its first date with `--since YYYY-MM-DD`; `--until` and `--max-dates`
-   shorten the window. The GLEIF capture downloads the latest full Level 1 golden copy into
-   `gleif/daily-<yyyymmdd-hhmm>`, unless that folder is complete already. Each folder states its facts and revision in
-   `delivery.json` and writes its receipts last, never over an existing capture: a capture that stops leaves no folder a
-   load reads, and the next run takes that date again. The company and GLEIF loads find the new folders by the pattern in
-   their source's `inputs.yaml`. Ownership, 13F and N-PORT follow the company capture.
+   9 requests a second. The first capture names its first date with `--since YYYY-MM-DD`; later runs ask every date
+   without a folder from the first captured one, a date whose index answered 404 included. `--until` and `--max-dates`
+   shorten the window. An answer that is not wholly a form index stops the run.
+
+   The GLEIF capture downloads the latest full Level 1 golden copy into `gleif/daily-<yyyymmdd-hhmm>`, unless that
+   folder is complete already, and the GLEIF load takes the newest such folder. It refuses a file larger than the load
+   reads (`max_input_bytes` in `sources/gleif/level1-json.yaml`) before downloading it.
+
+   Each folder states its facts and revision in `delivery.json` and writes its receipts last: a capture that stops leaves
+   no folder a load reads, and the next run takes that date again. Run one capture of a source at a time. The company and
+   GLEIF loads find the folders by the pattern in their source's `inputs.yaml`. Ownership, 13F and N-PORT follow the
+   company capture.
 4. **Verify.** Read every receipt back and compare each file's hash before the delivery check accepts it (see
    "Delivery availability" above).
 5. **Load.** Run the daily load in [HOSTED-LOAD-DAILY.md](../../../skills/data-operations/HOSTED-LOAD-DAILY.md) on the

@@ -9,8 +9,8 @@ GLEIF's publication listing names the latest full JSON golden copy: its address,
 s3://bucket/prefix), named as GLEIF names it, the one receipt of the folder, with the listing kept beside it
 (`publication/`). `delivery.json` states the record count as `publication_count` and a revision of the capture's start, so
 a later capture's records rank above an earlier one's, and above a forced load's before it. The file is streamed to disk and written in parts, never held
-in memory; it must have the size the listing states, and a name the GLEIF load reads (`sources/gleif/source.yaml`), before
-it is downloaded. stdout holds counts only.
+in memory. Before it is downloaded, its name must be one the GLEIF load reads (`sources/gleif/source.yaml`) and its listed
+size no more than the load reads (`max_input_bytes`); the file must then have that size. stdout holds counts only.
 """
 from __future__ import annotations
 
@@ -25,9 +25,12 @@ from pathlib import Path, PurePosixPath
 from typing import Callable
 from urllib.parse import urlparse
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
 
+SOURCES = Path(__file__).resolve().parents[2] / "sources"
 LISTING = "https://goldencopy.gleif.org/api/v2/golden-copies/publishes/latest"
 LISTING_BYTES = 1024 * 1024
 FOLDERS = "gleif/daily-*"
@@ -48,6 +51,15 @@ def full_file_names() -> tuple[str, re.Pattern]:
     raise ValueError("The GLEIF load declares no full-publication file name")
 
 
+def input_bound() -> int:
+    """The largest file the GLEIF load reads: `max_input_bytes` of its Level 1 reading."""
+    from edgar_warehouse.rules import files
+
+    steps = files.source("gleif")["bookkeeping"]["targets"]["mastering"]["steps"]
+    reading = next(step["input"]["contract"] for step in steps if step["name"] == "read")
+    return yaml.safe_load((SOURCES / "gleif" / reading).read_text())["read"]["stream"]["max_input_bytes"]
+
+
 def capture(captures: str, get: Get, download: Download, clock: Callable[[], datetime]) -> dict:
     """The latest publication captured into its folder (or found complete already), as counts."""
     started = clock()
@@ -65,6 +77,8 @@ def capture(captures: str, get: Get, download: Download, clock: Callable[[], dat
     size, count = full["size"], full["record_count"]
     if type(size) is not int or size < 1 or type(count) is not int or count < 0:
         raise ValueError("The listing states no whole size and record count for the full golden copy")
+    if size > input_bound():
+        raise ValueError(f"{name} is {size} bytes; the GLEIF load reads at most {input_bound()}")
     with tempfile.TemporaryDirectory(prefix="gleif-") as work:
         path = Path(work) / name
         download(full["url"], path, size)

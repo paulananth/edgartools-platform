@@ -242,6 +242,17 @@ data "aws_iam_policy_document" "task" {
     resources = ["arn:aws:s3:::${local.bucket}/load/captures/*"]
   }
 
+  # The load jobs name dated capture folders by a pattern: the captures prefix is listed, and nothing else.
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::${local.bucket}"]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["load/captures/*"]
+    }
+  }
+
   # The keeper ends the task once the run that started it is no longer running.
   statement {
     actions   = ["states:DescribeExecution"]
@@ -342,6 +353,9 @@ resource "aws_ecs_task_definition" "load" {
         LOGS       = local.logs_dir
         CAPACITY   = "local"
         LOAD_STORE = "hosted"
+        # It reads the load jobs as the worker does, dated folders included.
+        CAPTURES           = "${local.s3}/captures"
+        AWS_DEFAULT_REGION = var.aws_region
       } : { name = name, value = value }]
       mountPoints      = [{ sourceVolume = "data", containerPath = "/data", readOnly = true }]
       logConfiguration = local.log["exporter"]

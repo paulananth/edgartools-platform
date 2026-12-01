@@ -189,7 +189,7 @@ def delivery(captures: str | Path, folder: str) -> dict:
 def checked(stated, folder: str) -> dict:
     if not isinstance(stated, dict) or set(stated) - {"facts", "revision"} or not isinstance(stated.get("facts", {}), dict):
         raise ValueError(f"{folder}/{DELIVERY} states only `facts` (an object) and `revision`")
-    if "revision" in stated and (type(stated["revision"]) is not int or stated["revision"] < 0):
+    if "revision" in stated and (type(stated["revision"]) is not int or not 0 <= stated["revision"] < 2**63):
         raise ValueError(f"{folder}/{DELIVERY}: a revision is a whole number of zero or more, not {stated['revision']!r}")
     return stated
 

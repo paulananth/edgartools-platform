@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -45,16 +46,39 @@ def test_federal_holidays_are_observed_on_the_nearest_weekday_and_juneteenth_cou
     (datetime(2026, 12, 1, 10, 59, tzinfo=timezone.utc), None, None, None, [date(2026, 11, 27)]),  # 05:59: Monday not due
     (NOON, None, date(2026, 11, 27), None, [date(2026, 11, 27)]),
     (NOON, None, None, 1, [date(2026, 11, 27)])])
-def test_the_window_runs_from_the_day_after_the_newest_complete_folder_to_the_latest_date_due(now, since, until, most, dates):
-    assert capture.window(date(2026, 11, 25), since, until, most, now) == dates
+def test_the_window_runs_from_the_first_captured_date_to_the_latest_date_due(now, since, until, most, dates):
+    assert capture.window({date(2026, 11, 25)}, since, until, most, now) == dates
 
 
-def test_the_first_capture_names_its_start_and_a_later_one_starts_after_the_newest_folder():
-    assert capture.window(None, date(2026, 11, 30), None, None, NOON) == [date(2026, 11, 30)]
+def test_a_date_between_captured_ones_that_has_no_folder_is_asked_again():
+    held = {date(2026, 11, 24), date(2026, 11, 30)}
+    assert capture.window(held, None, None, None, NOON) == [date(2026, 11, 25), date(2026, 11, 27)]
+
+
+def test_the_first_capture_names_its_start_and_a_later_start_may_reach_back_past_the_captured_dates():
+    assert capture.window(set(), date(2026, 11, 30), None, None, NOON) == [date(2026, 11, 30)]
     with pytest.raises(ValueError, match="--since"):
-        capture.window(None, None, None, None, NOON)
-    with pytest.raises(ValueError, match="--since"):
-        capture.window(date(2026, 11, 25), date(2026, 11, 2), None, None, NOON)
+        capture.window(set(), None, None, None, NOON)
+    assert capture.window({date(2026, 11, 30)}, date(2026, 11, 27), None, None, NOON) == [date(2026, 11, 27)]
+
+
+@pytest.mark.parametrize("most", ["0", "-1"])
+def test_a_run_captures_at_least_one_date_when_it_is_bounded(tmp_path, most):
+    with pytest.raises(SystemExit):
+        capture.main(["--plan", "--captures", str(tmp_path), "--since", "2026-11-30", "--max-dates", most])
+
+
+@pytest.mark.parametrize("answer", [
+    b"<html><body>Request rate exceeded</body></html>",
+    b"",
+    INDEX.replace("20261130    edgar", "2026-11-30    edgar").encode(),
+    re.sub(r"TRUST +15", "TRUST 15", INDEX).encode()])  # one filing line of four unread
+def test_an_answer_that_is_not_wholly_an_index_leaves_the_date_to_capture_again(tmp_path, answer):
+    asked = provider(**{capture.index_url(date(2026, 11, 30)): answer})
+    with pytest.raises(ValueError, match="form index"):
+        capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, clock=lambda: NOON)
+    assert capture_folders.complete(str(tmp_path), "sec.submissions.company/daily-*") == []
+    assert asked.asked == [capture.index_url(date(2026, 11, 30))]
 
 
 def test_an_index_names_its_filings_and_each_company_once():
@@ -128,7 +152,7 @@ def test_any_other_failure_stops_the_run_and_leaves_that_date_without_receipts_t
         capture.capture(str(tmp_path), [date(2026, 11, 30), date(2026, 12, 1)], asked, clock=lambda: NOON)
     assert capture_folders.complete(str(tmp_path), "sec.submissions.company/daily-*") == []
     assert capture.index_url(date(2026, 12, 1)) not in asked.asked
-    assert capture.newest(str(tmp_path)) is None  # the next run starts at the stopped date again
+    assert capture.captured(str(tmp_path)) == set()  # the next run captures the stopped date again
 
 
 def test_every_url_the_capture_asks_for_is_one_its_authority_approves_and_no_other():

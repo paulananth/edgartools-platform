@@ -1,8 +1,11 @@
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
+# The load jobs list the captures folder as they are read: a test names its own, never this machine's.
+os.environ["CAPTURES"] = "/nonexistent/unit-test-captures"
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))
 import capture_folders  # noqa: E402
 

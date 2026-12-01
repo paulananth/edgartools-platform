@@ -113,10 +113,10 @@ and planned against the hosted store, read only:
   (15 provider requests, `load --plan` on the hosted store, table above) (2026-12-01 06:48 ET)
 - [x] Decide: GLEIF reads a 24-hour delta, or the daily run takes the full golden copy: the full golden copy (operator) (2026-12-01 06:55 ET)
 - [x] Decide: `provider.capture` as built, or a command writing today's layout: the command (operator) (2026-12-01 07:28 ET)
-- [x] GLEIF's full golden copy captured into a new dated publisher folder, and the load finds it: `scripts/ops/gleif_daily_capture.py` writes `gleif/daily-<yyyymmdd-hhmm>`, the `gleif` step takes `[publisher, daily]` (offline tests, no live request; test_gleif_daily_capture.py) (2026-12-01 08:04 ET)
+- [x] GLEIF's full golden copy captured into a new dated publisher folder, and the load finds it: `scripts/ops/gleif_daily_capture.py` writes `gleif/daily-<yyyymmdd-hhmm>`, the `gleif` step takes `[publisher, daily]`, the newest daily folder alone (offline tests, no live request; test_gleif_daily_capture.py) (2026-12-01 08:04 ET)
 - [x] The pattern gives each daily folder its revision and its facts (OpenFIGI `revision`, `ticker_file_date`): each folder's `delivery.json`, over the entry's facts (test_load_jobs.py, pattern tests) (2026-12-01 08:04 ET)
 - [x] The daily index captured, and a configured reading of its lines: the command reads its lines (form, CIK), as the capture-command decision gives, and keeps the index in the folder beside the receipts (offline tests, no live request) (2026-12-01 08:04 ET)
-- [x] The date window and its per-date record: business dates after the newest complete daily folder to the latest due; the complete folder is the per-date record (test_sec_daily_capture.py, invented dates) (2026-12-01 08:04 ET)
+- [x] The date window and its per-date record: business dates with no complete daily folder, from the first captured to the latest due; the complete folder is the per-date record (test_sec_daily_capture.py, invented dates) (2026-12-01 08:04 ET)
 - [x] Changed companies captured into a dated folder: `scripts/ops/sec_daily_capture.py` (offline tests, no live request) (2026-12-01 08:04 ET)
 - [x] The load reads dated folders: `folders:` in `inputs.yaml`, listed on this disk or in S3; `load_jobs.py --list` showed two invented complete daily folders after `all-76230` and left out one without receipts (2026-12-01 08:04 ET)
 - [ ] The capture runs on AWS before the load
@@ -126,4 +126,14 @@ and planned against the hosted store, read only:
 - [x] A forced revision's place has five digits: past 999 deliveries a fourth made an earlier forced load rank above a later one (test_load_jobs.py) (2026-12-01 08:04 ET)
 - [ ] Whether `sec.ipo` (and any other reader of `all-76230`) also takes the daily folders
 - [ ] A capture on AWS: the commands hold no `provider:sec` lease, so two SEC captures at once could pass 9 a second
+- [x] Review (Standards, Spec, GoF on `risky-reviewer`): GoF no findings; fixed with a test that failed first: an answer that is not wholly an index completed its date; a date skipped by a 404 was never asked again; `--max-dates` below one; a GLEIF file over the load's limit was captured; a `root` on a pattern input was accepted; a pattern folder with no `delivery.json` was accepted; a revision above BIGINT was accepted; every past GLEIF golden copy was prepared again on each load (`newest: true`); the publish copied receipts with the files they name (19 tests failed first, 401 passed in the five files) (2026-12-01 08:34 ET)
+- [x] The load's AWS task role may list the captures prefix and the exporter reads the same captures folder (`infra/terraform/load-machine/main.tf`; `terraform fmt -check`; not planned or applied) (2026-12-01 08:34 ET)
+- [ ] **GLEIF's full golden copy is over the load's limit**: 1,155,346,435 bytes listed on 2026-12-01 against `max_input_bytes` 1,073,741,824 (81,604,611 over), so the daily capture refuses it. Raising the limit (and the name count's spool bound) changes the GLEIF reading's identity; it needs a load of the real file on a disposable store, with permission to download it
+- [ ] Apply the load machine's Terraform and deploy an image holding this change
+- [ ] A daily folder's records carry the step's `capture_run` and `catalog_run` facts (the first capture's run ids), not their own
+- [ ] A company whose submissions file answers 404 is counted and not asked again
+- [ ] Two captures of one folder at once can write over each other's files before one writes the receipts: one at a time by hand
+- [ ] Whether the SEC answers a missing daily index 403 rather than 404 (a 403 stops the run)
+- [ ] The first run's catch-up from 2026-09-29: one folder a date, or one folder holding each changed company once
+- [ ] The S3 stand-in in tests follows botocore's S3 model, with no recorded response behind its paging and refusals
 - [x] Learning → skill: data-operations SKILL.md "Where retained files are": folders by pattern, a daily folder's own revision, and why a capture command approves its own URLs (2026-12-01 08:04 ET)

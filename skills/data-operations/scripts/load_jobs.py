@@ -113,10 +113,10 @@ def resolve_input(step: dict, sources: Path) -> dict:
         raise ValueError(f"{step['name']}: a revision belongs to one file: state it on the delivery in {step['source']}/inputs.yaml")
     deliveries = []
     for name in names:
+        if "root" in held[name]:
+            raise ValueError(f"{step['name']}: input {name!r} states a root: every input is a folder under the captures folder")
         for called, entry in held_deliveries(step, name, held[name]):
             folder = entry.get("folder")
-            if "root" in entry:
-                raise ValueError(f"{step['name']}: input {name!r} states a root: every input is a folder under the captures folder")
             if not isinstance(folder, str) or not folder or folder.startswith("/") or ".." in Path(folder).parts:
                 raise ValueError(f"{step['name']}: input {name!r} needs a folder under the captures folder, not {folder!r}")
             called_as = entry.get("capture_name", called)
@@ -130,7 +130,8 @@ def resolve_input(step: dict, sources: Path) -> dict:
 
 def held_deliveries(step: dict, name: str, entry: dict) -> list[tuple[str, dict]]:
     """An input's deliveries, by name: the input itself, or one a folder its pattern finds, named after that folder, with the
-    facts and revision the folder states over the input's facts."""
+    facts and revision the folder states over the input's facts. `newest: true` takes the last folder by name alone, for
+    folders that each replace the one before."""
     if "folders" not in entry:
         return [(name, entry)]
     if {"folder", "revision", "capture_name"} & set(entry):
@@ -138,7 +139,7 @@ def held_deliveries(step: dict, name: str, entry: dict) -> list[tuple[str, dict]
                          "name belong to one folder")
     return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
                                           **({"revision": stated["revision"]} if "revision" in stated else {})})
-            for folder, stated in found(str(CAPTURES), entry["folders"])]
+            for folder, stated in found(str(CAPTURES), entry["folders"])[-1 if entry.get("newest") else 0:]]
 
 
 @functools.cache
@@ -146,7 +147,11 @@ def found(captures: str, pattern: str) -> tuple[tuple[str, dict], ...]:
     """Each complete folder under the captures folder that a pattern (a glob on the folder's last part) names, in name order,
     with what its `delivery.json` states. Listed once a process: every attempt of a step resolves the load jobs again, and
     the deliveries a process loads are the ones it found when it started."""
-    return tuple((folder, capture_folders.delivery(captures, folder)) for folder in capture_folders.complete(captures, pattern))
+    held = tuple((folder, capture_folders.delivery(captures, folder)) for folder in capture_folders.complete(captures, pattern))
+    for folder, stated in held:
+        if not stated:
+            raise ValueError(f"{folder} holds receipts and no delivery.json that states its delivery")
+    return held
 
 
 def taken(facts: dict, step: dict, sources: Path) -> dict:
@@ -1457,12 +1462,10 @@ def arguments(step: dict) -> list[str]:
     if os.environ.get(FORCE):  # a forced load: the Change Journal is ignored and every document is processed again
         # The engine names a forced capture run `<run>+force-<its time>`: one time for every attempt, so all of them are one
         # publication. Each attempt prepares every document again (`--all`), those an earlier attempt loaded too.
-        # A forced load is a new publication: the engine refuses the same revision with other content (the run name changed), so
-        # its revision is the forced time as digits (YYYYMMDDHHMMSS) and the job's place: above every delivery date and every earlier forced run.
-        # The engine refuses one revision with other content, and a source's jobs (its quarters) each publish their own: so each job's
-        # revision is the forced time's digits, then its place in the file in three digits (monotonic with the file's order).
-        # The place has a fixed width, so a later forced load's revision is above an earlier one's however many deliveries
-        # dated folders add before this one, and a folder captured after the forced load is above both.
+        # A forced load is a new publication: the engine refuses one revision with other content (the run name changes, and a
+        # source's quarters each publish their own), so each delivery's revision is the forced time and its place in the
+        # file (`capture_folders.revision`). The place has a fixed width, so a later forced load ranks above an earlier one
+        # however many dated folders add deliveries, and a folder captured after a forced load ranks above it.
         at = datetime.strptime(os.environ[FORCE], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
         args += ["--force", "--as-of", os.environ[FORCE], "--revision", str(capture_folders.revision(at, step.get("position", 0)))]
     return args

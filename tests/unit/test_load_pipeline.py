@@ -457,7 +457,9 @@ esac
     env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "HOME": str(tmp_path), "DATA_HOME": str(tmp_path / "data")}
     done = subprocess.run(["bash", str(MACHINE.parent / "aws-publish.sh"), "captures"], env=env, capture_output=True, text=True, check=True)
     copied = [line for line in calls.read_text().splitlines() if line.startswith("s3 sync") and "--dryrun" not in line]
-    assert len(copied) == 1 and "captures/invented/short" in copied[0] and "--size-only" in copied[0]
+    assert all("captures/invented/short" in line and "--size-only" in line for line in copied)
+    # A folder is complete once the bucket holds its receipts, so they are copied after every file they name.
+    assert ["--exclude receipts.jsonl" in line for line in copied] == [True, False]
     assert "invented/held: the bucket holds it" in done.stdout and "invented/short: copying 1 files" in done.stdout
 
 

@@ -55,7 +55,7 @@ def test_a_pattern_is_a_folder_under_the_captures_folder_whose_last_part_alone_i
         capture_folders.complete(tmp_path, pattern)
 
 
-@pytest.mark.parametrize("stated", [{"revision": -1}, {"revision": "3"}, {"facts": []}, {"count": 1}, []])
+@pytest.mark.parametrize("stated", [{"revision": -1}, {"revision": "3"}, {"revision": 2**63}, {"facts": []}, {"count": 1}, []])
 def test_a_delivery_file_that_states_anything_else_is_refused(tmp_path, stated):
     (tmp_path / "f").mkdir()
     (tmp_path / "f" / "delivery.json").write_text(json.dumps(stated))

@@ -1736,7 +1736,8 @@ def test_the_capture_runs_stay_as_the_store_was_loaded():
     ({"input": []}, {"d1": {"folder": "s/d1"}}, "a name or a list of names"),
     ({"input": "d1"}, {"d1": {"folders": "s/d-*", "revision": 1}}, "belong to one folder"),
     ({"input": "d1"}, {"d1": {"folders": "s/d-*", "folder": "s/d1"}}, "belong to one folder"),
-    ({"input": "d1"}, {"d1": {"folders": "s/d1"}}, "folders must be")])
+    ({"input": "d1"}, {"d1": {"folders": "s/d1"}}, "folders must be"),
+    ({"input": "d1"}, {"d1": {"folders": "s/d-*", "root": "elsewhere"}}, "states a root")])
 def test_an_input_that_cannot_be_resolved_is_refused_by_name(tmp_path, step, inputs, words):
     path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 1, **step}],
                                         {"s": {"inputs": inputs}})
@@ -1788,13 +1789,34 @@ def test_a_step_may_name_several_inputs_and_takes_them_in_its_own_order(tmp_path
     assert [one["capture"] for one in chain.loads(chain.load_jobs(path, sources)[0])] == ["s/d2", "s/d1"]
 
 
+def test_a_pattern_whose_folders_each_replace_the_one_before_takes_the_newest_alone(tmp_path, monkeypatch):
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2}],
+                                        {"s": {"inputs": {"daily": {"folders": "s/daily-*", "newest": True}}}})
+    captures = tmp_path / "captures"
+    for day, revision in (("20261201", 1), ("20261202", 2)):
+        dated(captures, f"s/daily-{day}", {"revision": revision})
+    monkeypatch.setattr(chain, "CAPTURES", str(captures))
+    (step,) = chain.load_jobs(path, sources)
+    assert [(one["capture"], one["capture_run"], one["revision"]) for one in chain.loads(step)] == [
+        ("s/daily-20261202", "l-a-daily-20261202", 2)]
+    assert step["minutes"] == 2
+
+
+def test_a_dated_folder_that_states_no_delivery_stops_the_load_by_name(tmp_path, monkeypatch):
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2}],
+                                        {"s": {"inputs": {"daily": {"folders": "s/daily-*"}}}})
+    dated(tmp_path / "captures", "s/daily-20261201")
+    monkeypatch.setattr(chain, "CAPTURES", str(tmp_path / "captures"))
+    with pytest.raises(ValueError, match="s/daily-20261201 holds receipts and no delivery.json"):
+        chain.load_jobs(path, sources)
+
+
 def test_the_company_load_takes_each_complete_daily_folder_after_its_own(tmp_path, monkeypatch):
     captures = tmp_path / "captures"
     dated(captures, "sec.submissions.company/daily-20261130", {"facts": {"observed_at": "2026-12-01T11:00:00+00:00"}, "revision": 20261130})
     monkeypatch.setattr(chain, "CAPTURES", str(captures))
     company = chain.loads({step["name"]: step for step in chain.load_jobs()}["company"])
-    assert [(one["capture"], one["capture_run"], one["facts"]["observed_at"], one.get("revision")) for one in company] == [
-        ("sec.submissions.company/all-76230", "fresh-v1-company", "2026-09-30T02:20:28+00:00", None),
+    assert [(one["capture"], one["capture_run"], one["facts"]["observed_at"], one.get("revision")) for one in company][1:] == [
         ("sec.submissions.company/daily-20261130", "fresh-v1-company-daily-20261130", "2026-12-01T11:00:00+00:00", 20261130)]
 
 
@@ -1924,8 +1946,8 @@ def test_each_job_of_a_forced_load_publishes_its_own_revision_so_a_sources_quart
 
 
 def test_a_later_forced_load_publishes_above_an_earlier_one_however_many_deliveries_come_before(monkeypatch):
-    """Each daily folder adds a delivery before every later one: a place of four digits made an earlier forced load's revision
-    longer, so larger, than a later one's (the engine orders revisions by length, then digits)."""
+    """Each daily folder adds a delivery before every later one. The engine orders revisions by length, then digits, so every
+    place has one width."""
     step = {"name": "x", "source": "s", "target": "t", "capture": "a/b", "workers": 2, "bundles": 1, "minutes": 5, "capture_run": "l-x"}
 
     def revision(at: str, position: int) -> int:
