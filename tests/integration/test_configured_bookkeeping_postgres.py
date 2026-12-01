@@ -19,6 +19,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
+from edgar_warehouse.bookkeeping.clean import quality
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
 from edgar_warehouse.bookkeeping.clean.config import Blocked, canonical, digest
 from edgar_warehouse.bookkeeping.clean.database import grant_profile, migrate
@@ -592,6 +593,25 @@ def test_no_work_starts_on_a_changed_manifest(databases, tmp_path, damage):
         path.write_text("not a manifest")
     with pytest.raises(Blocked):
         Bookkeeping(databases.runtime).tasks(rid, "artifact.copy")
+
+
+@pytest.mark.parametrize("damage", ["missing", "corrupt"])
+@pytest.mark.parametrize("reading", [quality.aggregate, Bookkeeping.check], ids=["quality", "checks"])
+def test_reading_a_run_leaves_a_complete_run_as_it_is(databases, tmp_path, reading, damage):
+    """A machine that cannot read a run's documents (another host's disk) is refused what it reads, and the run stays complete."""
+    book, rid, inputs, _ = submit(databases, tmp_path, count=1)
+    complete(book, rid, "0")
+    book.deliver(databases.ledger, rid)
+    assert book.finalize(rid)["run"]["state"] == "complete"
+    before = book.status(rid)["run"]
+    path = Path(inputs["uri"].removeprefix("file://"))
+    if damage == "missing":
+        path.unlink()
+    else:
+        path.write_text("not a manifest")
+    with pytest.raises(Blocked):
+        reading(Bookkeeping(databases.runtime), rid)
+    assert book.status(rid)["run"] == before
 
 
 def test_a_worker_runtime_is_pinned_for_the_run(databases, tmp_path):

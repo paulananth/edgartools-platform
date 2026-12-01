@@ -70,7 +70,8 @@ without waiting for it, and publishes it to both registries; a load only reads i
   `--in-lanes` a forced load repeats every job in full (on AWS the named steps include those they wait for, which are forced again). `LOAD_DEADLINE_HOURS` (default 2) is the operator's window: a miss is reported once, never a stop.
 - **Last, unless a plan, the load refreshes the mirror** so Gold reads it at once; a refresh that fails leaves the load done.
 - **The catalog and Grafana are on the Mac, and no load depends on them.** After a load, `infra/load-pipeline/aws-catalog.sh <run>` publishes each
-  done step's quality results and status (it reads the run's log from CloudWatch into a folder it removes); locally, `load_jobs.py --catalog-status`.
+  done step's status (it reads the run's log from CloudWatch into a folder it removes). An AWS run's documents are on its task's disk, so its quality
+  results are refused as `not published` from the Mac; locally, `load_jobs.py --catalog-status` publishes both.
   During an AWS load, `aws-monitor.sh` shows it in Grafana (`load-monitoring`, "Where the exporter runs").
 
 ## Plan a load without loading it (read-only)
