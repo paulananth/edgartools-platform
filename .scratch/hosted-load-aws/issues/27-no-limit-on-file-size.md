@@ -23,6 +23,10 @@ or a journal key protect memory and the databases; they are not file size limits
 ## Checklist
 
 - [x] Streamed reads, preparation, attestation, daily captures and the GLEIF readings refuse no file for its size (test_a_file_is_never_refused_for_its_size and six more failed first, "Stream ZIP member exceeds expanded byte bound" and the like; 285 passed in the affected files) (2026-12-01 11:38 ET)
+- [x] Review (Spec, Standards, GoF on `risky-reviewer`; GoF no findings): a delimited record with no end was read whole before its refusal, now refused as it is read (test_a_delimited_record_with_no_end_is_refused_before_the_rest_of_the_file_is_held: 8,388,618 bytes taken against a bound of 4,096); MDM preparation's 16 GiB byte budget over a whole reading removed, since today's Level 1 reading would be about 7% under it (estimate; no test, which would need 16 GiB); the docs claim streamed reads and the daily captures only (2026-12-01 11:52 ET)
+- [ ] The daily captures hold each SEC body in memory: write it to a file
+- [ ] The target manifest reads each captured file whole into memory to take its size (`target_manifest.py`), and planning refuses a `source_input` over 16 MiB (`journal_evidence.py`)
+- [ ] Three qualification scripts cap a file at 1 GiB
 - [ ] Today's full GLEIF file through preparation and reading on a disposable store
 - [ ] `source.read` without a stream holds a whole file in memory: 32 MiB unless declared, at most 16 GiB. Stream it
 - [ ] `provider.capture` holds a body in memory: 128 MiB, and a feed's `completeness.max_bytes` at most 1 GiB (`acquisition_authority.py`, `sources/*/source.yaml`). Stream it

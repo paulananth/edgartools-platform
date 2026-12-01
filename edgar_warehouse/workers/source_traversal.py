@@ -42,7 +42,7 @@ def _compile(contract):
     if (not isinstance(spec, dict) or not required <= set(spec)
             or set(spec) - required - {"expected_records_context", "framing", "member"} - FILE_SIZE_KEYS -
                 ({"max_header"} if framing == "xml_records" else set())):
-        raise ValueError("read.stream must declare every framing, partition and spool bound")
+        raise ValueError("read.stream must declare every framing and partition bound")
     member = spec.get("member")
     if "member" in spec and (spec["container"] != "zip" or not isinstance(member, str)
                              or not 1 <= len(member.encode()) <= 256 or "[" in member):

@@ -186,17 +186,6 @@ def test_partition_byte_accounting_handles_nested_unicode_and_escaped_values(tmp
     assert source_read.check({**envelope, "candidate": receipt}, store) == ({"source.output": True}, [])
 
 
-def test_expanded_policy_can_represent_the_actual_gleif_capture_size(tmp_path):
-    store = Artifacts()
-    rules = contract()
-    # ZIP central-directory preflight of the cached capture: this verifies
-    # contract representability, not the archive's bytes or complete parsing.
-    rules["read"]["stream"]["max_bytes"] = 13252301819
-    envelope = task(tmp_path, store, [b'{"records":[{"n":1}]}'], rules)
-    receipt = source_read.execute(envelope, store)
-    assert source_read.check({**envelope, "candidate": receipt}, store) == ({"source.output": True}, [])
-
-
 def test_forged_zip_expanded_length_is_refused_before_partition_publication(tmp_path):
     body = b'{"records":[{"n":1}]}'
     buffer = io.BytesIO()

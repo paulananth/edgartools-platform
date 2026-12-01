@@ -55,6 +55,24 @@ def test_each_configured_framing_returns_evidence_for_plain_and_zip_inputs(frami
     assert found == expected
 
 
+def test_a_delimited_record_with_no_end_is_refused_before_the_rest_of_the_file_is_held():
+    class Counted(io.BytesIO):
+        taken = 0
+
+        def read(self, size=-1):
+            data = super().read(size)
+            self.taken += len(data)
+            return data
+
+    rules = delimited_contract()
+    rules["read"]["stream"]["container"] = "none"
+    source = Counted(b"n\tname\n10\t" + b"x" * (8 * 1024**2))  # a damaged file: its last record never ends
+
+    with pytest.raises(SourceRejected, match="record.* is over"):
+        Traversal(rules, archive_policy="configured").scan(source, context={}, on_reading=lambda *_: None)
+    assert source.taken < rules["read"]["stream"]["max_record"] + 1024**2
+
+
 def test_whole_archive_policy_cannot_be_weakened_by_configured_member_selection():
     rules = contract()
     rules["read"]["context"]["total"] = {"type": "integer"}

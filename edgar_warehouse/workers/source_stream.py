@@ -40,8 +40,8 @@ def output(envelope, artifacts, documents, context_for, lookup_for, *, publish, 
     traversal = Traversal(contract, archive_policy="configured")
     spec = traversal.spec
     if execution["workers"] != 1:
-        raise ValueError("Streamed source.read uses one worker to bound private spool storage")
-    # A single private spool bounds disk across all inputs, including failures.
+        raise ValueError("Streamed source.read uses one worker: one private spool")
+    # One private spool holds every input's pieces, and goes with a failure.
     # Published partitions contain no unvalidated prefix of a damaged archive.
     with tempfile.TemporaryFile(mode="w+b") as spool:
         staged, readings = [], []

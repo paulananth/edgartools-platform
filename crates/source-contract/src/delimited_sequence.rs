@@ -41,10 +41,19 @@ struct Budget<'a, R> {
     total: &'a Cell<usize>,
     exceeded: &'a Cell<bool>,
     max_bytes: usize,
+    /// Where the record being read starts, and whether it ran over its bound with no end.
+    start: &'a Cell<u64>,
+    unended: &'a Cell<bool>,
+    max_record: usize,
 }
 
 impl<R: Read> Read for Budget<'_, R> {
     fn read(&mut self, target: &mut [u8]) -> io::Result<usize> {
+        // The reader asks for more only once it has taken what it holds: all of it belongs to the record being read.
+        if (self.total.get() as u64).saturating_sub(self.start.get()) > self.max_record as u64 {
+            self.unended.set(true);
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "delimited record over its bound"));
+        }
         let n = self.source.read(target)?;
         match self.total.get().checked_add(n) {
             Some(total) if total <= self.max_bytes => {
@@ -74,14 +83,20 @@ pub fn scan<R: Read, F: FnMut(Value, usize) -> Result<(), Rejected>>(
     }
     let total = Cell::new(0);
     let exceeded = Cell::new(false);
-    let budget = Budget { source, total: &total, exceeded: &exceeded, max_bytes: limits.max_bytes };
+    let start = Cell::new(0);
+    let unended = Cell::new(false);
+    let budget = Budget { source, total: &total, exceeded: &exceeded, max_bytes: limits.max_bytes,
+                          start: &start, unended: &unended, max_record: limits.max_record };
     let mut reader = ::csv::ReaderBuilder::new()
         .has_headers(true)
         .delimiter(if format == Format::Tsv { b'\t' } else { b',' })
         .quoting(format == Format::Csv)
         .from_reader(budget);
     let failed = |error: ::csv::Error| {
-        if exceeded.get() {
+        if unended.get() {
+            let which = if start.get() == 0 { "the header" } else { "a record" };
+            Rejected::new("limit_exceeded", format!("{which} is over {} bytes", limits.max_record))
+        } else if exceeded.get() {
             Rejected::new("limit_exceeded", format!("more than {} bytes", limits.max_bytes))
         } else {
             Rejected::new("malformed", error)
@@ -97,14 +112,16 @@ pub fn scan<R: Read, F: FnMut(Value, usize) -> Result<(), Rejected>>(
         // Reading whole keeps both columns; one record object cannot.
         return Err(Rejected::new("malformed", "a header name occurs twice"));
     }
+    start.set(end);
     let mut record = ::csv::ByteRecord::new();
     let mut count = 0usize;
     while reader.read_byte_record(&mut record).map_err(failed)? {
         if count == limits.max_records {
             return Err(Rejected::new("limit_exceeded", format!("more than {} records", limits.max_records)));
         }
-        let start = std::mem::replace(&mut end, reader.position().byte());
-        if end - start > limits.max_record as u64 {
+        let begun = std::mem::replace(&mut end, reader.position().byte());
+        start.set(end);
+        if end - begun > limits.max_record as u64 {
             return Err(Rejected::new("limit_exceeded", format!("record {} is over {} bytes", count + 1, limits.max_record)));
         }
         let mut object = Map::with_capacity(names.len());

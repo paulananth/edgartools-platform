@@ -100,7 +100,7 @@ def execution_of(contract) -> dict:
         raise ValueError('Source max_input_bytes is 1..16 GiB')
     read = contract.get("read")
     if "max_input_bytes" in execution and isinstance(read, dict) and "stream" in read:
-        raise ValueError('Streamed framing declares its own physical input bounds')
+        raise ValueError('Streamed framing takes no input byte bound')
     return execution
 
 

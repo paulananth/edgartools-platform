@@ -43,6 +43,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -54,10 +55,8 @@ from . import source_readings
 
 CHECK = "mdm.prepared"
 KEYS = {"table", "dataset", "policy", "consumer", "batch_id", "as_of"}
-# Bounds, not budgets: the input is read one stored piece at a time and each
-# batch's records file written as it fills, so memory holds one piece, one
-# batch and, with `distinct_on`, the values already seen.
-INPUT_BYTES = 16 * 1024**3
+# The input is read one stored piece at a time and each batch's records file written as it fills, so memory holds one
+# piece, one batch and, with `distinct_on`, the values already seen: its rows are bounded, its bytes are not.
 INPUT_ROWS = 100_000_000
 
 
@@ -74,8 +73,7 @@ def _lines(rows: list[dict]) -> bytes:
 def _artifacts(envelope: dict, artifacts):
     """Each input file of the unit's readings, in order, as an iterator of its pieces: one source.read
     output, or a readings list `{"version": 1, "readings": [ref, ...]}` (a composed input naming many).
-    A reading written in pieces is read one piece at a time; the byte and row bounds are spent across
-    all of them."""
+    A reading written in pieces is read one piece at a time; the row bound is spent across all of them."""
     for _, pieces in itertools.groupby(_pieces(envelope, artifacts), key=lambda item: item[0]):
         yield (piece for _, piece in pieces)
 
@@ -91,17 +89,15 @@ def _pieces(envelope: dict, artifacts):
         if document["version"] != 1 or not isinstance(document["readings"], list):
             raise ValueError("mdm.prepare reads a readings list (version 1)")
         refs = source_readings.receipts(document["readings"])
-    consumed = rows = 0
+    rows = 0
     for number, ref in enumerate(refs):
-        used = 0
-        for index, piece, used in source_readings.iter_artifact_pieces(
-                ref, artifacts, max_bytes=INPUT_BYTES - consumed, max_rows=INPUT_ROWS - rows,
+        for index, piece, _ in source_readings.iter_artifact_pieces(
+                ref, artifacts, max_bytes=sys.maxsize, max_rows=INPUT_ROWS - rows,
                 allow_lookup_receipts=True):
             rows += sum(len(t) for t in piece["tables"].values() if isinstance(t, list))
             if rows > INPUT_ROWS:
                 raise ValueError("mdm.prepare readings exceed their row budget")
             yield (number, index), piece
-        consumed += used
 
 
 def _artifact_rows(pieces, keys: dict) -> tuple[str, object, dict]:
