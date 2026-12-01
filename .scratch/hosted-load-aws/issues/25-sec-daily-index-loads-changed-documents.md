@@ -51,18 +51,24 @@ Removed in #764 (commit `7f753322e`, "Remove the legacy code the enabled command
 8. **Other sources.** Ownership and 13F filings take their accessions from the same index lines. GLEIF publishes its own
    24-hour Golden Copy deltas (CONTEXT.md, "GLEIF Daily Delta Refresh"); they are a separate capture.
 
-## Decisions for the operator
+## Decisions
 
-- **Index or every company.** The index narrows each day to the CIKs that filed. A conditional fetch of every company needs
-  no index, but at 9 a second, 76,230 requests take about 2.4 hours (an estimate from the limit, not measured). How many
-  CIKs a day's index names is not measured.
-- **Where the identity is held** for a capture on AWS.
-- **Whether it runs on a schedule.**
+Operator, 2026-12-01: "1. daily index, 2.keep it as is for now, 3.started by hand now in future want to schedue with zero
+cost, 4. download folder must be aligned with current processing".
+
+- **The daily index** selects the companies to fetch, not a conditional fetch of all 76,230.
+- **The identity stays as it is**: the secret is restored for a capture only and its deletion scheduled again afterwards.
+- **Started by hand.** A schedule comes later and must cost nothing of its own.
+- **The download folder follows the current captures' layout** (`receipts.jsonl` and
+  `bronze/submissions/sec/cik=<cik>/main/<yyyy>/<mm>/<dd>/CIK<cik>.json` under `sec.submissions.company/<delivery>/`),
+  so the current load and Change Journal read it as they read today's captures. Gap 4 is kept as small as that allows.
 
 ## Checklist
-- [ ] Decide: the daily index, or a conditional fetch of every company
-- [ ] Decide: where the EDGAR identity is held for an AWS capture
-- [ ] Decide: a daily schedule, or started by hand
+- [x] Decide: the daily index, or a conditional fetch of every company: the daily index (operator's words above) (2026-12-01 06:38 ET)
+- [x] Decide: where the EDGAR identity is held for an AWS capture: as it is, restored per capture (operator) (2026-12-01 06:38 ET)
+- [x] Decide: a daily schedule, or started by hand: by hand now (operator) (2026-12-01 06:38 ET)
+- [x] Decide: the download folder: the current captures' layout (operator) (2026-12-01 06:38 ET)
+- [ ] A schedule with no cost of its own (operator: later)
 - [ ] The daily index captured, and a configured reading of its lines
 - [ ] The date window and its per-date record
 - [ ] Changed companies captured into a dated folder
