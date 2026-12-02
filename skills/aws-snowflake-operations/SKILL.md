@@ -12,7 +12,9 @@ Read before any AWS, Snowflake, Terraform, image or deploy command.
 **The platform lives in AWS account `690839588395` (current/active).** All `edgartools-*`
 resources, ECR images, ECS clusters, and Terraform state should target `690839588395`.
 
-**Account `077127448006` is decommissioned.** Do not provision resources there. Configuration references to it are stale; target `690839588395`. Final account closure requires the account root or AWS Organizations management account.
+**Account `077127448006` is decommissioned.** Do not provision resources there. Its Terraform state backups are at
+`~/edgartools-077-tfstate-backups-FINAL` and `infra/.aws-tfstate-backups/`. Configuration references to it are stale;
+target `690839588395`. Final account closure requires the account root or AWS Organizations management account.
 
 ## One environment
 
