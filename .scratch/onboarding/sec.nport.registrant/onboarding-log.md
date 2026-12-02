@@ -12,7 +12,9 @@ The declared 2026q2 capture holds one receipted archive of 440,699,889 bytes. In
 
 ## Quarterly acquisition
 
-Only the retained quarter is declared. No additional provider request is authorized by this onboarding task. The operator was asked for one documentation-page request to identify a quarterly registrant/submission-only delivery. The CUSIP restriction excludes downloading a full holdings-bearing archive as a shortcut. A future capture must use an existing generic capability or a separate generic-script task and preserve receipt and delivery completeness evidence.
+Only the retained quarter is declared. The operator approved one documentation-page request with "Allow this documentation request" (2026-12-02 06:41 ET). The [SEC N-PORT datasets page](https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets) states quarterly updates, the 5:30 p.m. ET quarter-end cutoff and links to quarterly ZIPs, including 2026q3. It does not advertise separate REGISTRANT/SUBMISSION downloads. No archive, linked readme, member endpoint or range request was fetched.
+
+The CUSIP restriction excludes downloading a full holdings-bearing archive as a shortcut. The existing capture worker accepts bounded JSON/text completeness; it does not establish selective-member capture of a remote ZIP. Selective delivery and server range support remain unverified. [Ticket 28](../../source-parity/issues/28-quarterly-selected-member-capture.md) owns the generic capability and its request scope; it must preserve immutable allowed bytes and receipt/delivery completeness evidence.
 
 ## Local qualification
 
@@ -29,3 +31,5 @@ Hosted Bronze holds this quarter's receipt manifest. Another source's execution,
 ## Operational handoff
 
 Coverage is the registrants named by one quarterly delivery; absence does not retire a Company. Filing dates are provisional observations, not registration inception. A daily load must not invent a new quarterly capture. Before operationalization, name and approve an acquisition method that excludes disallowed holdings data before download, verify completeness of both required members and their join keys, then declare each completed quarter with its receipt/provenance and publication order. Capture scheduling remains separate from loading.
+
+The reusable method is documented in [Data Operations quarterly deliveries](../../../skills/data-operations/QUARTERLY-DELIVERIES.md), with a pointer and verified registrant entry in its provider registry (PR #2323). That guide distinguishes qualification, permitted acquisition and recurring readiness; it adds no runtime script or schedule.
