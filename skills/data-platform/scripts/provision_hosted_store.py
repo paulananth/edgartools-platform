@@ -216,7 +216,8 @@ def read_everything(conn, reader: str, owner: str, database: str, confirm: bool)
 
     done = []
     with conn.cursor() as cur:
-        cur.execute("SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY 1")
+        cur.execute("""SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
+                       AND pg_get_userbyid(nspowner) = %s ORDER BY 1""", (owner,))  # the stores' schemas; the platform's own are not ours to grant
         schemas = [row[0] for row in cur.fetchall()]
         for schema in schemas:
             done.append(f"{database}.{schema}: {reader} reads every table, writes none")
