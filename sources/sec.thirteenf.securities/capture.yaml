@@ -1,0 +1,18 @@
+# What the daily capture fetches for this source (scripts/ops/sec_daily_capture.py reads it; no load does). For each Form
+# 13F-HR and amendment the day's form index names: the filing's directory listing, then its information table, the one XML
+# file that is not the cover page. The folder layout is the cohort folder's (`cik=<cik>/accession=<number>/`). A filing whose
+# listing or table the SEC lacks stops the date; a filing with two such files stops it too (a file is never written twice).
+folder: sec.thirteenf.securities
+forms: ["13F-HR", "13F-HR/A"]
+index: receipted
+documents:
+- expand:
+    url: https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/index.json
+    items: directory.item
+    field: name
+    pick: (?!primary_doc\.xml$).+\.xml
+  url: https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/{name}
+  into: cik={cik}/accession={accession}/information_table.xml
+  unique_by: [cik, accession]
+  path_pattern: edgar/data/[0-9]{1,10}/[0-9]{10}-[0-9]{2}-[0-9]{6}\.txt
+  on_missing: stop

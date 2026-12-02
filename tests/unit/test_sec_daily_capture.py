@@ -23,6 +23,12 @@ SPEC = importlib.util.spec_from_file_location("sec_daily_capture", ROOT / "scrip
 capture = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(capture)
 NOON = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)  # 07:00 in New York
+TICKERS = "https://www.sec.gov/files/company_tickers_exchange.json"
+
+
+def submissions(cik: int) -> str:
+    return f"https://data.sec.gov/submissions/CIK{cik:010d}.json"
+
 INDEX = """Description:           Daily Index of EDGAR Dissemination Feed by Form Type
 Last Data Received:    November 30, 2026
 Comments:              webmaster@sec.gov
@@ -104,15 +110,15 @@ class Provider:
 
 
 def provider(**more) -> Provider:
-    return Provider({capture.index_url(date(2026, 11, 30)): INDEX.encode(), capture.TICKERS: b'{"data": []}',
-                     capture.submissions_url(15): b'{"cik": "15"}', capture.submissions_url(2000001): b'{"cik": "2000001"}',
-                     capture.submissions_url(2000002): None, **more})
+    return Provider({capture.index_url(date(2026, 11, 30)): INDEX.encode(), TICKERS: b'{"data": []}',
+                     submissions(15): b'{"cik": "15"}', submissions(2000001): b'{"cik": "2000001"}',
+                     submissions(2000002): None, **more})
 
 
 def test_a_date_is_captured_into_the_folder_the_company_load_reads_with_its_observation_and_revision(tmp_path):
     asked = provider()
     counts = capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, clock=lambda: NOON)
-    assert counts == [{"date": "2026-11-30", "index_lines": 4, "companies": 3, "files": 3, "missing": 1, "requests": 5}]
+    assert counts == [{"date": "2026-11-30", "index_lines": 4, "selected": 4, "files": 3, "missing": 1, "requests": 5}]
     folder = tmp_path / "sec.submissions.company/daily-20261130"
     _, receipts = raw_capture.receipts(raw_capture.located(folder))
     assert sorted(receipts) == [
@@ -175,19 +181,20 @@ def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets
 def test_a_missing_ownership_filing_leaves_the_date_open(tmp_path):
     day = date(2026, 11, 30)
     asked = Provider({capture.index_url(day): INDEX.encode(),
+                      "https://www.sec.gov/Archives/edgar/data/2000001/0002000001-26-000003.txt": b"invented",
                       "https://www.sec.gov/Archives/edgar/data/2000002/0002000002-26-000002.txt": None})
     with pytest.raises(ValueError, match="date remains incomplete"):
-        capture.capture(str(tmp_path), [day], asked, lambda: NOON, source=capture.OWNERSHIP)
-    assert capture.captured(str(tmp_path), source=capture.OWNERSHIP) == set()
+        capture.capture(str(tmp_path), [day], asked, lambda: NOON, source="sec.ownership")
+    assert capture.captured(str(tmp_path), source="sec.ownership") == set()
 
 
 def test_a_valid_index_with_no_ownership_filings_completes_without_work_for_any_target(tmp_path):
     day = date(2026, 11, 30)
     index = "".join(line for line in INDEX.splitlines(keepends=True) if not line.startswith("4 "))
     asked = Provider({capture.index_url(day): index.encode()})
-    counts = capture.capture(str(tmp_path), [day], asked, lambda: NOON, source=capture.OWNERSHIP)
+    counts = capture.capture(str(tmp_path), [day], asked, lambda: NOON, source="sec.ownership")
     assert counts[0]["files"] == 0 and asked.asked == [capture.index_url(day)]
-    assert capture.captured(str(tmp_path), source=capture.OWNERSHIP) == {day}
+    assert capture.captured(str(tmp_path), source="sec.ownership") == {day}
     folder = tmp_path / "sec.ownership/daily-20261130"
     reading = files.source("sec.ownership")
     for target in ("mastering", "security_symbols", "silver"):
@@ -200,7 +207,7 @@ def test_later_dates_take_later_revisions_and_the_ticker_catalog_is_asked_once_a
     revisions = [capture_folders.delivery(str(tmp_path), folder)["revision"]
                  for folder in capture_folders.complete(str(tmp_path), "sec.submissions.company/daily-*")]
     assert revisions == sorted(revisions) and len(set(revisions)) == 2 and min(revisions) > 0
-    assert asked.asked.count(capture.TICKERS) == 1
+    assert asked.asked.count(TICKERS) == 1
 
 
 def test_a_date_with_no_index_has_no_folder_and_the_dates_after_it_go_on(tmp_path):
@@ -212,7 +219,7 @@ def test_a_date_with_no_index_has_no_folder_and_the_dates_after_it_go_on(tmp_pat
 
 def test_any_other_failure_stops_the_run_and_leaves_that_date_without_receipts_to_capture_again(tmp_path):
     asked = provider()
-    del asked.answers[capture.submissions_url(2000001)]  # the SEC answers it with an error, not a 404
+    del asked.answers[submissions(2000001)]  # the SEC answers it with an error, not a 404
     with pytest.raises(ValueError, match="did not return"):
         capture.capture(str(tmp_path), [date(2026, 11, 30), date(2026, 12, 1)], asked, clock=lambda: NOON)
     assert capture_folders.complete(str(tmp_path), "sec.submissions.company/daily-*") == []
@@ -222,7 +229,8 @@ def test_any_other_failure_stops_the_run_and_leaves_that_date_without_receipts_t
 
 def test_every_url_the_capture_asks_for_is_one_its_authority_approves_and_no_other():
     prefixes = capture.prefixes()
-    for url in (capture.index_url(date(2026, 11, 30)), capture.TICKERS, capture.submissions_url(15)):
+    assert prefixes == [capture.INDEX_PREFIX, TICKERS, "https://data.sec.gov/submissions/CIK"]
+    for url in (capture.index_url(date(2026, 11, 30)), TICKERS, submissions(15)):
         assert transport.approved_url(url, prefixes, "sec.conditional") == url
     assert capture.index_url(date(2026, 11, 30)) == "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261130.idx"
     with pytest.raises(ValueError, match="outside"):
@@ -233,7 +241,7 @@ def test_a_plan_names_the_window_and_sends_no_request(tmp_path, monkeypatch, cap
     (tmp_path / "sec.submissions.company/daily-20261125").mkdir(parents=True)
     (tmp_path / "sec.submissions.company/daily-20261125/receipts.jsonl").write_text("{}\n")
     checked(monkeypatch, capture, "sec_get",
-            lambda identity, rate, *, source=capture.COMPANY: pytest.fail("a plan sends no request"))
+            lambda identity, rate, *, source=capture.DEFAULT_SOURCE: pytest.fail("a plan sends no request"))
     monkeypatch.setattr(capture, "now", lambda: NOON)
     assert capture.main(["--plan", "--captures", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-25", "dates": ["2026-11-27", "2026-11-30"]}
@@ -245,7 +253,7 @@ def test_a_capture_needs_the_edgar_identity_and_never_prints_it(tmp_path, monkey
     assert "EDGAR_IDENTITY" in capsys.readouterr().err
     monkeypatch.setenv("EDGAR_IDENTITY", "Invented Name invented@example.com")
     monkeypatch.setattr(capture, "now", lambda: NOON)
-    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.COMPANY: provider())
+    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.DEFAULT_SOURCE: provider())
     assert capture.main(["--captures", str(tmp_path), "--since", "2026-11-30"]) == 0
     out = capsys.readouterr().out
     assert "invented@example.com" not in out and json.loads(out.splitlines()[-1])["total"]["files"] == 3
@@ -260,9 +268,9 @@ def test_a_request_carries_the_identity_takes_404_as_absent_and_never_leaves_its
     monkeypatch.setattr(transport.httpx, "Client", partial(httpx.Client, transport=httpx.MockTransport(sec)))
     monkeypatch.setattr(transport.time, "sleep", lambda pause: None)
     get = capture.sec_get("Invented Name invented@example.com", 9)
-    assert (get(capture.TICKERS), get(capture.submissions_url(15))) == (b"{}", None)
-    assert seen == [(capture.TICKERS, "Invented Name invented@example.com"),
-                    (capture.submissions_url(15), "Invented Name invented@example.com")]
+    assert (get(TICKERS), get(submissions(15))) == (b"{}", None)
+    assert seen == [(TICKERS, "Invented Name invented@example.com"),
+                    (submissions(15), "Invented Name invented@example.com")]
     with pytest.raises(ValueError, match="outside"):
         get("https://www.sec.gov/cgi-bin/browse-edgar")
     assert len(seen) == 2
@@ -296,3 +304,82 @@ def test_a_daily_folder_ranks_in_the_merge_above_a_forced_load_before_it_and_bel
     assert chosen((0, "INVENTED ALPHA OLD"), (daily, "INVENTED ALPHA NEW")) == "INVENTED ALPHA NEW"
     assert chosen((forced("2026-12-01T11:00:00Z"), "INVENTED ALPHA FORCED"), (daily, "INVENTED ALPHA NEW")) == "INVENTED ALPHA NEW"
     assert chosen((forced("2026-12-01T13:00:00Z"), "INVENTED ALPHA FORCED"), (daily, "INVENTED ALPHA NEW")) == "INVENTED ALPHA FORCED"
+
+
+THIRTEENF = """Form Type   Company Name                                                  CIK         Date Filed  File Name
+---------------------------------------------------------------------------------------------------------------------------------
+13F-HR      INVENTED MANAGER ONE                                          7000001     20261130    edgar/data/7000001/0007000001-26-000001.txt
+13F-HR/A    INVENTED MANAGER TWO                                          7000002     20261130    edgar/data/7000002/0007000002-26-000002.txt
+10-Q        INVENTED ALPHA CORP                                           2000001     20261130    edgar/data/2000001/0002000001-26-000009.txt
+"""
+LISTING = '{"directory": {"item": [{"name": "primary_doc.xml"}, {"name": "invented_table.xml"}, {"name": "x.html"}]}}'
+FILING = "https://www.sec.gov/Archives/edgar/data/{cik}/{nodash}/"
+
+
+def thirteenf(**more) -> Provider:
+    answers = {capture.index_url(date(2026, 11, 30)): THIRTEENF.encode()}
+    for cik, nodash in ((7000001, "000700000126000001"), (7000002, "000700000226000002")):
+        base = FILING.format(cik=cik, nodash=nodash)
+        answers[base + "index.json"] = LISTING.encode()
+        answers[base + "invented_table.xml"] = f"<informationTable>{cik}</informationTable>".encode()
+    return Provider({**answers, **more})
+
+
+def test_13f_information_tables_are_captured_from_each_filings_listing_in_the_cohort_layout(tmp_path):
+    asked = thirteenf()
+    counts = capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, lambda: NOON, source="sec.thirteenf.securities")
+    assert counts == [{"date": "2026-11-30", "index_lines": 3, "selected": 2, "files": 2, "missing": 0, "requests": 5}]
+    assert [url.rsplit("/", 1)[-1] for url in asked.asked] == [
+        "form.20261130.idx", "index.json", "invented_table.xml", "index.json", "invented_table.xml"]  # the cover page is never asked
+    folder = tmp_path / "sec.thirteenf.securities/daily-20261130"
+    _, receipts = raw_capture.receipts(raw_capture.located(folder))
+    assert sorted(receipts) == ["cik=7000001/accession=0007000001-26-000001/information_table.xml",
+                                "cik=7000002/accession=0007000002-26-000002/information_table.xml", "index/form.20261130.idx"]
+    assert (folder / "cik=7000002/accession=0007000002-26-000002/information_table.xml").read_text() == "<informationTable>7000002</informationTable>"
+
+
+@pytest.mark.parametrize("listing, why", [
+    (None, "date remains incomplete"),
+    ('{"directory": {"item": [{"name": "a.xml"}, {"name": "b.xml"}]}}', "written twice")])
+def test_a_filing_whose_listing_is_missing_or_names_two_tables_leaves_the_date_open(tmp_path, listing, why):
+    base = FILING.format(cik=7000001, nodash="000700000126000001")
+    asked = thirteenf(**{base + "index.json": None if listing is None else listing.encode(),
+                         base + "a.xml": b"<a/>", base + "b.xml": b"<b/>"})
+    with pytest.raises(ValueError, match=why):
+        capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, lambda: NOON, source="sec.thirteenf.securities")
+    assert capture.captured(str(tmp_path), source="sec.thirteenf.securities") == set()
+
+
+def test_a_source_with_only_a_capture_file_is_captured_by_the_same_loop_with_no_code(tmp_path, monkeypatch):
+    """The loop names no source: an invented source whose file says forms, one document and a folder is captured."""
+    monkeypatch.setattr(capture, "load_capture", lambda source, root=None: {
+        "folder": "invented.source", "forms": ["10-Q"], "index": "receipted", "documents": [{
+            "url": "https://www.sec.gov/Archives/edgar/data/{cik}/{accession}.txt", "into": "{cik}/{form}-{accession}.txt",
+            "unique_by": ["cik", "accession"]}]})
+    asked = Provider({capture.index_url(date(2026, 11, 30)): INDEX.encode(),
+                      "https://www.sec.gov/Archives/edgar/data/2000001/0002000001-26-000001.txt": b"invented"})
+    counts = capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, lambda: NOON, source="invented.source")
+    assert counts[0]["files"] == 1 and counts[0]["selected"] == 1
+    _, receipts = raw_capture.receipts(raw_capture.located(tmp_path / "invented.source/daily-20261130"))
+    assert sorted(receipts) == ["2000001/10-Q-0002000001-26-000001.txt", "index/form.20261130.idx"]
+
+
+@pytest.mark.parametrize("body", [
+    "folder: x\ndocuments: []\nunknown: 1\n",
+    "documents: []\n",
+    "folder: x\ndocuments:\n- {url: a}\n",
+    "folder: x\nindex: elsewhere\ndocuments: []\n",
+    "folder: x\ndocuments:\n- {url: a, into: b, on_missing: ignore}\n"])
+def test_a_capture_file_with_a_key_this_command_does_not_read_is_refused(tmp_path, body):
+    (tmp_path / "rules").mkdir()
+    (tmp_path / "sources/invented").mkdir(parents=True)
+    (tmp_path / "sources/invented/capture.yaml").write_text(body)
+    with pytest.raises(ValueError, match="capture"):
+        capture.load_capture("invented", tmp_path / "rules")
+
+
+def test_a_source_with_no_capture_file_is_refused(tmp_path):
+    (tmp_path / "rules").mkdir()
+    (tmp_path / "sources").mkdir()
+    with pytest.raises(ValueError, match="no capture file"):
+        capture.load_capture("invented", tmp_path / "rules")

@@ -21,6 +21,8 @@
 source: sec.thirteenf.securities
 pass:
   name: read
+  # Only an information table is a document of this source: a capture folder also holds its form index and delivery files.
+  files: 'cik=*/accession=*/*'
   units: {slices: {bytes: 8388608}}
   context: {accession_number: {segment: accession}}
 bronze:
