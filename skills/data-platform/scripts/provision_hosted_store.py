@@ -194,7 +194,8 @@ def ddl_free(conn, role: str, database: str) -> None:
     superuser, create-database or create-role flag."""
     with conn.cursor() as cur:
         cur.execute("""SELECT coalesce(string_agg(nspname, ','), '') FROM pg_namespace WHERE nspname !~ '^pg_'
-                       AND nspname <> 'information_schema' AND has_schema_privilege(%s, oid, 'CREATE')""", (role,))
+                       AND nspname <> 'information_schema' AND pg_get_userbyid(nspowner) = current_user
+                       AND has_schema_privilege(%s, oid, 'CREATE')""", (role,))  # the stores' schemas; the platform's own are left alone
         creates = cur.fetchone()[0]
         cur.execute("SELECT count(*) FROM pg_class WHERE relowner = (SELECT oid FROM pg_roles WHERE rolname = %s)", (role,))
         owned = cur.fetchone()[0]
@@ -210,13 +211,14 @@ def ddl_free(conn, role: str, database: str) -> None:
 
 
 def close_public_create(conn, database: str, confirm: bool) -> list[str]:
-    """No login creates anything: CREATE on every schema of the database is taken from PUBLIC, the platform's own schemas included,
-    since PUBLIC's right is what gives every login the right. A schema the administrator cannot change is refused by name."""
+    """No login creates anything in the stores: CREATE on every schema the administrator owns is taken from PUBLIC, since PUBLIC's right
+    is what gives every login the right. The platform's own schemas (another owner) are never changed and never checked."""
     from psycopg2 import sql
 
     done = []
     with conn.cursor() as cur:
         cur.execute("""SELECT n.nspname FROM pg_namespace n WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+                       AND pg_get_userbyid(n.nspowner) = current_user
                        AND has_schema_privilege('public', n.oid, 'CREATE') ORDER BY 1""")
         schemas = [row[0] for row in cur.fetchall()]
         for schema in schemas:

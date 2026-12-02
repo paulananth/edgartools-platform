@@ -1,7 +1,7 @@
 # Production support reads every table
 
 Type: task
-Status: open
+Status: closed
 Blocked by:
 
 ## Question
@@ -14,10 +14,11 @@ tables.
 
 - [x] `provision_hosted_store.py` gives the reader `USAGE` on every schema, `SELECT` on every table now and on tables the owner creates later, and refuses a reader that could write (3 unit tests; 2026-12-02 16:30 ET)
 - [x] Skills: data-platform CONNECTIONS.md names the reader's access; data-modeling NAMING.md holds the naming standards (2026-12-02 16:30 ET)
-- [ ] Apply to the hosted store: list first (no `--confirm`), then `--confirm`; read back that the reader selects a Merge Stage table and cannot write one
-- [ ] Count the tables the reader sees in each store (counts only, never a value)
-- [ ] A raw CUSIP column is readable by this login: users never see it (masking rule); say so in the access audit's expectations
-- [ ] Learning → skill: data-platform CONNECTIONS.md (done with the first commit)
+- [x] Applied to the hosted store (list first, then `--confirm`); read back: the reader selects the Merge Stage table (13,188,508 rows) and a delete is refused (2026-12-02 18:03 ET)
+- [x] The reader sees 50 tables in the data database, 7 in control and 4 in config, and holds no write privilege (2026-12-02 18:03 ET)
+- [ ] ~~A raw CUSIP column is readable by this login: say so in the access audit's expectations~~ deferred: the operator did not ask to hide it from production support; masking applies to users
+- [x] The platform schema `lake_struct` (owner `postgres`, PUBLIC holds CREATE, empty) is left as it is: the administrator cannot change it, and the operator ruled "leave it and close it and do not change any platform level tables". The provisioning script changes and checks only schemas the administrator owns (2026-12-02 18:03 ET)
+- [x] Learning → skill: data-platform CONNECTIONS.md (2026-12-02 18:03 ET)
 
 ## Independence
 
