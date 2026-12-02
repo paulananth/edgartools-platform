@@ -94,7 +94,7 @@ case "$*" in
   "api repos/"*"/compare/"*) if [[ -f updated ]]; then echo 0; else echo 1; fi ;;
   "pr update-branch 7"*) touch updated ;;
   "pr merge 7 --squash --match-head-commit oldhead") touch stale_merge ;;
-  "pr merge 7 --squash --match-head-commit newhead") [[ -f updated && -f green ]] && touch merged ;;
+  "pr merge 7 --squash --match-head-commit newhead") touch merged; [[ -f green ]] || touch premature ;;
   *) echo "unexpected gh $*" >&2; exit 9 ;;
 esac
 '''
@@ -103,6 +103,8 @@ esac
     assert (work / "updated").exists()
     assert (work / "green").exists()
     assert (work / "merged").exists()
+    assert not (work / "premature").exists()
+    assert not (work / "stale_merge").exists()
 
 
 @pytest.mark.parametrize("answer", ["echo null", "echo -1", "echo unreadable", "exit 1"])
