@@ -50,8 +50,13 @@ while (( $(date +%s) < deadline )); do
   if awk -F'\t' '$2 != "completed" {found = 1} END {exit !found}' <<<"$runs"; then continue; fi
   failed=$(awk -F'\t' '$3 !~ /^(success|skipped|neutral)$/' <<<"$runs")
   if [[ -n "$failed" ]]; then echo "CI failed on ${head:0:8}:"; echo "$failed"; exit 1; fi
-  merge_state=$(gh pr view "$pr" --json mergeStateStatus -q .mergeStateStatus) || continue
-  if [[ "$merge_state" == BEHIND ]]; then
+  base=$(gh pr view "$pr" --json baseRefName -q .baseRefName) || continue
+  behind=$(gh api "repos/{owner}/{repo}/compare/$base...$head" --jq .behind_by) || continue
+  if [[ ! "$behind" =~ ^[0-9]+$ ]]; then
+    echo "Could not verify the current base; waiting"
+    continue
+  fi
+  if (( behind > 0 )); then
     gh pr update-branch "$pr" >/dev/null && echo "base moved: updated, waiting for CI again"
     continue
   fi
