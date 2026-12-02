@@ -90,7 +90,7 @@ not evidence that its workers exist; check every profile before submitting.
 
 ## Two targets: MDM and silver
 
-Every step says what differs for each target. Read [TARGETS.md](TARGETS.md) before **plan-parts**, and again at any step when the part's target is silver or both.
+Every step says what differs for each target. Read [TARGETS.md](TARGETS.md) before **plan-parts**: its first table says which target each kind of part goes to, and again at any step when the part's target is silver or both.
 
 ## How to run commands
 

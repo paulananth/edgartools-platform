@@ -2,6 +2,36 @@
 
 Part of the `data-onboarding` skill: [SKILL.md](SKILL.md) says when to read this.
 
+## Which target a source goes to
+
+Decide the target for each part from what it is, before writing any reading. Every part goes to exactly one place; a
+source with several kinds of part is several parts.
+
+| The part is | It goes to | Its id and links |
+|---|---|---|
+| A thing that persists and is referred to by other records | MDM, as a master of its kind, through a Dataset Contract and the kind's merge rules | MDM issues the id; the source's own key is kept as a cross-reference |
+| A code list | RDM, as a code set; a master keeps its values as filed until a meaning is needed | The code is the key |
+| A transaction or event that happens to a master | Silver, one table of its own facts | A link key to each master it names; the master's MDM id is found by a join on `master_binding`, never copied onto the row |
+| A published reference table | RDM when other records take a meaning from its codes, silver when it is only looked up | A link key, or none |
+| Run bookkeeping (what was captured, when) | Bookkeeping or the Change Journal, not a source | None |
+
+- **An event is never a master.** Its table holds its own facts (its kind, dates and document names) keyed by its own
+  identifier and the key of each master it names; a record naming several masters is one row each. A table of a
+  document's content is its own part with its own link.
+- **An id an MDM master issues is never stored on a silver row.** A master field lives on its master only, so a later
+  merge that changes the master cannot leave a row pointing at a stale id.
+- **A part that needs no request of its own** (rows read from files another source already captures) takes those
+  captured files as its input and adds no capture step.
+- **A list of kinds is data.** A source of several kinds of event takes them as a list in its reading, so adding one is
+  a line and one test, never a copy of the source.
+
+### Examples (this repo's sources)
+
+- A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
+  and CIK, and its Company is found by the join on `master_binding`.
+- A country or currency list is a code set; the IPO filings table takes its forms as a list.
+
+## Two targets: MDM and silver
 ## Two targets: MDM and silver
 
 Every step says what differs for each target.
@@ -46,7 +76,7 @@ Every step says what differs for each target.
   - **A link stated on each transaction row is a lookup, not an MDM record**
     (a fund's holding of a security, an order's supplier). Land the rows in
     silver with one link per master; the writer fills each MDM id by its key.
-    Never stage one MDM record per row only to master the link (operator: "Why do you need to merge it it's just a lookup").
+    Never stage one MDM record per row only to master the link.
   - **Never carry a many-to-many link as a list on a record.** A reduction keeps
     at most 1,000 members per list (`sample_limit`), so a widely held entity
     loses links silently: one row per link instead.
@@ -61,7 +91,7 @@ Every step says what differs for each target.
     key the master's contract makes from the same files.
   - **Rows for silver get their own reading**, beside the master's, so the
     master's reading and its pinned digests do not change.
-  - **Limits on a production feed are the engine's ceilings** (operator: "No limit on production", "I asked to remove all limits").
+  - **Limits on a production feed are the engine's ceilings**.
     A file's size has none: a stream states no byte or partition limit for its file ([reading](../data-platform/READING.md)).
     The engine requires each other limit to be declared, so "no limit" means its ceiling:
     `max_records` and `max_output_rows` 10^12,
@@ -71,8 +101,7 @@ Every step says what differs for each target.
     over pieces `execution.max_input_bytes` and `limits.max_bytes` 16 GiB,
     `limits.max_records` 100,000,000. A streamed reading's `read.limits`
     bounds one row: at most 32 MiB and 100,000.
-  - **Check it on the largest real case before any run** (operator: "make sure the logic is correct and works for a major fund
-    issuer"): cut that case's files out of the capture, run the real
+  - **Check it on the largest real case before any run**: cut that case's files out of the capture, run the real
     contracts on them in pieces as a run cuts them (8 MiB, 100,000 rows; a
     large combined output arrives as a version-2 index of pieces), and count
     every row by outcome.
