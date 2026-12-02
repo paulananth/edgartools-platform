@@ -7,6 +7,8 @@ Apply [the acquisition boundary](../data-onboarding/HANDOFF.md) before making an
 
 1. Inventory the declared capture and its receipts. Independently count the required archive members and their join keys;
    use only those members for profiling. A file name or a page listing a quarter proves no capture completeness.
+   Inspect captured README and schema/dictionary members before requesting provider documentation. Use that delivery's
+   definitions, primary keys and numeric precision/scale; leave unstated units unknown rather than inventing a currency.
 2. Run the source's configured target through [INSTALL-SOURCE](INSTALL-SOURCE.md). Reconcile stored, mastered, deferred and
    repeated outcomes to the source's record grain, not the archive's transaction-row count. Verify unchanged replay selects
    zero documents. Record the source, quarter, target, run, processing identity, counts and retained evidence location.
