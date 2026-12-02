@@ -30,7 +30,7 @@ source with several kinds of part is several parts.
 - **A list a row owns, read as the provider writes it** (a comma-separated list of items), stays text as filed until a
   reader needs its members; then it becomes a child table, never JSON in a column.
 
-- **A row the source lists again in every later capture** (a filing in a company's recent list) is `upsert`, never
+- **A row the source lists again in every later capture** (a record in a provider's recent list) is `upsert`, never
   `append`: each capture folder carries its own `observed_at`, so the same key arrives with a new time and an append
   table refuses the delivery as a changed row. Before the first hosted load, list which key can appear in two folders.
 
