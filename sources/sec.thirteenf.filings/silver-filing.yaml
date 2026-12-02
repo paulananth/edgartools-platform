@@ -3,8 +3,8 @@
 # source.yaml. The manager's name and the filer facts are the Company's, in MDM, read
 # through `master_binding`; the CIK stays as the link key. A holding of the report is a row of
 # `thirteenf_holding` with the same accession number: join them on `accession_number`
-# (`thirteenf_holding.accession_number = thirteenf_filing.accession_number`). Append only: a
-# filing's facts never change; an amendment is a filing of its own.
+# (`thirteenf_holding.accession_number = thirteenf_filing.accession_number`). Upserted: the SEC
+# restates a filing's acceptance time between captures; an amendment is a filing of its own.
 table: thirteenf_filing
 definition: One Form 13F report (or notice, or amendment) a manager filed, linked to the manager Company by CIK.
 grain: one row per accession number and manager (a filing listed by two managers has a row for each)
@@ -66,11 +66,11 @@ time:
   as_at: filing_date
   event_time: null
 partition: []
-load_mode: append
+load_mode: upsert
 why: >-
   A filing is transaction data: one row per 13F report, keyed by its accession number. It links to the
-  manager's Company by a join on master_binding, so no record of its own goes through the Merge Stage. Append, since a filed
-  report never changes.
+  manager's Company by a join on master_binding, so no record of its own goes through the Merge Stage. Upsert: the SEC restates a filing's acceptance
+  time and primary document between captures, so the same key arrives changed and an append table refuses it.
 checks:
 - id: report_date_not_after_filing_date
   check: not_after

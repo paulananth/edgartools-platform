@@ -31,8 +31,9 @@ source with several kinds of part is several parts.
   reader needs its members; then it becomes a child table, never JSON in a column.
 
 - **A row the source lists again in every later capture** (a record in a provider's recent list) is `upsert`, never
-  `append`: each capture folder carries its own `observed_at`, so the same key arrives with a new time and an append
-  table refuses the delivery as a changed row. Before the first hosted load, list which key can appear in two folders.
+  `append`: a later capture restates fields (a filing's acceptance time changed on about one in eight shared rows, its
+  primary document on a few) and each folder may carry its own `observed_at`, so the same key arrives changed and an
+  append table refuses the delivery. Before the first hosted load, list which key can appear in two folders.
 
 ### Three decisions for every source, written in the onboarding log
 
