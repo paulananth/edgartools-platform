@@ -277,6 +277,13 @@ steps:
     bundles: 4
     minutes: 120
     attempts: 4
+  - name: filing
+    lane: D
+    source: sec.filing
+    target: silver
+    bundles: 4
+    minutes: 240
+    attempts: 4
   - name: prospectus
     lane: D
     source: sec.prospectus

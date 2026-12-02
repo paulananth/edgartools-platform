@@ -1,0 +1,98 @@
+# The silver table of the periodic and current reports: one row per annual (10-K), quarterly (10-Q) or current (8-K)
+# report filing, with its amendments and the SEC's variants of these forms, for each company that filed one. Rows are the
+# `filing` table of filings.yaml. Nothing goes to MDM: the Company is found by its CIK, and its name and facts are the
+# Company's. The filing's text is not read here, so an 8-K's items are the item numbers the SEC lists, as filed.
+table: report_filing
+definition: One annual, quarterly or current report an SEC filer filed (a 10-K, 10-Q or 8-K, an amendment or a variant), dated, linked to the Company by CIK.
+grain: one row per accession number and CIK
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The filing's accession number.
+  source: filings.recent.accessionNumber
+  sensitivity: none
+- name: cik
+  type: VARCHAR
+  nullable: false
+  definition: The filer's CIK (ten digits), by which its Company is found.
+  source: cik
+  sensitivity: none
+- name: form
+  type: VARCHAR
+  nullable: false
+  definition: The SEC form, as filed (10-K, 10-Q, 8-K, their /A amendments and the SEC's variants such as 10-KT or 8-K12B).
+  source: filings.recent.form
+  sensitivity: none
+- name: report_kind
+  type: VARCHAR
+  nullable: false
+  definition: "What the form reports: annual (10-K family), quarterly (10-Q family) or current (8-K family)."
+  source: form
+  sensitivity: none
+- name: amendment
+  type: BOOLEAN
+  nullable: false
+  definition: True when the form is an amendment (it ends in /A).
+  source: form
+  sensitivity: none
+- name: filing_date
+  type: DATE
+  nullable: true
+  definition: The date the SEC received the filing.
+  source: filings.recent.filingDate
+  sensitivity: none
+- name: report_date
+  type: DATE
+  nullable: true
+  definition: The period the report covers, or the date of the event an 8-K reports, as the SEC lists it.
+  source: filings.recent.reportDate
+  sensitivity: none
+- name: acceptance_datetime
+  type: TIMESTAMP WITH TIME ZONE
+  nullable: true
+  definition: The moment the SEC accepted the filing.
+  source: filings.recent.acceptanceDateTime
+  sensitivity: none
+- name: file_number
+  type: VARCHAR
+  nullable: true
+  definition: The SEC file number of the filer's registration the filing belongs to.
+  source: filings.recent.fileNumber
+  sensitivity: none
+- name: items
+  type: VARCHAR
+  nullable: true
+  definition: The item numbers an 8-K reports, as the SEC lists them (a comma-separated list); empty for the other forms.
+  source: filings.recent.items
+  sensitivity: none
+- name: primary_document
+  type: VARCHAR
+  nullable: true
+  definition: The file name of the filing's main document in its accession folder.
+  source: filings.recent.primaryDocument
+  sensitivity: none
+- name: observed_at
+  type: TIMESTAMP WITH TIME ZONE
+  nullable: false
+  definition: The moment the submissions document was captured, the row's time in silver.
+  source: run fact observed_at
+  sensitivity: none
+key:
+- accession_number
+- cik
+links:
+- columns:
+  - cik
+  kinds: [company, fund_structure]
+  identifier: cik
+  to_part: filer
+  source_key: cik
+time:
+  as_of: null
+  as_at: observed_at
+  event_time: filing_date
+partition: []
+load_mode: append
+why: 'A filing is transaction data: one row per filed document and filer, keyed by its accession number and CIK, linked to the Company by a join on master_binding. Append, since a filed document never changes.'
+checks: []

@@ -34,6 +34,14 @@ sources:
     cadence: Submissions in real time; daily index nightly from about 10 p.m. ET
     access: No key; declare a user agent; 10 requests a second across all machines
     capture: Reads the daily company folders; makes no request of its own
+  sec.filing:
+    provider: SEC
+    authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+    publishes: The submissions JSON of every filer, whose recent filings list names each 10-K, 10-Q and 8-K with its items and primary document
+    changes: The day's form index names the filers that filed; the weekly full index corrects it
+    cadence: Submissions in real time; daily index nightly from about 10 p.m. ET
+    access: No key; declare a user agent; 10 requests a second across all machines
+    capture: Reads the daily company folders; makes no request of its own
   sec.ownership:
     provider: SEC
     authority: https://www.sec.gov/data-research/sec-markets-data/insider-transactions-data-sets

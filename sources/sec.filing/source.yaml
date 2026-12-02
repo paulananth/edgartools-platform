@@ -1,0 +1,18 @@
+# The periodic and current reports: each annual (10-K), quarterly (10-Q) and current (8-K) report filing of every
+# company, with its amendments and the SEC's own variants of these forms, read from the captured SEC submissions
+# documents (the files sec.company reads; no request of its own). Silver only: a filing is an event, so a row finds
+# its Company by its CIK and holds no Company field.
+source: sec.filing
+bronze:
+  family: submissions
+execution: {profile: source.read, workers: 1, max_artifacts: 512}
+bookkeeping:
+  version: 2
+  targets:
+    # Facts: observed_at, the moment the submissions capture was taken (the load jobs states it, as for sec.company).
+    silver:
+      grain: run
+      run: {facts: [observed_at]}
+      extract: filings.yaml
+      silver:
+        - {name: land_filing, land: {silver: report_filing, table: filing}}
