@@ -426,15 +426,20 @@ def test_a_listing_names_the_files_its_pick_matches_and_a_folder_for_each():
         ("monthly-202512", "ADV_Filing_Data_20251201_20251231.zip", "2025"),
         ("monthly-202606", "ADV_Filing_Data_20260601_20260630.zip", "2026"),
         ("monthly-202607", "ADV_Filing_Data_20260701_20260731.zip", "2026")]
-    with pytest.raises(ValueError, match="no item matches"):
+    with pytest.raises(ValueError, match="0 items match"):
         capture.listed(listing_capture(), b'{"advFilingData": {"2026": {"files": []}}}')
+    renamed = ADV_LISTING.replace(b"20260701_20260731.zip", b"20260701_20260731_v2.zip")
+    with pytest.raises(ValueError, match="1 more start like it"):
+        capture.listed(listing_capture(), renamed)
 
 
 @pytest.mark.parametrize("held, since, until, most, names", [
     ([], date(2026, 6, 1), None, None, ["monthly-202606", "monthly-202607"]),
     ([], date(2026, 6, 1), date(2026, 6, 30), None, ["monthly-202606"]),
     ([], date(2025, 1, 1), None, 2, ["monthly-202512", "monthly-202606"]),
-    (["monthly-202606"], None, None, None, ["monthly-202607"]),  # after the newest held
+    (["monthly-202606"], None, None, None, ["monthly-202607"]),  # after the first held
+    (["monthly-202512", "monthly-202607"], None, None, None, ["monthly-202606"]),  # a gap between held ones is filled
+    (["monthly-202607"], None, None, None, []),  # an earlier month than the first held is not captured without --since
     (["monthly-202606"], date(2025, 1, 1), None, None, ["monthly-202512", "monthly-202607"])])  # never a held one again
 def test_the_deliveries_to_capture_are_the_listed_ones_with_no_folder_after_the_newest_held_or_since(held, since, until, most, names):
     found = capture.listed(listing_capture(), ADV_LISTING)
@@ -480,7 +485,7 @@ def test_a_listing_capture_has_no_forms_and_exactly_the_listing_keys(tmp_path):
             capture.load_capture("invented", tmp_path / "rules")
 
 
-def test_the_real_adv_capture_file_names_the_listing_and_the_file_it_approves():
+def test_the_adv_capture_file_approves_only_the_provider_listing_and_the_directory_of_its_files():
     spec = capture.load_capture("iapd.adv")
     assert capture.prefixes("iapd.adv") == ["https://reports.adviserinfo.sec.gov/reports/foia/reports_metadata.json",
                                             "https://reports.adviserinfo.sec.gov/reports/foia/advFilingData/"]

@@ -39,8 +39,8 @@ line to the source's `inputs.yaml`, capture one real day into a disposable folde
 A source whose files a provider lists in a JSON file (a monthly bulk file) says `listing` in its capture file, not `forms`:
 the listing's URL, the path to its items (`*` takes every value of a mapping), the field and expression that pick a file, and
 a folder name for each (`monthly-{end:.6}`). The script's `--plan` then sends one request, the listing, and names the
-deliveries to capture; nothing is pasted by hand. Find the listing in the provider's own documentation or an earlier
-acquisition of the source, never by guessing an address.
+deliveries to capture; nothing is pasted by hand. Find the listing in the provider's own documentation or in the source's
+captured files, never by guessing an address.
 
 ## load: one command, safe to rerun
 

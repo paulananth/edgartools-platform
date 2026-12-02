@@ -4,7 +4,7 @@ The retained files are the provider's monthly Form ADV filing data (a zip of 101
 
 ## Listing
 
-The provider publishes a JSON listing of its monthly files (the platform's earlier acquisition read it; its address is in the capture file and is approved by that file alone). The capture is automatic: `sec_daily_capture.py --source iapd.adv` reads the listing, takes each file with no complete `monthly-<yyyymm>` folder, and writes one folder each. The first run names its start with `--since`; later runs take the files after the newest folder. The retained March and June 2026 folders keep their names; `--since 2026-07-01` skips them.
+The provider publishes a JSON listing of its monthly files (its address is in the capture file, which approves it alone). Finding the files is automatic: `sec_daily_capture.py --source iapd.adv` reads the listing, takes each file with no complete `monthly-<yyyymm>` folder after the first held one (a gap is filled), and writes one folder each. Nothing runs it on a schedule yet: a schedule is an open decision (a zero-cost one on this Mac, or a task on AWS, which adds a paid service and needs the operator's word). The first run names its start with `--since`; later runs take the files after the newest folder. The retained March and June 2026 folders keep their names; `--since 2026-07-01` skips them.
 
 ## Real month
 

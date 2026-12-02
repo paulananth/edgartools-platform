@@ -69,6 +69,34 @@ class Filing(NamedTuple):
     path: str
 
 
+class Asking:
+    """A GET that counts the requests it sends."""
+
+    def __init__(self, get: "Get"):
+        self.get, self.asked = get, 0
+
+    def __call__(self, url: str) -> "bytes | None":
+        self.asked += 1
+        return self.get(url)
+
+
+def stamped(started: datetime, place: int) -> dict:
+    """What a delivery folder states: its observation time and a revision that ranks it after the folders before it."""
+    return {"facts": {"observed_at": started.astimezone(timezone.utc).replace(microsecond=0).isoformat()},
+            "revision": capture_folders.revision(started, place)}
+
+
+def picked(body: bytes, items: str, field: str, pattern: str) -> list[tuple[dict, "re.Match"]]:
+    """The items of a JSON document at a dotted path (`*` takes every value of a mapping; a step that is not there gives
+    none), each with the match of `pattern` on its `field`; the items it does not match are left out."""
+    nodes = [json.loads(body)]
+    for step in items.split("."):
+        nodes = [value for node in nodes if isinstance(node, dict)
+                 for value in (node.values() if step == "*" else [node[step]] if step in node else [])]
+    found = [item for node in nodes for item in (node if isinstance(node, list) else [node]) if isinstance(item, dict)]
+    return [(item, match) for item in found if (match := re.fullmatch(pattern, str(item.get(field, ""))))]
+
+
 def federal_holidays(year: int) -> set[date]:
     """The days of a year on which a US federal holiday is observed: a fixed date on the Friday before a Saturday or the
     Monday after a Sunday, so the next year's New Year's Day on a Saturday is observed on this year's December 31."""
@@ -153,32 +181,32 @@ def held_deliveries(captures: str, spec: dict) -> list[str]:
 
 def listed(spec: dict, body: bytes) -> list[dict]:
     """Each file a listing names that its pick matches: the item's fields and the pick's named groups, with the delivery
-    folder's name, in name order. A listing that gives no match is refused, so a changed listing never reads as no news."""
+    folder's name, in name order. A listing with no match, or an item that starts like a pick and does not match it, is refused, so a changed listing never reads as no news."""
     listing = spec["listing"]
-    nodes = [json.loads(body)]
-    for step in listing["items"].split("."):
-        nodes = [value for node in nodes if isinstance(node, dict) for value in (node.values() if step == "*" else [node[step]] if step in node else [])]
-    items = [item for node in nodes for item in (node if isinstance(node, list) else [node]) if isinstance(item, dict)]
     found = {}
-    for item in items:
-        match = re.fullmatch(listing["pick"], str(item.get(listing["field"], "")))
-        if match:
-            fields = {**item, **match.groupdict()}
-            found[listing["delivery"].format(**fields)] = {**fields, "name": listing["delivery"].format(**fields)}
-    if not found:
-        raise ValueError("Not a listing this capture reads: no item matches the pick")
+    for item, match in picked(body, listing["items"], listing["field"], listing["pick"]):
+        fields = {**item, **match.groupdict()}
+        name = listing["delivery"].format(**fields)
+        found[name] = {**fields, "name": name}
+    stem = re.match(r"[A-Za-z0-9_.-]*", listing["pick"])[0]
+    stray = [item for item, _ in picked(body, listing["items"], listing["field"], ".*")
+             if stem and str(item[listing["field"]]).startswith(stem)
+             and not re.fullmatch(listing["pick"], str(item[listing["field"]]))]
+    if not found or stray:
+        raise ValueError(f"Not a listing this capture reads: {len(found)} items match the pick, {len(stray)} more start like it")
     return [found[name] for name in sorted(found)]
 
 
 def pending(held: list[str], found: list[dict], since: date | None, until: date | None, most: int | None) -> list[dict]:
-    """The listed deliveries to capture, oldest first: not held, after the newest held one (else from `since`), at most `most`."""
+    """The listed deliveries to capture, oldest first: not held, after the first held one (else from `since`), so a gap or a
+    file listed late is captured; at most `most`."""
     if not held and since is None:
         raise ValueError("No delivery folder exists yet: name the first date with --since")
     due = [one for one in found if one["name"] not in held]
     if since is not None:
         due = [one for one in due if one["end"] >= f"{since:%Y%m%d}"]
     elif held:
-        due = [one for one in due if one["name"] > max(held)]
+        due = [one for one in due if one["name"] > min(held)]
     if until is not None:
         due = [one for one in due if one["end"] <= f"{until:%Y%m%d}"]
     return due[:most]
@@ -231,10 +259,7 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
         if listing is None:
             yield None
             return
-        node = json.loads(listing)
-        for step in expand["items"].split("."):
-            node = node[step]
-        names = [{"name": item[expand["field"]]} for item in node if re.fullmatch(expand["pick"], str(item[expand["field"]]))]
+        names = [{"name": item[expand["field"]]} for item, _ in picked(listing, expand["items"], expand["field"], expand["pick"])]
         if not names:
             yield None  # a listing with no file to pick is a missing document
             return
@@ -248,19 +273,12 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
     """Capture each date into its folder, oldest first, and print its counts; the counts of every date."""
     spec = load_capture(source)
     once: dict[int, list[tuple[str, bytes]]] = {}
-    asked = 0
-
-    def counted(url: str) -> bytes | None:
-        nonlocal asked
-        asked += 1
-        return get(url)
-
     done = []
     for place, day in enumerate(dates):
-        asked, started = 0, clock()
+        counted, started = Asking(get), clock()
         index = counted(index_url(day))
         if index is None:
-            done.append({"date": day.isoformat(), "index": "none", "requests": asked})
+            done.append({"date": day.isoformat(), "index": "none", "requests": counted.asked})
             print(json.dumps(done[-1]), flush=True)
             continue
         named = filings(index)
@@ -290,8 +308,7 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
                         else:
                             missing += 1
 
-        stated = {"facts": {"observed_at": started.astimezone(timezone.utc).replace(microsecond=0).isoformat()},
-                  "revision": capture_folders.revision(started, place)}
+        stated = stamped(started, place)
         index_file = (f"index/form.{day:%Y%m%d}.idx", index)
         folder = f"{spec['folder']}/daily-{day:%Y%m%d}"
         if spec.get("index", "receipted") == "receipted":
@@ -301,7 +318,7 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
             rows = capture_folders.write(captures, folder, files(), stated, kept=[index_file])
             written = len(rows)
         done.append({"date": day.isoformat(), "index_lines": len(named), "selected": len(selected), "units": unit_count, "files": written,
-                     "missing": missing, "requests": asked})
+                     "missing": missing, "requests": counted.asked})
         print(json.dumps(done[-1]), flush=True)
     return done
 
@@ -311,14 +328,7 @@ def capture_listing(captures: str, deliveries: list[dict], get: Get, clock: Call
     spec = load_capture(source)
     done = []
     for place, one in enumerate(deliveries):
-        asked = 0
-
-        def counted(url: str) -> bytes | None:
-            nonlocal asked
-            asked += 1
-            return get(url)
-
-        started = clock()
+        counted, started = Asking(get), clock()
 
         def files():
             for rule in spec["documents"]:
@@ -327,10 +337,8 @@ def capture_listing(captures: str, deliveries: list[dict], get: Get, clock: Call
                         raise ValueError("A listed file has no response body; the delivery remains incomplete")
                     yield found
 
-        stated = {"facts": {"observed_at": started.astimezone(timezone.utc).replace(microsecond=0).isoformat()},
-                  "revision": capture_folders.revision(started, place)}
-        rows = capture_folders.write(captures, f"{spec['folder']}/{one['name']}", files(), stated)
-        done.append({"delivery": one["name"], "files": len(rows), "requests": asked})
+        rows = capture_folders.write(captures, f"{spec['folder']}/{one['name']}", files(), stamped(started, place))
+        done.append({"delivery": one["name"], "files": len(rows), "requests": counted.asked})
         print(json.dumps(done[-1]), flush=True)
     return done
 
