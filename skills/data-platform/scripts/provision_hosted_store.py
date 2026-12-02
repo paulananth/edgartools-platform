@@ -226,6 +226,9 @@ def close_public_create(conn, database: str, confirm: bool) -> list[str]:
                     cur.execute(sql.SQL("REVOKE CREATE ON SCHEMA {} FROM PUBLIC").format(sql.Identifier(schema)))
                 except Exception as error:  # noqa: BLE001  the driver's text can quote an address: its class only
                     raise Refused(f"{database}.{schema}: PUBLIC keeps CREATE ({type(error).__name__})") from None
+                cur.execute("SELECT has_schema_privilege('public', %s, 'CREATE')", (schema,))  # a revoke by a non-owner changes nothing and says only a warning
+                if cur.fetchone()[0]:
+                    raise Refused(f"{database}.{schema}: PUBLIC keeps CREATE (the administrator does not own the schema)")
     return done
 
 
