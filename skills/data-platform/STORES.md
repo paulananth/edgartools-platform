@@ -4,14 +4,14 @@ Part of the `data-platform` skill: [SKILL.md](SKILL.md) says when to read this.
 
 ## Apply store DDL
 
-**Only two skills create tables.** Data-platform creates every store's schema and
-every committed silver table, when a store is set up. Data-onboarding creates a
-new source's silver tables, once, before that source's first load
-([TARGETS.md](../data-onboarding/TARGETS.md)). Nothing else does: a load, a run,
-a worker, data-operations and every other skill create no table, in production
-or anywhere else. A load that finds a table missing stops and names the command.
+**Store and source-table ownership are separate.** Data Platform owns store
+schemas, shared Silver DDL and the generic `deploy-silver.sh` mechanism used
+during store setup. Data Onboarding owns each new source's Silver spec and
+first-time source-table creation/registration before its first load
+([TARGETS.md](../data-onboarding/TARGETS.md)). Data Operations, loads, runs and
+workers create no tables; a missing or mismatched table returns to the owner.
 A temporary table of one session (a write's staging rows, a calculation's steps)
-is not a table of the store and is allowed.
+is not a persistent store table and is allowed.
 
 Data-profiling writes a logical silver spec and applies none. MDM engineering
 writes the MDM migration files and does not apply a profile's silver spec.

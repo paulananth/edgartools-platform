@@ -135,9 +135,9 @@ These are routing examples, not qualifications or evidence: a phase is complete 
 For recurring loads, backlog/resource sizing, renamed files, run monitoring and
 operational handoff, use [data-operations](../data-operations/SKILL.md). It
 coordinates this flow and the existing Bookkeeping/Change Journal skills;
-AWS acquisition supplies completed deliveries separately. To install, enable
-and run one source, then clear a finished test, follow
-[Install and enable one source](../data-operations/SKILL.md#install-and-enable-one-source).
+AWS acquisition supplies completed deliveries separately. For a new source,
+follow [Data Onboarding](../data-onboarding/SKILL.md); to run a configured source,
+follow [Operate an onboarded source](../data-operations/SKILL.md#operate-an-onboarded-source).
 
 For an incident diagnosis or a gap in operational telemetry, use
 [production-support](../production-support/SKILL.md). It diagnoses from
