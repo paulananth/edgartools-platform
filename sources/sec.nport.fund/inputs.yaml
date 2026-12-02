@@ -5,3 +5,5 @@ inputs:
   2026q2:
     folder: sec.nport-datasets/2026q2
     capture_name: ""
+  quarterly:
+    folders: sec.nport-datasets/quarterly-*

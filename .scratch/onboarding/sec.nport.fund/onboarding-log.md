@@ -43,6 +43,14 @@ The new table is declared in authorized sharing and the mirror record. The mirro
 
 Rebased onto main `89932be72` and rebuilt SourceContract. The scoped rules check and 214 affected source/mapping/target/exposure checks pass. Master and Silver replays select zero documents and skip the retained archive; this verifies replay, not a fresh re-extraction. The disposable store is stopped with its evidence retained.
 
-The operator authorized documentation and listing requests only with: Allow documentation and listing requests. The SEC N-PORT dataset page states quarterly publication and lists ZIP links through 2026q3. No archive download or request-method probe was made. The current generic capture supports JSON listings, whereas this publication listing is HTML. Generic HTML-link listing support is proposed separately; acquisition remains open. Documentation: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets
+The operator authorized documentation and listing requests only with: Allow documentation and listing requests. The SEC N-PORT dataset page states quarterly publication and lists ZIP links through 2026q3. No archive download or request-method probe was made. The current generic capture supports JSON listings, whereas this publication listing is HTML. Generic HTML-link listing support is provided by PR #2354; acquisition remains open. Documentation: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets
 
 Standards, Spec and GoF reviews found no remaining configuration issues. Requested Haiku/Sonnet reviewer models are unavailable; the inherited runtime performed the reviews. Open quality and operational gates keep this work in draft.
+
+## Quarterly configuration
+
+The generic HTML-listing capability is approved with the operator words: Implement the generic script capability. The configured XPath and filename pattern read all 28 quarterly publication links from the retained authorized listing, with 2026q3 as the latest and calendar-quarter end dates. The source inputs discover completed quarterly folders alongside the retained initial quarter. This config makes no request and starts no schedule. Archive acquisition still needs separately approved scope; this declaration describes complete ZIP downloads, so an acquisition scope excluding archive members requires the selective-member capability before execution.
+
+The retained 2026q2 folder is the only completed N-PORT delivery on this machine. No quarterly-prefixed copy of that publication exists. The first proposed acquisition window starts 2026-07-01, after the retained quarter, and remains subject to approved archive scope. A first capture must name its starting date; no recurring schedule is configured.
+
+After rebasing onto main c3c88cb99, all 542 affected load-job/source/mapping/target/exposure checks pass. The quarterly candidate XPath selects the stable dataset directory, so renamed publication files reach filename validation. This PR delivers locally qualified configuration; ticket 08 remains open for approved acquisition, Fund link quality and hosted verification.
