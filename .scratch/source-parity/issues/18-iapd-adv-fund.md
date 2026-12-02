@@ -12,13 +12,15 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
+- [x] Three decisions recorded in `.scratch/onboarding/iapd.adv/capture-log.md` (2026-12-02 11:52 ET)
+- [x] Capture: a `listing` capture file (`sources/iapd.adv/capture.yaml`) reads the provider's monthly listing automatically; real month captured with 2 requests (2026-12-02 11:52 ET)
+- [x] Generic capture gained a listing trigger (50 unit tests incl. invented listings); monthly inputs line added to both sources; `rules check` ok; 419 related tests pass (2026-12-02 11:52 ET)
+- [x] Shared monthly files with iapd.adv; proof in ticket 17 (2026-12-02 11:52 ET)
 - [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Learning → skill: data-onboarding LOAD.md, the `listing` capture (2026-12-02 11:52 ET)
 
 ## Independence
 
 Cut a fresh branch and worktree off `origin/main`. Shared files (`rules/source-sequence.yaml`, `rules/load-jobs.yaml`, `sources/managed-mirror.yaml`, `tests/unit/load_target_steps.json`) take one line per source: rebase onto main before pushing and keep both sides. Two AWS loads at once need the operator's word; hold the hosted part until the machine is free.
+- [ ] Schedule: nothing runs the monthly capture on its own yet (the capture finds the files by itself; the trigger is the operator's decision)
+- [ ] Silver tables for the fund's Schedule D facts (private fund identity, assets, investor counts and every other column of the fund tables in the monthly file): a source is completely mastered and stored; reader, spec, registration, disposable load, hosted run
