@@ -30,6 +30,15 @@ source with several kinds of part is several parts.
 - **A list a row owns, read as the provider writes it** (a comma-separated list of items), stays text as filed until a
   reader needs its members; then it becomes a child table, never JSON in a column.
 
+### Three decisions for every source, written in the onboarding log
+
+1. **MDM:** which kinds the source masters, or "none": a source of events masters nothing and finds each master by
+   its link key.
+2. **RDM:** each code list the source reads or adds, with where its meanings come from; a code whose meaning another
+   record takes belongs in RDM, and a list that needs the provider's page waits for the operator's permission for that
+   request.
+3. **Silver:** each table, its grain and its link keys.
+
 ### Examples (this repo's sources)
 
 - A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
