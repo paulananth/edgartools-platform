@@ -130,10 +130,6 @@ read:
                 value:
                   path: business_address.country
                   path_mode: literal
-              name_count:
-                value:
-                  path: name_count
-                  path_mode: literal
 input_fields:
 - business_address
 - category
@@ -142,7 +138,6 @@ input_fields:
 - entity_name
 - entity_type
 - fiscal_year_end
-- name_count
 - phone
 - sic
 - state_of_incorporation

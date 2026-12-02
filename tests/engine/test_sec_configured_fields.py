@@ -33,7 +33,7 @@ def row(source):
             'business_address':{'street':' 1 Main Street ','street2':' Suite 2 ','city':' Cupertino ',
                                 'region':' CA ','postal_code':'95014-1234','country':'US'},
             'last_synced_at':'2026-01-01T00:00:00+00:00','last_sync_run_id':'fixture',
-            'raw_object_id':'a'*64,'name_count':{'version':'fixture','unknown':None,'count':0}}
+            'raw_object_id':'a'*64}
 
 
 @pytest.mark.parametrize('source',SOURCES)
@@ -124,6 +124,6 @@ def test_declared_json_input_projection_preserves_missing_versus_explicit_null()
 @pytest.mark.parametrize('value', [('company',), {1: 'company'}])
 def test_selected_python_only_values_are_rejected_without_json_coercion(value):
     configured=contracts(SOURCES[0]);record=row(SOURCES[0])
-    record['name_count']=value
+    record['business_address']={'postal_code':value}
     with pytest.raises(TypeError):
         adapters._matching_values(record,configured['adapter'])
