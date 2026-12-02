@@ -54,7 +54,8 @@ recorded answers.
 **Locally**
 1. **Write the source** into `sources/<source>/` (data-onboarding): reader, silver spec, `inputs.yaml`, Mapping Document.
    The Mapping Document needs `openpyxl` in the environment that runs `rules mapdoc --root rules --only <source> write`.
-   Check a worktree's own files with `--root <worktree>`: without it the check reads the main checkout.
+   For commands accepting `--root`, pass `<worktree>/rules`, the rules directory whose sibling is `sources/`.
+   `edgar-warehouse doctor` reports the selected rules root; require the worktree being checked.
 2. **Register it where the runs read it**, each a line or a block, never a copy of another source:
    `rules/source-sequence.yaml` (order and dependencies), `rules/load-jobs.yaml` (the step; a step with no measured
    critical path has no priority), `destination/authorised_data_sharing.yaml` and `sources/managed-mirror.yaml` (each
@@ -69,6 +70,17 @@ recorded answers.
    files; then load once into a disposable store ([LOAD.md](../data-onboarding/LOAD.md)) and read back the silver
    table's count. A silver table whose key a later capture folder lists again (a record in a provider's recent list) is
    `upsert`: each folder carries its own `observed_at`, which an append table refuses as a changed row.
+
+**Shared capture and coverage**
+
+- Reuse another source's completed capture when it contains this reader's required files. Add the retained initial delivery
+  and recurring folder pattern to this source's `inputs.yaml`; a delivery pattern alone does not prove a delivery exists.
+- State whether the reader covers recent records, a date interval or complete history. A summary's older-page references
+  are missing inputs until captured and read. Record the operator's scope; track excluded history separately.
+- For an index-led delivery, reconcile every selected index key with the reader's output for that delivery. A successful
+  capture with skipped responses is not complete. Keep missing keys and counts private and report their count as a blocker.
+- Choose the capture for this target's fields. A metadata target can reuse metadata captures; a provider's separate bulk
+  product is needed only when the approved target requires its contents. Respect provider and identifier-download restrictions.
 
 **On AWS**
 5. **Merge, then publish the image of the merge commit.** The build publishes to the first registry; when ECR has no
