@@ -1,7 +1,7 @@
 # sec.submissions.person: meet the one-source standard
 
 Type: task
-Status: open
+Status: in progress
 Blocked by:
 
 ## Question
@@ -12,12 +12,12 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
+- [x] Three decisions recorded in the source onboarding log: existing Person MDM; no new RDM; Silver none because this feed supplies identity/classification evidence (configuration and Person projection reviewed; 2026-12-01 20:26 ET)
+- [x] No separate capture needed: existing submissions receipts and Company-shared daily input pattern checked; no provider requests (2026-12-01 20:26 ET)
+- [x] Existing source, registration points and Mapping Document checked; no configuration edits needed; scoped rules/sequence/mapdoc checks and 538 existing tests pass (2026-12-01 20:26 ET)
+- [x] Disposable-store proof: 12 real files, 4 records/masters, 8 reasoned classification set-asides; links succeed after standard Silver setup; replay loads 0 and skips 12 (private reports and store counts checked; 2026-12-01 20:26 ET)
 - [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Learning → skill: none; existing INSTALL-SOURCE, proof selection, Silver setup and replay guidance cover the path (2026-12-01 20:26 ET)
 
 ## Independence
 
