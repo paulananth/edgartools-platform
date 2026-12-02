@@ -43,6 +43,10 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   is read from its logs, its state file and its stored records, never found by running it again. When the log does not name the cause,
   fix what the log lacks (an error that names no key), reproduce the failure locally, and run again only with a changed image. A run
   made to see what happens is a waste, whatever it costs.
+- **Diagnose a failed run from the stored records, read only.** The reader login (`reader.env`, `ops_reader`) reads every table of
+  every store and writes none; read shapes and counts (a JSON type, a count by source), never print a value, and bound each query
+  (its statement timeout is 60 seconds: filter by source and `limit`; a count over the whole Merge Stage times out). The first run
+  after a rules change reprocesses every document of the source, so the "unchanged rerun" evidence belongs to the rules it ran under.
 - **Nothing else runs beside a load.** One load at a time (Step Functions' own record; no lock file). Never start `load_jobs.py` on the Mac
   beside the worker. A plan or smoke run before a load repeats readiness and is skipped.
 
