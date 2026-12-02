@@ -1,7 +1,7 @@
 # sec.company: meet the one-source standard
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
@@ -12,12 +12,12 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
-- [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Three decisions recorded in `.scratch/onboarding/sec.company/onboarding-log.md`: MDM gains five fields (ticket 21), RDM waits on provider-page permission, silver none (2026-12-01 20:20 ET)
+- [x] Capture: none needed, daily folders already run (2026-12-01 20:20 ET)
+- [ ] ~~Source files, registration points and tests updated~~ deferred to ticket 21: silver is none, so only the kind changes
+- [ ] ~~One disposable-store load~~ deferred to ticket 21
+- [ ] ~~AWS run~~ deferred to ticket 21: no new table or step here
+- [x] Learning → skill: none; the TARGETS.md three decisions already cover it (2026-12-01 20:20 ET)
 
 ## Independence
 
