@@ -46,6 +46,11 @@ source with several kinds of part is several parts.
    request.
 3. **Silver:** each table, its grain and its link keys.
 
+**Complete, a must.** The three decisions together account for the whole source: every master data field is on its master,
+and every other fact the source carries (each table, each column, each member of a delivery) is in a silver table. A
+decision that leaves data out names it, and stands only with the operator's word recorded in the onboarding log; "no
+question needs it today" is not that word. Check it by listing the source's tables or members and where each lands.
+
 ### Examples (this repo's sources)
 
 - A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
