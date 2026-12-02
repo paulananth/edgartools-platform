@@ -1,6 +1,6 @@
 # An identifier rule may create a Company only after the name rules
 
-Priority: 99, tier 1, blocks ticket 22's resolution. Map: [Rebuild priorities](../map.md).
+Priority: 99, tier 1, blocks ticket 25's resolution. Map: [Rebuild priorities](../map.md).
 
 Type: task (engine code, small). Status: closed, replaced by configuration (operator, 2026-10-16: "why are you codeing merge.py all must be configured", then "Wait, config only (Recommended)"): `gleif-issuer-lei` joins the one Company holding the LEI and otherwise waits for the name rules; it creates no Company. The engine is unchanged. Blocked by: none. Blocks: 22 (ISSUED_BY by issuer LEI).
 
@@ -19,8 +19,8 @@ A binding rule may state that its creation waits for the name rules (for example
 ## Checklist
 
 - [ ] ~~Operator's word to code it~~ not coded: the operator ruled configuration only 2026-10-16 14:39 ET
-- [ ] ~~GoF consult; the rule option, its policy check and tests (joins first; a creation waits; a name-bound record creates nothing; other rules unchanged)~~ replaced by `on_no_match: wait` (ticket 22)
-- [ ] ~~`gleif-issuer-lei` uses it; pinned digests by layer~~ replaced by `on_no_match: wait` (ticket 22)
-- [ ] ~~Ticket 22's Proving Run 3: duplicates against today's 3,240~~ moved to ticket 22: its Companies-only proof counts 0 duplicates under the configured rule
-- [ ] ~~Review, PR, CI green, merge on the operator's word~~ moved to ticket 22's PR (the configured rule)
+- [ ] ~~GoF consult; the rule option, its policy check and tests (joins first; a creation waits; a name-bound record creates nothing; other rules unchanged)~~ replaced by `on_no_match: wait` (ticket 25)
+- [ ] ~~`gleif-issuer-lei` uses it; pinned digests by layer~~ replaced by `on_no_match: wait` (ticket 25)
+- [ ] ~~Ticket 22's Proving Run 3: duplicates against today's 3,240~~ moved to ticket 25: its Companies-only proof counts 0 duplicates under the configured rule
+- [ ] ~~Review, PR, CI green, merge on the operator's word~~ moved to ticket 25's PR (the configured rule)
 - [x] Learning → skill: data-onboarding "Configuration first" (#1018) 2026-10-16 17:53 ET

@@ -3,7 +3,7 @@
 Status: open
 Type: bug
 
-The 31 runs a catalog read blocked on 2026-11-30 (ticket 22) were under the current rules, so a load stopped at each of
+The 31 runs a catalog read blocked on 2026-11-30 (ticket 25) were under the current rules, so a load stopped at each of
 their 29 source targets: `load --source gleif --target mastering --plan` printed `blocked`. Their documents were on the
 finished task's disk. Operator, asked for a repair: "no chang the bookkeeping simplify use 7 waste analysis"; offered the
 two steps below, "do both steps" (2026-11-30).

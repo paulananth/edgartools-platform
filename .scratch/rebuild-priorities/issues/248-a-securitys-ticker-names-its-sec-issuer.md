@@ -15,7 +15,7 @@ Operator, 2026-11-16: "Accept recommendation". A Security's ticker may name its 
 
 ## Evidence (hosted store, counts only)
 
-- 18,376 common stock Securities have no Company link: 10,177 state an issuer LEI whose GLEIF record waits unbound (ticket 22's "join, never create" rule); 8,199 state none.
+- 18,376 common stock Securities have no Company link: 10,177 state an issuer LEI whose GLEIF record waits unbound (ticket 25's "join, never create" rule); 8,199 state none.
 - Of the 8,199: the SEC ticker file finds exactly one existing Company for 1,490 (1,119 US, 371 foreign SEC filers), a CIK with no Company for 87, and nothing for 6,622.
 - Against links we already hold: 1,839 of 1,843 Securities whose issuer is an SEC filer and whose ticker the file knows agree (99.8%); 4 disagree. No ticker names two CIKs in the file (10,391 tickers).
 - GLEIF's ISIN-to-LEI file (captured 2026-11-16) names an issuer for 169 of the 8,062 ISINs: too few to build on.
@@ -53,5 +53,5 @@ Failed before: `test_a_ticker_the_sec_file_maps_to_one_cik_states_the_securitys_
 - [ ] ~~The SEC ticker file copied into each OpenFIGI capture folder it loads (`openfigi/2026q2-nport`, `openfigi/form4-tickers-20261109`) with a receipt: additive, from the file already on this machine. Not done: it is part of the hosted run.~~ deferred to 238: every hosted part is one run, in one ticket
 - [x] 2026-11-16 12:11 ET Mapping Document regenerated (`rules mapdoc write --only openfigi`); load chain order checked (`test_load_chain`).
 - [ ] ~~Hosted: the operator accepted the cost ("yes", 2026-11-16): OpenFIGI's 771,554 records load again. Still to be started on the operator's word to run it.~~ deferred to 238: every hosted part is one run, in one ticket
-- [ ] ~~Not covered, stays open: 6,622 Securities the SEC file does not know, and the 10,177 whose issuer's GLEIF record waits (ticket 22's mint question).~~ deferred to 212: the remaining work is one backlog, in one ticket
+- [ ] ~~Not covered, stays open: 6,622 Securities the SEC file does not know, and the 10,177 whose issuer's GLEIF record waits (ticket 25's mint question).~~ deferred to 212: the remaining work is one backlog, in one ticket
 - [x] Learning → skill: `data-platform` READING.md, after `member_value`: a read over a combine's pieces takes no lookups (carry the value in the member), a file of another source rides in the capture with `always`, and a companion is asked only of the documents the step reads.

@@ -47,5 +47,5 @@ Skills: data-onboarding, data-operations (INSTALL-SOURCE, PROVIDERS). Execution 
 - [Recorded answers by one command](issues/22-recorded-answers-by-one-command.md): onboarding edits no test.
 - [Append table refused before the load](issues/23-append-table-refused-before-the-load.md): a check in seconds, not a 23-minute load.
 =======
-- [13F filing history](issues/22-sec-thirteenf-filing-history.md): Older submissions pages and their historical completeness, separately scoped from ticket 05.
+- [13F filing history](issues/25-sec-thirteenf-filing-history.md): Older submissions pages and their historical completeness, separately scoped from ticket 05.
 >>>>>>> Stashed changes

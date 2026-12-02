@@ -1,6 +1,6 @@
 # 249: A GLEIF record creates its Company (configuration only)
 
-Type: task (configuration only; no code change). Status: resolved (operator, 2026-11-17: consolidate and close; hosted parts to 238, the rest to 212). Blocked by: none. Related: ticket 22 (the first ruling and its duplicate finding), ticket 248.
+Type: task (configuration only; no code change). Status: resolved (operator, 2026-11-17: consolidate and close; hosted parts to 238, the rest to 212). Blocked by: none. Related: ticket 25 (the first ruling and its duplicate finding), ticket 248.
 
 ## Ruling
 

@@ -14,7 +14,7 @@ The Company source captures submissions for every filer named by each daily inde
 
 ## Scope decision
 
-The operator selected: "Recent filings and daily updates; track older history separately". Initial inputs read the full retained submissions delivery, then every completed daily Company delivery. Older-page coverage is tracked in [the history ticket](../../source-parity/issues/22-sec-thirteenf-filing-history.md). No provider request has been made. Quarterly holdings downloads are unnecessary for this metadata contract; the source acquires no holdings or CUSIP files.
+The operator selected: "Recent filings and daily updates; track older history separately". Initial inputs read the full retained submissions delivery, then every completed daily Company delivery. Older-page coverage is tracked in [the history ticket](../../source-parity/issues/25-sec-thirteenf-filing-history.md). No provider request has been made. Quarterly holdings downloads are unnecessary for this metadata contract; the source acquires no holdings or CUSIP files.
 
 The operator requires "only skills and config generic scripts allowed". This change uses the existing capture, reader and load implementations. The existing generic daily-input test has another configured step as a parameter; no runtime script or production code is changed.
 
