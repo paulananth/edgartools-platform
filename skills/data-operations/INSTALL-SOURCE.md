@@ -54,7 +54,8 @@ recorded answers.
 **Locally**
 1. **Write the source** into `sources/<source>/` (data-onboarding): reader, silver spec, `inputs.yaml`, Mapping Document.
    The Mapping Document needs `openpyxl` in the environment that runs `rules mapdoc --root rules --only <source> write`.
-   Check a worktree's own files with `--root <worktree>`: without it the check reads the main checkout.
+   For commands accepting `--root`, pass `<worktree>/rules`, the rules directory whose sibling is `sources/`.
+   `edgar-warehouse doctor` reports the selected rules root; require the worktree being checked.
 2. **Register it where the runs read it**, each a line or a block, never a copy of another source:
    `rules/source-sequence.yaml` (order and dependencies), `rules/load-jobs.yaml` (the step; a step with no measured
    critical path has no priority), `destination/authorised_data_sharing.yaml` and `sources/managed-mirror.yaml` (each
@@ -70,12 +71,28 @@ recorded answers.
    table's count. A silver table whose key a later capture folder lists again (a record in a provider's recent list) is
    `upsert`: each folder carries its own `observed_at`, which an append table refuses as a changed row.
 
+**Shared capture and coverage**
+
+- Reuse another source's completed capture when it contains this reader's required files. Add the retained initial delivery
+  and recurring folder pattern to this source's `inputs.yaml`; a delivery pattern alone does not prove a delivery exists.
+- State whether the reader covers recent records, a date interval or complete history. A summary's older-page references
+  are missing inputs until captured and read. Record the operator's scope; track excluded history separately.
+- For an index-led delivery, reconcile every selected index key with the reader's output for that delivery. A successful
+  capture with skipped responses is not complete. Keep missing keys and counts private and report their count as a blocker.
+- Choose the capture for this target's fields. A metadata target can reuse metadata captures; a provider's separate bulk
+  product is needed only when the approved target requires its contents. Respect provider and identifier-download restrictions.
+
 **On AWS**
 5. **Merge, then publish the image of the merge commit.** The build publishes to the first registry; when ECR has no
    push role, publish from this machine (aws-snowflake-operations, "Publishing from this machine").
-6. **Restore the logins secret and deploy** (`infra/load-pipeline/aws-deploy.sh <commit>`); delete the secret again when
-   the source's load and catalog publish are done. A load that makes no provider request needs no identity secret.
-7. **Create the silver table** on the hosted store (`infra/scripts/deploy-silver.sh <owner.env>`): a load creates none.
+6. **Point the load machine at the image, without Terraform** (`infra/load-pipeline/aws-image.sh <commit>`): a new
+   source changes the image only, so it registers a new task definition revision and points the run state machine at
+   it. `aws-deploy.sh` (Terraform) is for a change to the machine itself (roles, networks, sizes, secrets) and fails when
+   the logins secret is scheduled for deletion. Restore the logins secret before the load and schedule its deletion
+   after the catalog publish; a load that makes no provider request needs no identity secret.
+7. **Create the silver table** on the hosted store (`infra/scripts/deploy-silver.sh <owner.env>`): a load creates none. A spec that changed after its table was created is refused; if only `load_mode` or `why`
+   differ, the table's shape is unchanged and the registry's record is the only thing to update (a ticket asks that
+   `register` accept it).
 8. **Add the table to the managed mirror before the load** (data-platform HOSTED-MIRRORING, "Add a table to the existing
    mirror"): the readiness gate refuses a load while the mirror differs from its record.
 9. **Run one execution of just the source's step** (`{"steps": ["<step>"]}`, HOSTED-LOADS), then read the step's loaded
