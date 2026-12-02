@@ -34,3 +34,131 @@ sources:
     cadence: Submissions in real time; daily index nightly from about 10 p.m. ET
     access: No key; declare a user agent; 10 requests a second across all machines
     capture: Reads the daily company folders; makes no request of its own
+  sec.ownership:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/insider-transactions-data-sets
+    publishes: Forms 3, 4 and 5 and their amendments, and a quarterly flattened insider transactions data set
+    changes: The daily form index filtered to Forms 3, 4 and 5; filings after 10 p.m. ET are the next business day's
+    cadence: Daily index nightly; insider data set quarterly
+    access: No key; declare a user agent; 10 requests a second across all machines
+    capture: A fixed research cohort folder; no daily command
+  sec.thirteenf.filings:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets
+    publishes: Form 13F-HR filings of each manager, and a quarterly 13F data set
+    changes: The daily form index filtered to 13F-HR; the manager's submissions JSON
+    cadence: Daily index nightly; 13F data set quarterly
+    access: No key; declare a user agent; 10 requests a second across all machines
+    capture: A fixed cohort folder of manager submissions; no daily command
+  sec.thirteenf.securities:
+    provider: SEC
+    authority: https://www.sec.gov/divisions/investment/13flists.htm
+    publishes: The official list of Section 13(f) securities each quarter, in PDF and text, with an added or deleted flag
+    changes: Compare the new quarter's list with the last one by the flag
+    cadence: Quarterly
+    access: No access rule or rate limit stated
+    capture: A fixed cohort folder of 13F information tables; the official list itself is not read
+  sec.nport.registrant:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets
+    publishes: The quarterly N-PORT data set (registrant table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind the filing period
+    access: No access rule or rate limit stated on the data set page
+    capture: One quarter's data set folder
+  sec.nport.fund:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets
+    publishes: The quarterly N-PORT data set (fund series table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind the filing period
+    access: No access rule or rate limit stated on the data set page
+    capture: One quarter's data set folder
+  sec.nport.security:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets
+    publishes: The quarterly N-PORT data set (holdings table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind the filing period
+    access: No access rule or rate limit stated on the data set page
+    capture: One quarter's data set folder
+  sec.ncen.registrant:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-cen-data-sets
+    publishes: The quarterly N-CEN data set (registrant table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind
+    access: No access rule or rate limit stated on the data set page
+    capture: One folder for each quarterly data set
+  sec.ncen.adviser:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-cen-data-sets
+    publishes: The quarterly N-CEN data set (adviser table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind
+    access: No access rule or rate limit stated on the data set page
+    capture: One folder for each quarterly data set
+  sec.ncen.fund:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-cen-data-sets
+    publishes: The quarterly N-CEN data set (fund series table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind
+    access: No access rule or rate limit stated on the data set page
+    capture: One folder for each quarterly data set
+  sec.ncen.class:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-cen-data-sets
+    publishes: The quarterly N-CEN data set (share class table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind
+    access: No access rule or rate limit stated on the data set page
+    capture: One folder for each quarterly data set
+  sec.company-facts:
+    provider: SEC
+    authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+    publishes: One JSON file per filer with every XBRL fact, the frames API and companyfacts.zip
+    changes: Read the company's filing in the day's index or submissions JSON, then read its facts again
+    cadence: API updated within a minute of processing; companyfacts.zip about 3 a.m. ET
+    access: No key; declare a user agent; 10 requests a second across all machines
+    capture: A fixed cohort folder of company facts files; no daily command
+  sec.prospectus:
+    provider: SEC
+    authority: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+    publishes: The final prospectus main documents (424B forms)
+    changes: The daily form index filtered to 424B form types
+    cadence: Daily index nightly
+    access: No key; declare a user agent; 10 requests a second across all machines; requests are made filing by filing
+    capture: A fixed folder of prospectus documents, fetched through the provider capture
+  sec.registration:
+    provider: SEC
+    authority: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+    publishes: The main documents of original S-1 and F-1 registration statements
+    changes: The daily form index filtered to S-1 and F-1
+    cadence: Daily index nightly
+    access: No key; declare a user agent; 10 requests a second across all machines; requests are made filing by filing
+    capture: A fixed folder of main documents, fetched through the provider capture
+  iapd.adv:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/information-about-registered-investment-advisers-exempt-reporting-advisers
+    publishes: A monthly Form ADV bulk file (ZIP of CSV tables) for registered and exempt reporting advisers
+    changes: Compare this month's file with the last captured month; there is no change feed
+    cadence: Monthly
+    access: No access rule stated
+    capture: Two monthly files in fixed folders; no capture command
+  iapd.adv.fund:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/information-about-registered-investment-advisers-exempt-reporting-advisers
+    publishes: Private fund data from the monthly Form ADV bulk files
+    changes: Compare this month's private fund tables with the last captured month
+    cadence: Monthly
+    access: No access rule stated
+    capture: The same monthly files as the adviser source
+  openfigi:
+    provider: OpenFIGI
+    authority: https://www.openfigi.com/api/documentation
+    publishes: "An API only: mapping, search and filter endpoints; no bulk file"
+    changes: Map the held identifiers again and compare; no change feed is documented
+    cadence: On request; the API is live
+    access: "Free; key in the X-OPENFIGI-APIKEY header. Mapping: 25 requests a minute and 10 jobs a request without a key, 250 and 100 with one; 429 carries retry-after"
+    capture: Mapping requests to api.openfigi.com/v3
