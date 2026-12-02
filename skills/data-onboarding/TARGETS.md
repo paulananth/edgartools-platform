@@ -30,9 +30,12 @@ source with several kinds of part is several parts.
 - **A list a row owns, read as the provider writes it** (a comma-separated list of items), stays text as filed until a
   reader needs its members; then it becomes a child table, never JSON in a column.
 
-- **A row the source lists again in every later capture** (a record in a provider's recent list) is `upsert`, never
-  `append`: a later capture restates fields (an acceptance time changed on about one in eight shared rows, a document name on a few) and each folder may carry its own `observed_at`, so the same key arrives changed and an
-  append table refuses the delivery. Before the first hosted load, list which key can appear in two folders.
+- **A silver spec's `load_mode` is `upsert`.** Landing inserts a new key, updates a changed row and leaves an equal row
+  alone, so the same rows landed again change nothing. `append` is retired: it refuses a changed row, and a provider
+  restates fields between captures (an acceptance time changed on about one in eight shared rows, a document name on a
+  few), so every later capture folder, daily or initial, can deliver a key seen before. `snapshot` is for a table a
+  builder command rebuilds whole. A table already registered as `append` moves to `upsert` when its source is next
+  touched; the registry record is the only thing that changes, since the columns and key stay the same.
 
 ### Three decisions for every source, written in the onboarding log
 
