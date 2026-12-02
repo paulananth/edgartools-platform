@@ -182,6 +182,9 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
         for step in expand["items"].split("."):
             node = node[step]
         names = [{"name": item[expand["field"]]} for item in node if re.fullmatch(expand["pick"], str(item[expand["field"]]))]
+        if not names:
+            yield None  # a listing with no file to pick is a missing document
+            return
     for extra in names:
         values = {**fields, **extra, "fetched": fetched}
         body = get(rule["url"].format(**values))

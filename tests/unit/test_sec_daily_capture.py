@@ -340,6 +340,7 @@ def test_13f_information_tables_are_captured_from_each_filings_listing_in_the_co
 
 @pytest.mark.parametrize("listing, why", [
     (None, "date remains incomplete"),
+    ('{"directory": {"item": [{"name": "primary_doc.xml"}, {"name": "x.html"}]}}', "date remains incomplete"),
     ('{"directory": {"item": [{"name": "a.xml"}, {"name": "b.xml"}]}}', "written twice")])
 def test_a_filing_whose_listing_is_missing_or_names_two_tables_leaves_the_date_open(tmp_path, listing, why):
     base = FILING.format(cik=7000001, nodash="000700000126000001")
@@ -352,7 +353,7 @@ def test_a_filing_whose_listing_is_missing_or_names_two_tables_leaves_the_date_o
 
 def test_a_source_with_only_a_capture_file_is_captured_by_the_same_loop_with_no_code(tmp_path, monkeypatch):
     """The loop names no source: an invented source whose file says forms, one document and a folder is captured."""
-    monkeypatch.setattr(capture, "load_capture", lambda source, root=None: {
+    checked(monkeypatch, capture, "load_capture", lambda source, root=None: {
         "folder": "invented.source", "forms": ["10-Q"], "index": "receipted", "documents": [{
             "url": "https://www.sec.gov/Archives/edgar/data/{cik}/{accession}.txt", "into": "{cik}/{form}-{accession}.txt",
             "unique_by": ["cik", "accession"]}]})
@@ -364,17 +365,17 @@ def test_a_source_with_only_a_capture_file_is_captured_by_the_same_loop_with_no_
     assert sorted(receipts) == ["2000001/10-Q-0002000001-26-000001.txt", "index/form.20261130.idx"]
 
 
-@pytest.mark.parametrize("body", [
-    "folder: x\ndocuments: []\nunknown: 1\n",
-    "documents: []\n",
-    "folder: x\ndocuments:\n- {url: a}\n",
-    "folder: x\nindex: elsewhere\ndocuments: []\n",
-    "folder: x\ndocuments:\n- {url: a, into: b, on_missing: ignore}\n"])
-def test_a_capture_file_with_a_key_this_command_does_not_read_is_refused(tmp_path, body):
+@pytest.mark.parametrize("body, why", [
+    ("folder: x\ndocuments: []\nunknown: 1\n", "keys are"),
+    ("documents: []\n", "folder and documents are required"),
+    ("folder: x\ndocuments:\n- {url: a}\n", "a document rule holds"),
+    ("folder: x\nindex: elsewhere\ndocuments: []\n", "index is receipted or kept"),
+    ("folder: x\ndocuments:\n- {url: a, into: b, on_missing: ignore}\n", "a document rule holds")])
+def test_a_capture_file_with_a_key_this_command_does_not_read_is_refused(tmp_path, body, why):
     (tmp_path / "rules").mkdir()
     (tmp_path / "sources/invented").mkdir(parents=True)
     (tmp_path / "sources/invented/capture.yaml").write_text(body)
-    with pytest.raises(ValueError, match="capture"):
+    with pytest.raises(ValueError, match=why):
         capture.load_capture("invented", tmp_path / "rules")
 
 
