@@ -1864,6 +1864,7 @@ def test_each_step_resolves_to_the_folder_its_source_names():
         'company-facts': ['company-facts/cohort-json'],
         'registration': ['sec.registration/s1-f1-originals'],
         'ipo': ['sec.submissions.company/all-76230'],
+        'filing': ['sec.submissions.company/all-76230'],
         'prospectus': ['sec.prospectus/first-424b4'],
     }
 

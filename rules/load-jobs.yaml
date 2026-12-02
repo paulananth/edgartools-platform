@@ -279,7 +279,6 @@ steps:
     attempts: 4
   - name: filing
     lane: D
-    priority: 1
     source: sec.filing
     target: silver
     bundles: 4
