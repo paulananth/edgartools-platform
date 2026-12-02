@@ -210,10 +210,10 @@ def listed(spec: dict, body: bytes) -> list[dict]:
         found[name] = {**fields, "name": name}
     stem = re.match(r"[A-Za-z0-9_./:-]*", listing["pick"])[0]
     stray = [item for item, _ in picked(body, listing["items"], listing["field"], ".*", format=listing.get("format", "json"))
-             if stem and str(item[listing["field"]]).startswith(stem)
+             if (listing.get("format", "json") == "html" or stem and str(item[listing["field"]]).startswith(stem))
              and not re.fullmatch(listing["pick"], str(item[listing["field"]]))]
     if not found or stray:
-        raise ValueError(f"Not a listing this capture reads: {len(found)} items match the pick, {len(stray)} more start like it")
+        raise ValueError(f"Not a listing this capture reads: {len(found)} items match the pick, {len(stray)} unexpected publication candidates")
     return [found[name] for name in sorted(found)]
 
 

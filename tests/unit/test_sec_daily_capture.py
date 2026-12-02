@@ -429,7 +429,7 @@ def test_a_listing_names_the_files_its_pick_matches_and_a_folder_for_each():
     with pytest.raises(ValueError, match="0 items match"):
         capture.listed(listing_capture(), b'{"advFilingData": {"2026": {"files": []}}}')
     renamed = ADV_LISTING.replace(b"20260701_20260731.zip", b"20260701_20260731_v2.zip")
-    with pytest.raises(ValueError, match="1 more start like it"):
+    with pytest.raises(ValueError, match="1 unexpected publication"):
         capture.listed(listing_capture(), renamed)
 
 
@@ -496,13 +496,13 @@ QUARTER_LISTING = b'''<html><body>
 <a href="/datasets/2026q3_report.zip">Third quarter</a>
 <a href="/datasets/2025q4_report.zip">Fourth quarter</a>
 <a href="/datasets/2026q2_report.zip">Second quarter</a>
-<a href="/datasets/readme.pdf">Definitions</a>
+<a href="/readme.pdf">Definitions</a>
 </body></html>'''
 
 
 def quarterly_capture():
     spec = listing_capture()
-    spec["listing"] = {"url": "https://invented.example/reports", "format": "html", "items": "//a[contains(@href, '_report')]", "field": "href",
+    spec["listing"] = {"url": "https://invented.example/reports", "format": "html", "items": "//a[contains(@href, '/datasets/')]", "field": "href",
                        "pick": r"/datasets/(?P<year>[0-9]{4})q(?P<quarter>[1-4])_report\.zip", "delivery": "quarterly-{year}q{quarter}"}
     spec["documents"] = [{"url": "https://invented.example{href}", "into": "{year}q{quarter}_report.zip", "on_missing": "stop"}]
     return spec
@@ -517,7 +517,8 @@ def test_html_publications_supply_calendar_quarters_for_window_selection():
 
 @pytest.mark.parametrize("changed, reason", [
     (b"<html><a href='/readme'>Definitions</a></html>", "0 items match"),
-    (QUARTER_LISTING.replace(b"2026q3_report.zip", b"2026q3_report_v2.zip"), "more start like it"),
+    (QUARTER_LISTING.replace(b"2026q3_report.zip", b"2026q3_report_v2.zip"), "unexpected publication"),
+    (QUARTER_LISTING.replace(b'"/datasets/2026q3', b'"https://invented.example/datasets/2026q3'), "unexpected publication"),
     (QUARTER_LISTING.replace(b"</body>", b'<a href="/datasets/2026q2_report.zip" title="other">Other</a></body>'), "conflicting")])
 def test_an_html_listing_cannot_silently_hide_changed_publications(changed, reason):
     with pytest.raises(ValueError, match=reason):
