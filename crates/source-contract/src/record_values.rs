@@ -27,6 +27,7 @@ pub(crate) fn write_value(value: &impl Serialize) -> Result<Document, String> {
 
 pub(crate) fn read_object(body: &Object, key: &str) -> Result<Object, String> {
     body.get(key)
+        .filter(|raw| raw.get() != "null")  // null holds no value, as an absent key does
         .map(|raw| read_value(raw).map_err(|_| format!("Invalid record value at {key}")))
         .transpose()
         .map(|value| value.unwrap_or_default())
@@ -34,6 +35,7 @@ pub(crate) fn read_object(body: &Object, key: &str) -> Result<Object, String> {
 
 pub(crate) fn read_array(body: &Object, key: &str) -> Result<Vec<Document>, String> {
     body.get(key)
+        .filter(|raw| raw.get() != "null")  // null holds no value, as an absent key does
         .map(|raw| read_value(raw).map_err(|_| format!("Invalid record value at {key}")))
         .transpose()
         .map(|value| value.unwrap_or_default())
@@ -223,10 +225,17 @@ mod tests {
 
     #[test]
     fn a_value_of_the_wrong_shape_names_its_key_and_never_its_value() {
-        let body: Object = serde_json::from_str(r#"{"matching": null, "withheld": "secret text"}"#).unwrap();
+        let body: Object = serde_json::from_str(r#"{"matching": "secret text", "withheld": 7}"#).unwrap();
         assert_eq!(read_object(&body, "matching").unwrap_err(), "Invalid record value at matching");
         assert_eq!(read_array(&body, "withheld").unwrap_err(), "Invalid record value at withheld");
         assert!(read_object(&body, "absent").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_null_object_or_list_holds_no_value_as_an_absent_key_does() {
+        let body: Object = serde_json::from_str(r#"{"name_count": null, "withheld": null}"#).unwrap();
+        assert!(read_object(&body, "name_count").unwrap().is_empty());
+        assert!(read_array(&body, "withheld").unwrap().is_empty());
     }
 }
 
