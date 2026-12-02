@@ -19,6 +19,7 @@ Apply [the acquisition boundary](../data-onboarding/HANDOFF.md) before making an
 
 ## Capture only the approved scope
 
+- Use [Data Profiling](../data-profiling/SKILL.md) to distinguish user-facing identifier masking from an acquisition exclusion.
 - Read the provider registry first. A documentation request authorizes that page only; archive, member and request-method
   probes need their own authorized request scope. Record the operator's words and generated ET completion stamp in the log.
 - If a prohibited field exists in another archive member, selecting members during parsing does not exclude it from the
