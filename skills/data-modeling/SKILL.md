@@ -306,7 +306,7 @@ each joined to the master id and marked matching or lookup only. For each identi
 
 From the findings' Silver spec, record what one row represents, its key,
 each master link and its measured overlap, time columns, and load mode.
-The spec is advice; this skill does not build the table.
+The spec is advice; this skill does not build the table. Name the table and its columns by [the naming standards](NAMING.md).
 
 - **Source-key link:** Declare the master kind and Dataset Contract source
   code; store the source key on the fact. At read time, join

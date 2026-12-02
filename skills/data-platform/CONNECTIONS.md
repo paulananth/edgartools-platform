@@ -84,7 +84,7 @@ configuration stays apart from both, so a reset of the data or the control datab
 | Owner | `owner.env` | the instance's administrator | each store's `init`, silver `register`, `bookkeeping grant-profile`, resetting databases, role guards |
 | Loader | `worker.env` | `edgar_loader`, a member of every store's runtime role | `load` and the workers; it can create nothing |
 | Governance | `governance.env` | `governance`, a member of the MDM and Rules governance roles | registering and activating rules |
-| Reader | `reader.env` | `ops_reader` (`pg_monitor`, no store) | monitoring, profiling, the access audit |
+| Reader | `reader.env` | `ops_reader` (`pg_monitor` and `SELECT` on every table of every store, never a write) | production support, monitoring, profiling, the access audit |
 
 The selected stores folder is authoritative (a hosted store's is `~/.config/edgartools/hosted/`, the only copy of its files).
 Every load uses the one loader login, which `provision_hosted_store.py --loader` makes and checks; only a store's owner

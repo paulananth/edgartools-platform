@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "skills/data-platform/scripts"))
 
-from provision_hosted_store import (DATABASES, DUTIES, Refused, complete, ddl_free, duty_file, ensure_files, logins, main,
+from provision_hosted_store import (DATABASES, DUTIES, Refused, complete, ddl_free, duty_file, ensure_files, logins, main, read_everything,
                                     missing_settings, provision, read_url, read_urls, rewrite)
 
 OLD = "old.invalid"
@@ -213,3 +213,51 @@ def test_a_duty_file_holds_one_login_and_one_url_a_database(tmp_path, text, refu
     (tmp_path / "worker.env").write_text(text)
     with pytest.raises(Refused, match=refusal):
         read_url(tmp_path, "worker.env")
+
+
+class _Database:
+    """A database with two schemas; the reader's writes are counted by `writable`."""
+
+    def __init__(self, writable=0):
+        self.statements, self.writable, self.last = [], writable, ""
+
+    def cursor(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, statement, *args):
+        self.last = str(statement)
+        self.statements.append(self.last)
+
+    def fetchall(self):
+        return [("mdm",), ("silver",)]
+
+    def fetchone(self):
+        return (self.writable,)
+
+
+def test_production_support_reads_every_table_of_every_schema_now_and_later_and_writes_none():
+    database = _Database()
+    steps = read_everything(database, "ops_reader", "admin", "data", confirm=True)
+    assert steps == ["data.mdm: ops_reader reads every table, writes none", "data.silver: ops_reader reads every table, writes none"]
+    text = " ".join(database.statements)
+    assert text.count("GRANT USAGE ON SCHEMA") == 2
+    assert text.count("GRANT SELECT ON ALL TABLES IN SCHEMA") == 2
+    assert text.count("ALTER DEFAULT PRIVILEGES FOR ROLE") == 2
+    assert "INSERT" not in text.split("has_table_privilege")[0]
+
+
+def test_a_reader_that_could_write_a_table_is_refused():
+    with pytest.raises(Refused, match="ops_reader can write a table in data"):
+        read_everything(_Database(writable=3), "ops_reader", "admin", "data", confirm=True)
+
+
+def test_without_confirm_nothing_is_granted():
+    database = _Database()
+    read_everything(database, "ops_reader", "admin", "data", confirm=False)
+    assert not any("GRANT" in s for s in database.statements)
