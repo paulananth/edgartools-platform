@@ -10,6 +10,7 @@ Blocked by:
 
 ## Checklist
 
-- [ ] Cause of the differing description named from a readback of one pipeline
-- [ ] `rules catalog publish` completes; the `sec.filing` and 13F pipelines read back
-- [ ] Learning → skill: data-catalog, or "none"
+- [x] Cause: the provider facts text held `daily-<yyyymmdd>` and `daily-<yyyymmdd-hhmm>`; the catalog server drops `<word>` as a tag, so the description read back 7 characters shorter (2026-12-02 10:22 ET)
+- [x] `rules catalog publish` CONFIRMED (127 pipelines in 22 services, 207 lineage edges); run status for `sec.filing` and 13F filings confirmed as Successful (2026-12-02 10:22 ET)
+- [x] Learning → skill: PROVIDERS.md says an entry holds no `<word>`; a test refuses such text in any catalog description (2026-12-02 10:22 ET)
+- [ ] Open: the quality result of those two runs reads "not published: evidence incomplete or invalid"; not looked at
