@@ -47,6 +47,13 @@ bucket (`--captures s3://<bucket>/load/captures`), never to a folder on the mach
 holds is the schedule that starts the capture; the capture's rules, folders and inputs, and the load, are configuration in the
 repository. A disposable local folder proves one real day before the first hosted run, then it is deleted. A source that
 needs anything else on the Mac is a gap in the generic scripts: write the ticket and ask.
+## Prepare a new source for handoff
+
+Keep the reader, approved Silver specs, inputs and Mapping Document under `sources/<source>/`. For commands accepting `--root`, use `<worktree>/rules` and confirm it in `edgar-warehouse doctor`. Record source dependencies in `rules/source-sequence.yaml` and hand the targets to Bookkeeping for `rules/load-jobs.yaml`. Record provider facts in `sources/providers.yaml` and the [provider registry](../data-operations/PROVIDERS.md). For Silver exposure, follow the [managed-mirror procedure](../data-platform/HOSTED-MIRRORING.md).
+
+Reuse completed captures containing the required files. Declare the initial delivery and recurring folder pattern in `inputs.yaml`. Record approved coverage (recent, date interval, or full history); an uncaptured older page does not count. Reconcile every selected index key and reader count against retained files. Keep keys private and report missing counts. Use `upsert` when later captures restate fields for the same key.
+
+Create and verify the source tables with [TARGETS.md](TARGETS.md) before the first load in an existing store. Hand Data Operations the configured targets, verified tables and delivery evidence. Route engine capability gaps to the owning skill.
 
 ## load: one command, safe to rerun
 

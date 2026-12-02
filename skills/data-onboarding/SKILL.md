@@ -1,6 +1,6 @@
 ---
 name: data-onboarding
-description: Turn approved profiling findings and model decisions for a new source or domain into configured readers, Dataset Contracts, approved quality mappings, target declarations and steward metadata. Data Quality owns check meaning and evidence, Bookkeeping owns execution configuration, and Data Operations owns local proof and loads. Initialize or migrate the Rules Database when required. Use for new feeds or domains; use refining-rules for live changes.
+description: Turn approved profiling findings and model decisions for a new source or domain into configured readers, Dataset Contracts, approved quality mappings, target declarations, source-specific Silver table specs and first-time table registration, and steward metadata. Data Quality owns check meaning and evidence; Bookkeeping owns execution configuration; Data Operations owns proof and loads. Initialize or migrate the Rules Database when required. Use for new feeds or domains; use refining-rules for live changes.
 ---
 
 # Data Onboarding
@@ -58,15 +58,15 @@ onboarding log as well.
 
 ## Decisions, artifacts and handoffs
 
-Data Onboarding turns captured files, approved findings and Data Modeling's
-decisions into source configuration. Profile retained Bronze captures before
-MDM/Silver load; Data Operations owns the approved configuration's proof/load.
+Data Onboarding turns captured files and approved decisions into source
+configuration and source-specific Silver tables. Data Operations proves and
+loads that approved configuration; it does not create source artifacts or tables.
 
 | Decision or artifact | Owner | Handoff |
 |---|---|
 | Profile measurements, `REPORT.md` and approved `findings.yaml` | [Data Profiling](../data-profiling/SKILL.md) | Data Onboarding consumes these retained findings; it does not profile to make modeling or quality decisions. |
 | Part class, identity, relationships, time and destinations | [Data Modeling](../data-modeling/SKILL.md#decisions-artifacts-and-handoffs) | Data Onboarding writes configuration from its accepted decision and proof report. |
-| New-source readers, Dataset Contracts, source sequence, kind rules and target declarations | Data Onboarding | `sources/<source>/source.yaml`, `rules/source-sequence.yaml`, new-kind rules and silver specs; `rules check` validates the configured files. |
+| New-source readers, Dataset Contracts, source sequence, kind rules, target declarations, Silver specs and first-time source-table creation | Data Onboarding | `sources/<source>/source.yaml`, `rules/source-sequence.yaml`, new-kind rules, Silver specs and registered tables; `rules check` validates the configuration. |
 | Check/fix meaning, measured counts, dispositions and MDM `quality.yaml` | [Data Quality](../data-quality/SKILL.md#decisions-artifacts-and-handoffs) | Data Onboarding applies approved MDM checks to contracts and silver checks to table specs. |
 | Mapping Documents and technical catalog metadata | Data Onboarding prepares metadata from the reviewed configuration; [Data Catalog](../data-catalog/SKILL.md) owns business definitions and catalog publication. | `MAPPING.xlsx` and generated catalog metadata stay with the source configuration; catalog publication follows its own owner. |
 | The `bookkeeping` execution section, run-control semantics and worker orchestration | [Bookkeeping](../bookkeeping/SKILL.md) | Hand Bookkeeping the feed, intended target and required worker profiles; it owns execution configuration and run control. |

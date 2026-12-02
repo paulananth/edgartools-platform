@@ -1,6 +1,6 @@
 ---
 name: data-operations
-description: "Operates every domain and applies the DDL for MDM, RDM, Bookkeeping, Change Journal and silver on PostgreSQL, MySQL or SQL Server Express. Use when making those stores operational, applying a schema or an approved silver spec, operating daily loads, loading with grain: run / no bookkeeping, checking source readiness, reporting load timings, managing a backlog, monitoring a run or maintaining its operational runbook."
+description: "Operate configured sources and stores on PostgreSQL, MySQL or SQL Server Express: delivery readiness, loads, recovery, monitoring, timings and catalog status. Data Platform owns store DDL; Data Onboarding owns source-specific Silver table creation; Bookkeeping owns load-job configuration. Use after setup for one-time or recurring loads and operational recovery."
 ---
 
 # Data Operations
@@ -98,9 +98,9 @@ promotion** in the Edgar Intelligence CI/CD runbook. Reuse the existing Rules ap
 release evidence; distinguish an approved release from its active deployment.
 For how long each load took, use [retained load timings](TIMING-REPORTS.md): resolve the configured log directory and run label, report every step and total wall time, and distinguish the timing evidence from catalog summaries and live monitoring.
 
-## Tables are created elsewhere
+## Source creation belongs to onboarding
 
-This skill creates no table, and neither does a load. A store's schemas and every committed silver table are data-platform's ([STORES.md](../data-platform/STORES.md)); a new source's silver tables are data-onboarding's ([TARGETS.md](../data-onboarding/TARGETS.md)). When a load stops on a missing table, hand it to one of the two. Pass one command's owner URL as `KEY=value command args` (a binary may use `env KEY=value command`; a shell function takes the assignment only).
+Data Operations verifies and loads configured sources; it does not author source configuration or create a source's first Silver table. Data Onboarding owns source readers, contracts, target declarations, Silver specs and first-time source-table registration ([TARGETS.md](../data-onboarding/TARGETS.md)). Bookkeeping owns load-job configuration. Data Platform owns store schemas, shared DDL and generic Silver deployment. An approved store reset may invoke Data Platform's reinitialization procedure, but it does not transfer source ownership. A missing or mismatched source table goes to Data Onboarding; a missing store schema goes to Data Platform. A load creates no table.
 
 ## Accept an onboarded source
 
@@ -116,9 +116,9 @@ for MDM, RDM and Silver readiness and restoring published code sets.
 
 Read [STORES.md](../data-platform/STORES.md), "Qualify Silver storage", before declaring a Silver store ready on an engine.
 
-## Install and enable one source
+## Operate an onboarded source
 
-Read [INSTALL-SOURCE.md](INSTALL-SOURCE.md) when the task is to load and master one Rules source before the next. On the hosted instance read [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) (fresh store, new source, first load) or [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) (each later load), then [HOSTED-LOADS.md](HOSTED-LOADS.md).
+Use [INSTALL-SOURCE.md](INSTALL-SOURCE.md) to check and operate an already configured source. Data Onboarding creates new source configuration and source-specific Silver tables; Bookkeeping owns load-job definitions. For hosted loads, read [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) for the first load and [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) for later deliveries, then [HOSTED-LOADS.md](HOSTED-LOADS.md).
 
 ## Load a capture
 
@@ -148,10 +148,7 @@ edgar-warehouse load \
   `delivered: {key: <pattern naming year and quarter, month, or month and day>, fact: <run fact>}`: the load fills the
   fact and takes the publication's revision from the date, and prints both. Giving that fact by hand stops the load. Write
   `delivered` on a new target whenever the file name states the date; type a fact only for what no captured file states.
-- **A load creates no table.** Only data-platform (store setup, [STORES.md](../data-platform/STORES.md)) and
-  data-onboarding (a new source's tables) create tables. A load checks
-  each table it writes with its runtime login (`silver created <spec>`) and stops before it submits anything when
-  one is missing or holds another spec. A load never reads the owners' logins.
+- **A load creates no table.** Data Onboarding creates a new source's approved Silver spec and first-time source table; Data Platform owns store setup and generic DDL. Data Operations checks that each table it writes matches its registered spec and stops before submission if it is missing or mismatched. Hand the issue to the owning skill; loads use the runtime login and never read owner logins.
 - **Look on the machine before asking to capture.** Reading retained files needs no provider request, so search
   every place below before asking for one. Say which you found: a cohort proves a path, never a delivery's totals.
 - **The engine reads no gzip.** A folder of `.gz` files stops as "malformed": unzip a copy, then write its receipts.
