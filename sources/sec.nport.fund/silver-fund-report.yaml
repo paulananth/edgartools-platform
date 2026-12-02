@@ -1,0 +1,376 @@
+# Definitions and numeric types are from the retained provider metadata. Exact storage has two extra integer digits.
+table: nport_fund_report
+definition: Financial observations reported in one N-PORT filing, with source keys to the
+  Fund series and registrant Company.
+grain: one row per filing accession number, including filings naming no series
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character string formed from the 18-digit number assigned by the Commission
+    to each EDGAR submission.. Retained as reported for this filing.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The acquisition dataset quarter; the financial observation date is as_of.
+  source: delivered archive filename
+  sensitivity: none
+- name: filed
+  type: DATE
+  nullable: true
+  definition: The date the filing was accepted.
+  source: SUBMISSION.FILING_DATE
+  sensitivity: none
+- name: as_of
+  type: DATE
+  nullable: true
+  definition: The date as of which this filing reports its financial observations.
+  source: SUBMISSION.REPORT_DATE
+  sensitivity: none
+- name: series_id
+  type: VARCHAR
+  nullable: true
+  definition: EDGAR Series Identifier. Retained as reported for this filing.
+  source: SERIES_ID
+  sensitivity: none
+- name: registrant_cik
+  type: VARCHAR
+  nullable: false
+  definition: The filing registrant identifier, a lookup key to Company.
+  source: REGISTRANT.CIK
+  sensitivity: none
+- name: is_non_cash_collateral
+  type: VARCHAR
+  nullable: true
+  definition: Did any securities lending counterparty provide any non-cash collateral. Retained
+    as reported for this filing.
+  source: IS_NON_CASH_COLLATERAL
+  sensitivity: none
+- name: total_assets
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Total assets. Retained as reported for this filing.
+  source: TOTAL_ASSETS
+  sensitivity: none
+- name: total_liabilities
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Total liabilities. Retained as reported for this filing.
+  source: TOTAL_LIABILITIES
+  sensitivity: none
+- name: net_assets
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Net assets. Retained as reported for this filing.
+  source: NET_ASSETS
+  sensitivity: none
+- name: assets_attrbt_to_misc_security
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Assets attributable to miscellaneous securities. Retained as reported for this
+    filing.
+  source: ASSETS_ATTRBT_TO_MISC_SECURITY
+  sensitivity: none
+- name: assets_invested
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Assets invested in a Controlled Foreign Corporation. Retained as reported for
+    this filing.
+  source: ASSETS_INVESTED
+  sensitivity: none
+- name: borrowing_pay_within_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to banks or other financial institutions for borrowings within
+    one year. Retained as reported for this filing.
+  source: BORROWING_PAY_WITHIN_1YR
+  sensitivity: none
+- name: ctrld_companies_pay_within_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to controlled companies within one year. Retained as reported
+    for this filing.
+  source: CTRLD_COMPANIES_PAY_WITHIN_1YR
+  sensitivity: none
+- name: other_affilia_pay_within_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to other affiliates within one year. Retained as reported for
+    this filing.
+  source: OTHER_AFFILIA_PAY_WITHIN_1YR
+  sensitivity: none
+- name: other_pay_within_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to others within one year. Retained as reported for this filing.
+  source: OTHER_PAY_WITHIN_1YR
+  sensitivity: none
+- name: borrowing_pay_after_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to banks or other financial institutions for borrowings after
+    one year. Retained as reported for this filing.
+  source: BORROWING_PAY_AFTER_1YR
+  sensitivity: none
+- name: ctrld_companies_pay_after_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to controlled companies after one year. Retained as reported
+    for this filing.
+  source: CTRLD_COMPANIES_PAY_AFTER_1YR
+  sensitivity: none
+- name: other_affilia_pay_after_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to other affiliates after one year. Retained as reported for
+    this filing.
+  source: OTHER_AFFILIA_PAY_AFTER_1YR
+  sensitivity: none
+- name: other_pay_after_1yr
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Amounts payable to others after one year. Retained as reported for this filing.
+  source: OTHER_PAY_AFTER_1YR
+  sensitivity: none
+- name: delayed_delivery
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Payables for investments purchased on a delayed delivery, when-issued, or other
+    firm commitment basis. Retained as reported for this filing.
+  source: DELAYED_DELIVERY
+  sensitivity: none
+- name: standby_commitment
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Payables for investments purchased on a standby commitment basis. Retained as
+    reported for this filing.
+  source: STANDBY_COMMITMENT
+  sensitivity: none
+- name: liquidation_preference
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Liquidation preference of outstanding preferred stock issued by the Fund. Retained
+    as reported for this filing.
+  source: LIQUIDATION_PREFERENCE
+  sensitivity: none
+- name: cash_not_rptd_in_c_or_d
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Cash and cash equivalents not reported in Parts C or D. Retained as reported
+    for this filing.
+  source: CASH_NOT_RPTD_IN_C_OR_D
+  sensitivity: none
+- name: credit_spread_3mon_invest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    investment grade for 3 month maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_3MON_INVEST
+  sensitivity: none
+- name: credit_spread_1yr_invest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    investment grade for 1 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_1YR_INVEST
+  sensitivity: none
+- name: credit_spread_5yr_invest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    investment grade for 5 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_5YR_INVEST
+  sensitivity: none
+- name: credit_spread_10yr_invest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    investment grade for 10 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_10YR_INVEST
+  sensitivity: none
+- name: credit_spread_30yr_invest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    investment grade for 30 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_30YR_INVEST
+  sensitivity: none
+- name: credit_spread_3mon_noninvest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    non investment grade for 3 month maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_3MON_NONINVEST
+  sensitivity: none
+- name: credit_spread_1yr_noninvest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    non investment grade for 1 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_1YR_NONINVEST
+  sensitivity: none
+- name: credit_spread_5yr_noninvest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    non investment grade for 5 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_5YR_NONINVEST
+  sensitivity: none
+- name: credit_spread_10yr_noninvest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    non investment grade for 10 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_10YR_NONINVEST
+  sensitivity: none
+- name: credit_spread_30yr_noninvest
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: The change in value of the portfolio resulting from a 1 basis point change in
+    credit spreads where the shift is applied to the option adjusted spread, aggregated by
+    non investment grade for 30 year maturity. Retained as reported for this filing.
+  source: CREDIT_SPREAD_30YR_NONINVEST
+  sensitivity: none
+- name: net_realize_gain_nonderiv_mon1
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: First month net realized gain (loss) attributable to investments other than
+    derivatives. Retained as reported for this filing.
+  source: NET_REALIZE_GAIN_NONDERIV_MON1
+  sensitivity: none
+- name: net_unrealize_ap_nonderiv_mon1
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: First month net change in unrealized appreciation (or depreciation) attributable
+    to investments other than derivatives. Retained as reported for this filing.
+  source: NET_UNREALIZE_AP_NONDERIV_MON1
+  sensitivity: none
+- name: net_realize_gain_nonderiv_mon2
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Second month net realized gain (loss) attributable to investments other than
+    derivatives. Retained as reported for this filing.
+  source: NET_REALIZE_GAIN_NONDERIV_MON2
+  sensitivity: none
+- name: net_unrealize_ap_nonderiv_mon2
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Second month net change in unrealized appreciation (or depreciation) attributable
+    to investments other than derivatives. Retained as reported for this filing.
+  source: NET_UNREALIZE_AP_NONDERIV_MON2
+  sensitivity: none
+- name: net_realize_gain_nonderiv_mon3
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Third month net realized gain (loss) attributable to investments other than
+    derivatives. Retained as reported for this filing.
+  source: NET_REALIZE_GAIN_NONDERIV_MON3
+  sensitivity: none
+- name: net_unrealize_ap_nonderiv_mon3
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Third month net change in unrealized appreciation (or depreciation) attributable
+    to investments other than derivatives. Retained as reported for this filing.
+  source: NET_UNREALIZE_AP_NONDERIV_MON3
+  sensitivity: none
+- name: sales_flow_mon1
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: First Month Total net asset value of shares sold. Retained as reported for this
+    filing.
+  source: SALES_FLOW_MON1
+  sensitivity: none
+- name: reinvestment_flow_mon1
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: First Month Total net asset value of shares sold in connection with reinvestments
+    of dividends and distributions. Retained as reported for this filing.
+  source: REINVESTMENT_FLOW_MON1
+  sensitivity: none
+- name: redemption_flow_mon1
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: First Month Total net asset value of shares redeemed or repurchased, including
+    exchanges. Retained as reported for this filing.
+  source: REDEMPTION_FLOW_MON1
+  sensitivity: none
+- name: sales_flow_mon2
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Second Month Total net asset value of shares sold. Retained as reported for
+    this filing.
+  source: SALES_FLOW_MON2
+  sensitivity: none
+- name: reinvestment_flow_mon2
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Second Month Total net asset value of shares sold in connection with reinvestments
+    of dividends and distributions. Retained as reported for this filing.
+  source: REINVESTMENT_FLOW_MON2
+  sensitivity: none
+- name: redemption_flow_mon2
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Second Month Total net asset value of shares redeemed or repurchased, including
+    exchanges. Retained as reported for this filing.
+  source: REDEMPTION_FLOW_MON2
+  sensitivity: none
+- name: sales_flow_mon3
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Third Month Total net asset value of shares sold. Retained as reported for this
+    filing.
+  source: SALES_FLOW_MON3
+  sensitivity: none
+- name: reinvestment_flow_mon3
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Third Month Total net asset value of shares sold in connection with reinvestments
+    of dividends and distributions. Retained as reported for this filing.
+  source: REINVESTMENT_FLOW_MON3
+  sensitivity: none
+- name: redemption_flow_mon3
+  type: DECIMAL(38,12)
+  nullable: true
+  definition: Third Month Total net asset value of shares redeemed or repurchased, including
+    exchanges. Retained as reported for this filing.
+  source: REDEMPTION_FLOW_MON3
+  sensitivity: none
+key:
+- accession_number
+links:
+- columns:
+  - series_id
+  kinds:
+  - fund_structure
+  identifier: sec_series_id
+  to_part: fund
+  source_key: series_id
+- columns:
+  - registrant_cik
+  kinds:
+  - company
+  identifier: cik
+  to_part: registrant
+  source_key: registrant_cik
+time:
+  as_of: as_of
+  as_at: filed
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Reports are financial observations, not master attributes. The accession preserves each
+  filing; later observations of the same accession update it without duplicating the filing.
+checks: []

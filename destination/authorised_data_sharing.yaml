@@ -123,6 +123,12 @@ tables:
   requirement: sources/sec.filing/silver-filing.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
+  table: nport_fund_report
+  scope: history
+  grain: one row per N-PORT filing accession number
+  requirement: sources/sec.nport.fund/silver-fund-report.yaml
+  lineage: [mdm.mastering_master]
+- layer: silver
   table: nport_holding
   scope: history
   grain: one row per filing (accession number) and holding id

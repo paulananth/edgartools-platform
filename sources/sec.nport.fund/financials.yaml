@@ -1,0 +1,372 @@
+# Filing financial observations, separate from Fund identity. Amounts remain exact source text until Silver casting.
+pass:
+  name: fund_reports
+  units:
+    each: file
+  context:
+    period:
+      fact: period
+  lookups:
+    filed:
+      column: accession_number
+      from: sec.nport.security/filings.yaml
+      table: filed
+      value_column: filed
+      max_input_bytes: 17179869184
+      max_input_rows: 100000000
+    as_of:
+      column: accession_number
+      from: sec.nport.security/filings.yaml
+      table: reported
+      value_column: as_of
+      max_input_bytes: 17179869184
+      max_input_rows: 100000000
+    registrant:
+      column: accession_number
+      from: sec.nport.registrant/registrant-keys.yaml
+      table: registrant
+      value_column: cik
+      max_input_bytes: 17179869184
+      max_input_rows: 100000000
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 1
+read:
+  format: json
+  limits:
+    max_bytes: 33554432
+    max_records: 100000
+  lookup_sets:
+    filed:
+      max_values: 100000000
+      max_bytes: 17179869184
+      max_value_bytes: 16384
+      pairs: true
+    as_of:
+      max_values: 100000000
+      max_bytes: 17179869184
+      max_value_bytes: 16384
+      pairs: true
+    registrant:
+      max_values: 100000000
+      max_bytes: 17179869184
+      max_value_bytes: 16384
+      pairs: true
+  context:
+    period:
+      type: text
+  tables:
+    report:
+      each: .
+      key:
+      - accession_number
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+        period:
+          context:
+            name: period
+        filed:
+          member_value:
+            lookup: filed
+            key:
+              text:
+                path: ACCESSION_NUMBER
+            on_many: error
+        as_of:
+          member_value:
+            lookup: as_of
+            key:
+              text:
+                path: ACCESSION_NUMBER
+            on_many: error
+        series_id:
+          text:
+            path: SERIES_ID
+            default: ""
+            transforms:
+            - case: upper
+            null_if:
+            - ""
+            - N/A
+        registrant_cik:
+          member_value:
+            lookup: registrant
+            key:
+              text:
+                path: ACCESSION_NUMBER
+            on_many: error
+        is_non_cash_collateral:
+          text:
+            path: IS_NON_CASH_COLLATERAL
+            default: ""
+            null_if:
+            - ""
+        total_assets:
+          text:
+            path: TOTAL_ASSETS
+            default: ""
+            null_if:
+            - ""
+        total_liabilities:
+          text:
+            path: TOTAL_LIABILITIES
+            default: ""
+            null_if:
+            - ""
+        net_assets:
+          text:
+            path: NET_ASSETS
+            default: ""
+            null_if:
+            - ""
+        assets_attrbt_to_misc_security:
+          text:
+            path: ASSETS_ATTRBT_TO_MISC_SECURITY
+            default: ""
+            null_if:
+            - ""
+        assets_invested:
+          text:
+            path: ASSETS_INVESTED
+            default: ""
+            null_if:
+            - ""
+        borrowing_pay_within_1yr:
+          text:
+            path: BORROWING_PAY_WITHIN_1YR
+            default: ""
+            null_if:
+            - ""
+        ctrld_companies_pay_within_1yr:
+          text:
+            path: CTRLD_COMPANIES_PAY_WITHIN_1YR
+            default: ""
+            null_if:
+            - ""
+        other_affilia_pay_within_1yr:
+          text:
+            path: OTHER_AFFILIA_PAY_WITHIN_1YR
+            default: ""
+            null_if:
+            - ""
+        other_pay_within_1yr:
+          text:
+            path: OTHER_PAY_WITHIN_1YR
+            default: ""
+            null_if:
+            - ""
+        borrowing_pay_after_1yr:
+          text:
+            path: BORROWING_PAY_AFTER_1YR
+            default: ""
+            null_if:
+            - ""
+        ctrld_companies_pay_after_1yr:
+          text:
+            path: CTRLD_COMPANIES_PAY_AFTER_1YR
+            default: ""
+            null_if:
+            - ""
+        other_affilia_pay_after_1yr:
+          text:
+            path: OTHER_AFFILIA_PAY_AFTER_1YR
+            default: ""
+            null_if:
+            - ""
+        other_pay_after_1yr:
+          text:
+            path: OTHER_PAY_AFTER_1YR
+            default: ""
+            null_if:
+            - ""
+        delayed_delivery:
+          text:
+            path: DELAYED_DELIVERY
+            default: ""
+            null_if:
+            - ""
+        standby_commitment:
+          text:
+            path: STANDBY_COMMITMENT
+            default: ""
+            null_if:
+            - ""
+        liquidation_preference:
+          text:
+            path: LIQUIDATION_PREFERENCE
+            default: ""
+            null_if:
+            - ""
+        cash_not_rptd_in_c_or_d:
+          text:
+            path: CASH_NOT_RPTD_IN_C_OR_D
+            default: ""
+            null_if:
+            - ""
+        credit_spread_3mon_invest:
+          text:
+            path: CREDIT_SPREAD_3MON_INVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_1yr_invest:
+          text:
+            path: CREDIT_SPREAD_1YR_INVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_5yr_invest:
+          text:
+            path: CREDIT_SPREAD_5YR_INVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_10yr_invest:
+          text:
+            path: CREDIT_SPREAD_10YR_INVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_30yr_invest:
+          text:
+            path: CREDIT_SPREAD_30YR_INVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_3mon_noninvest:
+          text:
+            path: CREDIT_SPREAD_3MON_NONINVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_1yr_noninvest:
+          text:
+            path: CREDIT_SPREAD_1YR_NONINVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_5yr_noninvest:
+          text:
+            path: CREDIT_SPREAD_5YR_NONINVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_10yr_noninvest:
+          text:
+            path: CREDIT_SPREAD_10YR_NONINVEST
+            default: ""
+            null_if:
+            - ""
+        credit_spread_30yr_noninvest:
+          text:
+            path: CREDIT_SPREAD_30YR_NONINVEST
+            default: ""
+            null_if:
+            - ""
+        net_realize_gain_nonderiv_mon1:
+          text:
+            path: NET_REALIZE_GAIN_NONDERIV_MON1
+            default: ""
+            null_if:
+            - ""
+        net_unrealize_ap_nonderiv_mon1:
+          text:
+            path: NET_UNREALIZE_AP_NONDERIV_MON1
+            default: ""
+            null_if:
+            - ""
+        net_realize_gain_nonderiv_mon2:
+          text:
+            path: NET_REALIZE_GAIN_NONDERIV_MON2
+            default: ""
+            null_if:
+            - ""
+        net_unrealize_ap_nonderiv_mon2:
+          text:
+            path: NET_UNREALIZE_AP_NONDERIV_MON2
+            default: ""
+            null_if:
+            - ""
+        net_realize_gain_nonderiv_mon3:
+          text:
+            path: NET_REALIZE_GAIN_NONDERIV_MON3
+            default: ""
+            null_if:
+            - ""
+        net_unrealize_ap_nonderiv_mon3:
+          text:
+            path: NET_UNREALIZE_AP_NONDERIV_MON3
+            default: ""
+            null_if:
+            - ""
+        sales_flow_mon1:
+          text:
+            path: SALES_FLOW_MON1
+            default: ""
+            null_if:
+            - ""
+        reinvestment_flow_mon1:
+          text:
+            path: REINVESTMENT_FLOW_MON1
+            default: ""
+            null_if:
+            - ""
+        redemption_flow_mon1:
+          text:
+            path: REDEMPTION_FLOW_MON1
+            default: ""
+            null_if:
+            - ""
+        sales_flow_mon2:
+          text:
+            path: SALES_FLOW_MON2
+            default: ""
+            null_if:
+            - ""
+        reinvestment_flow_mon2:
+          text:
+            path: REINVESTMENT_FLOW_MON2
+            default: ""
+            null_if:
+            - ""
+        redemption_flow_mon2:
+          text:
+            path: REDEMPTION_FLOW_MON2
+            default: ""
+            null_if:
+            - ""
+        sales_flow_mon3:
+          text:
+            path: SALES_FLOW_MON3
+            default: ""
+            null_if:
+            - ""
+        reinvestment_flow_mon3:
+          text:
+            path: REINVESTMENT_FLOW_MON3
+            default: ""
+            null_if:
+            - ""
+        redemption_flow_mon3:
+          text:
+            path: REDEMPTION_FLOW_MON3
+            default: ""
+            null_if:
+            - ""
+  stream:
+    framing: delimited
+    delimited:
+      format: tsv
+      encoding: utf-8
+    container: zip
+    member: FUND_REPORTED_INFO.tsv
+    max_record: 33554432
+    max_records: 1000000000000
+    max_depth: 64
+    ordinal_context: null
+    partition_bytes: 8388608
+    partition_records: 100000
+    max_output_rows: 1000000000000
