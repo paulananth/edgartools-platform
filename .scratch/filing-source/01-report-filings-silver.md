@@ -34,3 +34,5 @@ submissions folders already captured (the all-filers folder and each daily folde
 
 - Which forms? The three families with amendments and variants, as asked ("10-K, 10-Q and 8-K ... must be part of sources and daily").
 - Table type? Silver ("filings table is a silver or aux table gets id from mdm").
+
+- [x] The first hosted load failed after 23 minutes: `silver.report_filing is append only: delivered rows change rows already landed under the same key`. Cause: each capture folder carries its own `observed_at`, so a filing in the all-filers folder and in a daily folder arrives with a different time. The table is `upsert` (2026-12-01 20:39 ET). Sibling tables that list a key in every capture (`sec.ipo`, `sec.registration`, `sec.prospectus`) need the same check before their next hosted load.
