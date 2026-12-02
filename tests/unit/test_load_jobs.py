@@ -1840,45 +1840,14 @@ def test_the_chain_file_holds_no_capture_folder_and_every_source_holds_its_own_i
     assert all((ROOT / "sources" / s["source"] / "inputs.yaml").exists() for s in STEPS)
 
 
-def test_each_step_resolves_to_the_folder_its_source_names():
-    """The answer of every step, written once while it agreed with the load jobs file as it was before inputs moved to the sources."""
-    got = {name: [one["capture"] for one in chain.loads(BY_NAME[name])] for name in BY_NAME}
-    ncen = ['sec.ncen-datasets/2025q4', 'sec.ncen-datasets/2026q1', 'sec.ncen-datasets/2026q2', 'sec.ncen-datasets/2026q3']
-    adv = ['iapd.adv/p07-2026-03', 'iapd.adv/p07-2026-06']
-    assert got == {
-        'company': ['sec.submissions.company/all-76230'],
-        'nport-registrant': ['sec.nport-datasets/2026q2'],
-        'nport-fund': ['sec.nport-datasets/2026q2'],
-        'person': ['sec.submissions.company/all-76230'],
-        'openfigi-answers': ['openfigi/2026q2-nport'],
-        'openfigi-tickers': ['openfigi/form4-tickers-20261109'],
-        'openfigi-registration-tickers': ['openfigi/registration-tickers-20261127'],
-        '13f-securities': ['sec.thirteenf.securities/p07-cohort'],
-        '13f-securities-silver': ['sec.thirteenf.securities/p07-cohort'],
-        'ncen-registrant': ncen,
-        'ncen-adviser': ncen,
-        'adv-mastering': adv,
-        'adv-silver': adv,
-        'adv-funds': adv,
-        'adv-fund-advisers': adv,
-        'ncen-fund': ncen,
-        'nport-security': ['sec.nport-datasets/2026q2'],
-        'nport-security-other-keys': ['sec.nport-datasets/2026q2'],
-        'ncen-class': ncen,
-        'nport-security-silver': ['sec.nport-datasets/2026q2'],
-        'gleif-pairs': ['gleif/20260911-1600-publisher'],
-        'gleif': ['gleif/20260911-1600-publisher'],
-        'adv-custodians': adv,
-        'ownership': ['sec.ownership/p07-cohort'],
-        'ownership-symbols': ['sec.ownership/p07-cohort'],
-        'ownership-silver': ['sec.ownership/p07-cohort'],
-        '13f-filings': ['sec.submissions.company/all-76230'],
-        'company-facts': ['company-facts/cohort-json'],
-        'registration': ['sec.registration/s1-f1-originals'],
-        'ipo': ['sec.submissions.company/all-76230'],
-        'filing': ['sec.submissions.company/all-76230'],
-        'prospectus': ['sec.prospectus/first-424b4'],
-    }
+@pytest.mark.parametrize("step", STEPS, ids=lambda step: step["name"])
+def test_each_step_resolves_to_the_folder_its_source_names(step):
+    inputs = files.load(files.sources_root() / step["source"] / files.INPUTS)["inputs"]
+    selected = step.get("input", list(inputs))
+    names = [selected] if isinstance(selected, str) else selected
+    # Dated patterns find no folders in CAPTURES; their discovery has separate cases.
+    expected = [inputs[name]["folder"] for name in names if "folder" in inputs[name]]
+    assert [one["capture"] for one in chain.loads(step)] == expected
 
 
 def test_the_load_jobs_are_named_load_jobs_everywhere_a_reader_looks():
