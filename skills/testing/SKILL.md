@@ -32,6 +32,9 @@ merging or closing. Stop test containers when a run ends, however it ends.
 - Stop the job's children first: `kill <pid>` alone leaves a process pool's workers running.
 - Name each process by its id, never by a name pattern (`pkill -f`) or with job control (`set -m`): either can stop
   other runs and the container engine.
+- A watcher that times out while the PR shows no CI runs for its head: read the host's status page before anything else (an
+  Actions outage starts no run, and a push, a close and reopen or `gh pr update-branch` cannot start one during it). Wait for the
+  status to clear and restart the watcher; never merge code without CI. A docs-only PR merges without CI only on the operator's word.
 - Start `merge_on_green.sh` itself as the background command, with no trailing `&` and no redirect, so the harness
   reports its real exit. It reads the PR's head every round, so a push needs no restart; restart it only after it has
   exited.

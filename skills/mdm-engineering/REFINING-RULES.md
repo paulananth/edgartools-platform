@@ -131,6 +131,15 @@ PR.
    meant. Then `rules mapdoc check` must pass.
 4. Continue with **check and load**.
 
+### retire: remove a field or mechanism the platform no longer has
+
+When a field, key, lookup or rule is retired, remove it from every place in the same change: the reader's column, the
+contract's field and its input list, the matching and provenance containers that carried it, the tests that set it, and the
+recorded answers (regenerate each once). A mapping left behind emits an explicit null for a value nobody supplies; an engine that
+reads that container as an object refuses the record, and a load after the next rules change reprocesses the whole capture to
+find it. Search the retired name across `sources/`, `rules/`, `tests/` and the engine before closing the ticket, and prove it on
+real captured records: count the records that still carry the key (none).
+
 ### change-quality: add or change a data quality check or fix
 
 For when the operator asks about a live feed's data quality, a run's quality
@@ -265,6 +274,12 @@ A test that merges runs a policy with every kind it loads: each kind has its
 `kinds` entry, with its field rules inside it, and the policy is registered
 through `register_policy`, which checks it. A policy handed straight to the
 merge skips that check and passes where the real load refuses.
+
+A changed contract or rules version makes the next load reprocess every document of the source (the Change Journal holds
+receipts under the old rules). Before the first hosted run after such a change, run the changed pass on real captured records
+on this machine (the same read, `normalize` and pair comparison) and count the refusals: a hosted run over a whole capture is
+the wrong place to find one record that fails. An engine error names the key or path it failed on and never the value; an error
+that names nothing is the first defect, so fix its message before reproducing the failure.
 
 A changed rules file applies to new batches only. Data Operations carries out
 the feed run and operational recovery; Bookkeeping owns run-control and
