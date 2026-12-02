@@ -13,4 +13,6 @@ The operator's ruling: a source is completely mastered and stored, a must in the
 - [ ] One list per source: every table, column and member of its delivery, and where it lands
 - [ ] Each fact left out has a part (a silver spec and reader) or the operator's recorded word
 - [ ] The `iapd.adv.fund` Schedule D private fund facts land in silver (ticket 18)
+- [x] Rule in the skill: data-onboarding TARGETS.md "Meaningful names, a must" (a table is named for what it holds, never the provider's file or section code; 2026-12-02 16:17 ET)
+- [ ] Every silver table the audit adds has a meaningful name, approved one at a time
 - [ ] Learning → skill: data-onboarding TARGETS.md "Complete, a must" (done with this ticket's first commit)
