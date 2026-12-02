@@ -86,7 +86,7 @@ configuration stays apart from both, so a reset of the data or the control datab
 | Governance | `governance.env` | `governance`, a member of the MDM and Rules governance roles | registering and activating rules |
 | Reader | `reader.env` | `ops_reader` (`pg_monitor` and `SELECT` on every table of every store, never a write) | production support, monitoring, profiling, the access audit |
 
-No login creates anything: `provision_hosted_store.py` takes CREATE on every schema of each database from PUBLIC (the platform's own schemas included, since PUBLIC's right is what gives every login the right) and refuses, by schema name, one the administrator cannot change.
+No login creates anything in the stores: `provision_hosted_store.py` takes CREATE on every schema the administrator owns from PUBLIC (PUBLIC's right is what gives every login the right) and checks the loader against those schemas. The platform's own schemas (another owner) are never changed and never checked.
 
 The selected stores folder is authoritative (a hosted store's is `~/.config/edgartools/hosted/`, the only copy of its files).
 Every load uses the one loader login, which `provision_hosted_store.py --loader` makes and checks; only a store's owner
