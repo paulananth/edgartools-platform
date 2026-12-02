@@ -14,9 +14,9 @@ submissions folders already captured (the all-filers folder and each daily folde
 - [x] Proved on real files: 3,000 filers read through the contract gave 151,833 rows, equal to an independent count; none with a bad key or an empty item value (2026-12-01 19:20 ET).
 - [x] Tests: `tests/engine/test_report_filings_reading.py` (four cases), the source sequence and mastering tests, `rules check --source sec.filing` ok (2026-12-01 19:20 ET).
 - [x] Mapping Document `sources/sec.filing/MAPPING.xlsx` written (2026-12-01 19:20 ET).
-- [ ] Hosted load: the first load on AWS reads the September all-filers folder and the daily folders; needs the logins restored for the load only.
-- [ ] Mirror: add `silver.report_filing` to the live managed mirror after the first load (the record lists it; the live mirror does not yet).
-- [ ] Catalog publish and readback of the new pipeline.
+- [x] Hosted load: `aws-2026-12-01-filing-2` read the all-filers folder and the daily folder, 78,606 documents in 2 deliveries, none skipped; `silver.report_filing` holds 946,861 rows (941,229 from the all-filers folder plus 5,632 from the daily folder) (2026-12-02 10:00 ET)
+- [x] Mirror: `silver.report_filing` added before the load; the readback showed 26 tables replicating, equal to the record (2026-12-02 10:00 ET)
+- [ ] Catalog publish and readback of the new pipeline: blocked by ticket 30 (`rules catalog publish` stops on a provider-facts description readback of other sources)
 - [ ] ~~Older filing pages~~ deferred: 2,887 filers list older filings in additional pages the capture does not hold; a source of them needs the operator's permission for the requests.
 - [ ] ~~Items as a child table~~ deferred: 8-K items stay text as filed until a reader needs their members.
 - [ ] ~~Document content (the text of a filing)~~ deferred: needs the operator's permission for each request.
