@@ -13,4 +13,4 @@ The listing names 5 files from July to November 2026. July captured with 2 reque
 ## Decisions
 
 - **iapd.adv:** MDM, RDM and silver unchanged.
-- **iapd.adv.fund:** the private funds and their advisers are mastered (fund structures and links). No silver table for the fund's other Schedule D facts (assets, investor counts): no reader or question needs them, so building one is over-production; revisit when a question names them.
+- **iapd.adv.fund:** the private funds and their advisers are mastered (fund structures and links). The fund's other Schedule D facts (assets, investor counts) must also be stored: a source is completely mastered and stored, and only the operator's recorded word leaves data out. Their silver tables are an open part of ticket 18.

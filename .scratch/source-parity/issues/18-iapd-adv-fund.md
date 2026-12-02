@@ -23,3 +23,4 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 Cut a fresh branch and worktree off `origin/main`. Shared files (`rules/source-sequence.yaml`, `rules/load-jobs.yaml`, `sources/managed-mirror.yaml`, `tests/unit/load_target_steps.json`) take one line per source: rebase onto main before pushing and keep both sides. Two AWS loads at once need the operator's word; hold the hosted part until the machine is free.
 - [ ] Schedule: nothing runs the monthly capture on its own yet (the capture finds the files by itself; the trigger is the operator's decision)
+- [ ] Silver tables for the fund's Schedule D facts (private fund identity, assets, investor counts and every other column of the fund tables in the monthly file): a source is completely mastered and stored; reader, spec, registration, disposable load, hosted run
