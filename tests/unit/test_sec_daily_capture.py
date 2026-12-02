@@ -118,7 +118,7 @@ def provider(**more) -> Provider:
 def test_a_date_is_captured_into_the_folder_the_company_load_reads_with_its_observation_and_revision(tmp_path):
     asked = provider()
     counts = capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, clock=lambda: NOON)
-    assert counts == [{"date": "2026-11-30", "index_lines": 4, "selected": 4, "files": 3, "missing": 1, "requests": 5}]
+    assert counts == [{"date": "2026-11-30", "index_lines": 4, "selected": 4, "units": 3, "files": 3, "missing": 1, "requests": 5}]
     folder = tmp_path / "sec.submissions.company/daily-20261130"
     _, receipts = raw_capture.receipts(raw_capture.located(folder))
     assert sorted(receipts) == [
@@ -328,7 +328,7 @@ def thirteenf(**more) -> Provider:
 def test_13f_information_tables_are_captured_from_each_filings_listing_in_the_cohort_layout(tmp_path):
     asked = thirteenf()
     counts = capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, lambda: NOON, source="sec.thirteenf.securities")
-    assert counts == [{"date": "2026-11-30", "index_lines": 3, "selected": 2, "files": 2, "missing": 0, "requests": 5}]
+    assert counts == [{"date": "2026-11-30", "index_lines": 3, "selected": 2, "units": 2, "files": 2, "missing": 0, "requests": 5}]
     assert [url.rsplit("/", 1)[-1] for url in asked.asked] == [
         "form.20261130.idx", "index.json", "invented_table.xml", "index.json", "invented_table.xml"]  # the cover page is never asked
     folder = tmp_path / "sec.thirteenf.securities/daily-20261130"
@@ -384,3 +384,20 @@ def test_a_source_with_no_capture_file_is_refused(tmp_path):
     (tmp_path / "sources").mkdir()
     with pytest.raises(ValueError, match="no capture file"):
         capture.load_capture("invented", tmp_path / "rules")
+
+
+def test_an_empty_answer_for_a_document_is_as_missing_as_no_answer(tmp_path):
+    day = date(2026, 11, 30)
+    asked = Provider({capture.index_url(day): INDEX.encode(),
+                      "https://www.sec.gov/Archives/edgar/data/2000001/0002000001-26-000003.txt": b"",
+                      "https://www.sec.gov/Archives/edgar/data/2000002/0002000002-26-000002.txt": b"invented"})
+    with pytest.raises(ValueError, match="date remains incomplete"):
+        capture.capture(str(tmp_path), [day], asked, lambda: NOON, source="sec.ownership")
+    assert capture.captured(str(tmp_path), source="sec.ownership") == set()
+
+
+def test_two_filings_of_one_company_are_two_selected_rows_and_one_unit_for_the_company_capture(tmp_path):
+    index = INDEX + "10-K        INVENTED ALPHA CORP                                           2000001     20261130    edgar/data/2000001/0002000001-26-000010.txt\n"
+    asked = provider(**{capture.index_url(date(2026, 11, 30)): index.encode()})
+    (count,) = capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, lambda: NOON)
+    assert (count["selected"], count["units"]) == (5, 3)

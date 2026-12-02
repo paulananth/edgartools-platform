@@ -188,7 +188,7 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
     for extra in names:
         values = {**fields, **extra, "fetched": fetched}
         body = get(rule["url"].format(**values))
-        yield None if body is None else (rule["into"].format(**values), body)
+        yield (rule["into"].format(**values), body) if body else None  # no answer and an empty answer are both missing
 
 
 def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE) -> list[dict]:
@@ -212,10 +212,10 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
             continue
         named = filings(index)
         selected = [row for row in named if row.form in spec["forms"]] if "forms" in spec else named
-        missing = 0
+        missing = unit_count = 0
 
         def files():
-            nonlocal missing
+            nonlocal missing, unit_count
             for number, rule in enumerate(spec["documents"]):
                 if rule.get("once"):
                     if number not in once:
@@ -226,7 +226,9 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
                             once[number].append(found)
                     yield from once[number]
                     continue
-                for fields in units(rule, selected):
+                found_units = units(rule, selected)
+                unit_count += len(found_units)
+                for fields in found_units:
                     for found in documents(rule, fields, counted, clock()):
                         if found is not None:
                             yield found
@@ -245,7 +247,7 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
         else:
             rows = capture_folders.write(captures, folder, files(), stated, kept=[index_file])
             written = len(rows)
-        done.append({"date": day.isoformat(), "index_lines": len(named), "selected": len(selected), "files": written,
+        done.append({"date": day.isoformat(), "index_lines": len(named), "selected": len(selected), "units": unit_count, "files": written,
                      "missing": missing, "requests": asked})
         print(json.dumps(done[-1]), flush=True)
     return done
@@ -309,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
         print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
         return 2
     done = capture(args.captures, dates, sec_get(identity, args.rate, source=args.source), now, source=args.source)
-    total = {name: sum(one.get(name, 0) for one in done) for name in ("index_lines", "selected", "files", "missing", "requests")}
+    total = {name: sum(one.get(name, 0) for one in done) for name in ("index_lines", "selected", "units", "files", "missing", "requests")}
     print(json.dumps({"total": {"dates": len(done), "without_index": sum("index" in one for one in done), **total}}))
     return 0
 
