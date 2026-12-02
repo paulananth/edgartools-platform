@@ -123,10 +123,12 @@ time:
   event_time: null
 partition:
 - company_key
-load_mode: append
+load_mode: upsert
 why: >-
-  Every filed copy is kept (ticket 35); a restatement is a new filing, so a filed
-  fact never changes and the table appends. The key is the measured one (ticket
+  Every filed copy is kept (ticket 35); a restatement is a new filing. The SEC
+  reassigns a fact's frame as later filings arrive (435 of 81,962 shared fact keys
+  in three filers changed frame between captures, none changed value), so a later
+  capture delivers a key changed and the table upserts. The key is the measured one (ticket
   37: no repeat over 5,134,979 facts), its two period columns read as one.
   The filing's fy and fp are kept but never key a year (ticket 35). The figure
   is exact (tickets 128 and 134): of the 5,134,979 captured, the longest has 20

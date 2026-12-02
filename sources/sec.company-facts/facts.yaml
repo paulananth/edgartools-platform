@@ -6,6 +6,8 @@
 # silver lands (silver-company-fact.yaml, ticket 46).
 source: sec.company-facts
 pass:
+  # Only a filer's facts file is a document of this source: a capture folder also holds its form index.
+  files: '*.json'
   units: {slices: {bytes: 8388608}}
 execution: {profile: source.read, workers: 1, max_artifacts: 512, max_input_bytes: 134217728}
 read:
