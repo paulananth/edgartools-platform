@@ -20,4 +20,7 @@ Disposable PostgreSQL loaded nine real retained SGML files in each of `mastering
 
 ## Hosted proof
 
-AWS reported one running load during the concurrency check. This delivery was captured locally. No hosted execution, catalog publication or secrets change was made for this ticket.
+- The prior AWS load succeeded. The November 30 delivery is present in hosted Bronze: 1,227 objects, including 1,224 filing receipts. The hosted receipt manifest matches the verified local manifest byte for byte.
+- Both hosted silver tables matched their specifications. The managed mirror matched its configured 26-table scope; both ownership tables were `REPLICATING`. OpenMetadata answered an authenticated read.
+- [PR #2314](https://github.com/paulananth/edgartools-platform/pull/2314) merged after full CI. The [loader build](https://github.com/paulananth/edgartools-platform/actions/runs/46789289904) published `8968541723ca` to GHCR but skipped ECR: `ECR_PUSH_ROLE_ARN` is unset and the publishing role is absent. The operator chose workflow publishing rather than copying the image from GHCR (2026-12-01 20:48 ET).
+- Resume when ECR has a loader image containing PR #2314. Deploy the image, run only `ownership-silver`, compare the loaded count with the verified delivery, and verify mirror refresh and pipeline status. The logins secret remains scheduled for deletion; no qualification execution or catalog publication started.
