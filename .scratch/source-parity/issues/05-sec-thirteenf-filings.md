@@ -12,10 +12,10 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
+- [x] Three decisions recorded in [the onboarding log](../../onboarding/sec.thirteenf.filings/onboarding-log.md): no new MDM or RDM, retain filing metadata in Silver (configuration reviewed; 2026-12-01 21:00 ET)
+- [x] Reuse full retained and complete daily Company submissions captures; no separate quarterly holdings or CUSIP acquisition. Operator selected recent filings and daily updates; older history tracked in ticket 22 (inputs and hosted Bronze inventory checked; 2026-12-01 21:00 ET)
+- [x] Source inputs/provider metadata updated; existing registration retained. Scoped rules/sequence/Mapping Document checks and 598 affected tests pass (2026-12-01 21:00 ET)
+- [x] Disposable-store proof: retained cohort plus configured initial/daily samples yield 669 exact filing keys, independently matched to SQL; all 15 selected daily index keys matched; each replay loads zero; container stopped (2026-12-01 21:00 ET)
 - [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
 - [ ] Learning → skill: the skill line this ticket changed, or "none"
 
