@@ -1,7 +1,7 @@
 # sec.submissions.person: meet the one-source standard
 
 Type: task
-Status: in progress
+Status: resolved
 Blocked by:
 
 ## Question
@@ -16,7 +16,7 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 - [x] No separate capture needed: existing submissions receipts and Company-shared daily input pattern checked; no provider requests (2026-12-01 20:26 ET)
 - [x] Existing source, registration points and Mapping Document checked; no configuration edits needed; scoped rules/sequence/mapdoc checks and 538 existing tests pass (2026-12-01 20:26 ET)
 - [x] Disposable-store proof: 12 real files, 4 records/masters, 8 reasoned classification set-asides; links succeed after standard Silver setup; replay loads 0 and skips 12 (private reports and store counts checked; 2026-12-01 20:26 ET)
-- [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
+- [x] AWS: unchanged deployed runtime image verified; no new Silver table; readiness mirror exact and final refresh applied; one-step run succeeded (2,377 loaded, 76,231 skipped); catalog API Successful with four tasks; secret scheduled for deletion again (private execution, count, catalog and cleanup reports checked; 2026-12-01 20:34 ET)
 - [x] Learning → skill: none; existing INSTALL-SOURCE, proof selection, Silver setup and replay guidance cover the path (2026-12-01 20:26 ET)
 
 ## Independence

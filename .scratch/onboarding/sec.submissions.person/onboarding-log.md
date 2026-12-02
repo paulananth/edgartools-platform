@@ -48,9 +48,52 @@ Execution `aws-2026-12-01-person-202430` requests only `person`. It uses deploye
 main image `3a4361e9bb5e76aff4f9a8868a4a4b113aa3514c`; the source folder, Person
 policy, shared merge policy and reference pins match this ticket's main baseline.
 No source/configuration deployment is required for a documentation-only decision.
-The pre-start check found no running load. This execution has a standard AWS watcher.
-Hosted completion, catalog readback and credentials-secret cleanup remain pending.
+The pre-start check found no running load. The standard AWS watcher observed the
+execution through success. All shipped Python/Rust/package code matches this ticket's
+baseline; the later main changes are documentation and source-parity records.
 
-## Resume
+The execution succeeded in 385.302 seconds (6 minutes 25 seconds). The Person step
+reports 2,377 documents loaded and 76,231 already loaded across two deliveries,
+with sampled peak memory 0.53 GB. Hosted delivery/stored/deferred readbacks before
+and after reconcile the daily increment: 689 additional stored records, 1,688
+additional classification set-asides (1,034 deferred and 654 undetermined), and
+182 additional Person masters. Cumulative source totals are 72,538 stored records
+on 31,279 masters and 99,709 classification set-asides across retained publications.
+These cumulative publication counts are not a distinct-filer count or a claim
+that the local 12-file cohort equals the entire hosted population.
+
+The image's readiness gate reports `READY` and `MIRRORED` exact, with every listed
+table replicating. Its final mirror refresh reports applied. There is no new
+Person Silver table to create or add to the mirror.
+
+`aws-catalog.sh aws-2026-12-01-person-202430` confirms the Person status Successful.
+Native OpenMetadata 2.0.7 API readback confirms that status and all four tasks:
+read, records, merge, processed. The catalog helper reports quality results not
+published because Bookkeeping quality evidence on the AWS task is not available
+from this Mac, as documented in HOSTED-LOADS; this is not a published quality-result
+claim. Pipeline status readback is confirmed.
+
+After successful status publication and a fresh no-running-load check, the load
+logins secret was scheduled for deletion with the 30-day recovery window; metadata
+readback confirms the scheduled state. No secret values were printed. The
+disposable local store was stopped, preserving its volume and private evidence.
+
+### Review
+
+Standards: no findings. Spec: completed local scope matches; the hosted requirement
+is fulfilled by the completion and API evidence above. GoF: leave the existing
+design; this ticket changes documentation only. The required parallel review axes
+used this runtime's available review agents; Haiku/Sonnet overrides are unavailable.
+
+## Operational handoff
+
+The existing `person` step reads the Company-shared initial and daily deliveries
+through `sources/sec.submissions.person/inputs.yaml`. No independent fetch is
+required. Later deliveries use Data Operations; the source-parity map leaves
+capture scheduling outside this ticket. Keep the MDM-only destination decision and
+the source's classification/set-aside accounting with those operations.
+
+
+## Source identity
 
 Source and target: `sec.submissions.person` / `mastering`; AWS load-job step: `person`.
