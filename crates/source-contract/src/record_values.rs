@@ -27,14 +27,14 @@ pub(crate) fn write_value(value: &impl Serialize) -> Result<Document, String> {
 
 pub(crate) fn read_object(body: &Object, key: &str) -> Result<Object, String> {
     body.get(key)
-        .map(|raw| read_value(raw))
+        .map(|raw| read_value(raw).map_err(|_| format!("Invalid record value at {key}")))
         .transpose()
         .map(|value| value.unwrap_or_default())
 }
 
 pub(crate) fn read_array(body: &Object, key: &str) -> Result<Vec<Document>, String> {
     body.get(key)
-        .map(|raw| read_value(raw))
+        .map(|raw| read_value(raw).map_err(|_| format!("Invalid record value at {key}")))
         .transpose()
         .map(|value| value.unwrap_or_default())
 }
@@ -219,6 +219,14 @@ mod tests {
             write_sorted_json(&raw("1")).unwrap(),
             write_sorted_json(&raw("1.0")).unwrap()
         );
+    }
+
+    #[test]
+    fn a_value_of_the_wrong_shape_names_its_key_and_never_its_value() {
+        let body: Object = serde_json::from_str(r#"{"matching": null, "withheld": "secret text"}"#).unwrap();
+        assert_eq!(read_object(&body, "matching").unwrap_err(), "Invalid record value at matching");
+        assert_eq!(read_array(&body, "withheld").unwrap_err(), "Invalid record value at withheld");
+        assert!(read_object(&body, "absent").unwrap().is_empty());
     }
 }
 
