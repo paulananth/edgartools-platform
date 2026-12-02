@@ -266,9 +266,12 @@ def test_without_confirm_nothing_is_granted():
 class _Schemas(_Database):
     """A database whose schemas PUBLIC can create in; `refuse` makes the revoke fail as a schema the administrator does not own."""
 
-    def __init__(self, refuse=False):
+    def __init__(self, refuse=False, keeps=False):
         super().__init__()
-        self.refuse = refuse
+        self.refuse, self.keeps = refuse, keeps
+
+    def fetchone(self):  # after a revoke, whether PUBLIC still can create
+        return (self.keeps,)
 
     def execute(self, statement, *args):
         if self.refuse and "REVOKE" in str(statement):
@@ -289,3 +292,8 @@ def test_listing_changes_nothing_and_a_schema_the_administrator_cannot_change_is
     assert not any("REVOKE" in s for s in listed.statements)
     with pytest.raises(Refused, match=r"data\.mdm: PUBLIC keeps CREATE \(RuntimeError\)"):
         close_public_create(_Schemas(refuse=True), "data", confirm=True)
+
+
+def test_a_revoke_that_changed_nothing_is_refused_because_the_administrator_does_not_own_the_schema():
+    with pytest.raises(Refused, match=r"data\.mdm: PUBLIC keeps CREATE \(the administrator does not own the schema\)"):
+        close_public_create(_Schemas(keeps=True), "data", confirm=True)
