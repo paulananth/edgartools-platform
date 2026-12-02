@@ -1,6 +1,6 @@
 # A prepared record carries a flag read beside it
 
-Priority: 97, tier 1, blocks ticket 22's resolution. Map: [Rebuild priorities](../map.md).
+Priority: 97, tier 1, blocks ticket 25's resolution. Map: [Rebuild priorities](../map.md).
 
 Type: task (engine code, small). Status: merged (#1013, 2026-10-16 13:43 ET); Ticket 22's Proving Run 2 is its last proof. Blocked by: none. Blocks: 22 (ISSUED_BY by issuer LEI).
 

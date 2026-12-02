@@ -1,6 +1,6 @@
 """Ticket 21: the cascade on the values the data quality rule leaves fit.
 
-`21-tiers.py` measured the operator's passes (2026-09-27) before ticket 22.
+`21-tiers.py` measured the operator's passes (2026-09-27) before ticket 25.
 This measures them as they will run, with the rulings since:
 
 - Each side's address is the one the quality rule (`quality.apply`, the
@@ -8,7 +8,7 @@ This measures them as they will run, with the rulings since:
   else its legal address; SEC's business address. A withheld address (an
   agent's, a placeholder) is never compared: only its country is.
 - An address (standardized street, 5-digit postcode, country) that more than
-  25 entities use across both sources is not compared either (ticket 22,
+  25 entities use across both sources is not compared either (ticket 25,
   "25, yes").
 - No jurisdiction test. A pair whose places of incorporation conflict binds
   like any other and is flagged as its own stratum: the proof decides

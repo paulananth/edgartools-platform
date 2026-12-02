@@ -9,7 +9,7 @@ Blocked by: 01
 
 Add `bench_families/attach_record_full.py` only. A word for combining two existing masters is refused. That decision stays on `rules test`. "attach" here is this family only. Ticket 08's "attach" means grouped rows. The page title tells them apart, and each file refuses the other family's words.
 
-This file can merge before ticket 22. The page ignores it until `attach_record.py` exists.
+This file can merge before ticket 25. The page ignores it until `attach_record.py` exists.
 
 - same identifier → `identifier_match@1`
 - how many that identifier allows → `identifier_cardinality@1`
@@ -20,7 +20,7 @@ This file can merge before ticket 22. The page ignores it until `attach_record.p
 ## Checklist
 
 - [x] `attach_record_full.py` is the only production file this ticket adds. `tests/unit/test_rules_try_attach_record_full.py` is new. 2026-11-26 00:20 ET
-- [x] The one-master and two-master cases written in these words match ticket 22. `tests/unit/test_rules_try_attach_record_full.py`. 2026-11-26 00:20 ET
+- [x] The one-master and two-master cases written in these words match ticket 25. `tests/unit/test_rules_try_attach_record_full.py`. 2026-11-26 00:20 ET
 - [x] A word for combining two existing masters is refused. `tests/unit/test_rules_try_attach_record_full.py`. 2026-11-26 00:20 ET
 - [x] Learning → skill: none. The file is a table of words over the engine's own policy keys. 2026-11-26 00:20 ET
 

@@ -19,7 +19,7 @@ Known leftover: the same identifier-declaration import as ticket 16. This ticket
 - [x] One pasted master returns attach. `tests/unit/test_rules_try_attach_record.py`. 2026-11-25 21:56 ET
 - [x] Two pasted masters return send to review. `tests/unit/test_rules_try_attach_record.py`. 2026-11-25 21:56 ET
 - [x] `propose` is not called and no database connection is opened. `tests/unit/test_rules_try_attach_record.py`. 2026-11-25 21:56 ET
-- [x] Learning → skill: none. The family is two calls to the existing source engine, and ticket 22's text names the plan. 2026-11-25 21:56 ET
+- [x] Learning → skill: none. The family is two calls to the existing source engine, and ticket 25's text names the plan. 2026-11-25 21:56 ET
 
 ## Answer
 
