@@ -49,7 +49,7 @@ sources:
     changes: The daily form index filtered to Forms 3, 4 and 5; filings after 10 p.m. ET are the next business day's
     cadence: Daily index nightly; insider data set quarterly
     access: No key; declare a user agent; 10 requests a second across all machines
-    capture: A fixed research cohort folder; no daily command
+    capture: Full SGML submissions in daily folders; the load also reads the retained cohort
   sec.thirteenf.filings:
     provider: SEC
     authority: https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets

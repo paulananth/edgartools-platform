@@ -5,3 +5,6 @@ inputs:
   p07-cohort:
     folder: sec.ownership/p07-cohort
     capture_name: ""
+  # Written by sec_daily_capture.py --source sec.ownership; each folder states its own revision.
+  daily:
+    folders: "sec.ownership/daily-*"
