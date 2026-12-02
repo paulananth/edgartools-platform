@@ -54,7 +54,10 @@ question needs it today" is not that word. Check it by listing the source's tabl
 **Meaningful names, a must.** A silver table, its readers and its columns are named for what they hold, in the words of the
 source's own form or standard (`CONTEXT.md` first), never for the provider's file, section or column code: a table is "the
 auditors of a private fund", not a schedule, a section number and a letter. The provider's code stays in the table's
-`definition` and each column's `source`, so a reader finds a table by its meaning and by its code. The name is the source's
+`definition` and each column's `source`, so a reader finds a table by its meaning and by its code. A column is named for
+its meaning too, never for its position or a number (`value1`, `year2`, `column_7`) nor the provider's column code: the
+name says what the value is (the price, the fiscal year, the amount held), and one column is split or described until it can be named
+so. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
 own term, not an invented one, and the operator approves each name one at a time. Reports, tickets and replies name a table
 by its meaning too; a code alone is not a name.
 
