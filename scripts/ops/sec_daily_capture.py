@@ -13,6 +13,9 @@ A source whose files a provider lists in a JSON file, not in a daily index (a mo
 `forms`: the listing's URL, the path to its items (`*` takes every value of a mapping), the item field and regular
 expression that pick a file, and a folder name for each (`monthly-{end:.6}`). Each picked file not yet in a complete folder is
 one delivery; `--plan` for such a source sends one request, the listing, and names the deliveries it would capture.
+An HTML listing sets `format: html`: `items` is an XPath selecting publication elements and `field` is their attribute
+(such as `href`). Select publication candidates broadly enough that a changed filename is refused, not hidden.
+Named `year` and `quarter` pattern groups supply the calendar quarter's end date when there is no `end` group.
 Each source uses its own daily-<yyyymmdd> folders under `CAPTURES` or `--captures` (local or S3).
 The window runs from the first captured date (or `--since`) to the latest date whose index is due:
 06:00 New York time the next day. Saturdays, Sundays and US federal holidays are excluded.
@@ -32,6 +35,7 @@ import json
 import os
 import re
 import sys
+from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from itertools import chain
 from pathlib import Path
@@ -86,14 +90,21 @@ def stamped(started: datetime, place: int) -> dict:
             "revision": capture_folders.revision(started, place)}
 
 
-def picked(body: bytes, items: str, field: str, pattern: str) -> list[tuple[dict, "re.Match"]]:
-    """The items of a JSON document at a dotted path (`*` takes every value of a mapping; a step that is not there gives
-    none), each with the match of `pattern` on its `field`; the items it does not match are left out."""
-    nodes = [json.loads(body)]
-    for step in items.split("."):
-        nodes = [value for node in nodes if isinstance(node, dict)
-                 for value in (node.values() if step == "*" else [node[step]] if step in node else [])]
-    found = [item for node in nodes for item in (node if isinstance(node, list) else [node]) if isinstance(item, dict)]
+def picked(body: bytes, items: str, field: str, pattern: str, *, format: str = "json") -> list[tuple[dict, "re.Match"]]:
+    """JSON items at a dotted path (`*` takes mapping values), or HTML element attributes at an XPath; each with its
+    field's pattern match. An absent path gives no items."""
+    if format == "html":
+        from lxml import html
+
+        found = [dict(node.attrib) for node in html.fromstring(body).xpath(items)]
+    elif format == "json":
+        nodes = [json.loads(body)]
+        for step in items.split("."):
+            nodes = [value for node in nodes if isinstance(node, dict)
+                     for value in (node.values() if step == "*" else [node[step]] if step in node else [])]
+        found = [item for node in nodes for item in (node if isinstance(node, list) else [node]) if isinstance(item, dict)]
+    else:
+        raise ValueError("A listing format is json or html")
     return [(item, match) for item in found if (match := re.fullmatch(pattern, str(item.get(field, ""))))]
 
 
@@ -150,9 +161,10 @@ def load_capture(source: str, root: Path | None = None) -> dict:
         raise ValueError(f"{path}: keys are {sorted(CAPTURE_KEYS)}; folder and documents are required; index is receipted or kept")
     if "listing" in body:
         listing = body["listing"]
-        if {"forms", "index"} & set(body) or set(listing) != LISTING_KEYS or not listing["delivery"].split("{")[0].endswith("-"):
+        if ({"forms", "index"} & set(body) or not LISTING_KEYS <= set(listing) or set(listing) - (LISTING_KEYS | {"format"})
+                or listing.get("format", "json") not in ("json", "html") or not listing["delivery"].split("{")[0].endswith("-")):
             raise ValueError(f"{path}: a listing capture has no forms or index, and its listing holds exactly {sorted(LISTING_KEYS)}; "
-                             "the delivery name starts with a fixed word and a hyphen (monthly-...)")
+                             "plus optional format (json or html); the delivery name starts with a fixed word and a hyphen (monthly-...)")
     for rule in body["documents"]:
         wrong = (set(rule) - DOCUMENT_KEYS) | (set(rule.get("expand", {})) - EXPAND_KEYS)
         if wrong or "url" not in rule or "into" not in rule or rule.get("on_missing", "stop") not in ("stop", "skip"):
@@ -184,16 +196,24 @@ def listed(spec: dict, body: bytes) -> list[dict]:
     folder's name, in name order. A listing with no match, or an item that starts like a pick and does not match it, is refused, so a changed listing never reads as no news."""
     listing = spec["listing"]
     found = {}
-    for item, match in picked(body, listing["items"], listing["field"], listing["pick"]):
+    for item, match in picked(body, listing["items"], listing["field"], listing["pick"], format=listing.get("format", "json")):
         fields = {**item, **match.groupdict()}
+        if "end" not in fields and {"year", "quarter"} <= fields.keys():
+            year, quarter = int(fields["year"]), int(fields["quarter"])
+            if not 1 <= quarter <= 4:
+                raise ValueError("A publication quarter is 1 through 4")
+            month = quarter * 3
+            fields["end"] = date(year, month, monthrange(year, month)[1]).strftime("%Y%m%d")
         name = listing["delivery"].format(**fields)
+        if name in found and found[name] != {**fields, "name": name}:
+            raise ValueError("A delivery names conflicting publication files")
         found[name] = {**fields, "name": name}
-    stem = re.match(r"[A-Za-z0-9_.-]*", listing["pick"])[0]
-    stray = [item for item, _ in picked(body, listing["items"], listing["field"], ".*")
-             if stem and str(item[listing["field"]]).startswith(stem)
+    stem = re.match(r"[A-Za-z0-9_./:-]*", listing["pick"])[0]
+    stray = [item for item, _ in picked(body, listing["items"], listing["field"], ".*", format=listing.get("format", "json"))
+             if (listing.get("format", "json") == "html" or stem and str(item[listing["field"]]).startswith(stem))
              and not re.fullmatch(listing["pick"], str(item[listing["field"]]))]
     if not found or stray:
-        raise ValueError(f"Not a listing this capture reads: {len(found)} items match the pick, {len(stray)} more start like it")
+        raise ValueError(f"Not a listing this capture reads: {len(found)} items match the pick, {len(stray)} unexpected publication candidates")
     return [found[name] for name in sorted(found)]
 
 
