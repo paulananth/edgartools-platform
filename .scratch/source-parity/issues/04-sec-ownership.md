@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by:
+Blocked by: hosted qualification waits for the active AWS load to finish and for the delivery to be available in hosted Bronze.
 
 ## Question
 
@@ -12,12 +12,12 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
+- [x] Three decisions recorded: MDM, RDM, silver, in the [onboarding log](../../onboarding/sec.ownership/onboarding-log.md) (2026-12-01 20:31 ET)
+- [x] Daily capture: owner-approved November 30 delivery; 1,224 filing receipts matched the index and all three targets selected every filing (2026-12-01 20:31 ET)
+- [x] Source inputs and provider metadata updated; existing registration covers all three targets. `rules check`, `rules sequence check`, and 652 affected tests passed (2026-12-01 20:31 ET)
+- [x] Disposable PostgreSQL: 9 retained submissions loaded by each of mastering, security symbols and silver; unchanged silver rerun loaded 0 (2026-12-01 20:31 ET)
 - [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Learning → skill: [provider registry](../../../skills/data-operations/PROVIDERS.md) records that the index leads to full SGML submissions, not the quarterly dataset, and that the load reads the daily and cohort deliveries (2026-12-01 20:31 ET)
 
 ## Independence
 

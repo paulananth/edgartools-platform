@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
-"""Capture the companies each business day's SEC form index names, one folder a date, in the layout the company load reads.
+"""Capture SEC company submissions or ownership filings named by each business day's form index.
 
     sec_daily_capture.py --plan                       the dates it would capture; sends no request
     sec_daily_capture.py [--until D] [--max-dates N]  capture them, oldest first
     sec_daily_capture.py --since D ...                the first capture, when no daily folder exists yet
 
-The dates are every business date with no complete `sec.submissions.company/daily-<yyyymmdd>` folder under the captures
-folder (`CAPTURES` or `--captures`: a folder, or s3://bucket/prefix), from the first captured date (or `--since`) to the
-latest date whose index is due: 06:00 New York time the next day. Saturdays, Sundays and US federal holidays have none.
+`--source sec.ownership` captures Forms 3, 4 and 5 and their amendments as complete SGML submissions.
+The default, `--source sec.company`, captures submissions JSON and the exchange ticker catalog.
+Each uses its own daily-<yyyymmdd> folders under `CAPTURES` or `--captures` (local or S3).
+The window runs from the first captured date (or `--since`) to the latest date whose index is due:
+06:00 New York time the next day. Saturdays, Sundays and US federal holidays are excluded.
 
-For each date: the form index (a 404 means the SEC published none: no folder, the run goes on, and the next run asks
-again; an answer that names no filing, or holds a filing line that cannot be read, stops the run), the exchange
-ticker catalog (once a run), and the submissions file of each company the index names (a 404 skips that company and is
-counted). Any other failure stops the run. The folder holds them as `all-76230` does, keyed by the date they were fetched,
-with the index beside them (`index/`) and `delivery.json`: the fetch's start as `observed_at`, and a revision of that time
-and the date's place in the run, so a later date's records rank above an earlier one's, and above a forced load's before it. Its receipts are written last: a date the run did not finish has
-none, and the next run captures it again.
+An index 404 leaves the date open. An unreadable index or missing ownership filing stops the capture
+without completing the date. A missing company submissions file is counted and skipped.
+Each completed folder keeps its index and `delivery.json` (observation time and revision).
+Receipts are written last; a valid index with no ownership filings is an index-only delivery.
 
 Every request carries the EDGAR identity (`EDGAR_IDENTITY`, from ~/.config/edgartools/edgar.env; never printed), at most
 9 a second. stdout holds counts only: one JSON line a date, then the run's total.
@@ -29,28 +28,40 @@ import os
 import re
 import sys
 from datetime import date, datetime, timedelta, timezone
+from itertools import chain
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator, NamedTuple
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
 
-FOLDERS = "sec.submissions.company/daily-*"
+COMPANY = "sec.company"
+OWNERSHIP = "sec.ownership"
+CAPTURE_PARENTS = {COMPANY: "sec.submissions.company", OWNERSHIP: OWNERSHIP}
 DATED = re.compile(r"daily-(\d{8})")
-INDEX = "https://www.sec.gov/Archives/edgar/daily-index/{day:%Y}/QTR{quarter}/form.{day:%Y%m%d}.idx"
+ARCHIVES = "https://www.sec.gov/Archives/"
+INDEX_PREFIX = f"{ARCHIVES}edgar/daily-index/"
+INDEX = INDEX_PREFIX + "{day:%Y}/QTR{quarter}/form.{day:%Y%m%d}.idx"
 TICKERS = "https://www.sec.gov/files/company_tickers_exchange.json"
 SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
+OWNERSHIP_FORMS = frozenset({"3", "4", "5", "3/A", "4/A", "5/A"})
+SUBMISSION_PATH = re.compile(r"edgar/data/(?P<cik>[0-9]{1,10})/(?P<accession>[0-9]{10}-[0-9]{2}-[0-9]{6})\.txt")
 # The index and the ticker catalog are this command's own requests. They are approved here, not in the source's rules:
 # sources/sec.company/source.yaml is part of the source's processing identity, so a prefix added there would make the
 # next load process every captured company file again.
-OWN_PREFIXES = ("https://www.sec.gov/Archives/edgar/daily-index/", TICKERS)
 LINE = re.compile(r"^(?P<form>\S[\S ]*?)\s{2,}(?P<company>.+?)\s{2,}(?P<cik>\d{1,10})\s+(?P<date>\d{8})\s+(?P<file>edgar/data/\S+)")
 NEW_YORK = ZoneInfo("America/New_York")
 DUE_HOUR = 6
 MONDAY, THURSDAY = 0, 3
 
 Get = Callable[[str], "bytes | None"]
+
+
+class Filing(NamedTuple):
+    form: str
+    cik: int
+    path: str
 
 
 def federal_holidays(year: int) -> set[date]:
@@ -93,9 +104,9 @@ def window(held: set[date], since: date | None, until: date | None, most: int | 
     return [day for day in dates if business_day(day) and day not in held][:most]
 
 
-def captured(captures: str) -> set[date]:
+def captured(captures: str, *, source: str = COMPANY) -> set[date]:
     """The dates that have a complete daily folder."""
-    found = capture_folders.complete(captures, FOLDERS)
+    found = capture_folders.complete(captures, f"{CAPTURE_PARENTS[source]}/daily-*")
     for folder in found:
         if not DATED.fullmatch(Path(folder).name):
             raise ValueError(f"{folder} is not a daily folder (daily-<yyyymmdd>): every folder the pattern names is loaded")
@@ -110,13 +121,12 @@ def submissions_url(cik: int) -> str:
     return SUBMISSIONS.format(cik=cik)
 
 
-def filings(index: bytes) -> list[tuple[str, int]]:
-    """Each filing line of a form index as (form, CIK); its header and rule lines name no filing. Refused unless it names a
-    filing and every line that names a filed document is read: a company of an unread line would never be captured."""
+def filings(index: bytes) -> list[Filing]:
+    """Read every filing line of a form index; never silently drop an unread filing."""
     lines = index.decode("latin-1").splitlines()
     found = [(line, LINE.match(line)) for line in lines]
     unread = sum(1 for line, match in found if not match and "edgar/data/" in line)
-    named = [(match["form"], int(match["cik"])) for _, match in found if match]
+    named = [Filing(match["form"], int(match["cik"]), match["file"]) for _, match in found if match]
     if unread or not named:
         raise ValueError(f"Not a form index this capture reads: {len(named)} filing lines read, {unread} unread")
     return named
@@ -126,7 +136,22 @@ def fetched_on(at: datetime) -> str:
     return f"{at.astimezone(timezone.utc):%Y/%m/%d}"
 
 
-def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], datetime]) -> list[dict]:
+def ownership_files(paths: list[str], get: Get) -> Iterator[tuple[str, bytes]]:
+    """Keep complete submissions under the SEC archive CIK and accession."""
+    for path in paths:
+        match = SUBMISSION_PATH.fullmatch(path)
+        if match is None:
+            raise ValueError("An ownership index row does not name a complete SEC submission")
+        body = get(f"{ARCHIVES}{path}")
+        if not body:
+            raise ValueError("An indexed ownership filing has no response body; the date remains incomplete")
+        cik, accession = match["cik"], match["accession"]
+        yield f"warehouse/bronze/filing_artifact/sec/cik={cik}/{accession}/{accession}.txt", body
+
+
+def capture(
+    captures: str, dates: list[date], get: Get, clock: Callable[[], datetime], *, source: str = COMPANY
+) -> list[dict]:
     """Capture each date into its folder, oldest first, and print its counts; the counts of every date."""
     catalog: list[tuple[str, bytes]] = []
     asked = 0
@@ -154,7 +179,7 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
             print(json.dumps(done[-1]), flush=True)
             continue
         named = filings(index)
-        companies = sorted({cik for _, cik in named})
+        companies = sorted({row.cik for row in named}) if source == COMPANY else []
         missing = 0
 
         def files():
@@ -169,27 +194,36 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
 
         stated = {"facts": {"observed_at": started.astimezone(timezone.utc).replace(microsecond=0).isoformat()},
                   "revision": capture_folders.revision(started, place)}
-        rows = capture_folders.write(captures, f"sec.submissions.company/daily-{day:%Y%m%d}", files(), stated,
-                                     kept=[(f"index/form.{day:%Y%m%d}.idx", index)])
-        done.append({"date": day.isoformat(), "index_lines": len(named), "companies": len(companies), "files": len(rows),
-                     "missing": missing, "requests": asked})
+        index_file = (f"index/form.{day:%Y%m%d}.idx", index)
+        folder = f"{CAPTURE_PARENTS[source]}/daily-{day:%Y%m%d}"
+        if source == OWNERSHIP:
+            paths = list(dict.fromkeys(row.path for row in named if row.form in OWNERSHIP_FORMS))
+            # Receipt the index even on a day with no filings. All ownership targets read only *.txt.
+            rows = capture_folders.write(captures, folder, chain((index_file,), ownership_files(paths, counted)), stated)
+            counts = {"files": len(rows) - 1}
+        else:
+            rows = capture_folders.write(captures, folder, files(), stated, kept=[index_file])
+            counts = {"companies": len(companies), "files": len(rows), "missing": missing}
+        done.append({"date": day.isoformat(), "index_lines": len(named), **counts, "requests": asked})
         print(json.dumps(done[-1]), flush=True)
     return done
 
 
-def prefixes() -> list[str]:
-    """The URL prefixes this capture may ask for: the company source's submissions feed, and its own two."""
+def prefixes(source: str = COMPANY) -> list[str]:
+    """Use only the provider paths needed by the selected capture."""
+    if source == OWNERSHIP:
+        return [INDEX_PREFIX, f"{ARCHIVES}edgar/data/"]
     from edgar_warehouse.rules import files
 
-    return [*files.source("sec.company")["acquisition"]["feeds"]["submissions"]["url_prefixes"], *OWN_PREFIXES]
+    return [INDEX_PREFIX, TICKERS, *files.source(COMPANY)["acquisition"]["feeds"]["submissions"]["url_prefixes"]]
 
 
-def sec_get(identity: str, rate: int) -> Get:
+def sec_get(identity: str, rate: int, *, source: str = COMPANY) -> Get:
     """A GET to the SEC through the platform's request code: an approved URL, the identity, at most `rate` a second; None
     for a 404."""
     from edgar_warehouse.workers import provider_transport as transport
 
-    approved = prefixes()
+    approved = prefixes(source)
 
     def get(url: str) -> bytes | None:
         body = io.BytesIO()
@@ -212,6 +246,8 @@ def at_least_one(text: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", choices=CAPTURE_PARENTS, default=COMPANY,
+                        help="the SEC source to capture (default: sec.company)")
     parser.add_argument("--plan", action="store_true", help="print the dates it would capture and send no request")
     parser.add_argument("--captures", default=capture_folders.CAPTURES, help="the captures folder (default: CAPTURES)")
     parser.add_argument("--since", type=date.fromisoformat,
@@ -221,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
     try:
-        held = captured(args.captures)
+        held = captured(args.captures, source=args.source)
         dates = window(held, args.since, args.until, args.max_dates, now())
     except ValueError as refused:
         print(refused, file=sys.stderr)
@@ -233,8 +269,9 @@ def main(argv: list[str] | None = None) -> int:
     if not identity:
         print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
         return 2
-    done = capture(args.captures, dates, sec_get(identity, args.rate), now)
-    total = {name: sum(one.get(name, 0) for one in done) for name in ("index_lines", "companies", "files", "missing", "requests")}
+    done = capture(args.captures, dates, sec_get(identity, args.rate, source=args.source), now, source=args.source)
+    fields = ("files",) if args.source == OWNERSHIP else ("companies", "files", "missing")
+    total = {name: sum(one.get(name, 0) for one in done) for name in ("index_lines", *fields, "requests")}
     print(json.dumps({"total": {"dates": len(done), "without_index": sum("index" in one for one in done), **total}}))
     return 0
 

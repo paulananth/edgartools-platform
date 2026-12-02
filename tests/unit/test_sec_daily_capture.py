@@ -6,12 +6,15 @@ import importlib.util
 import json
 import re
 from datetime import date, datetime, timezone
+from functools import partial
 from pathlib import Path
 
+import httpx
 import pytest
 
 import capture_folders
 from edgar_warehouse.mdm import raw_capture
+from edgar_warehouse.rules import files, loading
 from edgar_warehouse.workers import provider_transport as transport
 from tests.support.patching import checked
 
@@ -83,8 +86,8 @@ def test_an_answer_that_is_not_wholly_an_index_leaves_the_date_to_capture_again(
 
 def test_an_index_names_its_filings_and_each_company_once():
     filings = capture.filings(INDEX.encode())
-    assert len(filings) == 4 and filings[3] == ("SC 13G/A", 15)
-    assert sorted({cik for _, cik in filings}) == [15, 2000001, 2000002]
+    assert filings[-1] == ("SC 13G/A", 15, "edgar/data/15/0000000015-26-000004.txt")
+    assert sorted({filing.cik for filing in filings}) == [15, 2000001, 2000002]
 
 
 class Provider:
@@ -129,6 +132,68 @@ def test_a_date_is_captured_into_the_folder_the_company_load_reads_with_its_obse
         ("sec.submissions.company/daily-20261130", "2026-12-01T12:00:00+00:00", 2026120112000000000)]
 
 
+def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets(tmp_path, monkeypatch, capsys):
+    forms = ("3", "3/A", "4", "4/A", "5", "5/A")
+    paths = [f"edgar/data/42/0000000042-26-{n:06d}.txt" for n in range(1, 7)]
+    unrelated = [line for line in INDEX.splitlines(keepends=True) if not line.startswith("4 ")]
+    index = "".join(unrelated) + "".join(
+        f"{form:12}INVENTED OWNER    42  20261130  {path}\n" for form, path in zip(forms, paths, strict=True))
+    urls = [f"https://www.sec.gov/Archives/{path}" for path in paths]
+    asked = Provider({capture.index_url(date(2026, 11, 30)): index.encode(),
+                      **{url: f"invented SGML {n}".encode() for n, url in enumerate(urls)}})
+    monkeypatch.setattr(transport.httpx, "Client",
+                        partial(httpx.Client, transport=httpx.MockTransport(
+                            lambda request: httpx.Response(200, content=asked(str(request.url))))))
+    monkeypatch.setattr(transport.time, "sleep", lambda pause: None)
+    monkeypatch.setenv("EDGAR_IDENTITY", "Invented Name invented@example.com")
+    monkeypatch.setattr(capture, "now", lambda: NOON)
+    assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--since", "2026-11-30"]) == 0
+    assert asked.asked == [capture.index_url(date(2026, 11, 30)), *urls]
+    assert json.loads(capsys.readouterr().out.splitlines()[-1])["total"]["files"] == 6
+
+    folder = tmp_path / "sec.ownership/daily-20261130"
+    _, receipts = raw_capture.receipts(raw_capture.located(folder))
+    assert sorted(receipts) == ["index/form.20261130.idx", *[
+        f"warehouse/bronze/filing_artifact/sec/cik=42/{Path(path).stem}/{Path(path).name}" for path in paths]]
+    for n, key in enumerate(sorted(receipts)[1:]):
+        assert (folder / capture_folders.inside(key)).read_bytes() == f"invented SGML {n}".encode()
+    assert (folder / "index/form.20261130.idx").read_bytes() == index.encode()
+
+    spec = importlib.util.spec_from_file_location("load_jobs_for_ownership", ROOT / "skills/data-operations/scripts/load_jobs.py")
+    jobs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(jobs)
+    jobs.CAPTURES = str(tmp_path)
+    steps = {step["target"]: step for step in jobs.load_jobs() if step["source"] == "sec.ownership"}
+    assert steps.keys() == {"mastering", "security_symbols", "silver"}
+    for step in steps.values():
+        assert [(one["capture"], one.get("revision")) for one in jobs.loads(step)] == [
+            ("sec.ownership/p07-cohort", None), ("sec.ownership/daily-20261130", 2026120112000000000)]
+    assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--plan"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-30", "dates": []}
+
+
+def test_a_missing_ownership_filing_leaves_the_date_open(tmp_path):
+    day = date(2026, 11, 30)
+    asked = Provider({capture.index_url(day): INDEX.encode(),
+                      "https://www.sec.gov/Archives/edgar/data/2000002/0002000002-26-000002.txt": None})
+    with pytest.raises(ValueError, match="date remains incomplete"):
+        capture.capture(str(tmp_path), [day], asked, lambda: NOON, source=capture.OWNERSHIP)
+    assert capture.captured(str(tmp_path), source=capture.OWNERSHIP) == set()
+
+
+def test_a_valid_index_with_no_ownership_filings_completes_without_work_for_any_target(tmp_path):
+    day = date(2026, 11, 30)
+    index = "".join(line for line in INDEX.splitlines(keepends=True) if not line.startswith("4 "))
+    asked = Provider({capture.index_url(day): index.encode()})
+    counts = capture.capture(str(tmp_path), [day], asked, lambda: NOON, source=capture.OWNERSHIP)
+    assert counts[0]["files"] == 0 and asked.asked == [capture.index_url(day)]
+    assert capture.captured(str(tmp_path), source=capture.OWNERSHIP) == {day}
+    folder = tmp_path / "sec.ownership/daily-20261130"
+    reading = files.source("sec.ownership")
+    for target in ("mastering", "security_symbols", "silver"):
+        assert loading.cut_bundles(reading, target, folder) == []
+
+
 def test_later_dates_take_later_revisions_and_the_ticker_catalog_is_asked_once_a_run(tmp_path):
     asked = provider(**{capture.index_url(date(2026, 12, 1)): INDEX.encode()})
     capture.capture(str(tmp_path), [date(2026, 11, 30), date(2026, 12, 1)], asked, clock=lambda: NOON)
@@ -167,7 +232,8 @@ def test_every_url_the_capture_asks_for_is_one_its_authority_approves_and_no_oth
 def test_a_plan_names_the_window_and_sends_no_request(tmp_path, monkeypatch, capsys):
     (tmp_path / "sec.submissions.company/daily-20261125").mkdir(parents=True)
     (tmp_path / "sec.submissions.company/daily-20261125/receipts.jsonl").write_text("{}\n")
-    checked(monkeypatch, capture, "sec_get", lambda identity, rate: pytest.fail("a plan sends no request"))
+    checked(monkeypatch, capture, "sec_get",
+            lambda identity, rate, *, source=capture.COMPANY: pytest.fail("a plan sends no request"))
     monkeypatch.setattr(capture, "now", lambda: NOON)
     assert capture.main(["--plan", "--captures", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-25", "dates": ["2026-11-27", "2026-11-30"]}
@@ -179,16 +245,13 @@ def test_a_capture_needs_the_edgar_identity_and_never_prints_it(tmp_path, monkey
     assert "EDGAR_IDENTITY" in capsys.readouterr().err
     monkeypatch.setenv("EDGAR_IDENTITY", "Invented Name invented@example.com")
     monkeypatch.setattr(capture, "now", lambda: NOON)
-    checked(monkeypatch, capture, "sec_get", lambda identity, rate: provider())
+    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.COMPANY: provider())
     assert capture.main(["--captures", str(tmp_path), "--since", "2026-11-30"]) == 0
     out = capsys.readouterr().out
     assert "invented@example.com" not in out and json.loads(out.splitlines()[-1])["total"]["files"] == 3
 
 
 def test_a_request_carries_the_identity_takes_404_as_absent_and_never_leaves_its_approved_urls(monkeypatch):
-    import httpx
-    from functools import partial
-
     seen = []
 
     def sec(request):
