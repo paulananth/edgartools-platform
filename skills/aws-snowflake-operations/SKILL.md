@@ -12,14 +12,9 @@ Read before any AWS, Snowflake, Terraform, image or deploy command.
 **The platform lives in AWS account `690839588395` (current/active).** All `edgartools-*`
 resources, ECR images, ECS clusters, and Terraform state should target `690839588395`.
 
-**Account `077127448006` is DECOMMISSIONED and empty.**
-- **Final closure is a ROOT action.** The `cli-access` IAM user in `077127448006` *cannot*
-  close the account: closure or suspension is done through root sign-in or the AWS
-  Organizations management account. What was left in place is reaped when the account is closed.
-- **State backups** (the only surviving record of the destroyed account) live at
-  `~/edgartools-077-tfstate-backups-FINAL` and `infra/.aws-tfstate-backups/`.
-- Do NOT reprovision anything into `077127448006`. If an old ARN/bucket/`aws-prod-application.json`
-  still references `077127448006`, it is stale — the live target is `690839588395`.
+**Account `077127448006` is decommissioned.** Do not provision resources there. Its Terraform state backups are at
+`~/edgartools-077-tfstate-backups-FINAL` and `infra/.aws-tfstate-backups/`. Configuration references to it are stale;
+target `690839588395`. Final account closure requires the account root or AWS Organizations management account.
 
 ## One environment
 
@@ -188,26 +183,6 @@ front of it silently orders by the wrong one, so order by the alias instead.
   `ALTER POSTGRES INSTANCE ... RESET ACCESS FOR '<role>'` for *either* role, so run `mdm init` as the last
   database-mutating step after any reset. A reset also replaces that role's password, so it needs the operator's word.
 
-### Creating the hosted store in an empty account
-
-Check the account first: `snow sql --connection <name> -q "SHOW DATABASES"` and `"SHOW POSTGRES INSTANCES"`.
-A rebuilt account holds neither the `EDGARTOOLS_<ENV>` database nor an instance, and the account named in older
-notes is not the live one. The order:
-
-1. Use [`scripts/mdm_create_network_policy.sql`](scripts/mdm_create_network_policy.sql) with the `operations` database and schema of `rules/snowflake.yaml` for the network rule and policy. This is operational connectivity setup, independent of Gold; it does not create a Gold schema or approve a model destination. Preserve existing policy references until an approved relocation is verified.
-2. Use `pg_connect.py --create` from the Snowflake Postgres manage skill for a new instance, with the created network policy. Review compute family and storage before execution.
-3. `bootstrap-prod-mdm.sh`, which rotates both credentials and runs `mdm init` last. It rotates on every run
-   with no way to skip it, and a rotation needs the operator's word; without it, build the connection file from the
-   instance's saved credentials and run `mdm init` directly.
-
-- The network-policy SQL helper needs `snow sql --filename ... -D name=value --enable-templating JINJA`. Without
-  it the CLI leaves `{{ name }}` unreplaced and fails with `syntax error ... unexpected '{'`.
-- `CREATE POSTGRES INSTANCE` returns the generated admin and application credentials once, inside the `access_roles`
-  value. Send its output to a private file (`umask 077`, a folder outside the repository) and never to the terminal.
-  The instance stays `CREATING` for a short while; wait for `state` to read `READY` before connecting.
-- A Snowflake CLI result with a credential in it is redacted by key *and by value*: print only the named keys
-  you know are public (`state`, `host`, `compute_family`), never a slice of a value, since a slice of a password is a
-  leak.
 
 ## Pipeline and runtime rules
 
@@ -300,11 +275,7 @@ an application-owned object, and the mirror operator's own attempt gives "Insuff
 
 ## Credentials on the command line
 
-- Never pipe `snow sql ... RESET ACCESS` or `aws secretsmanager get-secret-value` output to
-  `head`/`tail`/`cat`/a bare variable capture, for any reason including debugging a downstream parsing
-  error — pipe straight into the credential-consuming script and put debug output (`type(pw)`, length,
-  key presence) *inside* that script. This leaked a live plaintext password into a transcript twice in one
-  session.
+- Send `snow sql ... RESET ACCESS` and `aws secretsmanager get-secret-value` output directly to the credential-consuming script. Keep diagnostics inside that script and print only non-sensitive metadata.
 
 Hosted MDM connection setup belongs to
 [Data Platform](../data-platform/SKILL.md#connection-urls-and-environment).
@@ -323,16 +294,9 @@ rule and the probe method.
 
 ## Image management
 
-There is one container image, and the build owns publishing it: the Loader image workflow (`.github/workflows/loader-image.yml`) builds it from every `main` push,
-beside CI and without waiting for it, smokes it, pushes it to both registries and reads the ECR tag back. A load only reads the image: neither load script builds,
-copies or pushes one, and nobody pushes by hand. An image can exist for a commit CI later fails; nothing in a load checks CI, so a red `main` is fixed by a new
-commit, whose image replaces it as the newest. Ask `bash infra/load-pipeline/image-status.sh` whether the newest `main` commit's image is published; a tag typed by
-hand holds the full 40-character commit, and a shortened one names nothing. The build signs in to AWS with a role the prod access Terraform root creates
-(its `github_actions_ecr_role_arn` output, set as the repository variable `ECR_PUSH_ROLE_ARN`); without the variable the image is in the first registry
-only, the workflow warns, and an AWS load refuses. A green workflow does not prove ECR has the image: with the variable empty the "Sign in to AWS" and
-"Push to ECR" steps are skipped (`gh run view <id>` shows both skipped; `gh variable get ECR_PUSH_ROLE_ARN` is empty), so ask `image-status.sh`, never the run's colour.
-Two ways out, the operator's choice: apply the role and set the variable (the build then publishes every later commit), or publish this one from the operator's
-machine (below). To publish an earlier `main` commit again, run the workflow by hand with that commit.
+The Loader image workflow owns routine builds and publication: it builds from every `main` push, smokes the image, publishes to GHCR and ECR, and reads the ECR tag back. Loads only read the image; they never build or copy it.
+
+Verify the newest `main` commit with `bash infra/load-pipeline/image-status.sh`; shortened commit tags are invalid. ECR publication requires the role output `github_actions_ecr_role_arn` from prod access Terraform and the repository variable `ECR_PUSH_ROLE_ARN`. When the variable is unset, the workflow publishes only to GHCR and AWS loads refuse the image. A green workflow does not prove ECR has the image; use the status script. If ECR publication fails, the operator-only fallback below copies the already-built image. To publish an earlier `main` commit, run the workflow for that commit.
 `infra/scripts/cleanup-ecr-images.sh` prunes ECR: a dry run unless `--apply`, which keeps every tagged image, refuses while a load runs
 and records who ran it and when. Add no non-AWS registry targets, SDKs, ODBC drivers or deployment steps to the image without an explicit architecture change.
 The image carries the runtime environment and the repository's code, nothing else: the Rust toolchain, `uv`, `pip` upgrades, wheels and the project and lock files
