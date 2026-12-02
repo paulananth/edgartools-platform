@@ -1723,6 +1723,24 @@ def mark_lane_stopped(steps: list[dict], state: Path, lane: str) -> None:
             note(f"{step['name']} stopped: not done, its lane's process ended", state)
 
 
+def with_waits(steps: list[dict], named: list[str]) -> list[str]:
+    """The named steps and every step they wait for, each after what it waits for: the steps an execution must name so none
+    waits for what cannot come (a named step runs alone, in the given order). A name that is no step stays, for `wait_problems`."""
+    by_name = {step["name"]: step for step in steps}
+    order: list[str] = []
+
+    def add(name: str) -> None:
+        if name in order:
+            return
+        for need in by_name.get(name, {}).get("waits_for") or []:
+            add(need)
+        order.append(name)
+
+    for name in named:
+        add(name)
+    return order
+
+
 def wait_problems(steps: list[dict], named: list[str] | None = None, done: set[str] = frozenset()) -> list[str]:
     """Every wait that could never end, before any step runs: a needed step that does not exist; lanes that cannot finish
     (a step waiting, through other lanes, on a later step of its own lane); and, for named steps run in order, a needed step
@@ -2213,7 +2231,9 @@ def main() -> int:
                              "pipeline runs it; with --plan it only checks)")
     parser.add_argument("--mark-stopped", action="store_true",
                         help="with --lane: record its steps not done as stopped (the pipeline, after a lane's process ended)")
-    parser.add_argument("--steps", help="with --begin: the named steps of the load, in order, comma-separated")
+    parser.add_argument("--steps", help="with --begin or --closure: the named steps of the load, in order, comma-separated")
+    parser.add_argument("--closure", action="store_true",
+                        help="with --steps: print the execution input that names those steps and every step they wait for, in order")
     parser.add_argument("--auto", action="store_true", help="watch the loads and start each step when its lane is free")
     parser.add_argument("--slots", type=int, default=max(2, min(os.cpu_count() or 2, int(
         os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2**30 // 2))), help="loads running at once")
@@ -2239,6 +2259,12 @@ def main() -> int:
         return 0
     if args.lane_count:
         print(len({step["lane"] for step in steps}))
+        return 0
+    if args.closure:
+        if not args.steps:
+            print("--closure names its steps with --steps", file=sys.stderr)
+            return 2
+        print(json.dumps({"steps": with_waits(steps, args.steps.split(","))}))
         return 0
     if args.list:
         for step in steps:
