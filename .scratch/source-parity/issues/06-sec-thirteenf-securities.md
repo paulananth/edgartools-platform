@@ -1,7 +1,7 @@
 # sec.thirteenf.securities: meet the one-source standard
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
@@ -12,12 +12,12 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
-- [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Three decisions recorded in `.scratch/onboarding/sec.thirteenf.securities/onboarding-log.md`: MDM unchanged, RDM 13(f) status list waits on provider permission (ticket 27), silver unchanged (2026-12-01 21:18 ET)
+- [ ] ~~Capture~~ deferred to ticket 26: the capture command cannot fetch an information-table document yet; a code change
+- [ ] ~~Source files, registration points and tests updated~~ deferred to ticket 26: no configuration changes without the capture
+- [ ] ~~One disposable-store load proved~~ deferred to ticket 26
+- [ ] ~~AWS: image~~ deferred to ticket 26: no new image or table
+- [x] Learning → skill: none (2026-12-01 21:18 ET)
 
 ## Independence
 

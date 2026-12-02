@@ -93,6 +93,6 @@ time:
   as_at: observed_at
   event_time: filing_date
 partition: []
-load_mode: append
-why: 'A filing is transaction data: one row per filed document and filer, keyed by its accession number and CIK, linked to the Company by a join on master_binding. Append, since a filed document never changes.'
+load_mode: upsert
+why: 'A filing is transaction data: one row per filed document and filer, keyed by its accession number and CIK, linked to the Company by a join on master_binding. Upsert: each capture folder states its own observed_at, so a filing listed in the all-filers folder and again in a daily folder arrives with a later observed_at, and an append table refuses the changed row.'
 checks: []

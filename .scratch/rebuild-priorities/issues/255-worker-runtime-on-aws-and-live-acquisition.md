@@ -18,5 +18,5 @@ What does it take to run the configured pipelines on AWS (Step Functions, task d
 - [ ] Source activation of `sec.submissions.person` (from ticket 11): the same acquisition proof
 - [ ] `rules run --target mdm` end to end (from ticket 02)
 - [ ] The live SEC Company qualification (from ticket 03, L8; parked by the operator until AWS: `.planning/workstreams/sec-company-live-qualification-20261013/TICKET.md`)
-- [ ] Live acquisition through `provider.capture` runs on the worker runtime on AWS (it runs on the machine today, one unit at a time under the shared provider lease, and is qualified offline; moved from ticket 229)
+- [ ] Live acquisition through `provider.capture` runs on the worker runtime on AWS (it runs on the machine today, one unit at a time under the shared provider lease, and is qualified offline; moved from ticket 259)
 - [ ] Learning → skill: name the skill line this ticket changed, or write "none".

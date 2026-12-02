@@ -2,6 +2,10 @@
 # A load step loads them all, in this order, or the one it names with `input:`. Read by the load only: no rules version holds it.
 # `capture_name` is what the delivery is called in its capture run, an input of its records, so it stays as the store was loaded.
 inputs:
-  p07-managers:
-    folder: sec.thirteenf.filings/p07-managers
+  all-76230:
+    folder: sec.submissions.company/all-76230
     capture_name: ""
+  # Company acquisition captures every filer named by the daily index, including 13F filers.
+  # Read all complete daily deliveries; these are updates, not full replacement snapshots.
+  daily:
+    folders: "sec.submissions.company/daily-*"

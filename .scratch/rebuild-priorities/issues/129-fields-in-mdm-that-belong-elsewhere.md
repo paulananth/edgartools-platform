@@ -14,7 +14,7 @@ data-onboarding skill's map rules:
 
 1. `issuer_lei` on the N-PORT Security: an LEI identifies a Company ("A value
    of another kind stays out of this kind"); the Security reaches its issuer by
-   ISSUED_BY (ticket 22). The filed LEI is evidence of the holding.
+   ISSUED_BY (ticket 25). The filed LEI is evidence of the holding.
 2. `gleif_last_update` and `gleif_next_renewal` on the Company: GLEIF's
    record-keeping dates; they change at each renewal and give the Company a new
    version without a change in the entity. GLEIF's record already carries

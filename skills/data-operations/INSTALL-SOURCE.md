@@ -45,6 +45,12 @@ Test and clear a source run (Edgar Intelligence daily-run runbook).
 A source is onboarded when it has run end to end on this machine and then on AWS. Do each step for the one source; none is
 left for later. Record each result in the onboarding log.
 
+**Onboarding writes configuration and runs the generic scripts; it never writes code.** A source is files under
+`sources/`, lines in the registration files and the commands named below. A step that seems to need a code edit
+(a test's hardcoded list, a recorded answer typed by hand, a script that reads only the main checkout) is a gap in a
+generic script: stop, write the ticket for the script, and ask before coding. Two gaps are open today: step 3's lists and
+recorded answers.
+
 **Locally**
 1. **Write the source** into `sources/<source>/` (data-onboarding): reader, silver spec, `inputs.yaml`, Mapping Document.
    The Mapping Document needs `openpyxl` in the environment that runs `rules mapdoc --root rules --only <source> write`.
@@ -54,12 +60,15 @@ left for later. Record each result in the onboarding log.
    critical path has no priority), `destination/authorised_data_sharing.yaml` and `sources/managed-mirror.yaml` (each
    silver table, in sorted order), `sources/providers.yaml` and the registry row in `PROVIDERS.md` (the provider's own
    facts), and the recorded steps in `tests/unit/load_target_steps.json` (written from the target's shape, never typed).
-3. **Update the tests that name every source or step** (`test_source_sequence`, the installed-bundle sequence test,
-   `test_load_jobs`, the mastering architecture test): run `tests/unit` once before pushing, since CI runs all of
-   them and each missed list is another CI round.
+3. **Regenerate what the change shifts; type nothing.** A change to a kind's fields moves its Mapping Document
+   (`rules mapdoc --root rules write`, all documents at once) and the recorded answers that hash its records (the mapper
+   outcomes, the cohort hash, the mastering records fixture). Those answers are written by running the failing test once
+   and recording what it produced, never edited by hand; a source that adds a silver table or step also shifts the tests
+   that name every source or step. Run `tests/unit` once before pushing: CI runs all of them and each missed list is another round.
 4. **Read real captured files through the reader** and compare its row count with an independent count of the same
    files; then load once into a disposable store ([LOAD.md](../data-onboarding/LOAD.md)) and read back the silver
-   table's count.
+   table's count. A silver table whose key a later capture folder lists again (a record in a provider's recent list) is
+   `upsert`: each folder carries its own `observed_at`, which an append table refuses as a changed row.
 
 **On AWS**
 5. **Merge, then publish the image of the merge commit.** The build publishes to the first registry; when ECR has no

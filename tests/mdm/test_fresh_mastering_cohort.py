@@ -21,4 +21,4 @@ def test_the_cohort_records_are_the_recorded_ones():
     import json
 
     actual = json.dumps(cohort()[2], sort_keys=True).encode()
-    assert hashlib.sha256(actual).hexdigest() == "6df55a7ea37e43fe76df6b07793125174f2f69c0834d1fc42fe8167dc690f0a4"
+    assert hashlib.sha256(actual).hexdigest() == "9d0d8f9221e949563337cd755a08cb8876c726d0213eb6ad9d10a1b26d61870c"

@@ -1812,7 +1812,7 @@ def test_a_dated_folder_that_states_no_delivery_stops_the_load_by_name(tmp_path,
 
 
 @pytest.mark.parametrize("step, observed", [("company", "2026-12-01T11:00:00+00:00"), ("person", None),
-                                            ("ipo", "2026-12-01T11:00:00+00:00")])
+                                            ("ipo", "2026-12-01T11:00:00+00:00"), ("13f-filings", None)])
 def test_each_load_of_the_company_submissions_takes_each_complete_daily_folder_after_its_own(tmp_path, monkeypatch, step, observed):
     captures = tmp_path / "captures"
     dated(captures, "sec.submissions.company/daily-20261130", {"facts": {"observed_at": "2026-12-01T11:00:00+00:00"}, "revision": 20261130})
@@ -1860,7 +1860,7 @@ def test_each_step_resolves_to_the_folder_its_source_names():
         'ownership': ['sec.ownership/p07-cohort'],
         'ownership-symbols': ['sec.ownership/p07-cohort'],
         'ownership-silver': ['sec.ownership/p07-cohort'],
-        '13f-filings': ['sec.thirteenf.filings/p07-managers'],
+        '13f-filings': ['sec.submissions.company/all-76230'],
         'company-facts': ['company-facts/cohort-json'],
         'registration': ['sec.registration/s1-f1-originals'],
         'ipo': ['sec.submissions.company/all-76230'],

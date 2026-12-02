@@ -27,7 +27,7 @@ Skills: data-onboarding, data-operations (INSTALL-SOURCE, PROVIDERS). Execution 
 - [sec.company](issues/02-sec-company.md): No silver detail beyond the master; decide whether any company fact outside the master belongs in silver, else record 'none' and close.
 - [sec.submissions.person](issues/03-sec-submissions-person.md): Same files as sec.company read for people; decide silver and RDM needs, else close with the decision.
 - [sec.ownership](issues/04-sec-ownership.md): No daily capture: a capture command for forms 3, 4 and 5 named by the daily index, then a daily inputs pattern.
-- [sec.thirteenf.filings](issues/05-sec-thirteenf-filings.md): No daily or quarterly capture; the recent list may omit filings, so decide the capture.
+- [sec.thirteenf.filings](issues/05-sec-thirteenf-filings.md): Recent metadata from shared submissions captures; daily updates. The operator scoped older history separately.
 - [sec.thirteenf.securities](issues/06-sec-thirteenf-securities.md): The official list is not read; decide the quarterly capture and the status-flag comparison.
 - [sec.nport.registrant](issues/07-sec-nport-registrant.md): No silver detail and one quarter captured: decide silver and a quarterly capture.
 - [sec.nport.fund](issues/08-sec-nport-fund.md): Same as the registrant ticket for the fund series table.
@@ -43,3 +43,9 @@ Skills: data-onboarding, data-operations (INSTALL-SOURCE, PROVIDERS). Execution 
 - [iapd.adv.fund](issues/18-iapd-adv-fund.md): No silver detail for the private fund tables: decide silver; monthly capture shared with iapd.adv.
 - [gleif](issues/19-gleif.md): No silver detail (Level 2 relationships, reporting exceptions): decide silver and RDM code lists.
 - [openfigi](issues/20-openfigi.md): No silver detail and no change feed: decide silver and the re-map schedule.
+<<<<<<< Updated upstream
+- [Recorded answers by one command](issues/22-recorded-answers-by-one-command.md): onboarding edits no test.
+- [Append table refused before the load](issues/23-append-table-refused-before-the-load.md): a check in seconds, not a 23-minute load.
+=======
+- [13F filing history](issues/25-sec-thirteenf-filing-history.md): Older submissions pages and their historical completeness, separately scoped from ticket 05.
+>>>>>>> Stashed changes

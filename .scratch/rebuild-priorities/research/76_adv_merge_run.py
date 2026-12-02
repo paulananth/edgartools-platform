@@ -8,7 +8,7 @@ masters:
 
 1. the cm27 SEC Companies (6,726 records), so the SEC-GLEIF name rules bind;
 2. GLEIF Level 1: the cm27 cohort's records and the N-PORT issuer records
-   (ticket 22's set), through the real reading and `mdm.prepare`; since ticket
+   (ticket 25's set), through the real reading and `mdm.prepare`; since ticket
    97 GLEIF is an LEI source, so a custodian LEI a GLEIF-bound Company holds
    joins it, and an LEI on two Companies goes to review;
 3. all 13 local Form ADV months through the real chain (both source extracts,
