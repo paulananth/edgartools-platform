@@ -215,8 +215,9 @@ def composite_links(con, profiles: dict[str, list[dict]], keys: dict[str, list[l
                 if f_part == p_part or not set(key) <= {c["name"] for c in columns}:
                     continue
                 cols = ", ".join(map(sql_name, key))
+                text = ", ".join(f"CAST({sql_name(c)} AS VARCHAR)" for c in key)  # one part reads a column as a number, another as text
                 f_rows, hits = con.execute(
-                    f"SELECT count(*), count(*) FILTER (WHERE ({cols}) IN (SELECT ({cols}) FROM {sql_name(p_part)})) "
+                    f"SELECT count(*), count(*) FILTER (WHERE ({text}) IN (SELECT ({text}) FROM {sql_name(p_part)})) "
                     f"FROM (SELECT DISTINCT {cols} FROM {sql_name(f_part)})").fetchone()
                 sigma = hits / f_rows if f_rows else 0.0
                 if sigma < THETA:
