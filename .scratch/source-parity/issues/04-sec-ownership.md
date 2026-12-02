@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: hosted qualification waits for the active AWS load to finish and for the delivery to be available in hosted Bronze.
+Blocked by: production ECR lacks the merged loader image; workflow publishing requires its ECR role and `ECR_PUSH_ROLE_ARN`.
 
 ## Question
 
@@ -16,7 +16,9 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 - [x] Daily capture: owner-approved November 30 delivery; 1,224 filing receipts matched the index and all three targets selected every filing (2026-12-01 20:31 ET)
 - [x] Source inputs and provider metadata updated; existing registration covers all three targets. `rules check`, `rules sequence check`, and 652 affected tests passed (2026-12-01 20:31 ET)
 - [x] Disposable PostgreSQL: 9 retained submissions loaded by each of mastering, security symbols and silver; unchanged silver rerun loaded 0 (2026-12-01 20:31 ET)
-- [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
+- [ ] AWS: loader image in ECR, one-step load, mirror refresh and catalog readback
+  - [x] Hosted Bronze has the November 30 delivery (1,224 filing receipts), both hosted silver specs matched, and both tables were replicating (2026-12-01 20:48 ET)
+  - [ ] Restore the load logins for the qualifying run only, then verify the deletion schedule
 - [x] Learning → skill: [provider registry](../../../skills/data-operations/PROVIDERS.md) records that the index leads to full SGML submissions, not the quarterly dataset, and that the load reads the daily and cohort deliveries (2026-12-01 20:31 ET)
 
 ## Independence
