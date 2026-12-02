@@ -50,7 +50,7 @@ without waiting for it, and publishes it to both registries; a load only reads i
   `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every lane, read only, and
   `{"steps": ["<step>"], "plan": true}` one step. Each AWS task starts with an empty state file, so named `steps` start only with every step they
   wait for named before them (`waits_for` in `rules/load-jobs.yaml`): build the input with
-  `python skills/data-operations/scripts/load_jobs.py --closure --steps <step>,<step>`, which prints the `--input` JSON naming
+  `load_jobs.py --closure --steps <step>,<step>` (read only; run as "In a checkout" below says), which prints the `--input` JSON naming
   them and every step they wait for, in order. A step whose input is already loaded finishes with no documents. The execution refuses a second load (another execution, or a load task still running), starts one
   16 vCPU, 32 GB ARM Fargate task, waits for its worker, runs the load state machine, and stops the task however the load ended. It holds no
   provider identity (captured files only). It costs about 0.65 USD an hour and stops itself after `max_hours` (24).
