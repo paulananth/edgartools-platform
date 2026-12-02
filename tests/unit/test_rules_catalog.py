@@ -1427,3 +1427,24 @@ def test_every_declared_source_states_what_its_provider_says():
     entries = catalog.files.load(catalog.files.sources_root() / "providers.yaml")["sources"]
     declared = {path.parent.name for path in catalog.files.sources_root().glob("*/source.yaml")}
     assert declared == set(entries)
+
+
+def _descriptions(node, found=None):
+    found = [] if found is None else found
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "description" and isinstance(value, str):
+                found.append(value)
+            _descriptions(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _descriptions(value, found)
+    return found
+
+
+def test_no_catalog_description_holds_text_the_server_reads_as_a_tag():
+    """The catalog server drops `<word>` from a description as markup, so the readback of the published text differs."""
+    import re
+
+    tagged = [text for text in _descriptions(catalog.plan()) if re.search(r"<[^>\s][^>]*>", text)]
+    assert tagged == []
