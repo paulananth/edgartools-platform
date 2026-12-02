@@ -43,9 +43,7 @@ Skills: data-onboarding, data-operations (INSTALL-SOURCE, PROVIDERS). Execution 
 - [iapd.adv.fund](issues/18-iapd-adv-fund.md): No silver detail for the private fund tables: decide silver; monthly capture shared with iapd.adv.
 - [gleif](issues/19-gleif.md): No silver detail (Level 2 relationships, reporting exceptions): decide silver and RDM code lists.
 - [openfigi](issues/20-openfigi.md): No silver detail and no change feed: decide silver and the re-map schedule.
-<<<<<<< Updated upstream
 - [Recorded answers by one command](issues/22-recorded-answers-by-one-command.md): onboarding edits no test.
 - [Append table refused before the load](issues/23-append-table-refused-before-the-load.md): a check in seconds, not a 23-minute load.
-=======
+- [Register accepts a load mode change](issues/24-register-accepts-a-load-mode-change.md): no hand update of the registry.
 - [13F filing history](issues/25-sec-thirteenf-filing-history.md): Older submissions pages and their historical completeness, separately scoped from ticket 05.
->>>>>>> Stashed changes
