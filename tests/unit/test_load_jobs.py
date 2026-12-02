@@ -1568,6 +1568,18 @@ def test_a_lane_that_breaks_records_its_steps_not_done_as_stopped(tmp_path, monk
     assert chain.failed_steps(state) == {"a1", "a2"}
 
 
+def test_named_steps_come_with_every_step_they_wait_for_so_none_is_refused():
+    """Measured: an execution that named five steps was refused in 44 seconds because they waited on four steps it did
+    not name. The closure names each step after what it waits for, and nothing else."""
+    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B", waits=["a2"]), _step("c1", "C", waits=["b1", "a1"]),
+             _step("d1", "D")]
+    named = chain.with_waits(steps, ["c1"])
+    assert named == ["a2", "b1", "a1", "c1"]
+    assert chain.wait_problems(steps, named=named) == []
+    assert chain.with_waits(steps, ["b1", "a2"]) == ["a2", "b1"]
+    assert chain.with_waits(steps, ["nothing"]) == ["nothing"]
+
+
 def test_a_load_whose_step_would_wait_on_what_cannot_come_is_refused_before_any_step_runs():
     """Measured: named steps ran six loads, then one waited on a step not in the run, and would have until its timeout.
     Every wait is checked before the first step: a needed step that does not exist, a later step of its own lane, or, for
