@@ -196,3 +196,14 @@ def test_a_link_from_text_to_a_number_and_blank_values_are_no_pair():
     con.executemany("INSERT INTO b VALUES (?, ?)", [("0001", "O1"), ("2", "O2"), ("X1", "O3"), ("3", "  ")])
     found = keys.pairing(con, "a", "code", "b", "other", on=[("a_id", "id")])
     assert (found["distinct_pairs"], found["a_without_b"], found["one_holds_the_other"]) == (2, 3, 0)
+
+
+def test_a_composite_key_read_as_a_number_in_one_part_and_text_in_another_still_links():
+    """Measured: a monthly file's tables named the same two columns, one table's read as numbers and another's as text, and the
+    profile stopped with a type error; the values are compared as text."""
+    con = duckdb.connect()
+    con.execute("CREATE TABLE owner AS SELECT * FROM (VALUES (1, 10), (2, 20), (3, 30)) t(filing, ref)")
+    con.execute("CREATE TABLE detail AS SELECT * FROM (VALUES ('1', '10'), ('1', '10'), ('2', '20')) t(filing, ref)")
+    profiles = {"owner": [{"name": "filing"}, {"name": "ref"}], "detail": [{"name": "filing"}, {"name": "ref"}]}
+    links = keys.composite_links(con, profiles, {"owner": [["filing", "ref"]], "detail": []})
+    assert [(l["from"]["part"], l["to"]["part"], l["inclusion"]) for l in links] == [("detail", "owner", 1.0)]
