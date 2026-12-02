@@ -401,3 +401,87 @@ def test_two_filings_of_one_company_are_two_selected_rows_and_one_unit_for_the_c
     asked = provider(**{capture.index_url(date(2026, 11, 30)): index.encode()})
     (count,) = capture.capture(str(tmp_path), [date(2026, 11, 30)], asked, lambda: NOON)
     assert (count["selected"], count["units"]) == (5, 3)
+
+
+ADV_LISTING = json.dumps({"advFilingData": {
+    "2026": {"files": [{"fileName": "ADV_Filing_Data_20260601_20260630.zip", "year": "2026"},
+                       {"fileName": "ADV_Filing_Data_20260701_20260731.zip", "year": "2026"},
+                       {"fileName": "ADV_Other_20260701_20260731.zip", "year": "2026"}]},
+    "note": "a text value is no mapping",
+    "2025": {"files": [{"fileName": "ADV_Filing_Data_20251201_20251231.zip", "year": "2025"}]},
+    "empty": {}}}).encode()
+LISTED = "https://invented.example/reports/listing.json"
+
+
+def listing_capture(**more):
+    return {"folder": "invented.adv", "listing": {
+        "url": LISTED, "items": "advFilingData.*.files", "field": "fileName",
+        "pick": r"ADV_Filing_Data_(?P<start>[0-9]{8})_(?P<end>[0-9]{8})\.zip", "delivery": "monthly-{end:.6}"},
+        "documents": [{"url": "https://invented.example/reports/{year}/{fileName}", "into": "{fileName}"}], **more}
+
+
+def test_a_listing_names_the_files_its_pick_matches_and_a_folder_for_each():
+    found = capture.listed(listing_capture(), ADV_LISTING)
+    assert [(one["name"], one["fileName"], one["year"]) for one in found] == [
+        ("monthly-202512", "ADV_Filing_Data_20251201_20251231.zip", "2025"),
+        ("monthly-202606", "ADV_Filing_Data_20260601_20260630.zip", "2026"),
+        ("monthly-202607", "ADV_Filing_Data_20260701_20260731.zip", "2026")]
+    with pytest.raises(ValueError, match="no item matches"):
+        capture.listed(listing_capture(), b'{"advFilingData": {"2026": {"files": []}}}')
+
+
+@pytest.mark.parametrize("held, since, until, most, names", [
+    ([], date(2026, 6, 1), None, None, ["monthly-202606", "monthly-202607"]),
+    ([], date(2026, 6, 1), date(2026, 6, 30), None, ["monthly-202606"]),
+    ([], date(2025, 1, 1), None, 2, ["monthly-202512", "monthly-202606"]),
+    (["monthly-202606"], None, None, None, ["monthly-202607"]),  # after the newest held
+    (["monthly-202606"], date(2025, 1, 1), None, None, ["monthly-202512", "monthly-202607"])])  # never a held one again
+def test_the_deliveries_to_capture_are_the_listed_ones_with_no_folder_after_the_newest_held_or_since(held, since, until, most, names):
+    found = capture.listed(listing_capture(), ADV_LISTING)
+    assert [one["name"] for one in capture.pending(held, found, since, until, most)] == names
+
+
+def test_a_first_listing_capture_names_its_start():
+    with pytest.raises(ValueError, match="--since"):
+        capture.pending([], capture.listed(listing_capture(), ADV_LISTING), None, None, None)
+
+
+def test_each_listed_file_is_captured_into_its_own_folder_with_its_observation_and_revision(tmp_path, monkeypatch):
+    checked(monkeypatch, capture, "load_capture", lambda source, root=None: listing_capture())
+    asked = Provider({"https://invented.example/reports/2026/ADV_Filing_Data_20260701_20260731.zip": b"invented zip",
+                      "https://invented.example/reports/2025/ADV_Filing_Data_20251201_20251231.zip": b"older invented zip"})
+    chosen = [one for one in capture.listed(listing_capture(), ADV_LISTING) if one["name"] in ("monthly-202512", "monthly-202607")]
+    counts = capture.capture_listing(str(tmp_path), chosen, asked, lambda: NOON, source="invented.adv")
+    assert counts == [{"delivery": "monthly-202512", "files": 1, "requests": 1}, {"delivery": "monthly-202607", "files": 1, "requests": 1}]
+    assert capture.held_deliveries(str(tmp_path), listing_capture()) == ["monthly-202512", "monthly-202607"]
+    folder = tmp_path / "invented.adv/monthly-202607"
+    assert (folder / "ADV_Filing_Data_20260701_20260731.zip").read_bytes() == b"invented zip"
+    revisions = [capture_folders.delivery(str(tmp_path), f"invented.adv/{name}")["revision"] for name in ("monthly-202512", "monthly-202607")]
+    assert revisions == sorted(revisions) and len(set(revisions)) == 2
+
+
+def test_a_listed_file_the_provider_no_longer_serves_leaves_its_delivery_open(tmp_path, monkeypatch):
+    checked(monkeypatch, capture, "load_capture", lambda source, root=None: listing_capture())
+    asked = Provider({"https://invented.example/reports/2026/ADV_Filing_Data_20260701_20260731.zip": None})
+    chosen = [one for one in capture.listed(listing_capture(), ADV_LISTING) if one["name"] == "monthly-202607"]
+    with pytest.raises(ValueError, match="delivery remains incomplete"):
+        capture.capture_listing(str(tmp_path), chosen, asked, lambda: NOON, source="invented.adv")
+    assert capture.held_deliveries(str(tmp_path), listing_capture()) == []
+
+
+def test_a_listing_capture_has_no_forms_and_exactly_the_listing_keys(tmp_path):
+    (tmp_path / "rules").mkdir()
+    (tmp_path / "sources/invented").mkdir(parents=True)
+    for body, why in ((listing_capture(forms=["10-Q"]), "no forms or index"),
+                      ({**listing_capture(), "listing": {"url": LISTED}}, "exactly"),
+                      ({**listing_capture(), "listing": {**listing_capture()["listing"], "delivery": "{end}"}}, "hyphen")):
+        (tmp_path / "sources/invented/capture.yaml").write_text(json.dumps(body))
+        with pytest.raises(ValueError, match=why):
+            capture.load_capture("invented", tmp_path / "rules")
+
+
+def test_the_real_adv_capture_file_names_the_listing_and_the_file_it_approves():
+    spec = capture.load_capture("iapd.adv")
+    assert capture.prefixes("iapd.adv") == ["https://reports.adviserinfo.sec.gov/reports/foia/reports_metadata.json",
+                                            "https://reports.adviserinfo.sec.gov/reports/foia/advFilingData/"]
+    assert capture.delivery_prefix(spec) == "monthly-"

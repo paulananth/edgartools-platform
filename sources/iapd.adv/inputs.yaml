@@ -8,3 +8,6 @@ inputs:
   p07-2026-06:
     folder: iapd.adv/p07-2026-06
     capture_name: "06"
+  # Written by sec_daily_capture.py --source iapd.adv; each folder states its own revision.
+  monthly:
+    folders: "iapd.adv/monthly-*"

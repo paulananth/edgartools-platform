@@ -1,0 +1,15 @@
+# What the capture fetches for this source (scripts/ops/sec_daily_capture.py reads it; no load does), and for iapd.adv.fund,
+# which reads the same monthly files. The provider lists its monthly Form ADV filing data in a JSON file; each listed
+# ADV_Filing_Data zip is one delivery, `monthly-<yyyymm>` after the month of its last day. A file the listing names that
+# the provider no longer serves stops the delivery.
+folder: iapd.adv
+listing:
+  url: https://reports.adviserinfo.sec.gov/reports/foia/reports_metadata.json
+  items: advFilingData.*.files
+  field: fileName
+  pick: ADV_Filing_Data_(?P<start>[0-9]{8})_(?P<end>[0-9]{8})\.zip
+  delivery: monthly-{end:.6}
+documents:
+- url: https://reports.adviserinfo.sec.gov/reports/foia/advFilingData/{year}/{fileName}
+  into: "{fileName}"
+  on_missing: stop
