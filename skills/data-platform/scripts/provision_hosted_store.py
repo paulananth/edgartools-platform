@@ -38,7 +38,7 @@ OWNER_FILE = "owner.env"
 RUNTIME_ROLES = ("mdm_runtime", "rdm_runtime", "rules_agent", "bookkeeping_runtime", "change_journal_runtime", "silver_runtime")
 LOADER = "edgar_loader"
 GOVERNANCE = "governance"
-READER = "ops_reader"  # reads sessions, locks and statistics (pg_monitor) and no table
+READER = "ops_reader"  # production support: sessions, locks and statistics (pg_monitor) and SELECT on every table, never a write
 DUTIES = {
     "worker.env": (LOADER, DATABASES, RUNTIME_ROLES),
     "governance.env": (GOVERNANCE, DATABASES, ("mdm_governance", "rules_governance")),
@@ -209,6 +209,32 @@ def ddl_free(conn, role: str, database: str) -> None:
         raise Refused(f"{role} is a superuser, or can create databases or roles")
 
 
+def read_everything(conn, reader: str, owner: str, database: str, confirm: bool) -> list[str]:
+    """Production support reads every table: USAGE on each schema of the database, SELECT on its tables and views now and on those
+    the owner creates later, and a refusal when the login could write one."""
+    from psycopg2 import sql
+
+    done = []
+    with conn.cursor() as cur:
+        cur.execute("SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY 1")
+        schemas = [row[0] for row in cur.fetchall()]
+        for schema in schemas:
+            done.append(f"{database}.{schema}: {reader} reads every table, writes none")
+            if confirm:
+                name, who, owned = sql.Identifier(schema), sql.Identifier(reader), sql.Identifier(owner)
+                cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(name, who))
+                cur.execute(sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO {}").format(name, who))
+                cur.execute(sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA {} GRANT SELECT ON TABLES TO {}")
+                            .format(owned, name, who))
+        if confirm:
+            cur.execute("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                           WHERE c.relkind IN ('r', 'p', 'v', 'm') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+                           AND has_table_privilege(%s, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')""", (reader,))
+            if cur.fetchone()[0]:
+                raise Refused(f"{reader} can write a table in {database}")
+    return done
+
+
 def administrator(service: str) -> dict[str, str]:
     """Host, port, user and password of the service the instance's creation saved."""
     services = configparser.ConfigParser()
@@ -328,6 +354,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(step)
         finally:
             conn.close()
+        if READER in held:
+            for database in DATABASES:
+                with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
+                                      dbname=database, sslmode="require", connect_timeout=10) as reading:
+                    reading.autocommit = True
+                    for step in read_everything(reading, READER, admin["user"], database, args.confirm):
+                        print(step)
         if args.confirm and LOADER in held:
             for database in DATABASES:
                 with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
