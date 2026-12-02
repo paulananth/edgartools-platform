@@ -490,3 +490,74 @@ def test_the_adv_capture_file_approves_only_the_provider_listing_and_the_directo
     assert capture.prefixes("iapd.adv") == ["https://reports.adviserinfo.sec.gov/reports/foia/reports_metadata.json",
                                             "https://reports.adviserinfo.sec.gov/reports/foia/advFilingData/"]
     assert capture.delivery_prefix(spec) == "monthly-"
+
+
+QUARTER_LISTING = b'''<html><body>
+<a href="/datasets/2026q3_report.zip">Third quarter</a>
+<a href="/datasets/2025q4_report.zip">Fourth quarter</a>
+<a href="/datasets/2026q2_report.zip">Second quarter</a>
+<a href="/datasets/readme.pdf">Definitions</a>
+</body></html>'''
+
+
+def quarterly_capture():
+    spec = listing_capture()
+    spec["listing"] = {"url": "https://invented.example/reports", "format": "html", "items": "//a[contains(@href, '_report')]", "field": "href",
+                       "pick": r"/datasets/(?P<year>[0-9]{4})q(?P<quarter>[1-4])_report\.zip", "delivery": "quarterly-{year}q{quarter}"}
+    spec["documents"] = [{"url": "https://invented.example{href}", "into": "{year}q{quarter}_report.zip", "on_missing": "stop"}]
+    return spec
+
+
+def test_html_publications_supply_calendar_quarters_for_window_selection():
+    found = capture.listed(quarterly_capture(), QUARTER_LISTING)
+    assert [(one["name"], one["end"]) for one in found] == [
+        ("quarterly-2025q4", "20251231"), ("quarterly-2026q2", "20260630"), ("quarterly-2026q3", "20260930")]
+    assert [one["name"] for one in capture.pending([], found, date(2026, 4, 1), date(2026, 6, 30), None)] == ["quarterly-2026q2"]
+
+
+@pytest.mark.parametrize("changed, reason", [
+    (b"<html><a href='/readme'>Definitions</a></html>", "0 items match"),
+    (QUARTER_LISTING.replace(b"2026q3_report.zip", b"2026q3_report_v2.zip"), "more start like it"),
+    (QUARTER_LISTING.replace(b"</body>", b'<a href="/datasets/2026q2_report.zip" title="other">Other</a></body>'), "conflicting")])
+def test_an_html_listing_cannot_silently_hide_changed_publications(changed, reason):
+    with pytest.raises(ValueError, match=reason):
+        capture.listed(quarterly_capture(), changed)
+
+
+def test_a_quarter_capture_retains_bytes_and_replay_requests_only_the_listing(tmp_path, monkeypatch, capsys):
+    spec = quarterly_capture()
+    checked(monkeypatch, capture, "load_capture", lambda source, root=None: spec)
+    url = "https://invented.example/datasets/2026q2_report.zip"
+    asked = Provider({spec["listing"]["url"]: QUARTER_LISTING, url: b"invented archive bytes"})
+    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.DEFAULT_SOURCE: asked)
+    monkeypatch.setenv("EDGAR_IDENTITY", "invented contact")
+    args = ["--source", "invented", "--captures", str(tmp_path), "--since", "2026-04-01", "--until", "2026-06-30"]
+    assert capture.main(args) == 0
+    folder = tmp_path / spec["folder"] / "quarterly-2026q2"
+    assert (folder / "2026q2_report.zip").read_bytes() == b"invented archive bytes"
+    receipts = (folder / "receipts.jsonl").read_bytes()
+    assert asked.asked == [spec["listing"]["url"], url]
+    asked.asked.clear()
+    assert capture.main(args) == 0
+    assert asked.asked == [spec["listing"]["url"]]
+    assert (folder / "receipts.jsonl").read_bytes() == receipts
+    assert json.loads(capsys.readouterr().out.splitlines()[-1])["total"]["deliveries"] == 0
+
+
+def test_a_missing_quarter_archive_leaves_no_completed_delivery(tmp_path, monkeypatch):
+    spec = quarterly_capture()
+    checked(monkeypatch, capture, "load_capture", lambda source, root=None: spec)
+    found = capture.listed(spec, QUARTER_LISTING)
+    chosen = capture.pending([], found, date(2026, 4, 1), date(2026, 6, 30), None)
+    asked = Provider({"https://invented.example/datasets/2026q2_report.zip": None})
+    with pytest.raises(ValueError, match="delivery remains incomplete"):
+        capture.capture_listing(str(tmp_path), chosen, asked, lambda: NOON, source="invented")
+    assert capture.held_deliveries(str(tmp_path), spec) == []
+
+
+def test_an_html_listing_configuration_is_loaded_without_a_source_specific_branch(tmp_path):
+    (tmp_path / "rules").mkdir()
+    path = tmp_path / "sources/invented/capture.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(quarterly_capture()))
+    assert capture.load_capture("invented", tmp_path / "rules")["listing"]["format"] == "html"
