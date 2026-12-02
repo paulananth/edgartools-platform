@@ -51,6 +51,13 @@ and every other fact the source carries (each table, each column, each member of
 decision that leaves data out names it, and stands only with the operator's word recorded in the onboarding log; "no
 question needs it today" is not that word. Check it by listing the source's tables or members and where each lands.
 
+**Meaningful names, a must.** A silver table, its readers and its columns are named for what they hold, in the words of the
+source's own form or standard (`CONTEXT.md` first), never for the provider's file, section or column code: a table is "the
+auditors of a private fund", not a schedule, a section number and a letter. The provider's code stays in the table's
+`definition` and each column's `source`, so a reader finds a table by its meaning and by its code. The name is the source's
+own term, not an invented one, and the operator approves each name one at a time. Reports, tickets and replies name a table
+by its meaning too; a code alone is not a name.
+
 ### Examples (this repo's sources)
 
 - A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
