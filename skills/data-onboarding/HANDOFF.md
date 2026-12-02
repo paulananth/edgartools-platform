@@ -16,5 +16,7 @@ after its initial proof. Record in the onboarding log:
   Data Operations records the cadence, freshness expectations, monitoring and
   recovery procedure during operationalization. Unknown cadence stays explicit.
 
+Onboarding ends when the source has run on AWS: follow
+[Everything one new source needs](../data-operations/INSTALL-SOURCE.md#everything-one-new-source-needs-locally-and-then-on-aws).
 Report onboarding completion separately from operational readiness. Later deliveries
 use Data Operations; changed mappings use Refining Rules.
