@@ -42,6 +42,12 @@ a folder name for each (`monthly-{end:.6}`). The script's `--plan` then sends on
 deliveries to capture; nothing is pasted by hand. Find the listing in the provider's own documentation or in the source's
 captured files, never by guessing an address.
 
+**The Mac runs only the schedule.** Nothing is downloaded to the Mac: a production capture writes straight to the bronze
+bucket (`--captures s3://<bucket>/load/captures`), never to a folder on the machine that is copied up later. What the Mac
+holds is the schedule that starts the capture; the capture's rules, folders and inputs, and the load, are configuration in the
+repository. A disposable local folder proves one real day before the first hosted run, then it is deleted. A source that
+needs anything else on the Mac is a gap in the generic scripts: write the ticket and ask.
+
 ## load: one command, safe to rerun
 
 ```bash
