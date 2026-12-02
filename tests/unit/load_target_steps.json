@@ -4600,39 +4600,44 @@
   ]
  },
  "sec.thirteenf.securities/mastering": {
-  "checks": [
-   "manifest.hash",
-   "work.accounting",
-   "journal.delivered"
-  ],
   "steps": [
    {
+    "name": "read",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
     "checks": [
      "input.hash",
      "output.receipt",
      "source.output"
     ],
+    "units": {
+     "slices": {
+      "bytes": 8388608
+     }
+    },
     "input": {
+     "files": "*accession=*/*",
      "context": {
       "accession_number": {
        "segment": "accession"
       }
      }
-    },
+    }
+   },
+   {
+    "name": "reduce",
+    "operation": "source.combine",
+    "requires": [
+     "read"
+    ],
     "key": "{unit}",
     "leases": [
      "artifact:{destination}"
     ],
-    "name": "read",
-    "operation": "source.read",
-    "requires": [],
-    "units": {
-     "slices": {
-      "bytes": 8388608
-     }
-    }
-   },
-   {
     "checks": [
      "input.hash",
      "output.receipt",
@@ -4645,18 +4650,18 @@
        "all": "read"
       }
      }
-    },
+    }
+   },
+   {
+    "name": "combine",
+    "operation": "source.combine",
+    "requires": [
+     "reduce"
+    ],
     "key": "{unit}",
     "leases": [
      "artifact:{destination}"
     ],
-    "name": "reduce",
-    "operation": "source.combine",
-    "requires": [
-     "read"
-    ]
-   },
-   {
     "checks": [
      "input.hash",
      "output.receipt",
@@ -4669,18 +4674,18 @@
        "step": "reduce"
       }
      }
-    },
+    }
+   },
+   {
+    "name": "prepare",
+    "operation": "mdm.prepare",
+    "requires": [
+     "combine"
+    ],
     "key": "{unit}",
     "leases": [
      "artifact:{destination}"
     ],
-    "name": "combine",
-    "operation": "source.combine",
-    "requires": [
-     "reduce"
-    ]
-   },
-   {
     "checks": [
      "input.hash",
      "output.receipt",
@@ -4696,85 +4701,86 @@
        "all": "combine"
       }
      }
-    },
-    "key": "{unit}",
-    "leases": [
-     "artifact:{destination}"
-    ],
-    "name": "prepare",
-    "operation": "mdm.prepare",
-    "requires": [
-     "combine"
-    ]
+    }
    },
    {
-    "checks": [
-     "input.hash",
-     "output.receipt",
-     "mdm.committed"
+    "name": "merge",
+    "operation": "mastering.merge",
+    "requires": [
+     "prepare"
     ],
     "key": "{batch_id}",
     "leases": [
      "mdm:consumer:{consumer}"
     ],
-    "name": "merge",
-    "operation": "mastering.merge",
-    "requires": [
-     "prepare"
-    ]
-   },
-   {
     "checks": [
      "input.hash",
      "output.receipt",
-     "journal.recorded"
+     "mdm.committed"
+    ]
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "merge"
     ],
     "key": "{unit}",
     "leases": [
      "artifact:{destination}"
     ],
-    "name": "processed",
-    "operation": "journal.record",
-    "requires": [
-     "merge"
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
     ]
    }
-  ]
- },
- "sec.thirteenf.securities/silver": {
+  ],
   "checks": [
    "manifest.hash",
    "work.accounting",
    "journal.delivered"
-  ],
+  ]
+ },
+ "sec.thirteenf.securities/silver": {
   "steps": [
    {
+    "name": "read",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
     "checks": [
      "input.hash",
      "output.receipt",
      "source.output"
     ],
+    "units": {
+     "slices": {
+      "bytes": 8388608
+     }
+    },
     "input": {
+     "files": "*accession=*/*",
      "context": {
       "accession_number": {
        "segment": "accession"
       }
      }
-    },
-    "key": "{unit}",
-    "leases": [
-     "artifact:{destination}"
-    ],
-    "name": "read",
-    "operation": "source.read",
-    "requires": [],
-    "units": {
-     "slices": {
-      "bytes": 8388608
-     }
     }
    },
    {
+    "name": "land_holding",
+    "operation": "silver.land",
+    "requires": [
+     "read"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
     "checks": [
      "input.hash",
      "output.receipt",
@@ -4785,33 +4791,29 @@
       "silver": "thirteenf_holding",
       "table": "sec_thirteenf_holding"
      }
-    },
-    "key": "{unit}",
-    "leases": [
-     "silver:{silver}:{unit}"
-    ],
-    "name": "land_holding",
-    "operation": "silver.land",
-    "requires": [
-     "read"
-    ]
+    }
    },
    {
-    "checks": [
-     "input.hash",
-     "output.receipt",
-     "journal.recorded"
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_holding"
     ],
     "key": "{unit}",
     "leases": [
      "artifact:{destination}"
     ],
-    "name": "processed",
-    "operation": "journal.record",
-    "requires": [
-     "land_holding"
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
     ]
    }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
   ]
  },
  "iapd.adv.fund/advisers": {

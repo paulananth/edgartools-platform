@@ -26,6 +26,16 @@ For a mapping or a quality rule you want to see at work first, run the configure
 files with `tests/support/source_chain.py` (`read`, `combine`, `prepare`, then `records`). The test keeps
 only what is its own: the files, each artifact's context and lookups, and the preparation keys.
 
+## capture: a daily capture is a file
+
+`sources/<source>/capture.yaml` names the capture folder, the index rows to
+select by form, and one rule per document: the URL and the file name inside the folder, as templates over the row's
+fields, with `unique_by` for one document per unit, `expand` for a document whose file names a listing gives, `once` for a
+document fetched once a run, and `on_missing: stop|skip`. The daily capture script in `scripts/ops/` runs it
+(`--source <source>`; its header lists every key and field), and the file's own URLs are the approved ones. The reader must
+select only the files it reads (`files:` on its pass), since each folder also holds its index. Add the daily `folders:`
+line to the source's `inputs.yaml`, capture one real day into a disposable folder, and load it once.
+
 ## load: one command, safe to rerun
 
 ```bash
