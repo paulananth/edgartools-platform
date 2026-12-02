@@ -54,3 +54,7 @@ The generic HTML-listing capability is approved with the operator words: Impleme
 The retained 2026q2 folder is the only completed N-PORT delivery on this machine. No quarterly-prefixed copy of that publication exists. The first proposed acquisition window starts 2026-07-01, after the retained quarter, and remains subject to approved archive scope. A first capture must name its starting date; no recurring schedule is configured.
 
 After rebasing onto main c3c88cb99, all 542 affected load-job/source/mapping/target/exposure checks pass. The quarterly candidate XPath selects the stable dataset directory, so renamed publication files reach filename validation. This PR delivers locally qualified configuration; ticket 08 remains open for approved acquisition, Fund link quality and hosted verification.
+
+Quarterly discovery is also declared on the registrant prerequisite: its job must consume the new quarter before Fund mastering. An invented completed delivery, written through the generic receipt producer, resolves into the registrant and both Fund targets; dependency order puts the registrant first. No provider bytes were requested for this check. The initial quarter remains a separate declared input.
+
+All 328 load-job checks pass with the registrant quarterly input. Standards, Spec and GoF reviews accept the final prerequisite/configuration change.
