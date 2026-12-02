@@ -10,6 +10,8 @@ The submissions files carry five company facts the master lacks (counts in `.scr
 
 ## Checklist
 
-- [ ] Kind fields and EIN namespace written; `rules check` passes
-- [ ] One disposable-store load on real files; counts only
+- [x] Master fields entity_type, category, ein and phone written (EIN a lookup field, not a join identifier); landing version bumped; `rules check` passes; the 12 recorded mapper answers changed once and seen to fail first (2026-12-01 20:32 ET)
+- [ ] ~~Former names~~ deferred to its own ticket: a list of name and date ranges needs a shape decision
+- [x] Real files read through the company reader: of 1,000 files, phone on 714 and EIN on 703, equal to the files' own counts (2026-12-01 20:32 ET)
+- [ ] One disposable-store load and the hosted run: not done
 - [ ] Learning → skill: none, or the line changed

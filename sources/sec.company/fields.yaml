@@ -48,6 +48,30 @@ read:
                   path_mode: literal
                   type: text
                   null_if_blank: true
+              entity_type:
+                value:
+                  path: entity_type
+                  path_mode: literal
+                  type: text
+                  null_if_blank: true
+              category:
+                value:
+                  path: category
+                  path_mode: literal
+                  type: text
+                  null_if_blank: true
+              ein:
+                value:
+                  path: ein
+                  path_mode: literal
+                  type: text
+                  null_if_blank: true
+              phone:
+                value:
+                  path: phone
+                  path_mode: literal
+                  type: text
+                  null_if_blank: true
               address:
                 object:
                   fields:
@@ -112,9 +136,13 @@ read:
                   path_mode: literal
 input_fields:
 - business_address
+- category
 - description
+- ein
 - entity_name
+- entity_type
 - fiscal_year_end
 - name_count
+- phone
 - sic
 - state_of_incorporation
