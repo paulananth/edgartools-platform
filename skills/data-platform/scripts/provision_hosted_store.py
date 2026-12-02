@@ -209,6 +209,26 @@ def ddl_free(conn, role: str, database: str) -> None:
         raise Refused(f"{role} is a superuser, or can create databases or roles")
 
 
+def close_public_create(conn, database: str, confirm: bool) -> list[str]:
+    """No login creates anything: CREATE on every schema of the database is taken from PUBLIC, the platform's own schemas included,
+    since PUBLIC's right is what gives every login the right. A schema the administrator cannot change is refused by name."""
+    from psycopg2 import sql
+
+    done = []
+    with conn.cursor() as cur:
+        cur.execute("""SELECT n.nspname FROM pg_namespace n WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+                       AND has_schema_privilege('public', n.oid, 'CREATE') ORDER BY 1""")
+        schemas = [row[0] for row in cur.fetchall()]
+        for schema in schemas:
+            done.append(f"{database}.{schema}: CREATE taken from PUBLIC")
+            if confirm:
+                try:
+                    cur.execute(sql.SQL("REVOKE CREATE ON SCHEMA {} FROM PUBLIC").format(sql.Identifier(schema)))
+                except Exception as error:  # noqa: BLE001  the driver's text can quote an address: its class only
+                    raise Refused(f"{database}.{schema}: PUBLIC keeps CREATE ({type(error).__name__})") from None
+    return done
+
+
 def read_everything(conn, reader: str, owner: str, database: str, confirm: bool) -> list[str]:
     """Production support reads every table: USAGE on each schema of the database, SELECT on its tables and views now and on those
     the owner creates later, and a refusal when the login could write one."""
@@ -355,6 +375,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(step)
         finally:
             conn.close()
+        for database in DATABASES:  # before any login is checked: PUBLIC's CREATE is what every login would hold
+            with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
+                                  dbname=database, sslmode="require", connect_timeout=10) as closing:
+                closing.autocommit = True
+                for step in close_public_create(closing, database, args.confirm):
+                    print(step)
         if READER in held:
             for database in DATABASES:
                 with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],

@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "skills/data-platform/scripts"))
 
-from provision_hosted_store import (DATABASES, DUTIES, Refused, complete, ddl_free, duty_file, ensure_files, logins, main, read_everything,
+from provision_hosted_store import (DATABASES, DUTIES, Refused, complete, ddl_free, duty_file, ensure_files, logins, main, close_public_create, read_everything,
                                     missing_settings, provision, read_url, read_urls, rewrite)
 
 OLD = "old.invalid"
@@ -261,3 +261,31 @@ def test_without_confirm_nothing_is_granted():
     database = _Database()
     read_everything(database, "ops_reader", "admin", "data", confirm=False)
     assert not any("GRANT" in s for s in database.statements)
+
+
+class _Schemas(_Database):
+    """A database whose schemas PUBLIC can create in; `refuse` makes the revoke fail as a schema the administrator does not own."""
+
+    def __init__(self, refuse=False):
+        super().__init__()
+        self.refuse = refuse
+
+    def execute(self, statement, *args):
+        if self.refuse and "REVOKE" in str(statement):
+            raise RuntimeError("must be owner of schema")
+        super().execute(statement, *args)
+
+
+def test_public_loses_create_on_every_schema_so_no_login_can_create():
+    database = _Schemas()
+    steps = close_public_create(database, "data", confirm=True)
+    assert steps == ["data.mdm: CREATE taken from PUBLIC", "data.silver: CREATE taken from PUBLIC"]
+    assert sum("REVOKE CREATE ON SCHEMA" in s and "FROM PUBLIC" in s for s in database.statements) == 2
+
+
+def test_listing_changes_nothing_and_a_schema_the_administrator_cannot_change_is_refused_by_name():
+    listed = _Schemas()
+    close_public_create(listed, "data", confirm=False)
+    assert not any("REVOKE" in s for s in listed.statements)
+    with pytest.raises(Refused, match=r"data\.mdm: PUBLIC keeps CREATE \(RuntimeError\)"):
+        close_public_create(_Schemas(refuse=True), "data", confirm=True)
