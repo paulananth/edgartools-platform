@@ -79,11 +79,8 @@ This skill supplies the evidence, from the one profile:
 
 ## Every date, number and identifier has one written shape
 
-Standing rule (operator, after a date written `DD-MON-YYYY` was read
-into two different shapes by two mappings: "this should be a standing rule on
-the data profiling skill"), worked adaptively and lean against
-[the seven wastes](../data-platform/SKILL.md#the-seven-wastes)
-(operator: "use adaptive profiling and be intelligent").
+Standing rule, worked adaptively and lean against
+[the seven wastes](../data-platform/SKILL.md#the-seven-wastes).
 
 - **Start from what the profile already holds** (Motion, Over-processing). The
   column profile records each field's shape counts; read them before touching
@@ -276,9 +273,7 @@ uv run --with duckdb --with pyyaml python profile_data.py run --name "<data set>
   Reuse only when input identity, profiler, settings, output paths and hashes still match and the findings are applicable. The matching `run` prints `reused`. A missing or changed output, input, profiler or setting reopens unapproved evidence: keep the old files and write the new run to another folder. Do not replace approved findings; a changed delivery uses `compare`. A database input cannot be reused. If an artifact cannot be checked, the phase is blocked. Leave unfinished review or approval unchecked. Hand the next action to Data Modeling, Data Quality or Data Onboarding as the findings require.
 
   A matching completed `run` with `review findings` unchecked resumes at review. A changed input hash before approval starts a new `run`. A missing `REPORT.md` is not a reusable phase. After an approved delivery changes, keep that baseline and `compare`; hand `drift.yaml` to Refining Rules. The genericity check does not exercise this.
-- **One run captures everything** (operator: "Do not repeat
-  profiling many times do it once and capture all relevant information for
-  mdm rdm data quality data catalog and silver"). The one run's findings are
+- **One run captures everything**. The one run's findings are
   the only profiling every later step reads:
 
   | Consumer | Findings it reads |

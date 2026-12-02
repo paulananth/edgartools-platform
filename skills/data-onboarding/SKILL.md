@@ -38,8 +38,7 @@ Read these before anything else. Breaking one is never the right call.
 
 **Coordination note for every LLM:** keep this section and data-profiling's
 narration when editing either skill; change them only on the operator's
-explicit instruction (operator: "more story telling ... i need to
-know what it is finding no more ... discussion and slop").
+explicit instruction.
 
 Narrate as data-profiling's
 [Tell the discovery story as you work](../data-profiling/SKILL.md#tell-the-discovery-story-as-you-work)

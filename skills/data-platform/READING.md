@@ -69,7 +69,7 @@ Write `null`: a bare `wrapper:` line is also no value. Each still refuses the ot
 a list inside each record (`each: data`) gives every row its record's position,
 so rows of a nested list stay tied to the element they came from.
 
-**A streamed read refuses no file for its size** (operator: "We should never have a limit on file size"), zipped or
+**A streamed read refuses no file for its size**, zipped or
 unzipped, and neither do the daily captures. A read without a stream holds a whole file in memory and keeps its byte
 limits. A stream states no `max_input_bytes`, `max_bytes`, `max_spool_bytes` or
 `max_partitions`, and nothing reads them where one does. The snapshot and the spool are private files, so a file too

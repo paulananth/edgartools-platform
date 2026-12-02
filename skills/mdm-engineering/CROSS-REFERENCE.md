@@ -4,7 +4,7 @@ Part of the `mdm-engineering` skill: [SKILL.md](SKILL.md) says when to read this
 
 ## Cross-reference completion
 
-Decided (operator): the cross-reference becomes the
+The cross-reference is the
 one table of every identifier, each row the master id, the identifier kind,
 the value, matching or lookup only, the source, first and last seen. Built
 for one kind first (switched on): a record may carry a list of values

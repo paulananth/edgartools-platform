@@ -108,7 +108,7 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
 
 ## Adjusting a running load
 
-**Scaling up comes first; scaling down needs a valid reason** (operator). While steps wait and the database and the task have room, raise.
+**Scaling up comes first; scaling down needs a valid reason**. While steps wait and the database and the task have room, raise.
 Lower a count, hold a lane or drain only for evidence that holds: the database busy in two readings running, an error that names a full
 resource (`53200`, out of connections), a failure that more workers repeat, or the operator's word. Never lower on one busy reading, or on a
 guess. `load_limits.py` refuses to scale anything down without `--reason`, and the state file shows it.

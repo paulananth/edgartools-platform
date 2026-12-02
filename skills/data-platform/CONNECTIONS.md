@@ -60,8 +60,7 @@ Six stores live in three databases, each store in its own schema: the **data dat
 consumers read and one mirror carries), the **control database** holds `bookkeeping` and `change_journal` (what runs the
 platform: runs, leases, receipts), and the **config database** holds `rules` (what says how data is processed). A duty is one
 login and one file in the stores folder, and every file holds one URL a database and no more: `DATA_URL`, `CONTROL_URL` and
-`CONFIG_URL`, each naming its database (operator: "mdm, rdm, silver is data_url, others are control_db, control_url do not have
-too many urls"; "control should only have control no configuration"). Each store takes the URL of its group in one place
+`CONFIG_URL`, each naming its database. Each store takes the URL of its group in one place
 (`edgar_warehouse.database_connections.store_url`); a missing URL or one that names no database is refused by name, never
 guessed. A script that needs the instance and no store (monitoring, role guards, the reset, the audit) uses `DATA_URL`. Nothing
 in the product is called a migration: a store has one `init`, which makes its schema or brings it to current.
