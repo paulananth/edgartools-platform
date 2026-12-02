@@ -121,6 +121,9 @@ read:
         ein:
           value:
             path: ein
+        phone:
+          value:
+            path: phone
         description:
           value:
             path: description
