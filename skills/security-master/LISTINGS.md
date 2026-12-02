@@ -17,8 +17,7 @@ security description.
 | Cross-references | every FIGI, composite FIGI, share-class FIGI and ticker |
 
 **The primary listing** fills a security-level field the listings disagree
-on (operator: "Use the primary exchange listing", then "US, else
-the ISIN's country"). OpenFIGI marks no primary listing, so:
+on. OpenFIGI marks no primary listing, so:
 
 1. the one US composite (exchange code `US`, its own composite) decides,
    a blank value too;
@@ -80,8 +79,7 @@ currency).
   table the name search uses (`mastering_lookup`).
   A listing with a MIC is found by both keys, so a caller holding OpenFIGI's
   code needs no crosswalk.
-- **The venue is its ISO 10383 MIC** (operator, 19:12 ET: "The exchange code
-  is wrong why are we not using MIC codes"). OpenFIGI states only Bloomberg's
+- **The venue is its ISO 10383 MIC**. OpenFIGI states only Bloomberg's
   exchange code (UN, UW, US), never a MIC, so each listing keeps that code as
   given and gets its MIC beside it from an RDM code set ("MIC beside, from
   RDM", 19:14 ET); the lookup is MIC + ticker. The code set is RDM's

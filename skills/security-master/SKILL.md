@@ -51,7 +51,7 @@ the value, matching or lookup only, the source, first seen, last seen.
 | CUSIP, ISIN, each listing FIGI | matching, from any source (a FIGI 13F or N-PORT files too) |
 | composite FIGI, share-class FIGI | lookup only: 9 composite and 2 share-class FIGIs are on CUSIPs whose names or types differ ("Lookup only") |
 | SEDOL, CINS, LoanX | matching, each under its verified Identifier Contract |
-| ticker (letters and digits, one to nine once a slash, dash or dot is dropped) | OpenFIGI issues it; only the Form 4 rule matches by it (operator, "Yes, Form 4 route only"): a few sit on two or more CUSIPs, at most 3, so its claim is 3 and a symbol reaching several Securities goes to review |
+| ticker (letters and digits, one to nine once a slash, dash or dot is dropped) | OpenFIGI issues it; only the Form 4 rule matches by it: a few sit on two or more CUSIPs, at most 3, so its claim is 3 and a symbol reaching several Securities goes to review |
 | ticker + exchange, Bloomberg ID | lookup only: many raw (ticker, exchange) pairs are on two or more CUSIPs, mostly a bond's description written in the ticker field |
 
 **Each source does the same: look up, then master.** A source record carries
@@ -99,9 +99,7 @@ CUSIPs, the old one with its last-seen date).
   the whole record, so OpenFIGI's record rule leaves a bond's description in the
   ticker field empty instead.
 
-**Load order and Field Survivorship:** OpenFIGI, then 13F, then N-PORT
-(operator: "this should be second source", then "Load and
-priority").
+**Load order and Field Survivorship:** OpenFIGI, then 13F, then N-PORT.
 
 **The Security's fields** (Field Survivorship: OpenFIGI, then 13F, then N-PORT):
 
@@ -140,7 +138,7 @@ CUSIP). Each source keeps its own record on it; MDM merges them.
 | SEC 13F | `sec.thirteenf.securities.v2` | Yes (live) | CUSIP, name and title as filed, a filed FIGI |
 | OpenFIGI | `openfigi.security.v4` (both kinds asked) | Yes, and first (on) | All ten OpenFIGI fields and every listing; the CUSIP or ISIN asked and every listing's FIGI as identifiers |
 
-The ranking that fills a field: OpenFIGI, then 13F, then N-PORT (operator: "this should be second source", then "Load and priority").
+The ranking that fills a field: OpenFIGI, then 13F, then N-PORT.
 Each of the three runs as a `mastering` target of Bookkeeping, and records its files in the
 Change Journal: read, reduce, combine, record, prepare, merge, processed.
 `rules/merge/kinds/security.yaml`, `defaults.sources`.
@@ -150,8 +148,7 @@ Change Journal: read, reduce, combine, record, prepare, merge, processed.
 Keys and identifiers by dataset; the identifier rules are in "The mastering process" above.
 
 - **Record key (decided):** N-PORT gives one record per Security keyed by its
-  CUSIP, else its ISIN (operator: "One master record ... why
-  can't one run captures all attributes and builds the cross reference").
+  CUSIP, else its ISIN.
   The key has no fixed format; CUSIP and ISIN are each checked as
   identifiers, so a bad check digit is held back under its own identifier's
   reason. One dataset, `sec.nport.security.v2` (a new record key is a new dataset); one target, `mastering`.
@@ -227,8 +224,6 @@ it; the priority decides only where several give it. For each field
    2. `sec.thirteenf.securities.v2`
    3. `sec.nport.security.v2`
 
-   (operator: "make openfigi priority 1 and 13f
-   last", then "Name only (Recommended)").
 3. **Within one source, the latest effective time wins.** Ties go to the
    source code, then the record key, then the assertion, so the result is
    always the same.
@@ -239,8 +234,7 @@ it; the priority decides only where several give it. For each field
    none, so a clear opens an `unauthorized_clear` review.
 6. **The losing values that differ are kept beside the winner** as its
    `conflicts`. Nothing a source said is lost.
-7. **A disagreement never blanks a field** (operator:
-   "mastering is all about having good values not blanks, use priority").
+7. **A disagreement never blanks a field**.
    No field rule asks the sources to agree. To find a disagreement, read the
    `master_field` view where `conflict_count` is above 0. Within one source,
    filers that disagree on `share_class` still give no letter (`share_class_one_letter`). Both rulings are revisited once real examples exist.
@@ -256,14 +250,14 @@ moves the Mastering Policy's digest, so it needs its test run and the
 operator's approval of the new digest (data-onboarding, "a merge-rule change
 moves pinned digests").
 
-**The key of a Security is its CUSIP, else its ISIN, else its SEDOL, else its LoanX, and a holding with only a FIGI is a find-only record** (FIGI is the fourth class of the same path, a cross-reference that finds the Security OpenFIGI gave it to and never creates one; most FIGI-only FIGIs are not held yet and wait) (operator: "You can not build every make isin work for others", "Always build generic"). The no-CUSIP branch (`no_cusip_*` in the N-PORT rules) takes the first class a holding files, `key_kind` names it and `record.yaml` gives the identifier of that class. A SEDOL or LoanX filed beside a CUSIP or an ISIN is stored on the Security and never matches: funds often file one SEDOL on several Securities, and an unrestricted rule merged two CUSIP Securities. Their rules match only a record keyed by their class (`field_in_set@1` on `provenance.matching.key_class`), and the keyed records are published in the second target, `mastering_other_keys`, which reads the first run's combine with `record.yaml`'s `batch` context set to `other`. A new class is a lookup set, one line in each key coalesce (source.yaml, holding.yaml) and one rule: the rules language has no list, so an engine key-class list waits for a fourth class.
+**The key of a Security is its CUSIP, else its ISIN, else its SEDOL, else its LoanX, and a holding with only a FIGI is a find-only record** (FIGI is the fourth class of the same path, a cross-reference that finds the Security OpenFIGI gave it to and never creates one; most FIGI-only FIGIs are not held yet and wait). The no-CUSIP branch (`no_cusip_*` in the N-PORT rules) takes the first class a holding files, `key_kind` names it and `record.yaml` gives the identifier of that class. A SEDOL or LoanX filed beside a CUSIP or an ISIN is stored on the Security and never matches: funds often file one SEDOL on several Securities, and an unrestricted rule merged two CUSIP Securities. Their rules match only a record keyed by their class (`field_in_set@1` on `provenance.matching.key_class`), and the keyed records are published in the second target, `mastering_other_keys`, which reads the first run's combine with `record.yaml`'s `batch` context set to `other`. A new class is a lookup set, one line in each key coalesce (source.yaml, holding.yaml) and one rule: the rules language has no list, so an engine key-class list waits for a fourth class.
 
 ### 3. Held back
 
 A record a contract sets aside never reaches matching. It waits with an open
 review ("Held back, never dropped", below).
 
-**A Security has one issuer at a time** (relationship types version 3; operator). Two source records of one Security that name two issuers over overlapping periods set both ISSUED_BY links aside and open the review `conflicting_targets`; a changed issuer is two periods of history. This is the same answer inside one record (two issuers, no link).
+**A Security has one issuer at a time**. Two source records of one Security that name two issuers over overlapping periods set both ISSUED_BY links aside and open the review `conflicting_targets`; a changed issuer is two periods of history. This is the same answer inside one record (two issuers, no link).
 
 **N-PORT carries every ISIN filed with a CUSIP.** MDM
 binds the record by its CUSIP, else an ISIN; a listed ISIN failing its check
@@ -283,8 +277,7 @@ the SEC-GLEIF name rules. Measure that lookup through MDM's links, never
 through the filing's own LEI. A Form 4 class attaches by the filed trading
 symbol through OpenFIGI's ticker, not through this link.
 
-**Share-class FIGI does not join records** (operator: "Lookup
-only for now (Recommended)"). Before proposing it, count the ISIN-only
+**Share-class FIGI does not join records**. Before proposing it, count the ISIN-only
 Securities that share a share-class FIGI with a CUSIP Security; they have been few.
 
 ## Every Security uniquely identifiable
@@ -307,11 +300,11 @@ told apart by the "other identifier" label and shape, **joins** the Security its
 keys by its CUSIP, else its ISIN; the label `CINS` is not read (nearly all such rows are CUSIPs
 under the wrong label). A Security keyed by one of them alone, with no CUSIP or ISIN, is not made
 yet. A fund that files without a series id is its registrant's Company, not a second
-master keyed by the same CIK (operator: "the company is the fund").
+master keyed by the same CIK.
 
 ## Share classes
 
-- **A security's share class is a field, not a record** (operator: "Field on the Security (Recommended)"). The share-class FIGI is
+- **A security's share class is a field, not a record**. The share-class FIGI is
   a field and a cross-reference on each Security; it finds every Security of
   one class. No Share Class kind. Few found
   identifiers carry one, mostly equities, and a class rarely spans three or

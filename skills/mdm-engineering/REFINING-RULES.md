@@ -35,7 +35,7 @@ A failure, a surprise or two readings that disagree: find the root cause first, 
 | Change what identifies a record inside one source code | A new source code (`….v2`) |
 | Rewrite a batch MDM already took | A new version applies to new batches only |
 | Ask several questions at once | Ask one, in plain words, with your recommendation |
-| Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there (operator: "silver must not have duplicate fields, it contredits the data governance principle one system of record"): a change that finds one in silver moves it to the kind's fields and the Dataset Contract, then drops it from silver |
+| Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there: a change that finds one in silver moves it to the kind's fields and the Dataset Contract, then drops it from silver |
 
 When two written decisions disagree, the later operator decision wins. Cite
 both in the log.
@@ -67,8 +67,7 @@ both in the log.
   against data-onboarding's map rules ("Fields"): a date that usually changes
   stays out of MDM unless it adds meaning to the entity or switches it on or
   off; evidence about a transaction or a link goes on the silver row; another
-  kind's identifier stays out; a code's label belongs in RDM (operator: "Fix 1, 2 date that changes usually should not be in MDM unless
-  it adds meaning to the entity or turn on or off"). Moving a field the
+  kind's identifier stays out; a code's label belongs in RDM. Moving a field the
   engine or a stored table reads (a column, a matching check) is engine work:
   name each reader before you change the contract.
 
@@ -284,7 +283,7 @@ Never invent a command.
   reaches the merge through `merge.apply_pairs`); the pass `sec-gleif-name-city-or-postcode`
   (`waterfall_pass@1`; "name and city or postcode" compares `[[city, postcode]]`); the code in
   `edgar_warehouse/mdm/waterfall.py` and `waterfall_passes.py`. Name a matching rule by what it compares, never by a pass
-  number (operator). A rename or a deletion moves the policy
+  number. A rename or a deletion moves the policy
   digest: give each rule a new version named by what it compares (not by the
   rename), put the same versions in `policy.yaml`, regenerate the kind's Mapping
   Document, re-pin the Company mastering fixture's `policy_digest` (the failing

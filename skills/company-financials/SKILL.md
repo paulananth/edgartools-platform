@@ -17,7 +17,7 @@ measure computed from it?**
 
 Every rule here is **live**: built in silver (`company_fact`, `company_line_item`,
 `company_measure`) and proved by the cohort proof, which the operator
-accepted (operator: "yes"). The proof ran the installed
+accepted. The proof ran the installed
 commands over 368 filers once, with its final checks: every filed line item equal
 to a fact of its filing, every measure's inputs stored line items, no empty value
 without a reason, the hand-checked answer key equal. A rule changed after that
@@ -28,34 +28,30 @@ proof is live only once its own change is proved
 
 | Never | Instead |
 |---|---|
-| Propose a financials rule from the captured data alone | Read research 02 (`.scratch/company-financials/research/02-vendor-standards.md` in the repository) first and follow the outside standard unless the operator rules otherwise (operator: "again use standards from external vendors keep this reserch handy for other decssions") |
+| Propose a financials rule from the captured data alone | Read research 02 (`.scratch/company-financials/research/02-vendor-standards.md` in the repository) first and follow the outside standard unless the operator rules otherwise |
 | Key a year on the filing's `fy` or `fp` | Key it on the period's end date (below) |
 | Overwrite a figure when a later filing restates it | Keep every filed copy; the latest is the default (below) |
 | Fill a missing year from a nearby year | Null, with its reason |
 | Send a request to the SEC or a data provider | Captured files only; a new request needs the operator's permission for that request |
-| Type a financial column `integer`, `int`, `float`, `double` or `real`, in a silver spec, dbt, Python or the engine, or read a filed figure as a float | A whole number (CIK, year, window, count) is `bigint`; a figure, ratio or measure is a big decimal (`decimal(38,10)`, Python `Decimal`, exact text from the engine: `big_numbers: text` and `decimals: text`, or a JSON reader with `parse_float=str`). No float anywhere between the filed text and the stored value, even where no captured figure loses a digit today (operator: "For financial projects never use integer's use only bigint or big decimal", "Big decimal", "Fix the data type issue") |
+| Type a financial column `integer`, `int`, `float`, `double` or `real`, in a silver spec, dbt, Python or the engine, or read a filed figure as a float | A whole number (CIK, year, window, count) is `bigint`; a figure, ratio or measure is a big decimal (`decimal(38,10)`, Python `Decimal`, exact text from the engine: `big_numbers: text` and `decimals: text`, or a JSON reader with `parse_float=str`). No float anywhere between the filed text and the stored value, even where no captured figure loses a digit today |
 
 ## The time model (decided)
 
-- **Every filed copy is kept; the latest is the default** (operator: "Keep all,
-  latest by default (Recommended)"). Silver keeps each filed figure, as of its
+- **Every filed copy is kept; the latest is the default**. Silver keeps each filed figure, as of its
   period (start, end) and as at its filing (filed date, accession number). Measures use
   the latest-filed copy, which keeps per-share series consistent across a stock
   split; the first-reported figure can be read back from the kept copies.
-- **A year is keyed on the period's end date** (operator: "Period end, 364–371
-  days (Recommended)"), by Compustat's FYEAR (operator: "Compustat
-  FYEAR (Recommended)"): a year ending June to December is that calendar year's,
+- **A year is keyed on the period's end date**, by Compustat's FYEAR: a year ending June to December is that calendar year's,
   one ending January to May the previous year's, so a 52/53-week year ending on
   1-3 January stays in its year. A period is annual when it is 364–371 days long, counting
   its first and last day (`end − start + 1`): a 52-week year is 364 days, a
   53-week year 371. CAGR counts
   years, not days, so a 53-week year keeps its extra week.
-- **A changed fiscal year end, Compustat-style** (operator: "Compustat-style,
-  null if missing (Recommended)"). A transition period is kept as filed but is
+- **A changed fiscal year end, Compustat-style**. A transition period is kept as filed but is
   not a year. When two annual periods fall in one fiscal year, the year is the
   one an annual report (10-K, 20-F, 40-F) covers as its own fiscal year; a
   12-month period seen only as a later comparative is kept as filed but is not a
-  year (operator: "The reported year (Recommended)"). When both or
+  year. When both or
   neither are reported, the later one (the new year end). A window that needs a
   year with no annual period gives null with the reason "fiscal year changed",
   and a missing figure in a year that has one gives "missing year".
@@ -83,12 +79,10 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 - **Revenue keeps the standard order** (`Revenues` first), with a data-quality
   rule that flags a period where the chosen revenue is smaller than another
   revenue total filed for it (another unflagged concept of its list, same
-  unit: never an industry kind), for a steward (operator: "Standard order + a
-  quality check (Recommended)"). Never a silent switch to the larger total.
+  unit: never an industry kind), for a steward. Never a silent switch to the larger total.
 - **A missing line item** is empty, with the reason "no concept filed", and
   counted per line item.
-- **The line items are an RDM code set** (operator: "Yes, code set +
-  crosswalk (Recommended)"): `financial-line-items`, 23 codes with label,
+- **The line items are an RDM code set**: `financial-line-items`, 23 codes with label,
   definition and period (duration or instant), crosswalked to the `us-gaap`,
   `ifrs-full` and `dei` concepts each tries (a computed value's terms stay in
   the map). The rules file `sources/sec.company-facts/line-items.yaml`
@@ -96,24 +90,20 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   holds the two equal. The taxonomies are not loaded into RDM, and a
   concept's label and description stay out of silver: the same text on every
   fact of the concept is reference data, never a row field, and no analysis
-  needs it (operator: "keep financial so that is it easy to
-  calculate cgar and other analytics do not complecate too much"). Analyses
+  needs it. Analyses
   read the line items (labelled by the code set) and the measures.
-- **The map is rules configuration** (operator: "Rules configuration
-  (Recommended)"): a reviewed YAML file under `rules/` names each line item, its
+- **The map is rules configuration**: a reviewed YAML file under `rules/` names each line item, its
   concepts in order, any computed fallback and its flag. One SQL query,
   generated from it, builds `company_line_item` from silver's `company_fact`,
-  and the silver writer lands the rows (operator: "SQL over silver
-  (Recommended)", after the engine path proved to need a whole group and join
-  language): `edgar_warehouse/financials/line_items.py`, run by
+  and the silver writer lands the rows: `edgar_warehouse/financials/line_items.py`, run by
   `edgar-warehouse silver line-items`. It runs as one statement with the
   planner kept off nested loops for its transaction (`statements()`:
   `SET LOCAL enable_nestloop = off`): left alone, the planner guesses hundreds
   of rows for millions and never finishes. Never a temporary table: run-time
-  code issues no DDL (operator: "no temp table usage"). Never test its speed
+  code issues no DDL. Never test its speed
   under `count(*)`, which skips the select list.
 - **A cover-page figure is read from the year's own annual report, at its own
-  date** (operator: "Annual report's cover (Recommended)"): the
+  date**: the
   shares-outstanding fallback takes the cover-page count filed in the annual
   report covering that year, its `basis` "cover-page date", its date on its input row
   (`as_of: report` in the map, on a balance line item only); never a copy dated
@@ -134,25 +124,22 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 ## Measures (decided)
 
-- **Stored, built from silver** (operator: "Stored, built from silver
-  (Recommended)"): one row per company, measure, fiscal year and window, carrying
+- **Stored, built from silver**: one row per company, measure, fiscal year and window, carrying
   the definition's version, its inputs rows of `company_measure_input`; definitions are rules configuration;
   raw ratios, no truncation or smoothing.
-- **Returns in both forms** (operator: "can we have both"): ROE, ROA and ROIC on
+- **Returns in both forms**: ROE, ROA and ROIC on
   the average of start and end balance (WRDS) and on the beginning balance
   (Damodaran), as two named measures. Null with a reason when a balance is
   missing or the denominator is zero or negative.
-- **CAGR** over exactly 1, 3, 5 and 10 annual years (operator: "1, 3, 5 and 10
-  years (Recommended)"). "Not meaningful" when the first or last value is zero
+- **CAGR** over exactly 1, 3, 5 and 10 annual years. "Not meaningful" when the first or last value is zero
   or negative; null with "missing year" or "fiscal year changed" when an
   endpoint is missing.
 - **An average balance needs both balances**: a return on the average balance
   is null, "missing year" (or "fiscal year changed"), when the prior year's
-  balance is missing, as the beginning form is (operator: 'Null,
-  "missing year" (Recommended)').
+  balance is missing, as the beginning form is.
 - **ROIC's tax rate** is income tax over pretax income; when pretax income is
   zero or negative, or that rate falls outside 0–100%, it is the statutory rate
-  of the filer's country, from RDM's `corporate-tax-rates` (OECD; operator: "Statutory rate (new source)", "RDM, OECD source (Recommended)"). The country is the filer's place of incorporation through the
+  of the filer's country, from RDM's `corporate-tax-rates`. The country is the filer's place of incorporation through the
   pinned `sec-place-codes` ISO crosswalk (a subdivision such as US-PA reads as
   its country); the rate is the child code whose year holds the fiscal year's
   end, the combined central and sub-central rate, divided by 100.
@@ -187,12 +174,11 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 ## Reading company facts (decided)
 
-- **Configured reading only** (operator: "configure only"): a
+- **Configured reading only**: a
   source-extract contract, no Python custom step. It is
   `sources/sec.company-facts/facts.yaml`. Its `company_fact`
   table gives one row per filed fact through the engine's generic `nest`
-  iteration (operator: "Engine step, local
-  (Recommended)"), the rows silver's `company_fact` lands.
+  iteration, the rows silver's `company_fact` lands.
 - **The filer's CIK is filed two ways**: a JSON number in some files, digit text
   (zero-padded) in others (262 and 105 of the cohort). `integer` reads both as
   one bigint; never key on its spelling.
@@ -209,36 +195,30 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   silently; add its table.
 - **A concept with no facts** lands and flattens to nothing.
 - **A number beyond exact 64-bit** is kept as exact text: declare
-  `big_numbers: text` on the `units` value (operator: "Exact big
-  numbers in the reader"). Never round it; without the option the file is
+  `big_numbers: text` on the `units` value. Never round it; without the option the file is
   refused (`value_number_range`). With it, all 368 captured files read.
 - **Every decimal figure is a big decimal**: declare `decimals: text` on the
   `units` value too, so a figure with a decimal point reaches
-  silver as its exact filed digits, never through a float (operator: "For financial projects never use integer's use only bigint or
-  big decimal", "Big decimal"). No decimal figure captured loses a
+  silver as its exact filed digits, never through a float. No decimal figure captured loses a
   digit through a float today; the rule holds anyway.
 
 ## Currencies, IFRS and industry formats (decided)
 
-- **Reporting currency with its ISO code beside each figure** (operator:
-  "Reporting currency + code (Recommended)"); never convert. A measure whose
+- **Reporting currency with its ISO code beside each figure**; never convert. A measure whose
   inputs mix currencies is null with the reason "mixed currencies". USD
   conversion needs an exchange-rate source: a new provider, its own ticket.
-- **IFRS mapped into the same 19 line items** (operator: "Map into same items
-  (Recommended)"): an ordered `ifrs-full` list beside each `us-gaap` list in
+- **IFRS mapped into the same 19 line items**: an ordered `ifrs-full` list beside each `us-gaap` list in
   the rules YAML; a filer is read from the taxonomy it files in. The lists are
-  research 04 (`.scratch/company-financials/research/04-ifrs-concept-lists.md`;
-  operator: "Approve the lists (Recommended)"): IFRS taxonomy
+  research 04: IFRS taxonomy
   elements, first present wins; operating income empty where a filer presents
   none (IAS 1 defines none); lease liabilities never added to total debt; the
   taxonomy read period by period, since a filer can move between the two.
-- **One item set, flagged by kind** (operator: "Same items, flagged by kind
-  (Recommended)"): a value from an industry concept carries its kind (bank,
+- **One item set, flagged by kind**: a value from an industry concept carries its kind (bank,
   insurer, REIT, utility). Each filer has a format, industrial or financial
   services, from its SIC code (6000–6199, 6300–6411 are financial services),
   as Compustat keeps `INDL` and `FS`. A measure meaningless for financial
   services (gross margin, ROIC, total debt and its ratios, and the current
-  ratio, since a bank presents its balance sheet by liquidity; operator: "The four, plus current ratio (Recommended)") is null with the
+  ratio, since a bank presents its balance sheet by liquidity) is null with the
   reason "not meaningful for financial services". Operating margin follows its
   inputs.
 
@@ -249,7 +229,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   the facts by SQL, rebuilt whole each run), each with an input table
   (`company_line_item_input`, `company_measure_input`), one row per term or figure
   read. No silver column holds JSON: a list is a child table, a fixed set of
-  words is columns (operator: "you should not be using json just straignt data so easy access is possible"). `company_line_item` holds one row per company, line item and
+  words is columns. `company_line_item` holds one row per company, line item and
   fiscal year, the latest copy, so CAGR is a plain join on `fiscal_year`; every
   filed copy stays in `company_fact` (one system of record).
 - **Review every ruling before a spec or a build**: each ruling in this skill

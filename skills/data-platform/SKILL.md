@@ -52,8 +52,7 @@ given ([Hard stops](#hard-stops)); or the processing asked lacks the evidence [S
 
 ## The seven wastes
 
-Every skill works lean (operator: "make all skills understand 7
-wastes and eliminate any of the waste from each skill"). Before a step, check
+Every skill works lean. Before a step, check
 it against the seven, and drop what adds no value:
 
 | Waste | Here | Instead |
@@ -457,8 +456,7 @@ MDM never merges or publishes a batch twice. After a stop, run the same
 
 Only when the engine cannot state what a field needs. First check
 [REFERENCE](../data-onboarding/REFERENCE.md) and the engine's primitives; a
-custom step is the last resort (operator: "Write a step, then
-stop").
+custom step is the last resort.
 
 A step is code, so it starts only after the operator says to write it: while
 onboarding, write the ticket and ask first (configuration only,

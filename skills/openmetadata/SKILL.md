@@ -87,8 +87,7 @@ product exists. Input ports are a second assignment, not the asset list.
 Add them with `PUT /api/v1/dataProducts/{name}/inputPorts/add` and the same
 bulk asset body. Read them with `GET /api/v1/dataProducts/name/{fqn}/inputPorts`.
 A product carries its domain and the glossary term "<Domain> Identity" of that
-domain, as a `Glossary` tag in the `Suggested` state (operator: "update
-data products with domains and glossary"). The tag is on the product, not on its
+domain, as a `Glossary` tag in the `Suggested` state. The tag is on the product, not on its
 assets, and a product's domain still equals every asset's domain.
 A mastered package takes the source datasets that fill it as input ports.
 The fundamental-measures package takes the filed-figure table and the line-item
@@ -219,8 +218,7 @@ through the scoped, authorized repair above.
 Give each published subject domain its own glossary. Its native name is the
 domain name, and its display name is the domain's display name. A term whose
 heading is that display name, or that display name plus " Identity", goes in
-that glossary. There is no `shared` glossary (operator: "i dont
-want any shared"), no domain named `Shared`, and no `Shared` tag. Place every
+that glossary. There is no `shared` glossary, no domain named `Shared`, and no `Shared` tag. Place every
 other entity term by its kind:
 
 - A kind of one domain's identity, such as a registration that shares that
@@ -230,9 +228,7 @@ other entity term by its kind:
 - A relationship type goes in the glossary of the domain its `from` list names
   first in the pinned list. A type whose `from` list names several domains
   still has that one home.
-- A platform word is not a glossary term, and `CONTEXT.md` is its one home
-  (operator: "they are steps in the system and documentation, it
-  can be part of lineage, not in glossary"). That covers a pipeline step or
+- A platform word is not a glossary term, and `CONTEXT.md` is its one home. That covers a pipeline step or
   stage, a rules file and its parts, a store or a file. The catalog shows the
   steps as pipeline tasks on lineage, so a term would repeat them. Do not
   create a glossary named after a `CONTEXT.md` section, and do not copy these
@@ -248,8 +244,7 @@ other entity term by its kind:
 - An umbrella word with no real instance of its own is not a term. Remove it
   from `CONTEXT.md` instead of publishing it.
 
-Publish a subject term only when real data backs it (operator: "the skill
-must be intelligent, can not create fake domains"). A domain is real when a
+Publish a subject term only when real data backs it. A domain is real when a
 rule reads it, an RDM code set holds it, or a mastered kind exists.
 Relationship vocabulary has a separate inclusion rule: publish every root
 type in the pinned `mdm-relationship-types` version as a glossary term, whether

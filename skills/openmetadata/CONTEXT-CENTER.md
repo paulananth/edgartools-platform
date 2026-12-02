@@ -53,8 +53,7 @@ enough to delete another person's link.
 The separate RDF glossary graph stays unused unless that service is enabled.
 
 `rules catalog publish` applies the built-in certification and the `data_class`
-tags below. It leaves each term's status to the server unless `--draft-terms` is given
-(operator: "stop forcing Draft on the local catalog"). It writes the terms, tags and
+tags below. It leaves each term's status to the server unless `--draft-terms` is given. It writes the terms, tags and
 descriptions this section names. Use the scoped relationship repair above for
 unsupported edges; do not change business definitions in the live catalog.
 A second write of mention edges or endpoint domain links is how overstatement
@@ -64,7 +63,7 @@ description and no term. This configuration-derived suffix does not prove
 that no link is loaded; verify that claim against the authoritative store.
 Each data product carries the identity term of its
 domain, `Suggested`. The store of a table is its native Certification, not a custom
-tag (operator: "rdm = Gold, MDM = Gold, Silver = Silver"). `check`
+tag. `check`
 reports a table whose class tag or certification is missing.
 
 - `data_class`. One tag for each class the data-modeling skill names and this
