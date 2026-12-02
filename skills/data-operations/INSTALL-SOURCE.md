@@ -85,9 +85,14 @@ recorded answers.
 **On AWS**
 5. **Merge, then publish the image of the merge commit.** The build publishes to the first registry; when ECR has no
    push role, publish from this machine (aws-snowflake-operations, "Publishing from this machine").
-6. **Restore the logins secret and deploy** (`infra/load-pipeline/aws-deploy.sh <commit>`); delete the secret again when
-   the source's load and catalog publish are done. A load that makes no provider request needs no identity secret.
-7. **Create the silver table** on the hosted store (`infra/scripts/deploy-silver.sh <owner.env>`): a load creates none.
+6. **Point the load machine at the image, without Terraform** (`infra/load-pipeline/aws-image.sh <commit>`): a new
+   source changes the image only, so it registers a new task definition revision and points the run state machine at
+   it. `aws-deploy.sh` (Terraform) is for a change to the machine itself (roles, networks, sizes, secrets) and fails when
+   the logins secret is scheduled for deletion. Restore the logins secret before the load and schedule its deletion
+   after the catalog publish; a load that makes no provider request needs no identity secret.
+7. **Create the silver table** on the hosted store (`infra/scripts/deploy-silver.sh <owner.env>`): a load creates none. A spec that changed after its table was created is refused; if only `load_mode` or `why`
+   differ, the table's shape is unchanged and the registry's record is the only thing to update (a ticket asks that
+   `register` accept it).
 8. **Add the table to the managed mirror before the load** (data-platform HOSTED-MIRRORING, "Add a table to the existing
    mirror"): the readiness gate refuses a load while the mirror differs from its record.
 9. **Run one execution of just the source's step** (`{"steps": ["<step>"]}`, HOSTED-LOADS), then read the step's loaded
