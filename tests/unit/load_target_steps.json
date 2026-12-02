@@ -1196,35 +1196,40 @@
   ]
  },
  "sec.company-facts/silver": {
-  "checks": [
-   "manifest.hash",
-   "work.accounting",
-   "journal.delivered"
-  ],
   "steps": [
    {
+    "name": "facts",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
     "checks": [
      "input.hash",
      "output.receipt",
      "source.output"
     ],
-    "input": {
-     "contract": "facts.yaml"
-    },
-    "key": "{unit}",
-    "leases": [
-     "artifact:{destination}"
-    ],
-    "name": "facts",
-    "operation": "source.read",
-    "requires": [],
     "units": {
      "slices": {
       "bytes": 8388608
      }
+    },
+    "input": {
+     "contract": "facts.yaml",
+     "files": "*.json"
     }
    },
    {
+    "name": "land",
+    "operation": "silver.land",
+    "requires": [
+     "facts"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
     "checks": [
      "input.hash",
      "output.receipt",
@@ -1235,18 +1240,19 @@
       "silver": "company_fact",
       "table": "company_fact"
      }
-    },
-    "key": "{unit}",
-    "leases": [
-     "silver:{silver}:{unit}"
-    ],
-    "name": "land",
-    "operation": "silver.land",
-    "requires": [
-     "facts"
-    ]
+    }
    },
    {
+    "name": "line_items",
+    "operation": "silver.derive",
+    "requires": [
+     "land"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}",
+     "silver:{reads}"
+    ],
     "checks": [
      "input.hash",
      "output.receipt",
@@ -1258,19 +1264,19 @@
       "reads": "company_fact",
       "silver": "company_line_item"
      }
-    },
+    }
+   },
+   {
+    "name": "line_item_inputs",
+    "operation": "silver.derive",
+    "requires": [
+     "line_items"
+    ],
     "key": "{unit}",
     "leases": [
      "silver:{silver}",
      "silver:{reads}"
     ],
-    "name": "line_items",
-    "operation": "silver.derive",
-    "requires": [
-     "land"
-    ]
-   },
-   {
     "checks": [
      "input.hash",
      "output.receipt",
@@ -1282,19 +1288,19 @@
       "reads": "company_fact",
       "silver": "company_line_item_input"
      }
-    },
+    }
+   },
+   {
+    "name": "measures",
+    "operation": "silver.derive",
+    "requires": [
+     "line_item_inputs"
+    ],
     "key": "{unit}",
     "leases": [
      "silver:{silver}",
      "silver:{reads}"
     ],
-    "name": "line_item_inputs",
-    "operation": "silver.derive",
-    "requires": [
-     "line_items"
-    ]
-   },
-   {
     "checks": [
      "input.hash",
      "output.receipt",
@@ -1306,19 +1312,19 @@
       "reads": "company_line_item",
       "silver": "company_measure"
      }
-    },
+    }
+   },
+   {
+    "name": "measure_inputs",
+    "operation": "silver.derive",
+    "requires": [
+     "measures"
+    ],
     "key": "{unit}",
     "leases": [
      "silver:{silver}",
      "silver:{reads}"
     ],
-    "name": "measures",
-    "operation": "silver.derive",
-    "requires": [
-     "line_item_inputs"
-    ]
-   },
-   {
     "checks": [
      "input.hash",
      "output.receipt",
@@ -1330,34 +1336,29 @@
       "reads": "company_line_item",
       "silver": "company_measure_input"
      }
-    },
-    "key": "{unit}",
-    "leases": [
-     "silver:{silver}",
-     "silver:{reads}"
-    ],
-    "name": "measure_inputs",
-    "operation": "silver.derive",
-    "requires": [
-     "measures"
-    ]
+    }
    },
    {
-    "checks": [
-     "input.hash",
-     "output.receipt",
-     "journal.recorded"
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "measure_inputs"
     ],
     "key": "{unit}",
     "leases": [
      "artifact:{destination}"
     ],
-    "name": "processed",
-    "operation": "journal.record",
-    "requires": [
-     "measure_inputs"
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
     ]
    }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
   ]
  },
  "sec.company/capture": {

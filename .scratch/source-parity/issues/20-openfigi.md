@@ -1,7 +1,7 @@
 # openfigi: meet the one-source standard
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
@@ -12,12 +12,12 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
-- [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Three decisions recorded in `.scratch/onboarding/openfigi/onboarding-log.md` (2026-12-02 11:24 ET)
+- [x] Capture decided in the log: no new capture (2026-12-02 11:24 ET)
+- [ ] ~~Source files, registration points and tests updated~~ deferred: no configuration change in this ticket
+- [ ] ~~One disposable-store load proved~~ deferred: no configuration change in this ticket
+- [x] AWS: nothing changes in this source's configuration; the hosted full run already read it and loaded 0 (unchanged rerun) (2026-12-02 11:24 ET)
+- [x] Learning → skill: none (2026-12-02 11:24 ET)
 
 ## Independence
 
