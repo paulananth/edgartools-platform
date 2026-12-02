@@ -69,7 +69,7 @@ recorded answers.
 4. **Read real captured files through the reader** and compare its row count with an independent count of the same
    files; then load once into a disposable store ([LOAD.md](../data-onboarding/LOAD.md)) and read back the silver
    table's count. A silver table whose key a later capture folder lists again (a record in a provider's recent list) is
-   `upsert`: each folder carries its own `observed_at`, which an append table refuses as a changed row.
+   `upsert`: a later capture restates fields (an acceptance time, a primary document), which an append table refuses as a changed row.
 
 **Shared capture and coverage**
 

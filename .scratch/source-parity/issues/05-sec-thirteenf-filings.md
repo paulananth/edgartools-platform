@@ -22,3 +22,5 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 ## Independence
 
 Cut a fresh branch and worktree off `origin/main`. Shared files (`rules/source-sequence.yaml`, `rules/load-jobs.yaml`, `sources/managed-mirror.yaml`, `tests/unit/load_target_steps.json`) take one line per source: rebase onto main before pushing and keep both sides. Two AWS loads at once need the operator's word; hold the hosted part until the machine is free.
+
+- [x] The hosted load failed after 40 minutes with `silver.thirteenf_filing is append only: delivered rows change rows already landed under the same key`. Measured on 60 companies against the daily folder: 48,981 shared filings, acceptance time differs on 5,948 and primary document on 12. The table has no `observed_at`, so the earlier reading (identical rows) was wrong. The table is `upsert` (2026-12-02 07:34 ET).
