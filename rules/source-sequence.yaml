@@ -114,3 +114,9 @@ sources:
     target: silver
     requires: []
     after: [sec.company]
+  # The periodic and current reports: every 10-K, 10-Q and 8-K filing (with amendments and variants), read from the captured
+  # submissions and landed in silver by `silver`, linked to the Company by CIK.
+  sec.filing:
+    target: silver
+    requires: []
+    after: [sec.company]

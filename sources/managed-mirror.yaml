@@ -50,6 +50,8 @@ tables:
 - layer: silver
   table: prospectus_underwriter
 - layer: silver
+  table: report_filing
+- layer: silver
   table: registration_offering
 - layer: silver
   table: master_binding

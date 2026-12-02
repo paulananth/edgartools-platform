@@ -117,6 +117,12 @@ tables:
   requirement: sources/sec.ipo/silver-filing.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
+  table: report_filing
+  scope: history
+  grain: one row per accession number and CIK
+  requirement: sources/sec.filing/silver-filing.yaml
+  lineage: [mdm.mastering_master]
+- layer: silver
   table: nport_holding
   scope: history
   grain: one row per filing (accession number) and holding id

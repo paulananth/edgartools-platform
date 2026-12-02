@@ -1,0 +1,81 @@
+source: sec.filing
+pass:
+  name: read
+  files: '*/submissions/sec/cik=*/main/*'
+  units: {groups: 16}
+  context:
+    observed_at: {fact: observed_at}
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: json
+  context:
+    observed_at:
+      type: text
+  limits:
+    max_bytes: 33554432
+    max_records: 100000
+  tables:
+    filing:
+      key: [accession_number, cik]
+      each:
+        parallel:
+          path: filings.recent
+          anchor: accessionNumber
+          fields:
+            accession_number: accessionNumber
+            form: form
+            filing_date: filingDate
+            report_date: reportDate
+            acceptance_datetime: acceptanceDateTime
+            file_number: fileNumber
+            items: items
+            primary_document: primaryDocument
+          lengths: anchor
+          on_invalid_object: empty
+          strings: characters
+          on_empty_anchor: ignore_fields
+          objects: indexed
+          validation: selected
+      # A form of the three families: 10-K, 10-Q or 8-K, with its /A amendment and the SEC's own variants (10-KT, 10-K405,
+      # 10-QT, 8-K12B, 8-K12G3, 8-K15D5).
+      select:
+        found:
+          path: form
+          transforms: [{regex_extract: {pattern: '^(?:10-K|10-Q|8-K)[0-9A-Z]*(?:/A)?$', group: 0}}]
+      columns:
+        accession_number:
+          text: {path: accession_number}
+        # The Company's record key: the CIK as ten digits, its zeros kept.
+        cik:
+          text: {path: cik, from: document, null_if: [''], transforms: [{pad: {left: '0000000000', right: ''}}, {keep_last: 10}]}
+        form:
+          text: {path: form}
+        report_kind:
+          coalesce:
+            skip: 'null'
+            values:
+            - {choose: {condition: {found: {path: form, transforms: [{regex_extract: {pattern: '^10-K', group: 0}}]}}, then: {const: {value: annual}}, else: {const: {value: null}}}}
+            - {choose: {condition: {found: {path: form, transforms: [{regex_extract: {pattern: '^10-Q', group: 0}}]}}, then: {const: {value: quarterly}}, else: {const: {value: null}}}}
+            - {choose: {condition: {found: {path: form, transforms: [{regex_extract: {pattern: '^8-K', group: 0}}]}}, then: {const: {value: current}}, else: {const: {value: null}}}}
+        amendment:
+          choose:
+            condition: {found: {path: form, transforms: [{regex_extract: {pattern: '/A$', group: 0}}]}}
+            then: {const: {value: 'true'}}
+            else: {const: {value: 'false'}}
+        filing_date:
+          text: {path: filing_date, null_if: ['']}
+        report_date:
+          text: {path: report_date, null_if: ['']}
+        acceptance_datetime:
+          text: {path: acceptance_datetime, null_if: ['']}
+        file_number:
+          text: {path: file_number, null_if: ['']}
+        items:
+          text: {path: items, null_if: ['']}
+        primary_document:
+          text: {path: primary_document, null_if: ['']}
+        observed_at:
+          context: {name: observed_at}

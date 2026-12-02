@@ -24,14 +24,18 @@ source with several kinds of part is several parts.
   captured files as its input and adds no capture step.
 - **A list of kinds is data.** A source of several kinds of event takes them as a list in its reading, so adding one is
   a line and one test, never a copy of the source.
+- **A family of kinds is one pattern.** Where the provider names kinds with variants (an amendment, a transition or
+  an older form), the reading selects them with one pattern and records the family and the amendment as columns; the
+  proof counts the reading's rows on real captured files against an independent count of the same files.
+- **A list a row owns, read as the provider writes it** (a comma-separated list of items), stays text as filed until a
+  reader needs its members; then it becomes a child table, never JSON in a column.
 
 ### Examples (this repo's sources)
 
 - A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
   and CIK, and its Company is found by the join on `master_binding`.
-- A country or currency list is a code set; the IPO filings table takes its forms as a list.
+- A country or currency list is a code set; the IPO filings table takes its forms as a list, and the report filings table takes the annual, quarterly and current report forms as one pattern.
 
-## Two targets: MDM and silver
 ## Two targets: MDM and silver
 
 Every step says what differs for each target.
