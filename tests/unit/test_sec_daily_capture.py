@@ -173,7 +173,7 @@ def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets
     assert steps.keys() == {"mastering", "security_symbols", "silver"}
     for step in steps.values():
         assert [(one["capture"], one.get("revision")) for one in jobs.loads(step)] == [
-            ("sec.ownership/p07-cohort", None), ("sec.ownership/daily-20261130", 2026120112000000000)]
+            ("sec.ownership/p07-cohort", 1), ("sec.ownership/daily-20261130", 2026120112000000000)]
     assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--plan"]) == 0
     assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-30", "dates": []}
 

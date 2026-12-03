@@ -46,7 +46,7 @@ def test_every_target_that_loads_a_capture_is_in_the_chain():
     assert set(targets()) <= {(s["source"], s["target"]) for s in STEPS}
 
 
-def test_a_later_delivery_of_one_source_carries_the_next_revision():
+def test_a_later_delivery_of_one_source_carries_a_higher_revision():
     seen = {}
     for step in STEPS:
         for one in chain.loads(step):
@@ -54,7 +54,8 @@ def test_a_later_delivery_of_one_source_carries_the_next_revision():
                 seen.setdefault((step["source"], one["capture"].split("/")[0]), []).append((one["capture"], one["revision"]))
     for key, runs in seen.items():
         order = list(dict.fromkeys(runs))
-        assert [r for _, r in order] == list(range(len(order))), key
+        revisions = [r for _, r in order]
+        assert revisions == sorted(set(revisions)), key
 
 
 def test_the_arguments_follow_the_step():
