@@ -1,6 +1,6 @@
 # The chain publishes each step's status to the catalog
 
-Status: open
+Status: resolved
 Type: task
 
 Operator, 2026-11-18: "Are you updating the status in open metadata? If not the skills should be updated".

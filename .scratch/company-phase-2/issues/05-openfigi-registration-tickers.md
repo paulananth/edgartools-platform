@@ -1,6 +1,6 @@
 # OpenFIGI: the registration tickers MDM lacks
 
-Status: open
+Status: resolved
 Type: task
 Owner: claude (map decision 11; operator's permission for this OpenFIGI request, 2026-11-27: "agreed")
 
