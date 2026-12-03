@@ -1,7 +1,7 @@
 # `rules catalog publish` stops on a provider-facts description readback
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
