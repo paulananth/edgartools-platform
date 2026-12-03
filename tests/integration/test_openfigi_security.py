@@ -487,7 +487,7 @@ def test_the_country_table_in_the_reading_is_the_published_code_set():
 
 # One invented answer holding every case of the Listing currency rule (ticket 138 part B3):
 # a line's currency is the last three letters of its ticker, a code N-PORT holdings file
-# (rules/reference/published/nport-filed-currencies), read only where one exchange gives
+# (rules/reference/published/iso-4217-currencies), read only where one exchange gives
 # the identifier two or more lines, every ticker different and all one root (the root
 # alone, as a line, gets none: "blank where none").
 LINES = "ZZ0000161"
@@ -526,11 +526,13 @@ def test_a_listing_currency_is_its_tickers_code_only_where_its_exchange_lines_di
 
 
 def test_the_currency_table_in_the_reading_is_the_published_code_set():
-    """The reading embeds RDM's nport-filed-currencies version 1, row for row."""
-    published = Path(files.ROOT / "reference" / "published" / "nport-filed-currencies" / "1" / "canonical.jsonl")
-    codes = {row["code"] for row in map(json.loads, published.read_text().splitlines())}
+    """The reading embeds the valid codes of RDM's iso-4217-currencies version 1, row for row."""
+    published = Path(files.ROOT / "reference" / "published" / "iso-4217-currencies" / "1" / "canonical.jsonl")
+    rows = list(map(json.loads, published.read_text().splitlines()))
+    codes = {row["code"] for row in rows if row["status"] == "valid"}
     embedded = files.source("openfigi")["read"]["references"]["currency"]
-    assert {code: row["code"] for code, row in embedded.items()} == {c: c for c in codes} and len(codes) == 80
+    assert {code: row["code"] for code, row in embedded.items()} == {c: c for c in codes}
+    assert len(rows) == 178 and len(codes) == 176
 
 
 def test_a_listing_detail_row_keeps_every_field_the_source_extract_gives_it():

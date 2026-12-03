@@ -96,12 +96,6 @@ WORDS = {
                ("use_when", "Resolving a registration or prospectus ticker among the Securities that share it."),
                ("avoid_when", "A wording this set lacks: the row is Set Aside as exchange not mapped, never guessed.")],
         versions={"1": ("claude (company phase 2, ticket 04)", "yes")}),
-    "nport-filed-currencies": dict(
-        name="Currency codes N-PORT holdings file",
-        definition="The three-letter currency codes the N-PORT holdings of the 2026 Q2 data set file, "
-                   "with ISO 4217's names as labels.",
-        authority="SEC Form N-PORT data set 2026 Q2 (codes); ISO 4217 (names)", ticket="138",
-        versions={"1": ("claude (ticket 138 part B3)", "N-PORT's filed codes (Recommended)")}),
     "sec-sic-codes": dict(
         name="SEC SIC codes",
         definition="The Standard Industrial Classification codes the SEC's company submissions carry, each with "
@@ -138,6 +132,25 @@ WORDS = {
                            "hierarchy, cycles, one_parent, one_target, ultimate_parent and ultimate_type, keeps_start, ends_parent_links.")],
         versions={"7": ("claude (data-modeling, hosted-adv-private-fund-ingestion ticket 01)",
                         "Publish v7 as worded (Recommended)")}),
+    "iso-4217-currencies": dict(
+        name="ISO 4217 currencies",
+        definition="The currency and fund codes of ISO 4217, each with its name, numeric code and minor units; the testing "
+                   "code and the no-currency code are kept invalid.",
+        authority="ISO 4217, as its maintenance agency publishes the current list (list one)", ticket="38",
+        usage=[("silver", "any table", "currency", "exact")],
+        hints=[("meaning", "A currency or fund code; the two codes XTS and XXX are invalid (testing, no currency)."),
+               ("use_when", "Naming the currency of an amount, or the currency a country uses (the iso-3166-countries crosswalk).")],
+        versions={"1": ("claude (data-profiling CODE-SETS, tickets 37 and 38)", "Complete the ISO sets (operator, 2026-12-03)")}),
+    "iso-3166-countries": dict(
+        name="ISO 3166-1 countries and UN M49 regions",
+        definition="The ISO 3166-1 alpha-2 country codes, grouped under the UN M49 sub-region and region, each crosswalked to "
+                   "the currencies its entry in the ISO 4217 list names.",
+        authority="ISO 3166-1 alpha-2 codes as the UN Statistics Division's M49 overview lists them; Taiwan, which that list omits, "
+                  "is added and marked", ticket="38",
+        usage=[("silver", "any table", "country", "exact")],
+        hints=[("meaning", "A country or area by its ISO alpha-2 code; the five regions and 17 sub-regions are its parents; its crosswalk names the currencies it uses."),
+               ("avoid_when", "Reading a label as ISO's own spelling: labels are the UN's.")],
+        versions={"1": ("claude (data-profiling CODE-SETS, tickets 37 and 38)", "Complete the ISO sets (operator, 2026-12-03)")}),
     "mdm-kinds": dict(
         name="MDM kinds",
         definition="The kinds of entity MDM knows. A kind that holds golden records has its merge rules; the "
@@ -149,7 +162,7 @@ WORDS = {
 }
 # Crosswalk targets must be held before the set that points at them.
 ORDER = ["sec-place-types", "sec-place-codes", "sec-ownership-transaction-codes", "openfigi-country-composite",
-         "iso-10383-mic", "sec-cover-exchange", "nport-filed-currencies", "sec-sic-codes", "financial-line-items", "corporate-tax-rates",
+         "iso-10383-mic", "iso-4217-currencies", "iso-3166-countries", "sec-cover-exchange", "sec-sic-codes", "financial-line-items", "corporate-tax-rates",
          "mdm-kinds", "mdm-relationship-types"]
 CODE_KEYS = ("code", "label", "definition", "parent_code", "valid_from", "valid_to", "status", "invalid_reason",
              "value", "unit", "properties")

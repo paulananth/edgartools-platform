@@ -10,7 +10,7 @@ Blocked by:
 
 ## Checklist
 
-- [ ] The country code set is ticket 38's ISO 3166-1 set (one set, not two); this ticket reads it
+- [x] The country code set is ticket 38's `iso-3166-countries` (one set, not two), published (2026-12-03 10:54 ET); this ticket reads it
 - [ ] ~~RDM country code set:~~ built once, in ticket 38: one code per country with its label and authority, no rates (a set that passes the five tests of RDM spec 1.1); a new approved version, published
 - [ ] Silver table of statutory rates: one row per country code and year, the rate as an exact decimal, its source and edition; spec, reader from the retained OECD table, quality check that every country code is in the RDM set
 - [ ] The financials builder and its test read the rates from silver and the country from RDM
