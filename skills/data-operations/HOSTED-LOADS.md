@@ -93,6 +93,12 @@ without waiting for it, and publishes it to both registries; a load only reads i
   so the Mac reads them; locally, `load_jobs.py --catalog-status` publishes both.
   During an AWS load, `aws-monitor.sh` shows it in Grafana (`load-monitoring`, "Where the exporter runs").
 
+## Deploying the machine (`aws-deploy.sh`)
+- **Run it from a checkout of the merged commit it names**, never from a stale checkout: Terraform plans the files in front of it, and a stale tree plans the old machine.
+- **The image is in ECR first** (`image-status.sh`); when only GHCR holds it, `publish_image.py <full commit>` puts it in ECR.
+- **A secret restored from deletion, or a task definition made by `aws-image.sh`, is outside Terraform's state** and the apply tries to create it again ("already exists"): `terraform import` each (the secret by its ARN, the task definition by its latest revision), plan again, and apply only a plan whose changes are the ones intended.
+- Never pipe `terraform apply` to a command that can close early (`head`): the apply is cut short.
+
 ## Run named steps on AWS: the whole recipe
 The loader's logins secret is scheduled for deletion between loads, so a run is: check, restore, point, start, wait, read back, schedule deletion.
 1. **Check.** No execution is running (`aws stepfunctions list-executions --state-machine-arn <edgartools-prod-load-run> --status-filter RUNNING` is empty); two loads at once need the operator's word.
