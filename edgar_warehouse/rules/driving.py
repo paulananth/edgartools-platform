@@ -72,7 +72,7 @@ def manifest_root(env: dict[str, dict[str, str | None]]) -> Path:
     if parsed.scheme == "file":
         return Path(unquote(parsed.path))
     if parsed.scheme or not value:
-        raise RunStopped("BOOKKEEPING_MANIFEST_ROOT must name a local folder (file:// or a path), or BOOKKEEPING_WORK_FOLDER must")
+        raise RunStopped("BOOKKEEPING_WORK_FOLDER or BOOKKEEPING_MANIFEST_ROOT must name a local folder (file:// or a path)")
     return Path(value)
 
 

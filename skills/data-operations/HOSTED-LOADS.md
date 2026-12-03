@@ -91,7 +91,7 @@ without waiting for it, and publishes it to both registries; a load only reads i
   done step's status (it reads the run's log from CloudWatch into a folder it removes). An AWS run's documents (frozen rules, input manifests) are written
   to the bucket's `load/manifests` prefix, which `aws-publish.sh logins` sets as the worker login's `BOOKKEEPING_MANIFEST_ROOT`, with the task's disk as
   the load's working folder (`BOOKKEEPING_WORK_FOLDER`), so the Mac reads them and publishes quality results; locally, `load_jobs.py --catalog-status`
-  publishes both. A run made before that setting keeps its documents on a task disk that no longer exists: its quality result stays `not published`.
+  publishes both.
   During an AWS load, `aws-monitor.sh` shows it in Grafana (`load-monitoring`, "Where the exporter runs").
 
 ## Run named steps on AWS: the whole recipe

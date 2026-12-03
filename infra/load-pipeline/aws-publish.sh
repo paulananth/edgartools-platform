@@ -44,17 +44,19 @@ import base64, json, os, re, sys
 from pathlib import Path
 
 config, task = Path(os.environ["CONFIG"]), "/data/home/.config/edgartools"
-paths = {"WORKER_ENV": [("BOOKKEEPING_MANIFEST_ROOT", f"s3://{os.environ['BUCKET']}/load/manifests"),
-                        ("BOOKKEEPING_WORK_FOLDER", "/data/manifests")],
-         "MIRROR_ENV": [("MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", f"{task}/mirror-operator/mirror-operator.p8")]}
+paths = {"WORKER_ENV": [("BOOKKEEPING_MANIFEST_ROOT", f"s3://{os.environ['BUCKET']}/load/manifests", True),
+                        ("BOOKKEEPING_WORK_FOLDER", "/data/manifests", False)],
+         "MIRROR_ENV": [("MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", f"{task}/mirror-operator/mirror-operator.p8", True)]}
 files = {"OWNER_ENV": "hosted/owner.env", "WORKER_ENV": "hosted/worker.env", "GOVERNANCE_ENV": "hosted/governance.env",
          "READER_ENV": "hosted/reader.env", "MIRROR_ENV": "mirror-operator/mirror-operator.env",
          "MIRROR_KEY": "mirror-operator/mirror-operator.p8"}
 held = {}
 for key, file in files.items():
     body = (config / file).read_bytes()
-    for setting, value in paths.get(key, ()):
+    for setting, value, held_already in paths.get(key, ()):
         text, found = re.subn(rf"(?m)^(export\s+)?{setting}=.*$", lambda m: f"{m.group(1) or ''}{setting}={value}", body.decode())
+        if not found and held_already:
+            raise SystemExit(f"{file} sets no {setting}")
         body = (text if found else text.rstrip("\n") + f"\nexport {setting}={value}\n").encode()
     held[key] = base64.b64encode(body).decode()
 Path(sys.argv[1]).write_text(json.dumps(held))
