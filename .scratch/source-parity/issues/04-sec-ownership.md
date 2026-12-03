@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: rotated loader credentials for the `edgartools-prod-load/logins` secret, published by the production credential owner. The loader image is in ECR.
+Blocked by:
 
 ## Question
 
@@ -18,6 +18,7 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 - [x] Disposable PostgreSQL: 9 retained submissions loaded by each of mastering, security symbols and silver; unchanged silver rerun loaded 0 (2026-12-01 20:31 ET)
 - [ ] ~~AWS: one-step load, mirror refresh and catalog readback~~ deferred by the operator (2026-12-02): the load is not run until rotated loader credentials are published
   - [x] Hosted Bronze has the November 30 delivery (1,224 filing receipts), both hosted silver specs matched, and both tables were replicating (2026-12-01 20:48 ET)
+  - [x] Hosted run `aws-2026-12-02-ownership` (secret restored for it, operator: "run it") failed at 2026-12-02 22:31 ET in the ownership mastering merge: "Source native revision has contradictory publications" for the cohort delivery (revision 0, content changed since its earlier hosted load); the cohort now states `revision: 1` in `inputs.yaml`
   - [ ] ~~Restore the load logins for the qualifying run only, then verify the deletion schedule~~ deferred by the operator (2026-12-02): the secret stays scheduled for deletion until the load is authorised; verified 2026-12-02 (scheduled, no run active)
 - [x] Learning → skill: [provider registry](../../../skills/data-operations/PROVIDERS.md) records that the index leads to full SGML submissions, not the quarterly dataset, and that the load reads the daily and cohort deliveries (2026-12-01 20:31 ET)
 
