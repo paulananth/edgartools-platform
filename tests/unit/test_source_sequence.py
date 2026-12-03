@@ -6,6 +6,7 @@ import pytest
 
 from edgar_warehouse.rules import files
 from edgar_warehouse.rules.cli import register
+from tests.support.source_order import committed_sources, unmet
 
 
 def source(root, name, target="mastering"):
@@ -138,22 +139,14 @@ def test_default_inventory_accounts_for_each_committed_source(capsys):
     args = parser.parse_args(["rules", "sequence", "check", "--root", str(files.ROOT)])
     assert args.handler(args) == 0  # every committed source is configured (exit 3 would name a blocked one)
     result = json.loads(capsys.readouterr().out)
-    expected_sources = {path.parent.name for path in (files.sources_root()).glob("*/source.yaml")}
-    assert set(result["sources"]) == expected_sources
-    assert result["order"] == ["sec.company", "gleif", "sec.nport.registrant", "sec.company-facts",
-                               "sec.registration", "sec.prospectus", "sec.ipo", "sec.filing", "sec.submissions.person", "sec.nport.fund", "sec.ncen.registrant", "iapd.adv",
-                               "sec.ownership", "openfigi", "sec.ncen.fund", "iapd.adv.fund", "sec.ncen.adviser", "sec.thirteenf.securities",
-                               "sec.nport.security", "sec.thirteenf.filings", "sec.ncen.class"]
+    assert set(result["sources"]) == committed_sources()
+    assert unmet(result["order"]) == []  # every source once, each after what it requires and prefers to follow
     # OpenFIGI is one target; sec.registration, sec.prospectus and sec.ipo each have a silver target:
     # every source is configured, none blocked.
     assert {name for name, item in result["sources"].items() if item["status"] == "blocked"} == set()
 
 
-@pytest.mark.parametrize("name", [
-    "sec.company", "gleif", "sec.submissions.person", "iapd.adv", "iapd.adv.fund", "sec.ownership",
-    "sec.thirteenf.securities", "sec.nport.registrant", "sec.nport.fund", "sec.ncen.fund", "sec.ncen.adviser", "sec.nport.security", "openfigi",
-    "sec.company-facts", "sec.registration", "sec.prospectus", "sec.ipo", "sec.filing", "sec.thirteenf.filings", "sec.ncen.class", "sec.ncen.registrant",
-])
+@pytest.mark.parametrize("name", sorted(committed_sources()))
 def test_each_committed_source_can_be_checked_on_its_own(capsys, name):
     parser = argparse.ArgumentParser()
     register(parser.add_subparsers())
@@ -161,11 +154,7 @@ def test_each_committed_source_can_be_checked_on_its_own(capsys, name):
     code = args.handler(args)
     result = json.loads(capsys.readouterr().out)
     assert set(result["sources"]) == {name}
-    assert code == (0 if name in {"sec.company", "gleif", "sec.submissions.person",
-                                  "sec.nport.registrant", "sec.nport.fund", "sec.ncen.fund", "sec.ncen.adviser", "sec.nport.security",
-                                  "openfigi", "sec.company-facts", "sec.thirteenf.securities", "sec.thirteenf.filings",
-                                  "sec.ownership", "iapd.adv", "iapd.adv.fund", "sec.registration", "sec.prospectus", "sec.ipo", "sec.filing", "sec.ncen.class",
-                                  "sec.ncen.registrant"} else 3)
+    assert code == 0  # a committed source with no entry in the sequence is blocked (exit 3)
 
 
 def test_malformed_source_is_reported_without_leaking_its_values(tmp_path, capsys):
