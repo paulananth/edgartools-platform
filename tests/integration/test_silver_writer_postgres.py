@@ -116,6 +116,13 @@ def visit_spec(**more):
     return a_spec(links=[link], **more)
 
 
+def widened():
+    """The visit spec with one column's type changed: another table's shape."""
+    spec = visit_spec()
+    spec["columns"] = [{**c, "type": "VARCHAR"} if c["name"] == "amount" else c for c in spec["columns"]]
+    return spec
+
+
 def visits(*changes):
     base = [{"visit_id": 1, "member_id": "a", "amount": "10.50", "visited_on": "2026-10-01", "tags": ["x"]},
             {"visit_id": 2, "member_id": "b", "amount": "3", "visited_on": "2026-10-02", "tags": None},
@@ -147,9 +154,9 @@ def test_a_spec_becomes_a_table_with_comments_and_a_changed_spec_is_refused(stor
     assert silver.register(owner, visit_spec(), runtime_role=RUNTIME)["created"] is False
     # The runtime login reads whether its table is there, and with which spec, and creates nothing.
     assert silver.created(runtime, visit_spec()) == {"table": visit_spec()["table"], "created": True, "same": True}
-    assert silver.created(runtime, visit_spec(load_mode="upsert"))["same"] is False
+    assert silver.created(runtime, widened())["same"] is False
     with pytest.raises(Blocked, match="registered as a new table"):
-        silver.register(owner, visit_spec(load_mode="upsert"), runtime_role=RUNTIME)
+        silver.register(owner, widened(), runtime_role=RUNTIME)
     with owner.connect() as conn:
         types = dict(conn.execute(text(
             "SELECT column_name, data_type FROM information_schema.columns "

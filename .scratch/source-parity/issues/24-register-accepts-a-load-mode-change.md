@@ -1,7 +1,7 @@
 # `silver register` accepts a load mode or wording change
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
@@ -10,5 +10,5 @@ A spec whose only changes are `load_mode` and `why` was refused ("a changed spec
 
 ## Checklist
 
-- [ ] A changed load mode records over the held spec; a changed column or key is still refused
-- [ ] Learning → skill: INSTALL-SOURCE step 7 drops its note
+- [x] A changed load mode records over the held spec; a changed column, key, partition or check is still refused. Failed before the fix on Postgres at the new assertion (`Blocked: silver.<table> holds another spec ... registered as a new table`); passes on Postgres and MySQL (tests/silver_storage/test_delivery.py) (2026-12-02 22:20 ET)
+- [x] Learning → skill: TARGETS.md says the registration records the new mode over the held spec (2026-12-02 22:20 ET)

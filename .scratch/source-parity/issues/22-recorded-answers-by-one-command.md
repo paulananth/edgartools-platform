@@ -1,7 +1,7 @@
 # One command records the answers a rules change shifts
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
@@ -10,5 +10,5 @@ A change to a kind's fields failed 12 recorded mapper answers, the cohort hash a
 
 ## Checklist
 
-- [ ] The command records the mapper outcomes, the cohort hash and the records fixture; a second run changes nothing
-- [ ] Learning → skill: INSTALL-SOURCE step 3 names the command
+- [x] The command records the mapper outcomes, the cohort hash and the mastering records fixture; a second run changes nothing. The command is `scripts/dev/record_answers.py` (not `rules record`: the tests are not in the shipped bundle); tests/unit/test_recorded_answers.py; a shifted mapper answer was recorded back and the rerun printed `nothing changed` (2026-12-02 22:20 ET)
+- [x] Learning → skill: INSTALL-SOURCE step 3 names the command (2026-12-02 22:20 ET)

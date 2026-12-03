@@ -1,6 +1,6 @@
 """GLEIF field projection.
 
-The answer for each case is in `mapper_outcomes.json` (`EXPECTED`)."""
+The answer for each case is in `mapper_outcomes.json` (`ANSWERS`)."""
 import copy
 import json
 from pathlib import Path
@@ -9,9 +9,10 @@ import pytest
 from edgar_warehouse.control_contract import digest
 from edgar_warehouse.mdm import adapters
 from edgar_warehouse.rules import files, source_engine
+from tests.support import recorded
 
 
-EXPECTED=json.loads(Path(__file__).with_name('mapper_outcomes.json').read_text())
+ANSWERS=Path(__file__).with_name('mapper_outcomes.json')
 
 
 def contract(member):
@@ -20,8 +21,7 @@ def contract(member):
 
 def expected(key, outcome):
     """The answer recorded for this case."""
-    assert key in EXPECTED, key
-    assert json.loads(json.dumps(outcome))==EXPECTED[key]
+    recorded.check(ANSWERS,key,outcome)
 
 
 def project(member, row):

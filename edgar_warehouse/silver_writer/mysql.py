@@ -123,11 +123,11 @@ def register(engine, spec, *, runtime_role):
         if conn.scalar(text("SELECT @@lower_case_table_names")) and name != name.lower():
             raise Blocked("MySQL configuration cannot preserve the configured table name's case")
         stage = data_table(spec, "mysql", temporary=staging_name(spec))
-        stage.comment = "silver-stage:" + shaped
+        stage.comment = "silver-stage:" + shaped  # derived from the shape: created again when absent
         for physical in (table, stage):
             names = inspect(conn).get_table_names()
             if physical.name not in names:
-                if held: raise Blocked("Registered Silver physical table is absent")
+                if held and physical is table: raise Blocked("Registered Silver physical table is absent")
                 physical.create(conn)
             elif not held:
                 # Implicit DDL can leave an empty table before registration.

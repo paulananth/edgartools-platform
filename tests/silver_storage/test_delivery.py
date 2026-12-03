@@ -93,7 +93,7 @@ def test_context_rights_and_changed_registration(silver):
     config = spec()
     register(owner, config, runtime_role=role)
     with pytest.raises(Blocked, match="registered as a new table"):
-        register(owner, {**config, "load_mode": "upsert"}, runtime_role=role)
+        register(owner, {**config, "partition": []}, runtime_role=role)
     with pytest.raises(Blocked, match="Separate schema owner"):
         register(runtime, config, runtime_role=role)
     context = TableContext(runtime).table(config["table"])
@@ -108,7 +108,7 @@ def test_context_rights_and_changed_registration(silver):
 
 def test_a_spec_changed_only_in_links_or_wording_keeps_its_table_and_a_changed_shape_is_refused(silver):
     """Operator, 2026-11-28: "Compare table shape (Recommended)": links and words build no table, so a spec changed only
-    there rewrites the recorded spec and its landed rows stay; a column, key, check or load mode change is refused."""
+    there, and a changed load mode, rewrite the recorded spec and its landed rows stay; a column, key, partition or check change is refused."""
     owner, runtime, role = silver
     first = a_spec(table="relinked_" + uuid4().hex[:10])
     register(owner, first, runtime_role=role)
@@ -121,9 +121,14 @@ def test_a_spec_changed_only_in_links_or_wording_keeps_its_table_and_a_changed_s
     assert TableContext(runtime).table(first["table"])["links"][0]["identifier"] == "invented-id"
     assert land(sink, first["table"], rows())["inserted"] == 0   # the same table, its rows kept, under the new spec
     assert len(stored(runtime, first)) == 2
+    other = "snapshot" if relinked["load_mode"] != "snapshot" else "upsert"
+    assert register(owner, {**relinked, "load_mode": other}, runtime_role=role)["created"] is False
+    assert TableContext(runtime).table(first["table"])["load_mode"] == other
+    assert len(stored(runtime, first)) == 2
+    relinked = {**relinked, "load_mode": other}
     check = {"id": "allowed", "check": "in_set", "column": "member_id", "values": ["invented-a"], "on_fail": "flag",
              "why": "Invented quality policy"}
-    for shape in ({"load_mode": "upsert"}, {"partition": []}, {"key": ["visit_id", "visited_on"],   # a key column is never empty, so the key change also makes visited_on required
+    for shape in ({"partition": []}, {"key": ["visit_id", "visited_on"],   # a key column is never empty, so the key change also makes visited_on required
                    "columns": [{**c, "nullable": False} if c["name"] == "visited_on" else c for c in first["columns"]]},
                   {"checks": [check]},
                   {"columns": [{**c, "type": "VARCHAR"} if c["name"] == "amount" else c for c in first["columns"]]},

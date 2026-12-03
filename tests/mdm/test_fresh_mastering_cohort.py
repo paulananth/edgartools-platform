@@ -1,8 +1,12 @@
 """The local cohort uses unchanged, approved adapters for two distinct kinds."""
 
 from collections import Counter
+from pathlib import Path
 
+from tests.support import recorded
 from tests.support.fresh_mastering import cohort
+
+ANSWERS = Path(__file__).with_name("cohort_answers.json")
 
 
 def test_the_local_cohort_reads_as_two_companies_and_two_people():
@@ -21,4 +25,4 @@ def test_the_cohort_records_are_the_recorded_ones():
     import json
 
     actual = json.dumps(cohort()[2], sort_keys=True).encode()
-    assert hashlib.sha256(actual).hexdigest() == "2549396fc89680a41242c85a32ce45cc47fc777360ccbba83237174c1f3fe14a"
+    recorded.check(ANSWERS, "records_sha256", hashlib.sha256(actual).hexdigest())
