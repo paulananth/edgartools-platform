@@ -1013,6 +1013,12 @@ def test_the_status_command_gets_a_short_environment_the_bookkeeping_login_and_t
     assert "no" not in given.values()  # no other login, key or password reaches it
 
 
+def test_the_status_command_gets_the_address_map_of_a_run_whose_documents_are_kept_elsewhere():
+    base = {"PATH": "/bin", "BOOKKEEPING_ARTIFACT_MAP": "file:///data/manifests=s3://invented/load/manifests", "AWS_SECRET_ACCESS_KEY": "no"}
+    given = chain.status_env(base, {}, {})
+    assert given["BOOKKEEPING_ARTIFACT_MAP"].endswith("=s3://invented/load/manifests") and "AWS_SECRET_ACCESS_KEY" not in given
+
+
 def test_a_step_that_loaded_nothing_new_in_its_last_attempt_publishes_the_run_of_an_earlier_one(tmp_path, monkeypatch):
     monkeypatch.setattr(chain, "LOGS", tmp_path)
     monkeypatch.setattr(chain, "RUN", "fresh-v1")
