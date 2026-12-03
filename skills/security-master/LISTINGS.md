@@ -50,8 +50,7 @@ columns"). The listing FIGI also matches through the
 Cross-reference; ticker and ticker + exchange are lookup only there.
 
 **The currency rule (built, part B3).** The codes are the RDM code set
-`nport-filed-currencies` (the 80 three-letter codes N-PORT holdings file,
-"N-PORT's filed codes (Recommended)"), embedded in OpenFIGI's
+`iso-4217-currencies` (its valid codes, ISO 4217's names as labels), embedded in OpenFIGI's
 source extract. A line's code is its ticker's last three letters when they
 are one of those codes and something is left before them; its root is the
 rest, else the whole ticker. A line gets its code as its currency only where

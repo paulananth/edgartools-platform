@@ -78,7 +78,8 @@ never data files, and asks the operator before each request to a provider.
 
 | Set | Origin |
 |---|---|
-| nport-filed-currencies | Codes are the currencies N-PORT holdings carry (SEC); labels are ISO 4217 |
+| iso-4217-currencies | ISO 4217 maintenance agency: its current list (list one, an XML file) |
+| iso-3166-countries | UN Statistics Division M49 overview page (ISO alpha-2 and alpha-3 codes with regions); the currencies per country come from the ISO 4217 list |
 | financial-line-items | Ours; concept keys come from the us-gaap and ifrs-full taxonomies |
 | company-catalog-dictionary | Origin not recorded (the SEC ticker file is the closest evidence) |
 | company-pagination | SEC submissions continuation pages |

@@ -111,66 +111,118 @@ read:
         exchange: KS
       MX:
         exchange: MM
-    # The RDM code set nport-filed-currencies, version 1 (ticket 138 part B3;
-    # operator, 2026-10-26: "N-PORT's filed codes (Recommended)"), as
-    # published in rules/reference/published/nport-filed-currencies/1: the
-    # three-letter currency codes N-PORT holdings file. A test holds this
-    # table equal to it.
+    # The RDM code set iso-4217-currencies, version 1 (tickets 37 and 38; operator, 2026-12-03), as published in
+    # rules/reference/published/iso-4217-currencies/1: its valid codes. A test holds this table equal to it.
     currency:
       AED: {code: AED}
+      AFN: {code: AFN}
       ALL: {code: ALL}
       AMD: {code: AMD}
       AOA: {code: AOA}
       ARS: {code: ARS}
       AUD: {code: AUD}
+      AWG: {code: AWG}
       AZN: {code: AZN}
       BAM: {code: BAM}
+      BBD: {code: BBD}
       BDT: {code: BDT}
       BHD: {code: BHD}
+      BIF: {code: BIF}
+      BMD: {code: BMD}
+      BND: {code: BND}
       BOB: {code: BOB}
+      BOV: {code: BOV}
       BRL: {code: BRL}
+      BSD: {code: BSD}
+      BTN: {code: BTN}
       BWP: {code: BWP}
+      BYN: {code: BYN}
+      BZD: {code: BZD}
       CAD: {code: CAD}
+      CDF: {code: CDF}
+      CHE: {code: CHE}
       CHF: {code: CHF}
+      CHW: {code: CHW}
+      CLF: {code: CLF}
       CLP: {code: CLP}
       CNY: {code: CNY}
       COP: {code: COP}
+      COU: {code: COU}
       CRC: {code: CRC}
+      CUP: {code: CUP}
+      CVE: {code: CVE}
       CZK: {code: CZK}
+      DJF: {code: DJF}
       DKK: {code: DKK}
       DOP: {code: DOP}
+      DZD: {code: DZD}
       EGP: {code: EGP}
+      ERN: {code: ERN}
+      ETB: {code: ETB}
       EUR: {code: EUR}
+      FJD: {code: FJD}
+      FKP: {code: FKP}
       GBP: {code: GBP}
       GEL: {code: GEL}
       GHS: {code: GHS}
+      GIP: {code: GIP}
+      GMD: {code: GMD}
+      GNF: {code: GNF}
+      GTQ: {code: GTQ}
+      GYD: {code: GYD}
       HKD: {code: HKD}
+      HNL: {code: HNL}
+      HTG: {code: HTG}
       HUF: {code: HUF}
       IDR: {code: IDR}
       ILS: {code: ILS}
       INR: {code: INR}
+      IQD: {code: IQD}
+      IRR: {code: IRR}
       ISK: {code: ISK}
       JMD: {code: JMD}
       JOD: {code: JOD}
       JPY: {code: JPY}
       KES: {code: KES}
       KGS: {code: KGS}
+      KHR: {code: KHR}
+      KMF: {code: KMF}
+      KPW: {code: KPW}
       KRW: {code: KRW}
       KWD: {code: KWD}
+      KYD: {code: KYD}
       KZT: {code: KZT}
+      LAK: {code: LAK}
+      LBP: {code: LBP}
       LKR: {code: LKR}
+      LRD: {code: LRD}
+      LSL: {code: LSL}
+      LYD: {code: LYD}
       MAD: {code: MAD}
+      MDL: {code: MDL}
+      MGA: {code: MGA}
+      MKD: {code: MKD}
+      MMK: {code: MMK}
       MNT: {code: MNT}
+      MOP: {code: MOP}
+      MRU: {code: MRU}
       MUR: {code: MUR}
+      MVR: {code: MVR}
+      MWK: {code: MWK}
       MXN: {code: MXN}
+      MXV: {code: MXV}
       MYR: {code: MYR}
       MZN: {code: MZN}
       NAD: {code: NAD}
       NGN: {code: NGN}
+      NIO: {code: NIO}
       NOK: {code: NOK}
+      NPR: {code: NPR}
       NZD: {code: NZD}
       OMR: {code: OMR}
+      PAB: {code: PAB}
       PEN: {code: PEN}
+      PGK: {code: PGK}
       PHP: {code: PHP}
       PKR: {code: PKR}
       PLN: {code: PLN}
@@ -179,29 +231,65 @@ read:
       RON: {code: RON}
       RSD: {code: RSD}
       RUB: {code: RUB}
+      RWF: {code: RWF}
       SAR: {code: SAR}
+      SBD: {code: SBD}
+      SCR: {code: SCR}
+      SDG: {code: SDG}
       SEK: {code: SEK}
       SGD: {code: SGD}
+      SHP: {code: SHP}
+      SLE: {code: SLE}
+      SOS: {code: SOS}
+      SRD: {code: SRD}
+      SSP: {code: SSP}
+      STN: {code: STN}
+      SVC: {code: SVC}
+      SYP: {code: SYP}
+      SZL: {code: SZL}
       THB: {code: THB}
+      TJS: {code: TJS}
+      TMT: {code: TMT}
       TND: {code: TND}
+      TOP: {code: TOP}
       TRY: {code: TRY}
+      TTD: {code: TTD}
       TWD: {code: TWD}
       TZS: {code: TZS}
       UAH: {code: UAH}
       UGX: {code: UGX}
       USD: {code: USD}
+      USN: {code: USN}
+      UYI: {code: UYI}
       UYU: {code: UYU}
+      UYW: {code: UYW}
       UZS: {code: UZS}
+      VED: {code: VED}
+      VES: {code: VES}
       VND: {code: VND}
+      VUV: {code: VUV}
+      WST: {code: WST}
+      XAD: {code: XAD}
+      XAF: {code: XAF}
+      XAG: {code: XAG}
+      XAU: {code: XAU}
+      XBA: {code: XBA}
+      XBB: {code: XBB}
+      XBC: {code: XBC}
+      XBD: {code: XBD}
+      XCD: {code: XCD}
+      XCG: {code: XCG}
+      XDR: {code: XDR}
       XOF: {code: XOF}
+      XPD: {code: XPD}
+      XPF: {code: XPF}
+      XPT: {code: XPT}
+      XSU: {code: XSU}
+      XUA: {code: XUA}
+      YER: {code: YER}
       ZAR: {code: ZAR}
       ZMW: {code: ZMW}
-      ZWD: {code: ZWD}
-    # The RDM code set iso-10383-mic, version 1 (ticket 138, the Listing;
-    # operator, 2026-10-26: "MIC beside, from RDM (Recommended)"), as published
-    # in rules/reference/published/iso-10383-mic/1: each OpenFIGI exchange code
-    # its crosswalk pairs with a MIC, keyed by that code. A test holds this
-    # table equal to it.
+      ZWG: {code: ZWG}
     mic:
       "AA": {mic: ENAX}
       "AB": {mic: XSAU}
