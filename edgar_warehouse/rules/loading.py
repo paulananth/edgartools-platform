@@ -112,6 +112,10 @@ def silver_specs(source: str, reading: dict, target: str) -> list[Path]:
     return [held[table] for table in dict.fromkeys(wanted) if table]
 
 
+# What `mdm prepare-capture` writes into a bundle's manifest folder for the run to read; the rest of the folder is the run's unit outputs.
+PREPARED = ("inputs", "prepare")
+
+
 class Loader:
     """One source's target over one capture, on the stores one environment folder names."""
 
@@ -215,14 +219,16 @@ class Loader:
 
     @staticmethod
     def keep_receipts(where: Path) -> None:
-        """A verified bundle's folder without its prepared files: the receipts (the files directly in `manifest`) stay, since the
-        run's quality evidence reads them."""
+        """A verified bundle's folder without its prepared files (the document list, the prepared inputs and records): every unit
+        output stays, since the run's quality evidence reads the merge and land receipts among them."""
         for path in where.iterdir():
             if path.name != "manifest":
-                shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
-        for path in (where / "manifest").glob("*"):
-            if path.is_dir():
-                shutil.rmtree(path, ignore_errors=True)
+                if path.is_dir():
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    path.unlink(missing_ok=True)
+        for name in PREPARED:
+            shutil.rmtree(where / "manifest" / name, ignore_errors=True)
 
     def bundle(self, number: int, total: int, keys: list[str], *, folder: Path, capture: Path, capture_run: str,
                as_of: str, revision: int, extra: list[str]) -> dict:

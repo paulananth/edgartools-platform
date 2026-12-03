@@ -79,7 +79,11 @@ class Recorded:
                 made = Path(args[args.index("--output") + 1])
                 (made / "prepare").mkdir(parents=True, exist_ok=True)
                 (made / "prepare" / "records.0.jsonl").write_text("{}\n")
-                (made / ("a" * 64 + ".json")).write_text("{}")  # the receipt a run's quality evidence reads
+                (made / "inputs").mkdir(exist_ok=True)
+                (made / "inputs" / ("b" * 64 + ".json")).write_text("{}")
+                (made / "merge.json").write_text("{}")  # a merge step's receipt, which a run's quality evidence reads
+                (made / "land").mkdir(exist_ok=True)
+                (made / "land" / "unit-1.json").write_text("{}")  # a land step's receipt, in a folder of its step
             return json.dumps({"scope": {"documents": len(fresh)},
                                "manifest": {"uri": "file:///m", "sha256": "1" * 64} if fresh else None})
         if args[:2] == ("rules", "run"):
@@ -126,7 +130,7 @@ def test_each_new_bundle_is_prepared_submitted_and_driven(tmp_path, monkeypatch)
     # A verified bundle's prepared files are deleted (the capture keeps the bytes); its receipts stay, since the quality
     # evidence of the run reads them.
     assert sorted(path.relative_to(run_folder).parts[1:] for path in run_folder.rglob("*") if path.is_file()) == [
-        ("manifest", "a" * 64 + ".json")]
+        ("manifest", "land", "unit-1.json"), ("manifest", "merge.json")]
 
 
 def test_a_bundle_whose_run_stops_keeps_its_files_so_the_run_can_resume(tmp_path, monkeypatch):
