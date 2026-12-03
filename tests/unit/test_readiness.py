@@ -347,3 +347,10 @@ def test_the_listing_is_read_as_the_mirror_operator_in_a_loader_image_that_has_n
     assert [{k: v for k, v in login.items() if k in ("user", "authenticator", "private_key_file", "role")} for login in logins] == [
         {"user": "invented-user", "authenticator": "SNOWFLAKE_JWT", "private_key_file": "invented-private_key_path", "role": "invented-role"}]
     assert statements and not statements[0].endswith(";")
+
+
+def test_a_fact_that_cannot_be_read_names_the_kind_of_error_and_never_the_address(capsys):
+    env = {"DATA_URL": "postgresql://invented:secret@127.0.0.1:1/data"}
+    assert readiness.sql_facts(env, env) == (None, None, 1)
+    said = capsys.readouterr().out
+    assert "OperationalError" in said and "invented" not in said and "secret" not in said and "127.0.0.1" not in said
