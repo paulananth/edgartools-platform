@@ -39,6 +39,262 @@ bookkeeping:
       delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
       extract: filing-funds.yaml
       master: {keys: {dataset: iapd.adv.fund_filing.v1, distinct_on: [filing_id, fund_id], table: filing_fund}}
+    # Every other column of the private fund tables (Schedule D 7.B): one silver table per kind of row, each landed from
+    # the registered (IA) and the exempt reporting (ERA) advisers' member of the monthly file, one target per member
+    # (silver-<table>.yaml, <table>-<ia|era>-csv.yaml). Their own path apart from MDM's: a row's masters are found by a
+    # join on `master_binding`, so no MDM run comes before it.
+    private_fund_report_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: private_fund_report-ia-csv.yaml
+      silver:
+        - {name: land_private_fund_report_ia, land: {silver: private_fund_report, table: private_fund_report}}
+    private_fund_report_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: private_fund_report-era-csv.yaml
+      silver:
+        - {name: land_private_fund_report_era, land: {silver: private_fund_report, table: private_fund_report}}
+    fund_solicited_adviser_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_solicited_adviser-ia-csv.yaml
+      silver:
+        - {name: land_fund_solicited_adviser_ia, land: {silver: fund_solicited_adviser, table: fund_solicited_adviser}}
+    fund_solicited_adviser_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_solicited_adviser-era-csv.yaml
+      silver:
+        - {name: land_fund_solicited_adviser_era, land: {silver: fund_solicited_adviser, table: fund_solicited_adviser}}
+    fund_general_partner_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_general_partner-ia-csv.yaml
+      silver:
+        - {name: land_fund_general_partner_ia, land: {silver: fund_general_partner, table: fund_general_partner}}
+    fund_general_partner_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_general_partner-era-csv.yaml
+      silver:
+        - {name: land_fund_general_partner_era, land: {silver: fund_general_partner, table: fund_general_partner}}
+    fund_filing_or_relying_adviser_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_filing_or_relying_adviser-ia-csv.yaml
+      silver:
+        - {name: land_fund_filing_or_relying_adviser_ia, land: {silver: fund_filing_or_relying_adviser, table: fund_filing_or_relying_adviser}}
+    fund_foreign_regulator_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_foreign_regulator-ia-csv.yaml
+      silver:
+        - {name: land_fund_foreign_regulator_ia, land: {silver: fund_foreign_regulator, table: fund_foreign_regulator}}
+    fund_foreign_regulator_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_foreign_regulator-era-csv.yaml
+      silver:
+        - {name: land_fund_foreign_regulator_era, land: {silver: fund_foreign_regulator, table: fund_foreign_regulator}}
+    fund_other_name_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_other_name-ia-csv.yaml
+      silver:
+        - {name: land_fund_other_name_ia, land: {silver: fund_other_name, table: fund_other_name}}
+    fund_other_name_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_other_name-era-csv.yaml
+      silver:
+        - {name: land_fund_other_name_era, land: {silver: fund_other_name, table: fund_other_name}}
+    fund_feeder_link_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_feeder_link-ia-csv.yaml
+      silver:
+        - {name: land_fund_feeder_link_ia, land: {silver: fund_feeder_link, table: fund_feeder_link}}
+    fund_feeder_link_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_feeder_link-era-csv.yaml
+      silver:
+        - {name: land_fund_feeder_link_era, land: {silver: fund_feeder_link, table: fund_feeder_link}}
+    fund_manager_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_manager-ia-csv.yaml
+      silver:
+        - {name: land_fund_manager_ia, land: {silver: fund_manager, table: fund_manager}}
+    fund_manager_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_manager-era-csv.yaml
+      silver:
+        - {name: land_fund_manager_era, land: {silver: fund_manager, table: fund_manager}}
+    fund_adviser_role_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_adviser_role-ia-csv.yaml
+      silver:
+        - {name: land_fund_adviser_role_ia, land: {silver: fund_adviser_role, table: fund_adviser_role}}
+    fund_adviser_foreign_regulator_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_adviser_foreign_regulator-ia-csv.yaml
+      silver:
+        - {name: land_fund_adviser_foreign_regulator_ia, land: {silver: fund_adviser_foreign_regulator, table: fund_adviser_foreign_regulator}}
+    fund_adviser_foreign_regulator_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_adviser_foreign_regulator-era-csv.yaml
+      silver:
+        - {name: land_fund_adviser_foreign_regulator_era, land: {silver: fund_adviser_foreign_regulator, table: fund_adviser_foreign_regulator}}
+    fund_adviser_listed_17b_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_adviser_listed_17b-ia-csv.yaml
+      silver:
+        - {name: land_fund_adviser_listed_17b_ia, land: {silver: fund_adviser_listed_17b, table: fund_adviser_listed_17b}}
+    fund_adviser_listed_17b_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_adviser_listed_17b-era-csv.yaml
+      silver:
+        - {name: land_fund_adviser_listed_17b_era, land: {silver: fund_adviser_listed_17b, table: fund_adviser_listed_17b}}
+    fund_adviser_listed_18b_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_adviser_listed_18b-ia-csv.yaml
+      silver:
+        - {name: land_fund_adviser_listed_18b_ia, land: {silver: fund_adviser_listed_18b, table: fund_adviser_listed_18b}}
+    fund_adviser_listed_18b_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_adviser_listed_18b-era-csv.yaml
+      silver:
+        - {name: land_fund_adviser_listed_18b_era, land: {silver: fund_adviser_listed_18b, table: fund_adviser_listed_18b}}
+    fund_offering_file_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_offering_file-ia-csv.yaml
+      silver:
+        - {name: land_fund_offering_file_ia, land: {silver: fund_offering_file, table: fund_offering_file}}
+    fund_offering_file_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_offering_file-era-csv.yaml
+      silver:
+        - {name: land_fund_offering_file_era, land: {silver: fund_offering_file, table: fund_offering_file}}
+    fund_auditor_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_auditor-ia-csv.yaml
+      silver:
+        - {name: land_fund_auditor_ia, land: {silver: fund_auditor, table: fund_auditor}}
+    fund_auditor_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_auditor-era-csv.yaml
+      silver:
+        - {name: land_fund_auditor_era, land: {silver: fund_auditor, table: fund_auditor}}
+    fund_prime_broker_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_prime_broker-ia-csv.yaml
+      silver:
+        - {name: land_fund_prime_broker_ia, land: {silver: fund_prime_broker, table: fund_prime_broker}}
+    fund_prime_broker_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_prime_broker-era-csv.yaml
+      silver:
+        - {name: land_fund_prime_broker_era, land: {silver: fund_prime_broker, table: fund_prime_broker}}
+    fund_custodian_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_custodian-ia-csv.yaml
+      silver:
+        - {name: land_fund_custodian_ia, land: {silver: fund_custodian, table: fund_custodian}}
+    fund_custodian_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_custodian-era-csv.yaml
+      silver:
+        - {name: land_fund_custodian_era, land: {silver: fund_custodian, table: fund_custodian}}
+    fund_administrator_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_administrator-ia-csv.yaml
+      silver:
+        - {name: land_fund_administrator_ia, land: {silver: fund_administrator, table: fund_administrator}}
+    fund_administrator_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_administrator-era-csv.yaml
+      silver:
+        - {name: land_fund_administrator_era, land: {silver: fund_administrator, table: fund_administrator}}
+    fund_marketer_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_marketer-ia-csv.yaml
+      silver:
+        - {name: land_fund_marketer_ia, land: {silver: fund_marketer, table: fund_marketer}}
+    fund_marketer_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_marketer-era-csv.yaml
+      silver:
+        - {name: land_fund_marketer_era, land: {silver: fund_marketer, table: fund_marketer}}
+    fund_marketer_website_ia:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_marketer_website-ia-csv.yaml
+      silver:
+        - {name: land_fund_marketer_website_ia, land: {silver: fund_marketer_website, table: fund_marketer_website}}
+    fund_marketer_website_era:
+      grain: run
+      run: {facts: [published]}
+      delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
+      extract: fund_marketer_website-era-csv.yaml
+      silver:
+        - {name: land_fund_marketer_website_era, land: {silver: fund_marketer_website, table: fund_marketer_website}}
 dataset_contracts:
   iapd.adv.fund.v1:
     contract:

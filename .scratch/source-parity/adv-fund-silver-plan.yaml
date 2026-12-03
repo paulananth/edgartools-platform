@@ -1,0 +1,353 @@
+source: iapd.adv.fund
+zip: /Users/aneenaananth/.local/share/edgartools/mdm/captures/iapd.adv/p07-2026-06/ADV_Filing_Data_20260601_20260630.zip
+tables:
+- name: private_fund_report
+  definition: 'One private fund as one Form ADV filing reports it in Schedule D 7.B(1): its type, assets, owners and service providers.'
+  grain: one row per filing and private fund
+  members:
+    ia: IA_Schedule_D_7B1_2*.csv
+    era: ERA_Schedule_D_7B1_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+  links:
+  - columns:
+    - fund_id
+    kinds:
+    - fund_structure
+    source_code: iapd.adv.fund.v1
+    to_part: fund
+    source_key: fund_id
+- name: fund_solicited_adviser
+  definition: One private fund an adviser lists in Schedule D 7.B(2), with whether the adviser solicits clients for it.
+  grain: one row per filing and private fund
+  members:
+    ia: IA_Schedule_D_7B2_2*.csv
+    era: ERA_Schedule_D_7B2_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+  links:
+  - columns:
+    - fund_id
+    kinds:
+    - fund_structure
+    source_code: iapd.adv.fund.v1
+    to_part: fund
+    source_key: fund_id
+- name: fund_general_partner
+  definition: One general partner, manager, trustee or director named for a private fund in Schedule D 7.B(1)A.3(a).
+  grain: one row per filing, fund and named person
+  members:
+    ia: IA_Schedule_D_7B1A3a_2*.csv
+    era: ERA_Schedule_D_7B1A3a_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_filing_or_relying_adviser
+  definition: One filing or relying adviser that reports a private fund in Schedule D 7.B(1)A.3(b).
+  grain: one row per filing, fund and adviser
+  members:
+    ia: IA_Schedule_D_7B1A3b_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_foreign_regulator
+  definition: One foreign regulatory authority a private fund reports in Schedule D 7.B(1)A.5.
+  grain: one row per filing, fund and authority
+  members:
+    ia: IA_Schedule_D_7B1A5_2*.csv
+    era: ERA_Schedule_D_7B1A5_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_other_name
+  definition: One other name and fund id a private fund reports in Schedule D 7.B(1)A.6(b).
+  grain: one row per filing, fund and name
+  members:
+    ia: IA_Schedule_D_7B1A6b_2*.csv
+    era: ERA_Schedule_D_7B1A6b_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+  links:
+  - columns:
+    - fund_id
+    kinds:
+    - fund_structure
+    source_code: iapd.adv.fund.v1
+    to_part: fund
+    source_key: fund_id
+- name: fund_feeder_link
+  definition: One private fund with its feeder and master indicators in Schedule D 7.B(1)A.7.
+  grain: one row per filing, fund and sub-reference
+  members:
+    ia: IA_Schedule_D_7B1A7_2*.csv
+    era: ERA_Schedule_D_7B1A7_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+  links:
+  - columns:
+    - fund_id
+    kinds:
+    - fund_structure
+    source_code: iapd.adv.fund.v1
+    to_part: fund
+    source_key: fund_id
+- name: fund_manager
+  definition: One general partner or manager a private fund names in Schedule D 7.B(1)A.7(d).
+  grain: one row per filing, fund and sub-reference
+  members:
+    ia: IA_Schedule_D_7B1A7d1_2*.csv
+    era: ERA_Schedule_D_7B1A7d1_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_adviser_role
+  definition: One filing or relying adviser a private fund names in Schedule D 7.B(1)A.7(d).
+  grain: one row per filing, fund and sub-reference
+  members:
+    ia: IA_Schedule_D_7B1A7d2_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_adviser_foreign_regulator
+  definition: One foreign regulatory authority of a fund's other adviser in Schedule D 7.B(1)A.7(f).
+  grain: one row per filing, fund and sub-reference
+  members:
+    ia: IA_Schedule_D_7B1A7f_2*.csv
+    era: ERA_Schedule_D_7B1A7f_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_adviser_listed_17b
+  definition: One adviser named in Schedule D 7.B(1)A.17(b) for a private fund.
+  grain: one row per filing, fund and adviser
+  members:
+    ia: IA_Schedule_D_7B1A17b_2*.csv
+    era: ERA_Schedule_D_7B1A17b_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_adviser_listed_18b
+  definition: One adviser named in Schedule D 7.B(1)A.18(b) for a private fund.
+  grain: one row per filing, fund and adviser
+  members:
+    ia: IA_Schedule_D_7B1A18b_2*.csv
+    era: ERA_Schedule_D_7B1A18b_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_offering_file
+  definition: One Form D file number of a private fund in Schedule D 7.B(1)A.22.
+  grain: one row per filing, fund and file number
+  members:
+    ia: IA_Schedule_D_7B1A22_2*.csv
+    era: ERA_Schedule_D_7B1A22_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_auditor
+  definition: One auditing firm of a private fund in Schedule D 7.B(1)A.23.
+  grain: one row per filing, fund and auditor
+  members:
+    ia: IA_Schedule_D_7B1A23_2*.csv
+    era: ERA_Schedule_D_7B1A23_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_prime_broker
+  definition: One prime broker of a private fund in Schedule D 7.B(1)A.24.
+  grain: one row per filing, fund and prime broker
+  members:
+    ia: IA_Schedule_D_7B1A24_2*.csv
+    era: ERA_Schedule_D_7B1A24_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_custodian
+  definition: One custodian of a private fund in Schedule D 7.B(1)A.25.
+  grain: one row per filing, fund and custodian
+  members:
+    ia: IA_Schedule_D_7B1A25_2*.csv
+    era: ERA_Schedule_D_7B1A25_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_administrator
+  definition: One administrator of a private fund in Schedule D 7.B(1)A.26.
+  grain: one row per filing, fund and administrator
+  members:
+    ia: IA_Schedule_D_7B1A26_2*.csv
+    era: ERA_Schedule_D_7B1A26_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_marketer
+  definition: One marketer of a private fund in Schedule D 7.B(1)A.28.
+  grain: one row per filing, fund and marketer
+  members:
+    ia: IA_Schedule_D_7B1A28_2*.csv
+    era: ERA_Schedule_D_7B1A28_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+- name: fund_marketer_website
+  definition: One website of a private fund's marketer in Schedule D 7.B(1)A.28.
+  grain: one row per filing, fund, marketer and website
+  members:
+    ia: IA_Schedule_D_7B1A28_websites_2*.csv
+    era: ERA_Schedule_D_7B1A28_websites_2*.csv
+  parent_kinds: [company]
+  parent_source_code: iapd.adv.filings.v2
+  parent_part: adviser
+  why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's fund is found by
+    its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+names:
+  Name of Partner, etc.: partner_name
+  Name of General Partner, etc.: general_partner_name
+  Name of Auditing Firm: auditing_firm_name
+  Name of Prime Broker: prime_broker_name
+  Name of Administrator: administrator_name
+  Name of Marketer: marketer_name
+  Name of Adviser: adviser_name
+  Legal Name of Custodian: custodian_legal_name
+  Primary Business Name: custodian_business_name
+  3(c)(1) Exclusion: relies_on_section_3c1_exclusion
+  3(c)(7) Exclusion: relies_on_section_3c7_exclusion
+  Filing/Relying Adviser: filing_or_relying_adviser
+  Private Fund Name: fund_name
+  Fund Invested Self or Related: fund_invested_in_self_or_related
+  Websites: lists_websites
+  Subadviser: reported_as_subadviser
+  FS Distributed: financial_statements_distributed
+  GAAP: audited_under_gaap
+  Statements: investors_receive_statements
+  Custodian: prime_broker_is_custodian
+  Custodians: uses_custodians
+  Prime Brokers: uses_prime_brokers
+  Administrator: uses_administrator
+  Marketing: uses_marketers
+  '%Owned You or Related': percent_owned_by_adviser_or_related
+  '%Owned Funds': percent_owned_by_funds
+  '%Owned Non-US': percent_owned_non_us
+  '% Assets Valued': percent_assets_valued
+  Percentage Invested: percent_invested
+definitions:
+  reference_id: The private fund's number within the filing; joins the fund's rows across the filing's tables.
+  subreference_id: The row's number within the fund's reference (a second-level list entry).
+  fund_id: The private fund's id (PFID), 805- and ten digits.
+  fund_name: The private fund's name as the filing reports it.
+  state: The state of the location, as reported.
+  country: The country of the location, as reported.
+  city: The city of the location, as reported.
+  related_person: Y when the party is a related person of the adviser, N when it is not.
+  sec_number: The party's SEC registration number, as reported.
+  sec_file_number: The adviser's SEC file number, as reported.
+  crd_number: The party's CRD number, as reported.
+  adviser_name: The adviser's name as the filing reports it.
+  adviser_sec_number: The adviser's SEC file number, as reported.
+  clients_solicited: Y when the adviser solicits clients to invest in the fund, N when it does not.
+  partner_name: The name of a general partner, manager, trustee or director of the fund.
+  general_partner_name: The name of a general partner or manager of the fund.
+  filing_or_relying_adviser: The adviser the row names, as the filing reports it.
+  foreign_regulatory_authority: The foreign regulatory authority the filing reports.
+  auditing_firm_name: The name of the fund's auditing firm.
+  pcaob_registered: Y when the auditing firm is registered with the PCAOB, N when it is not.
+  pcaob_number: The auditing firm's PCAOB registration number.
+  pcaob_inspected: Y when the PCAOB inspects the auditing firm, N when it does not.
+  independent: Y when the auditing firm is independent, N when it is not.
+  prime_broker_name: The name of the fund's prime broker.
+  administrator_name: The name of the fund's administrator.
+  marketer_name: The name of the fund's marketer.
+  custodian_legal_name: The legal name of the fund's custodian.
+  custodian_business_name: The custodian's primary business name.
+  legal_entity_identifier: The custodian's legal entity identifier (LEI), as reported.
+  form_d_file_number: The fund's Form D file number.
+  website_address: The marketer's website address, as reported.
+  who_sends_statements: Who sends the fund's account statements to investors, as reported.
+  relies_on_section_3c1_exclusion: Y when the fund relies on the section 3(c)(1) exclusion from the definition of investment company, N when it
+    does not.
+  relies_on_section_3c7_exclusion: Y when the fund relies on the section 3(c)(7) exclusion, N when it does not.
+  master_fund: Y when the fund is a master fund, N when it is not.
+  feeder_fund: Y when the fund is a feeder fund, N when it is not.
+  master_fund_name: The name of the master fund the feeder invests in.
+  master_fund_id: The id (PFID) of the master fund the feeder invests in.
+  fund_of_funds: Y when the fund is a fund of funds, N when it is not.
+  fund_invested_in_self_or_related: Whether the fund invests in itself or a related fund, as reported.
+  fund_invested_in_securities: Y when the fund invested in securities, N when it did not.
+  fund_type: The type of private fund (hedge fund, private equity fund and so on), as reported.
+  fund_type_other: The fund type in the filer's words, when the type is other.
+  gross_asset_value: The fund's gross asset value, in dollars, as reported.
+  minimum_investment: The fund's minimum investment, in dollars, as reported.
+  owners: The number of beneficial owners of the fund.
+  percent_owned_by_adviser_or_related: The percent of the fund owned by the adviser and its related persons.
+  percent_owned_by_funds: The percent of the fund owned by other funds.
+  percent_owned_non_us: The percent of the fund owned by non-US persons.
+  percent_assets_valued: The percent of the fund's assets valued, as the filing reports it.
+  sales_limited: Whether sales of the fund are limited to qualified purchasers, as reported.
+  reported_as_subadviser: Y when the filer advises the fund as a subadviser, N when it does not.
+  other_ias_advise: Y when other investment advisers also advise the fund, N when they do not.
+  percent_invested: The percent of the fund invested in the master fund or other funds, as reported.
+  exempt_from_registration: Y when the fund's interests are exempt from registration, N when they are not.
+  annual_audit: Y when the fund is audited annually, N when it is not.
+  audited_under_gaap: Y when the audit is under GAAP, N when it is not.
+  financial_statements_distributed: Y when audited statements go to investors, N when they do not.
+  unqualified_opinion: Y when the auditor gave an unqualified opinion, N when it did not.
+  uses_prime_brokers: Y when the fund uses prime brokers, N when it does not.
+  uses_custodians: Y when the fund uses custodians, N when it does not.
+  uses_administrator: Y when the fund uses an administrator, N when it does not.
+  uses_marketers: Y when the fund uses marketers, N when it does not.
+  lists_websites: Y when the marketer lists websites, N when it does not.
+  prime_broker_is_custodian: Y when the prime broker is also the fund's custodian, N when it is not.
+  investors_receive_statements: Whether the administrator provides statements to all, some or no investors, as the form words the answer.
+combine: fund-detail-combine.yaml
+parent:
+  name: filing_id
+  header: FilingID
+  definition: The Form ADV filing's id.
+flavor_column:
+  name: adviser_class
+  definition: 'Which file the row came from: registered for an investment adviser''s (IA), exempt_reporting for an exempt reporting adviser''s
+    (ERA).'
+  source: the member of the monthly file
+  values:
+    ia: registered
+    era: exempt_reporting

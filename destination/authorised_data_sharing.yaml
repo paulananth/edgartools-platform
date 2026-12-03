@@ -79,6 +79,101 @@ tables:
   scope: history
   grain: one row per filing and custody row (a custodian listed twice is two rows)
   requirement: sources/iapd.adv/silver-custody.yaml
+- layer: silver
+  table: fund_administrator
+  scope: history
+  grain: one row per filing, fund and administrator
+  requirement: sources/iapd.adv.fund/silver-fund_administrator.yaml
+- layer: silver
+  table: fund_adviser_foreign_regulator
+  scope: history
+  grain: one row per filing, fund and sub-reference
+  requirement: sources/iapd.adv.fund/silver-fund_adviser_foreign_regulator.yaml
+- layer: silver
+  table: fund_adviser_listed_17b
+  scope: history
+  grain: one row per filing, fund and adviser
+  requirement: sources/iapd.adv.fund/silver-fund_adviser_listed_17b.yaml
+- layer: silver
+  table: fund_adviser_listed_18b
+  scope: history
+  grain: one row per filing, fund and adviser
+  requirement: sources/iapd.adv.fund/silver-fund_adviser_listed_18b.yaml
+- layer: silver
+  table: fund_adviser_role
+  scope: history
+  grain: one row per filing, fund and sub-reference
+  requirement: sources/iapd.adv.fund/silver-fund_adviser_role.yaml
+- layer: silver
+  table: fund_auditor
+  scope: history
+  grain: one row per filing, fund and auditor
+  requirement: sources/iapd.adv.fund/silver-fund_auditor.yaml
+- layer: silver
+  table: fund_custodian
+  scope: history
+  grain: one row per filing, fund and custodian
+  requirement: sources/iapd.adv.fund/silver-fund_custodian.yaml
+- layer: silver
+  table: fund_feeder_link
+  scope: history
+  grain: one row per filing, fund and sub-reference
+  requirement: sources/iapd.adv.fund/silver-fund_feeder_link.yaml
+- layer: silver
+  table: fund_filing_or_relying_adviser
+  scope: history
+  grain: one row per filing, fund and adviser
+  requirement: sources/iapd.adv.fund/silver-fund_filing_or_relying_adviser.yaml
+- layer: silver
+  table: fund_foreign_regulator
+  scope: history
+  grain: one row per filing, fund and authority
+  requirement: sources/iapd.adv.fund/silver-fund_foreign_regulator.yaml
+- layer: silver
+  table: fund_general_partner
+  scope: history
+  grain: one row per filing, fund and named person
+  requirement: sources/iapd.adv.fund/silver-fund_general_partner.yaml
+- layer: silver
+  table: fund_manager
+  scope: history
+  grain: one row per filing, fund and sub-reference
+  requirement: sources/iapd.adv.fund/silver-fund_manager.yaml
+- layer: silver
+  table: fund_marketer
+  scope: history
+  grain: one row per filing, fund and marketer
+  requirement: sources/iapd.adv.fund/silver-fund_marketer.yaml
+- layer: silver
+  table: fund_marketer_website
+  scope: history
+  grain: one row per filing, fund, marketer and website
+  requirement: sources/iapd.adv.fund/silver-fund_marketer_website.yaml
+- layer: silver
+  table: fund_offering_file
+  scope: history
+  grain: one row per filing, fund and file number
+  requirement: sources/iapd.adv.fund/silver-fund_offering_file.yaml
+- layer: silver
+  table: fund_other_name
+  scope: history
+  grain: one row per filing, fund and name
+  requirement: sources/iapd.adv.fund/silver-fund_other_name.yaml
+- layer: silver
+  table: fund_prime_broker
+  scope: history
+  grain: one row per filing, fund and prime broker
+  requirement: sources/iapd.adv.fund/silver-fund_prime_broker.yaml
+- layer: silver
+  table: fund_solicited_adviser
+  scope: history
+  grain: one row per filing and private fund
+  requirement: sources/iapd.adv.fund/silver-fund_solicited_adviser.yaml
+- layer: silver
+  table: private_fund_report
+  scope: history
+  grain: one row per filing and private fund
+  requirement: sources/iapd.adv.fund/silver-private_fund_report.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
   table: company_fact

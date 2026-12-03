@@ -1,0 +1,96 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: csv
+  container: zip
+  member: IA_Schedule_D_7B1A7_2*.csv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    published:
+      type: text
+      max_bytes: 64
+  tables:
+    fund_feeder_link:
+      each: record
+      key:
+      - filing_id
+      - adviser_class
+      - row
+      columns:
+        filing_id:
+          text:
+            path: FilingID
+            path_mode: member
+        adviser_class:
+          const:
+            value: registered
+        row:
+          ordinal: {}
+        reference_id:
+          text:
+            path: ReferenceID
+            path_mode: member
+            null_if:
+            - ''
+        subreference_id:
+          text:
+            path: SubreferenceID
+            path_mode: member
+            null_if:
+            - ''
+        fund_name:
+          text:
+            path: Private Fund Name
+            path_mode: member
+            null_if:
+            - ''
+        fund_id:
+          text:
+            path: Fund ID
+            path_mode: member
+            null_if:
+            - ''
+        state:
+          text:
+            path: State
+            path_mode: member
+            null_if:
+            - ''
+        country:
+          text:
+            path: Country
+            path_mode: member
+            null_if:
+            - ''
+        relies_on_section_3c1_exclusion:
+          text:
+            path: 3(c)(1) Exclusion
+            path_mode: member
+            null_if:
+            - ''
+        relies_on_section_3c7_exclusion:
+          text:
+            path: 3(c)(7) Exclusion
+            path_mode: member
+            null_if:
+            - ''
+        published:
+          context:
+            name: published
+pass:
+  name: read_fund_feeder_link_ia
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    published:
+      fact: published

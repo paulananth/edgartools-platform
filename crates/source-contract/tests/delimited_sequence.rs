@@ -69,3 +69,14 @@ fn a_file_with_only_its_header_has_no_records() {
     let (rows, count) = streamed(b"a\tb\n", Format::Tsv, "utf-8", limits()).unwrap();
     assert!(rows.is_empty() && count == 0);
 }
+
+#[test]
+fn a_literal_header_ending_in_a_full_stop_is_read_as_the_whole_header() {
+    let yaml = "read:\n  format: csv\n  tables:\n    rows:\n      each: record\n      columns:\n        partner: { text: { path: \"Name, etc.\", path_mode: member } }\n";
+    let engine = Engine::from_yaml(yaml, Steps::new()).unwrap();
+    let rows = engine.read(b"\"Name, etc.\"\nAlpha\n", &Lookups::new()).unwrap().tables["rows"].clone();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["partner"], Val::Str("Alpha".into()), "the value under the header is read, not null");
+    let tree = yaml.replace(", path_mode: member", "");
+    assert!(Engine::from_yaml(&tree, Steps::new()).is_err(), "a tree path still refuses an empty segment");
+}
