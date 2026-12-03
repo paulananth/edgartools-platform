@@ -1,6 +1,6 @@
 # A complete run stays complete
 
-Status: open
+Status: resolved
 Type: bug
 
 The 31 runs a catalog read blocked on 2026-11-30 (ticket 25) were under the current rules, so a load stopped at each of

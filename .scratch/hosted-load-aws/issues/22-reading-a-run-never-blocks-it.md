@@ -1,6 +1,6 @@
 # Reading a run's quality never blocks it
 
-Status: open
+Status: resolved
 Type: task
 
 On 2026-11-30 `aws-catalog.sh` on the Mac, after a successful AWS load, left the last run of each of the 31 steps
