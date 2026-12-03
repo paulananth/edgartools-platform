@@ -39,6 +39,8 @@ A code set may exist only when every one of these holds (operator, 2026-12-03: "
 
 A part that fails any test goes where its class says: MDM for an entity, silver for a fact or a list with a status.
 
+A fact that is described by reference data (a statutory rate for each country and year) is silver: its country column holds a code of an RDM code set, which gives the country its meaning, and the rate and year are the fact's own columns.
+
 ## 2. The model
 
 ```
