@@ -274,6 +274,7 @@ fn an_optional_zip_member_that_is_absent_reads_as_no_rows_and_any_other_failure_
     assert_eq!(optional.read(b"not a zip", &Lookups::new()).unwrap_err().code, "malformed");
     let no_container = "read:\n  format: tsv\n  optional: true\n  tables:\n    rows:\n      each: record\n      columns:\n        a: { text: { path: a } }\n";
     assert!(configured(no_container, Steps::new()).is_err());
+    assert!(configured(&contract("  optional: \"yes\"\n"), Steps::new()).is_err());
 }
 
 #[test]
