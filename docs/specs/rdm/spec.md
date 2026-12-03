@@ -20,6 +20,23 @@ code sets, apart from master data in concept:
 RDM is generic: it holds any code set from any source. Specific code sets
 appear only in the Examples section.
 
+### 1.1 What may be in RDM
+
+A code set may exist only when every one of these holds (operator, 2026-12-03: "Need to define what can be in RDM"):
+
+1. **The codes are values of a field.** A code is a category, status, type, place, currency, venue or measure that gives other data its
+   meaning. It is never the identifier of a record that has its own lifecycle in MDM or silver (a company, person, security, fund or
+   filing): a list of such identifiers with a status is a silver table.
+2. **Its authority is public or internal.** A standard body, a regulator or this platform issues the codes, and their meaning is
+   published without a licence that limits who sees them.
+3. **It holds no personal, licensed or confidential value.** A code set is stored in full, published to git (a public repository) and
+   mirrored, so every reader sees every code. A CUSIP, a person's identifier and any column marked `personal` never go in.
+4. **It is small and near-constant.** It changes only as a whole new approved version, never row by row as a load runs.
+5. **It holds no value taken from a data delivery.** Counts and meanings come from the authority, not from what a source happened to
+   file.
+
+A part that fails any test goes where its class says: MDM for an entity, silver for a fact or a list with a status.
+
 ## 2. The model
 
 ```
