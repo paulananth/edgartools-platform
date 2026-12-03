@@ -164,7 +164,8 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
             cur.execute("select count(*) from pg_stat_activity where usename = %s", (LOADER,))
             sessions = cur.fetchone()[0]
         loader = {"limit": limit, "settings": dict(item.split("=", 1) for item in (config[0] if config else []))}
-    except Exception:  # noqa: BLE001  a driver error can quote the address
+    except Exception as unreadable:  # noqa: BLE001  a driver error can quote the address: the kind of error alone is said
+        print(f"loader facts unreadable: {type(unreadable).__name__}", flush=True)
         return None, None, 1
     try:
         def count(database: str, sql: str) -> int:
@@ -174,7 +175,8 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
         specs = len(list((REPO / "sources").glob("*/silver-*.yaml")))
         reference = {"codes": count("data", "select count(*) from rdm.published_code"), "specs": specs,
                      "silver_tables": count("data", "select count(*) from information_schema.tables where table_schema = 'silver'")}
-    except Exception:  # noqa: BLE001
+    except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address
+        print(f"reference facts unreadable: {type(unreadable).__name__}", flush=True)
         reference = None
     return loader, reference, sessions
 
