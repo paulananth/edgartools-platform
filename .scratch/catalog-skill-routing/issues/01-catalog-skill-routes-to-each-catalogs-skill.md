@@ -1,6 +1,6 @@
 # The catalog skill is the top; each catalog's mechanics live in its own skill
 
-Status: open
+Status: resolved
 Type: task
 
 Operator, 2026-11-18, asked which of two local OpenMetadata stacks should stay (they held about 2.5 GB together on an 8 GB

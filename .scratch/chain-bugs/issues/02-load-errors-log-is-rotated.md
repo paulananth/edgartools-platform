@@ -1,6 +1,6 @@
 # The shared load-errors.log is rotated
 
-Status: open
+Status: resolved
 Type: task
 Owner: Claude
 

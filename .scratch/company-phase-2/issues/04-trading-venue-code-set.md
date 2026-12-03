@@ -1,6 +1,6 @@
 # Trading Venue: cover wording to MIC
 
-Status: open
+Status: resolved
 Type: task
 Owner: claude (map decisions 12, 13)
 Blocked by: 01

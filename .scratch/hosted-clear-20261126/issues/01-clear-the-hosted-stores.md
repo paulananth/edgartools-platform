@@ -1,6 +1,6 @@
 # Clear the hosted stores for a fresh load
 
-Status: open
+Status: resolved
 Type: task
 Owner: claude (operator, 2026-11-26: "using skills clear out the hosted postgress")
 
