@@ -61,7 +61,7 @@ def mark_masked(config: dict) -> None:
         if item["kind"] == "fact" and item["source"] in specs:
             columns = files.load(files.ROOT.parent / specs[item["source"]])["columns"]
             sensitive = {c["name"] for c in columns if c.get("sensitivity") in ("personal", "sensitive_personal")}
-            item["masked"] = [c for c in item.get("carry", []) if c in sensitive]
+            item["masked"] = [c for c in item.get("measures", []) + item.get("carry", []) if c in sensitive]
 
 
 def code_set_views(config: dict) -> list[dict]:
