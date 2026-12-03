@@ -309,7 +309,7 @@ The values that give other data its meaning: a small, near-constant code set, ch
 _Avoid_: Master data, a lookup table copied into a source without a version, free-text labels
 
 **RDM**:
-Reference Data Management: where code sets are kept, each changed only by publishing a new approved version, apart from master data.
+Reference Data Management: where code sets are kept, each changed only by publishing a new approved version, apart from master data. What may be in it: [RDM spec 1.1](docs/specs/rdm/spec.md#11-what-may-be-in-rdm).
 _Avoid_: MDM, a code list copied into a source, silver, a cross-reference
 
 **Transaction Data**:
