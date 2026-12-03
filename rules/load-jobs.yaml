@@ -192,6 +192,12 @@ steps:
     target: silver
     minutes: 240
     attempts: 3
+  - name: nport-fund-silver
+    lane: N
+    source: sec.nport.fund
+    target: silver
+    minutes: 60
+    attempts: 3
   - name: gleif-pairs
     lane: G
     priority: 1

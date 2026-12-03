@@ -2771,6 +2771,152 @@
    "journal.delivered"
   ]
  },
+ "sec.nport.fund/silver": {
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ],
+  "run": {
+   "facts": [
+    "period"
+   ]
+  },
+  "steps": [
+   {
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "input": {
+     "contract": "sec.nport.security/filings.yaml"
+    },
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "name": "filing_dates",
+    "operation": "source.read",
+    "requires": [],
+    "units": {
+     "each": "file"
+    }
+   },
+   {
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "input": {
+     "contract": "sec.nport.registrant/registrant-keys.yaml"
+    },
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "name": "registrant_keys",
+    "operation": "source.read",
+    "requires": [],
+    "units": {
+     "each": "file"
+    }
+   },
+   {
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "input": {
+     "context": {
+      "period": {
+       "fact": "period"
+      }
+     },
+     "contract": "financials.yaml",
+     "lookups": {
+      "as_of": {
+       "column": "accession_number",
+       "from": "filing_dates",
+       "max_input_bytes": 17179869184,
+       "max_input_rows": 100000000,
+       "table": "reported",
+       "value_column": "as_of"
+      },
+      "filed": {
+       "column": "accession_number",
+       "from": "filing_dates",
+       "max_input_bytes": 17179869184,
+       "max_input_rows": 100000000,
+       "table": "filed",
+       "value_column": "filed"
+      },
+      "registrant": {
+       "column": "accession_number",
+       "from": "registrant_keys",
+       "max_input_bytes": 17179869184,
+       "max_input_rows": 100000000,
+       "table": "registrant",
+       "value_column": "cik"
+      }
+     }
+    },
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "name": "fund_reports",
+    "operation": "source.read",
+    "requires": [
+     "filing_dates",
+     "registrant_keys"
+    ],
+    "units": {
+     "each": "file"
+    }
+   },
+   {
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "nport_fund_report",
+      "table": "report"
+     }
+    },
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "name": "land_report",
+    "operation": "silver.land",
+    "requires": [
+     "fund_reports"
+    ]
+   },
+   {
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_report"
+    ]
+   }
+  ]
+ },
  "sec.nport.registrant/mastering": {
   "checks": [
    "manifest.hash",

@@ -18,8 +18,8 @@
 # step before the combine);
 # mdm.prepare takes each `fund` row as one record (the date is an instant in the read);
 # the merge and the processed record follow (the `mastering` target below).
-# Left out: the report's financial figures (FUND_REPORTED_INFO's other
-# columns), detail of a report, not of the Fund.
+# The financials.yaml reading retains the report's financial observations in
+# Silver, separately from this Fund identity projection.
 source: sec.nport.fund
 pass:
   name: filings
@@ -39,6 +39,13 @@ bookkeeping:
       grain: run
       extract: combine.yaml
       master: {keys: {dataset: sec.nport.fund.v1, table: fund}}
+    silver:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_nport\.zip$', fact: period}
+      extract: financials.yaml
+      silver:
+        - {name: land_report, land: {silver: nport_fund_report, table: report}}
 execution:
   profile: source.read
   workers: 1

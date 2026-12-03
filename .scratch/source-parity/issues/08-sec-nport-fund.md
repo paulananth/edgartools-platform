@@ -1,8 +1,8 @@
 # sec.nport.fund: meet the one-source standard
 
 Type: task
-Status: open
-Blocked by:
+Status: claimed
+Blocked by: quarterly acquisition capability and request scope; Fund link quality; hosted verification.
 
 ## Question
 
@@ -12,12 +12,16 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
+- [x] Three decisions recorded: existing Fund MDM; no new RDM pin/vocabulary; `nport_fund_report` Silver for 42 exact numeric observations and the reported collateral flag, with identifier links only (retained schema/contract checked; 2026-12-02 18:03 ET)
+- [x] Financial definitions and NUMBER(36,12) verified in captured README/metadata; DECIMAL(38,12) storage preserves scope. No additional documentation request or currency assumption needed (2026-12-02 18:03 ET)
+- [x] Documentation/listing scope approved with operator words: Allow documentation and listing requests; read SEC N-PORT quarterly ZIP listing, no archive downloaded (2026-12-02 18:03 ET)
+- [x] Quarterly capture configuration and completed-folder input discovery added; offline authorized listing resolves 28 publications through 2026q3, using the separately approved generic HTML script capability (2026-12-02 18:23 ET)
 - [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
+- [x] Source files and registrations updated; scoped rules check and 542 affected load-job/source/mapping/target/exposure checks pass on main c3c88cb99 (2026-12-02 18:23 ET)
+- [x] Disposable-store loads: configured Master 12,937 Funds plus seven reasoned refusals; Silver 14,416 reports including 729 with no series. All 605,472 numeric and 28,832 date comparisons match; both targets replay zero work (2026-12-02 18:03 ET)
+- [ ] Fund link quality: eight report rows for seven LEI-refused series remain unresolved; full-coverage query fails. Keep the refusals and quality case visible; no silent invalid-identifier bypass or lowered threshold
 - [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Learning → skill: PR #2349 adds retained README/schema inspection to quarterly delivery inventory; 182 affected checks and three-axis review pass (2026-12-02 18:03 ET)
 
 ## Independence
 
