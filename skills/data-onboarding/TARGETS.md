@@ -62,7 +62,7 @@ own term, not an invented one, and the operator approves each name one at a time
 by its meaning too; a code alone is not a name.
 The standards are in [NAMING.md](../data-modeling/NAMING.md).
 
-**Draft many tables of one delivery from their header rows.** For a ZIP of CSV tables, write a plan (table name, meaning,
+**Draft many tables of one delivery from their header rows.** For a ZIP of CSV tables (`delimiter: tab` in the plan for tab-separated members), write a plan (table name, meaning,
 members, approved column names and definitions) and run `scripts/draft_csv_tables.py --plan <plan> --out sources/<source>`:
 it writes each member's reader and each table's silver spec, with column types measured over every row. Review and
 complete every draft by hand; a `TODO` definition is refused at review. When a table has more than one member (a

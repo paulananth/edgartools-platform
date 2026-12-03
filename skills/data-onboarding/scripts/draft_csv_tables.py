@@ -6,6 +6,7 @@ a plan, never a source's code:
 
     source: <source code>
     zip: <a captured ZIP>
+    delimiter: tab                    # optional: tab-separated members (the readers say `format: tsv`); comma by default
     tables:
     - name: <silver table, meaning of one row>
       definition: <one sentence>
@@ -50,7 +51,7 @@ def column_name(header: str) -> str:
     return f"item_{words}" if words[:1].isdigit() else words
 
 
-def read_member(archive: zipfile.ZipFile, pattern: str) -> tuple[list[str], list[list[str]]]:
+def read_member(archive: zipfile.ZipFile, pattern: str, delimiter: str = ",") -> tuple[list[str], list[list[str]]]:
     found = [n for n in archive.namelist() if fnmatch.fnmatch(n, pattern)]
     if len(found) != 1:
         raise SystemExit(f"{pattern}: {len(found)} members match, need one")
@@ -59,7 +60,7 @@ def read_member(archive: zipfile.ZipFile, pattern: str) -> tuple[list[str], list
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = raw.decode("windows-1252")
-    rows = list(csv.reader(io.StringIO(text, newline="")))
+    rows = list(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter))
     return rows[0], [row for row in rows[1:] if len(row) == len(rows[0])]
 
 
@@ -96,7 +97,7 @@ def reader(table: dict, header: list[str], names: dict[str, str], pattern: str, 
     return {
         "execution": {"profile": "source.read", "workers": 1, "max_artifacts": 512},
         "read": {
-            "format": "csv", "container": "zip", "member": pattern, "encoding": ["utf-8", "windows-1252"],
+            "format": "tsv" if plan.get("delimiter") == "tab" else "csv", "container": "zip", "member": pattern, "encoding": ["utf-8", "windows-1252"],
             "on_wrong_width": "set_aside",
             "limits": {"max_bytes": 33554432, "max_member_bytes": 33554432, "max_records": 100000},
             "context": {"published": {"type": "text", "max_bytes": 64}},
@@ -151,7 +152,7 @@ def draft(plan: dict, out: Path) -> list[str]:
             members = table.get("members") or {"": table["member"]}
             first = True
             for flavor, pattern in members.items():
-                header, rows = read_member(archive, pattern)
+                header, rows = read_member(archive, pattern, "\t" if plan.get("delimiter") == "tab" else ",")
                 names = {h: {**plan.get("names", {}), **table.get("names", {})}.get(h, column_name(h)) for h in header}
                 suffix = f"-{flavor}" if flavor else ""
                 path = out / f"{table['name']}{suffix}-csv.yaml"
