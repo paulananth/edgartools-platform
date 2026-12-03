@@ -27,12 +27,12 @@ A code set may exist only when every one of these holds (operator, 2026-12-03: "
 1. **The codes give meaning to actual data.** Each code is a value that a field of actual data holds (a category, status, type,
    place, currency, venue or measure), and the code set says what the value stands for. Codes may be grouped in a reference
    hierarchy (one parent code and a named level each), but not every code set has one: a flat list is whole. A code is never the
-   identifier of a record that has its own lifecycle in MDM or silver (a company, person, security, fund or filing): such an
+   identifier of a record that has its own lifecycle in MDM or silver (a legal entity, a person, a financial instrument, a fund or a document): such an
    identifier gives data no meaning, it names a thing, and a list of them with a status is a silver table.
 2. **Its authority is public or internal.** A standard body, a regulator or this platform issues the codes, and their meaning is
    published without a licence that limits who sees them.
 3. **It holds no personal, licensed or confidential value.** A code set is stored in full, published to git (a public repository) and
-   mirrored, so every reader sees every code. A CUSIP, a person's identifier and any column marked `personal` never go in.
+   mirrored, so every reader sees every code. A licensed identifier, a person's identifier and any column marked `personal` never go in.
 4. **It is small and near-constant.** It changes only as a whole new approved version, never row by row as a load runs.
 5. **It holds no value taken from a data delivery.** Counts and meanings come from the authority, not from what a source happened to
    file.
@@ -217,6 +217,7 @@ Examples only; nothing above depends on them.
 - Codes needing a code set: `DE` (a state), `10-K` (a form type), `6022` (an
   industry code).
 - A reference hierarchy: industry division → major group → industry.
+- Not reference data (section 1.1): a CUSIP, the identifier of a security. It is licensed and names a record, so a list of CUSIPs with a status is a silver table whose CUSIP column is `personal`.
 - A value per period: a country code with one child code per year, each child
   dated to its year and carrying that year's statutory tax rate as `value`
   (`"25.000000"`) with its `unit` (`percent of taxable income`); a consumer takes
