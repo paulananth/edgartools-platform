@@ -76,7 +76,7 @@ its meaning too, never for its position or a number (`value1`, `year2`, `column_
 name says what the value is (the price, the fiscal year, the amount held), and one column is split or described until it can be named
 so. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
 own term, not an invented one. The agent picks each name by this rule and lists them in the onboarding log; the operator reviews the
-list in the pull request and changes a name by saying so, and is never asked to choose a name (operator, 2026-12-03: "stop asking me questions you pick"). **Short and business-friendly:** the name
+list in the pull request and changes a name by saying so, and is never asked to choose a name. **Short and business-friendly:** the name
 starts with the short name of its source or form, so tables of different sources never clash and a list says where each comes
 from, then the one or two words a business reader would use for what a row is (`<source>_<term>`); never the item number,
 the section title or a whole sentence. Propose the shortest name that is still clear, and give the longer official name in the
