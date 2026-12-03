@@ -7,6 +7,8 @@ Part of the `data-profiling` skill: [SKILL.md](SKILL.md) says when to read this.
 A part classed reference data becomes a code set version in RDM
 (`docs/specs/rdm/spec.md`). Agents draft; only the operator approves.
 
+Except a part whose codes are a licensed or personal identifier (a CUSIP): RDM is stored in full, published to git and mirrored, so that part lands in silver with the identifier column `personal` ([data-modeling](../data-modeling/SKILL.md)).
+
 1. **Look first:** `edgar-warehouse rdm list`, then
    `edgar-warehouse rdm describe <code set>` for what a code set means, where
    its values live and how to compare them. A code set that already exists

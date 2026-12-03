@@ -8,7 +8,7 @@ The Security master by CUSIP is unchanged: one CUSIP is one Security; FIGI, tick
 
 ## RDM
 
-The Section 13(f) official list carries an Added or Deleted status per CUSIP. Whether a CUSIP is a 13(f) security is a code-list fact (a list of CUSIPs with a status), so it belongs in RDM, read from the list. The list is published by the provider; reading it needs the operator's permission for that request, so the code set waits (ticket 27).
+The Section 13(f) official list carries an Added or Deleted status per CUSIP. A CUSIP is never a code in RDM (operator, 2026-12-03): RDM is stored in full, published to git and mirrored. The list lands in a silver table whose CUSIP column is `personal`; reading it needs the operator's permission for that request (given for ticket 27).
 
 ## Silver
 

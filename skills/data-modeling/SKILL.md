@@ -35,6 +35,7 @@ A shared rule names its home beside it; the rest are this phase's own. This list
 | Guess a class, a key, a link or a meaning | Leave it unknown and name the failing tests from the findings |
 | Add a kind, or treat a profile as a kind | A missing kind is an operator ruling |
 | Treat an NER mention or name similarity as identity, join on a lookup-only identifier, or merge text matches | NER locates mention spans; resolution uses a kind's Identifier Contract or operator-switched matching rule. Ambiguity remains review, never an automatic merge. |
+| Put a licensed or personal identifier (a CUSIP, a person's identifier) in a code set | A code set is stored in full, published to git and mirrored, so every reader sees its codes. A list of such identifiers with a status is a silver table whose identifier column is `personal` (masked wherever a user reads it), never RDM |
 | Split one kind into loads by the identifier asked, or pair two identifiers of one master in a source's own rules | One record carries every identifier it has; the Merge Stage looks each one up in the Cross-reference and puts them on one master |
 | Name a new relationship type when an existing one, or its inverse, means the same | Use it, or ask the operator why a second type is needed |
 | Write rules, contracts, quality files, or a code set version | Hand off by the table above: Data Onboarding (a new feed) or Refining Rules (a live one) drafts a code set version in RDM by [CODE-SETS.md](../data-profiling/CODE-SETS.md) |
