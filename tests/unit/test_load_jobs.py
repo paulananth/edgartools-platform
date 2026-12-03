@@ -1747,7 +1747,6 @@ def test_the_capture_runs_stay_as_the_store_was_loaded():
     ({"input": "d1"}, {"d1": {"folder": "/abs/path"}}, "folder"),
     ({"input": ["d1", "nope"]}, {"d1": {"folder": "s/d1"}}, "no input 'nope'"),
     ({"input": []}, {"d1": {"folder": "s/d1"}}, "a name or a list of names"),
-    ({"input": "d1"}, {"d1": {"folders": "s/d-*", "revision": 1}}, "belong to one folder"),
     ({"input": "d1"}, {"d1": {"folders": "s/d-*", "folder": "s/d1"}}, "belong to one folder"),
     ({"input": "d1"}, {"d1": {"folders": "s/d1"}}, "folders must be"),
     ({"input": "d1"}, {"d1": {"folders": "s/d-*", "root": "elsewhere"}}, "states a root")])
@@ -1782,6 +1781,19 @@ def test_a_pattern_is_one_delivery_a_complete_folder_in_name_order_each_with_its
         ("daily-20261130", "s/daily-20261130", "l-a-daily-20261130", {"seen": "entry", "kind": "daily"}, 20261130, 1),
         ("daily-20261202", "s/daily-20261202", "l-a-daily-20261202", {"seen": "2026-12-02T11:00:00+00:00", "kind": "daily"}, 20261202, 2)]
     assert step["minutes"] == 6
+
+
+def test_a_patterns_revision_is_a_floor_under_each_folders_own(tmp_path, monkeypatch):
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2}],
+                                        {"s": {"inputs": {"daily": {"folders": "s/daily-*", "revision": 20261201}}}})
+    captures = tmp_path / "captures"
+    dated(captures, "s/daily-20261130", {"revision": 20261130})
+    dated(captures, "s/daily-20261201", {"facts": {}})
+    dated(captures, "s/daily-20261202", {"revision": 20261202})
+    monkeypatch.setattr(chain, "CAPTURES", str(captures))
+    (step,) = chain.load_jobs(path, sources)
+    assert [(o["delivery"], o.get("revision")) for o in chain.loads(step)] == [
+        ("daily-20261130", 20261201), ("daily-20261201", 20261201), ("daily-20261202", 20261202)]
 
 
 def test_a_step_whose_pattern_finds_no_complete_folder_has_no_delivery_plans_none_and_loads_nothing(tmp_path, monkeypatch):
