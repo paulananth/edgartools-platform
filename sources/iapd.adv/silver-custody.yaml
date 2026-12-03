@@ -70,7 +70,7 @@ time:
   event_time: null
 partition:
 - published
-load_mode: append
+load_mode: upsert
 why: >-
   A custody row is transaction data: what one adviser reports one custodian holds for it at one filing.
   It lands in silver with the MDM ids of the adviser and the custodian found by their record keys,

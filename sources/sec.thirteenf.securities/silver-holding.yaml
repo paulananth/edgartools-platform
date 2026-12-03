@@ -97,7 +97,7 @@ time:
   as_at: loaded_at
   event_time: null
 partition: []
-load_mode: append
+load_mode: upsert
 why: >-
   A holding is transaction data: one row per filed holding, keyed by the filing and its place
   in the information table. It links to its Security by a join on master_binding, so no record of its own goes

@@ -81,7 +81,7 @@ time:
   as_at: filed
   event_time: null
 partition: []
-load_mode: append
+load_mode: upsert
 why: 'The owners of a filing, kept apart from its lines as SEC''s own data sets keep them
   (operator, 2026-10-22: "Lines + owners, as SEC (Recommended)"), so a joint filing''s position
   is stored once. The owner is a Person when the ownership feed masters it, else a Company
