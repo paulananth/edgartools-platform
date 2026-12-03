@@ -24,6 +24,12 @@ The checks: the loader holds its connection limit, memory ceiling and timeouts; 
 capture; no load runs and the loader has no session; every duty file's login connects to its databases; the run's state file is this store's; the merge
 policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed tables. A fact that
 cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
+- **`REFERENCE` fails (silver holds fewer tables than specs):** a spec merged to `main` is registered in the hosted store by
+  `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/owner.env` (it prints table names only; an unchanged spec prints
+  `unchanged`). Run it from a worktree synced with `uv sync --extra mdm --extra s3`.
+- **`MIRRORED` fails with `missing:` tables:** the record lists tables the mirror lacks. Register their specs first (they must exist
+  in `data`), then add them by [Add a table to the existing mirror](../data-platform/HOSTED-MIRRORING.md#add-a-table-to-the-existing-mirror).
+  A source that adds specs therefore ends with both steps before its hosted load.
 `MIRRORED unreadable (Snowflake error 090073)` is a resource monitor over its quota (`snowflake_resource_monitor` of the Snowflake access root;
 `SHOW RESOURCE MONITORS`, its `level` column): an account administrator raises `monthly_credit_quota`, or the load waits for the monthly reset.
 
