@@ -107,6 +107,11 @@ Standing rule, worked adaptively and lean against
 - **Carry the result forward** (Waiting, Defects): the shapes go in
   `findings.yaml`; `compare` reports a field whose shape counts moved, and only that field is checked again.
 
+## Periodic data sets and tables of people
+
+A source published each month or quarter is profiled across every retained delivery, and a table that holds named individuals reports what
+decides a person master: read [PERIODIC-AND-PEOPLE.md](PERIODIC-AND-PEOPLE.md).
+
 ## Choose a proof sample by kind
 
 Any proof on a large delivery starts from the smallest set that could prove the claim wrong, and a
