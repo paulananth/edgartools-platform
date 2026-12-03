@@ -49,6 +49,9 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   is read from its logs, its state file and its stored records, never found by running it again. When the log does not name the cause,
   fix what the log lacks (an error that names no key), reproduce the failure locally, and run again only with a changed image. A run
   made to see what happens is a waste, whatever it costs.
+- **"Contradictory publications" is read from the stored revisions, not by running again.** Count the source's records by their `revision`
+  (`mdm.mastering_record`, the revision is a key of its `body`) with the reader login: a revision that already holds records whose content the
+  current rules no longer produce is the one to raise above, in the delivery's `revision:` of `inputs.yaml` (a later delivery's revision stays higher).
 - **Diagnose a failed run from the stored records, read only.** The reader login (`reader.env`, `ops_reader`) reads every table of
   every store and writes none; read shapes and counts (a JSON type, a count by source), never print a value, and bound each query
   (its statement timeout is 60 seconds: filter by source and `limit`; a count over the whole Merge Stage times out). The first run
