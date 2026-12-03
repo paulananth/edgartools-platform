@@ -94,7 +94,8 @@ The loader's logins secret is scheduled for deletion between loads, so a run is:
    (`git diff <deployed commit> origin/main -- sources/<source> crates src rules/load-jobs.yaml`); otherwise `aws-image.sh <40-character main commit>` once its image is in ECR (`image-status.sh <commit>`).
 3. **Restore the secret:** `aws secretsmanager restore-secret --secret-id edgartools-prod-load/logins`. Never print its value.
 4. **Start it:** `aws stepfunctions start-execution --state-machine-arn <edgartools-prod-load-run> --name aws-<date ET>-<what> --input '<the closure JSON>'`. The name is new every time.
-5. **Wait.** Check the execution every 30 minutes (`describe-execution`, status and stop date); say nothing when nothing changed. A failed step is read from its CloudWatch log, never rerun to see what happens.
+5. **Never wait for it in the foreground.** A run is asynchronous: `start-execution` returns at once, and no command sleeps, polls in a loop or blocks a turn until the run ends. Carry on with other work; the check is a scheduled
+   wake-up or a background watcher with a deadline, and it reads `describe-execution` (status and stop date) every 30 minutes. Say nothing when nothing changed. A failed step is read from its CloudWatch log, never rerun to see what happens.
 6. **Read back.** `infra/load-pipeline/aws-catalog.sh <name>` publishes each done step's status; the mirror refresh ends the load. A step whose input is already loaded finishes with no documents: that is the proof of an unchanged rerun.
 7. **Schedule the secret's deletion again** once the execution has ended and the catalog is read:
    `aws secretsmanager delete-secret --secret-id edgartools-prod-load/logins --recovery-window-in-days 30`. Record the ET times of start, end and deletion in the ticket.
