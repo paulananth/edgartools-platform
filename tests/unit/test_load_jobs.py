@@ -1796,6 +1796,17 @@ def test_a_patterns_revision_is_a_floor_under_each_folders_own(tmp_path, monkeyp
         ("daily-20261130", 20261201), ("daily-20261201", 20261201), ("daily-20261202", 20261202)]
 
 
+def test_a_pattern_input_leaves_out_the_folders_it_names_as_an_exception(tmp_path, monkeypatch):
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2}],
+                                        {"s": {"inputs": {"daily": {"folders": "s/daily-*", "except": ["daily-20261130"]}}}})
+    captures = tmp_path / "captures"
+    dated(captures, "s/daily-20261130", {"revision": 1})
+    dated(captures, "s/daily-20261201", {"revision": 2})
+    monkeypatch.setattr(chain, "CAPTURES", str(captures))
+    (step,) = chain.load_jobs(path, sources)
+    assert [o["delivery"] for o in chain.loads(step)] == ["daily-20261201"]
+
+
 def test_a_step_whose_pattern_finds_no_complete_folder_has_no_delivery_plans_none_and_loads_nothing(tmp_path, monkeypatch):
     path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2}],
                                         {"s": {"inputs": {"daily": {"folders": "s/daily-*"}}}})

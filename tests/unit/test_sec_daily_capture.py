@@ -172,8 +172,8 @@ def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets
     steps = {step["target"]: step for step in jobs.load_jobs() if step["source"] == "sec.ownership"}
     assert steps.keys() == {"mastering", "security_symbols", "silver"}
     for step in steps.values():
-        assert [(one["capture"], one.get("revision")) for one in jobs.loads(step)] == [
-            ("sec.ownership/p07-cohort", 2), ("sec.ownership/daily-20261130", 2026120201265300001)]
+        # `daily-20261130` is left out by name in the source's inputs: it holds a copy of each filing per CIK.
+        assert [(one["capture"], one.get("revision")) for one in jobs.loads(step)] == [("sec.ownership/p07-cohort", 2)]
     assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--plan"]) == 0
     assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-30", "dates": []}
 
