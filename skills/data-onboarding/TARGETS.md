@@ -51,6 +51,23 @@ and every other fact the source carries (each table, each column, each member of
 decision that leaves data out names it, and stands only with the operator's word recorded in the onboarding log; "no
 question needs it today" is not that word. Check it by listing the source's tables or members and where each lands.
 
+**Design every silver table simply: KISS and the seven wastes, a must.** A table is the source's own table, landed; nothing
+more. Check each table against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) before its spec is registered:
+
+| Waste | In a silver table | Instead |
+|---|---|---|
+| Transport | A table rebuilt from another table's rows, or a copy of a master field or a parent's column | One table per source table, each fact once; a join answers the rest (Gold, a view) |
+| Inventory | A staging, summary, history or pivot table beside the real one | Only the landed table; a derived view is a Gold requirement, built when a question needs it |
+| Motion | A column filled by a lookup in the reader that the parent record's own key already gives | The file's key and its parent's key, as filed; the link says where the master is |
+| Waiting | A landing that needs a merge or another table loaded first | Land the source key only; the master is found by a join on its link |
+| Over-processing | Splitting, merging, renaming by hand or recomputing what the file states | The drafter's measured types and the file's grain; hand work is the names, the definitions and the key |
+| Over-production | A column, index, check, link or table no reader uses | A table keeps every column the file carries (complete, above) and adds none; a link and a check only where a reader needs them |
+| Defects | A key that two rows can share, a type guessed, a row count never compared | The key is the file's own plus the parent's, and a row number where the file has none; compare every table's rows with its file's |
+
+The grain is the file's, the key is the file's, the types are measured, and a table has one link, to its parent. When the
+design seems to need more (a joined column, a second link, a table of its own for a code), it is the over-engineering this
+table refuses: record the question in the onboarding log and ask the operator.
+
 **Meaningful names, a must.** A silver table, its readers and its columns are named for what they hold, in the words of the
 source's own form or standard (`CONTEXT.md` first), never for the provider's file, section or column code: a table is "the
 auditors of a private fund", not a schedule, a section number and a letter. The provider's code stays in the table's
@@ -58,7 +75,11 @@ auditors of a private fund", not a schedule, a section number and a letter. The 
 its meaning too, never for its position or a number (`value1`, `year2`, `column_7`) nor the provider's column code: the
 name says what the value is (the price, the fiscal year, the amount held), and one column is split or described until it can be named
 so. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
-own term, not an invented one, and the operator approves each name one at a time. Reports, tickets and replies name a table
+own term, not an invented one, and the operator approves each name one at a time. **Short and business-friendly:** the name
+starts with the short name of its source or form, so tables of different sources never clash and a list says where each comes
+from, then the one or two words a business reader would use for what a row is (`<source>_<term>`); never the item number,
+the section title or a whole sentence. Propose the shortest name that is still clear, and give the longer official name in the
+table's `definition`. Reports, tickets and replies name a table
 by its meaning too; a code alone is not a name.
 The standards are in [NAMING.md](../data-modeling/NAMING.md).
 
