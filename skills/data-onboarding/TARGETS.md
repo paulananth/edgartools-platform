@@ -58,7 +58,7 @@ more. Check each table against [the seven wastes](../data-platform/SKILL.md#the-
 |---|---|---|
 | Transport | A table rebuilt from another table's rows, or a copy of a master field or a parent's column | One table per source table, each fact once; a join answers the rest (Gold, a view) |
 | Inventory | A staging, summary, history or pivot table beside the real one | Only the landed table; a derived view is a Gold requirement, built when a question needs it |
-| Motion | A column filled by a lookup in the reader that the filing's own key already gives | The file's key and its parent's key, as filed; the link says where the master is |
+| Motion | A column filled by a lookup in the reader that the parent record's own key already gives | The file's key and its parent's key, as filed; the link says where the master is |
 | Waiting | A landing that needs a merge or another table loaded first | Land the source key only; the master is found by a join on its link |
 | Over-processing | Splitting, merging, renaming by hand or recomputing what the file states | The drafter's measured types and the file's grain; hand work is the names, the definitions and the key |
 | Over-production | A column, index, check, link or table no reader uses | A table keeps every column the file carries (complete, above) and adds none; a link and a check only where a reader needs them |
