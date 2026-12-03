@@ -242,6 +242,12 @@ data "aws_iam_policy_document" "task" {
     resources = ["arn:aws:s3:::${local.bucket}/load/captures/*"]
   }
 
+  # A run's documents (frozen rules, input manifests) are written once and read back, where the Mac's catalog reads them too.
+  statement {
+    actions   = ["s3:GetObject", "s3:PutObject"]
+    resources = ["arn:aws:s3:::${local.bucket}/load/manifests/*"]
+  }
+
   # The load jobs name dated capture folders by a pattern: the captures prefix is listed, and nothing else.
   statement {
     actions   = ["s3:ListBucket"]
@@ -249,7 +255,7 @@ data "aws_iam_policy_document" "task" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = ["load/captures/*"]
+      values   = ["load/captures/*", "load/manifests/*"]
     }
   }
 

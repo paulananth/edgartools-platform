@@ -88,8 +88,10 @@ without waiting for it, and publishes it to both registries; a load only reads i
   `--in-lanes` a forced load repeats every job in full (on AWS the named steps include those they wait for, which are forced again). `LOAD_DEADLINE_HOURS` (default 2) is the operator's window: a miss is reported once, never a stop.
 - **Last, unless a plan, the load refreshes the mirror** so Gold reads it at once; a refresh that fails leaves the load done.
 - **The catalog and Grafana are on the Mac, and no load depends on them.** After a load, `infra/load-pipeline/aws-catalog.sh <run>` publishes each
-  done step's status (it reads the run's log from CloudWatch into a folder it removes). An AWS run's documents are on its task's disk, so its quality
-  results are refused as `not published` from the Mac; locally, `load_jobs.py --catalog-status` publishes both.
+  done step's status (it reads the run's log from CloudWatch into a folder it removes). An AWS run's documents (frozen rules, input manifests) are written
+  to the bucket's `load/manifests` prefix, which `aws-publish.sh logins` sets as the worker login's `BOOKKEEPING_MANIFEST_ROOT`, with the task's disk as
+  the load's working folder (`BOOKKEEPING_WORK_FOLDER`), so the Mac reads them and publishes quality results; locally, `load_jobs.py --catalog-status`
+  publishes both. A run made before that setting keeps its documents on a task disk that no longer exists: its quality result stays `not published`.
   During an AWS load, `aws-monitor.sh` shows it in Grafana (`load-monitoring`, "Where the exporter runs").
 
 ## Run named steps on AWS: the whole recipe

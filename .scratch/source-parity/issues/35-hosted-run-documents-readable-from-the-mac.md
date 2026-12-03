@@ -18,6 +18,6 @@ hosted tasks use the object store. A deploy and code change: ask first.
 
 ## Checklist
 
-- [ ] Where the documents go (bucket and prefix), the task role's write grant and the Mac's read grant
+- [x] Where the documents go: the bronze bucket's `load/manifests`; the task role gets `GetObject`/`PutObject` there and `ListBucket` on the prefix; `aws-publish.sh logins` sets the root and a local work folder; the driver works in the folder (tests: `test_published_logins_put_a_hosted_run_s_documents_in_the_bucket_the_mac_reads`, `test_a_run_documents_object_store_leaves_the_driver_its_own_local_work_folder`, the second failed before the change with "must name a local folder"); applied and image deployed: pending (2026-12-03 08:13 ET)
 - [ ] A hosted run's quality results published and read back
-- [ ] Learning → skill: HOSTED-LOADS.md "The catalog and Grafana are on the Mac" loses its "not published" caveat, or "none"
+- [x] Learning → skill: HOSTED-LOADS.md "The catalog and Grafana are on the Mac" names where a run's documents are (2026-12-03 08:13 ET)

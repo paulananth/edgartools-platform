@@ -65,13 +65,14 @@ def duties(stores: Path) -> dict[str, dict[str, str | None]]:
 
 
 def manifest_root(env: dict[str, dict[str, str | None]]) -> Path:
-    """The local folder `BOOKKEEPING_MANIFEST_ROOT` names, a `file://` URI or a plain path."""
-    value = env["worker"].get("BOOKKEEPING_MANIFEST_ROOT") or ""
+    """The local folder a load works in: `BOOKKEEPING_WORK_FOLDER` when the run documents sit in an object store, else the
+    folder `BOOKKEEPING_MANIFEST_ROOT` names (a `file://` URI or a plain path)."""
+    value = env["worker"].get("BOOKKEEPING_WORK_FOLDER") or env["worker"].get("BOOKKEEPING_MANIFEST_ROOT") or ""
     parsed = urlparse(value)
     if parsed.scheme == "file":
         return Path(unquote(parsed.path))
     if parsed.scheme or not value:
-        raise RunStopped("BOOKKEEPING_MANIFEST_ROOT must name a local folder (file:// or a path)")
+        raise RunStopped("BOOKKEEPING_MANIFEST_ROOT must name a local folder (file:// or a path), or BOOKKEEPING_WORK_FOLDER must")
     return Path(value)
 
 

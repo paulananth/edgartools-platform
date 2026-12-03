@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 import sys
@@ -461,6 +462,27 @@ esac
     # A folder is complete once the bucket holds its receipts, so they are copied after every file they name.
     assert ["--exclude receipts.jsonl" in line for line in copied] == [True, False]
     assert "invented/held: the bucket holds it" in done.stdout and "invented/short: copying 1 files" in done.stdout
+
+
+def test_published_logins_put_a_hosted_run_s_documents_in_the_bucket_the_mac_reads(tmp_path):
+    """A stand-in `aws` keeps the secret the script would store; the worker login's manifest root is read back from it."""
+    config = tmp_path / "config"
+    for name in ("hosted/owner.env", "hosted/worker.env", "hosted/governance.env", "hosted/reader.env", "mirror-operator/mirror-operator.env", "mirror-operator/mirror-operator.p8"):
+        (config / name).parent.mkdir(parents=True, exist_ok=True)
+        (config / name).write_text("export BOOKKEEPING_MANIFEST_ROOT=file:///invented/folder\nexport MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH=/invented/key\n")
+    kept = tmp_path / "kept.json"
+    (tmp_path / "aws").write_text(f'''#!/bin/sh
+case "$1 $2" in
+  "sts get-caller-identity") echo 690839588395 ;;
+  "secretsmanager put-secret-value") for a in "$@"; do case "$a" in file://*) cp "${{a#file://}}" "{kept}" ;; esac; done ;;
+esac
+''')
+    (tmp_path / "aws").chmod(0o755)
+    env = {"PATH": f"{tmp_path}:/usr/bin:/bin", "HOME": str(tmp_path), "CONFIG_HOME": str(config)}
+    subprocess.run(["bash", str(MACHINE.parent / "aws-publish.sh"), "logins"], env=env, capture_output=True, text=True, check=True)
+    worker = base64.b64decode(json.loads(kept.read_text())["WORKER_ENV"]).decode()
+    assert "BOOKKEEPING_MANIFEST_ROOT=s3://edgartools-prod-bronze-690839588395/load/manifests\n" in worker
+    assert "BOOKKEEPING_WORK_FOLDER=/data/manifests\n" in worker
 
 
 def test_a_load_without_a_run_label_gets_a_fresh_one_no_earlier_load_used(tmp_path):
