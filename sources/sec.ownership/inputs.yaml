@@ -9,3 +9,4 @@ inputs:
   # Written by sec_daily_capture.py --source sec.ownership; each folder states its own revision.
   daily:
     folders: "sec.ownership/daily-*"
+    revision: 2026120201265300001  # above the last the store holds for a delivery under other rules
