@@ -1,0 +1,163 @@
+table: ncen_filing
+definition: 'One Form N-CEN filing: who filed it, the filing type and the dates the SEC records for it (the form''s submission
+  data).'
+grain: one row per N-CEN filing
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: submission_type
+  type: VARCHAR
+  nullable: false
+  definition: Submission type, possible value is 'N-CEN', 'N-CEN/A', 'NT N-CEN', and 'NT N-CEN/A'
+  source: SUBMISSION_TYPE
+  sensitivity: none
+- name: cik
+  type: BIGINT
+  nullable: false
+  definition: Central Index Key (CIK) of registrant
+  source: CIK
+  sensitivity: none
+- name: filing_date
+  type: VARCHAR
+  nullable: false
+  definition: Date filed with the Commission sourced from EDGAR
+  source: FILING_DATE
+  sensitivity: none
+- name: report_ending_period
+  type: VARCHAR
+  nullable: false
+  definition: Report for period ending
+  source: REPORT_ENDING_PERIOD
+  sensitivity: none
+- name: is_report_period_lt_12month
+  type: VARCHAR
+  nullable: false
+  definition: Does this report cover a period of less than 12 months?
+  source: IS_REPORT_PERIOD_LT_12MONTH
+  sensitivity: none
+- name: file_num
+  type: VARCHAR
+  nullable: true
+  definition: File number provided by the Commission
+  source: FILE_NUM
+  sensitivity: none
+- name: registrant_signed_name
+  type: VARCHAR
+  nullable: false
+  definition: Registrant signed name
+  source: REGISTRANT_SIGNED_NAME
+  sensitivity: personal
+- name: date_signed
+  type: VARCHAR
+  nullable: false
+  definition: Signed date
+  source: DATE_SIGNED
+  sensitivity: none
+- name: signature
+  type: VARCHAR
+  nullable: false
+  definition: Signature
+  source: SIGNATURE
+  sensitivity: none
+- name: title
+  type: VARCHAR
+  nullable: false
+  definition: Title
+  source: TITLE
+  sensitivity: none
+- name: is_legal_proceedings
+  type: VARCHAR
+  nullable: true
+  definition: Legal proceedings
+  source: IS_LEGAL_PROCEEDINGS
+  sensitivity: none
+- name: is_provision_financial_support
+  type: VARCHAR
+  nullable: true
+  definition: Provision of financial support
+  source: IS_PROVISION_FINANCIAL_SUPPORT
+  sensitivity: none
+- name: is_ipa_report_internal_control
+  type: VARCHAR
+  nullable: true
+  definition: Independent public accountant's report on internal control (management investment companies other than small
+    business investment companies only)
+  source: IS_IPA_REPORT_INTERNAL_CONTROL
+  sensitivity: none
+- name: is_change_acc_principles
+  type: VARCHAR
+  nullable: true
+  definition: Change in accounting principles and practices
+  source: IS_CHANGE_ACC_PRINCIPLES
+  sensitivity: none
+- name: is_info_required_eo
+  type: VARCHAR
+  nullable: true
+  definition: Information required to be filed pursuant to exemptive orders
+  source: IS_INFO_REQUIRED_EO
+  sensitivity: none
+- name: is_other_info_required
+  type: VARCHAR
+  nullable: true
+  definition: Other information required to be included as an attachment pursuant to Commission rules and regulations
+  source: IS_OTHER_INFO_REQUIRED
+  sensitivity: none
+- name: is_material_amendments
+  type: VARCHAR
+  nullable: true
+  definition: Material amendments to organizational documents
+  source: IS_MATERIAL_AMENDMENTS
+  sensitivity: none
+- name: is_inst_defining_rights
+  type: VARCHAR
+  nullable: true
+  definition: Instruments defining the rights of the holders of any new or amended class of securities
+  source: IS_INST_DEFINING_RIGHTS
+  sensitivity: none
+- name: is_new_or_amended_inv_adv_cont
+  type: VARCHAR
+  nullable: true
+  definition: New or amended investment advisory contracts
+  source: IS_NEW_OR_AMENDED_INV_ADV_CONT
+  sensitivity: none
+- name: is_info_item405
+  type: VARCHAR
+  nullable: true
+  definition: Information called for by Item 405 of Regulation S-K
+  source: IS_INFO_ITEM405
+  sensitivity: none
+- name: is_code_of_ethics
+  type: VARCHAR
+  nullable: true
+  definition: 'Code of ethics (small business investment companies only):'
+  source: IS_CODE_OF_ETHICS
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

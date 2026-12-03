@@ -1,0 +1,41 @@
+table: ncen_registrant_website
+definition: A website of the registrant (Item B.2).
+grain: one row per website of a filing's registrant
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: webpage
+  type: VARCHAR
+  nullable: false
+  definition: Webpage
+  source: WEBPAGE
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

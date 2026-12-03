@@ -1,0 +1,268 @@
+table: ncen_registrant
+definition: 'The registrant of an N-CEN filing: its name, file number, CIK, address and contact details (Form N-CEN Part B,
+  Item B.1).'
+grain: one row per N-CEN filing
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: registrant_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name of Registrant
+  source: REGISTRANT_NAME
+  sensitivity: none
+- name: file_num
+  type: VARCHAR
+  nullable: false
+  definition: Investment Company Act file number (e.g., 811-)
+  source: FILE_NUM
+  sensitivity: none
+- name: cik
+  type: BIGINT
+  nullable: false
+  definition: CIK
+  source: CIK
+  sensitivity: none
+- name: lei
+  type: VARCHAR
+  nullable: false
+  definition: LEI
+  source: LEI
+  sensitivity: none
+- name: address1
+  type: VARCHAR
+  nullable: false
+  definition: Street 1
+  source: ADDRESS1
+  sensitivity: none
+- name: address2
+  type: VARCHAR
+  nullable: true
+  definition: Street 2
+  source: ADDRESS2
+  sensitivity: none
+- name: city
+  type: VARCHAR
+  nullable: false
+  definition: City
+  source: CITY
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: true
+  definition: State, if applicable
+  source: STATE
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: Country
+  source: COUNTRY
+  sensitivity: none
+- name: zip
+  type: VARCHAR
+  nullable: false
+  definition: Zip code and zip code extension, or foreign postal code
+  source: ZIP
+  sensitivity: none
+- name: phone
+  type: VARCHAR
+  nullable: false
+  definition: Telephone number (including country code if foreign)
+  source: PHONE
+  sensitivity: personal
+- name: is_first_filing
+  type: VARCHAR
+  nullable: false
+  definition: Is this the first filing on this form by the Registrant?
+  source: IS_FIRST_FILING
+  sensitivity: none
+- name: is_last_filing
+  type: VARCHAR
+  nullable: false
+  definition: Is this the last filing on this form by the Registrant?
+  source: IS_LAST_FILING
+  sensitivity: none
+- name: is_family_investment_company
+  type: VARCHAR
+  nullable: false
+  definition: Is the Registrant part of a family of investment companies?
+  source: IS_FAMILY_INVESTMENT_COMPANY
+  sensitivity: none
+- name: family_investment_company_name
+  type: VARCHAR
+  nullable: true
+  definition: Full name of family of investment companies
+  source: FAMILY_INVESTMENT_COMPANY_NAME
+  sensitivity: none
+- name: investment_company_type
+  type: VARCHAR
+  nullable: false
+  definition: Classification of the registrant [item B.6.a-g]
+  source: INVESTMENT_COMPANY_TYPE
+  sensitivity: none
+- name: total_series
+  type: BIGINT
+  nullable: true
+  definition: Total number of Series of the Registrant
+  source: TOTAL_SERIES
+  sensitivity: none
+- name: is_registered_under_act_1933
+  type: VARCHAR
+  nullable: false
+  definition: Is the Registrant the issuer of a class of securities registered under the Securities Act of 1933 (Securities
+    Act)?
+  source: IS_REGISTERED_UNDER_ACT_1933
+  sensitivity: none
+- name: has_security_holder_vote
+  type: VARCHAR
+  nullable: false
+  definition: Were any matters submitted by the Registrant for its security holders' vote during the reporting period?
+  source: HAS_SECURITY_HOLDER_VOTE
+  sensitivity: none
+- name: has_legal_proceeding
+  type: VARCHAR
+  nullable: false
+  definition: Have there been any material legal proceedings, other than routine litigation incidental to the business, to
+    which the Registrant or any of its subsidiaries was a party or of which any of their property was the subject during the
+    reporting period?
+  source: HAS_LEGAL_PROCEEDING
+  sensitivity: none
+- name: is_proceeding_terminated
+  type: VARCHAR
+  nullable: false
+  definition: Has any proceeding previously reported been terminated?
+  source: IS_PROCEEDING_TERMINATED
+  sensitivity: none
+- name: is_fidelity_bond_claimed
+  type: VARCHAR
+  nullable: true
+  definition: Were any claims with respect to the Registrant filed under a fidelity bond (including, but not limited to, the
+    fidelity insuring agreement of the bond) during the reporting period?
+  source: IS_FIDELITY_BOND_CLAIMED
+  sensitivity: none
+- name: fidelity_bond_claimed_amount
+  type: DECIMAL(12,2)
+  nullable: true
+  definition: Enter the Aggregate dollar amount of fidelity bond claims filed
+  source: FIDELITY_BOND_CLAIMED_AMOUNT
+  sensitivity: none
+- name: has_director_insurance_policy
+  type: VARCHAR
+  nullable: true
+  definition: Are the Registrant's officers or directors covered in their capacities as officers or directors under any directors
+    and officers/errors and omissions insurance policy owned by the Registrant or anyone else?
+  source: HAS_DIRECTOR_INSURANCE_POLICY
+  sensitivity: none
+- name: has_director_filed_claim
+  type: VARCHAR
+  nullable: true
+  definition: Were any claims filed under a directors and officers/errors and omission insurance policy during the reporting
+    period with respect to the Registrant?
+  source: HAS_DIRECTOR_FILED_CLAIM
+  sensitivity: none
+- name: financial_support_2registrant
+  type: VARCHAR
+  nullable: false
+  definition: Did an affiliated person, promotor, or principal underwriter of the Registrant, or an affiliated person of such
+    a person, provide any form of financial support to the Registrant during the reporting period
+  source: FINANCIAL_SUPPORT_2REGISTRANT
+  sensitivity: none
+- name: is_exemptive_order
+  type: VARCHAR
+  nullable: false
+  definition: During the reporting period, did the Registrant rely on any orders from the Commission granting an exemption
+    from one or more provisions of the Act, Securities Act or Exchange Act?
+  source: IS_EXEMPTIVE_ORDER
+  sensitivity: none
+- name: is_underwriter_hired_or_fired
+  type: VARCHAR
+  nullable: false
+  definition: Have any principal underwriters been hired or terminated during the reporting period
+  source: IS_UNDERWRITER_HIRED_OR_FIRED
+  sensitivity: none
+- name: is_pub_accountant_changed
+  type: VARCHAR
+  nullable: false
+  definition: Has the independent public accountant changed since the last filing?
+  source: IS_PUB_ACCOUNTANT_CHANGED
+  sensitivity: none
+- name: is_material_weakness_noted
+  type: VARCHAR
+  nullable: true
+  definition: For the reporting period, did an independent public accountant's report on internal control note any material
+    weaknesses
+  source: IS_MATERIAL_WEAKNESS_NOTED
+  sensitivity: none
+- name: is_acct_opinion_qualified
+  type: VARCHAR
+  nullable: false
+  definition: For the reporting period, did an independent public accountant issue an opinion other than an unqualified opinion
+    with respect to its audit of the Registrant's financials statements
+  source: IS_ACCT_OPINION_QUALIFIED
+  sensitivity: none
+- name: is_value_method_changed
+  type: VARCHAR
+  nullable: false
+  definition: Have there been material changes in the method of valuation of the Registrant's assets during the reporting
+    period
+  source: IS_VALUE_METHOD_CHANGED
+  sensitivity: none
+- name: is_acct_principle_changed
+  type: VARCHAR
+  nullable: false
+  definition: Have there been any changes in accounting principles or practices, or any change in the method of applying any
+    such accounting principles or practices, which will materially affect the financial statements filed or to be filed for
+    the current year with the Commission and which has not been previously reported
+  source: IS_ACCT_PRINCIPLE_CHANGED
+  sensitivity: none
+- name: is_nav_error_corrected
+  type: VARCHAR
+  nullable: true
+  definition: During the reporting period, were any payments made to shareholders or shareholder accounts reprocessed as a
+    result of an error in calculating the Registrant's net asset value (or net asset value per share)?
+  source: IS_NAV_ERROR_CORRECTED
+  sensitivity: none
+- name: any_dividend_payment
+  type: VARCHAR
+  nullable: true
+  definition: During the reporting period, did the Registrant pay any dividend or make any distribution in the nature of a
+    dividend payment, required to be accompanied by a written statement pursuant to section 19(a) of the Act (15 U.S.C. 80a-19(a))
+    and rule 19a-1 thereunder (17 CFR 27-.19a-1)
+  source: ANY_DIVIDEND_PAYMENT
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links:
+- columns:
+  - cik
+  kinds:
+  - company
+  source_code: sec.ncen.registrant.v1
+  to_part: registrant
+  source_key: cik
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.

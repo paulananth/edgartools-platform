@@ -126,6 +126,96 @@ steps:
     target: mastering
     minutes: 60
     attempts: 3
+  - name: ncen-filing-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_filing
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-accountant-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_accountant
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-compliance-officer-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_compliance_officer
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-compliance-officer-employer-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_compliance_officer_employer
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-director-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_director
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-director-file-number-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_director_file_number
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-record-location-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_record_location
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-release-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_release
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-series-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_series
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-termination-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_termination
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-underwriter-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_underwriter
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-valuation-change-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_valuation_change
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-valuation-change-series-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_valuation_change_series
+    minutes: 30
+    attempts: 3
+  - name: ncen-registrant-website-silver
+    lane: C
+    source: sec.ncen.registrant
+    target: ncen_registrant_website
+    minutes: 30
+    attempts: 3
   - name: ncen-adviser
     lane: C
     source: sec.ncen.adviser

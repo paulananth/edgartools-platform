@@ -322,3 +322,78 @@ tables:
   scope: history
   grain: one row per code of every published version (current, superseded or retired)
   requirement: docs/specs/rdm/spec.md
+- layer: silver
+  table: ncen_filing
+  scope: history
+  grain: one row per N-CEN filing
+  requirement: sources/sec.ncen.registrant/silver-ncen_filing.yaml
+- layer: silver
+  table: ncen_registrant
+  scope: history
+  grain: one row per N-CEN filing
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant.yaml
+- layer: silver
+  table: ncen_registrant_accountant
+  scope: history
+  grain: one row per public accountant
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_accountant.yaml
+- layer: silver
+  table: ncen_registrant_compliance_officer
+  scope: history
+  grain: one row per chief compliance officer
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_compliance_officer.yaml
+- layer: silver
+  table: ncen_registrant_compliance_officer_employer
+  scope: history
+  grain: one row per officer and employer
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_compliance_officer_employer.yaml
+- layer: silver
+  table: ncen_registrant_director
+  scope: history
+  grain: one row per director of a filing's registrant
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_director.yaml
+- layer: silver
+  table: ncen_registrant_director_file_number
+  scope: history
+  grain: one row per director and file number
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_director_file_number.yaml
+- layer: silver
+  table: ncen_registrant_record_location
+  scope: history
+  grain: one row per location of books and records
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_record_location.yaml
+- layer: silver
+  table: ncen_registrant_release
+  scope: history
+  grain: one row per release number
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_release.yaml
+- layer: silver
+  table: ncen_registrant_series
+  scope: history
+  grain: one row per reporting series
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_series.yaml
+- layer: silver
+  table: ncen_registrant_termination
+  scope: history
+  grain: one row per terminated organization
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_termination.yaml
+- layer: silver
+  table: ncen_registrant_underwriter
+  scope: history
+  grain: one row per principal underwriter
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_underwriter.yaml
+- layer: silver
+  table: ncen_registrant_valuation_change
+  scope: history
+  grain: one row per valuation method change
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_valuation_change.yaml
+- layer: silver
+  table: ncen_registrant_valuation_change_series
+  scope: history
+  grain: one row per change and series
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_valuation_change_series.yaml
+- layer: silver
+  table: ncen_registrant_website
+  scope: history
+  grain: one row per website of a filing's registrant
+  requirement: sources/sec.ncen.registrant/silver-ncen_registrant_website.yaml

@@ -31,6 +31,114 @@ bookkeeping:
       # The combine's rows are the records, one per CIK (`distinct_on`); no record step.
       extract: combine.yaml
       master: {keys: {dataset: sec.ncen.registrant.v1, distinct_on: [cik], table: filing}}
+    # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml):
+    # the filing, the registrant and what the registrant has (Part B). A row's master is found by a join on
+    # `master_binding`, so no MDM run comes before them. The quarter comes in as the run fact `period`.
+    ncen_filing:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_filing-csv.yaml
+      silver:
+        - {name: land_ncen_filing, land: {silver: ncen_filing, table: ncen_filing}}
+    ncen_registrant:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant-csv.yaml
+      silver:
+        - {name: land_ncen_registrant, land: {silver: ncen_registrant, table: ncen_registrant}}
+    ncen_registrant_accountant:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_accountant-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_accountant, land: {silver: ncen_registrant_accountant, table: ncen_registrant_accountant}}
+    ncen_registrant_compliance_officer:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_compliance_officer-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_compliance_officer, land: {silver: ncen_registrant_compliance_officer, table: ncen_registrant_compliance_officer}}
+    ncen_registrant_compliance_officer_employer:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_compliance_officer_employer-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_compliance_officer_employer, land: {silver: ncen_registrant_compliance_officer_employer, table: ncen_registrant_compliance_officer_employer}}
+    ncen_registrant_director:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_director-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_director, land: {silver: ncen_registrant_director, table: ncen_registrant_director}}
+    ncen_registrant_director_file_number:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_director_file_number-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_director_file_number, land: {silver: ncen_registrant_director_file_number, table: ncen_registrant_director_file_number}}
+    ncen_registrant_record_location:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_record_location-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_record_location, land: {silver: ncen_registrant_record_location, table: ncen_registrant_record_location}}
+    ncen_registrant_release:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_release-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_release, land: {silver: ncen_registrant_release, table: ncen_registrant_release}}
+    ncen_registrant_series:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_series-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_series, land: {silver: ncen_registrant_series, table: ncen_registrant_series}}
+    ncen_registrant_termination:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_termination-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_termination, land: {silver: ncen_registrant_termination, table: ncen_registrant_termination}}
+    ncen_registrant_underwriter:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_underwriter-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_underwriter, land: {silver: ncen_registrant_underwriter, table: ncen_registrant_underwriter}}
+    ncen_registrant_valuation_change:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_valuation_change-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_valuation_change, land: {silver: ncen_registrant_valuation_change, table: ncen_registrant_valuation_change}}
+    ncen_registrant_valuation_change_series:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_valuation_change_series-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_valuation_change_series, land: {silver: ncen_registrant_valuation_change_series, table: ncen_registrant_valuation_change_series}}
+    ncen_registrant_website:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_registrant_website-csv.yaml
+      silver:
+        - {name: land_ncen_registrant_website, land: {silver: ncen_registrant_website, table: ncen_registrant_website}}
 execution:
   profile: source.read
   workers: 1

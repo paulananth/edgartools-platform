@@ -1,0 +1,53 @@
+table: ncen_registrant_compliance_officer_employer
+definition: The firm that employs a chief compliance officer of the registrant, when it is not the registrant (Item B.9).
+grain: one row per officer and employer
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: cco_seqnum
+  type: BIGINT
+  nullable: false
+  definition: CHIEF_COMPLIANCE_OFFICER Sequence number
+  source: CCO_SEQNUM
+  sensitivity: none
+- name: cco_employer_name
+  type: VARCHAR
+  nullable: false
+  definition: Name of the person
+  source: CCO_EMPLOYER_NAME
+  sensitivity: none
+- name: cco_employer_id
+  type: VARCHAR
+  nullable: false
+  definition: Person's IRS Employer Identification Number
+  source: CCO_EMPLOYER_ID
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

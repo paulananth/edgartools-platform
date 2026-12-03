@@ -1,0 +1,78 @@
+table: ncen_registrant_underwriter
+definition: A principal underwriter of the registrant (Item B.16).
+grain: one row per principal underwriter
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: underwriter_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name
+  source: UNDERWRITER_NAME
+  sensitivity: none
+- name: file_num
+  type: VARCHAR
+  nullable: false
+  definition: SEC file number (e.g., 8-)
+  source: FILE_NUM
+  sensitivity: none
+- name: crd_num
+  type: VARCHAR
+  nullable: false
+  definition: CRD number
+  source: CRD_NUM
+  sensitivity: none
+- name: underwriter_lei
+  type: VARCHAR
+  nullable: true
+  definition: LEI, if any
+  source: UNDERWRITER_LEI
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: true
+  definition: State, if applicable
+  source: STATE
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: Country
+  source: COUNTRY
+  sensitivity: none
+- name: is_affiliated
+  type: VARCHAR
+  nullable: false
+  definition: Is the principal underwriter an affiliated person of the Registrant, or its investment adviser(s) or depositor?
+    [Y/N]
+  source: IS_AFFILIATED
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

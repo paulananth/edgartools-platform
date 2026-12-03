@@ -1,0 +1,60 @@
+table: ncen_registrant_director
+definition: A director of the registrant (Item B.8).
+grain: one row per director of a filing's registrant
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: director_seqnum
+  type: BIGINT
+  nullable: false
+  definition: Director sequence number
+  source: DIRECTOR_SEQNUM
+  sensitivity: none
+- name: director_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name
+  source: DIRECTOR_NAME
+  sensitivity: personal
+- name: crd_number
+  type: VARCHAR
+  nullable: false
+  definition: CRD number
+  source: CRD_NUMBER
+  sensitivity: none
+- name: is_interested_person
+  type: VARCHAR
+  nullable: false
+  definition: Is the person an interested person of the Registrant as that term is defined in section 2(a)(19) of the Act
+    (15 U.S.C. 80a-2(a)(19))
+  source: IS_INTERESTED_PERSON
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant
