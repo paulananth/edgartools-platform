@@ -1,0 +1,77 @@
+table: ncen_registrant_valuation_change
+definition: A material change in the method of valuing assets the registrant reports (Item B.20).
+grain: one row per valuation method change
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: valuation_method_change_seqnum
+  type: BIGINT
+  nullable: false
+  definition: VALUATION_METHOD_CHANGE Sequence number
+  source: VALUATION_METHOD_CHANGE_SEQNUM
+  sensitivity: none
+- name: date_of_change
+  type: VARCHAR
+  nullable: false
+  definition: Date of change
+  source: DATE_OF_CHANGE
+  sensitivity: none
+- name: change_explanation
+  type: VARCHAR
+  nullable: false
+  definition: Explanation of the change
+  source: CHANGE_EXPLANATION
+  sensitivity: none
+- name: asset_type
+  type: VARCHAR
+  nullable: false
+  definition: Asset type involved
+  source: ASSET_TYPE
+  sensitivity: none
+- name: asset_type_other_desc
+  type: VARCHAR
+  nullable: true
+  definition: Description of Other Asset type involved
+  source: ASSET_TYPE_OTHER_DESC
+  sensitivity: none
+- name: investment_type
+  type: VARCHAR
+  nullable: false
+  definition: Type of investments involved
+  source: INVESTMENT_TYPE
+  sensitivity: none
+- name: statutory_regulatory_basis
+  type: VARCHAR
+  nullable: false
+  definition: Statutory or regulatory basis, if any
+  source: STATUTORY_REGULATORY_BASIS
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

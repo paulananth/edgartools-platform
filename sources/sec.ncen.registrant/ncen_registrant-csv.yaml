@@ -1,0 +1,255 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: tsv
+  container: zip
+  member: REGISTRANT.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  tables:
+    ncen_registrant:
+      each: record
+      key:
+      - accession_number
+      - row
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+        row:
+          ordinal: {}
+        registrant_name:
+          text:
+            path: REGISTRANT_NAME
+            path_mode: member
+            null_if:
+            - ''
+        file_num:
+          text:
+            path: FILE_NUM
+            path_mode: member
+            null_if:
+            - ''
+        cik:
+          text:
+            path: CIK
+            path_mode: member
+            null_if:
+            - ''
+        lei:
+          text:
+            path: LEI
+            path_mode: member
+            null_if:
+            - ''
+        address1:
+          text:
+            path: ADDRESS1
+            path_mode: member
+            null_if:
+            - ''
+        address2:
+          text:
+            path: ADDRESS2
+            path_mode: member
+            null_if:
+            - ''
+        city:
+          text:
+            path: CITY
+            path_mode: member
+            null_if:
+            - ''
+        state:
+          text:
+            path: STATE
+            path_mode: member
+            null_if:
+            - ''
+        country:
+          text:
+            path: COUNTRY
+            path_mode: member
+            null_if:
+            - ''
+        zip:
+          text:
+            path: ZIP
+            path_mode: member
+            null_if:
+            - ''
+        phone:
+          text:
+            path: PHONE
+            path_mode: member
+            null_if:
+            - ''
+        is_first_filing:
+          text:
+            path: IS_FIRST_FILING
+            path_mode: member
+            null_if:
+            - ''
+        is_last_filing:
+          text:
+            path: IS_LAST_FILING
+            path_mode: member
+            null_if:
+            - ''
+        is_family_investment_company:
+          text:
+            path: IS_FAMILY_INVESTMENT_COMPANY
+            path_mode: member
+            null_if:
+            - ''
+        family_investment_company_name:
+          text:
+            path: FAMILY_INVESTMENT_COMPANY_NAME
+            path_mode: member
+            null_if:
+            - ''
+        investment_company_type:
+          text:
+            path: INVESTMENT_COMPANY_TYPE
+            path_mode: member
+            null_if:
+            - ''
+        total_series:
+          text:
+            path: TOTAL_SERIES
+            path_mode: member
+            null_if:
+            - ''
+        is_registered_under_act_1933:
+          text:
+            path: IS_REGISTERED_UNDER_ACT_1933
+            path_mode: member
+            null_if:
+            - ''
+        has_security_holder_vote:
+          text:
+            path: HAS_SECURITY_HOLDER_VOTE
+            path_mode: member
+            null_if:
+            - ''
+        has_legal_proceeding:
+          text:
+            path: HAS_LEGAL_PROCEEDING
+            path_mode: member
+            null_if:
+            - ''
+        is_proceeding_terminated:
+          text:
+            path: IS_PROCEEDING_TERMINATED
+            path_mode: member
+            null_if:
+            - ''
+        is_fidelity_bond_claimed:
+          text:
+            path: IS_FIDELITY_BOND_CLAIMED
+            path_mode: member
+            null_if:
+            - ''
+        fidelity_bond_claimed_amount:
+          text:
+            path: FIDELITY_BOND_CLAIMED_AMOUNT
+            path_mode: member
+            null_if:
+            - ''
+        has_director_insurance_policy:
+          text:
+            path: HAS_DIRECTOR_INSURANCE_POLICY
+            path_mode: member
+            null_if:
+            - ''
+        has_director_filed_claim:
+          text:
+            path: HAS_DIRECTOR_FILED_CLAIM
+            path_mode: member
+            null_if:
+            - ''
+        financial_support_2registrant:
+          text:
+            path: FINANCIAL_SUPPORT_2REGISTRANT
+            path_mode: member
+            null_if:
+            - ''
+        is_exemptive_order:
+          text:
+            path: IS_EXEMPTIVE_ORDER
+            path_mode: member
+            null_if:
+            - ''
+        is_underwriter_hired_or_fired:
+          text:
+            path: IS_UNDERWRITER_HIRED_OR_FIRED
+            path_mode: member
+            null_if:
+            - ''
+        is_pub_accountant_changed:
+          text:
+            path: IS_PUB_ACCOUNTANT_CHANGED
+            path_mode: member
+            null_if:
+            - ''
+        is_material_weakness_noted:
+          text:
+            path: IS_MATERIAL_WEAKNESS_NOTED
+            path_mode: member
+            null_if:
+            - ''
+        is_acct_opinion_qualified:
+          text:
+            path: IS_ACCT_OPINION_QUALIFIED
+            path_mode: member
+            null_if:
+            - ''
+        is_value_method_changed:
+          text:
+            path: IS_VALUE_METHOD_CHANGED
+            path_mode: member
+            null_if:
+            - ''
+        is_acct_principle_changed:
+          text:
+            path: IS_ACCT_PRINCIPLE_CHANGED
+            path_mode: member
+            null_if:
+            - ''
+        is_nav_error_corrected:
+          text:
+            path: IS_NAV_ERROR_CORRECTED
+            path_mode: member
+            null_if:
+            - ''
+        any_dividend_payment:
+          text:
+            path: ANY_DIVIDEND_PAYMENT
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_registrant_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

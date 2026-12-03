@@ -14,6 +14,10 @@ approval:
   - first i need a system of record for tables included in the mirror
   - "Finish the first three (with the line: the live mirror run (plan approved, create, readback))"
   - "Registry update (ticket 28-remaining, hosted part): I can do it now. Mirror change to add the 20 tables: this needs your word under HOSTED-MIRRORING. Shall I go ahead? Yes"
+  # Approved ({{now}}): the operator's "Agreed" to the plan to register the 15 N-CEN registrant silver tables on the hosted store, add them to
+  # this mirror (add-only: 15 empty tables, no removal), and run one hosted load; the evidence is the four-quarter disposable load, where every
+  # table's rows equal its files' (ticket 10).
+  - "Agreed"
   # The entries below select the two final MDM consumer tables, published RDM codes, and every registered Silver output.
   # MDM/RDM workflow tables and Silver table_spec metadata stay internal; silver.master_binding is a required final link.
 verified: false                   # includes the planned fund report table; live readback is required after registration
@@ -110,3 +114,33 @@ tables:
   table: thirteenf_filing
 - layer: silver
   table: thirteenf_holding
+- layer: silver
+  table: ncen_filing
+- layer: silver
+  table: ncen_registrant
+- layer: silver
+  table: ncen_registrant_accountant
+- layer: silver
+  table: ncen_registrant_compliance_officer
+- layer: silver
+  table: ncen_registrant_compliance_officer_employer
+- layer: silver
+  table: ncen_registrant_director
+- layer: silver
+  table: ncen_registrant_director_file_number
+- layer: silver
+  table: ncen_registrant_record_location
+- layer: silver
+  table: ncen_registrant_release
+- layer: silver
+  table: ncen_registrant_series
+- layer: silver
+  table: ncen_registrant_termination
+- layer: silver
+  table: ncen_registrant_underwriter
+- layer: silver
+  table: ncen_registrant_valuation_change
+- layer: silver
+  table: ncen_registrant_valuation_change_series
+- layer: silver
+  table: ncen_registrant_website

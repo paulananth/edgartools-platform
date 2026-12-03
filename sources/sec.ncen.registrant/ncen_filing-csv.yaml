@@ -1,0 +1,171 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: tsv
+  container: zip
+  member: SUBMISSION.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  tables:
+    ncen_filing:
+      each: record
+      key:
+      - accession_number
+      - row
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+        row:
+          ordinal: {}
+        submission_type:
+          text:
+            path: SUBMISSION_TYPE
+            path_mode: member
+            null_if:
+            - ''
+        cik:
+          text:
+            path: CIK
+            path_mode: member
+            null_if:
+            - ''
+        filing_date:
+          text:
+            path: FILING_DATE
+            path_mode: member
+            null_if:
+            - ''
+        report_ending_period:
+          text:
+            path: REPORT_ENDING_PERIOD
+            path_mode: member
+            null_if:
+            - ''
+        is_report_period_lt_12month:
+          text:
+            path: IS_REPORT_PERIOD_LT_12MONTH
+            path_mode: member
+            null_if:
+            - ''
+        file_num:
+          text:
+            path: FILE_NUM
+            path_mode: member
+            null_if:
+            - ''
+        registrant_signed_name:
+          text:
+            path: REGISTRANT_SIGNED_NAME
+            path_mode: member
+            null_if:
+            - ''
+        date_signed:
+          text:
+            path: DATE_SIGNED
+            path_mode: member
+            null_if:
+            - ''
+        signature:
+          text:
+            path: SIGNATURE
+            path_mode: member
+            null_if:
+            - ''
+        title:
+          text:
+            path: TITLE
+            path_mode: member
+            null_if:
+            - ''
+        is_legal_proceedings:
+          text:
+            path: IS_LEGAL_PROCEEDINGS
+            path_mode: member
+            null_if:
+            - ''
+        is_provision_financial_support:
+          text:
+            path: IS_PROVISION_FINANCIAL_SUPPORT
+            path_mode: member
+            null_if:
+            - ''
+        is_ipa_report_internal_control:
+          text:
+            path: IS_IPA_REPORT_INTERNAL_CONTROL
+            path_mode: member
+            null_if:
+            - ''
+        is_change_acc_principles:
+          text:
+            path: IS_CHANGE_ACC_PRINCIPLES
+            path_mode: member
+            null_if:
+            - ''
+        is_info_required_eo:
+          text:
+            path: IS_INFO_REQUIRED_EO
+            path_mode: member
+            null_if:
+            - ''
+        is_other_info_required:
+          text:
+            path: IS_OTHER_INFO_REQUIRED
+            path_mode: member
+            null_if:
+            - ''
+        is_material_amendments:
+          text:
+            path: IS_MATERIAL_AMENDMENTS
+            path_mode: member
+            null_if:
+            - ''
+        is_inst_defining_rights:
+          text:
+            path: IS_INST_DEFINING_RIGHTS
+            path_mode: member
+            null_if:
+            - ''
+        is_new_or_amended_inv_adv_cont:
+          text:
+            path: IS_NEW_OR_AMENDED_INV_ADV_CONT
+            path_mode: member
+            null_if:
+            - ''
+        is_info_item405:
+          text:
+            path: IS_INFO_ITEM405
+            path_mode: member
+            null_if:
+            - ''
+        is_code_of_ethics:
+          text:
+            path: IS_CODE_OF_ETHICS
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_filing_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

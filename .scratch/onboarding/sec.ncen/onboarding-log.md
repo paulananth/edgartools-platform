@@ -143,3 +143,42 @@ both data sets. Its reduce, LEI pair and combine steps are N-PORT's (a step name
   filings listing several CIKs, Form ADV's own rule). No link ended: of the 493 series and adviser pairs a
   "Terminated" row names, none is held in an earlier quarter (a registrant files once a year, so the sighting
   that held it is in the year before these four quarters); 29 are held in the same quarter.
+
+## Registrant silver tables (ticket 10, 2026-12-03)
+
+Operator rulings: tables named `ncen_registrant_<term>` by the skill's naming rule ("ncen_registrant_website, make this a rule in skill";
+"Shorter an clear business friendly"; "stop asking me questions you pick"); two tables for the filing and the registrant ("2"); the
+registrant is a Company and its directors and officers are persons ("Ncen registrant is a company should it not go through mdm director and
+other people are persons").
+
+The three decisions for `sec.ncen.registrant`:
+
+1. **MDM:** the registrant is a Company, mastered by its CIK (the `mastering` target, built). The directors and chief compliance officers are
+   persons; the file gives a CRD number for 14% of director rows and 58% of officer rows, so they are not mastered yet: ticket 39.
+2. **RDM:** no new code set. The state and country columns carry the codes of the EDGAR place code set, which RDM already holds.
+3. **Silver:** 15 tables, each of Form N-CEN's own tables landed as filed (one table per file member, the file's grain, the key the accession
+   number and a row number, one link to the registrant Company by CIK on `ncen_registrant`, every other table `master_through ncen_registrant`):
+
+| Table | Source member | Form item | Rows (four quarters) |
+|---|---|---|---|
+| `ncen_filing` | SUBMISSION | filing | 3,371 |
+| `ncen_registrant` | REGISTRANT | B.1 | 3,371 |
+| `ncen_registrant_website` | REGISTRANT_WEBSITE | B.2 | 3,963 |
+| `ncen_registrant_record_location` | LOCATION_BOOKS_RECORD | B.3 | 14,320 |
+| `ncen_registrant_termination` | TERMINATED_ORGANIZATION | B.6 | 1,029 |
+| `ncen_registrant_director` | DIRECTOR | B.8 | 24,150 |
+| `ncen_registrant_director_file_number` | DIRECTOR_FILE_NUMBER | B.8.d | 24,150 |
+| `ncen_registrant_compliance_officer` | CHIEF_COMPLIANCE_OFFICER | B.9 | 3,401 |
+| `ncen_registrant_compliance_officer_employer` | CCO_EMPLOYER | B.9 | 3,436 |
+| `ncen_registrant_series` | REGISTRANT_REPORTING_SERIES | B.10, B.11, 14, 19, 22, 23 | 4,238 |
+| `ncen_registrant_release` | RELEASE_NUMBER | B.15 | 3,868 |
+| `ncen_registrant_underwriter` | PRINCIPAL_UNDERWRITER | B.16 | 3,238 |
+| `ncen_registrant_accountant` | PUBLIC_ACCOUNTANT | B.17 | 3,499 |
+| `ncen_registrant_valuation_change` | VALUATION_METHOD_CHANGE | B.20 | 311 |
+| `ncen_registrant_valuation_change_series` | VALUATION_METHOD_CHANGE_SERIES | B.20 | 13 of 18 (2026q2 has no member; `read.optional`, PR 2387) |
+
+Findings while loading four quarters (a disposable store, counts only): a column type measured on one quarter refused the next quarter's rows
+(`fidelity_bond_claimed_amount`, now `DECIMAL(12,2)`, measured over all quarters); one quarter leaves out the file of a table with no rows
+(the engine had no way to say so: `read.optional`). Named individuals and phone numbers are `personal`. Both findings are in the
+data-profiling skill.
+

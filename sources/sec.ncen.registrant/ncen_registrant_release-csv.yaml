@@ -1,0 +1,51 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: tsv
+  container: zip
+  member: RELEASE_NUMBER.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  tables:
+    ncen_registrant_release:
+      each: record
+      key:
+      - accession_number
+      - row
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+        row:
+          ordinal: {}
+        release_number:
+          text:
+            path: RELEASE_NUMBER
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_registrant_release_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

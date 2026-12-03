@@ -1,0 +1,99 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: tsv
+  container: zip
+  member: LOCATION_BOOKS_RECORD.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  tables:
+    ncen_registrant_record_location:
+      each: record
+      key:
+      - accession_number
+      - row
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+        row:
+          ordinal: {}
+        office_name:
+          text:
+            path: OFFICE_NAME
+            path_mode: member
+            null_if:
+            - ''
+        address1:
+          text:
+            path: ADDRESS1
+            path_mode: member
+            null_if:
+            - ''
+        address2:
+          text:
+            path: ADDRESS2
+            path_mode: member
+            null_if:
+            - ''
+        city:
+          text:
+            path: CITY
+            path_mode: member
+            null_if:
+            - ''
+        state:
+          text:
+            path: STATE
+            path_mode: member
+            null_if:
+            - ''
+        country:
+          text:
+            path: COUNTRY
+            path_mode: member
+            null_if:
+            - ''
+        zip:
+          text:
+            path: ZIP
+            path_mode: member
+            null_if:
+            - ''
+        phone:
+          text:
+            path: PHONE
+            path_mode: member
+            null_if:
+            - ''
+        books_records_desc:
+          text:
+            path: BOOKS_RECORDS_DESC
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_registrant_record_location_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

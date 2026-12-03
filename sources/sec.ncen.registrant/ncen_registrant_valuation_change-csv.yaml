@@ -1,0 +1,87 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: tsv
+  container: zip
+  member: VALUATION_METHOD_CHANGE.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  tables:
+    ncen_registrant_valuation_change:
+      each: record
+      key:
+      - accession_number
+      - row
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+        row:
+          ordinal: {}
+        valuation_method_change_seqnum:
+          text:
+            path: VALUATION_METHOD_CHANGE_SEQNUM
+            path_mode: member
+            null_if:
+            - ''
+        date_of_change:
+          text:
+            path: DATE_OF_CHANGE
+            path_mode: member
+            null_if:
+            - ''
+        change_explanation:
+          text:
+            path: CHANGE_EXPLANATION
+            path_mode: member
+            null_if:
+            - ''
+        asset_type:
+          text:
+            path: ASSET_TYPE
+            path_mode: member
+            null_if:
+            - ''
+        asset_type_other_desc:
+          text:
+            path: ASSET_TYPE_OTHER_DESC
+            path_mode: member
+            null_if:
+            - ''
+        investment_type:
+          text:
+            path: INVESTMENT_TYPE
+            path_mode: member
+            null_if:
+            - ''
+        statutory_regulatory_basis:
+          text:
+            path: STATUTORY_REGULATORY_BASIS
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_registrant_valuation_change_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

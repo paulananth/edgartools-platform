@@ -1,0 +1,48 @@
+table: ncen_registrant_director_file_number
+definition: An investment company file number a director of the registrant also serves (Item B.8.d).
+grain: one row per director and file number
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: director_seqnum
+  type: BIGINT
+  nullable: false
+  definition: DIRECTOR Sequence number
+  source: DIRECTOR_SEQNUM
+  sensitivity: none
+- name: file_number
+  type: VARCHAR
+  nullable: false
+  definition: List of Investment Company Act file numbers of any other registered investment company for which the person
+    also serves as a director. Space delimited
+  source: FILE_NUMBER
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant
