@@ -15,5 +15,6 @@ Blocked by:
 - [ ] Silver table of statutory rates: one row per country code and year, the rate as an exact decimal, its source and edition; spec, reader from the retained OECD table, quality check that every country code is in the RDM set
 - [ ] The financials builder and its test read the rates from silver and the country from RDM
 - [ ] ~~The `corporate-tax-rates` code set~~ retired (`rdm retire`) once nothing reads it, with the OECD licence terms read first (needs the operator's permission for the request)
+- [ ] Finding (2026-12-03 12:56 ET, operator: "Ticket 37: do you give permission to read the OECD licence terms? Yes"): the one request, to the OECD terms and conditions page, was refused (HTTP 403, a bot check); not retried. The terms need another route: the operator supplies them, or names another OECD page to ask for
 - [ ] The OECD licence terms recorded in the providers file
 - [ ] Learning → skill: company-financials says where the rates live, or "none"
