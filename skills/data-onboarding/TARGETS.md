@@ -60,6 +60,15 @@ name says what the value is (the price, the fiscal year, the amount held), and o
 so. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
 own term, not an invented one, and the operator approves each name one at a time. Reports, tickets and replies name a table
 by its meaning too; a code alone is not a name.
+The standards are in [NAMING.md](../data-modeling/NAMING.md).
+
+**Draft many tables of one delivery from their header rows.** For a ZIP of CSV tables, write a plan (table name, meaning,
+members, approved column names and definitions) and run `scripts/draft_csv_tables.py --plan <plan> --out sources/<source>`:
+it writes each member's reader and each table's silver spec, with column types measured over every row. Review and
+complete every draft by hand; a `TODO` definition is refused at review. When a table has more than one member (a
+registered and an exempt adviser's file), each numbers its rows from 1, so the plan's `flavor_column` goes in the key:
+without it an upsert keeps one of two rows silently. After the disposable load, compare every table's silver row count
+with its file's row count; a difference is a lost row, never rounding.
 
 ### Examples (this repo's sources)
 

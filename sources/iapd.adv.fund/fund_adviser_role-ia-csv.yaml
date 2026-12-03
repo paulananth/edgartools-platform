@@ -1,0 +1,62 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: csv
+  container: zip
+  member: IA_Schedule_D_7B1A7d2_2*.csv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    published:
+      type: text
+      max_bytes: 64
+  tables:
+    fund_adviser_role:
+      each: record
+      key:
+      - filing_id
+      - row
+      columns:
+        filing_id:
+          text:
+            path: FilingID
+            path_mode: member
+        row:
+          ordinal: {}
+        reference_id:
+          text:
+            path: ReferenceID
+            path_mode: member
+            null_if:
+            - ''
+        subreference_id:
+          text:
+            path: SubreferenceID
+            path_mode: member
+            null_if:
+            - ''
+        filing_or_relying_adviser:
+          text:
+            path: Filing/Relying Adviser
+            path_mode: member
+            null_if:
+            - ''
+        published:
+          context:
+            name: published
+pass:
+  name: read_fund_adviser_role_ia
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    published:
+      fact: published

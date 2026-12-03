@@ -1,0 +1,108 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: csv
+  container: zip
+  member: ERA_Schedule_D_7B1A28_2*.csv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    published:
+      type: text
+      max_bytes: 64
+  tables:
+    fund_marketer:
+      each: record
+      key:
+      - filing_id
+      - adviser_class
+      - row
+      columns:
+        filing_id:
+          text:
+            path: FilingID
+            path_mode: member
+        adviser_class:
+          const:
+            value: exempt_reporting
+        row:
+          ordinal: {}
+        reference_id:
+          text:
+            path: ReferenceID
+            path_mode: member
+            null_if:
+            - ''
+        subreference_id:
+          text:
+            path: SubreferenceID
+            path_mode: member
+            null_if:
+            - ''
+        related_person:
+          text:
+            path: Related Person
+            path_mode: member
+            null_if:
+            - ''
+        marketer_name:
+          text:
+            path: Name of Marketer
+            path_mode: member
+            null_if:
+            - ''
+        sec_number:
+          text:
+            path: SEC Number
+            path_mode: member
+            null_if:
+            - ''
+        crd_number:
+          text:
+            path: CRD Number
+            path_mode: member
+            null_if:
+            - ''
+        city:
+          text:
+            path: City
+            path_mode: member
+            null_if:
+            - ''
+        state:
+          text:
+            path: State
+            path_mode: member
+            null_if:
+            - ''
+        country:
+          text:
+            path: Country
+            path_mode: member
+            null_if:
+            - ''
+        lists_websites:
+          text:
+            path: Websites
+            path_mode: member
+            null_if:
+            - ''
+        published:
+          context:
+            name: published
+pass:
+  name: read_fund_marketer_era
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    published:
+      fact: published

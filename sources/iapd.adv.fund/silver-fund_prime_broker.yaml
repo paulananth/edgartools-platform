@@ -1,0 +1,98 @@
+table: fund_prime_broker
+definition: One prime broker of a private fund in Schedule D 7.B(1)A.24.
+grain: one row per filing, fund and prime broker
+columns:
+- name: filing_id
+  type: VARCHAR
+  nullable: false
+  definition: The Form ADV filing's id.
+  source: FilingID
+  sensitivity: none
+- name: adviser_class
+  type: VARCHAR
+  nullable: false
+  definition: 'Which file the row came from: registered for an investment adviser''s (IA), exempt_reporting for an exempt
+    reporting adviser''s (ERA).'
+  source: the member of the monthly file
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: reference_id
+  type: BIGINT
+  nullable: false
+  definition: The private fund's number within the filing; joins the fund's rows across the filing's tables.
+  source: ReferenceID
+  sensitivity: none
+- name: prime_broker_name
+  type: VARCHAR
+  nullable: false
+  definition: The name of the fund's prime broker.
+  source: Name of Prime Broker
+  sensitivity: none
+- name: sec_number
+  type: VARCHAR
+  nullable: true
+  definition: The party's SEC registration number, as reported.
+  source: SEC Number
+  sensitivity: none
+- name: crd_number
+  type: BIGINT
+  nullable: true
+  definition: The party's CRD number, as reported.
+  source: CRD Number
+  sensitivity: none
+- name: city
+  type: VARCHAR
+  nullable: false
+  definition: The city of the location, as reported.
+  source: City
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: true
+  definition: The state of the location, as reported.
+  source: State
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: The country of the location, as reported.
+  source: Country
+  sensitivity: none
+- name: prime_broker_is_custodian
+  type: VARCHAR
+  nullable: false
+  definition: Y when the prime broker is also the fund's custodian, N when it is not.
+  source: Custodian
+  sensitivity: none
+- name: published
+  type: VARCHAR
+  nullable: false
+  definition: The end of the month the bulk file covers, from the run (an ISO 8601 instant).
+  source: the run's published fact
+  sensitivity: none
+key:
+- filing_id
+- adviser_class
+- row
+links:
+- columns:
+  - filing_id
+  kinds:
+  - company
+  source_code: iapd.adv.filings.v2
+  to_part: adviser
+  source_key: filing_id
+time:
+  as_of: published
+  as_at: published
+  event_time: null
+partition:
+- published
+load_mode: upsert
+why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's
+  fund is found by its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.

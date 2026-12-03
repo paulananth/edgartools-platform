@@ -446,6 +446,9 @@ input reference keeps the original artifact and its hash available.
 use `trim: false, null_if: [""]`. `ignore_case` retains its ASCII case
 comparison and requires `null_if`.
 
+`path` splits on dots by default. `path_mode: member` reads the record's one key named exactly
+`path`, so a CSV header such as `Name, etc.` is read whole.
+
 For a JSON source that defines Python-style text conversion, declare
 `coerce: python` in `text` (or the text input of `date`). Booleans become
 `True`/`False`; finite floats use Python 3.12 notation; JSON integers retain

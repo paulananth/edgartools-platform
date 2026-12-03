@@ -1,0 +1,66 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+read:
+  format: csv
+  container: zip
+  member: ERA_Schedule_D_7B1A7f_2*.csv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  limits:
+    max_bytes: 33554432
+    max_member_bytes: 33554432
+    max_records: 100000
+  context:
+    published:
+      type: text
+      max_bytes: 64
+  tables:
+    fund_adviser_foreign_regulator:
+      each: record
+      key:
+      - filing_id
+      - adviser_class
+      - row
+      columns:
+        filing_id:
+          text:
+            path: FilingID
+            path_mode: member
+        adviser_class:
+          const:
+            value: exempt_reporting
+        row:
+          ordinal: {}
+        reference_id:
+          text:
+            path: ReferenceID
+            path_mode: member
+            null_if:
+            - ''
+        subreference_id:
+          text:
+            path: SubreferenceID
+            path_mode: member
+            null_if:
+            - ''
+        foreign_regulatory_authority:
+          text:
+            path: Foreign Regulatory Authority
+            path_mode: member
+            null_if:
+            - ''
+        published:
+          context:
+            name: published
+pass:
+  name: read_fund_adviser_foreign_regulator_era
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    published:
+      fact: published
