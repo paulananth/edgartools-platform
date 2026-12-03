@@ -112,6 +112,10 @@ def silver_specs(source: str, reading: dict, target: str) -> list[Path]:
     return [held[table] for table in dict.fromkeys(wanted) if table]
 
 
+# What `mdm prepare-capture` writes into a bundle's manifest folder for the run to read; the rest of the folder is the run's unit outputs.
+PREPARED = ("inputs", "prepare")
+
+
 class Loader:
     """One source's target over one capture, on the stores one environment folder names."""
 
@@ -211,7 +215,20 @@ class Loader:
         inputs = self.commands.status(run_id)["run"]["submission"]["inputs"]["uri"]
         where = Path(unquote(urlparse(inputs).path)).parent.parent  # <bundle folder>/manifest/<input manifest>
         if where.name.startswith("bundle-") and where.parent.parent == self.root.resolve():
-            shutil.rmtree(where, ignore_errors=True)
+            self.keep_receipts(where)
+
+    @staticmethod
+    def keep_receipts(where: Path) -> None:
+        """A verified bundle's folder without its prepared files (the document list, the prepared inputs and records): every unit
+        output stays, since the run's quality evidence reads the merge and land receipts among them."""
+        for path in where.iterdir():
+            if path.name != "manifest":
+                if path.is_dir():
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    path.unlink(missing_ok=True)
+        for name in PREPARED:
+            shutil.rmtree(where / "manifest" / name, ignore_errors=True)
 
     def bundle(self, number: int, total: int, keys: list[str], *, folder: Path, capture: Path, capture_run: str,
                as_of: str, revision: int, extra: list[str]) -> dict:
@@ -236,9 +253,9 @@ class Loader:
             "--input-manifest", prepared["manifest"]["uri"], "--input-sha256", prepared["manifest"]["sha256"]))
         entry["run_id"] = str(submitted["run"]["run_id"])
         entry["counts"] = self.drive(entry["run_id"]).get("counts")
-        # Verified complete: Bookkeeping keeps the manifest's hash, the capture keeps the bytes, so the prepared files go.
-        # A run that stops raises above and keeps them, to resume.
-        shutil.rmtree(where)
+        # Verified complete: the capture keeps the bytes, so the prepared files go and the receipts stay.
+        # A run that stops raises above and keeps them all, to resume.
+        self.keep_receipts(where)
         return entry
 
     def at_once(self, work: list[tuple[str, object]]) -> list:
