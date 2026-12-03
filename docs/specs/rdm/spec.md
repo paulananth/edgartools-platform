@@ -24,12 +24,11 @@ appear only in the Examples section.
 
 A code set may exist only when every one of these holds (operator, 2026-12-03: "Need to define what can be in RDM"):
 
-1. **The codes give meaning to actual data, and they form a hierarchy.** Each code is a value that a field of actual data holds (a
-   category, status, type, place, currency, venue or measure), and the code set says what the value stands for. The codes sit in a
-   reference hierarchy: each has at most one parent code and a named level, and a flat list is a hierarchy of one level (so a code's
-   group is read from the set, never guessed). A code is never the identifier of a record that has its own lifecycle in MDM or silver
-   (a company, person, security, fund or filing): such an identifier gives data no meaning, it names a thing, and a list of them with
-   a status is a silver table.
+1. **The codes give meaning to actual data.** Each code is a value that a field of actual data holds (a category, status, type,
+   place, currency, venue or measure), and the code set says what the value stands for. Codes may be grouped in a reference
+   hierarchy (one parent code and a named level each), but not every code set has one: a flat list is whole. A code is never the
+   identifier of a record that has its own lifecycle in MDM or silver (a company, person, security, fund or filing): such an
+   identifier gives data no meaning, it names a thing, and a list of them with a status is a silver table.
 2. **Its authority is public or internal.** A standard body, a regulator or this platform issues the codes, and their meaning is
    published without a licence that limits who sees them.
 3. **It holds no personal, licensed or confidential value.** A code set is stored in full, published to git (a public repository) and
