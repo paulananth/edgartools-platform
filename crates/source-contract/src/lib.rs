@@ -250,7 +250,14 @@ impl Engine {
         }
         let (member, filled) = match setting(&self.read, "container") {
             Some("zip") => {
-                let member = formats::zip_member(bytes, self.limits.max_member_bytes, setting(&self.read, "member"))?;
+                let pattern = setting(&self.read, "member");
+                let Some(member) = formats::zip_member_if_present(bytes, self.limits.max_member_bytes, pattern)? else {
+                    // An archive without the member is a quarter with no rows of that table, when the contract says so.
+                    if self.read.get("optional").and_then(Value::as_bool) == Some(true) {
+                        return Ok(self.empty());
+                    }
+                    return Err(Rejected::new("zip_members", format!("no member matches {}", pattern.unwrap_or_default())));
+                };
                 let zipped = !context::from_zip(&self.read).is_empty();
                 (member, if zipped { Some(context::fill_from_zip(&self.read, context, bytes, self.limits.max_member_bytes)?) } else { None })
             }
@@ -291,6 +298,12 @@ impl Engine {
             return Err(Rejected::new("contract", "value decimals: text needs a whole-document read"));
         }
         Ok(())
+    }
+
+    /// A reading of every declared table with no rows.
+    fn empty(&self) -> Reading {
+        let tables = self.read.get("tables").and_then(Value::as_mapping).into_iter().flatten();
+        Reading { tables: tables.filter_map(|(name, _)| name.as_str().map(|n| (n.to_owned(), Vec::new()))).collect(), deferred: Vec::new() }
     }
 
     fn read_document(&self, document: &El, lookups: &Lookups, context: &Row) -> Result<Reading, Rejected> {
@@ -590,6 +603,11 @@ fn validate(read: &Value, steps: &Steps) -> Result<(), String> {
             Some("sgml") if format == "xml" => {}
             Some("sgml") => return Err("container sgml holds an XML document: it needs format xml".into()),
             _ => return Err(format!("container {container:?} is not read")),
+        }
+    }
+    if let Some(optional) = read.get("optional") {
+        if optional.as_bool().is_none() || setting(read, "container") != Some("zip") || read.get("member").is_none() {
+            return Err("read.optional is true or false, for a ZIP member chosen by name".into());
         }
     }
     if let Some(member) = read.get("member") {
