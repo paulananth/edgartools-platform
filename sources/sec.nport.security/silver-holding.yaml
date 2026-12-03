@@ -157,7 +157,7 @@ time:
   event_time: null
 partition:
 - period
-load_mode: append
+load_mode: upsert
 why: >-
   A holding is transaction data (finding q5): one row per filed holding, keyed
   by the filing and the holding id (unique over the quarter). It links to its

@@ -13,7 +13,7 @@ parts:
   - figi
   silver:
     table: openfigi_listing
-    load_mode: append
+    load_mode: upsert
     key:
     - id
     - figi
@@ -133,7 +133,7 @@ parts:
   - record_id
   silver:
     table: answers
-    load_mode: append
+    load_mode: upsert
     key:
     - record_id
     fields:
@@ -156,7 +156,7 @@ parts:
   - idValue
   silver:
     table: requests
-    load_mode: append
+    load_mode: upsert
     key:
     - idValue
     fields:

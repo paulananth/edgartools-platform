@@ -10,6 +10,6 @@ Twelve silver specs still say `load_mode: append` (the ownership, prospectus, re
 
 ## Checklist
 
-- [ ] Each of the twelve specs says `upsert`; Mapping Documents regenerated; `rules check` passes
-- [ ] Hosted registry records updated; one hosted daily load of each source lands
-- [ ] Learning → skill: none (the rule is in TARGETS.md)
+- [x] Each of the ten silver specs (and the three OpenFIGI profile summaries) says `upsert`; Mapping Documents regenerated and unchanged (they hold no load mode); `rules check` and 577 silver, shape, catalog and mapping tests pass (2026-12-03 06:37 ET)
+- [ ] Hosted registry records updated (`register` now records a load mode change, so the next hosted load of each source does it); one hosted daily load of each source lands
+- [x] Learning → skill: none; the rule is in TARGETS.md (2026-12-03 06:37 ET)
