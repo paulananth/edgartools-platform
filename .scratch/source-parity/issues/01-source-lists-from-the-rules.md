@@ -1,7 +1,7 @@
 # Tests read the source and step lists from the rules
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by:
 
 ## Question
