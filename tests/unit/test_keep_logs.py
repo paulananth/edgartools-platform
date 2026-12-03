@@ -99,3 +99,21 @@ def test_the_keeper_ends_at_its_bound_and_on_a_stop(followed):
     stop = threading.Event()
     stop.set()
     assert keep_logs.keep(follower, stop, 3600) == "stopped"
+
+
+class Store:
+    def __init__(self):
+        self.put = {}
+
+    def put_object(self, Bucket, Key, Body):  # noqa: N803 the client's own argument names
+        self.put[(Bucket, Key)] = Body
+
+
+def test_the_run_documents_are_kept_in_the_bucket_under_their_own_paths(tmp_path):
+    (tmp_path / "load" / "src").mkdir(parents=True)
+    (tmp_path / "load" / "src" / "report.json").write_bytes(b"{}")
+    (tmp_path / "frozen.json").write_bytes(b"[]")
+    store = Store()
+    keep_logs.keep_documents(tmp_path, "s3://invented-bucket/load/manifests", store)
+    assert store.put == {("invented-bucket", "load/manifests/load/src/report.json"): b"{}",
+                         ("invented-bucket", "load/manifests/frozen.json"): b"[]"}

@@ -33,4 +33,6 @@ for name, lines in files.items():
 print(f"run {run}: read {len(files)} log files from CloudWatch")
 PY
 )
-(cd "$here/../.." && LOGS="$logs" uv run --no-sync python skills/data-operations/scripts/load_jobs.py --run "$run" --catalog-status)
+# The documents a task wrote under its own disk are kept in the bucket when it ends: the reader maps their addresses there.
+bucket="edgartools-prod-bronze-$(aws sts get-caller-identity --query Account --output text)"
+(cd "$here/../.." && BOOKKEEPING_ARTIFACT_MAP="file:///data/manifests=s3://$bucket/load/manifests" LOGS="$logs" uv run --no-sync python skills/data-operations/scripts/load_jobs.py --run "$run" --catalog-status)

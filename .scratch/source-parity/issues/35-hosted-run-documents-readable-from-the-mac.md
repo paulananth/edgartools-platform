@@ -18,6 +18,7 @@ hosted tasks use the object store. A deploy and code change: ask first.
 
 ## Checklist
 
-- [ ] Where the documents go (bucket and prefix), the task role's write grant and the Mac's read grant
+- [x] Where the documents go (operator chose option A, 2026-12-03 08:17 ET): the task keeps its addresses (`file:///data/manifests`); the keeper puts the folder in the bronze bucket's `load/manifests` when the task ends (task role: `PutObject` there); the Mac's reader maps those addresses to the bucket (`BOOKKEEPING_ARTIFACT_MAP`, set by `aws-catalog.sh`). Tests: `test_a_document_addressed_on_the_task_disk_is_read_from_the_prefix_the_task_kept_it_under` (failed before: `Artifact missing or unreadable`), `test_the_run_documents_are_kept_in_the_bucket_under_their_own_paths` (failed before: no `keep_documents`)
 - [ ] A hosted run's quality results published and read back
-- [ ] Learning → skill: HOSTED-LOADS.md "The catalog and Grafana are on the Mac" loses its "not published" caveat, or "none"
+- [ ] Terraform applied and the image deployed from `main`; one hosted run's documents are in the bucket after its task ends
+- [x] Learning → skill: HOSTED-LOADS.md "The catalog and Grafana are on the Mac" names where a run's documents are (2026-12-03 08:13 ET)
