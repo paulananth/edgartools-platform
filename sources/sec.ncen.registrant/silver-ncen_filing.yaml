@@ -22,7 +22,7 @@ columns:
   source: SUBMISSION_TYPE
   sensitivity: none
 - name: cik
-  type: BIGINT
+  type: VARCHAR
   nullable: false
   definition: Central Index Key (CIK) of registrant
   source: CIK
@@ -68,7 +68,7 @@ columns:
   nullable: false
   definition: Signature
   source: SIGNATURE
-  sensitivity: none
+  sensitivity: personal
 - name: title
   type: VARCHAR
   nullable: false

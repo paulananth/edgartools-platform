@@ -28,7 +28,7 @@ columns:
   source: FILE_NUM
   sensitivity: none
 - name: cik
-  type: BIGINT
+  type: VARCHAR
   nullable: false
   definition: CIK
   source: CIK
@@ -255,7 +255,7 @@ links:
   - cik
   kinds:
   - company
-  source_code: sec.ncen.registrant.v1
+  identifier: cik
   to_part: registrant
   source_key: cik
 time:
