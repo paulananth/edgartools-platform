@@ -6,6 +6,9 @@ dimensions, and the time scope. The class, kind, identifier, code set,
 relationship and silver decisions stay in [SKILL.md](SKILL.md). This file
 does not write a dbt model, deploy a database, or approve an exposure list.
 
+A silver column marked `personal` or `sensitive_personal`, and an identifier namespace listed in `masked_identifiers` of
+`destination/gold/gold.yaml`, are shown as the configured mask in every Gold view; marking the spec is all a new column needs.
+
 Approved mirror tables can be queried directly without dbt or a Gold build.
 Use Gold when a consumption requirement needs a modeled transformation;
 the mastered identity stays in MDM.

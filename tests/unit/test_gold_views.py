@@ -516,3 +516,20 @@ def test_a_listing_kept_on_a_master_that_merged_away_counts_for_the_master_it_be
                 [("ticker", "GP", "s7"), ("ticker", "GP", "s8")])
     offering(db, offering_config(VENUE), [("o1", "GP", "Nasdaq Capital Market")])
     assert rows(db, "select listed_security_key from fact_offering") == [("s7",)]
+
+
+def test_a_personal_silver_column_and_a_masked_identifier_show_the_mask_in_every_view(db):
+    mask = views.load()["mask"]
+    held = rows(db, "select cusip from fact_thirteenf_holding")
+    assert held and {value for (value,) in held} == {mask}  # every holding has a CUSIP; none is shown
+    assert rows(db, "select cusip from dim_security where entity_id = 's1'") == [(mask,)]
+    assert rows(db, "select cusip from dim_security where entity_id = 'unknown'") == [(None,)]
+    assert rows(db, "select cik from dim_company where entity_id = 'c1'") == [("0000000001",)]  # an unmarked identifier is shown
+
+
+def test_a_view_that_carries_a_personal_column_shows_no_value_of_it(db):
+    config = views.load()
+    for statement in views.render(dialect="sqlite", qualify=False).values():
+        assert "AAA111" not in statement
+    marked = {item["name"]: item.get("masked") for item in config["objects"] if item["kind"] == "fact"}
+    assert marked["fact_thirteenf_holding"] == ["cusip"]
