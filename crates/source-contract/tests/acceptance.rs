@@ -258,6 +258,26 @@ fn a_zip_holds_exactly_one_member_within_its_bound() {
 }
 
 #[test]
+fn an_optional_zip_member_that_is_absent_reads_as_no_rows_and_any_other_failure_stays_an_error() {
+    let contract = |optional: &str| {
+        format!("read:\n  format: tsv\n  container: zip\n  member: \"B*.tsv\"\n{optional}  limits: {{ max_bytes: 100000, max_member_bytes: 1000 }}\n  tables:\n    rows:\n      each: record\n      columns:\n        a: {{ text: {{ path: a }} }}\n")
+    };
+    let without = zipped(&[("A.tsv", "a\nx\n")]);
+    let required = configured(&contract(""), Steps::new()).unwrap();
+    assert_eq!(required.read(&without, &Lookups::new()).unwrap_err().code, "zip_members");
+    let optional = configured(&contract("  optional: true\n"), Steps::new()).unwrap();
+    assert!(optional.read(&without, &Lookups::new()).unwrap().tables["rows"].is_empty());
+    let present = zipped(&[("B.tsv", "a\ny\n")]);
+    assert_eq!(optional.read(&present, &Lookups::new()).unwrap().tables["rows"][0]["a"], Val::Str("y".into()));
+    let two = zipped(&[("B1.tsv", "a\nx\n"), ("B2.tsv", "a\ny\n")]);
+    assert_eq!(optional.read(&two, &Lookups::new()).unwrap_err().code, "zip_members");
+    assert_eq!(optional.read(b"not a zip", &Lookups::new()).unwrap_err().code, "malformed");
+    let no_container = "read:\n  format: tsv\n  optional: true\n  tables:\n    rows:\n      each: record\n      columns:\n        a: { text: { path: a } }\n";
+    assert!(configured(no_container, Steps::new()).is_err());
+    assert!(configured(&contract("  optional: \"yes\"\n"), Steps::new()).is_err());
+}
+
+#[test]
 fn limits_on_bytes_and_records_fail_closed() {
     let e = configured(
         "read:\n  format: jsonl\n  limits: { max_bytes: 30, max_records: 2 }\n  tables:\n    rows:\n      each: record\n      columns:\n        a: { text: { path: a } }\n",

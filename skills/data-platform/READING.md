@@ -1539,6 +1539,11 @@ absent, and the reading keeps its count. Measure the count first; a file where m
 lines are the wrong width has the wrong delimiter or encoding, not a few bad
 rows. Every other malformed shape still refuses the artifact.
 
+A data set that leaves out the file of a table with no rows that period (a quarterly ZIP with no member for it) is read with
+`read.optional: true` beside `container: zip` and `member`: an archive none of whose members matches reads as every declared table with no
+rows, and the document's assertions and `require` list are not run (there is no document). Two matching members, an unreadable archive and every
+other failure still refuse it.
+
 ## The XML document inside an SGML submission file
 
 Some publishers wrap each submission in SGML, not XML: an envelope with a
