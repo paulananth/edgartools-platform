@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: the operator's permission for the ISO 4217 list's request
+Blocked by:
 
 ## Question
 
@@ -12,7 +12,7 @@ Check made 2026-12-03 (2026-12-03 09:20 ET), read from the committed set: all 80
 
 ## Checklist
 
-- [ ] Operator's permission for the ISO 4217 list's request recorded (the maintenance agency's published current list)
+- [x] Operator's permission recorded ("I need your permission for it - approved", 2026-12-03 09:22 ET). One request: the maintenance agency's `list-one.xml` (published 2026-09-17); measured: 280 entries, 178 distinct codes, 3 entries without a code; all 79 of the set's current codes are in it with identical names; `ZWD` is not in it (withdrawn); 99 listed codes are not in the set
 - [ ] New code set version drafted from that list with ISO's names, approved by the operator in their words, published
 - [ ] `code_set_usage` row for N-PORT's currency field; OpenFIGI's embedded copy and its pinning test read the new set
 - [ ] `nport-filed-currencies` retired once nothing reads it; `ZWD` question answered (kept invalid or dropped with the old set)
