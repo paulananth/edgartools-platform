@@ -474,6 +474,9 @@ These name today's sources only as examples; nothing above depends on them.
   policy's digest in `tests/integration/fixtures/company-mastering-records.json`
   (`digest(files.policy())`, `edgar_warehouse.mdm.store`) and the "Who wins" row of
   every Mapping Document of the kind's sources.
+- **A source that adds silver specs also adds them to the hosted stores:** the hosted registry (`deploy-silver.sh`) and the managed mirror
+  ([HOSTED-LOADS](../data-operations/HOSTED-LOADS.md) names both steps) must hold each new table before its hosted load, or the readiness gate
+  refuses the run.
 - **One identifier, two paddings:** when two sources write one identifier with
   and without leading zeros (a CRD number), the declared grammar
   (`rules/identifiers/`) cannot set the zeros aside; a normalizer version that

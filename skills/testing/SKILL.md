@@ -35,6 +35,7 @@ merging or closing. Stop test containers when a run ends, however it ends.
 - A watcher that times out while the PR shows no CI runs for its head: read the host's status page before anything else (an
   Actions outage starts no run, and a push, a close and reopen or `gh pr update-branch` cannot start one during it). Wait for the
   status to clear and restart the watcher; never merge code without CI. A docs-only PR merges without CI only on the operator's word.
+- This holds for every watcher, a `caffeinate` or a poll of a hosted run as much as `merge_on_green.sh`: a background command that ends in `&` ends at once, and its completion notice is the wrapper's exit, not the watcher's. Run the long command as the background command, and make its last line the report.
 - Start `merge_on_green.sh` itself as the background command, with no trailing `&` and no redirect, so the harness
   reports its real exit. It reads the PR's head every round, so a push needs no restart; restart it only after it has
   exited.
