@@ -1,0 +1,281 @@
+table: private_fund_report
+definition: 'One private fund as one Form ADV filing reports it in Schedule D 7.B(1): its type, assets, owners and service
+  providers.'
+grain: one row per filing and private fund
+columns:
+- name: filing_id
+  type: VARCHAR
+  nullable: false
+  definition: The Form ADV filing's id.
+  source: FilingID
+  sensitivity: none
+- name: adviser_class
+  type: VARCHAR
+  nullable: false
+  definition: 'Which file the row came from: registered for an investment adviser''s (IA), exempt_reporting for an exempt
+    reporting adviser''s (ERA).'
+  source: the member of the monthly file
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: fund_name
+  type: VARCHAR
+  nullable: false
+  definition: The private fund's name as the filing reports it.
+  source: Fund Name
+  sensitivity: none
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The private fund's id (PFID), 805- and ten digits.
+  source: Fund ID
+  sensitivity: none
+- name: reference_id
+  type: BIGINT
+  nullable: false
+  definition: The private fund's number within the filing; joins the fund's rows across the filing's tables.
+  source: ReferenceID
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: true
+  definition: The state of the location, as reported.
+  source: State
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: The country of the location, as reported.
+  source: Country
+  sensitivity: none
+- name: relies_on_section_3c1_exclusion
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund relies on the section 3(c)(1) exclusion from the definition of investment company, N when it
+    does not.
+  source: 3(c)(1) Exclusion
+  sensitivity: none
+- name: relies_on_section_3c7_exclusion
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund relies on the section 3(c)(7) exclusion, N when it does not.
+  source: 3(c)(7) Exclusion
+  sensitivity: none
+- name: master_fund
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund is a master fund, N when it is not.
+  source: Master Fund
+  sensitivity: none
+- name: feeder_fund
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund is a feeder fund, N when it is not.
+  source: Feeder Fund
+  sensitivity: none
+- name: master_fund_name
+  type: VARCHAR
+  nullable: true
+  definition: The name of the master fund the feeder invests in.
+  source: Master Fund Name
+  sensitivity: none
+- name: master_fund_id
+  type: VARCHAR
+  nullable: true
+  definition: The id (PFID) of the master fund the feeder invests in.
+  source: Master Fund ID
+  sensitivity: none
+- name: fund_of_funds
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund is a fund of funds, N when it is not.
+  source: Fund of Funds
+  sensitivity: none
+- name: fund_invested_in_self_or_related
+  type: VARCHAR
+  nullable: true
+  definition: Whether the fund invests in itself or a related fund, as reported.
+  source: Fund Invested Self or Related
+  sensitivity: none
+- name: fund_invested_in_securities
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund invested in securities, N when it did not.
+  source: Fund Invested in Securities
+  sensitivity: none
+- name: fund_type
+  type: VARCHAR
+  nullable: false
+  definition: The type of private fund (hedge fund, private equity fund and so on), as reported.
+  source: Fund Type
+  sensitivity: none
+- name: fund_type_other
+  type: VARCHAR
+  nullable: true
+  definition: The fund type in the filer's words, when the type is other.
+  source: Fund Type Other
+  sensitivity: none
+- name: gross_asset_value
+  type: BIGINT
+  nullable: false
+  definition: The fund's gross asset value, in dollars, as reported.
+  source: Gross Asset Value
+  sensitivity: none
+- name: minimum_investment
+  type: BIGINT
+  nullable: false
+  definition: The fund's minimum investment, in dollars, as reported.
+  source: Minimum Investment
+  sensitivity: none
+- name: owners
+  type: BIGINT
+  nullable: false
+  definition: The number of beneficial owners of the fund.
+  source: Owners
+  sensitivity: none
+- name: percent_owned_by_adviser_or_related
+  type: BIGINT
+  nullable: false
+  definition: The percent of the fund owned by the adviser and its related persons.
+  source: '%Owned You or Related'
+  sensitivity: none
+- name: percent_owned_by_funds
+  type: BIGINT
+  nullable: false
+  definition: The percent of the fund owned by other funds.
+  source: '%Owned Funds'
+  sensitivity: none
+- name: sales_limited
+  type: VARCHAR
+  nullable: true
+  definition: Whether sales of the fund are limited to qualified purchasers, as reported.
+  source: Sales Limited
+  sensitivity: none
+- name: percent_owned_non_us
+  type: BIGINT
+  nullable: false
+  definition: The percent of the fund owned by non-US persons.
+  source: '%Owned Non-US'
+  sensitivity: none
+- name: reported_as_subadviser
+  type: VARCHAR
+  nullable: false
+  definition: Y when the filer advises the fund as a subadviser, N when it does not.
+  source: Subadviser
+  sensitivity: none
+- name: other_ias_advise
+  type: VARCHAR
+  nullable: false
+  definition: Y when other investment advisers also advise the fund, N when they do not.
+  source: Other IAs Advise
+  sensitivity: none
+- name: clients_solicited
+  type: VARCHAR
+  nullable: false
+  definition: Y when the adviser solicits clients to invest in the fund, N when it does not.
+  source: Clients Solicited
+  sensitivity: none
+- name: percent_invested
+  type: BIGINT
+  nullable: false
+  definition: The percent of the fund invested in the master fund or other funds, as reported.
+  source: Percentage Invested
+  sensitivity: none
+- name: exempt_from_registration
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund's interests are exempt from registration, N when they are not.
+  source: Exempt from Registration
+  sensitivity: none
+- name: annual_audit
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund is audited annually, N when it is not.
+  source: Annual Audit
+  sensitivity: none
+- name: audited_under_gaap
+  type: VARCHAR
+  nullable: true
+  definition: Y when the audit is under GAAP, N when it is not.
+  source: GAAP
+  sensitivity: none
+- name: financial_statements_distributed
+  type: VARCHAR
+  nullable: true
+  definition: Y when audited statements go to investors, N when they do not.
+  source: FS Distributed
+  sensitivity: none
+- name: unqualified_opinion
+  type: VARCHAR
+  nullable: true
+  definition: Y when the auditor gave an unqualified opinion, N when it did not.
+  source: Unqualified Opinion
+  sensitivity: none
+- name: uses_prime_brokers
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund uses prime brokers, N when it does not.
+  source: Prime Brokers
+  sensitivity: none
+- name: uses_custodians
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund uses custodians, N when it does not.
+  source: Custodians
+  sensitivity: none
+- name: uses_administrator
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund uses an administrator, N when it does not.
+  source: Administrator
+  sensitivity: none
+- name: percent_assets_valued
+  type: BIGINT
+  nullable: false
+  definition: The percent of the fund's assets valued, as the filing reports it.
+  source: '% Assets Valued'
+  sensitivity: none
+- name: uses_marketers
+  type: VARCHAR
+  nullable: false
+  definition: Y when the fund uses marketers, N when it does not.
+  source: Marketing
+  sensitivity: none
+- name: published
+  type: VARCHAR
+  nullable: false
+  definition: The end of the month the bulk file covers, from the run (an ISO 8601 instant).
+  source: the run's published fact
+  sensitivity: none
+key:
+- filing_id
+- adviser_class
+- row
+links:
+- columns:
+  - filing_id
+  kinds:
+  - company
+  source_code: iapd.adv.filings.v2
+  to_part: adviser
+  source_key: filing_id
+- columns:
+  - fund_id
+  kinds:
+  - fund_structure
+  source_code: iapd.adv.fund.v1
+  to_part: fund
+  source_key: fund_id
+time:
+  as_of: published
+  as_at: published
+  event_time: null
+partition:
+- published
+load_mode: upsert
+why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's
+  fund is found by its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.

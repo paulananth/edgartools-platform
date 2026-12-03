@@ -5179,5 +5179,2813 @@
    "work.accounting",
    "journal.delivered"
   ]
+ },
+ "iapd.adv.fund/private_fund_report_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_private_fund_report_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "private_fund_report-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_private_fund_report_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_private_fund_report_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "private_fund_report",
+      "table": "private_fund_report"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_private_fund_report_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/private_fund_report_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_private_fund_report_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "private_fund_report-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_private_fund_report_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_private_fund_report_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "private_fund_report",
+      "table": "private_fund_report"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_private_fund_report_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_solicited_adviser_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_solicited_adviser_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_solicited_adviser-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_solicited_adviser_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_solicited_adviser_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_solicited_adviser",
+      "table": "fund_solicited_adviser"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_solicited_adviser_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_solicited_adviser_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_solicited_adviser_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_solicited_adviser-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_solicited_adviser_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_solicited_adviser_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_solicited_adviser",
+      "table": "fund_solicited_adviser"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_solicited_adviser_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_general_partner_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_general_partner_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_general_partner-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_general_partner_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_general_partner_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_general_partner",
+      "table": "fund_general_partner"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_general_partner_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_general_partner_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_general_partner_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_general_partner-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_general_partner_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_general_partner_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_general_partner",
+      "table": "fund_general_partner"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_general_partner_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_filing_or_relying_adviser_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_filing_or_relying_adviser_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_filing_or_relying_adviser-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_filing_or_relying_adviser_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_filing_or_relying_adviser_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_filing_or_relying_adviser",
+      "table": "fund_filing_or_relying_adviser"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_filing_or_relying_adviser_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_foreign_regulator_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_foreign_regulator_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_foreign_regulator-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_foreign_regulator_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_foreign_regulator_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_foreign_regulator",
+      "table": "fund_foreign_regulator"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_foreign_regulator_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_foreign_regulator_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_foreign_regulator_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_foreign_regulator-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_foreign_regulator_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_foreign_regulator_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_foreign_regulator",
+      "table": "fund_foreign_regulator"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_foreign_regulator_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_other_name_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_other_name_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_other_name-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_other_name_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_other_name_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_other_name",
+      "table": "fund_other_name"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_other_name_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_other_name_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_other_name_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_other_name-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_other_name_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_other_name_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_other_name",
+      "table": "fund_other_name"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_other_name_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_feeder_link_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_feeder_link_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_feeder_link-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_feeder_link_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_feeder_link_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_feeder_link",
+      "table": "fund_feeder_link"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_feeder_link_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_feeder_link_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_feeder_link_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_feeder_link-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_feeder_link_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_feeder_link_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_feeder_link",
+      "table": "fund_feeder_link"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_feeder_link_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_manager_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_manager_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_manager-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_manager_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_manager_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_manager",
+      "table": "fund_manager"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_manager_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_manager_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_manager_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_manager-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_manager_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_manager_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_manager",
+      "table": "fund_manager"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_manager_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_adviser_role_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_adviser_role_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_adviser_role-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_adviser_role_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_adviser_role_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_adviser_role",
+      "table": "fund_adviser_role"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_adviser_role_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_adviser_foreign_regulator_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_adviser_foreign_regulator_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_adviser_foreign_regulator-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_adviser_foreign_regulator_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_adviser_foreign_regulator_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_adviser_foreign_regulator",
+      "table": "fund_adviser_foreign_regulator"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_adviser_foreign_regulator_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_adviser_foreign_regulator_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_adviser_foreign_regulator_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_adviser_foreign_regulator-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_adviser_foreign_regulator_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_adviser_foreign_regulator_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_adviser_foreign_regulator",
+      "table": "fund_adviser_foreign_regulator"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_adviser_foreign_regulator_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_adviser_listed_17b_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_adviser_listed_17b_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_adviser_listed_17b-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_adviser_listed_17b_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_adviser_listed_17b_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_adviser_listed_17b",
+      "table": "fund_adviser_listed_17b"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_adviser_listed_17b_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_adviser_listed_17b_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_adviser_listed_17b_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_adviser_listed_17b-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_adviser_listed_17b_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_adviser_listed_17b_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_adviser_listed_17b",
+      "table": "fund_adviser_listed_17b"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_adviser_listed_17b_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_adviser_listed_18b_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_adviser_listed_18b_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_adviser_listed_18b-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_adviser_listed_18b_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_adviser_listed_18b_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_adviser_listed_18b",
+      "table": "fund_adviser_listed_18b"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_adviser_listed_18b_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_adviser_listed_18b_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_adviser_listed_18b_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_adviser_listed_18b-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_adviser_listed_18b_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_adviser_listed_18b_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_adviser_listed_18b",
+      "table": "fund_adviser_listed_18b"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_adviser_listed_18b_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_offering_file_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_offering_file_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_offering_file-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_offering_file_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_offering_file_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_offering_file",
+      "table": "fund_offering_file"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_offering_file_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_offering_file_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_offering_file_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_offering_file-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_offering_file_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_offering_file_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_offering_file",
+      "table": "fund_offering_file"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_offering_file_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_auditor_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_auditor_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_auditor-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_auditor_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_auditor_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_auditor",
+      "table": "fund_auditor"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_auditor_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_auditor_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_auditor_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_auditor-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_auditor_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_auditor_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_auditor",
+      "table": "fund_auditor"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_auditor_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_prime_broker_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_prime_broker_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_prime_broker-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_prime_broker_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_prime_broker_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_prime_broker",
+      "table": "fund_prime_broker"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_prime_broker_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_prime_broker_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_prime_broker_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_prime_broker-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_prime_broker_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_prime_broker_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_prime_broker",
+      "table": "fund_prime_broker"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_prime_broker_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_custodian_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_custodian_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_custodian-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_custodian_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_custodian_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_custodian",
+      "table": "fund_custodian"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_custodian_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_custodian_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_custodian_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_custodian-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_custodian_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_custodian_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_custodian",
+      "table": "fund_custodian"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_custodian_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_administrator_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_administrator_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_administrator-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_administrator_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_administrator_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_administrator",
+      "table": "fund_administrator"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_administrator_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_administrator_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_administrator_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_administrator-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_administrator_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_administrator_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_administrator",
+      "table": "fund_administrator"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_administrator_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_marketer_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_marketer_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_marketer-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_marketer_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_marketer_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_marketer",
+      "table": "fund_marketer"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_marketer_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_marketer_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_marketer_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_marketer-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_marketer_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_marketer_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_marketer",
+      "table": "fund_marketer"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_marketer_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_marketer_website_ia": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_marketer_website_ia",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_marketer_website-ia-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_marketer_website_ia",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_marketer_website_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_marketer_website",
+      "table": "fund_marketer_website"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_marketer_website_ia"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
+ },
+ "iapd.adv.fund/fund_marketer_website_era": {
+  "run": {
+   "facts": [
+    "published"
+   ]
+  },
+  "steps": [
+   {
+    "name": "read_fund_marketer_website_era",
+    "operation": "source.read",
+    "requires": [],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "source.output"
+    ],
+    "units": {
+     "each": "file"
+    },
+    "input": {
+     "contract": "fund_marketer_website-era-csv.yaml",
+     "files": "*.zip",
+     "context": {
+      "published": {
+       "fact": "published"
+      }
+     }
+    }
+   },
+   {
+    "name": "land_fund_marketer_website_era",
+    "operation": "silver.land",
+    "requires": [
+     "read_fund_marketer_website_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "silver:{silver}:{unit}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "silver.landed"
+    ],
+    "input": {
+     "keys": {
+      "silver": "fund_marketer_website",
+      "table": "fund_marketer_website"
+     }
+    }
+   },
+   {
+    "name": "processed",
+    "operation": "journal.record",
+    "requires": [
+     "land_fund_marketer_website_era"
+    ],
+    "key": "{unit}",
+    "leases": [
+     "artifact:{destination}"
+    ],
+    "checks": [
+     "input.hash",
+     "output.receipt",
+     "journal.recorded"
+    ]
+   }
+  ],
+  "checks": [
+   "manifest.hash",
+   "work.accounting",
+   "journal.delivered"
+  ]
  }
 }

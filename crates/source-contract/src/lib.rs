@@ -792,7 +792,14 @@ fn validate_expr(expr: &Value, steps: &Steps) -> Result<(), String> {
             if args.get("case").is_some_and(|v| !matches!(v.as_str(), Some("upper" | "lower" | "preserve"))) {
                 return Err("text case is upper, lower or preserve".into());
             }
-            check_path(setting(args, "path").ok_or("text names no path")?)?;
+            let path = setting(args, "path").ok_or("text names no path")?;
+            // `member` reads the record's one key whose name is exactly this path (a CSV header with a dot in it).
+            if args.get("path_mode").is_some_and(|v| !matches!(v.as_str(), Some("tree" | "literal" | "member"))) {
+                return Err("text path_mode is tree, literal or member".into());
+            }
+            if setting(args, "path_mode") != Some("member") {
+                check_path(path)?;
+            }
             if let Some(values) = args.get("null_if") {
                 let values = values.as_sequence().ok_or("text null_if must be a list")?;
                 if values.iter().any(|value| value.as_str().is_none()) {
@@ -1527,6 +1534,12 @@ fn scope<'a>(document: &'a El, item: &'a El, args: &Value) -> &'a El {
 
 fn text_at(start: &El, args: &Value) -> Result<Option<String>, Rejected> {
     let path = setting(args, "path").unwrap_or_default();
+    if setting(args, "path_mode") == Some("member") {
+        return Ok(match start.children.get(path) {
+            Some(tree::Child::One(el)) if el.scalar => el.text.clone(),
+            _ => None,
+        });
+    }
     if setting(args, "coerce") == Some("python") {
         return match lookup_value(start, path, true)? {
             Found::Missing => Ok(None),

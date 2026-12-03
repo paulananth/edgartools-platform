@@ -26,6 +26,44 @@ tables:
 - layer: silver
   table: adv_custody
 - layer: silver
+  table: private_fund_report
+- layer: silver
+  table: fund_solicited_adviser
+- layer: silver
+  table: fund_general_partner
+- layer: silver
+  table: fund_filing_or_relying_adviser
+- layer: silver
+  table: fund_foreign_regulator
+- layer: silver
+  table: fund_other_name
+- layer: silver
+  table: fund_feeder_link
+- layer: silver
+  table: fund_manager
+- layer: silver
+  table: fund_adviser_role
+- layer: silver
+  table: fund_adviser_foreign_regulator
+- layer: silver
+  table: fund_adviser_listed_17b
+- layer: silver
+  table: fund_adviser_listed_18b
+- layer: silver
+  table: fund_offering_file
+- layer: silver
+  table: fund_auditor
+- layer: silver
+  table: fund_prime_broker
+- layer: silver
+  table: fund_custodian
+- layer: silver
+  table: fund_administrator
+- layer: silver
+  table: fund_marketer
+- layer: silver
+  table: fund_marketer_website
+- layer: silver
   table: company_fact
 - layer: silver
   table: company_line_item

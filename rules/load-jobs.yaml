@@ -159,6 +159,222 @@ steps:
     target: advisers
     minutes: 60
     attempts: 3
+  - name: adv-private-fund-report-ia
+    lane: C
+    source: iapd.adv.fund
+    target: private_fund_report_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-private-fund-report-era
+    lane: C
+    source: iapd.adv.fund
+    target: private_fund_report_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-solicited-adviser-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_solicited_adviser_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-solicited-adviser-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_solicited_adviser_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-general-partner-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_general_partner_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-general-partner-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_general_partner_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-filing-or-relying-adviser-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_filing_or_relying_adviser_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-foreign-regulator-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_foreign_regulator_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-foreign-regulator-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_foreign_regulator_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-other-name-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_other_name_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-other-name-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_other_name_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-feeder-link-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_feeder_link_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-feeder-link-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_feeder_link_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-manager-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_manager_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-manager-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_manager_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-adviser-role-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_adviser_role_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-adviser-foreign-regulator-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_adviser_foreign_regulator_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-adviser-foreign-regulator-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_adviser_foreign_regulator_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-adviser-listed-17b-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_adviser_listed_17b_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-adviser-listed-17b-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_adviser_listed_17b_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-adviser-listed-18b-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_adviser_listed_18b_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-adviser-listed-18b-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_adviser_listed_18b_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-offering-file-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_offering_file_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-offering-file-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_offering_file_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-auditor-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_auditor_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-auditor-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_auditor_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-prime-broker-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_prime_broker_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-prime-broker-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_prime_broker_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-custodian-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_custodian_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-custodian-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_custodian_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-administrator-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_administrator_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-administrator-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_administrator_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-marketer-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_marketer_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-marketer-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_marketer_era
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-marketer-website-ia
+    lane: C
+    source: iapd.adv.fund
+    target: fund_marketer_website_ia
+    minutes: 30
+    attempts: 3
+  - name: adv-fund-marketer-website-era
+    lane: C
+    source: iapd.adv.fund
+    target: fund_marketer_website_era
+    minutes: 30
+    attempts: 3
   - name: ncen-fund
     lane: L
     source: sec.ncen.fund
