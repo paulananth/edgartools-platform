@@ -167,6 +167,12 @@ fn delimited(bytes: &[u8], delimiter: u8, quoting: bool, max_records: usize, set
 /// One member of a ZIP archive, read no further than `max_member_bytes`: the
 /// only member, or, when `pattern` is given, the one member whose name it matches.
 pub fn zip_member(bytes: &[u8], max_member_bytes: u64, pattern: Option<&str>) -> Result<Vec<u8>, Rejected> {
+    zip_member_if_present(bytes, max_member_bytes, pattern)?
+        .ok_or_else(|| Rejected::new("zip_members", format!("no member matches {}", pattern.unwrap_or_default())))
+}
+
+/// `zip_member`, with `None` for an archive none of whose members matches `pattern`: the caller says whether that is an error.
+pub fn zip_member_if_present(bytes: &[u8], max_member_bytes: u64, pattern: Option<&str>) -> Result<Option<Vec<u8>>, Rejected> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(malformed)?;
     let index = match pattern {
         None if archive.len() == 1 => 0,
@@ -177,7 +183,7 @@ pub fn zip_member(bytes: &[u8], max_member_bytes: u64, pattern: Option<&str>) ->
                 .collect();
             match found[..] {
                 [index] => index,
-                [] => return Err(Rejected::new("zip_members", format!("no member matches {pattern}"))),
+                [] => return Ok(None),
                 _ => return Err(Rejected::new("zip_members", format!("{} members match {pattern}, not one", found.len()))),
             }
         }
@@ -191,7 +197,7 @@ pub fn zip_member(bytes: &[u8], max_member_bytes: u64, pattern: Option<&str>) ->
     if out.len() as u64 > max_member_bytes {
         return Err(Rejected::new("limit_exceeded", format!("the member is over {max_member_bytes} bytes")));
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
 fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
