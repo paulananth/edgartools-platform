@@ -46,7 +46,22 @@ def load(path: Path = CONFIG) -> dict:
     config["destination"] = dict(names["gold"])
     config["mirror"]["database"] = names["mirror"]["database"]
     config["objects"] += silver_facts(config) + code_set_views(config)
+    mark_masked(config)
     return config
+
+
+def mark_masked(config: dict) -> None:
+    """Name on each fact the carried columns its silver spec marks personal or sensitive personal: no view shows them."""
+    rule = config.get("silver_facts")
+    if not rule:
+        return
+    exposure = files.load(files.ROOT.parent / "destination" / rule["exposure"])
+    specs = {f"{e['layer']}.{e['table']}": e["requirement"] for e in exposure["tables"] if e["layer"] == "silver"}
+    for item in config["objects"]:
+        if item["kind"] == "fact" and item["source"] in specs:
+            columns = files.load(files.ROOT.parent / specs[item["source"]])["columns"]
+            sensitive = {c["name"] for c in columns if c.get("sensitivity") in ("personal", "sensitive_personal")}
+            item["masked"] = [c for c in item.get("measures", []) + item.get("carry", []) if c in sensitive]
 
 
 def code_set_views(config: dict) -> list[dict]:
@@ -112,10 +127,17 @@ class Context:
         mirror = self.config["mirror"]
         return f"{mirror['database']}.{mirror['schemas'][layer]}.{table}" if self.qualify else table
 
-    def column(self, name: str, row: str = "s", renamed: dict | None = None) -> str:
-        """A row's column, quoted, under the name the fact gives it."""
+    def column(self, name: str, row: str = "s", renamed: dict | None = None, masked: bool = False) -> str:
+        """A row's column, quoted, under the name the fact gives it; a masked column shows the mask, never its value."""
         written = f"{row}.{self.dialect['column'](name)}"
-        return f"{written} AS {renamed[name]}" if renamed and name in renamed else written
+        called = renamed[name] if renamed and name in renamed else None
+        if masked:
+            return f"{self.mask(written)} AS {called or self.dialect['column'](name)}"
+        return f"{written} AS {called}" if called else written
+
+    def mask(self, expression: str) -> str:
+        """What a user sees of a value that is never shown: nothing where there is none, else the configured mask."""
+        return f"CASE WHEN {expression} IS NULL THEN NULL ELSE {literal(self.config['mask'])} END"
 
     def dimension_key(self, link: dict) -> str:
         return self.config["silver_facts"]["dimension_key"].format(role=link["role"])
@@ -160,7 +182,8 @@ def identifiers(item: dict, ctx: Context) -> tuple[str, str]:
     if not item.get("identifiers"):
         return "", ""
     columns = ", ".join(f"MIN(CASE WHEN namespace = {literal(n)} THEN value END) AS {n}" for n in item["identifiers"])
-    names = "".join(f", i.{n}" for n in item["identifiers"])
+    hidden = ctx.config["masked_identifiers"]
+    names = "".join(f", {ctx.mask('i.' + n) + ' AS ' + n if n in hidden else 'i.' + n}" for n in item["identifiers"])
     return names, (f"LEFT JOIN (SELECT entity_id, {columns} FROM {ctx.mirror('mdm.mastering_identifier')} "
                    f"GROUP BY entity_id) i ON i.entity_id = m.entity_id")
 
@@ -305,7 +328,8 @@ def render_fact(item: dict, ctx: Context) -> str:
                    f"WHEN p.managers > 1 THEN {literal(ctx.not_applicable)} ELSE {literal(ctx.unknown)} END AS {ctx.dimension_key(link)}"]
     elif item.get("times"):
         select += [f"{ctx.column(column)} AS {role}_date" for role, column in item["times"].items() if column]
-    select += [ctx.column(c, renamed=renamed) for c in item.get("measures", []) + item.get("carry", [])]
+    select += [ctx.column(c, renamed=renamed, masked=c in item.get("masked", []))
+               for c in item.get("measures", []) + item.get("carry", [])]
     return f"SELECT {', '.join(select)}\nFROM {ctx.mirror(item['source'])} s\n" + "\n".join(joins)
 
 

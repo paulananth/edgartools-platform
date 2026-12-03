@@ -31,7 +31,7 @@ columns:
   nullable: true
   definition: The CUSIP the holding names, upper-cased; the key to its Security.
   source: infoTable.cusip
-  sensitivity: none
+  sensitivity: personal
 - name: shares_held
   type: DECIMAL(38,10)
   nullable: true

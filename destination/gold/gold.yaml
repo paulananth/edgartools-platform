@@ -11,6 +11,11 @@ mirror:
   schemas: {mdm: MDM, silver: SILVER, rdm: RDM}   # the mirror keeps each PostgreSQL schema's name in upper case; nothing is exposed from `public`
   body_type: text            # UNVERIFIED: whether the mirror carries mastering_master.body as text or as a variant
 
+# A value that is never shown to a user (a licensed identifier) is replaced by this text wherever a view carries it:
+# a silver column marked `personal` or `sensitive_personal`, and each identifier namespace named here.
+mask: "*********"
+masked_identifiers: [cusip]
+
 # A fact's dimension key is never null: two reserved members, kept apart (GOLD.md).
 members:
   unknown: unknown                  # the lookup found no master

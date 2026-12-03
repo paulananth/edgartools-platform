@@ -77,7 +77,7 @@ columns:
   nullable: true
   definition: "The Security's record key: the CUSIP, else the ISIN; empty when none."
   source: "holding.yaml"
-  sensitivity: none
+  sensitivity: personal
 - name: balance
   type: DECIMAL(38,12)
   nullable: true
