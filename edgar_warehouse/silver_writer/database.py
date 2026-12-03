@@ -82,7 +82,7 @@ def created(engine, spec: dict) -> dict:
 def register(engine, spec: dict, *, runtime_role: str) -> dict:
     """Create the table a spec describes, with a comment on it and every column,
     and record the spec. The same spec again changes nothing; a spec of the same
-    shape (`specs.shape`: only its links or words differ) is recorded over the held
+    shape (`specs.shape`: only its links, words or load mode differ) is recorded over the held
     one with its comments; any other changed spec for a registered table is
     refused: register it as a new table."""
     if engine.dialect.name == "mysql":

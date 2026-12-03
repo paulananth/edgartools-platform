@@ -5,7 +5,8 @@ import pytest
 from tests.support import recorded
 
 
-def test_a_different_answer_fails_and_a_missing_key_is_named(tmp_path):
+def test_a_different_answer_fails_and_a_missing_key_is_named(tmp_path, monkeypatch):
+    monkeypatch.delenv(recorded.RECORDING, raising=False)
     answers = tmp_path / "answers.json"
     answers.write_text(json.dumps({"kept": 1}))
     recorded.check(answers, "kept", 1)
