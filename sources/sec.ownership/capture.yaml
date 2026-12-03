@@ -1,12 +1,13 @@
 # What the daily capture fetches for this source (scripts/ops/sec_daily_capture.py reads it; no load does). Each Form 3, 4
 # and 5 and amendment the day's form index names, as the complete submission. The index is receipted, so a day with no
-# such filing is still a complete folder. A filing the SEC has no file for stops the date.
+# such filing is still a complete folder. A filing the index names under several CIKs (its issuer and each reporting owner) is one
+# file, under the first CIK. A filing the SEC has no file for stops the date.
 folder: sec.ownership
 forms: ["3", "3/A", "4", "4/A", "5", "5/A"]
 index: receipted
 documents:
 - url: https://www.sec.gov/Archives/edgar/data/{cik}/{accession}.txt
   into: warehouse/bronze/filing_artifact/sec/cik={cik}/{accession}/{accession}.txt
-  unique_by: [cik, accession]
+  unique_by: [accession]
   path_pattern: edgar/data/[0-9]{1,10}/[0-9]{10}-[0-9]{2}-[0-9]{6}\.txt
   on_missing: stop

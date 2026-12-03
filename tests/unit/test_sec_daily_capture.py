@@ -178,6 +178,27 @@ def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets
     assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-30", "dates": []}
 
 
+def test_a_filing_the_index_names_under_two_ciks_is_captured_once(tmp_path, monkeypatch):
+    """The index lists one filing for its issuer and again for each reporting owner; its file is the same."""
+    unrelated = [line for line in INDEX.splitlines(keepends=True) if not line.startswith("4 ")]
+    index = "".join(unrelated) + "".join(
+        f"4           INVENTED OWNER    {cik}  20261130  edgar/data/{cik}/0000000042-26-000001.txt\n" for cik in (42, 43))
+    asked = Provider({capture.index_url(date(2026, 11, 30)): index.encode(),
+                      "https://www.sec.gov/Archives/edgar/data/42/0000000042-26-000001.txt": b"invented SGML",
+                      "https://www.sec.gov/Archives/edgar/data/43/0000000042-26-000001.txt": b"invented SGML"})
+    monkeypatch.setattr(transport.httpx, "Client",
+                        partial(httpx.Client, transport=httpx.MockTransport(
+                            lambda request: httpx.Response(200, content=asked(str(request.url))))))
+    monkeypatch.setattr(transport.time, "sleep", lambda pause: None)
+    monkeypatch.setenv("EDGAR_IDENTITY", "Invented Name invented@example.com")
+    monkeypatch.setattr(capture, "now", lambda: NOON)
+    assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--since", "2026-11-30"]) == 0
+    _, receipts = raw_capture.receipts(raw_capture.located(tmp_path / "sec.ownership/daily-20261130"))
+    assert [key for key in receipts if key.endswith(".txt")] == [
+        "warehouse/bronze/filing_artifact/sec/cik=42/0000000042-26-000001/0000000042-26-000001.txt"]
+    assert len([url for url in asked.asked if url.endswith(".txt")]) == 1
+
+
 def test_a_missing_ownership_filing_leaves_the_date_open(tmp_path):
     day = date(2026, 11, 30)
     asked = Provider({capture.index_url(day): INDEX.encode(),
