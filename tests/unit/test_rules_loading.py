@@ -75,6 +75,11 @@ class Recorded:
         if args[:2] == ("mdm", "prepare-capture"):
             bundle = json.loads(open(args[args.index("--documents") + 1]).read())
             fresh = [k for k in bundle if k not in self.processed]
+            if fresh:
+                made = Path(args[args.index("--output") + 1])
+                (made / "prepare").mkdir(parents=True, exist_ok=True)
+                (made / "prepare" / "records.0.jsonl").write_text("{}\n")
+                (made / ("a" * 64 + ".json")).write_text("{}")  # the receipt a run's quality evidence reads
             return json.dumps({"scope": {"documents": len(fresh)},
                                "manifest": {"uri": "file:///m", "sha256": "1" * 64} if fresh else None})
         if args[:2] == ("rules", "run"):
@@ -118,7 +123,10 @@ def test_each_new_bundle_is_prepared_submitted_and_driven(tmp_path, monkeypatch)
     assert [(b["documents"], b["new"], b["run_id"]) for b in result["bundles"]] == [(2, 0, None), (1, 1, "new-1")]
     assert ("drive", "new-1", ("read",)) in commands.calls  # the run's frozen steps, not the files on disk
     run_folder = tmp_path / "m" / "load" / "example" / "by_letter" / "2026-10-25T000000Z"
-    assert not run_folder.exists()  # a verified bundle's files are deleted: Bookkeeping keeps its hash, the capture its bytes
+    # A verified bundle's prepared files are deleted (the capture keeps the bytes); its receipts stay, since the quality
+    # evidence of the run reads them.
+    assert sorted(path.relative_to(run_folder).parts[1:] for path in run_folder.rglob("*") if path.is_file()) == [
+        ("manifest", "a" * 64 + ".json")]
 
 
 def test_a_bundle_whose_run_stops_keeps_its_files_so_the_run_can_resume(tmp_path, monkeypatch):
@@ -184,7 +192,7 @@ def test_a_forced_load_started_again_finishes_the_open_run_and_loads_its_bundle_
 
     assert result["finished_open_runs"] == [first.output]
     assert result["bundles"][0]["run_id"] != first.output
-    assert not list((tmp_path / "m" / "load").rglob("bundle-*"))  # both runs are complete: neither keeps its files
+    assert not list((tmp_path / "m" / "load").rglob("prepare"))  # both runs are complete: neither keeps its prepared files
 
 
 def test_a_bundle_is_never_prepared_in_the_folder_of_a_run_left_as_it_is(tmp_path, monkeypatch):
