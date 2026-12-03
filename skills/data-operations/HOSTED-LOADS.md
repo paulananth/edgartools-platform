@@ -86,6 +86,19 @@ without waiting for it, and publishes it to both registries; a load only reads i
   results are refused as `not published` from the Mac; locally, `load_jobs.py --catalog-status` publishes both.
   During an AWS load, `aws-monitor.sh` shows it in Grafana (`load-monitoring`, "Where the exporter runs").
 
+## Run named steps on AWS: the whole recipe
+The loader's logins secret is scheduled for deletion between loads, so a run is: check, restore, point, start, wait, read back, schedule deletion.
+1. **Check.** No execution is running (`aws stepfunctions list-executions --state-machine-arn <edgartools-prod-load-run> --status-filter RUNNING` is empty); two loads at once need the operator's word.
+   The steps' input is captured (`load_jobs.py --list`), and `load_jobs.py --closure --steps <step>,...` prints the `--input` JSON with every step they wait for.
+2. **Know the image.** The load machine runs the image of one main commit (the task definition's image tag `loader-sha-<commit>`). Keep it when nothing the steps read has changed since that commit
+   (`git diff <deployed commit> origin/main -- sources/<source> crates src rules/load-jobs.yaml`); otherwise `aws-image.sh <40-character main commit>` once its image is in ECR (`image-status.sh <commit>`).
+3. **Restore the secret:** `aws secretsmanager restore-secret --secret-id edgartools-prod-load/logins`. Never print its value.
+4. **Start it:** `aws stepfunctions start-execution --state-machine-arn <edgartools-prod-load-run> --name aws-<date ET>-<what> --input '<the closure JSON>'`. The name is new every time.
+5. **Wait.** Check the execution every 30 minutes (`describe-execution`, status and stop date); say nothing when nothing changed. A failed step is read from its CloudWatch log, never rerun to see what happens.
+6. **Read back.** `infra/load-pipeline/aws-catalog.sh <name>` publishes each done step's status; the mirror refresh ends the load. A step whose input is already loaded finishes with no documents: that is the proof of an unchanged rerun.
+7. **Schedule the secret's deletion again** once the execution has ended and the catalog is read:
+   `aws secretsmanager delete-secret --secret-id edgartools-prod-load/logins --recovery-window-in-days 30`. Record the ET times of start, end and deletion in the ticket.
+
 ## Plan a load without loading it (read-only)
 In a checkout: run `uv sync --extra s3 --extra mdm-runtime --extra mirror` once, then from the repository root `uv run --no-sync python <data-operations skill>/scripts/load_jobs.py ...`.
 `--list` prints every step with its lane, source, target and capture (no store is read); `--plan --only <step>` (or `--lane <lane>`) prints a step's documents, bundles
