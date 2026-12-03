@@ -182,7 +182,7 @@ def identifiers(item: dict, ctx: Context) -> tuple[str, str]:
     if not item.get("identifiers"):
         return "", ""
     columns = ", ".join(f"MIN(CASE WHEN namespace = {literal(n)} THEN value END) AS {n}" for n in item["identifiers"])
-    hidden = ctx.config.get("masked_identifiers", [])
+    hidden = ctx.config["masked_identifiers"]
     names = "".join(f", {ctx.mask('i.' + n) + ' AS ' + n if n in hidden else 'i.' + n}" for n in item["identifiers"])
     return names, (f"LEFT JOIN (SELECT entity_id, {columns} FROM {ctx.mirror('mdm.mastering_identifier')} "
                    f"GROUP BY entity_id) i ON i.entity_id = m.entity_id")
