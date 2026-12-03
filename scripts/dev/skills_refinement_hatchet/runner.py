@@ -50,8 +50,10 @@ tickets, commit, push, create a PR, run loads, change provider configuration, or
 code unless the ticket already authorizes that exact test. For docs-only work, use the repository's
 genericity check, and never claim that a lint validates behavior it does not exercise. Update
 checklists only for directly verified parts; leave unresolved evidence and publication unchecked.
-Write `{{{{now}}}}` for checklist stamps; never type a time. Return changed paths, exact checks and
+Write `{{{{now}}}}` for checklist stamps; never type a time. You MUST edit the ticket's files to complete its unchecked parts that you can verify.
+Do not stop at reading. Return changed paths, exact checks and
 outcomes, remaining unchecked parts, and why they remain. Do not claim a check you did not run.
+If you made no edits, your first line must be `NO_EDITS:` followed by the reason.
 {review}"""
     model = CONFIG["implementation"]["model"]
     result = _run(
@@ -86,7 +88,10 @@ def test_ticket(ticket_path: str, repo: str | None = None) -> dict[str, Any]:
 Read the ticket and inspect the diff. Run the narrowest checks required by CLAUDE.md for the
 changed files. Do not edit files, weaken checks, or commit/push. Verify that every checked ticket
 part has observable evidence and every unchecked part remains explicit. Report exact commands,
-results, defects, and whether the ticket is ready for review. Return only a concise evidence report."""
+results, defects, and whether the ticket is ready for review.
+Your first line must be exactly `VERDICT: READY` or `VERDICT: NOT_READY`. Then give a table with one row per
+checklist part: part | evidence (command and result, or file path) | status (verified / unverified / missing).
+Do not restate repository rules, quote CLAUDE.md, or describe the process."""
     testing = CONFIG["testing"]
     primary = testing["model"]
     result = _run(
