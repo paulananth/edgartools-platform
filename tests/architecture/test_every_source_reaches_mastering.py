@@ -8,8 +8,6 @@ one means removing it here.
 
 from edgar_warehouse.rules import files
 
-# Sources with no Dataset Contract that gives an entity type: they land in silver only.
-SILVER_ONLY = {"sec.company-facts", "sec.filing", "sec.ipo", "sec.prospectus", "sec.registration", "sec.thirteenf.filings"}
 # Dataset Contracts that name an entity type and never reach mastering. FINDING (ticket 204, 2026-11-09, step 1):
 # GLEIF's relationship and reporting-exception files describe links and exceptions between entities, not entities;
 # nothing prepares or merges them. Awaiting the operator's ruling; remove a name here when it is fixed.
@@ -54,9 +52,14 @@ def test_every_typed_dataset_contract_is_prepared_and_merged_by_mastering():
     assert missing == KNOWN_GAPS, f"contracts that never reach mastering: {sorted(missing)}"
 
 
-def test_the_sources_with_no_entity_type_are_the_silver_only_ones():
-    untyped = {name for name, source in sources().items() if not typed_contracts(source)}
-    assert untyped == SILVER_ONLY
+def test_a_source_with_no_entity_type_has_no_mastering_step():
+    """A Dataset Contract with no entity type lands in silver only: its targets prepare and merge nothing."""
+    for name, source in sources().items():
+        if typed_contracts(source):
+            continue
+        operations = {step["operation"] for target in ((source.get("bookkeeping") or {}).get("targets") or {}).values()
+                      for step in target["steps"]}
+        assert not operations & {"mdm.prepare", "mastering.merge"}, name
 
 
 def test_no_dataset_is_merged_that_no_contract_declares():

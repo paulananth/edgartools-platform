@@ -468,11 +468,9 @@ These name today's sources only as examples; nothing above depends on them.
   Company's are layers in `tests/mdm/policy_layers.py` (`LAYERS`, newest
   first). Running only the tests that load the rules misses them: CI
   then fails on the pinned digests.
-- **What a new source moves:** the source order and the per-source lists in
-  `tests/unit/test_source_sequence.py` and the installed-bundle test
-  (`tests/engine/test_data_skill_bundle_postgres.py`), the entity-type count in
-  `tests/unit/test_entity_types.py`, the target's recorded steps in
-  `tests/unit/load_target_steps.json`, and, when it adds merge rules, the whole
+- **What a new source moves:** its entry in `rules/source-sequence.yaml` and its steps in `rules/load-jobs.yaml`: the
+  source-order, one-shape and mastering tests read both files, so a source added without them fails there, and no test
+  lists sources. Also the entity-type count in `tests/unit/test_entity_types.py` and, when it adds merge rules, the whole
   policy's digest in `tests/integration/fixtures/company-mastering-records.json`
   (`digest(files.policy())`, `edgar_warehouse.mdm.store`) and the "Who wins" row of
   every Mapping Document of the kind's sources.

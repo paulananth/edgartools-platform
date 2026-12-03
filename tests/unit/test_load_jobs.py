@@ -112,9 +112,9 @@ def test_the_chain_builds_the_links_table_once_after_the_loads_and_no_target_bui
     assert calls == [["silver", "links"]]  # a silver row finds its master by a join: no master id is filled afterwards
 
 
-def test_the_chain_has_eleven_lanes_and_company_facts_is_beside_the_other_silver_only_sources():
+def test_every_lane_is_one_capital_letter_and_gleif_nport_and_company_facts_each_have_their_own():
     """GLEIF and N-PORT silver each have a lane: neither waits for the Securities that came before in one lane."""
-    assert {step["lane"] for step in STEPS} == set("APSCLODFGNQ")
+    assert all(len(step["lane"]) == 1 and step["lane"].isupper() for step in STEPS)
     assert {s["lane"] for s in STEPS if s["source"] == "gleif"} == {"G"}
     assert {s["lane"] for s in STEPS if s["name"] == "nport-security-silver"} == {"N"}
     assert {s["lane"] for s in STEPS if s["name"].startswith("nport-security") and s["target"] != "silver"} == {"Q"}

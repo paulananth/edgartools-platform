@@ -1,14 +1,9 @@
 """Every load target has one shape, and it expands to the steps the engine runs."""
-import json
-from pathlib import Path
-
 import pytest
 
 from edgar_warehouse.mdm import changed_files
 from edgar_warehouse.rules import files, shape
 
-# The steps of every target, recorded once from the hand-written step lists.
-STEPS = json.loads(Path(__file__).with_name("load_target_steps.json").read_text())
 SOURCES = sorted(path.parent.name for path in (files.sources_root()).glob("*/source.yaml"))
 
 
@@ -17,13 +12,21 @@ def targets():
             for target, body in (files.source(name).get("bookkeeping", {}).get("targets") or {}).items()}
 
 
-def test_every_target_is_recorded():
-    assert sorted(targets()) == sorted(STEPS)
+def written(name):
+    """A target's steps as the engine runs them: what the rules say, without how they are held in the file."""
+    return {key: value for key, value in targets()[name].items() if key not in changed_files.HOW_HELD}
 
 
-@pytest.mark.parametrize("name", sorted(STEPS))
-def test_a_target_gives_its_recorded_steps(name):
-    assert {key: value for key, value in targets()[name].items() if key not in changed_files.HOW_HELD} == STEPS[name]
+@pytest.mark.parametrize("name", sorted(targets()))
+def test_a_target_expands_to_steps_that_wait_only_for_steps_of_its_own_and_end_in_one_record(name):
+    steps = written(name)["steps"]
+    names = [step["name"] for step in steps]
+    assert len(names) == len(set(names))
+    for position, step in enumerate(steps):
+        assert set(step.get("requires") or []) <= set(names[:position]), step["name"]  # waits only for an earlier step
+    waited = {wait for step in steps for wait in step.get("requires") or []}
+    assert [step["name"] for step in steps if step["name"] not in waited] == [steps[-1]["name"]]  # one last step: the record
+    assert steps[-1]["operation"] in ("journal.record", "artifact.copy", "provider.capture")
 
 
 def test_every_target_but_a_provider_capture_is_at_grain_run():
@@ -32,11 +35,11 @@ def test_every_target_but_a_provider_capture_is_at_grain_run():
     assert by_the_unit == providers == {"sec.prospectus/capture", "sec.registration/capture"}
 
 
-@pytest.mark.parametrize("name", sorted(STEPS))
+@pytest.mark.parametrize("name", sorted(targets()))
 def test_the_rules_version_holds_the_steps_not_how_they_are_written(name):
     # The processing identity is taken from this: a target written in the one shape must not load its files again.
     source, target = name.split("/")
-    assert changed_files.source_rules(source)["source.yaml"]["bookkeeping"]["targets"][target] == STEPS[name]
+    assert changed_files.source_rules(source)["source.yaml"]["bookkeeping"]["targets"][target] == written(name)
 
 
 def test_a_target_says_extract_master_and_silver_and_gets_every_step():

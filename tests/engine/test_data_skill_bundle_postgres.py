@@ -34,6 +34,7 @@ from edgar_warehouse.rules import files
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support.journal_isolation import ROOT
 from tests.support.reading import reading as mapped_reading
+from tests.support.source_order import committed_sources, unmet
 
 WHEELS = {
     "edgartools-data": "packages/data-skill",
@@ -317,11 +318,7 @@ def test_source_sequence_runs_from_installed_bundle_without_checkout(installed):
                    "--defer", "gleif", cwd=root)
     assert delayed.returncode == 3, delayed.stderr
     report = json.loads(delayed.stdout)
-    # OpenFIGI is one target since ticket 138, so it is ordered, before Securities.
-    assert report["order"] == ["sec.company", "sec.nport.registrant", "sec.company-facts", "sec.registration", "sec.prospectus", "sec.ipo", "sec.filing", "sec.submissions.person",
-                               "sec.nport.fund", "sec.ncen.registrant", "iapd.adv", "sec.ownership", "openfigi", "sec.ncen.fund",
-                               "iapd.adv.fund", "sec.ncen.adviser", "sec.thirteenf.securities", "sec.nport.security", "sec.thirteenf.filings",
-                               "sec.ncen.class"]
+    assert unmet(report["order"], committed_sources() - {"gleif"}) == []  # every source but the deferred one, in order
     assert report["sources"]["gleif"]["status"] == "deferred"
     assert report["runtime_readiness"] == "not_checked"
 
