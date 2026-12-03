@@ -1908,7 +1908,8 @@ def run_catalog_status(command: list[str], env: dict, timeout: int = 60) -> tupl
         return "", "the command did not answer in time"
 
 
-SAFE_BASE = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR", "UV_CACHE_DIR", "UV_PROJECT_ENVIRONMENT", "VIRTUAL_ENV")
+SAFE_BASE = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR", "UV_CACHE_DIR", "UV_PROJECT_ENVIRONMENT", "VIRTUAL_ENV",
+             "BOOKKEEPING_ARTIFACT_MAP")  # the last says where a hosted run's documents are kept: a place, no secret
 
 
 def status_env(base: dict, worker: dict, catalog: dict) -> dict:
