@@ -242,9 +242,9 @@ data "aws_iam_policy_document" "task" {
     resources = ["arn:aws:s3:::${local.bucket}/load/captures/*"]
   }
 
-  # A run's documents (frozen rules, input manifests) are written once and read back, where the Mac's catalog reads them too.
+  # The keeper puts the run's documents here when the task ends, so the Mac reads them after the task's disk is gone.
   statement {
-    actions   = ["s3:GetObject", "s3:PutObject"]
+    actions   = ["s3:PutObject"]
     resources = ["arn:aws:s3:::${local.bucket}/load/manifests/*"]
   }
 
@@ -255,7 +255,7 @@ data "aws_iam_policy_document" "task" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = ["load/captures/*", "load/manifests/*"]
+      values   = ["load/captures/*"]
     }
   }
 
@@ -311,13 +311,13 @@ resource "aws_ecs_task_definition" "load" {
     {
       # This container bounds the task: when it ends (after `max_hours`, or once the run that started the task is over), the
       # task stops with it. It also sends the lines of the run's logs (its state file, each step's log, the loader's error
-      # log) to the task's log, addresses and secrets hidden: the task's disk ends with the task, and the bucket holds
-      # nothing a load writes. It starts first and so stops last, with the last lines sent.
+      # log) to the task's log, addresses and secrets hidden: the task's disk ends with the task, and puts the run's
+      # documents in the bucket under load/manifests. It starts first and so stops last, with the last lines sent.
       name             = "keep"
       image            = var.image
       essential        = true
       entryPoint       = ["python", "/app/skills/data-operations/scripts/keep_logs.py"]
-      command          = ["--logs", local.logs_dir, "--errors", local.errors, "--hours", tostring(var.max_hours)]
+      command          = ["--logs", local.logs_dir, "--errors", local.errors, "--hours", tostring(var.max_hours), "--documents", "/data/manifests", "--documents-to", "${local.s3}/manifests"]
       dependsOn        = [{ containerName = "setup", condition = "SUCCESS" }]
       environment      = [{ name = "AWS_DEFAULT_REGION", value = var.aws_region }]
       stopTimeout      = 120

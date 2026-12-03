@@ -131,11 +131,21 @@ def pause(stop: threading.Event, seconds: float) -> None:
         time.sleep(0.2)
 
 
+def keep_documents(folder: Path, destination: str, client) -> None:
+    """Put each file under `folder` in the bucket at `destination`, under its own path: the task's disk ends with the task."""
+    bucket, _, prefix = destination.removeprefix("s3://").partition("/")
+    for path in sorted(folder.rglob("*")):
+        if path.is_file():
+            client.put_object(Bucket=bucket, Key=f"{prefix}/{path.relative_to(folder).as_posix()}", Body=path.read_bytes())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--logs", required=True, type=Path)
     parser.add_argument("--errors", required=True, type=Path)
     parser.add_argument("--hours", required=True, type=int)
+    parser.add_argument("--documents", type=Path, help="the folder of the run documents")
+    parser.add_argument("--documents-to", help="the bucket address the run documents are put under when the task ends")
     args = parser.parse_args(argv)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
@@ -150,6 +160,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"the load task reached its bound of {args.hours} hours: stopping", flush=True)
     if why == "over":
         print("the run execution that started this task is over: stopping", flush=True)
+    if args.documents and args.documents_to:
+        import boto3
+
+        keep_documents(args.documents, args.documents_to, boto3.client("s3"))
     return 0
 
 

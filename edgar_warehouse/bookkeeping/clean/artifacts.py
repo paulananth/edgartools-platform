@@ -92,6 +92,13 @@ class _Room:
             return True
 
 
+def _mapped(uri: str) -> str:
+    """Where a document is kept: `BOOKKEEPING_ARTIFACT_MAP` (`<address prefix>=<place it is kept under>`) says the documents a task
+    wrote under its own disk are kept in an object store, so a reader elsewhere finds them there."""
+    prefix, found, kept = (os.environ.get("BOOKKEEPING_ARTIFACT_MAP") or "").partition("=")
+    return kept + uri[len(prefix):] if found and uri.startswith(prefix + "/") else uri
+
+
 class Artifacts:
     def __init__(self, s3=None):
         self._s3 = s3
@@ -142,6 +149,7 @@ class Artifacts:
             return None
 
     def read(self, uri: str, *, max_bytes: int | None = None) -> bytes:
+        uri = _mapped(uri)
         location = urlparse(uri)
         try:
             if location.scheme == "s3":
@@ -195,6 +203,7 @@ class Artifacts:
         reference(ref)
         if max_bytes is not None and (type(max_bytes) is not int or not 1 <= max_bytes <= 2**63 - 1):
             raise Blocked("Stream snapshot requires a positive signed byte bound")
+        ref = {**ref, "uri": _mapped(ref["uri"])}
         location = urlparse(ref["uri"])
         with tempfile.TemporaryFile(mode="w+b") as snapshot:
             try:

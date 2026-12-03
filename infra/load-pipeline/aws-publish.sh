@@ -37,27 +37,27 @@ print("\n".join(sorted({d["capture"] for s in L.load_jobs() for d in s.get("deli
   exit 0
 fi
 
-# The logins, each file in base64 under its key. The settings that name a place name the task's: the run documents' bucket (the Mac reads them from there), the folder the load works in, and the mirror key's path.
+# The logins, each file in base64 under its key. The two settings that name a path name the task's.
 private="$(mktemp -d)"; trap 'rm -rf "$private"' EXIT
-CONFIG="$config" BUCKET="$bucket" python3 - "$private/logins.json" <<'PY'
+CONFIG="$config" python3 - "$private/logins.json" <<'PY'
 import base64, json, os, re, sys
 from pathlib import Path
 
 config, task = Path(os.environ["CONFIG"]), "/data/home/.config/edgartools"
-paths = {"WORKER_ENV": [("BOOKKEEPING_MANIFEST_ROOT", f"s3://{os.environ['BUCKET']}/load/manifests", True),
-                        ("BOOKKEEPING_WORK_FOLDER", "/data/manifests", False)],
-         "MIRROR_ENV": [("MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", f"{task}/mirror-operator/mirror-operator.p8", True)]}
+paths = {"WORKER_ENV": ("BOOKKEEPING_MANIFEST_ROOT", "file:///data/manifests"),
+         "MIRROR_ENV": ("MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", f"{task}/mirror-operator/mirror-operator.p8")}
 files = {"OWNER_ENV": "hosted/owner.env", "WORKER_ENV": "hosted/worker.env", "GOVERNANCE_ENV": "hosted/governance.env",
          "READER_ENV": "hosted/reader.env", "MIRROR_ENV": "mirror-operator/mirror-operator.env",
          "MIRROR_KEY": "mirror-operator/mirror-operator.p8"}
 held = {}
 for key, file in files.items():
     body = (config / file).read_bytes()
-    for setting, value, held_already in paths.get(key, ()):
+    if key in paths:
+        setting, value = paths[key]
         text, found = re.subn(rf"(?m)^(export\s+)?{setting}=.*$", lambda m: f"{m.group(1) or ''}{setting}={value}", body.decode())
-        if not found and held_already:
+        if not found:
             raise SystemExit(f"{file} sets no {setting}")
-        body = (text if found else text.rstrip("\n") + f"\nexport {setting}={value}\n").encode()
+        body = text.encode()
     held[key] = base64.b64encode(body).decode()
 Path(sys.argv[1]).write_text(json.dumps(held))
 PY

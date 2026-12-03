@@ -126,11 +126,6 @@ def test_the_manifest_root_is_a_local_folder(value, folder):
     assert driving.manifest_root({"worker": {"BOOKKEEPING_MANIFEST_ROOT": value}}) == driving.Path(folder)
 
 
-def test_a_run_documents_object_store_leaves_the_driver_its_own_local_work_folder():
-    env = {"worker": {"BOOKKEEPING_MANIFEST_ROOT": "s3://bucket/manifests", "BOOKKEEPING_WORK_FOLDER": "/data/work"}}
-    assert driving.manifest_root(env) == driving.Path("/data/work")
-
-
 @pytest.mark.parametrize("value", ["s3://bucket/manifests", ""])
 def test_a_manifest_root_that_is_not_local_is_refused(value):
     with pytest.raises(driving.RunStopped, match="local folder"):

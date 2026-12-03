@@ -73,7 +73,7 @@ class Extracts:
     def of_the_stores(cls, artifacts, modules: dict) -> "Extracts | None":
         from edgar_warehouse.workers.__main__ import runtime
 
-        root = urlparse(os.environ.get("BOOKKEEPING_WORK_FOLDER") or os.environ.get("BOOKKEEPING_MANIFEST_ROOT") or "")
+        root = urlparse(os.environ.get("BOOKKEEPING_MANIFEST_ROOT") or "")
         extracting = {operation: module for operation, module in modules.items() if operation in LOCAL_OPERATIONS}
         if (root.scheme not in ("", "file") or not root.path
                 or any(not hasattr(module, "__file__") for module in extracting.values())):
