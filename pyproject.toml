@@ -90,6 +90,7 @@ source-contract = { path = "crates/source-contract" }
 dev = [
     "pytest>=9.0.3",
     "pytest-testmon>=2.2.0",
+    "pytest-xdist>=3.6.0",
     # Parquet reading is onboarding's: the loads read every source through the rules and the Rust engine, so the loader image carries no
     # pyarrow. The Parquet tests and a Parquet source's onboarding use this group.
     "pyarrow>=17.0.0",
