@@ -22,5 +22,6 @@ Check made 2026-12-03 (2026-12-03 09:20 ET), read from the committed set: all 80
 - [x] OpenFIGI's embedded currency table is the 176 valid codes of the new set, and its pinning test reads it (`test_the_currency_table_in_the_reading_is_the_published_code_set`); a ticker ending in a code the old 80 lacked now counts as a currency, which widens the listing currency rule (2026-12-03 10:54 ET)
 - [ ] `code_set_usage` row for N-PORT's currency field (the set's usage names a silver column in general; N-PORT's own column row waits for its silver table)
 - [x] `nport-filed-currencies` removed from the repository, its reload entry and the docs; `ZWD`, the withdrawn Zimbabwe dollar, goes with it (2026-12-03 10:54 ET)
-- [ ] Hosted RDM: restore the two new sets and retire `nport-filed-currencies` there, then the mirror read-back (needs the operator's word for the retire)
+- [x] Hosted RDM (2026-12-03 11:13 ET): `reload_rdm.py` added the two sets (each sha256 equal to its pin); `rdm retire nport-filed-currencies 1` run on the operator's word ("Shall I run rdm retire nport-filed-currencies on the hosted store? Yes"); the set now has no published version. The mirror carries the new rows at its next refresh
+- [ ] Mirror read-back of the new rows (RDM `published_code` row counts equal in Snowflake) after the next refresh
 - [x] Learning → skill: PROVIDERS.md rows for the two sets; security-master names the currency set (2026-12-03 10:54 ET)
