@@ -26,6 +26,7 @@ from edgar_warehouse.workers import mdm_prepare, source_combine, source_read
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from edgar_warehouse.mdm import limits
 from tests.mdm.test_mdm_company_preparation import ACME, APPLE, CATALOG_ROWS, MSFT, PINS, company_capture, documents
+from tests.support import recorded
 from tests.support.memory_journal import MemoryJournal
 from tests.support.bookkeeping_protocol import drive
 from tests.support.sec_capture import CATALOG, document, key
@@ -55,7 +56,7 @@ def plan(tmp_path, folder, output="bundle", slice_bytes=None):
 
 WORKERS = {"source.read": source_read, "source.combine": source_combine, "mdm.prepare": mdm_prepare}
 CIKS = (320193, 789019, 42)
-EXPECTED = json.loads((Path(__file__).parent / "fixtures/company-mastering-records.json").read_text())
+ANSWERS = Path(__file__).parent / "fixtures/company-mastering-records.json"
 
 
 def run_without_merge(databases, tmp_path, book, report):
@@ -86,7 +87,6 @@ def test_the_mastering_target_prepares_what_the_in_process_preparation_did(datab
     prepared = json.loads((tmp_path / "bundle/records/manifest.json").read_bytes())
     root = tmp_path / "bundle/records"
     # What MDM reads: each batch's records bytes, count and publication (ids aside).
-    expected = EXPECTED
     got = [{"records_jsonl": (root / b["input"]["path"]).read_text(), "record_count": b["input"]["record_count"],
              "publication": {k: v for k, v in b["input"]["publication"].items() if k != "publication_key"},
              "source_code": b["input"]["source_code"], "expected_checkpoint": b["expected_checkpoint"],
@@ -95,8 +95,9 @@ def test_the_mastering_target_prepares_what_the_in_process_preparation_did(datab
     def by_cik(batch):
         lines = sorted(batch["records_jsonl"].splitlines(), key=lambda line: json.loads(line)["cik"])
         return {**batch, "records_jsonl": "\n".join(lines) + "\n"}
-    assert [by_cik(b) for b in got] == [by_cik(b) for b in expected["batches"]]
-    assert (prepared["as_of"], prepared["policy_digest"]) == (EXPECTED["as_of"], EXPECTED["policy_digest"])
+    recorded.check(ANSWERS, "batches", [by_cik(b) for b in got])
+    recorded.check(ANSWERS, "as_of", prepared["as_of"])
+    recorded.check(ANSWERS, "policy_digest", prepared["policy_digest"])
     # Ticket 22: the publication is its documents (key and receipt), as for any source, not
     # the list file's bytes the old preparation hashed; the rest of the key is the same.
     # The generic planner names a publication by its run, source and documents (the catalog is one of them); the

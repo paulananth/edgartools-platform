@@ -1,7 +1,7 @@
 # `rules check` refuses an append table whose key can come in two capture folders
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
@@ -10,5 +10,5 @@ A hosted load ran 23 minutes before an append table refused a filing listed in t
 
 ## Checklist
 
-- [ ] The check names the table and the column that differs; a table that omits `observed_at` from its key and compare passes
-- [ ] Learning → skill: INSTALL-SOURCE step 4's upsert line shortens
+- [ ] ~~The check names the table and the column that differs~~ deferred to 28-remaining-append-tables-to-upsert: append is retired and every append spec moves to `upsert`, which refuses no changed row, so no table can fail this way
+- [x] Learning → skill: none; TARGETS.md already says `load_mode` is `upsert` (2026-12-02 22:20 ET)
