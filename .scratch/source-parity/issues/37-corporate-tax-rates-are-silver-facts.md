@@ -10,7 +10,8 @@ Blocked by:
 
 ## Checklist
 
-- [ ] RDM country code set: one code per country with its label and authority, no rates (a set that passes the five tests of RDM spec 1.1); a new approved version, published
+- [ ] The country code set is ticket 38's ISO 3166-1 set (one set, not two); this ticket reads it
+- [ ] ~~RDM country code set:~~ built once, in ticket 38: one code per country with its label and authority, no rates (a set that passes the five tests of RDM spec 1.1); a new approved version, published
 - [ ] Silver table of statutory rates: one row per country code and year, the rate as an exact decimal, its source and edition; spec, reader from the retained OECD table, quality check that every country code is in the RDM set
 - [ ] The financials builder and its test read the rates from silver and the country from RDM
 - [ ] ~~The `corporate-tax-rates` code set~~ retired (`rdm retire`) once nothing reads it, with the OECD licence terms read first (needs the operator's permission for the request)

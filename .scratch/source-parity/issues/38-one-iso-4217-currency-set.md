@@ -13,6 +13,9 @@ Check made 2026-12-03 (2026-12-03 09:20 ET), read from the committed set: all 80
 ## Checklist
 
 - [x] Operator's permission recorded ("I need your permission for it - approved", 2026-12-03 09:22 ET). One request: the maintenance agency's `list-one.xml` (published 2026-09-17); measured: 280 entries, 178 distinct codes, 3 entries without a code; all 79 of the set's current codes are in it with identical names; `ZWD` is not in it (withdrawn); 99 listed codes are not in the set
+- [x] Scope ruled (2026-12-03 09:35 ET, operator: "Maintain country currency mapping"): all 178 codes, the testing and no-currency codes invalid, and the list's country-to-currency mapping is kept
+- [ ] A country code set (ISO 3166-1; shared with ticket 37's rates) approved and published, since the list names countries in words and the mapping needs codes; needs the operator's permission for that list's request
+- [ ] The country-to-currency mapping as crosswalk rows from each country code to its currency code (the list's 280 country entries, 3 with no currency), so a country's currency is read from RDM
 - [ ] New code set version drafted from that list with ISO's names, approved by the operator in their words, published
 - [ ] `code_set_usage` row for N-PORT's currency field; OpenFIGI's embedded copy and its pinning test read the new set
 - [ ] `nport-filed-currencies` retired once nothing reads it; `ZWD` question answered (kept invalid or dropped with the old set)
