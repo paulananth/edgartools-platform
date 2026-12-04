@@ -9,9 +9,8 @@
 # (FUND_ID) its filing date (`filed_at`); this reading streams ADVISER.tsv once;
 # combine.yaml gives each row its adviser's latest row and first filing date;
 # the Merge Stage takes one record per CRD.
-# Left out: the adviser's state, country and affiliation (detail of one
-# filing's row) and its start and end dates, which only 1,245 and 527 rows of
-# 23,859 state (the links are dated by the filing instead).
+# The master holds what identifies the adviser; the rest of each row (state, country, affiliation, the dates only some rows state) lands in
+# silver (silver-ncen_fund_adviser.yaml), and the links are dated by the filing.
 source: sec.ncen.adviser
 pass:
   name: advisers

@@ -30,9 +30,8 @@
 # is the capacity dropped. Over four quarters 398 series file twice in one
 # quarter and 5 of them name other advisers in the later filing, so only the
 # latest filing's advisers are read.
-# Left out: the report's other columns (fund type flags, fees, returns),
-# detail of an annual report, not of the Fund; the series' advisers and share
-# classes are their own parts.
+# The master holds the series; the rest of the report (type flags, fees, returns) lands in silver, one table per table of the data set
+# (silver-ncen_fund*.yaml); the series' advisers and share classes are their own parts.
 source: sec.ncen.fund
 pass:
   name: filings
