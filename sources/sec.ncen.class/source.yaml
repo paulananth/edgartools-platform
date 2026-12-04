@@ -35,6 +35,15 @@ bookkeeping:
       # The combine's rows are the records, one per class; no record step.
       extract: combine.yaml
       master: {keys: {dataset: sec.ncen.class.v1, distinct_on: [class_id], table: share_class}}
+    # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml).
+    # A row's master is found by a join on `master_binding`. The quarter comes in as the run fact `period`.
+    ncen_fund_class_shares:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_class_shares-csv.yaml
+      silver:
+        - {name: land_ncen_fund_class_shares, land: {silver: ncen_fund_class_shares, table: ncen_fund_class_shares}}
 execution:
   profile: source.read
   workers: 1

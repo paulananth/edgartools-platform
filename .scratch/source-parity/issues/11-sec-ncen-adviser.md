@@ -12,12 +12,12 @@ Work it with the skill alone (data-onboarding, then data-operations INSTALL-SOUR
 
 ## Checklist
 
-- [ ] Three decisions recorded: MDM, RDM, silver (silver may be "none", with the reason)
-- [ ] Capture for the cadence above, or "none needed" with the reason (every provider request needs the operator's permission first)
-- [ ] Source files, registration points and tests updated; `rules check` and the tests the change touches pass
-- [ ] One disposable-store load proved on real captured files, counts only
+- [x] Three decisions recorded in the [onboarding log](../../onboarding/sec.ncen/onboarding-log.md): MDM unchanged, no new code set, silver 1 table `ncen_fund_adviser` (23,859 rows over four quarters) (2026-12-03 20:30 ET)
+- [x] Capture: none needed for this ticket (the four quarters are retained; a capture of each new quarter needs the operator's permission first, ticket 33) (2026-12-03 20:30 ET)
+- [x] Source files, registration points and tests updated: readers, specs, targets, load steps, the exposure list and the mirror record; `rules check` passes (2026-12-03 20:30 ET)
+- [x] One disposable-store load proved on the four retained quarters: silver rows equal the files' total (23,859); an unchanged rerun loads nothing twice (2026-12-03 20:30 ET)
 - [ ] AWS: image, silver tables, mirror, a one-step load, catalog read back; logins secret scheduled for deletion again
-- [ ] Learning → skill: the skill line this ticket changed, or "none"
+- [x] Learning → skill: the data-profiling and data-onboarding skills carry the rules from ticket 10; one more finding (a drafted size bound smaller than a member) is in the onboarding log for the drafter (2026-12-03 20:30 ET)
 
 ## Independence
 

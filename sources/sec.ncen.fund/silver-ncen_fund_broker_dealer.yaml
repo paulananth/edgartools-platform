@@ -1,0 +1,77 @@
+table: ncen_fund_broker_dealer
+definition: Each affiliated broker-dealer (Form N-CEN Item C.15).
+grain: one row per affiliated broker-dealer of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: broker_dealer_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name
+  source: BROKER_DEALER_NAME
+  sensitivity: none
+- name: file_num
+  type: VARCHAR
+  nullable: false
+  definition: File Number
+  source: FILE_NUM
+  sensitivity: none
+- name: crd_num
+  type: VARCHAR
+  nullable: false
+  definition: CRD Number
+  source: CRD_NUM
+  sensitivity: none
+- name: broker_dealer_lei
+  type: VARCHAR
+  nullable: true
+  definition: LEI, if any
+  source: BROKER_DEALER_LEI
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: true
+  definition: State
+  source: STATE
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: Country
+  source: COUNTRY
+  sensitivity: none
+- name: commission
+  type: VARCHAR
+  nullable: false
+  definition: Total commissions paid to the affiliated broker-dealer for the reporting period
+  source: COMMISSION
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

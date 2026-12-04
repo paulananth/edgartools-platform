@@ -182,3 +182,24 @@ Findings while loading four quarters (a disposable store, counts only): a column
 (the engine had no way to say so: `read.optional`). Named individuals and phone numbers are `personal`. Both findings are in the
 data-profiling skill.
 
+## Fund, adviser, share class and unit trust silver tables (tickets 11, 12 and 13, 2026-12-03)
+
+The same plan generator as the registrant tables, from the data set's own metadata and readme (definitions, types measured over all four quarters).
+Names `ncen_fund_<term>` by the naming rule, picked by the agent for the operator's review ("stop asking me questions you pick").
+
+1. **MDM:** unchanged. The fund series (`sec.ncen.fund`, by series id), the adviser (`sec.ncen.adviser`, by CRD) and the share class
+   (`sec.ncen.class`, by class id) are mastered by their own targets; the silver tables link or hang from them. Persons: ticket 39.
+2. **RDM:** no new code set.
+3. **Silver:** 37 tables, each of the data set's own tables landed as filed.
+
+| Source | Tables |
+|---|---|
+| `sec.ncen.fund` (ticket 12) | `ncen_fund`, `ncen_fund_administrator`, `ncen_fund_authorized_participant`, `ncen_fund_broker`, `ncen_fund_broker_dealer`, `ncen_fund_collateral_manager`, `ncen_fund_credit_line`, `ncen_fund_credit_line_lender`, `ncen_fund_credit_line_user`, `ncen_fund_custodian`, `ncen_fund_debt_default`, `ncen_fund_etf`, `ncen_fund_exchange`, `ncen_fund_feeder`, `ncen_fund_foreign_investment`, `ncen_fund_interfund_borrowing`, `ncen_fund_interfund_lending`, `ncen_fund_lending_indemnity_provider`, `ncen_fund_master`, `ncen_fund_pricing_service`, `ncen_fund_principal_transaction`, `ncen_fund_rights_offering`, `ncen_fund_security_item`, `ncen_fund_security_lending`, `ncen_fund_servicing_agent`, `ncen_fund_transfer_agent` |
+| `sec.ncen.adviser` (ticket 11) | `ncen_fund_adviser` |
+| `sec.ncen.class` (ticket 13) | `ncen_fund_class_shares` (links to the share class Security by class id) |
+| `sec.ncen.registrant` (the unit investment trust part of the form) | `ncen_unit_trust`, `ncen_unit_trust_administrator`, `ncen_unit_trust_contract_security`, `ncen_unit_trust_depositor`, `ncen_unit_trust_divestment`, `ncen_unit_trust_held_security`, `ncen_unit_trust_series`, `ncen_unit_trust_sponsor`, `ncen_unit_trust_trustee` |
+
+Findings: `DIVIDENDS_IN_ARREAR` has no row in the four retained quarters (no header to measure): it becomes one plan line when a quarter carries it.
+The drafter writes a 32 MB and 100,000 record bound into each reader, and one member is 138 MB: the worker requires a stated record limit, so the
+fund readers state its maximum (16 GiB, 100 million records); the drafter should emit those, a code change left to the operator.
+

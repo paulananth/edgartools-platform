@@ -1,0 +1,70 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: COLLATERAL_MANAGER.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_fund_collateral_manager:
+      each: record
+      key:
+      - fund_id
+      - row
+      columns:
+        fund_id:
+          text:
+            path: FUND_ID
+            path_mode: member
+        row:
+          ordinal: {}
+        collateral_manager_name:
+          text:
+            path: COLLATERAL_MANAGER_NAME
+            path_mode: member
+            null_if:
+            - ''
+        collateral_manager_lei:
+          text:
+            path: COLLATERAL_MANAGER_LEI
+            path_mode: member
+            null_if:
+            - ''
+        is_affiliated:
+          text:
+            path: IS_AFFILIATED
+            path_mode: member
+            null_if:
+            - ''
+        is_affiliated_with_fund:
+          text:
+            path: IS_AFFILIATED_WITH_FUND
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_fund_collateral_manager_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period
