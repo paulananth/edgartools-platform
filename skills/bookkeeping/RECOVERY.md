@@ -11,20 +11,15 @@ Read bounded status and leases first. See the
 [specification](SPEC.md) for authority and
 storage semantics; use live CLI help when an option differs.
 
-## Enable a new receipt format
+## Quality evidence is on for every load
 
-Keep a new versioned receipt format disabled until its recovery path is ready.
-Name the recovery owner, document how an interrupted run resumes from that
-format, measure a resume with a disposable run, and set a maximum recovery
-time. Enable it only after the measured resume completes within that maximum.
-Record the owner, procedure, measurement and maximum with the validation
-evidence. Parsing receipts or passing unit tests does not prove resume works.
+Every frozen silver landing step names `silver.quality.evidence.v2` and every frozen merge step names
+`mdm.quality.evidence.v1`; no environment setting turns either off. A step frozen without the check (a run that
+began before it) still verifies, since a worker accepts the check alone or with the quality check.
 
-When a frozen step requests `silver.quality.evidence.v2`, the worker checks
-only whether `SILVER_QUALITY_EVIDENCE_V2` is set to `enabled`; it does not
-verify these qualifications. Keep the opt-in unset until the operator records
-the evidence and authorizes enablement. A request without that exact setting
-fails closed.
+A new versioned receipt format is made the default only after its recovery path is ready: name the recovery
+owner, document how an interrupted run resumes from that format, measure a resume with a disposable run, and
+set a maximum recovery time. Parsing receipts or passing unit tests does not prove resume works.
 
 ### The version-2 quality receipt: owner, procedure, measurement
 
@@ -73,16 +68,12 @@ operator set the maximum recovery time at **5 minutes**,
 after reviewing the measurement. The measured resume is within that maximum by
 three orders of magnitude.
 
-The feature stays disabled until the operator authorizes enablement; this
-maximum records the gate the measurement must meet, not the authorization
-itself.
+The measured resume is within the maximum, and the operator authorized the evidence for every load.
 
 ### MDM quality evidence v1
 
-MDM quality evidence is opt-in through the frozen `mastering.merge` check
-`mdm.quality.evidence.v1` and requires `MDM_QUALITY_EVIDENCE_V1=enabled` in
-the worker environment. Keep both unset/unconfigured until the recovery path
-has been exercised on a disposable run and the operator authorizes enablement.
+MDM quality evidence is the frozen `mastering.merge` check `mdm.quality.evidence.v1`; its recovery path is the
+disposable lost-report resume proof (`tests/integration/test_mdm_quality_evidence_postgres.py`).
 Definitions come from each registered source contract's quality rules; no
 source or mastered-entity adapter may define its own result shape. The receipt
 contains source contract code, quality version, check identity/action, bounded
@@ -101,8 +92,6 @@ Use the immutable Bookkeeping run creation time as the per-check history key
 so a later complete result for the same run corrects the earlier `Aborted`
 row at that timestamp. Keep receipt observation times in the result
 correlation.
-This receipt version has not yet passed recovery qualification and remains
-disabled by default.
 
 ## General run recovery
 

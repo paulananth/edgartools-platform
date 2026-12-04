@@ -46,9 +46,8 @@ read-only confirmation later. An incomplete run remains unknown and cannot
 publish. The publish reconciles the whole catalog plan, not only the quality
 results: run it from a checkout at current `origin/main`, or it removes
 catalog objects the current rules describe. The quality results themselves
-are keyed by timestamp and survive that reconcile. Keep `SILVER_QUALITY_EVIDENCE_V2` unset until
-[Enable a new receipt format](../bookkeeping/RECOVERY.md#enable-a-new-receipt-format)
-is met. Catalog
+are keyed by timestamp and survive that reconcile. Every load records its quality evidence
+([Quality evidence is on for every load](../bookkeeping/RECOVERY.md#quality-evidence-is-on-for-every-load)). Catalog
 entries describe the load and its checks; OpenMetadata does not run or resume
 the pipeline.
 

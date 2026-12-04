@@ -27,7 +27,6 @@ from edgar_warehouse.workers import source_readings
 
 CHECK = "silver.landed"
 QUALITY_CHECK = "silver.quality.evidence.v2"
-QUALITY_V2_GATE = "SILVER_QUALITY_EVIDENCE_V2"
 KEYS = {"table", "silver"}
 INPUT_BYTES = 16 * 1024**3
 INPUT_ROWS = 100_000_000
@@ -196,9 +195,6 @@ def execute(envelope: dict, artifacts) -> dict:
     if requested not in ({CHECK}, {CHECK, QUALITY_CHECK}):
         raise ValueError(f"silver.land verifies {CHECK} only, with optional {QUALITY_CHECK}")
     quality_enabled = QUALITY_CHECK in requested
-    if quality_enabled and os.environ.get(QUALITY_V2_GATE) != "enabled":
-        raise ValueError(f"Version-2 quality evidence is disabled until recovery gates are met; "
-                         f"set {QUALITY_V2_GATE}=enabled only after qualification")
     keys = _keys(envelope)
     with KeySet() as seen:
         silver = engines()

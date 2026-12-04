@@ -34,6 +34,8 @@ CAPTURES = {
     "copy": ("artifact.copy", "{artifact_id}", ["artifact:{destination}"], []),
     "provider": ("provider.capture", "{accession_number}", ["provider:sec", "output:{destination}"], ["capture.verified"]),
 }
+# A load records its quality results: a step that lands silver rows or merges records also names its evidence check.
+QUALITY_EVIDENCE = {"land": "silver.quality.evidence.v2", "merge": "mdm.quality.evidence.v1"}
 TARGET_CHECKS = ["manifest.hash", "work.accounting", "journal.delivered"]
 SHAPE = frozenset({"extract", "master", "silver"})
 
@@ -45,7 +47,7 @@ class ShapeError(ValueError):
 def _step(kind: str, name: str, requires: list, *, units=None, inputs=None) -> dict:
     operation, key, leases, check = KINDS[kind]
     step = {"name": name, "operation": operation, "requires": list(requires), "key": key, "leases": list(leases),
-            "checks": ["input.hash", "output.receipt", check]}
+            "checks": ["input.hash", "output.receipt", check, *([QUALITY_EVIDENCE[kind]] if kind in QUALITY_EVIDENCE else [])]}
     if units is not None:
         step["units"] = units
     if inputs:

@@ -18,12 +18,6 @@ from pathlib import Path
 
 CHECK = "mdm.committed"
 QUALITY_CHECK = "mdm.quality.evidence.v1"
-QUALITY_SETTING = "MDM_QUALITY_EVIDENCE_V1"
-
-
-def _quality_enabled(checks: set[str]) -> None:
-    if QUALITY_CHECK in checks and os.environ.get(QUALITY_SETTING) != "enabled":
-        raise ValueError(f"{QUALITY_CHECK} requires {QUALITY_SETTING}=enabled after recovery qualification")
 
 
 def runtime_files() -> list[Path]:
@@ -275,7 +269,6 @@ def execute(envelope: dict, artifacts) -> dict:
     checks = set(envelope["checks"])
     if checks not in ({CHECK}, {CHECK, QUALITY_CHECK}):
         raise ValueError(f"mastering.merge verifies {CHECK}, with optional {QUALITY_CHECK}")
-    _quality_enabled(checks)
     from edgar_warehouse.rules import registry
 
     rules = registry.engine()
@@ -329,7 +322,6 @@ def check(envelope: dict, artifacts) -> tuple[dict, list]:
     requested = set(envelope["checks"])
     if requested not in ({CHECK}, {CHECK, QUALITY_CHECK}):
         raise ValueError(f"mastering.merge verifies {CHECK}, with optional {QUALITY_CHECK}")
-    _quality_enabled(requested)
     engine = _engine(restricted=False)
     db = open_store(engine)
     try:

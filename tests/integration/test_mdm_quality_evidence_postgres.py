@@ -113,7 +113,6 @@ def test_mdm_quality_receipt_survives_lost_report_and_is_admitted_once(
     monkeypatch.setenv("CONFIG_URL", databases.loader["CONFIG_URL"])
     monkeypatch.setenv("MDM_APPLICATION_ROLE", "clean_application")
     monkeypatch.setenv("MASTERING_MERGE_PROCESSES", "1")
-    monkeypatch.setenv("MDM_QUALITY_EVIDENCE_V1", "enabled")
     grant_profile(databases.admin, profile="mastering.merge", worker="bk_runtime")
 
     book = Bookkeeping(databases.runtime)

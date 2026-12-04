@@ -438,9 +438,7 @@ identify checks by the configured check id and check kind, and distinguish
 record at the failed check; later checks are unknown for that record. Missing
 or incomplete evidence is never a pass or fail.
 
-MDM evidence is opt-in and stays disabled until the recovery qualification and
-operator enablement in [Bookkeeping recovery](../bookkeeping/RECOVERY.md) are
-complete. Bookkeeping admits immutable unit receipts. OpenMetadata is the
+MDM evidence is recorded by every load ([Bookkeeping recovery](../bookkeeping/RECOVERY.md)). Bookkeeping admits immutable unit receipts. OpenMetadata is the
 single user-facing results surface; it receives only counts from verified
 work, and incomplete evidence is recorded as `Aborted` with explicit
 incomplete/unknown detail and exact readback.
