@@ -64,6 +64,7 @@ loads that approved configuration; it does not create source artifacts or tables
 
 | Decision or artifact | Owner | Handoff |
 |---|---|
+| Source readiness, the route into onboarding, and connection setup for onboarding's commands | [Data Platform](../data-platform/SKILL.md#decisions-artifacts-and-handoffs) | Data Platform routes new captured work here. Onboarding's commands take their connection variable names from [Connection setup](../data-platform/CONNECTIONS.md); it never holds credentials. |
 | Profile measurements, `REPORT.md` and approved `findings.yaml` | [Data Profiling](../data-profiling/SKILL.md) | Data Onboarding consumes these retained findings; it does not profile to make modeling or quality decisions. |
 | Part class, identity, relationships, time and destinations | [Data Modeling](../data-modeling/SKILL.md#decisions-artifacts-and-handoffs) | Data Onboarding writes configuration from its accepted decision and proof report. |
 | New-source readers, Dataset Contracts, source sequence, kind rules, target declarations, Silver specs and first-time source-table creation | Data Onboarding | `sources/<source>/source.yaml`, `rules/source-sequence.yaml`, new-kind rules, Silver specs and registered tables; `rules check` validates the configuration. |
