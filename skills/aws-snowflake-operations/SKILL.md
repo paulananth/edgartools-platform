@@ -257,9 +257,9 @@ The auditor never fixes; this procedure never grades.
 
 Objects made before the root existed are imported once, so a plan shows no change for them. A permission error from the
 access-admin identity is reported as the missing privilege to grant it; it is never worked around with an administrator.
-### Moving to a new, empty Snowflake account
+### A new, empty Snowflake account
 
-The `edgartools-prod` connection names the account; a changed account is an empty one, with no warehouse, databases, users or Postgres
+The `edgartools-prod` connection names the account. A new account is empty: no warehouse, databases, users or Postgres
 instance. Point every service connection's `account` at it, then, in order:
 
 1. `access_remediate.py bootstrap` prints the access-admin SQL and the owner-only SQL; the owner runs the first block
@@ -276,7 +276,7 @@ instance. Point every service connection's `account` at it, then, in order:
 5. Create the Postgres instance with `pg_connect.py --create` run by `uv run --python 3.12` (the system Python lacks `tomllib`);
    send its output to a private file, since it holds the administrator's login. After a partly failed `apply`, run `plan` again:
    the saved plan is stale.
-6. Before the old account is dropped, read back the last load's counts there: its hosted store goes with it, and a reload is a full run.
+6. Read back a load's counts before its account is dropped: dropping an account drops its hosted store, and a reload is a full run.
 
 A finding about a person's own account (their MFA, their password) has no code fix: it is reported, and closes by the
 operator's signed acceptance (owner, reason, expiry) or by moving the work to a service identity.
