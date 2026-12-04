@@ -38,7 +38,11 @@ only when nothing answers on the port; pass `--run <label>` for a standalone loa
 Prometheus reads one exporter at a time, named in a file on its own named volume, so no count is summed twice. A load on
 AWS runs the same exporter in its Fargate task, sharing the task's processes (each step's CPU and memory show).
 `infra/load-pipeline/aws-monitor.sh` opens its port to this Mac's public address only and names it to Prometheus; run it
-again when no load task runs to name this Mac's exporter, and again if the Mac's address changes. The port serves counts
+again when no load task runs to name this Mac's exporter, and again if the Mac's address changes. Each load task has its own
+public address, and Prometheus keeps the last one it was given. The watcher runs `up` and then names the target; when `up`
+fails it names nothing, so the dashboard keeps scraping the previous task and shows no data for the new load. Before
+reporting the dashboard as working, check that `monitoring.py status` names the running task's address (its elastic
+network interface's public IP) and that the scrape target is up. The port serves counts
 and step names over plain HTTP to the one address the Mac shows the internet (every machine behind the same router shares
 it). The load never depends on it.
 
