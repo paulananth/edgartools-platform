@@ -26,3 +26,7 @@ a relationship to its parent) or silver only, and it goes to [Data Modeling](../
 not left for the mapping to find. Every column that holds a named individual, and every phone number, is recorded `personal`
 in the findings, since a drafted spec otherwise says `none`.
 
+**An identifier column's stand-ins are counted before its fill rate.** A column that is never blank may hold a word for none
+("N/A") or a repeated digit (all zeros) that one value shared by many names gives away: report the values that sit under
+the most names, as counts, and set each aside in the mapping. A stand-in left in makes one master of unrelated people.
+

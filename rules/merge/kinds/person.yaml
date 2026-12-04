@@ -348,9 +348,10 @@ identifiers:
     compatibility:
       field: kind
       predicate: kind_equal@1
-  # An individual's number in FINRA's Central Registration Depository, as N-CEN files it (nine digits with
-  # leading zeros); crd-v2 compares it without them, and the value is stored as filed. It is the person's
-  # own number, never a firm's: the Company kind holds the firms' (compatibility is by kind).
+  # An individual's number in FINRA's Central Registration Depository. N-CEN files it with leading zeros; the
+  # readings store it without them, since the matching normalizer (crd-v2) compares without them and a stored
+  # value with zeros is never found by it (operator: "yes", strip the zeros). It is the person's own number,
+  # never a firm's: the Company kind holds the firms' (compatibility is by kind).
   crd:
     authority: FINRA Central Registration Depository
     sources:
