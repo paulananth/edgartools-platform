@@ -257,6 +257,27 @@ The auditor never fixes; this procedure never grades.
 
 Objects made before the root existed are imported once, so a plan shows no change for them. A permission error from the
 access-admin identity is reported as the missing privilege to grant it; it is never worked around with an administrator.
+### A new, empty Snowflake account
+
+The `edgartools-prod` connection names the account. A new account is empty: no warehouse, databases, users or Postgres
+instance. Point every service connection's `account` at it, then, in order:
+
+1. `access_remediate.py bootstrap` prints the access-admin SQL and the owner-only SQL; the owner runs the first block
+   (warehouse, role, user, grants), nothing else by hand. `plan` and `apply` read the organization, account, key files and a
+   per-account state key themselves.
+2. Snowflake lets only the owner create a resource monitor and set an account parameter, and only a role that holds the database
+   owner role can run a script in a platform database: run the owner block after the first `apply`, then `terraform import` the two
+   guards. A `does not exist or not authorized` on a grant names an object not made yet (a database, the network policy, the Postgres
+   instance): make it with the script that owns it, then apply again until `plan` shows no change.
+3. A fresh account holds the Gold and operations databases (one schema each, from `rules/snowflake.yaml`), the ingress network
+   rule and policy ([mdm_create_network_policy.sql](scripts/mdm_create_network_policy.sql)) and the Postgres instance; its stores,
+   logins, AWS secrets and mirrors follow the data-operations runbook "Initialize a hosted store".
+4. Test every service connection with `select current_account()`; "JWT token is invalid" means the user is not made yet.
+5. Create the Postgres instance with `pg_connect.py --create` run by `uv run --python 3.12` (the system Python lacks `tomllib`);
+   send its output to a private file, since it holds the administrator's login. After a partly failed `apply`, run `plan` again:
+   the saved plan is stale.
+6. Read back a load's counts before its account is dropped: dropping an account drops its hosted store, and a reload is a full run.
+
 A finding about a person's own account (their MFA, their password) has no code fix: it is reported, and closes by the
 operator's signed acceptance (owner, reason, expiry) or by moving the work to a service identity.
 
