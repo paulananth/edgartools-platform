@@ -59,7 +59,7 @@ def parse(text: str, steps: list[dict]) -> dict:
     paused = held.get("paused_lanes", [])
     if not isinstance(paused, list) or not all(isinstance(lane, str) for lane in paused):
         raise ValueError("paused_lanes is not a list of lane names")
-    if unknown := sorted(set(paused) - {step["lane"] for step in steps}):
+    if unknown := sorted(lane for lane in set(paused) if not (lane.isdigit() and int(lane) >= 1)):
         raise ValueError(f"no lane named {', '.join(unknown)}")
     if not isinstance(held.get("drain", False), bool):
         raise ValueError("drain is not true or false")

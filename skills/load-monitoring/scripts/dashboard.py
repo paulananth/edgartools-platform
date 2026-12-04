@@ -73,13 +73,13 @@ def header() -> list[dict]:
 def lanes() -> dict:
     mappings = {str(code): {"text": name, "color": colour, "index": code} for name, code, colour, _ in design.STATES}
     return {"type": "state-timeline", "title": "Lanes", "datasource": SOURCE,
-            "description": "One row a step, grouped by lane; the Steps list at the top (or a click on a tile) keeps only the steps "
+            "description": "One row a step, grouped by source; the Steps list at the top (or a click on a tile) keeps only the steps "
                            "whose state at the end of the time range is the one chosen. A step is grey while it is not running, orange while it "
                            "works, green when it is done, grey again once the whole load is complete, red when it failed, stalled or locked. A change of colour is the event; hover a bar for the step and its state. "
                            + " ".join(f"{name}: {meaning}." for name, _, _, meaning in design.STATES),
             "gridPos": {"h": LANES_H, "w": 24, "x": 0, "y": 4},
-            "targets": [target('load_step_state and on (lane, step) (load_step_info{state=~"${state:raw}"} @ end())',
-                               legend="{{source}} · {{lane}} · {{step}}")],
+            "targets": [target('load_step_state and on (step) (load_step_info{state=~"${state:raw}"} @ end())',
+                               legend="{{source}} · {{step}}")],
             "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": mappings}], "color": {"mode": "fixed"},
                                          "custom": {"fillOpacity": 85, "lineWidth": 0}}, "overrides": []},
             "options": {"mergeValues": True, "showValue": "never", "alignValue": "center", "rowHeight": 0.85,
@@ -121,10 +121,12 @@ def running_table() -> dict:
 
 
 def waiting_table() -> dict:
-    return table("Waiting for", "Each step that has not started and the step it waits for. A step waits only for the source "
-                 "whose golden records its own records join; an empty cell means it waits for a free slot.",
+    panel = table("Waiting for", "Each step that has not started and the step it waits for. A step waits only for what the rules "
+                 "declare; an empty cell means it is ready and waits for a free lane.",
                  [target('load_step_info{state="waiting"}', fmt="table", instant=True)],
-                 {"lane": "Lane", "step": "Step", "waits_for": "Waits for"}, LANES_Y_AFTER, 14, 10, merge=False)
+                 {"step": "Step", "source": "Source", "waits_for": "Waits for"}, LANES_Y_AFTER, 14, 10, merge=False)
+    panel["transformations"][-1]["options"]["excludeByName"]["lane"] = True  # a step not started has no lane
+    return panel
 
 
 def whys_table() -> dict:
@@ -149,7 +151,7 @@ def rate() -> dict:
 
 
 def annotations() -> list[dict]:
-    def note(name: str, colour: str, expr: str, title: str, text: str = "{{step}} (lane {{lane}})") -> dict:
+    def note(name: str, colour: str, expr: str, title: str, text: str = "{{step}} ({{source}})") -> dict:
         return {"datasource": SOURCE, "enable": True, "name": name, "iconColor": colour, "expr": expr, "step": "30s",
                 "titleFormat": title, "textFormat": text}
     return [note("Restarts", design.AMBER, "changes(load_step_attempt[1m]) > 0", "Attempt restarted"),

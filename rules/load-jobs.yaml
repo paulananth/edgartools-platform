@@ -8,16 +8,13 @@
 # record, so they stay as the store was loaded (a new value processes every file again, and the Stage refuses the changed
 # records under the same revision). The run's RUN names its state and logs only. `minutes` bounds one delivery's attempt, which
 # carries on where the last stopped.
-# Steps that may run at the same time are in different `lane`s, and `waits_for` names a step of another lane that must
-# be done first. Each lane runs its steps in file order (`load_jobs.py --lane <name>`), so every lane can start at once.
-# Every `waits_for` comes from `infer_dependencies.py` (what the rules declare; tests hold each wait to an inferred edge
-# and each inferred edge to a wait or an earlier step of its lane), never from
-# a machine's size: a load waits only for the source whose golden records its own records join. Links set no order:
-# the links table is built once, after the last load (`load_jobs.py --finish`).
-# Eleven lanes: A the Companies the others follow; P the Persons; S the Securities; C the other Companies; L funds and
-# share classes; Q N-PORT Securities (they wait for no fund); G GLEIF and what follows it (it joins only the SEC Company masters, so it starts when
-# those are done); N N-PORT silver (no master first: a row lands with its link key and finds its master through `master_binding`, built by `--finish`);
-# O ownership; D the other silver-only sources; F company-facts.
+# `waits_for` names a step that must be done first, and is the only order between steps: every step whose waits are done
+# may run at once. Each wait comes from `infer_dependencies.py` (what the rules declare), or is a target that publishes a
+# later batch of its source's records and so follows the one before it; tests hold both. Never from a machine's size.
+# Links set no order: the links table is built once, after the last load (`load_jobs.py --finish`). Merges that must take
+# turns do so by the engine's own database lock.
+# A step names no lane. A lane is a slot (`load_jobs.py --lane <number>`) that takes the next ready step (`priority`, then
+# the longest chain behind it), and there are as many lanes as the workers the load carries.
 version: 1
 # The compute a load runs on, as vCPUs and gigabytes, and so how many workers a step can carry (load_jobs.py
 # `--capacity <name>`; `local` is this machine, measured). The AWS sizes are the ECS tasks of the production state
@@ -46,7 +43,6 @@ defaults: {workers: 2, bundles: 1, priority: 3, worker_gb: 0.4}
 capture_label: fresh-v1
 steps:
   - name: company
-    lane: A
     priority: 1
     source: sec.company
     target: mastering
@@ -59,19 +55,16 @@ steps:
     minutes: 300
     attempts: 4
   - name: nport-registrant
-    lane: A
     source: sec.nport.registrant
     target: mastering
     minutes: 60
     attempts: 3
   - name: nport-fund
-    lane: A
     source: sec.nport.fund
     target: mastering
     minutes: 60
     attempts: 3
   - name: person
-    lane: P
     priority: 2
     source: sec.submissions.person
     target: mastering
@@ -80,7 +73,6 @@ steps:
     minutes: 300
     attempts: 5
   - name: openfigi-answers
-    lane: S
     priority: 1
     source: openfigi
     target: mastering
@@ -95,214 +87,181 @@ steps:
     minutes: 420
     attempts: 8
   - name: openfigi-tickers
-    lane: S
+    waits_for: [openfigi-answers]
     source: openfigi
     target: mastering
     input: form4-tickers
     minutes: 60
     attempts: 3
   - name: openfigi-registration-tickers
-    lane: S
+    waits_for: [openfigi-tickers]
     source: openfigi
     target: mastering
     input: registration-tickers
     minutes: 60
     attempts: 3
   - name: 13f-securities
-    lane: S
     source: sec.thirteenf.securities
     target: mastering
     minutes: 90
     attempts: 3
   - name: 13f-securities-silver
-    lane: S
     source: sec.thirteenf.securities
     target: silver
     minutes: 90
     attempts: 3
   - name: ncen-registrant
-    lane: C
     source: sec.ncen.registrant
     target: mastering
     minutes: 60
     attempts: 3
   - name: ncen-unit-trust-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-administrator-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_administrator
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-contract-security-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_contract_security
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-depositor-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_depositor
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-divestment-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_divestment
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-held-security-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_held_security
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-series-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_series
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-sponsor-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_sponsor
     minutes: 30
     attempts: 3
   - name: ncen-unit-trust-trustee-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_unit_trust_trustee
     minutes: 30
     attempts: 3
   - name: ncen-filing-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_filing
     minutes: 30
     attempts: 3
   - name: ncen-registrant-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant
     minutes: 30
     attempts: 3
   - name: ncen-registrant-accountant-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_accountant
     minutes: 30
     attempts: 3
   - name: ncen-registrant-compliance-officer-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_compliance_officer
     minutes: 30
     attempts: 3
   - name: ncen-registrant-compliance-officer-employer-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_compliance_officer_employer
     minutes: 30
     attempts: 3
   - name: ncen-registrant-director-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_director
     minutes: 30
     attempts: 3
   - name: ncen-registrant-director-file-number-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_director_file_number
     minutes: 30
     attempts: 3
   - name: ncen-registrant-record-location-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_record_location
     minutes: 30
     attempts: 3
   - name: ncen-registrant-release-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_release
     minutes: 30
     attempts: 3
   - name: ncen-registrant-series-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_series
     minutes: 30
     attempts: 3
   - name: ncen-registrant-termination-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_termination
     minutes: 30
     attempts: 3
   - name: ncen-registrant-underwriter-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_underwriter
     minutes: 30
     attempts: 3
   - name: ncen-registrant-valuation-change-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_valuation_change
     minutes: 30
     attempts: 3
   - name: ncen-registrant-valuation-change-series-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_valuation_change_series
     minutes: 30
     attempts: 3
   - name: ncen-registrant-website-silver
-    lane: C
     source: sec.ncen.registrant
     target: ncen_registrant_website
     minutes: 30
     attempts: 3
   - name: ncen-director
-    lane: C
     source: sec.ncen.director
     target: mastering
     minutes: 30
     attempts: 3
   - name: ncen-compliance-officer
-    lane: C
     source: sec.ncen.compliance_officer
     target: mastering
     minutes: 30
     attempts: 3
   - name: ncen-adviser
-    lane: C
     source: sec.ncen.adviser
     target: mastering
     minutes: 60
     attempts: 3
   - name: ncen-fund-adviser-silver
-    lane: C
     source: sec.ncen.adviser
     target: ncen_fund_adviser
     minutes: 30
     attempts: 3
   - name: adv-mastering
-    lane: C
-    waits_for: [nport-registrant]
+    waits_for: [nport-registrant, company, ncen-registrant]
     source: iapd.adv
     target: mastering
     minutes: 60
     attempts: 3
   - name: adv-silver
-    lane: C
     source: iapd.adv
     target: silver
     minutes: 60
@@ -310,436 +269,366 @@ steps:
   # Form ADV's private funds, after the adviser filings of the same months (lane C runs in order), so each
   # INVESTMENT_ADVISER_TO link finds its adviser; oldest month first, as the adviser filings load.
   - name: adv-funds
-    lane: C
     source: iapd.adv.fund
     target: mastering
     minutes: 60
     attempts: 3
   - name: adv-fund-advisers
-    lane: C
+    waits_for: [adv-funds]
     source: iapd.adv.fund
     target: advisers
     minutes: 60
     attempts: 3
   - name: adv-private-fund-report-ia
-    lane: C
     source: iapd.adv.fund
     target: private_fund_report_ia
     minutes: 30
     attempts: 3
   - name: adv-private-fund-report-era
-    lane: C
     source: iapd.adv.fund
     target: private_fund_report_era
     minutes: 30
     attempts: 3
   - name: adv-fund-solicited-adviser-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_solicited_adviser_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-solicited-adviser-era
-    lane: C
     source: iapd.adv.fund
     target: fund_solicited_adviser_era
     minutes: 30
     attempts: 3
   - name: adv-fund-general-partner-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_general_partner_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-general-partner-era
-    lane: C
     source: iapd.adv.fund
     target: fund_general_partner_era
     minutes: 30
     attempts: 3
   - name: adv-fund-filing-or-relying-adviser-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_filing_or_relying_adviser_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-foreign-regulator-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_foreign_regulator_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-foreign-regulator-era
-    lane: C
     source: iapd.adv.fund
     target: fund_foreign_regulator_era
     minutes: 30
     attempts: 3
   - name: adv-fund-other-name-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_other_name_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-other-name-era
-    lane: C
     source: iapd.adv.fund
     target: fund_other_name_era
     minutes: 30
     attempts: 3
   - name: adv-fund-feeder-link-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_feeder_link_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-feeder-link-era
-    lane: C
     source: iapd.adv.fund
     target: fund_feeder_link_era
     minutes: 30
     attempts: 3
   - name: adv-fund-manager-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_manager_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-manager-era
-    lane: C
     source: iapd.adv.fund
     target: fund_manager_era
     minutes: 30
     attempts: 3
   - name: adv-fund-adviser-role-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_adviser_role_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-adviser-foreign-regulator-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_adviser_foreign_regulator_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-adviser-foreign-regulator-era
-    lane: C
     source: iapd.adv.fund
     target: fund_adviser_foreign_regulator_era
     minutes: 30
     attempts: 3
   - name: adv-fund-adviser-listed-17b-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_adviser_listed_17b_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-adviser-listed-17b-era
-    lane: C
     source: iapd.adv.fund
     target: fund_adviser_listed_17b_era
     minutes: 30
     attempts: 3
   - name: adv-fund-adviser-listed-18b-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_adviser_listed_18b_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-adviser-listed-18b-era
-    lane: C
     source: iapd.adv.fund
     target: fund_adviser_listed_18b_era
     minutes: 30
     attempts: 3
   - name: adv-fund-offering-file-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_offering_file_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-offering-file-era
-    lane: C
     source: iapd.adv.fund
     target: fund_offering_file_era
     minutes: 30
     attempts: 3
   - name: adv-fund-auditor-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_auditor_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-auditor-era
-    lane: C
     source: iapd.adv.fund
     target: fund_auditor_era
     minutes: 30
     attempts: 3
   - name: adv-fund-prime-broker-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_prime_broker_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-prime-broker-era
-    lane: C
     source: iapd.adv.fund
     target: fund_prime_broker_era
     minutes: 30
     attempts: 3
   - name: adv-fund-custodian-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_custodian_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-custodian-era
-    lane: C
     source: iapd.adv.fund
     target: fund_custodian_era
     minutes: 30
     attempts: 3
   - name: adv-fund-administrator-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_administrator_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-administrator-era
-    lane: C
     source: iapd.adv.fund
     target: fund_administrator_era
     minutes: 30
     attempts: 3
   - name: adv-fund-marketer-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_marketer_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-marketer-era
-    lane: C
     source: iapd.adv.fund
     target: fund_marketer_era
     minutes: 30
     attempts: 3
   - name: adv-fund-marketer-website-ia
-    lane: C
     source: iapd.adv.fund
     target: fund_marketer_website_ia
     minutes: 30
     attempts: 3
   - name: adv-fund-marketer-website-era
-    lane: C
     source: iapd.adv.fund
     target: fund_marketer_website_era
     minutes: 30
     attempts: 3
   - name: ncen-fund
-    lane: L
     source: sec.ncen.fund
     target: mastering
     minutes: 60
     attempts: 3
   - name: ncen-fund-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund
     minutes: 30
     attempts: 3
   - name: ncen-fund-administrator-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_administrator
     minutes: 30
     attempts: 3
   - name: ncen-fund-authorized-participant-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_authorized_participant
     minutes: 30
     attempts: 3
   - name: ncen-fund-broker-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_broker
     minutes: 30
     attempts: 3
   - name: ncen-fund-broker-dealer-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_broker_dealer
     minutes: 30
     attempts: 3
   - name: ncen-fund-collateral-manager-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_collateral_manager
     minutes: 30
     attempts: 3
   - name: ncen-fund-credit-line-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_credit_line
     minutes: 30
     attempts: 3
   - name: ncen-fund-credit-line-lender-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_credit_line_lender
     minutes: 30
     attempts: 3
   - name: ncen-fund-credit-line-user-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_credit_line_user
     minutes: 30
     attempts: 3
   - name: ncen-fund-custodian-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_custodian
     minutes: 30
     attempts: 3
   - name: ncen-fund-debt-default-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_debt_default
     minutes: 30
     attempts: 3
   - name: ncen-fund-etf-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_etf
     minutes: 30
     attempts: 3
   - name: ncen-fund-exchange-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_exchange
     minutes: 30
     attempts: 3
   - name: ncen-fund-feeder-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_feeder
     minutes: 30
     attempts: 3
   - name: ncen-fund-foreign-investment-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_foreign_investment
     minutes: 30
     attempts: 3
   - name: ncen-fund-interfund-borrowing-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_interfund_borrowing
     minutes: 30
     attempts: 3
   - name: ncen-fund-interfund-lending-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_interfund_lending
     minutes: 30
     attempts: 3
   - name: ncen-fund-lending-indemnity-provider-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_lending_indemnity_provider
     minutes: 30
     attempts: 3
   - name: ncen-fund-master-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_master
     minutes: 30
     attempts: 3
   - name: ncen-fund-pricing-service-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_pricing_service
     minutes: 30
     attempts: 3
   - name: ncen-fund-principal-transaction-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_principal_transaction
     minutes: 30
     attempts: 3
   - name: ncen-fund-rights-offering-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_rights_offering
     minutes: 30
     attempts: 3
   - name: ncen-fund-security-item-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_security_item
     minutes: 30
     attempts: 3
   - name: ncen-fund-security-lending-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_security_lending
     minutes: 30
     attempts: 3
   - name: ncen-fund-servicing-agent-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_servicing_agent
     minutes: 30
     attempts: 3
   - name: ncen-fund-transfer-agent-silver
-    lane: L
     source: sec.ncen.fund
     target: ncen_fund_transfer_agent
     minutes: 30
     attempts: 3
   - name: nport-security
-    lane: Q
     priority: 1
     source: sec.nport.security
     target: mastering
     minutes: 480
     attempts: 8
   - name: nport-security-other-keys
-    lane: Q
+    waits_for: [nport-security]
     source: sec.nport.security
     target: mastering_other_keys
     minutes: 120
     attempts: 3
   - name: ncen-class
-    lane: L
-    waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys]
+    waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, nport-security, openfigi-answers]
     source: sec.ncen.class
     target: mastering
     minutes: 60
     attempts: 3
   - name: ncen-fund-class-shares-silver
-    lane: L
     source: sec.ncen.class
     target: ncen_fund_class_shares
     minutes: 30
     attempts: 3
   - name: nport-security-silver
-    lane: N
     priority: 2
     source: sec.nport.security
     target: silver
     minutes: 240
     attempts: 3
   - name: nport-fund-silver
-    lane: N
     source: sec.nport.fund
     target: silver
     minutes: 60
     attempts: 3
   - name: gleif-pairs
-    lane: G
     priority: 1
     source: gleif
     target: subfund-pairs
@@ -748,7 +637,6 @@ steps:
     one_document: true  # the publisher file, as `gleif`'s below
     attempts: 3
   - name: gleif
-    lane: G
     priority: 1
     waits_for: [company]
     source: gleif
@@ -765,40 +653,34 @@ steps:
     one_document: true
     attempts: 40
   - name: adv-custodians
-    lane: G
-    waits_for: [nport-registrant, ncen-adviser, gleif]
+    waits_for: [nport-registrant, ncen-adviser, gleif, ncen-registrant]
     source: iapd.adv
     target: custodians
     minutes: 60
     attempts: 3
   - name: ownership
-    lane: O
     source: sec.ownership
     target: mastering
     minutes: 300
     attempts: 8
   - name: ownership-symbols
-    lane: O
-    waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys]
+    waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, ownership]
     source: sec.ownership
     target: security_symbols
     minutes: 60
     attempts: 3
   - name: ownership-silver
-    lane: O
     source: sec.ownership
     target: silver
     minutes: 300
     attempts: 3
   - name: 13f-filings
-    lane: D
     priority: 1
     source: sec.thirteenf.filings
     target: silver
     minutes: 60
     attempts: 3
   - name: company-facts
-    lane: F
     priority: 2
     source: sec.company-facts
     target: silver
@@ -807,14 +689,12 @@ steps:
     minutes: 240
     attempts: 4
   - name: registration
-    lane: D
     priority: 1
     source: sec.registration
     target: silver
     minutes: 240
     attempts: 4
   - name: ipo
-    lane: D
     priority: 1
     source: sec.ipo
     target: silver
@@ -824,14 +704,12 @@ steps:
     minutes: 120
     attempts: 4
   - name: filing
-    lane: D
     source: sec.filing
     target: silver
     bundles: 4
     minutes: 240
     attempts: 4
   - name: prospectus
-    lane: D
     source: sec.prospectus
     target: silver
     minutes: 30

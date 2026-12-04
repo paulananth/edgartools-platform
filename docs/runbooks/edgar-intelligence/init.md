@@ -131,12 +131,12 @@ refuses to start, resume or finish a load. The commands below are what the image
 
 ```bash
 python <data-operations skill>/scripts/load_jobs.py --plan     # documents and bundles per step; writes nothing
-python <data-operations skill>/scripts/load_jobs.py --auto      # watch the loads; start each step when its lane is free
+python <data-operations skill>/scripts/load_jobs.py --auto      # watch the loads; start each ready step when a slot is free
 python <data-operations skill>/scripts/load_jobs.py            # one process, the steps in file order; stays awake
 python <data-operations skill>/scripts/load_jobs.py --from <step>   # carry on; a step that is done costs one call
 ```
 
-**`load.sh` is the way to load a store**: the state machine runs every lane at once, each lane's steps in order, and a step waits for the steps it needs. `load_jobs.py --auto` is the scheduler for a machine that cannot run every lane at once (the command above, in the image). It starts the step at the head of every lane whose dependencies are done, longest
+**`load.sh` is the way to load a store**: the state machine runs every lane at once, and each lane takes the next step whose waits are done until none is left. `load_jobs.py --auto` is the scheduler for a machine that cannot run every lane at once (the command above, in the image). It starts the steps whose waits are done, longest
 first, while a slot is free (`--slots`, by default half the machine's gigabytes, at most its cores, at least two) and the machine has
 headroom (a load average under one and a half times the cores, and memory not short: swap over three quarters used counts only while less than a quarter of memory is free, since the system keeps swap long after the load that filled it; under a tenth of memory free presses on its own, and an unreadable memory counts as short); it also reads the database as the reader login (a step starts only while fewer than three sessions wait on locks, none for a minute, and
 less than four fifths of its connections are in use), and it starts one step a
@@ -146,7 +146,7 @@ an estimate where it has not: its bound times the share of its bound the done st
 estimate has disproved it, and the projection then counts its bound, so it is an upper bound, never a promise. With `--hours H` or
 `--deadline HH:MM ET` the run is held to that schedule: a run behind it is allowed twice the cores in load, and at the
 deadline the miss is reported once, naming what is left, while every load goes on (a deadline never stops one; the run says how long
-after it the last step finished). A step that uses up its attempts blocks its lane and whatever waits for it; the
+after it the last step finished). A step that uses up its attempts blocks whatever waits for it; the
 rest carry on, and the scheduler stops, naming what cannot start, when nothing else can. Every step runs as
 `load_jobs.py --only <step>`, so the attempts and the one-load-of-a-source-and-target rule are the same as by hand.
 
@@ -192,52 +192,51 @@ rules state three kinds of ordering:
   other have no order to keep.
 - **Alone** (these take turns; they are not dependencies). Merges of one kind of master data that merge golden records or create them by exact name (one that joins stored ones, or creates by an identifier, runs beside the others), and two loads of one source and target (their outputs would collide).
 
-Everything else runs at the same time. The load jobs file turns that into lanes: `lane` marks steps that may run together,
-`waits_for` is the edges above that cross lanes, and tests hold every wait to an inferred edge and every inferred edge to a
-wait or an earlier step of its lane, so a rule change that adds a dependency fails a test until the load jobs follow it.
+Everything else runs at the same time. The load jobs file states the order only as `waits_for`: the preferred and the must edges.
+Tests hold every wait to one of the two and every preferred edge to a wait, so a rule change that adds a dependency fails a test
+until the load jobs follow it. No step names a lane: a lane is a slot that takes the next ready step, and the loads that take
+turns do so by the engine's own database lock.
 
 By hand, instead of `--auto`:
 
 ```bash
-for lane in A P S C L O D F G N Q; do python <data-operations skill>/scripts/load_jobs.py --lane $lane & done   # eleven lanes, one process each
-python <data-operations skill>/scripts/load_jobs.py --finish          # once every lane reports its last step done
+python <data-operations skill>/scripts/load_jobs.py --begin
+for lane in $(seq "$(python <data-operations skill>/scripts/load_jobs.py --lane-count)"); do python <data-operations skill>/scripts/load_jobs.py --lane $lane & done
+python <data-operations skill>/scripts/load_jobs.py --finish          # once every lane has ended successfully
 ```
 
-A step waits for the steps of other lanes it needs, and for any other load of its own source and target to end.
+A step also waits for any other load of its own source and target to end.
 
 #### Fit the whole load into the window
 
-The window is met by the longest chain of steps that must follow one another, never by the sum of the steps. Plan it from
-the rules, not from a lane's habit:
+The window is met by the longest chain of steps that wait on one another, never by the sum of the steps. Plan it from
+the rules:
 
 1. Print the edges: `python <data-operations skill>/scripts/infer_dependencies.py`. A step with no edge to a step still
-   to run starts at once.
-2. Give a step its own lane when nothing it waits for is in its lane's earlier steps. A lane is a queue: a long step
-   behind another in one lane waits for it even when the rules say it need not (GLEIF joins only the SEC Company masters,
-   so it has a lane of its own and starts when those are done).
-3. Keep steps in one lane only when they must take turns (merges of one kind of master data that join stored records,
-   or two loads of one source and target) or when each is too short to matter.
-4. Order a lane's steps by what must follow, and start every lane at once. `--auto` starts first the ready step whose own
-   `minutes` plus the longest chain of steps that follow it is largest.
-5. Read the critical path from the logs, not the plan: the step still running when every other lane is done sets the
+   to run is ready at once.
+2. Declare a wait only for a dependency: a preferred edge, or a later batch of a source's records after the batch before it.
+   A wait that is not needed leaves lanes idle.
+3. Every lane starts at once and takes the ready step whose `priority`, then whose own `minutes` plus the longest chain of
+   steps that wait on it, comes first.
+4. Read the critical path from the logs, not the plan: the step still running when the other lanes have ended sets the
    total. If it is not the step the plan named, a step waited for something the rules do not state; fix the load jobs file
-   and its test (`tests/unit/test_load_jobs.py` holds each wait equal to the inference), then the lane.
-6. Machine size sets how many lanes run well at once, not their order (see daily run, "Resource sizing"). Memory in
-   use beyond the machine's, shown by short memory (swap used while little is free) and a load average above the cores, slows every lane: add lanes when the
-   running ones leave memory free, and start the longest first.
+   and its test (`tests/unit/test_load_jobs.py` holds each wait to the inference).
+5. The lanes are as many as the workers the load carries (see daily run, "Resource sizing"). Memory in use beyond the
+   machine's, shown by short memory (swap used while little is free) and a load average above the cores, slows every lane:
+   size the compute or the store, never the order of steps.
 
 **`--plan` proves the documents, not the rest.** It counts what each step would read; it does not open a file a step reads
 beside its capture, and it does not write, so it cannot find a missing right. A fresh store's first minutes find them:
-a lane stops when its step uses up its attempts (the load jobs file sets them for each step) and names the step. Read its reason where the step's log points, the stores folder's
-`load-errors.log` (one file for every lane, rotated at 10 MiB into `load-errors.log.1` and gzipped `.2.gz` to `.5.gz`: find the step's own command and its last lines), fix the cause, and run the
-lane again; a step that is done costs one call. A silver step that reports "a value is not its column's type or a storage
-constraint refused the delivery" now adds the database's SQLSTATE and the constraint or column it names; a SQLSTATE
+a step that uses up its attempts (the load jobs file sets them for each step) stops what waits on it and is named. Read its reason where the step's log points, the stores folder's
+`load-errors.log` (one file for every step, rotated at 10 MiB into `load-errors.log.1` and gzipped `.2.gz` to `.5.gz`: find the step's own command and its last lines), fix the cause, and run the
+load again; a step that is done costs one call. A silver step that reports "a value is not its column's type or a storage
+constraint refused the delivery" adds the database's SQLSTATE and the constraint or column it names; a SQLSTATE
 42501 is a missing right, not a value.
 
 #### Files a load needs beside its capture
 
 Some sources read a second file kept in their own capture folder, which no other load supplies. Such a load is **Needs**: it
-stops until the file is there, and the lane that holds it stops with the reason above. The load jobs file's steps for
+stops until the file is there, with the reason above. The load jobs file's steps for
 these sources name the file by its fact (`facts`); the file is an additive copy of one already on this machine, with its
 receipt (the file, its bytes and its sha256), never a provider request.
 
@@ -259,7 +258,7 @@ quarter's N-CEN registrants and advisers have nothing to follow, so they start a
 
 When several steps can start at once, `load_jobs.py --auto` starts them in the order of the load jobs file's `priority`, then the longest
 chain behind a step (its own time plus the longest run of steps waiting on it, by measured times). A priority orders only what is ready:
-a step still waits for its lane and its `waits_for`. The rule that sets a tier, and the measured chain that placed each step in it
+a step still waits for its `waits_for`. The rule that sets a tier, and the measured chain that placed each step in it
 from the first full load, so a change of tier is a change of evidence (edit `priority` in `rules/load-jobs.yaml`; a test holds this
 table to that file):
 

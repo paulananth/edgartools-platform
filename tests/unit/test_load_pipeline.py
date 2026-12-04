@@ -141,15 +141,14 @@ def test_the_worker_s_client_points_at_the_emulator_the_compose_file_names(monke
     assert boto3.client("stepfunctions").meta.endpoint_url == "http://localhost:8083"
 
 
-def test_the_worker_runs_a_lane_and_reads_the_lanes_from_the_load_jobs_file_in_order(monkeypatch):
-    client = Client([{"action": "lanes"}, {"action": "lane", "lane": "A", "plan": True}])
+def test_the_worker_runs_a_lane_and_names_the_loads_lanes_by_number(monkeypatch):
+    client = Client([{"action": "lanes"}, {"action": "lane", "lane": "1", "plan": True}])
     started = []
     activity_worker.work(client, "arn", lambda argv: started.append(argv[2:]) or Process(0), tasks=2)
     assert started.pop(0) == ["--begin"]  # every wait checked and the start marked before the lanes
-    chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
-    lanes = list(dict.fromkeys(step["lane"] for step in chain["steps"]))
-    assert client.reports[0] == ("success", "t0", {"lanes": lanes}) and len(lanes) > 1
-    assert started == [["--lane", "A", "--plan"]]
+    lanes = client.reports[0][2]["lanes"]
+    assert lanes == [str(n) for n in range(1, len(lanes) + 1)] and lanes
+    assert started == [["--lane", "1", "--plan"]]
 
 
 def test_the_worker_runs_as_many_tasks_at_once_as_it_has_pollers():
@@ -185,13 +184,12 @@ def test_without_steps_the_state_machine_runs_every_lane_at_once_and_a_failed_la
         assert task["Resource"] == "${activity}" and task["HeartbeatSeconds"] > 2 * activity_worker.HEARTBEAT_SECONDS
 
 
-def test_the_state_machine_names_no_lane_and_no_step_so_the_load_jobs_file_alone_decides_what_runs():
-    """What a lane runs is never fixed in the state machine: the loader reads the lanes, their steps, order and waits from
-    the load jobs file in the image at run time."""
+def test_the_state_machine_names_no_step_so_the_load_jobs_file_alone_decides_what_runs():
+    """What a lane runs is never fixed in the state machine: the loader reads the steps and their waits from the load jobs file
+    in the image at run time."""
     text = MACHINE.read_text()
     chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
-    names = {s["name"] for s in chain["steps"]} | {s["lane"] for s in chain["steps"]}
-    assert not sorted(n for n in names if f'"{n}"' in text)
+    assert not sorted(s["name"] for s in chain["steps"] if f'"{s["name"]}"' in text)
 
 
 def test_each_load_gets_its_own_activity_so_no_poller_of_an_older_worker_takes_its_tasks():

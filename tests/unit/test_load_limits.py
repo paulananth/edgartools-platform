@@ -10,10 +10,10 @@ sys.path.insert(0, str(ROOT / "skills/data-operations/scripts"))
 import load_limits  # noqa: E402
 import load_scale  # noqa: E402
 
-STEPS = [{"name": "company", "lane": "A"}, {"name": "person", "lane": "P"}]
+STEPS = [{"name": "company"}, {"name": "person"}]
 
 
-@pytest.mark.parametrize("value", ['{}', '{"store_workers": 12, "steps": {"company": 2}, "paused_lanes": ["P"], "drain": true}'])
+@pytest.mark.parametrize("value", ['{}', '{"store_workers": 12, "steps": {"company": 2}, "paused_lanes": ["2"], "drain": true}'])
 def test_a_stated_limit_is_read_as_it_is_written(value):
     assert load_limits.parse(value, STEPS) == json.loads(value)
 
@@ -28,6 +28,7 @@ def test_a_stated_limit_is_read_as_it_is_written(value):
     ('{"steps": {"nobody": 2}}', "no step named nobody"),
     ('{"steps": {"company": "2"}}', "the workers of company is not a positive whole number"),
     ('{"paused_lanes": ["Z"]}', "no lane named Z"),
+    ('{"paused_lanes": ["0"]}', "no lane named 0"),
     ('{"drain": "yes"}', "drain is not true or false"),
     ('{"reason": ""}', "reason is not a text"),
 ])
@@ -50,12 +51,12 @@ class Parameters:
 
 
 def test_set_changes_only_what_it_names_and_refuses_a_wrong_name_without_writing(capsys):
-    held = Parameters('{"store_workers": 8, "paused_lanes": ["P"]}')
-    assert load_limits.main(["set", "--step", "company=3", "--resume", "P", "--pause", "A", "--reason", "hold A"],
+    held = Parameters('{"store_workers": 8, "paused_lanes": ["2"]}')
+    assert load_limits.main(["set", "--step", "company=3", "--resume", "2", "--pause", "1", "--reason", "hold 1"],
                             client=lambda: held) == 0
-    assert held.written == [{"store_workers": 8, "steps": {"company": 3}, "paused_lanes": ["A"], "reason": "hold A"}]
+    assert held.written == [{"store_workers": 8, "steps": {"company": 3}, "paused_lanes": ["1"], "reason": "hold 1"}]
     assert load_limits.main(["set", "--unset-step", "company", "--drain", "--reason", "end it"], client=lambda: held) == 0
-    assert held.written[-1] == {"store_workers": 8, "paused_lanes": ["A"], "drain": True, "reason": "end it"}
+    assert held.written[-1] == {"store_workers": 8, "paused_lanes": ["1"], "drain": True, "reason": "end it"}
     assert load_limits.main(["set", "--clear"], client=lambda: held) == 0 and held.written[-1] == {}
     assert load_limits.main(["set", "--step", "nobody=3"], client=lambda: held) == 1 and len(held.written) == 3
     assert "no step named nobody" in capsys.readouterr().err
@@ -67,7 +68,7 @@ def test_set_changes_only_what_it_names_and_refuses_a_wrong_name_without_writing
     ('{}', ["--step", "company=1"]),  # under the load jobs file's workers
     ('{"steps": {"company": 6}}', ["--unset-step", "company"]),
     ('{"store_workers": 12}', ["--clear"]),
-    ('{}', ["--pause", "A"]),
+    ('{}', ["--pause", "1"]),
     ('{}', ["--drain"]),
 ])
 def test_scaling_down_is_refused_without_a_reason_and_written_with_one(before, change, capsys):
@@ -82,7 +83,7 @@ def test_scaling_down_is_refused_without_a_reason_and_written_with_one(before, c
 @pytest.mark.parametrize("before, change", [
     ('{}', ["--store-workers", "12"]),
     ('{}', ["--step", "company=8"]),
-    ('{"paused_lanes": ["A"], "reason": "held"}', ["--resume", "A"]),
+    ('{"paused_lanes": ["1"], "reason": "held"}', ["--resume", "1"]),
     ('{"store_workers": 6, "reason": "busy"}', ["--clear"]),
 ])
 def test_scaling_up_needs_no_reason_and_carries_none_over(before, change):
@@ -190,14 +191,14 @@ class Logs:
 
 
 def test_one_reading_writes_the_new_limit_and_keeps_the_others_and_only_says_it_without_apply():
-    held = Parameters('{"paused_lanes": ["F"]}')
+    held = Parameters('{"paused_lanes": ["6"]}')
     logs = Logs("chain-r.log: 11-30 14:00:00 ET store hosted: 8 of 8 workers in use; rows written a minute: none",
                 {"CpuUtilized": 4000, "CpuReserved": 16000, "MemoryUtilized": 4000, "MemoryReserved": 32000})
     said, clients = [], {"logs": logs, "ssm": held}
     load_scale.once("r", False, clients, database=lambda: [ROOMY, ROOMY], say=said.append)
     assert held.written == [] and "would go from 8 to 10" in said[-1]
     load_scale.once("r", True, clients, database=lambda: [ROOMY, ROOMY], say=said.append)
-    assert [(w["paused_lanes"], w["store_workers"]) for w in held.written] == [(["F"], 10)] and "from 8 to 10" in said[-1]
+    assert [(w["paused_lanes"], w["store_workers"]) for w in held.written] == [(["6"], 10)] and "from 8 to 10" in said[-1]
     assert "room" in held.written[-1]["reason"]
     load_scale.once("r", True, clients, database=lambda: None, say=said.append)
     assert len(held.written) == 1 and "stays 10" in said[-1]

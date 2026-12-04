@@ -45,15 +45,15 @@ def test_every_state_has_one_code_and_not_running_or_complete_is_grey_running_or
 
 def test_once_the_load_is_complete_every_step_is_grey_and_the_done_count_stays():
     text = exporter.render({**SNAPSHOT, "complete": True})
-    assert 'load_step_state{lane="A",source="alpha",step="a1"} 7' in text and 'load_step_state{lane="C",source="alpha",step="c1"} 7' in text
+    assert 'load_step_state{source="alpha",step="a1"} 7' in text and 'load_step_state{source="alpha",step="c1"} 7' in text
     assert "load_complete 1" in text and 'load_steps{state="done"} 1' in text
     running = exporter.render(SNAPSHOT)
-    assert "load_complete 0" in running and 'load_step_state{lane="A",source="alpha",step="a1"} 5' in running
+    assert "load_complete 0" in running and 'load_step_state{source="alpha",step="a1"} 5' in running
 
 
 def test_the_exporter_writes_a_code_per_step_and_a_count_per_state_zeros_included():
     text = exporter.render(SNAPSHOT)
-    assert 'load_step_state{lane="A",source="alpha",step="a1"} 5' in text and 'load_step_state{lane="C",source="alpha",step="c1"} 6' in text
+    assert 'load_step_state{source="alpha",step="a1"} 5' in text and 'load_step_state{source="alpha",step="c1"} 6' in text
     for state in design.CODE:
         assert f'load_steps{{state="{state}"}}' in text
     assert 'load_steps{state="stalled"} 0' in text and "load_machine_load_per_core 0.5" in text
