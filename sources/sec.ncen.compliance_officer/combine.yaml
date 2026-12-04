@@ -1,0 +1,22 @@
+pass:
+  readings: {rows: {all: compliance-officers.yaml}}
+# Each CRD with its latest row whole (`latest`: the name as that filing gives it), latest by filing date,
+# then accession number, and every registrant it is named by, with that filing's date (`registrants`, one
+# per filing). One record per CRD: the Merge Stage binds by CRD, and a CRD in two records of one bundle
+# would make two Persons. Pin canonical JSON of this file as the source.combine contract.
+execution:
+  profile: source.combine
+combine:
+  max_rows: 1000000
+  groups:
+    latest_row: {source: rows, table: person_row, key: crd, value: ., mode: last, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, checks: {}, where: {}}
+    named_by: {source: rows, table: person_row, key: crd, value: ., mode: collect, order_by: [filed_at, accession_number, seqnum], distinct: true, sort_values: false, skip_null_values: true, checks: {}, where: {}}
+  tables:
+    person:
+      source: rows
+      table: person_row
+      checks: {}
+      where: {}
+      joins:
+        latest: {group: latest_row, key: crd, on_missing: error, replace: false}
+        registrants: {group: named_by, key: crd, on_missing: error, replace: false}

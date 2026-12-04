@@ -163,6 +163,11 @@ matching rule).
 |---|---|
 | `identifier` | The file's name. |
 | `version` | A whole number from 1. Any change to the file is a new version, so a normalizer an approved contract names never changes under it; a test holds each version's digest and fails on a change in place. |
+
+**A normalizer that drops characters needs the reading to store the identifier without them.** The store keeps an
+identifier as the reading states it, and matching looks up the normalized form: a value stored with the dropped
+characters (leading zeros) is never found by a later dataset that files the same identifier, so each dataset makes its
+own master. Strip in the reading what the normalizer strips, then prove it: stored identifiers equal distinct values.
 | `description` | What the identifier is, in plain words. |
 | `parts` | The identifier from left to right: each part a `length` and the `characters` it may hold: `digits`, `letters`, or one character such as `"#"`. |
 | `case` | `upper` (the value is upper-cased) or `as filed`. Outer spaces are always trimmed. |

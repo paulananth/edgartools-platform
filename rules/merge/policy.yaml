@@ -42,6 +42,16 @@ automatic_rules:
   rule_id: sec-ownership-person-cik
   rule_version: 2026-10-13.1
   verdict: bind
+- kind: person
+  family: binding
+  rule_id: ncen-director-crd
+  rule_version: 2026-12-03.crd
+  verdict: bind
+- kind: person
+  family: binding
+  rule_id: ncen-compliance-officer-crd
+  rule_version: 2026-12-03.crd
+  verdict: bind
 - kind: security
   family: classification
   rule_id: openfigi-listed
