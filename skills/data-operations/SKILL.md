@@ -17,7 +17,7 @@ load and never starts or resumes one ([execution boundary](../openmetadata/SKILL
 ## Load terminology
 
 A **load** covers its source **pipelines**. A **subpipeline** is one source and target that a lane can take, listed under
-`subpipelines` in `rules/load-jobs.yaml`. A **step** is an operation inside a subpipeline, such as `source.read` in `source.yaml`.
+`subpipelines` in `rules/load-jobs.yaml`. A subpipeline runs one or more **steps** declared in `source.yaml`, such as `source.read`.
 Use `load_jobs.py --closure --subpipelines <name>,...` to build the named load input. The Step Functions input field is `steps`.
 
 ## Find the root cause, silently
@@ -301,7 +301,7 @@ Work it out from counts before starting:
 2. **Wide and narrow steps.** A wide step has one unit per file or group
    (`source.read`). A narrow step is one unit per bundle (`mastering.merge`,
    `mdm.prepare`). Only more bundles at once shorten narrow steps in total.
-3. **Bundles and readers.** The workers a subpipeline can carry come from the compute it runs on, its capacity profile (`load_jobs.py --capacity <local | aws-small | aws-medium | aws-large>`, the profiles in `rules/load-jobs.yaml`): a worker is sized at half a gigabyte and four share a vCPU, so a 1 vCPU, 4 GB task carries up to 4 and a 2 vCPU, 8 GB task up to 8, and a bigger task a new profile with no code change. A subpipeline starts at the load jobs file's workers held to the profile's range, and a running load's workers change only by the limits stated for it, up first and down only for a stated reason ([HOSTED-LOADS](HOSTED-LOADS.md#adjusting-a-running-load)); `local` is this machine measured at half its memory. `--workers` is the processes on each subpipeline at either grain, shared out to a subpipeline with fewer units (Resource sizing (Edgar Intelligence runbook)); keep `--bundles` × `--workers` near the core count. `load` never starts more workers than a subpipeline has units left. A merge into shared masters stays at one bundle when memory is the limiter.
+3. **Bundles and readers.** The workers a subpipeline can carry come from the compute it runs on, its capacity profile (`load_jobs.py --capacity <local | aws-small | aws-medium | aws-large>`, the profiles in `rules/load-jobs.yaml`): a worker is sized at half a gigabyte and four share a vCPU, so a 1 vCPU, 4 GB task carries up to 4 and a 2 vCPU, 8 GB task up to 8, and a bigger task a new profile with no code change. A subpipeline starts at the load jobs file's workers held to the profile's range, and a running load's workers change only by the limits stated for it, up first and down only for a stated reason ([HOSTED-LOADS](HOSTED-LOADS.md#adjusting-a-running-load)); `local` is this machine measured at half its memory. `--workers` sets the worker budget for each subpipeline. Its steps use that budget at either grain, sharing it across the units of a step with fewer units than workers (Resource sizing (Edgar Intelligence runbook)); keep `--bundles` × `--workers` near the core count. `load` never starts more workers than a step has units left. A merge into shared masters stays at one bundle when memory is the limiter.
 4. **The bound.** Measure one bundle first (`load` prints each run's
    minutes). The load takes roughly (the number of bundles ÷ `--bundles`,
    rounded up) × that time.
@@ -353,7 +353,7 @@ grain is deleted. A captured file is read once however many targets read it: a l
 target of the stores wrote from the same content with the same rules and worker code (kept by content under the
 manifest root's `extracts` folder; a run makes its own when a taken one is removed), so give two targets that need the same extract the same rules file and context.
 A second target stays only where it is a second publication or lands another table. Do not write a source-specific driver script: a missing step is a gap in
-`load`, fixed there. `--workers` is the one setting an operator sizes: processes on each subpipeline. A source's
+`load`, fixed there. `--workers` sets the subpipeline worker budget used to run each of its steps. A source's
 `execution.workers` is threads inside one read unit, worth setting to 2 only where a unit reads many files.
 
 ## Operate the recurring loop

@@ -51,6 +51,6 @@ At the deadline, finish from collected evidence and mark unresolved fields `unav
 
 - `active_command_seconds` requires retained `time -p` real values.
 - `target_wall_seconds` requires first invocation start and final verified completion. If only Bookkeeping creation/completion times exist, call it `retained_run_span_seconds`, not target wall time.
-- Subpipeline intervals are event intervals, not CPU time; their sum is not wall time.
+- Subpipeline and step intervals are event intervals, not CPU time; their sum is not wall time.
 - Initialization requires exact request and READY evidence. Missing endpoints stay unavailable; never substitute file modification times.
 - Preserve raw timestamps and exact operation names. Report generation never resets, replays or starts production work for a sample.
