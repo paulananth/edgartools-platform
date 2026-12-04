@@ -24,6 +24,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 READY = "readiness.json"
@@ -41,6 +42,7 @@ CHECKS = {
     "LOGINS": "Every duty file's login connects to the databases of its duty",
     "STATE": "The run's state file is this store's, or will be set aside, before any step runs",
     "REGISTERED": "The merge policy and every Dataset Contract are registered, and every worker profile is granted",
+    "ACCOUNT": "The loader's store is an instance of the Snowflake account the load signs in to",
     "MIRRORED": "The managed mirror holds exactly the tables its record lists, each replicating, so Gold reads what the load writes",
 }
 MIRROR_OPERATOR = Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.env"
@@ -105,6 +107,7 @@ def evaluate(facts: dict, *, include_mirror: bool = True) -> list[dict]:
         check("LOGINS", bool(logins) and all(v == "answers" for v in logins.values()), logins),
         check("STATE", state is not None and state["verdict"] in ("fresh", "set aside", "same"), state),
         check("REGISTERED", reg is not None and reg["policies"] > 0 and reg["datasets"] > 0 and reg["profiles_granted"] >= reg["profiles"] > 0, reg),
+        check("ACCOUNT", facts["account"] == "this account", {"store": facts["account"]}),
     ]
     if include_mirror:
         results.append(check("MIRRORED", facts["mirror"] == "exact", {"mirror": facts["mirror"]}))
@@ -299,6 +302,31 @@ def mirror_fact(listing=None) -> str:
     return "exact"
 
 
+def account_fact(url: str, listing=None) -> str:
+    """"this account" when the store the loader writes is one of the instances the mirror operator's account lists, so a worker
+    file or a logins secret that still names another account's instance stops the load. Only the verdict is printed."""
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+        rows = (listing or run_as_mirror_operator)("SHOW POSTGRES INSTANCES")
+        hosts = {str(value).lower() for row in rows for key, value in row.items() if key.lower() == "host" and value}
+    except SnowflakeRefused as refused:
+        return f"unreadable (Snowflake error {refused})"
+    except Exception as exc:  # noqa: BLE001  a driver's or a parser's error can quote the address: its class only
+        return f"unreadable ({type(exc).__name__})"
+    if not hosts:
+        return "unreadable (the mirror operator lists no instance)"
+    return "this account" if host in hosts else "another account's instance"
+
+
+def worker_account_fact(env: dict) -> str:
+    import load_jobs
+    try:
+        url = load_jobs.data_url(env)
+    except Exception as exc:  # noqa: BLE001
+        return f"unreadable ({type(exc).__name__})"
+    return account_fact(url)
+
+
 class SnowflakeRefused(Exception):
     """The statement was not run: Snowflake's error number only (a driver error's text can name the account), or why it was not tried."""
 
@@ -333,6 +361,7 @@ def gather(stores: Path, *, include_mirror: bool = True) -> dict:
             "plan_missing": plan_missing(env), "loads_running": loads_running(), "loader_sessions": sessions,
             "logins": login_facts(stores), "state": state_facts(env),
             "registered": registration_facts(reader, env),
+            "account": worker_account_fact(env),
             "mirror": mirror_fact() if include_mirror else "deferred until the mirror is restarted"}
 
 

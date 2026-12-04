@@ -54,7 +54,8 @@ def facts(**changes):
     base = {"loader": {"limit": 300, "settings": {"work_mem": "64MB", "statement_timeout": "4h", "idle_in_transaction_session_timeout": "10min"}},
             "reference": {"codes": 7000, "specs": 20, "silver_tables": 20}, "plan_missing": 0, "loads_running": 0, "loader_sessions": 0,
             "logins": {"worker.env": "answers", "reader.env": "answers"}, "state": {"verdict": "fresh", "done_steps": 0},
-            "registered": {"policies": 1, "datasets": 18, "profiles": 10, "profiles_granted": 10}, "mirror": "exact"}
+            "registered": {"policies": 1, "datasets": 18, "profiles": 10, "profiles_granted": 10}, "mirror": "exact",
+            "account": "this account"}
     base.update(changes)
     return base
 
@@ -131,8 +132,24 @@ def test_each_unready_fact_fails_its_own_check(check, change):
     assert check in failed(facts(**change))
 
 
+@pytest.mark.parametrize("host, rows, verdict", [
+    ("here.invalid", [{"host": "HERE.invalid"}], "this account"),
+    ("former.invalid", [{"host": "here.invalid"}], "another account's instance"),
+    ("here.invalid", [], "unreadable (the mirror operator lists no instance)"),
+])
+def test_the_store_is_one_of_the_instances_the_loads_account_lists(host, rows, verdict):
+    found = readiness.account_fact(f"postgresql+psycopg2://loader:p-invented@{host}:5432/data", lambda _sql: rows)
+    assert found == verdict
+
+
+def test_a_store_on_another_account_stops_a_load_and_a_clear_preflight():
+    changed = facts(account="another account's instance")
+    assert failed(changed) == {"ACCOUNT"}
+    assert {r["id"] for r in readiness.evaluate(changed, include_mirror=False) if not r["ok"]} == {"ACCOUNT"}
+
+
 def test_the_gate_checks_live_operations_facts_only():
-    assert set(readiness.CHECKS) == {"GUARDS", "REFERENCE", "CAPTURES", "QUIET", "LOGINS", "STATE", "REGISTERED", "MIRRORED"}
+    assert set(readiness.CHECKS) == {"GUARDS", "REFERENCE", "CAPTURES", "QUIET", "LOGINS", "STATE", "REGISTERED", "ACCOUNT", "MIRRORED"}
 
 
 def test_load_jobs_starts_nothing_until_the_gate_is_open(tmp_path, monkeypatch, capsys):

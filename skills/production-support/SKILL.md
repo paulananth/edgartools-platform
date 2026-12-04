@@ -25,8 +25,9 @@ mechanism exists, return one bounded report rather than creating a new service.
 
 **Name the store before reading anything from it.** A run writes where its logins point, which need not be where the platform's
 connections point. Check that the store the run's logins name is on the account the platform's connection names (compare the host
-inside a script and print only yes or no), and that the run's store marker is that store's. A readiness pass, a service login that
-connects to the account, and completed steps prove none of this. A load expected to be a first load that finds work already
+inside a script and print only yes or no), and that the run's store marker is that store's. A pass of another check, a service login that
+connects to the account, and completed steps prove none of this; the gate's `ACCOUNT` check
+does, for the files it read. A load expected to be a first load that finds work already
 loaded, or open runs from another machine, is writing to a store with history: stop and check the store. When a report says steps
 completed, say which store holds their rows.
 

@@ -273,14 +273,17 @@ instance. Point every service connection's `account` at it, then, in order:
    rule and policy ([mdm_create_network_policy.sql](scripts/mdm_create_network_policy.sql)) and the Postgres instance; its stores,
    logins, AWS secrets and mirrors follow the data-operations runbook "Initialize a hosted store".
 4. Test every service connection with `select current_account()`; "JWT token is invalid" means the user is not made yet.
-5. Create the Postgres instance with `pg_connect.py --create` run by `uv run --python 3.12` (the system Python lacks `tomllib`);
+5. The instance's compute family must be one the managed mirror supports (`STANDARD_*` or `HIGHMEM_*`; a burstable family
+   blocks the mirror, and so every load). A resize is billable and needs the operator's word
+   ([resize template](../data-platform/scripts/resize_instance.sql)); the mirror operator, who owns the instance, runs it.
+   Create the Postgres instance with `pg_connect.py --create` run by `uv run --python 3.12` (the system Python lacks `tomllib`);
    send its output to a private file, since it holds the administrator's login. After a partly failed `apply`, run `plan` again:
    the saved plan is stale.
 6. The private connection files and the loader's logins secret name an instance, not a connection: they keep naming the former
    account's store until the stores are initialized on the new instance and the secret is deployed from the new files. The
    readiness gate proves a store is ready, never which account holds it, and a service connection that reaches the new account
-   proves nothing about the store. Before a load, check inside a script that the worker file's host is the new instance's and
-   print only yes or no. Copy the former files aside before provisioning, so the former store stays readable.
+   proves nothing about the store. The gate's `ACCOUNT` check fails on a store that is not an instance of the account the
+   mirror operator signs in to, so point the mirror operator's file at the new account first. Copy the former files aside before provisioning, so the former store stays readable.
 7. Read back a load's counts before its account is dropped: dropping an account drops its hosted store, and a reload is a full run.
 
 A finding about a person's own account (their MFA, their password) has no code fix: it is reported, and closes by the
