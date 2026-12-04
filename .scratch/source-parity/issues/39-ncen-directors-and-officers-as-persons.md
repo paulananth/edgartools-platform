@@ -23,7 +23,7 @@ The directors' names: 2,209 distinct, 1,072 of them under two or more registrant
   - The CRD column is never blank: "N/A" stands in for no CRD, and every other value is a 9-digit number. Counting "N/A" as missing:
   - Directors: 24,150 rows, 3,195 with a CRD (13.2%), 557 distinct CRDs, 22 CRDs under two spellings of the name, 3 names under two CRDs. 3,297 distinct names, 1,510 under two or more registrants. 558 rows without a CRD carry a name that has a CRD elsewhere.
   - Chief compliance officers: 3,401 rows, 1,693 with a CRD (49.8%), 276 distinct CRDs, 26 under two spellings, 3 names under two CRDs. 580 distinct names, 300 under two or more registrants. 80 rows without a CRD carry a name that has a CRD elsewhere.
-- [ ] Decision recorded by the operator: how a director or officer with no CRD is identified (an id made from the name and the registrant's complex, or left silver-only)
+- [x] Decision recorded by the operator: how a director or officer with no CRD is identified (an id made from the name and the registrant's complex, or left silver-only) (2026-12-03 21:38 ET; operator, "Yes, CRD only", answering the recommendation: a person with a CRD is a Person master; a person without one stays in silver only, and a name never joins. Evidence: the profile above, 87% of director rows and 50% of officer rows carry no CRD, and one name can be two people on unrelated boards)
 - [ ] Person kind's identifier grammar for a CRD, the merge rule and the relationship type (director of, chief compliance officer of) named from the source's own terms, in the rules files
 - [ ] A mastering target for each of the two tables; the Merge Stage loads them on a disposable store, counts only
 - [ ] Hosted run and catalog read-back
