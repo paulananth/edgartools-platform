@@ -54,8 +54,8 @@ def render(snapshot: dict, age: float = 0.0) -> str:
     counts = {name: 0 for name, *_ in design.STATES}
     for step in snapshot["steps"]:
         counts[step["state"]] += 1  # the tiles keep their counts; the lanes go grey once the load has finished
-        lines.append(sample("load_step_state", design.CODE["complete" if complete else step["state"]], lane=step["lane"], step=step["name"]))
-        lines.append(sample("load_step_info", 1, lane=step["lane"], step=step["name"], state=step["state"],
+        lines.append(sample("load_step_state", design.CODE["complete" if complete else step["state"]], lane=step["lane"], source=step["source"], step=step["name"]))
+        lines.append(sample("load_step_info", 1, lane=step["lane"], source=step["source"], step=step["name"], state=step["state"],
                             waits_for=", ".join(step["waits_for"])))
     lines += [sample("load_steps", count, state=state) for state, count in counts.items()]
     for row in snapshot["running"]:

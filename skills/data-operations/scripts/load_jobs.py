@@ -1367,7 +1367,7 @@ def status_snapshot(steps: list[dict], state: Path, reader_url: str | None, samp
     return {"run": RUN, "time": f"{clock():%H:%M}", "total": len(steps), "done": len(done & names), "failed": len(failed & names),
             "complete": load_complete(text), "writes": rate,
             "lock_waiters": waiters, "sessions": sessions, "machine": machine_reading(), "running": rows,
-            "steps": [{"name": s["name"], "lane": s["lane"], "waits_for": sorted(s.get("waits_for") or []),
+            "steps": [{"name": s["name"], "lane": s["lane"], "source": s["source"], "waits_for": sorted(s.get("waits_for") or []),
                        "state": "done" if s["name"] in done else "failed" if s["name"] in failed and s["name"] not in kinds
                        else kinds.get(s["name"], "waiting")} for s in steps]}
 
