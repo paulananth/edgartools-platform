@@ -1,0 +1,47 @@
+table: ncen_fund_interfund_borrowing
+definition: Interfund borrowing (Form N-CEN Item C.20).
+grain: one row per interfund borrowing of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: borrowing_loan_average
+  type: DECIMAL(23,10)
+  nullable: false
+  definition: What was the average amount of the interfund loan when the loan was outstanding?
+  source: BORROWING_LOAN_AVERAGE
+  sensitivity: none
+- name: borrowing_days_outstanding
+  type: BIGINT
+  nullable: false
+  definition: What was the number of days that the interfund loan was outstanding?
+  source: BORROWING_DAYS_OUTSTANDING
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

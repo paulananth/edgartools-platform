@@ -9,9 +9,8 @@
 # (FUND_ID) its filing date (`filed_at`); this reading streams ADVISER.tsv once;
 # combine.yaml gives each row its adviser's latest row and first filing date;
 # the Merge Stage takes one record per CRD.
-# Left out: the adviser's state, country and affiliation (detail of one
-# filing's row) and its start and end dates, which only 1,245 and 527 rows of
-# 23,859 state (the links are dated by the filing instead).
+# The master holds what identifies the adviser; the rest of each row (state, country, affiliation, the dates only some rows state) lands in
+# silver (silver-ncen_fund_adviser.yaml), and the links are dated by the filing.
 source: sec.ncen.adviser
 pass:
   name: advisers
@@ -30,6 +29,15 @@ bookkeeping:
       # The combine's rows are the records, one per adviser (`distinct_on`); no reduce or record step.
       extract: combine.yaml
       master: {keys: {dataset: sec.ncen.adviser.v1, distinct_on: [crd], table: adviser}}
+    # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml).
+    # A row's master is found by a join on `master_binding`. The quarter comes in as the run fact `period`.
+    ncen_fund_adviser:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_adviser-csv.yaml
+      silver:
+        - {name: land_ncen_fund_adviser, land: {silver: ncen_fund_adviser, table: ncen_fund_adviser}}
 execution:
   profile: source.read
   workers: 1

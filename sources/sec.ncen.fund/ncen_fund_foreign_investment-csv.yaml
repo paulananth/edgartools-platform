@@ -1,0 +1,58 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: FOREIGN_INVESTMENT.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_fund_foreign_investment:
+      each: record
+      key:
+      - fund_id
+      - row
+      columns:
+        fund_id:
+          text:
+            path: FUND_ID
+            path_mode: member
+        row:
+          ordinal: {}
+        foreign_subsidiary_name:
+          text:
+            path: FOREIGN_SUBSIDIARY_NAME
+            path_mode: member
+            null_if:
+            - ''
+        foreign_subsidiary_lei:
+          text:
+            path: FOREIGN_SUBSIDIARY_LEI
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_fund_foreign_investment_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

@@ -1,0 +1,95 @@
+table: ncen_unit_trust_contract_security
+definition: Information on the security issued through the separate account (Form N-CEN Item F.14).
+grain: one row per contract security of a unit investment trust
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: security_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name of the security
+  source: SECURITY_NAME
+  sensitivity: none
+- name: contract_id
+  type: VARCHAR
+  nullable: false
+  definition: Contract identification number
+  source: CONTRACT_ID
+  sensitivity: none
+- name: total_asset
+  type: DECIMAL(25,10)
+  nullable: false
+  definition: Total assets attributable to the security
+  source: TOTAL_ASSET
+  sensitivity: none
+- name: num_contract_sold
+  type: BIGINT
+  nullable: false
+  definition: Number of contracts sold during the reporting period
+  source: NUM_CONTRACT_SOLD
+  sensitivity: none
+- name: gross_premium_received
+  type: DECIMAL(27,12)
+  nullable: false
+  definition: Gross premiums received during the reporting period
+  source: GROSS_PREMIUM_RECEIVED
+  sensitivity: none
+- name: gross_premium_received_sec1035
+  type: DECIMAL(21,7)
+  nullable: false
+  definition: Gross premiums received pursuant to section 1035 exchanges
+  source: GROSS_PREMIUM_RECEIVED_SEC1035
+  sensitivity: none
+- name: num_contract_affected_paid
+  type: BIGINT
+  nullable: false
+  definition: Number of contracts affected in connection with premiums paid in pursuant to section 1035 exchanges
+  source: NUM_CONTRACT_AFFECTED_PAID
+  sensitivity: none
+- name: contract_value_redeemed
+  type: DECIMAL(27,12)
+  nullable: false
+  definition: Amount of contract value redeemed during the reporting period
+  source: CONTRACT_VALUE_REDEEMED
+  sensitivity: none
+- name: contrac_value_redeemed_sec1035
+  type: DECIMAL(24,10)
+  nullable: false
+  definition: Amount of contract value redeemed pursuant to section 1035 exchanges
+  source: CONTRAC_VALUE_REDEEMED_SEC1035
+  sensitivity: none
+- name: num_contract_affected_redeemed
+  type: BIGINT
+  nullable: false
+  definition: Number of contracts affected in connection with contract value redeemed pursuant to section 1035 exchanges
+  source: NUM_CONTRACT_AFFECTED_REDEEMED
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

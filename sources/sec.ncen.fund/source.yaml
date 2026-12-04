@@ -30,9 +30,8 @@
 # is the capacity dropped. Over four quarters 398 series file twice in one
 # quarter and 5 of them name other advisers in the later filing, so only the
 # latest filing's advisers are read.
-# Left out: the report's other columns (fund type flags, fees, returns),
-# detail of an annual report, not of the Fund; the series' advisers and share
-# classes are their own parts.
+# The master holds the series; the rest of the report (type flags, fees, returns) lands in silver, one table per table of the data set
+# (silver-ncen_fund*.yaml); the series' advisers and share classes are their own parts.
 source: sec.ncen.fund
 pass:
   name: filings
@@ -54,6 +53,190 @@ bookkeeping:
       # The combine's rows are the records, one per series; no record step.
       extract: advisers-combine.yaml
       master: {keys: {dataset: sec.ncen.fund.v1, table: fund}}
+    # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml).
+    # A row's master is found by a join on `master_binding`. The quarter comes in as the run fact `period`.
+    ncen_fund:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund-csv.yaml
+      silver:
+        - {name: land_ncen_fund, land: {silver: ncen_fund, table: ncen_fund}}
+    ncen_fund_administrator:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_administrator-csv.yaml
+      silver:
+        - {name: land_ncen_fund_administrator, land: {silver: ncen_fund_administrator, table: ncen_fund_administrator}}
+    ncen_fund_authorized_participant:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_authorized_participant-csv.yaml
+      silver:
+        - {name: land_ncen_fund_authorized_participant, land: {silver: ncen_fund_authorized_participant, table: ncen_fund_authorized_participant}}
+    ncen_fund_broker:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_broker-csv.yaml
+      silver:
+        - {name: land_ncen_fund_broker, land: {silver: ncen_fund_broker, table: ncen_fund_broker}}
+    ncen_fund_broker_dealer:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_broker_dealer-csv.yaml
+      silver:
+        - {name: land_ncen_fund_broker_dealer, land: {silver: ncen_fund_broker_dealer, table: ncen_fund_broker_dealer}}
+    ncen_fund_collateral_manager:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_collateral_manager-csv.yaml
+      silver:
+        - {name: land_ncen_fund_collateral_manager, land: {silver: ncen_fund_collateral_manager, table: ncen_fund_collateral_manager}}
+    ncen_fund_credit_line:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_credit_line-csv.yaml
+      silver:
+        - {name: land_ncen_fund_credit_line, land: {silver: ncen_fund_credit_line, table: ncen_fund_credit_line}}
+    ncen_fund_credit_line_lender:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_credit_line_lender-csv.yaml
+      silver:
+        - {name: land_ncen_fund_credit_line_lender, land: {silver: ncen_fund_credit_line_lender, table: ncen_fund_credit_line_lender}}
+    ncen_fund_credit_line_user:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_credit_line_user-csv.yaml
+      silver:
+        - {name: land_ncen_fund_credit_line_user, land: {silver: ncen_fund_credit_line_user, table: ncen_fund_credit_line_user}}
+    ncen_fund_custodian:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_custodian-csv.yaml
+      silver:
+        - {name: land_ncen_fund_custodian, land: {silver: ncen_fund_custodian, table: ncen_fund_custodian}}
+    ncen_fund_debt_default:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_debt_default-csv.yaml
+      silver:
+        - {name: land_ncen_fund_debt_default, land: {silver: ncen_fund_debt_default, table: ncen_fund_debt_default}}
+    ncen_fund_etf:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_etf-csv.yaml
+      silver:
+        - {name: land_ncen_fund_etf, land: {silver: ncen_fund_etf, table: ncen_fund_etf}}
+    ncen_fund_exchange:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_exchange-csv.yaml
+      silver:
+        - {name: land_ncen_fund_exchange, land: {silver: ncen_fund_exchange, table: ncen_fund_exchange}}
+    ncen_fund_feeder:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_feeder-csv.yaml
+      silver:
+        - {name: land_ncen_fund_feeder, land: {silver: ncen_fund_feeder, table: ncen_fund_feeder}}
+    ncen_fund_foreign_investment:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_foreign_investment-csv.yaml
+      silver:
+        - {name: land_ncen_fund_foreign_investment, land: {silver: ncen_fund_foreign_investment, table: ncen_fund_foreign_investment}}
+    ncen_fund_interfund_borrowing:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_interfund_borrowing-csv.yaml
+      silver:
+        - {name: land_ncen_fund_interfund_borrowing, land: {silver: ncen_fund_interfund_borrowing, table: ncen_fund_interfund_borrowing}}
+    ncen_fund_interfund_lending:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_interfund_lending-csv.yaml
+      silver:
+        - {name: land_ncen_fund_interfund_lending, land: {silver: ncen_fund_interfund_lending, table: ncen_fund_interfund_lending}}
+    ncen_fund_lending_indemnity_provider:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_lending_indemnity_provider-csv.yaml
+      silver:
+        - {name: land_ncen_fund_lending_indemnity_provider, land: {silver: ncen_fund_lending_indemnity_provider, table: ncen_fund_lending_indemnity_provider}}
+    ncen_fund_master:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_master-csv.yaml
+      silver:
+        - {name: land_ncen_fund_master, land: {silver: ncen_fund_master, table: ncen_fund_master}}
+    ncen_fund_pricing_service:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_pricing_service-csv.yaml
+      silver:
+        - {name: land_ncen_fund_pricing_service, land: {silver: ncen_fund_pricing_service, table: ncen_fund_pricing_service}}
+    ncen_fund_principal_transaction:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_principal_transaction-csv.yaml
+      silver:
+        - {name: land_ncen_fund_principal_transaction, land: {silver: ncen_fund_principal_transaction, table: ncen_fund_principal_transaction}}
+    ncen_fund_rights_offering:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_rights_offering-csv.yaml
+      silver:
+        - {name: land_ncen_fund_rights_offering, land: {silver: ncen_fund_rights_offering, table: ncen_fund_rights_offering}}
+    ncen_fund_security_item:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_security_item-csv.yaml
+      silver:
+        - {name: land_ncen_fund_security_item, land: {silver: ncen_fund_security_item, table: ncen_fund_security_item}}
+    ncen_fund_security_lending:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_security_lending-csv.yaml
+      silver:
+        - {name: land_ncen_fund_security_lending, land: {silver: ncen_fund_security_lending, table: ncen_fund_security_lending}}
+    ncen_fund_servicing_agent:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_servicing_agent-csv.yaml
+      silver:
+        - {name: land_ncen_fund_servicing_agent, land: {silver: ncen_fund_servicing_agent, table: ncen_fund_servicing_agent}}
+    ncen_fund_transfer_agent:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_transfer_agent-csv.yaml
+      silver:
+        - {name: land_ncen_fund_transfer_agent, land: {silver: ncen_fund_transfer_agent, table: ncen_fund_transfer_agent}}
 execution:
   profile: source.read
   workers: 1

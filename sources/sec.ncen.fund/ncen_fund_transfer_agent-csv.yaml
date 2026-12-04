@@ -1,0 +1,94 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: TRANSFER_AGENT.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_fund_transfer_agent:
+      each: record
+      key:
+      - fund_id
+      - row
+      columns:
+        fund_id:
+          text:
+            path: FUND_ID
+            path_mode: member
+        row:
+          ordinal: {}
+        source:
+          text:
+            path: SOURCE
+            path_mode: member
+            null_if:
+            - ''
+        transferagent_name:
+          text:
+            path: TRANSFERAGENT_NAME
+            path_mode: member
+            null_if:
+            - ''
+        file_num:
+          text:
+            path: FILE_NUM
+            path_mode: member
+            null_if:
+            - ''
+        transferagent_lei:
+          text:
+            path: TRANSFERAGENT_LEI
+            path_mode: member
+            null_if:
+            - ''
+        state:
+          text:
+            path: STATE
+            path_mode: member
+            null_if:
+            - ''
+        country:
+          text:
+            path: COUNTRY
+            path_mode: member
+            null_if:
+            - ''
+        is_affiliated:
+          text:
+            path: IS_AFFILIATED
+            path_mode: member
+            null_if:
+            - ''
+        is_subtransfer_agent:
+          text:
+            path: IS_SUBTRANSFER_AGENT
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_fund_transfer_agent_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

@@ -1,0 +1,71 @@
+table: ncen_unit_trust_divestment
+definition: Each divested security under 13(c) of the Act (15 U.S.C. 80a-13(c)) (Form N-CEN Item F.17).
+grain: one row per divestment of a unit investment trust
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: issuer_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name of the issuer
+  source: ISSUER_NAME
+  sensitivity: none
+- name: ticker
+  type: VARCHAR
+  nullable: false
+  definition: Ticker symbol
+  source: TICKER
+  sensitivity: none
+- name: cusip
+  type: VARCHAR
+  nullable: false
+  definition: CUSIP number
+  source: CUSIP
+  sensitivity: none
+- name: divested_num_shares
+  type: BIGINT
+  nullable: false
+  definition: Total number of shares or, for debt securities, principal amount divested
+  source: DIVESTED_NUM_SHARES
+  sensitivity: none
+- name: divested_date
+  type: VARCHAR
+  nullable: false
+  definition: Date that the securities were divested
+  source: DIVESTED_DATE
+  sensitivity: none
+- name: statute_name
+  type: VARCHAR
+  nullable: false
+  definition: Name of the statute that added the provision of section 13(c) in accordance with which the securities were divested
+  source: STATUTE_NAME
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

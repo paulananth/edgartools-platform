@@ -1,0 +1,71 @@
+table: ncen_unit_trust_depositor
+definition: Each depositor (Form N-CEN Item F.1).
+grain: one row per depositor of a unit investment trust
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: depositor_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name
+  source: DEPOSITOR_NAME
+  sensitivity: none
+- name: crd_num
+  type: VARCHAR
+  nullable: false
+  definition: CRD number
+  source: CRD_NUM
+  sensitivity: none
+- name: depositor_lei
+  type: VARCHAR
+  nullable: true
+  definition: LEI
+  source: DEPOSITOR_LEI
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: false
+  definition: State
+  source: STATE
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: Country
+  source: COUNTRY
+  sensitivity: none
+- name: ultimate_parent_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name of ultimate parent of depositor
+  source: ULTIMATE_PARENT_NAME
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

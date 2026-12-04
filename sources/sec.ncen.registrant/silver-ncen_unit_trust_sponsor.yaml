@@ -1,0 +1,65 @@
+table: ncen_unit_trust_sponsor
+definition: Each sponsor (Form N-CEN Item F.4).
+grain: one row per sponsor of a unit investment trust
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: sponsor_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name
+  source: SPONSOR_NAME
+  sensitivity: none
+- name: crd_num
+  type: VARCHAR
+  nullable: false
+  definition: CRD number, if any
+  source: CRD_NUM
+  sensitivity: none
+- name: sponsor_lei
+  type: VARCHAR
+  nullable: true
+  definition: LEI, if any
+  source: SPONSOR_LEI
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: false
+  definition: State, if applicable
+  source: STATE
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: Country
+  source: COUNTRY
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

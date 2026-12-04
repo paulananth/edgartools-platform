@@ -1,0 +1,238 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: ETF.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_fund_etf:
+      each: record
+      key:
+      - fund_id
+      - row
+      columns:
+        fund_id:
+          text:
+            path: FUND_ID
+            path_mode: member
+        row:
+          ordinal: {}
+        fund_name:
+          text:
+            path: FUND_NAME
+            path_mode: member
+            null_if:
+            - ''
+        series_id:
+          text:
+            path: SERIES_ID
+            path_mode: member
+            null_if:
+            - ''
+        is_collateral_required:
+          text:
+            path: IS_COLLATERAL_REQUIRED
+            path_mode: member
+            null_if:
+            - ''
+        num_shares_per_creation_unit:
+          text:
+            path: NUM_SHARES_PER_CREATION_UNIT
+            path_mode: member
+            null_if:
+            - ''
+        redeemed_shares_per_creation_unit:
+          text:
+            path: REDEEMED_SHARES_PER_CREATION_UNIT
+            path_mode: member
+            null_if:
+            - ''
+        purchased_avg_pct_cash:
+          text:
+            path: PURCHASED_AVG_PCT_CASH
+            path_mode: member
+            null_if:
+            - ''
+        purchased_stdv_pct_cash:
+          text:
+            path: PURCHASED_STDV_PCT_CASH
+            path_mode: member
+            null_if:
+            - ''
+        purchased_avg_pct_non_cash:
+          text:
+            path: PURCHASED_AVG_PCT_NON_CASH
+            path_mode: member
+            null_if:
+            - ''
+        purchased_stdv_pct_non_cash:
+          text:
+            path: PURCHASED_STDV_PCT_NON_CASH
+            path_mode: member
+            null_if:
+            - ''
+        redeemed_avg_pct_cash:
+          text:
+            path: REDEEMED_AVG_PCT_CASH
+            path_mode: member
+            null_if:
+            - ''
+        redeemed_stdv_pct_cash:
+          text:
+            path: REDEEMED_STDV_PCT_CASH
+            path_mode: member
+            null_if:
+            - ''
+        redeemed_avg_pct_non_cash:
+          text:
+            path: REDEEMED_AVG_PCT_NON_CASH
+            path_mode: member
+            null_if:
+            - ''
+        redeemed_stdv_pct_non_cash:
+          text:
+            path: REDEEMED_STDV_PCT_NON_CASH
+            path_mode: member
+            null_if:
+            - ''
+        purch_avg_fee_per_unit:
+          text:
+            path: PURCH_AVG_FEE_PER_UNIT
+            path_mode: member
+            null_if:
+            - ''
+        purch_avg_fee_same_day:
+          text:
+            path: PURCH_AVG_FEE_SAME_DAY
+            path_mode: member
+            null_if:
+            - ''
+        purch_avg_fee_percentage:
+          text:
+            path: PURCH_AVG_FEE_PERCENTAGE
+            path_mode: member
+            null_if:
+            - ''
+        purch_avg_fee_cash_per_unit:
+          text:
+            path: PURCH_AVG_FEE_CASH_PER_UNIT
+            path_mode: member
+            null_if:
+            - ''
+        purch_avg_fee_cash_same_day:
+          text:
+            path: PURCH_AVG_FEE_CASH_SAME_DAY
+            path_mode: member
+            null_if:
+            - ''
+        purch_avg_fee_cash_percentage:
+          text:
+            path: PURCH_AVG_FEE_CASH_PERCENTAGE
+            path_mode: member
+            null_if:
+            - ''
+        redeem_avg_fee_per_unit:
+          text:
+            path: REDEEM_AVG_FEE_PER_UNIT
+            path_mode: member
+            null_if:
+            - ''
+        redeem_avg_fee_same_day:
+          text:
+            path: REDEEM_AVG_FEE_SAME_DAY
+            path_mode: member
+            null_if:
+            - ''
+        redeem_avg_fee_percentage:
+          text:
+            path: REDEEM_AVG_FEE_PERCENTAGE
+            path_mode: member
+            null_if:
+            - ''
+        redeem_avg_fee_cash_per_unit:
+          text:
+            path: REDEEM_AVG_FEE_CASH_PER_UNIT
+            path_mode: member
+            null_if:
+            - ''
+        redeem_avg_fee_cash_same_day:
+          text:
+            path: REDEEM_AVG_FEE_CASH_SAME_DAY
+            path_mode: member
+            null_if:
+            - ''
+        redeem_avg_fee_cash_percentage:
+          text:
+            path: REDEEM_AVG_FEE_CASH_PERCENTAGE
+            path_mode: member
+            null_if:
+            - ''
+        is_perf_tracked_affilia_person:
+          text:
+            path: IS_PERF_TRACKED_AFFILIA_PERSON
+            path_mode: member
+            null_if:
+            - ''
+        is_perf_tracked_exclusively:
+          text:
+            path: IS_PERF_TRACKED_EXCLUSIVELY
+            path_mode: member
+            null_if:
+            - ''
+        annual_diff_b4_fee_expense:
+          text:
+            path: ANNUAL_DIFF_B4_FEE_EXPENSE
+            path_mode: member
+            null_if:
+            - ''
+        annual_diff_after_fee_expense:
+          text:
+            path: ANNUAL_DIFF_AFTER_FEE_EXPENSE
+            path_mode: member
+            null_if:
+            - ''
+        annual_stdv_b4_fee_expense:
+          text:
+            path: ANNUAL_STDV_B4_FEE_EXPENSE
+            path_mode: member
+            null_if:
+            - ''
+        annual_stdv_after_fee_expense:
+          text:
+            path: ANNUAL_STDV_AFTER_FEE_EXPENSE
+            path_mode: member
+            null_if:
+            - ''
+        is_fund_in_kind_etf:
+          text:
+            path: IS_FUND_IN_KIND_ETF
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_fund_etf_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

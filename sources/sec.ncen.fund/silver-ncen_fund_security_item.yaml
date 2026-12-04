@@ -1,0 +1,72 @@
+table: ncen_fund_security_item
+definition: Securities issued by the registrant, with each row having FUND_ID and SECURITY_RELATED_ITEM_SEQNUM as their keys
+  (Form N-CEN Item D.1).
+grain: one row per security related item of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: security_related_item_seqnum
+  type: BIGINT
+  nullable: false
+  definition: Security lending sequence number
+  source: SECURITY_RELATED_ITEM_SEQNUM
+  sensitivity: none
+- name: description
+  type: VARCHAR
+  nullable: false
+  definition: Securities issued by Registrant
+  source: DESCRIPTION
+  sensitivity: none
+- name: security_class_title
+  type: VARCHAR
+  nullable: false
+  definition: Title of class
+  source: SECURITY_CLASS_TITLE
+  sensitivity: none
+- name: other_security_description
+  type: VARCHAR
+  nullable: true
+  definition: Description of Other security type
+  source: OTHER_SECURITY_DESCRIPTION
+  sensitivity: none
+- name: exchange
+  type: VARCHAR
+  nullable: false
+  definition: Exchange where listed
+  source: EXCHANGE
+  sensitivity: none
+- name: ticker_symbol
+  type: VARCHAR
+  nullable: false
+  definition: Ticker symbol
+  source: TICKER_SYMBOL
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

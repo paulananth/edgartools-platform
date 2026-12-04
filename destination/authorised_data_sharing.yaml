@@ -397,3 +397,188 @@ tables:
   scope: history
   grain: one row per website of a filing's registrant
   requirement: sources/sec.ncen.registrant/silver-ncen_registrant_website.yaml
+- layer: silver
+  table: ncen_fund
+  scope: history
+  grain: one row per fund series report
+  requirement: sources/sec.ncen.fund/silver-ncen_fund.yaml
+- layer: silver
+  table: ncen_fund_administrator
+  scope: history
+  grain: one row per administrator of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_administrator.yaml
+- layer: silver
+  table: ncen_fund_authorized_participant
+  scope: history
+  grain: one row per authorized participant of an exchange-traded fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_authorized_participant.yaml
+- layer: silver
+  table: ncen_fund_broker
+  scope: history
+  grain: one row per broker of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_broker.yaml
+- layer: silver
+  table: ncen_fund_broker_dealer
+  scope: history
+  grain: one row per affiliated broker-dealer of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_broker_dealer.yaml
+- layer: silver
+  table: ncen_fund_collateral_manager
+  scope: history
+  grain: one row per collateral manager of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_collateral_manager.yaml
+- layer: silver
+  table: ncen_fund_credit_line
+  scope: history
+  grain: one row per line of credit of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_credit_line.yaml
+- layer: silver
+  table: ncen_fund_credit_line_lender
+  scope: history
+  grain: one row per institution that lends under a line of credit
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_credit_line_lender.yaml
+- layer: silver
+  table: ncen_fund_credit_line_user
+  scope: history
+  grain: one row per fund that uses a line of credit
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_credit_line_user.yaml
+- layer: silver
+  table: ncen_fund_custodian
+  scope: history
+  grain: one row per custodian of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_custodian.yaml
+- layer: silver
+  table: ncen_fund_debt_default
+  scope: history
+  grain: one row per long-term debt default of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_debt_default.yaml
+- layer: silver
+  table: ncen_fund_etf
+  scope: history
+  grain: one row per exchange-traded fund report
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_etf.yaml
+- layer: silver
+  table: ncen_fund_exchange
+  scope: history
+  grain: one row per exchange a fund's security trades on
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_exchange.yaml
+- layer: silver
+  table: ncen_fund_feeder
+  scope: history
+  grain: one row per feeder fund of a master fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_feeder.yaml
+- layer: silver
+  table: ncen_fund_foreign_investment
+  scope: history
+  grain: one row per foreign investment of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_foreign_investment.yaml
+- layer: silver
+  table: ncen_fund_interfund_borrowing
+  scope: history
+  grain: one row per interfund borrowing of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_interfund_borrowing.yaml
+- layer: silver
+  table: ncen_fund_interfund_lending
+  scope: history
+  grain: one row per interfund lending of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_interfund_lending.yaml
+- layer: silver
+  table: ncen_fund_lending_indemnity_provider
+  scope: history
+  grain: one row per securities lending indemnity provider
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_lending_indemnity_provider.yaml
+- layer: silver
+  table: ncen_fund_master
+  scope: history
+  grain: one row per master fund of a feeder fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_master.yaml
+- layer: silver
+  table: ncen_fund_pricing_service
+  scope: history
+  grain: one row per pricing service of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_pricing_service.yaml
+- layer: silver
+  table: ncen_fund_principal_transaction
+  scope: history
+  grain: one row per principal transaction counterparty of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_principal_transaction.yaml
+- layer: silver
+  table: ncen_fund_rights_offering
+  scope: history
+  grain: one row per rights offering of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_rights_offering.yaml
+- layer: silver
+  table: ncen_fund_security_item
+  scope: history
+  grain: one row per security related item of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_security_item.yaml
+- layer: silver
+  table: ncen_fund_security_lending
+  scope: history
+  grain: one row per securities lending agent of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_security_lending.yaml
+- layer: silver
+  table: ncen_fund_servicing_agent
+  scope: history
+  grain: one row per shareholder servicing agent of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_servicing_agent.yaml
+- layer: silver
+  table: ncen_fund_transfer_agent
+  scope: history
+  grain: one row per transfer agent of a fund
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_transfer_agent.yaml
+- layer: silver
+  table: ncen_fund_adviser
+  scope: history
+  grain: one row per adviser or sub-adviser of a fund
+  requirement: sources/sec.ncen.adviser/silver-ncen_fund_adviser.yaml
+- layer: silver
+  table: ncen_fund_class_shares
+  scope: history
+  grain: one row per share class of a fund
+  requirement: sources/sec.ncen.class/silver-ncen_fund_class_shares.yaml
+- layer: silver
+  table: ncen_unit_trust
+  scope: history
+  grain: one row per unit investment trust report
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust.yaml
+- layer: silver
+  table: ncen_unit_trust_administrator
+  scope: history
+  grain: one row per administrator of a unit investment trust
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_administrator.yaml
+- layer: silver
+  table: ncen_unit_trust_contract_security
+  scope: history
+  grain: one row per contract security of a unit investment trust
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_contract_security.yaml
+- layer: silver
+  table: ncen_unit_trust_depositor
+  scope: history
+  grain: one row per depositor of a unit investment trust
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_depositor.yaml
+- layer: silver
+  table: ncen_unit_trust_divestment
+  scope: history
+  grain: one row per divestment of a unit investment trust
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_divestment.yaml
+- layer: silver
+  table: ncen_unit_trust_held_security
+  scope: history
+  grain: one row per security a registrant holds, as a trust reports it
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_held_security.yaml
+- layer: silver
+  table: ncen_unit_trust_series
+  scope: history
+  grain: one row per series CIK of a unit investment trust
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_series.yaml
+- layer: silver
+  table: ncen_unit_trust_sponsor
+  scope: history
+  grain: one row per sponsor of a unit investment trust
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_sponsor.yaml
+- layer: silver
+  table: ncen_unit_trust_trustee
+  scope: history
+  grain: one row per trustee of a unit investment trust
+  requirement: sources/sec.ncen.registrant/silver-ncen_unit_trust_trustee.yaml

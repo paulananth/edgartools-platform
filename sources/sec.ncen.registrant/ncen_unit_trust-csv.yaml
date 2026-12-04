@@ -1,0 +1,142 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: UIT.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_unit_trust:
+      each: record
+      key:
+      - accession_number
+      - row
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+        row:
+          ordinal: {}
+        is_admin_hired_fired:
+          text:
+            path: IS_ADMIN_HIRED_FIRED
+            path_mode: member
+            null_if:
+            - ''
+        is_seperate_acct:
+          text:
+            path: IS_SEPERATE_ACCT
+            path_mode: member
+            null_if:
+            - ''
+        existing_series_cnt:
+          text:
+            path: EXISTING_SERIES_CNT
+            path_mode: member
+            null_if:
+            - ''
+        new_series_cnt:
+          text:
+            path: NEW_SERIES_CNT
+            path_mode: member
+            null_if:
+            - ''
+        new_series_agg_value:
+          text:
+            path: NEW_SERIES_AGG_VALUE
+            path_mode: member
+            null_if:
+            - ''
+        series_current_prospectus:
+          text:
+            path: SERIES_CURRENT_PROSPECTUS
+            path_mode: member
+            null_if:
+            - ''
+        series_cnt_additional_units:
+          text:
+            path: SERIES_CNT_ADDITIONAL_UNITS
+            path_mode: member
+            null_if:
+            - ''
+        total_value_additional_unit:
+          text:
+            path: TOTAL_VALUE_ADDITIONAL_UNIT
+            path_mode: member
+            null_if:
+            - ''
+        value_unit_placed_subsequent:
+          text:
+            path: VALUE_UNIT_PLACED_SUBSEQUENT
+            path_mode: member
+            null_if:
+            - ''
+        total_asset_for_all_series:
+          text:
+            path: TOTAL_ASSET_FOR_ALL_SERIES
+            path_mode: member
+            null_if:
+            - ''
+        series_id:
+          text:
+            path: SERIES_ID
+            path_mode: member
+            null_if:
+            - ''
+        num_contracts:
+          text:
+            path: NUM_CONTRACTS
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_6c_7:
+          text:
+            path: IS_RELYON_RULE_6C_7
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_11a_2:
+          text:
+            path: IS_RELYON_RULE_11A_2
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_12d1_4:
+          text:
+            path: IS_RELYON_RULE_12D1_4
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_12d1g:
+          text:
+            path: IS_RELYON_RULE_12D1G
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_unit_trust_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period
