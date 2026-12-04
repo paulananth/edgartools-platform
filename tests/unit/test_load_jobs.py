@@ -1983,6 +1983,29 @@ def test_a_paused_lane_takes_nothing_while_another_does(tmp_path, monkeypatch):
     assert chain.take(steps, state, "2")[0]["name"] == "a1"
 
 
+def test_seven_free_lanes_each_take_a_subpipeline_when_thirty_five_are_ready(tmp_path, monkeypatch):
+    state = tmp_path / "state.log"
+    lanes = chain.lane_names(8)
+    finished = [_step(f"finished-{lane}") for lane in lanes[1:]]
+    ready = [_step(f"ready-{number}") for number in range(35)]
+    steps = [_step("running"), *finished, *ready]
+    checked(monkeypatch, chain, "external_loads", lambda: {(steps[0]["source"], steps[0]["target"])})
+    chain.begin_load(state)
+    chain.note("running taken by lane 1", state)
+    for lane, step in zip(lanes[1:], finished):
+        chain.note(f"{step['name']} taken by lane {lane}", state)
+        chain.note(f"{step['name']} done: Done", state)
+
+    assigned = {}
+    for lane in lanes[1:]:
+        step, _ = chain.take(steps, state, lane)
+        assert step is not None, f"Free lane {lane} left ready subpipelines untaken"
+        assigned[step["name"]] = step["lane"]
+
+    assert list(assigned.values()) == lanes[1:]
+    assert assigned.keys() <= {step["name"] for step in ready}
+
+
 def test_each_job_of_a_forced_load_publishes_its_own_revision_so_a_sources_quarters_never_clash(monkeypatch):
     """A forced load stopped two N-CEN jobs with "contradictory publications": every job of the run
     carried one revision, and the second quarter of a source published other content under the first quarter's revision."""
