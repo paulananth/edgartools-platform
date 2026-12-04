@@ -51,7 +51,6 @@ def _edit(path, change):
     book.save(path)
 
 
-@pytest.mark.usefixtures("use_mini_rules")
 def test_a_steward_change_is_reported_cell_by_cell(rules_copy):
     found = _write_all(rules_copy)
     path = rules_copy.parent / "sources" / "gleif" / "MAPPING.xlsx"
