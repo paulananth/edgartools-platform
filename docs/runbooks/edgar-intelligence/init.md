@@ -4,7 +4,7 @@ A hosted store initialized from nothing, then its first load of every captured s
 
 ## Initialize a hosted store
 
-A hosted PostgreSQL 16 instance (Snowflake Postgres) is initialized with the same commands as the local store, in this
+A hosted PostgreSQL instance (Snowflake Postgres) is initialized with the same commands as the local store, in this
 order, by skills and their own commands only. Use
 [Connection URLs and environment](../../../skills/data-platform/SKILL.md#connection-urls-and-environment) for the private connection
 files, roles and credential handling. The commands below are the whole procedure; each prints names and checksums, never

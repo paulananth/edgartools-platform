@@ -276,6 +276,13 @@ def administrator(service: str) -> dict[str, str]:
     raise Refused(f"no saved password for service {service}")
 
 
+def existing_databases(conn) -> list[str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT datname FROM pg_database")
+        there = {row[0] for row in cur.fetchall()}
+    return [database for database in DATABASES if database in there]
+
+
 def provision(conn, held: dict[str, tuple[str, set[str]]], admin: str, confirm: bool) -> list[str]:
     from psycopg2 import sql
 
@@ -378,23 +385,24 @@ def main(argv: list[str] | None = None) -> int:
         try:
             for step in provision(conn, held, admin["user"], args.confirm):
                 print(step)
+            present = existing_databases(conn)  # a listing of a fresh instance has no database to look inside yet
         finally:
             conn.close()
-        for database in DATABASES:  # before any login is checked: PUBLIC's CREATE is what every login would hold
+        for database in present:  # before any login is checked: PUBLIC's CREATE is what every login would hold
             with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
                                   dbname=database, sslmode="require", connect_timeout=10) as closing:
                 closing.autocommit = True
                 for step in close_public_create(closing, database, args.confirm):
                     print(step)
         if READER in held:
-            for database in DATABASES:
+            for database in present:
                 with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
                                       dbname=database, sslmode="require", connect_timeout=10) as reading:
                     reading.autocommit = True
                     for step in read_everything(reading, READER, admin["user"], database, args.confirm):
                         print(step)
         if args.confirm and LOADER in held:
-            for database in DATABASES:
+            for database in present:
                 with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
                                       dbname=database, sslmode="require", connect_timeout=10) as check:
                     ddl_free(check, LOADER, database)

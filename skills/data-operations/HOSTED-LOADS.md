@@ -102,6 +102,8 @@ without waiting for it, and publishes it to both registries; a load only reads i
 ## Deploying the machine (`aws-deploy.sh`)
 - **Run it from a checkout of the merged commit it names**, never from a stale checkout: Terraform plans the files in front of it, and a stale tree plans the old machine.
 - **The image is in ECR first** (`image-status.sh`); when only GHCR holds it, `publish_image.py <full commit>` puts it in ECR.
+- **An image update copies the current task definition**: a setting a revision lost stays lost in every later image update.
+  Only a Terraform deploy of the load machine puts it back; check the revision's setting after the deploy.
 - **A secret restored from deletion, or a task definition made by `aws-image.sh`, is outside Terraform's state** and the apply tries to create it again ("already exists"): `terraform import` each (the secret by its ARN, the task definition by its latest revision), plan again, and apply only a plan whose changes are the ones intended.
 - Never pipe `terraform apply` to a command that can close early (`head`): the apply is cut short.
 

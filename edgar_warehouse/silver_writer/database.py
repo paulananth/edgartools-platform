@@ -1,4 +1,4 @@
-"""The silver schema on PostgreSQL 16: checksummed migrations, then one table per
+"""The silver schema on PostgreSQL: checksummed migrations, then one table per
 registered spec. The schema owner migrates and registers; the restricted runtime
 only reads specs and writes rows into registered tables."""
 
@@ -29,8 +29,6 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
     # The current schema, then any numbered change made after it.
     paths = [MIGRATIONS / "schema.sql", *sorted(MIGRATIONS.glob("[0-9]*.sql"))]
     with engine.begin() as conn:
-        if int(conn.scalar(text("SHOW server_version_num"))) // 10000 != 16:
-            raise Blocked("Silver migration requires PostgreSQL 16")
         _separate(conn, runtime_role)
         conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
         exists = conn.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname='silver')"))

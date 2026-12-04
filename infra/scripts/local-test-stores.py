@@ -189,9 +189,7 @@ class LocalStores:
             engine = self.engine(name)
             try:
                 with engine.connect() as conn:
-                    version = conn.scalar(text("SHOW server_version_num"))
-                    if int(version) // 10000 != 16:
-                        raise ValueError("PostgreSQL 16 is required")
+                    conn.scalar(text("SELECT 1"))
                 break
             except Exception:
                 if time.monotonic() >= deadline:

@@ -1,4 +1,4 @@
-"""Checksummed migrations of the RDM database: its own `rdm` database on PostgreSQL 16."""
+"""Checksummed migrations of the RDM database: its own `rdm` database on PostgreSQL."""
 
 from __future__ import annotations
 
@@ -27,9 +27,8 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
     paths = [MIGRATIONS / "schema.sql", *sorted(MIGRATIONS.glob("[0-9]*.sql"))]
     quote = engine.dialect.identifier_preparer.quote
     with engine.begin() as conn:
-        if (conn.scalar(text("SELECT current_database()")) != (database_name or "rdm")
-                or int(conn.scalar(text("SHOW server_version_num"))) // 10000 != 16):
-            raise Blocked("RDM migration requires its own rdm database on PostgreSQL 16")
+        if conn.scalar(text("SELECT current_database()")) != (database_name or "rdm"):
+            raise Blocked("RDM migration requires its own rdm database")
         role = conn.execute(text("SELECT rolsuper,rolcreatedb,rolcreaterole,rolbypassrls FROM pg_roles WHERE rolname=:r"),
                             {"r": runtime_role}).first()
         if (not role or any(role) or conn.scalar(text("SELECT current_user")) == runtime_role

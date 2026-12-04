@@ -70,14 +70,12 @@ def _stamp(engine: Engine, *, application_role: str) -> dict:
     """Record once which schema init installed, by its checksum; a store holding another one is refused.
     Role provisioning stays outside this function; deployments provide the restricted login role."""
     if engine.dialect.name != "postgresql":
-        raise ValueError("MDM requires PostgreSQL 16")
+        raise ValueError("MDM requires PostgreSQL")
     path = Path(__file__).parent / "migrations" / BASELINE
     source = path.read_text()
     checksum = hashlib.sha256(source.encode()).hexdigest()
     quote = engine.dialect.identifier_preparer.quote
     with engine.begin() as conn:
-        if int(conn.scalar(text("SHOW server_version_num"))) // 10000 != 16:
-            raise ValueError("MDM requires PostgreSQL 16")
         conn.execute(text("SELECT pg_advisory_xact_lock(730233)"))
         # Saves take this lock before touching master tables. Take it before
         # migration DDL too, so table locks cannot invert that order.

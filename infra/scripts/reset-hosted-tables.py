@@ -106,8 +106,6 @@ def read_plan(conn, engine, store: str, tables: list[dict], *, require_all: bool
         raise ValueError("Hosted schema reset supports PostgreSQL only")
     database = conn.scalar(sa.text("SELECT current_database()"))
     version = int(conn.scalar(sa.text("SHOW server_version_num")))
-    if version // 10000 != 16:
-        raise ValueError("Hosted schema reset requires PostgreSQL 16")
     schema_oid = conn.scalar(sa.text(
         "SELECT oid FROM pg_namespace WHERE nspname=:schema"
     ), {"schema": schema})
