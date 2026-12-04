@@ -8,6 +8,7 @@ from edgar_warehouse.rules import catalog, files, mapdoc
 from tests.support.patching import checked
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_every_source_and_standalone_target_has_a_native_pipeline():
     plan = catalog.plan()
     expected = {}
@@ -32,6 +33,7 @@ def test_every_source_and_standalone_target_has_a_native_pipeline():
         assert "state" not in actual[name]  # definitions are not activation evidence
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_new_pipeline_is_discovered_without_mdm_or_entity_code(tmp_path):
     root = tmp_path / "rules"
     shutil.copytree(files.ROOT, root)
@@ -47,6 +49,7 @@ def test_new_pipeline_is_discovered_without_mdm_or_entity_code(tmp_path):
     assert any("artifact.copy" in row for row in document[1]["Pipeline steps"])
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_pinned_relationship_types_and_endpoints_are_explicit_in_catalog_and_workbook():
     root = files.ROOT
     policy = files.policy(root)
@@ -101,6 +104,7 @@ def test_relationship_metadata_refuses_a_changed_published_pin(tmp_path):
         catalog.plan(root)
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_all_source_workbooks_include_declared_pipeline_steps():
     documents = mapdoc.documents()
     for path in sorted((files.sources_root()).glob("*/source.yaml")):
@@ -111,6 +115,7 @@ def test_all_source_workbooks_include_declared_pipeline_steps():
         assert len(sheets["Pipeline steps"]) - 1 == sum(len(t["steps"]) for t in targets.values())
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_every_dataset_quality_rule_and_declared_link_is_described():
     tables = {catalog.fqn(catalog.SERVICE, "sources", p.parent.name, code): entry["contract"]
               for p in (files.sources_root()).glob("*/source.yaml")

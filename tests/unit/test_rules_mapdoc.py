@@ -51,6 +51,7 @@ def _edit(path, change):
     book.save(path)
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_a_steward_change_is_reported_cell_by_cell(rules_copy):
     found = _write_all(rules_copy)
     path = rules_copy.parent / "sources" / "gleif" / "MAPPING.xlsx"
@@ -67,6 +68,7 @@ def test_a_steward_change_is_reported_cell_by_cell(rules_copy):
     ]
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_one_row_inserted_is_one_line_not_every_row_below_it(rules_copy):
     found = _write_all(rules_copy)
     path = rules_copy / "merge" / "kinds" / "company.xlsx"
@@ -77,6 +79,7 @@ def test_one_row_inserted_is_one_line_not_every_row_below_it(rules_copy):
     ]
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_notes_are_kept_when_the_workbook_is_regenerated(rules_copy):
     found = _write_all(rules_copy)
     path = rules_copy / "merge" / "kinds" / "company.xlsx"

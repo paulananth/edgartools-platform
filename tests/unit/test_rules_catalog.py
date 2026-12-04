@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from functools import lru_cache
 from io import BytesIO
 import json
 import shutil
@@ -16,6 +17,12 @@ import pytest
 from edgar_warehouse.rules import catalog, files, mapdoc
 from edgar_warehouse.rules import cli as rules_cli
 from tests.support.patching import checked
+
+
+@lru_cache(maxsize=None)
+def _read(path: Path, is_source: bool) -> dict:
+    """A rules file read once for a test that walks every pipeline of one file (reading a source takes about half a second)."""
+    return files.load_source(path) if is_source else files.load(path)
 
 
 def _tables(plan: dict) -> dict[str, dict]:
@@ -363,6 +370,7 @@ def test_pipeline_display_names_are_distinct_and_omit_the_shared_prefix():
     assert company["displayName"] == "SEC Company Capture"
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_bookkeeping_steps_are_embedded_as_target_pipeline_tasks():
     plan = catalog.plan()
     for pipeline in plan["pipelines"]:
@@ -370,11 +378,12 @@ def test_bookkeeping_steps_are_embedded_as_target_pipeline_tasks():
             continue
         scope, _, target = pipeline["name"].split(":", 2)
         path = catalog._file(files.ROOT, pipeline["pipelineLocation"])
-        body = files.load_source(path) if scope == "source" else files.load(path)
+        body = _read(path, scope == "source")
         steps = (body.get("bookkeeping") or {}).get("targets", {}).get(target, {}).get("steps", [])
         assert [task["name"] for task in pipeline["tasks"]] == [step["name"] for step in steps]
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_a_step_pipeline_carries_its_own_step_as_its_task():
     plan = catalog.plan()
     steps = [pipeline for pipeline in plan["pipelines"] if catalog._is_step(pipeline)]
@@ -382,13 +391,14 @@ def test_a_step_pipeline_carries_its_own_step_as_its_task():
     for pipeline in steps:
         scope, owner, target, step = pipeline["name"].split(":")
         path = catalog._file(files.ROOT, pipeline["pipelineLocation"])
-        body = files.load_source(path) if scope == "source" else files.load(path)
+        body = _read(path, scope == "source")
         declared = (body.get("bookkeeping") or {}).get("targets", {}).get(target, {}).get("steps", [])
         operation = next(item["operation"] for item in declared if item["name"] == step)
         assert [task["name"] for task in pipeline["tasks"]] == [step]
         assert pipeline["tasks"][0]["taskType"] == operation
 
 
+@pytest.mark.usefixtures("use_mini_rules")
 def test_target_pipeline_lineage_includes_configured_silver_and_master_outputs():
     plan = catalog.plan()
     edges = defaultdict(set)
@@ -407,7 +417,7 @@ def test_target_pipeline_lineage_includes_configured_silver_and_master_outputs()
         if scope != "source" or catalog._is_step(pipeline):
             continue
         path = catalog._file(files.ROOT, pipeline["pipelineLocation"])
-        body = files.load_source(path)
+        body = _read(path, True)
         source = body.get("source") or folder
         target = (body.get("bookkeeping") or {}).get("targets", {}).get(target_name, {})
         pipeline_fqn = catalog.fqn(pipeline["service"], pipeline["name"])
@@ -1311,6 +1321,7 @@ def test_catalog_status_reports_retryable_bookkeeping_failure_on_target_pipeline
 
 @pytest.mark.parametrize("kind", ["source", "pipeline"])
 @pytest.mark.parametrize("state", ["running", "waiting", "blocked", "complete", "abandoned"])
+@pytest.mark.usefixtures("use_mini_rules")
 def test_bookkeeping_run_states_map_to_target_pipeline(kind, state):
     plan = catalog.plan()
     folder = "sources" if kind == "source" else "pipelines"
