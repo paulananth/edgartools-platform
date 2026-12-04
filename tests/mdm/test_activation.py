@@ -407,7 +407,7 @@ def test_kinds_that_read_one_namespace_differently_are_refused():
     company = body["kinds"]["company"]
     person = body["kinds"]["person"]
     agreed = person["identifiers"]["cik"]
-    person["identifiers"] = {"cik": {**agreed, "normalizer": "normalize_identifier@lei-v1"}}
+    person["identifiers"] = {**person["identifiers"], "cik": {**agreed, "normalizer": "normalize_identifier@lei-v1"}}
     with pytest.raises(Conflict, match="different authority or normalizer"):
         check_policy(body)
     person["identifiers"]["cik"] = agreed

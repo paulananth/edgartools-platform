@@ -106,6 +106,22 @@ sources:
     cadence: Quarterly, about one quarter behind
     access: No access rule or rate limit stated on the data set page
     capture: One folder for each quarterly data set
+  sec.ncen.director:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-cen-data-sets
+    publishes: The quarterly N-CEN data set (director table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind
+    access: No access rule or rate limit stated on the data set page
+    capture: One folder for each quarterly data set
+  sec.ncen.compliance_officer:
+    provider: SEC
+    authority: https://www.sec.gov/data-research/sec-markets-data/form-n-cen-data-sets
+    publishes: The quarterly N-CEN data set (chief compliance officer table)
+    changes: Take the new period's data set and reconcile against the last one
+    cadence: Quarterly, about one quarter behind
+    access: No access rule or rate limit stated on the data set page
+    capture: One folder for each quarterly data set
   sec.ncen.fund:
     provider: SEC
     authority: https://www.sec.gov/data-research/sec-markets-data/form-n-cen-data-sets

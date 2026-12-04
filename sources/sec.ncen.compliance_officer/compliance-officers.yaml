@@ -1,10 +1,10 @@
-source: sec.ncen.person
+source: sec.ncen.compliance_officer
 pass:
   name: compliance_officers
   units: {each: file}
   lookups:
-    cik: {column: accession_number, from: sec.ncen.person/filing-keys.yaml, max_input_bytes: 67108864, max_input_rows: 1000000, table: filing_keys, value_column: cik}
-    filed: {column: accession_number, from: sec.ncen.person/filing-keys.yaml, max_input_bytes: 67108864, max_input_rows: 1000000, table: filing_keys, value_column: filed_at}
+    cik: {column: accession_number, from: sec.ncen.registrant/filing-keys.yaml, max_input_bytes: 67108864, max_input_rows: 1000000, table: filing_keys, value_column: cik}
+    filed: {column: accession_number, from: sec.ncen.registrant/filing-keys.yaml, max_input_bytes: 67108864, max_input_rows: 1000000, table: filing_keys, value_column: filed_at}
 # The chief compliance officer of each registrant a Form N-CEN filing names (CHIEF_COMPLIANCE_OFFICER.tsv).
 # One row per row that gives a CRD number ("N/A" is none); a row without one stays in silver only
 # (operator: "Yes, CRD only"). The combine makes one record of each CRD.

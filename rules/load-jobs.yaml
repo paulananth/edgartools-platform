@@ -272,16 +272,14 @@ steps:
     attempts: 3
   - name: ncen-director
     lane: C
-    waits_for: [ncen-registrant]
-    source: sec.ncen.person
-    target: directors
+    source: sec.ncen.director
+    target: mastering
     minutes: 30
     attempts: 3
   - name: ncen-compliance-officer
     lane: C
-    waits_for: [ncen-registrant]
-    source: sec.ncen.person
-    target: compliance_officers
+    source: sec.ncen.compliance_officer
+    target: mastering
     minutes: 30
     attempts: 3
   - name: ncen-adviser

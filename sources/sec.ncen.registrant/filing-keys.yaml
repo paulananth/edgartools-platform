@@ -4,7 +4,7 @@ pass:
   lookups:
     filed: {column: accession_number, from: sec.nport.registrant/submissions.yaml, max_input_bytes: 67108864, max_input_rows: 1000000, table: filed, value_column: filed}
 # Each N-CEN filing's registrant CIK and filing date (REGISTRANT.tsv), for the readings that name a
-# filing by its accession number: the directors and the chief compliance officers (sec.ncen.person).
+# filing by its accession number: the directors and the chief compliance officers (sec.ncen.director, sec.ncen.compliance_officer).
 # They need only these two values, so they read no other registrant column.
 execution: {profile: source.read, workers: 1, max_artifacts: 1}
 read:

@@ -1,0 +1,85 @@
+# SEC Form N-CEN's chief compliance officers, read for the Person master (operator: "Yes, CRD only"). A person the file gives a CRD
+# number is a Person master, identified by that number; a person without one stays in silver only
+# (silver-ncen_registrant_compliance_officer.yaml in sec.ncen.registrant), since a name alone never joins. Each filing that
+# names the person is a dated sighting of their link to the registrant (EMPLOYED_BY), found by the registrant's
+# CIK; the Merge Stage folds the sightings into periods.
+# The run: sec.ncen.registrant/filing-keys.yaml gives each filing its registrant CIK and date; compliance-officers.yaml reads
+# its member once; combine.yaml makes one record of each CRD.
+source: sec.ncen.compliance_officer
+bronze:
+  family: sec.ncen-datasets
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 1
+bookkeeping:
+  version: 2
+  targets:
+    mastering:
+      grain: run
+      # The quarter in the data set's file name is the delivery's date: it orders the publications.
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$'}
+      extract: combine.yaml
+      master: {keys: {dataset: sec.ncen.compliance_officer.v1, distinct_on: [crd], table: person}}
+dataset_contracts:
+  sec.ncen.compliance_officer.v1:
+    contract:
+      provider: SEC
+      family: sec.ncen-datasets
+      schema_version: sec-ncen-compliance-officer-v1
+      record_key: the CRD number; one record per CRD over the quarter, from the row of its latest filing
+      publication_key: the quarter's N-CEN data set file
+      effective_time: the filing date, as an observation
+      semantics: patch
+      completeness: the chief compliance officers a registrant names in one quarter's N-CEN filings; no retirement by absence
+      nonblocking_deferred_reasons:
+      - missing_record_identity
+      - invalid_time
+      adapter:
+        reading:
+          source: sec.ncen.compliance_officer
+          read:
+            format: json
+            limits: {max_bytes: 33554432, max_records: 1}
+            assertions:
+            - test: {test: {path: ., kind: object}}
+              reason: Mapped input must be an object
+            tables:
+              mapped:
+                each: .
+                columns:
+                  fields:
+                    object:
+                      fields:
+                        legal_name: {value: {path: latest.name, path_mode: literal, type: text, null_if_blank: true}}
+                  matching:
+                    object:
+                      fields: {}
+          input_fields:
+          - crd
+          - latest
+          - registrants
+        version: sec-ncen-compliance-officer-v1
+        retain_deferred: true
+        source_record_provenance: true
+        kind: person
+        effective_at: latest.filed_at
+        record_key:
+        - crd
+        # The CRD joins the Person that holds it, or creates it. A row with no CRD is not read (operator, "Yes, CRD only").
+        identifiers:
+          crd: crd
+        # A chief compliance officer: a dated sighting from the person to the registrant, held on each filing that names them.
+        relationships:
+        - type: EMPLOYED_BY
+          capacity: officer
+          title: item.title
+          each: registrants
+          source_key: [crd]
+          source_source: sec.ncen.compliance_officer.v1
+          target_key: [item.registrant_cik]
+          target_source: sec.ncen.registrant.v1
+          on: item.filed_at
+          held: item.held
+          time_format: instant
+          scope: SEC N-CEN officer
