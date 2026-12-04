@@ -7,7 +7,7 @@ import design
 UID = "load-monitor"
 SOURCE = {"type": "prometheus", "uid": "prometheus"}
 # The lanes take one row a step: the load has about a hundred steps, so the panel is tall enough for them to read.
-LANES_H = 40
+LANES_H = 80
 LANES_Y_AFTER = 4 + LANES_H  # the panels under the lanes start here
 
 
