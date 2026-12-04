@@ -70,7 +70,7 @@ without waiting for it, and publishes it to both registries; a load only reads i
   and no Mac:
   `aws stepfunctions start-execution --region us-east-1 --state-machine-arn arn:aws:states:us-east-1:690839588395:stateMachine:edgartools-prod-load-run --name aws-<date ET>`.
   The execution's name is the run's label (lowercase letters, digits and hyphens; never one used before). Optional `--input` JSON: `steps`, `inlanes`,
-  `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every lane, read only, and
+  `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every step, read only, and
   `{"steps": ["<step>"], "plan": true}` one step. Each AWS task starts with an empty state file, so named `steps` start only with every step they
   wait for named before them (`waits_for` in `rules/load-jobs.yaml`): build the input with
   `load_jobs.py --closure --steps <step>,<step>` (read only; run as "In a checkout" below says), which prints the `--input` JSON naming
@@ -124,7 +124,7 @@ The loader's logins secret is scheduled for deletion between loads, so a run is:
 
 ## Plan a load without loading it (read-only)
 In a checkout: run `uv sync --extra s3 --extra mdm-runtime --extra mirror` once, then from the repository root `uv run --no-sync python <data-operations skill>/scripts/load_jobs.py ...`.
-`--list` prints every step with its lane, source, target and capture (no store is read); `--plan --only <step>` (or `--lane <lane>`) prints a step's documents, bundles
+`--list` prints every step with its priority, source, target and capture (no store is read); `--plan --only <step>` prints a step's documents, bundles
 and the open runs a load would finish first, reading the captures and the stores `worker.env` names (a few seconds a step); `--plan` alone plans every step and takes minutes.
 It changes nothing and needs no readiness pass. A bare `python3` fails on the missing `PyYAML`, and `uv run --no-project --with pyyaml` cannot work either: the script
 imports this project's own packages, so only the project's environment runs it.
@@ -132,8 +132,12 @@ To plan inside the loader image as a load would (a changed pipeline, a doubt abo
 an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readiness first and starts the load machine's task, so use it only for a changed pipeline.
 
 ## How a load behaves
-- **Every lane starts at once; the longest chain of steps sets the time.** Each lane runs its steps in order, each holding until the steps it
-  needs are done. The lane count is the workers the compute carries over the widest first step's workers: more lanes are killed by memory.
+- **A lane is a slot, never a list of steps.** No step names a lane. There are as many lanes as the workers the load carries (`--lane-count`), all
+  start at once, and each takes the next step whose `waits_for` are done (`priority`, then the longest chain behind it) until none is left. A
+  lane stands idle only when no step is ready: every step left waits on one under way. The longest chain of waits sets the time.
+- **While more steps are ready than lanes can feed, a step below priority 1 starts with its share of the workers** (the workers the load
+  carries over the lanes with work), so every lane has one; a later start gets more as ready steps run out, and a running step keeps what it
+  started with. A priority 1 step, a one-document step and a stated count start as stated.
 - **A load decides no worker count of its own.** A step starts when the container's free memory covers half its workers and the store carries
   its floor, then with as many as fit; with no other load running it starts at that half (`admit` in `load_jobs.py`). A running step's workers
   change only when a limit states them (below): the state file says `controller moves <step> from N to M workers`.
@@ -147,10 +151,10 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
   the limit and stays there until steps finish or are given fewer workers. Judge the limit over a whole load: its first minutes leave idle a
   database that later steps fill. `53200: memory` is the store full: read the instance's log and metrics (`database-monitoring`). A resize of
   the instance needs the operator's approval.
-- **A failure stops only what depends on it.** A failed step stops its lane and records the lane's later steps as not started; a step of another
-  lane that needs one of them stops at once. Other lanes go on, the execution fails at the end with no finish. Fix, merge, start again: on the Mac
-  with the same `RUN` (done steps cost one call each); on AWS a new execution with no `steps`: every step runs, leaving out what the Change Journal
-  holds, then the finish. A step this load runs is done only once this load finishes it.
+- **A failure stops only what depends on it.** A failed step stops the steps that wait on it, however far; its lane goes on with other ready
+  steps, and the execution fails at the end with no finish. Fix, merge, start again: on the Mac with the same `RUN` (done steps cost one call
+  each); on AWS a new execution with no `steps`: every step runs, leaving out what the Change Journal holds, then the finish. A step this load
+  runs is done only once this load finishes it.
 - **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `lookups`) and no `chain done`; the log is
   `chain-<RUN>-links.log`. Fix it and start again as above, then the finish runs.
 
@@ -170,7 +174,7 @@ clear what was meant for one.
 | Read the limits | `load_limits.py show` |
 | Set the database's workers | `load_limits.py set --store-workers 10` (lower than now: with `--reason "<why>"`) |
 | Set a step's workers | `load_limits.py set --step <step>=4` (`--unset-step <step>` returns it to the load jobs file) |
-| Hold a lane, then let it go | `load_limits.py set --pause F --reason "<why>"`, `load_limits.py set --resume F` |
+| Hold a lane, then let it go | `load_limits.py set --pause 3 --reason "<why>"`, `load_limits.py set --resume 3` |
 | End the load after the steps under way | `load_limits.py set --drain --reason "<why>"` |
 | Back to the load jobs file | `load_limits.py set --clear` (with a reason where that lowers anything) |
 | Scale the database's workers from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
@@ -180,10 +184,10 @@ clear what was meant for one.
   the task's free memory and what the store can still take, and its restart never waits. A stated count is held to what the store carries (the
   step's own count where that is more). In a forced load a restarted step prepares every document again: move one only when the gain covers
   that.
-- **A paused lane** starts no further step; the step under way finishes. **Drain** starts no step in any lane: those left say `stopped: not
+- **A paused lane** takes no further step and gives back one it had not started; the step under way finishes. **Drain** starts no step in any lane: those left say `stopped: not
   started, the load is draining`, and the load ends failed, with no finish and no mirror refresh. A new execution loads what is left, and a forced
   one forces again every step it names, so pause a lane to hold work and drain only to end it.
-- **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key, step or lane is refused and the last
+- **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key or step, or a lane that is no positive number, is refused and the last
   limits stand.
 - **`load_scale.py`** raises the database's workers by two, to at most 16, whenever the limit holds steps back, no reading shows the database
   busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. It lowers them by two only when both of the last two
@@ -214,7 +218,7 @@ clear what was meant for one.
   and start it again.
 
 ## The shortest time to load everything
-- **Every lane starts at once** (see above); a cap lets a lane hold a slot while it waits on a lane still queued.
+- **Every lane always takes a ready step** (see above): only the waits between steps hold work back, so shorten the longest chain of waits.
 - **A step stopped at its deadline leaves no worker running.** Each platform command runs in its own process group, and a deadline or interrupt
   stops the group. After any stopped step, look for workers whose parent is gone (`ps -eo pid,ppid,etime,args` in the worker container,
   parent 1) before starting it again: a leftover merges beside the next attempt and every retry stops on `UniqueViolation` on `mastering_file_pkey`.

@@ -141,15 +141,14 @@ def test_the_worker_s_client_points_at_the_emulator_the_compose_file_names(monke
     assert boto3.client("stepfunctions").meta.endpoint_url == "http://localhost:8083"
 
 
-def test_the_worker_runs_a_lane_and_reads_the_lanes_from_the_load_jobs_file_in_order(monkeypatch):
-    client = Client([{"action": "lanes"}, {"action": "lane", "lane": "A", "plan": True}])
+def test_the_worker_runs_a_lane_and_names_the_loads_lanes_by_number(monkeypatch):
+    client = Client([{"action": "lanes"}, {"action": "lane", "lane": "1", "plan": True}])
     started = []
     activity_worker.work(client, "arn", lambda argv: started.append(argv[2:]) or Process(0), tasks=2)
     assert started.pop(0) == ["--begin"]  # every wait checked and the start marked before the lanes
-    chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
-    lanes = list(dict.fromkeys(step["lane"] for step in chain["steps"]))
-    assert client.reports[0] == ("success", "t0", {"lanes": lanes}) and len(lanes) > 1
-    assert started == [["--lane", "A", "--plan"]]
+    lanes = client.reports[0][2]["lanes"]
+    assert lanes == [str(n) for n in range(1, len(lanes) + 1)] and lanes
+    assert started == [["--lane", "1", "--plan"]]
 
 
 def test_the_worker_runs_as_many_tasks_at_once_as_it_has_pollers():
@@ -185,13 +184,12 @@ def test_without_steps_the_state_machine_runs_every_lane_at_once_and_a_failed_la
         assert task["Resource"] == "${activity}" and task["HeartbeatSeconds"] > 2 * activity_worker.HEARTBEAT_SECONDS
 
 
-def test_the_state_machine_names_no_lane_and_no_step_so_the_load_jobs_file_alone_decides_what_runs():
-    """What a lane runs is never fixed in the state machine: the loader reads the lanes, their steps, order and waits from
-    the load jobs file in the image at run time."""
+def test_the_state_machine_names_no_step_so_the_load_jobs_file_alone_decides_what_runs():
+    """What a lane runs is never fixed in the state machine: the loader reads the steps and their waits from the load jobs file
+    in the image at run time."""
     text = MACHINE.read_text()
     chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
-    names = {s["name"] for s in chain["steps"]} | {s["lane"] for s in chain["steps"]}
-    assert not sorted(n for n in names if f'"{n}"' in text)
+    assert not sorted(s["name"] for s in chain["steps"] if f'"{s["name"]}"' in text)
 
 
 def test_each_load_gets_its_own_activity_so_no_poller_of_an_older_worker_takes_its_tasks():
@@ -240,12 +238,12 @@ def test_named_steps_are_checked_in_their_order_before_the_first_runs_and_a_refu
     assert "Catch" not in begin and "Retry" not in begin  # a refusal ends the execution before any step
 
 
-def test_a_lane_that_ends_without_success_has_its_unfinished_steps_recorded():
+def test_a_lane_that_ends_without_success_has_the_step_it_held_recorded():
     started = []
     codes = iter([Process(-9), Process(0)])
-    client = Client([{"action": "lane", "lane": "A"}])
+    client = Client([{"action": "lane", "lane": "1"}])
     activity_worker.work(client, "arn", lambda argv: started.append(argv[2:]) or next(codes), tasks=1)
-    assert started == [["--lane", "A"], ["--lane", "A", "--mark-stopped"]]
+    assert started == [["--lane", "1"], ["--lane", "1", "--mark-stopped"]]
     assert client.reports == [("failure", "t0", "Exit-9")]
 
 
@@ -270,7 +268,7 @@ def test_the_exporter_runs_in_the_pipeline_from_the_same_image_and_sees_the_work
 
 @pytest.mark.parametrize("task, forced", [
     ({"action": "step", "step": "company", "plan": False, "force": True}, True),
-    ({"action": "lane", "lane": "A", "plan": False, "force": True}, True),
+    ({"action": "lane", "lane": "1", "plan": False, "force": True}, True),
     ({"action": "step", "step": "company", "plan": False, "force": False}, False),
     ({"action": "step", "step": "company", "plan": False}, False),
     ({"action": "step", "step": "company", "plan": True, "force": True}, False)])
@@ -475,3 +473,31 @@ def test_a_load_without_a_run_label_gets_a_fresh_one_no_earlier_load_used(tmp_pa
 def test_a_load_with_a_run_label_resumes_that_load(tmp_path):
     (tmp_path / "chain-local-20261129.log").write_text("")
     assert run_label(tmp_path, run="local-20261129") == "local-20261129"
+
+
+def test_a_lane_the_execution_gave_up_on_records_the_step_it_held():
+    class Gone(Process):
+        def __init__(self):
+            super().__init__(-15)
+            self.waits = 0
+
+        def wait(self, timeout=None):
+            if timeout is not None:
+                raise activity_worker.subprocess.TimeoutExpired("lane", timeout)
+            return -15
+
+        def terminate(self):
+            pass
+    client = Client([])
+
+    class TaskTimedOut(Exception):
+        pass
+    client.exceptions = type("E", (), {"TaskTimedOut": TaskTimedOut})
+
+    def heartbeat(taskToken):
+        raise TaskTimedOut()
+    client.send_task_heartbeat = heartbeat
+    started = []
+    activity_worker.run_task(client, "t", {"action": "lane", "lane": "3"},
+                             lambda argv: started.append(argv[2:]) or (Gone() if len(started) == 1 else Process(0)), every=0.01)
+    assert started == [["--lane", "3"], ["--lane", "3", "--mark-stopped"]]

@@ -26,10 +26,10 @@ SNAPSHOT = {
     "total": 3, "done": 1, "failed": 1, "writes": {"mdm": 900.0}, "lock_waiters": 1,
     "sessions": {"data": {"active": 2, "waiting_on_client": 5}},
     "machine": {"load": 4.0, "cores": 8, "memory_free": 0.2},
-    "steps": [{"name": "a1", "lane": "A", "source": "alpha", "state": "done", "waits_for": []},
-              {"name": 'b"1', "lane": "B", "source": "beta", "state": "progressing", "waits_for": ["a1"]},
-              {"name": "c1", "lane": "C", "source": "alpha", "state": "failed", "waits_for": []}],
-    "running": [{"name": 'b"1', "lane": "B", "attempt": 2, "workers": 2, "elapsed": 14.0, "bound": 300, "log_age": 3.0,
+    "steps": [{"name": "a1", "lane": "1", "source": "alpha", "state": "done", "waits_for": []},
+              {"name": 'b"1', "lane": "2", "source": "beta", "state": "progressing", "waits_for": ["a1"]},
+              {"name": "c1", "lane": "3", "source": "alpha", "state": "failed", "waits_for": []}],
+    "running": [{"name": 'b"1', "lane": "2", "attempt": 2, "workers": 2, "elapsed": 14.0, "bound": 300, "log_age": 3.0,
                  "cpu": 40.0, "memory_mb": 210.0, "store": "mdm", "rows_per_min": 900.0,
                  "kind": "stalled", "why": ["a", "b", "c", "d", 'the store reads the table from disk ("cache misses")']}]}
 
@@ -45,23 +45,23 @@ def test_every_state_has_one_code_and_not_running_or_complete_is_grey_running_or
 
 def test_once_the_load_is_complete_every_step_is_grey_and_the_done_count_stays():
     text = exporter.render({**SNAPSHOT, "complete": True})
-    assert 'load_step_state{lane="A",source="alpha",step="a1"} 7' in text and 'load_step_state{lane="C",source="alpha",step="c1"} 7' in text
+    assert 'load_step_state{source="alpha",step="a1"} 7' in text and 'load_step_state{source="alpha",step="c1"} 7' in text
     assert "load_complete 1" in text and 'load_steps{state="done"} 1' in text
     running = exporter.render(SNAPSHOT)
-    assert "load_complete 0" in running and 'load_step_state{lane="A",source="alpha",step="a1"} 5' in running
+    assert "load_complete 0" in running and 'load_step_state{source="alpha",step="a1"} 5' in running
 
 
 def test_the_exporter_writes_a_code_per_step_and_a_count_per_state_zeros_included():
     text = exporter.render(SNAPSHOT)
-    assert 'load_step_state{lane="A",source="alpha",step="a1"} 5' in text and 'load_step_state{lane="C",source="alpha",step="c1"} 6' in text
+    assert 'load_step_state{source="alpha",step="a1"} 5' in text and 'load_step_state{source="alpha",step="c1"} 6' in text
     for state in design.CODE:
         assert f'load_steps{{state="{state}"}}' in text
     assert 'load_steps{state="stalled"} 0' in text and "load_machine_load_per_core 0.5" in text
-    assert 'load_step_attempt{lane="B",step="b\\"1"} 2' in text  # a quote in a label is escaped
+    assert 'load_step_attempt{lane="2",step="b\\"1"} 2' in text  # a quote in a label is escaped
 
 
 def test_a_step_that_waits_carries_what_it_waits_for():
-    assert 'load_step_info{lane="B",source="beta",step="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
+    assert 'load_step_info{lane="2",source="beta",step="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
 
 
 def test_a_failed_reading_is_a_down_metric_not_a_crash():
@@ -136,7 +136,7 @@ def test_the_compose_file_mounts_nothing_from_the_checkout():
 
 def test_a_running_step_publishes_the_cause_its_five_whys_end_on_and_the_table_shows_it():
     text = exporter.render(SNAPSHOT)
-    assert 'load_step_cause{lane="B",step="b\\"1",cause="the store reads the table from disk (\\"cache misses\\")"} 1' in text
+    assert 'load_step_cause{lane="2",step="b\\"1",cause="the store reads the table from disk (\\"cache misses\\")"} 1' in text
     running = dashboard.running_table()
     assert any("load_step_cause" in t["expr"] for t in running["targets"])
     assert "Why" in str(running["transformations"])
@@ -145,7 +145,7 @@ def test_a_running_step_publishes_the_cause_its_five_whys_end_on_and_the_table_s
 def test_a_step_that_is_not_progressing_publishes_all_five_whys_and_a_panel_lists_them():
     text = exporter.render(SNAPSHOT)
     for number, words in enumerate(["a", "b", "c", "d"], 1):
-        assert f'load_step_why{{lane="B",step="b\\"1",number="{number}",why="{words}"}} 1' in text
+        assert f'load_step_why{{lane="2",step="b\\"1",number="{number}",why="{words}"}} 1' in text
     healthy = {**SNAPSHOT, "running": [{**SNAPSHOT["running"][0], "kind": "progressing"}]}
     assert "load_step_why" not in exporter.render(healthy)  # a step that works has no whys to show
     panel = dashboard.whys_table()
@@ -283,10 +283,10 @@ def prometheus_load_response(run_hash="5e09562eab856465261e35c5fbf0b4e0874cafa93
         sample("load_steps_total", 3),
         sample("load_complete", complete),
         *(sample("load_steps", count, state=name) for name, count in counts.items()),
-        sample("load_step_info", 1, lane="B", step="mastering", state=state, waits_for=""),
-        sample("load_step_attempt", attempt, lane="B", step="mastering"),
-        sample("load_step_bundles_completed", bundles, lane="B", step="mastering"),
-        sample("load_step_bundles_total", bundle_total, lane="B", step="mastering"),
+        sample("load_step_info", 1, lane="2", step="mastering", state=state, waits_for=""),
+        sample("load_step_attempt", attempt, lane="2", step="mastering"),
+        sample("load_step_bundles_completed", bundles, lane="2", step="mastering"),
+        sample("load_step_bundles_total", bundle_total, lane="2", step="mastering"),
     ]}}
 
 
@@ -294,21 +294,21 @@ def test_prometheus_agent_relay_reports_initial_state_changes_and_no_poll_noise(
     relay = progress_relay.ProgressRelay("demo-run")
     first = progress_relay.parse_query_response(prometheus_load_response())
     assert relay.observe(first) == [
-        "LOAD_PROGRESS demo-run: 1/3 steps complete; 1 active, 0 waiting, 1 failed; B/mastering bundles 2/100."
+        "LOAD_PROGRESS demo-run: 1/3 steps complete; 1 active, 0 waiting, 1 failed; 2/mastering bundles 2/100."
     ]
     assert relay.observe(first) == []
 
     changed = progress_relay.parse_query_response(
         prometheus_load_response(state="stalled", bundles=4, bundle_total=100, attempt=2))
     assert relay.observe(changed) == [
-        "LOAD_PROGRESS demo-run: B/mastering restarted (attempt 2); B/mastering stalled; "
+        "LOAD_PROGRESS demo-run: 2/mastering restarted (attempt 2); 2/mastering stalled; "
         "1/3 steps complete; 1 active, 0 waiting, 1 failed."
     ]
     assert relay.observe(changed) == []
     advanced = progress_relay.parse_query_response(
         prometheus_load_response(state="stalled", bundles=7, bundle_total=100, attempt=2))
     assert relay.observe(advanced) == [
-        "LOAD_PROGRESS demo-run: B/mastering bundles 7/100; "
+        "LOAD_PROGRESS demo-run: 2/mastering bundles 7/100; "
         "1/3 steps complete; 1 active, 0 waiting, 1 failed."
     ]
     assert relay.observe(advanced) == []
@@ -319,7 +319,7 @@ def test_prometheus_agent_relay_reports_initial_state_changes_and_no_poll_noise(
     ]
     assert relay.observe(advanced) == [
         "LOAD_PROGRESS demo-run: monitoring restored; 1/3 steps complete; 1 active, 0 waiting, 1 failed; "
-        "B/mastering bundles 7/100."
+        "2/mastering bundles 7/100."
     ]
 
     complete = progress_relay.parse_query_response(
@@ -332,8 +332,8 @@ def test_exporter_publishes_run_fingerprint_and_measured_bundle_counts():
     row = {**SNAPSHOT["running"][0], "bundles": (4, 8)}
     text = exporter.render({**SNAPSHOT, "run": "demo-run", "running": [row]})
     assert 'load_monitor_run_info{run_hash="5e09562eab856465261e35c5fbf0b4e0874cafa93c19e5729b225f3f6fbc453b"} 1' in text
-    assert 'load_step_bundles_completed{lane="B",step="b\\"1"} 4' in text
-    assert 'load_step_bundles_total{lane="B",step="b\\"1"} 8' in text
+    assert 'load_step_bundles_completed{lane="2",step="b\\"1"} 4' in text
+    assert 'load_step_bundles_total{lane="2",step="b\\"1"} 8' in text
 
 
 def test_agent_relay_queries_the_existing_prometheus_datasource():

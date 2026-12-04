@@ -4,11 +4,11 @@
     ACTIVITY_ARN=<arn> AWS_ENDPOINT_URL_SFN=<url> python activity_worker.py
 
 A task's input says what to run: `{"action": "readiness"}`, `{"action": "begin", "steps": [...]}` (named steps: refuse the
-load when a wait could never end, else mark its start), `{"action": "lanes"}` (the same for every lane, then the load jobs file's
-lanes, in order, as the task's output), `{"action": "lane", "lane": "<name>", "plan": false}`, `{"action": "step", "step": "<name>", "plan": false}`,
+load when a wait could never end, else mark its start), `{"action": "lanes"}` (the same for every step, then the load's
+lanes as the task's output), `{"action": "lane", "lane": "<number>", "plan": false}`, `{"action": "step", "step": "<name>", "plan": false}`,
 `{"action": "finish"}` (what follows the loads: links and lookups), or `{"action": "refresh"}` (the mirror applies the load's
-writes now). The worker runs one task per lane at once, each with
-the workers its step declares; the load jobs file's waits hold a step until the steps it needs are done. It
+writes now). The worker runs one task per lane at once; each lane
+takes the next step whose waits are done, until none is left. It
 sends a heartbeat while a task runs, so the state machine learns of a worker that died. Each task's output goes to this
 container's log; the run's own logs stay in `LOGS`. Beside the tasks, the controller (`load_jobs.control`) follows the limits
 stated outside the load (`load_limits`, from `LOAD_LIMITS`): it moves a running step only to the workers stated for it.
@@ -61,6 +61,12 @@ def command(task: dict) -> list[str]:
     raise ValueError(f"a task is readiness, begin with its steps, lanes, a lane or a step with its name, finish or refresh, not {sorted(task)}")
 
 
+def mark_stopped(task: dict, code: int, start) -> None:
+    """A lane that ended without success may have written nothing: record the step it held, so no step waits on it."""
+    if code and task.get("action") == "lane" and not task.get("plan"):
+        start([sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], "--mark-stopped"]).wait()
+
+
 def run_task(client, token: str, task: dict, start=subprocess.Popen, every: float = HEARTBEAT_SECONDS) -> int:
     """Run one task to its end and report it. Returns the exit code (-1 when the input was refused)."""
     if task.get("action") == "lanes":  # read from the load jobs file in this image: the state machine names no lane
@@ -85,9 +91,10 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
                 client.send_task_heartbeat(taskToken=token)
             except client.exceptions.TaskTimedOut:  # the execution gave up on this task: stop the work it no longer waits for
                 process.terminate()
-                return process.wait()
-    if code and task.get("action") == "lane" and not task.get("plan"):  # ended without its notes, perhaps: record them
-        start([sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], "--mark-stopped"]).wait()
+                code = process.wait()
+                mark_stopped(task, code, start)
+                return code
+    mark_stopped(task, code, start)
     if code == 0:
         client.send_task_success(taskToken=token, output=json.dumps({"exit": 0, **task}))
     else:
@@ -97,10 +104,10 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
 
 
 def lanes() -> list[str]:
-    """The load jobs file's lanes, in the order their first step appears."""
+    """This load's lanes, by number: each takes ready step after ready step (`load_jobs.run_lane`)."""
     import load_jobs
 
-    return list(dict.fromkeys(step["lane"] for step in load_jobs.load_jobs()))
+    return load_jobs.lane_names(load_jobs.lane_count(load_jobs.load_jobs()))
 
 
 def work(client, activity: str, start=subprocess.Popen, tasks: int | None = None) -> None:
@@ -144,7 +151,7 @@ def main() -> int:
     import load_jobs
 
     threading.Thread(target=load_jobs.control, daemon=True).start()
-    # One poller per lane, never fewer: a lane holding a poller can wait on a step of a lane that would need another.
+    # One poller per lane: every lane runs at once.
     work_at_once([boto3.client("stepfunctions") for _ in lanes()], os.environ["ACTIVITY_ARN"])
     return 0
 

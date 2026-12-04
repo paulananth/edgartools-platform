@@ -4,9 +4,9 @@
 #   infra/load-pipeline/load.sh [--plan|--force]                every lane of the load jobs file at once, then the finish, then the mirror's refresh
 #   --force: force publish: each load ignores the Change Journal and processes every document of its source again (use a new RUN)
 #   infra/load-pipeline/load.sh [--plan] [--finish] <step>...   only those steps, in order
-#   infra/load-pipeline/load.sh [--force] --in-lanes <step>...  only those steps, each in its lane, the lanes at once (restart what is left)
+#   infra/load-pipeline/load.sh [--force] --in-lanes <step>...  only those steps, taken by the lanes at once (restart what is left)
 #
-# The lanes, their steps, order and waits come from the load jobs file in the image: every lane starts, and each step runs when
+# The steps and their waits come from the load jobs file in the image: every lane starts and takes the next step that is ready when
 # the container has the memory for it, with the workers that fit (up to the load jobs file's).
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
 # finished on it), and while another execution runs (one load at a time). It waits, up to
@@ -64,7 +64,7 @@ ACTIVITY_ARN="$(sfn create-activity --name "edgartools-load-$(date +%Y%m%d%H%M%S
 export ACTIVITY_ARN
 # Every lane starts (the emulator takes no computed value, and a lane queued in the worker times out on its heartbeat): the
 # loader admits each step by the memory the container has then, with the workers that fit (`admit` in load_jobs.py).
-at_once="$(docker run --rm --network none --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
+at_once="$(docker run --rm --network none -e LOAD_STORE=hosted --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
 definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json" | jq -c --argjson n "$at_once" '.States["Run lanes"].MaxConcurrency = $n')"
 if [ -n "$machine" ]; then
   sfn update-state-machine --state-machine-arn "$machine" --definition "$definition" >/dev/null
