@@ -6,10 +6,10 @@ description: Diagnose pipeline failures, observability gaps and resource ineffic
 # Production support
 
 Produce one evidence-backed diagnosis for a failure, unexplained stall or
-bounded operational review. Existing monitors collect telemetry; a parent opens
-the investigation on a reported problem or review request. A healthy run stays
-with its watcher. This skill does not install an alert integration or run
-continuously.
+bounded operational review. A parent opens the investigation on a reported
+problem or review request. For automatic intake of AWS terminal load failures,
+use the [alert dispatcher](references/agent-setup.md#automatic-aws-alert-dispatch).
+A healthy run stays with its watcher; this skill does not run continuously.
 
 For Codex role discovery and installed-skill use, read
 [agent setup](references/agent-setup.md). The support role coordinates two
