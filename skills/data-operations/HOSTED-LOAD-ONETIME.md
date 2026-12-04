@@ -5,6 +5,10 @@ where a load runs, how it behaves, stopping) are in [HOSTED-LOADS.md](HOSTED-LOA
 takes over.
 
 ## Init: a fresh or reset store
+
+A new Snowflake account is a fresh store: its instance, logins, AWS secrets and mirror are made first (aws-snowflake-operations, "Moving to a
+new, empty Snowflake account"), then this init and one first full load follow. Silver, source and bronze files stay where they are.
+
 1. Verify Data Platform initialized the store. Use [Hosted reset](HOSTED-RESET.md) only for an explicitly approved reset; adding a source does not require one.
 2. Prepare the worktree: `uv sync --extra s3 --extra mdm-runtime --extra mirror` (`uv run` alone may create `.venv` without SQLAlchemy and the
    other MDM dependencies, so a preflight fails before it reaches the store). Run project Python with `uv run`; source the private hosted

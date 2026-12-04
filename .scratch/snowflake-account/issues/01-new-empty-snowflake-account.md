@@ -14,4 +14,4 @@ The owner's connection now reaches a new account with nothing in it. Operator, 2
 - [ ] Access audit re-run on the new account: PASS
 - [ ] Hosted stores initialized on the new instance (data-operations "Initialize a hosted store"), AWS secrets updated, mirror re-created
 - [ ] Mirror operator and Gold writer connections re-proved on the new account
-- [ ] Learning → skill: the "Moving to a new, empty Snowflake account" section of aws-snowflake-operations
+- [x] Learning → skill: aws-snowflake-operations "Moving to a new, empty Snowflake account"; data-operations init note; testing: a recorded answer holds no rules fingerprint (2026-12-04 07:23 ET)

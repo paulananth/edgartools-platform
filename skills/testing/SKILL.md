@@ -69,6 +69,8 @@ merging or closing. Stop test containers when a run ends, however it ends.
 A test earns its place by failing when behaviour breaks and by passing when only the internals change. Before writing
 one, say what a user of the code would see go wrong; if nothing, write no test.
 
+0. **A recorded answer never holds a fingerprint of the rules.** A digest of the merge policy changes with every rule edit, so a stored one
+   fails CI until someone re-records it. Assert its shape (a 64-character hex value) and record only what the data answers.
 1. **Assert behaviour, never a file's text.** Do not read a script, Terraform or YAML file and assert that a string is in
    it, or is absent from it. Run the script with fakes on `PATH`, or call the function. A security or cost invariant that
    is only readable from config (an IAM scope, a log retention) may be pinned, once, with a reason in the test's name.

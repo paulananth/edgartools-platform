@@ -273,6 +273,10 @@ instance. Point every service connection's `account` at it, then, in order:
    rule and policy ([mdm_create_network_policy.sql](scripts/mdm_create_network_policy.sql)) and the Postgres instance; its stores,
    logins, AWS secrets and mirrors follow the data-operations runbook "Initialize a hosted store".
 4. Test every service connection with `select current_account()`; "JWT token is invalid" means the user is not made yet.
+5. Create the Postgres instance with `pg_connect.py --create` run by `uv run --python 3.12` (the system Python lacks `tomllib`);
+   send its output to a private file, since it holds the administrator's login. After a partly failed `apply`, run `plan` again:
+   the saved plan is stale.
+6. Before the old account is dropped, read back the last load's counts there: its hosted store goes with it, and a reload is a full run.
 
 A finding about a person's own account (their MFA, their password) has no code fix: it is reported, and closes by the
 operator's signed acceptance (owner, reason, expiry) or by moving the work to a service identity.
