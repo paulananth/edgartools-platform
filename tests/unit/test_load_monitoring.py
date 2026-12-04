@@ -26,9 +26,9 @@ SNAPSHOT = {
     "total": 3, "done": 1, "failed": 1, "writes": {"mdm": 900.0}, "lock_waiters": 1,
     "sessions": {"data": {"active": 2, "waiting_on_client": 5}},
     "machine": {"load": 4.0, "cores": 8, "memory_free": 0.2},
-    "steps": [{"name": "a1", "lane": "A", "state": "done", "waits_for": []},
-              {"name": 'b"1', "lane": "B", "state": "progressing", "waits_for": ["a1"]},
-              {"name": "c1", "lane": "C", "state": "failed", "waits_for": []}],
+    "steps": [{"name": "a1", "lane": "A", "source": "alpha", "state": "done", "waits_for": []},
+              {"name": 'b"1', "lane": "B", "source": "beta", "state": "progressing", "waits_for": ["a1"]},
+              {"name": "c1", "lane": "C", "source": "alpha", "state": "failed", "waits_for": []}],
     "running": [{"name": 'b"1', "lane": "B", "attempt": 2, "workers": 2, "elapsed": 14.0, "bound": 300, "log_age": 3.0,
                  "cpu": 40.0, "memory_mb": 210.0, "store": "mdm", "rows_per_min": 900.0,
                  "kind": "stalled", "why": ["a", "b", "c", "d", 'the store reads the table from disk ("cache misses")']}]}
@@ -45,15 +45,15 @@ def test_every_state_has_one_code_and_not_running_or_complete_is_grey_running_or
 
 def test_once_the_load_is_complete_every_step_is_grey_and_the_done_count_stays():
     text = exporter.render({**SNAPSHOT, "complete": True})
-    assert 'load_step_state{lane="A",step="a1"} 7' in text and 'load_step_state{lane="C",step="c1"} 7' in text
+    assert 'load_step_state{lane="A",source="alpha",step="a1"} 7' in text and 'load_step_state{lane="C",source="alpha",step="c1"} 7' in text
     assert "load_complete 1" in text and 'load_steps{state="done"} 1' in text
     running = exporter.render(SNAPSHOT)
-    assert "load_complete 0" in running and 'load_step_state{lane="A",step="a1"} 5' in running
+    assert "load_complete 0" in running and 'load_step_state{lane="A",source="alpha",step="a1"} 5' in running
 
 
 def test_the_exporter_writes_a_code_per_step_and_a_count_per_state_zeros_included():
     text = exporter.render(SNAPSHOT)
-    assert 'load_step_state{lane="A",step="a1"} 5' in text and 'load_step_state{lane="C",step="c1"} 6' in text
+    assert 'load_step_state{lane="A",source="alpha",step="a1"} 5' in text and 'load_step_state{lane="C",source="alpha",step="c1"} 6' in text
     for state in design.CODE:
         assert f'load_steps{{state="{state}"}}' in text
     assert 'load_steps{state="stalled"} 0' in text and "load_machine_load_per_core 0.5" in text
@@ -61,7 +61,7 @@ def test_the_exporter_writes_a_code_per_step_and_a_count_per_state_zeros_include
 
 
 def test_a_step_that_waits_carries_what_it_waits_for():
-    assert 'load_step_info{lane="B",step="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
+    assert 'load_step_info{lane="B",source="beta",step="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
 
 
 def test_a_failed_reading_is_a_down_metric_not_a_crash():
