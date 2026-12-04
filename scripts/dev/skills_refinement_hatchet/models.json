@@ -1,11 +1,11 @@
 {
   "implementation": {
     "provider": "anthropic-cli",
-    "model": "opus"
+    "model": "claude-haiku-5-5"
   },
   "testing": {
     "provider": "codex-cli",
-    "model": "gpt-6.1-sol"
+    "model": "gpt-6-luna"
   },
   "fallback_agent": {
     "provider": "codex-cli",
