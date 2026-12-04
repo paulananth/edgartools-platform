@@ -359,6 +359,8 @@ Follow [MAP.md](MAP.md) in full: research the source, infer each record type, as
 
 ### quality: the first data quality checks and fixes
 
+Every quality rule, MDM or silver, is written by the [data-quality](../data-quality/SKILL.md) method (plan, measure, decide, write), never by hand from a source's own wording; a spec's `checks` follow the same measure-first step.
+
 Use the [data-quality](../data-quality/SKILL.md) skill on this part, with
 its approved findings and the field each column fills (from **map**):
 **plan** (its `quality` items become the engine's checks; anything else is

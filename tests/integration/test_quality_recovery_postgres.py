@@ -128,7 +128,6 @@ def recovery_run(databases, tmp_path, monkeypatch):
     """A submitted run over two invented files, with its disposable silver table."""
     for profile in WORKERS:
         grant_profile(databases.admin, profile=profile, worker="bk_runtime")
-    monkeypatch.setenv(silver_land.QUALITY_V2_GATE, "enabled")
     report = target_manifest.write_manifest(**capture(tmp_path, [42, 43]))
     book = Bookkeeping(databases.runtime)
     rid = submit(databases, tmp_path, book, report, recovery_target())

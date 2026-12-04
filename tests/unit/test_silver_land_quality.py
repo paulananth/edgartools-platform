@@ -67,7 +67,6 @@ def worker(monkeypatch):
     from edgar_warehouse.silver_writer.relational import DatabaseSink
 
     source_artifact = {"tables": {"sample_table": copy.deepcopy(ROWS)}}
-    monkeypatch.setenv(silver_land.QUALITY_V2_GATE, "enabled")
     checked(monkeypatch, silver_land, "_artifacts", lambda *_args, **_kwargs: iter([copy.deepcopy(source_artifact)]))
     monkeypatch.setattr(silver_land, "engines", lambda: Engine())
     monkeypatch.setattr(DatabaseSink, "__init__", lambda self, _engine: None)
@@ -117,12 +116,6 @@ def test_verify_recomputes_quality_and_rejects_altered_outcomes(worker):
 def test_v2_requires_bookkeeping_load_identity(worker):
     with pytest.raises(ValueError, match="Bookkeeping run, step and unit"):
         silver_land.execute({**envelope(), "claim": {}}, worker)
-
-
-def test_v2_receipt_creation_is_disabled_until_the_recovery_gate_is_set(worker, monkeypatch):
-    monkeypatch.delenv(silver_land.QUALITY_V2_GATE)
-    with pytest.raises(ValueError, match="disabled until recovery gates are met"):
-        silver_land.execute(envelope(), worker)
 
 
 def test_a_reexecuted_unit_writes_the_same_receipt_bytes(worker):
