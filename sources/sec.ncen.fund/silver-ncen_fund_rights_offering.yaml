@@ -1,0 +1,83 @@
+table: ncen_fund_rights_offering
+definition: Type(s) of rights offerings made by the Fund during the reporting period (Form N-CEN Item D.2).
+grain: one row per rights offering of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: is_rights_offer_common
+  type: VARCHAR
+  nullable: false
+  definition: Rights offering common stock
+  source: IS_RIGHTS_OFFER_COMMON
+  sensitivity: none
+- name: is_rights_offer_preferred
+  type: VARCHAR
+  nullable: true
+  definition: Rights offering preferred stock
+  source: IS_RIGHTS_OFFER_PREFERRED
+  sensitivity: none
+- name: is_rights_offer_warrants
+  type: VARCHAR
+  nullable: true
+  definition: Rights offering warrants
+  source: IS_RIGHTS_OFFER_WARRANTS
+  sensitivity: none
+- name: is_rights_offer_convertibles
+  type: VARCHAR
+  nullable: true
+  definition: Rights offering convertible securities
+  source: IS_RIGHTS_OFFER_CONVERTIBLES
+  sensitivity: none
+- name: is_rights_offer_bonds
+  type: VARCHAR
+  nullable: true
+  definition: Rights offering bonds
+  source: IS_RIGHTS_OFFER_BONDS
+  sensitivity: none
+- name: is_rights_offer_other
+  type: VARCHAR
+  nullable: true
+  definition: Rights offering other
+  source: IS_RIGHTS_OFFER_OTHER
+  sensitivity: none
+- name: rights_offer_desc
+  type: VARCHAR
+  nullable: true
+  definition: Other rights offering description
+  source: RIGHTS_OFFER_DESC
+  sensitivity: none
+- name: pct_partci_primary_offering
+  type: VARCHAR
+  nullable: false
+  definition: Percentage of participation in primary rights offering
+  source: PCT_PARTCI_PRIMARY_OFFERING
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

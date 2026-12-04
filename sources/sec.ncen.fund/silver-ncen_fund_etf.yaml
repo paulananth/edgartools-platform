@@ -1,0 +1,258 @@
+table: ncen_fund_etf
+definition: What an exchange-traded fund reports about its creation units, authorized participants and benchmark (Part E).
+grain: one row per exchange-traded fund report
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: fund_name
+  type: VARCHAR
+  nullable: true
+  definition: Fund name
+  source: FUND_NAME
+  sensitivity: none
+- name: series_id
+  type: VARCHAR
+  nullable: true
+  definition: Series identification number
+  source: SERIES_ID
+  sensitivity: none
+- name: is_collateral_required
+  type: VARCHAR
+  nullable: false
+  definition: Did the Fund require that an authorized participant post collateral to the Fund or any of its designated service
+    providers in connection with the purchase or redemption of Fund shares during the reporting period
+  source: IS_COLLATERAL_REQUIRED
+  sensitivity: none
+- name: num_shares_per_creation_unit
+  type: BIGINT
+  nullable: false
+  definition: Number of Fund shares required to form a creation unit as of the last business day of the reporting period -
+    for purchases
+  source: NUM_SHARES_PER_CREATION_UNIT
+  sensitivity: none
+- name: redeemed_shares_per_creation_unit
+  type: DECIMAL(12,2)
+  nullable: true
+  definition: Number of Fund shares required to form a creation unit as of the last business day of the reporting period -
+    for redemptions if different
+  source: REDEEMED_SHARES_PER_CREATION_UNIT
+  sensitivity: none
+- name: purchased_avg_pct_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
+    period, the average percentage of that value composed of cash
+  source: PURCHASED_AVG_PCT_CASH
+  sensitivity: none
+- name: purchased_stdv_pct_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
+    period, the standard deviation of the percentage of that value composed of cash
+  source: PURCHASED_STDV_PCT_CASH
+  sensitivity: none
+- name: purchased_avg_pct_non_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
+    period, the average percentage of that value composed of non-cash assets and other positions exchanged on an in-kind basis
+  source: PURCHASED_AVG_PCT_NON_CASH
+  sensitivity: none
+- name: purchased_stdv_pct_non_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
+    period, the standard deviation of the percentage of that value composed of non-cash assets and other positions exchanged
+    on an in-kind basis
+  source: PURCHASED_STDV_PCT_NON_CASH
+  sensitivity: none
+- name: redeemed_avg_pct_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
+    period, the average percentage of that value composed of cash
+  source: REDEEMED_AVG_PCT_CASH
+  sensitivity: none
+- name: redeemed_stdv_pct_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
+    period, the standard deviation of the percentage of that value composed of cash
+  source: REDEEMED_STDV_PCT_CASH
+  sensitivity: none
+- name: redeemed_avg_pct_non_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
+    period, the average percentage of that value composed of non-cash assets and other positions exchanged on an in-kind basis
+  source: REDEEMED_AVG_PCT_NON_CASH
+  sensitivity: none
+- name: redeemed_stdv_pct_non_cash
+  type: VARCHAR
+  nullable: false
+  definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
+    period, the standard deviation of the percentage of that value composed of non-cash assets and other positions exchanged
+    on an in-kind basis
+  source: REDEEMED_STDV_PCT_NON_CASH
+  sensitivity: none
+- name: purch_avg_fee_per_unit
+  type: VARCHAR
+  nullable: true
+  definition: For creation units purchased, the average transaction fee charged to authorized participant expressed as dollars
+    per creation unit
+  source: PURCH_AVG_FEE_PER_UNIT
+  sensitivity: none
+- name: purch_avg_fee_same_day
+  type: VARCHAR
+  nullable: true
+  definition: For creation units purchased, the average transaction fee charged to authorized participant expressed as dollars
+    for one or more creation units purchased on the same day
+  source: PURCH_AVG_FEE_SAME_DAY
+  sensitivity: none
+- name: purch_avg_fee_percentage
+  type: VARCHAR
+  nullable: true
+  definition: For creation units purchased, the average transaction fee charged to authorized participant expressed as a percentage
+    of the value of each creation unit
+  source: PURCH_AVG_FEE_PERCENTAGE
+  sensitivity: none
+- name: purch_avg_fee_cash_per_unit
+  type: VARCHAR
+  nullable: true
+  definition: For creation units purchased, the average transaction fee charged to authorized participant for transacting
+    in those creation units fully or partially composed of cash, expressed as dollars per creation unit
+  source: PURCH_AVG_FEE_CASH_PER_UNIT
+  sensitivity: none
+- name: purch_avg_fee_cash_same_day
+  type: DECIMAL(22,12)
+  nullable: true
+  definition: For creation units purchased, the average transaction fee charged to authorized participant for transacting
+    in those creation units fully or partially composed of cash, expressed as dollars for one or more creation units purchased
+    on the same day
+  source: PURCH_AVG_FEE_CASH_SAME_DAY
+  sensitivity: none
+- name: purch_avg_fee_cash_percentage
+  type: VARCHAR
+  nullable: true
+  definition: For creation units purchased, the average transaction fee charged to authorized participant for transacting
+    in those creation units fully or partially composed of cash, expressed as a percentage of the cash in each creation unit
+  source: PURCH_AVG_FEE_CASH_PERCENTAGE
+  sensitivity: none
+- name: redeem_avg_fee_per_unit
+  type: VARCHAR
+  nullable: true
+  definition: For creation units redeemed, the average transaction fee charged to authorized participant expressed as dollars
+    per creation unit
+  source: REDEEM_AVG_FEE_PER_UNIT
+  sensitivity: none
+- name: redeem_avg_fee_same_day
+  type: VARCHAR
+  nullable: true
+  definition: For creation units redeemed, the average transaction fee charged to authorized participant expressed as dollars
+    for one or more creation units redeemed on the same day
+  source: REDEEM_AVG_FEE_SAME_DAY
+  sensitivity: none
+- name: redeem_avg_fee_percentage
+  type: VARCHAR
+  nullable: true
+  definition: For creation units redeemed, the average transaction fee charged to authorized participant expressed as a percentage
+    of the value of each creation unit
+  source: REDEEM_AVG_FEE_PERCENTAGE
+  sensitivity: none
+- name: redeem_avg_fee_cash_per_unit
+  type: DECIMAL(20,12)
+  nullable: true
+  definition: For creation units redeemed, the average transaction fee charged to authorized participant for transacting in
+    those creation units fully or partially composed of cash, expressed as dollars per creation unit
+  source: REDEEM_AVG_FEE_CASH_PER_UNIT
+  sensitivity: none
+- name: redeem_avg_fee_cash_same_day
+  type: DECIMAL(21,12)
+  nullable: true
+  definition: For creation units redeemed, the average transaction fee charged to authorized participant for transacting in
+    those creation units fully or partially composed of cash, expressed as dollars for one or more creation units redeemed
+    on the same day
+  source: REDEEM_AVG_FEE_CASH_SAME_DAY
+  sensitivity: none
+- name: redeem_avg_fee_cash_percentage
+  type: VARCHAR
+  nullable: true
+  definition: For creation units redeemed, the average transaction fee charged to authorized participant for transacting in
+    those creation units fully or partially composed of cash, expressed as a percentage of the cash in each creation unit
+  source: REDEEM_AVG_FEE_CASH_PERCENTAGE
+  sensitivity: none
+- name: is_perf_tracked_affilia_person
+  type: VARCHAR
+  nullable: true
+  definition: Is the index whose performance the Fund tracks, constructed by an affiliated person of the Fund
+  source: IS_PERF_TRACKED_AFFILIA_PERSON
+  sensitivity: none
+- name: is_perf_tracked_exclusively
+  type: VARCHAR
+  nullable: true
+  definition: Is the index whose performance the Fund tracks, constructed exclusively for the Fund
+  source: IS_PERF_TRACKED_EXCLUSIVELY
+  sensitivity: none
+- name: annual_diff_b4_fee_expense
+  type: VARCHAR
+  nullable: true
+  definition: Annualized difference between the Fund's total return during the reporting period and in the index's return
+    during the reporting period before Fund fees and expenses
+  source: ANNUAL_DIFF_B4_FEE_EXPENSE
+  sensitivity: none
+- name: annual_diff_after_fee_expense
+  type: VARCHAR
+  nullable: true
+  definition: Annualized difference between the Fund's total return during the reporting period and in the index's return
+    during the reporting period after Fund fees and expenses
+  source: ANNUAL_DIFF_AFTER_FEE_EXPENSE
+  sensitivity: none
+- name: annual_stdv_b4_fee_expense
+  type: VARCHAR
+  nullable: true
+  definition: Annualized standard deviation of the daily difference between the Fund's total return during the reporting period
+    and in the index's return during the reporting period before Fund fees and expenses
+  source: ANNUAL_STDV_B4_FEE_EXPENSE
+  sensitivity: none
+- name: annual_stdv_after_fee_expense
+  type: VARCHAR
+  nullable: true
+  definition: Annualized standard deviation of the daily difference between the Fund's total return during the reporting period
+    and in the index's return during the reporting period after Fund fees and expenses
+  source: ANNUAL_STDV_AFTER_FEE_EXPENSE
+  sensitivity: none
+- name: is_fund_in_kind_etf
+  type: VARCHAR
+  nullable: true
+  definition: Is the Fund an In-Kind Exchange Traded Fund
+  source: IS_FUND_IN_KIND_ETF
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

@@ -1,0 +1,107 @@
+table: ncen_fund_adviser
+definition: Investment advisers, sub-advisers (Form N-CEN Items C.9 and D.12).
+grain: one row per adviser or sub-adviser of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: source
+  type: VARCHAR
+  nullable: false
+  definition: "'Part C' if the data is for ' managementInvestmentQuestion', \n 'Part D' if the data is for 'closedEndManagementInvestment'"
+  source: SOURCE
+  sensitivity: none
+- name: adviser_type
+  type: VARCHAR
+  nullable: false
+  definition: Possible values are 'Adviser', 'Subadviser', 'Terminated Adviser' and 'Terminated Subadviser'
+  source: ADVISER_TYPE
+  sensitivity: none
+- name: adviser_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name
+  source: ADVISER_NAME
+  sensitivity: none
+- name: file_num
+  type: VARCHAR
+  nullable: false
+  definition: SEC file number
+  source: FILE_NUM
+  sensitivity: none
+- name: crd_num
+  type: VARCHAR
+  nullable: false
+  definition: CRD number
+  source: CRD_NUM
+  sensitivity: none
+- name: adviser_lei
+  type: VARCHAR
+  nullable: true
+  definition: LEI, if any
+  source: ADVISER_LEI
+  sensitivity: none
+- name: state
+  type: VARCHAR
+  nullable: true
+  definition: State
+  source: STATE
+  sensitivity: none
+- name: country
+  type: VARCHAR
+  nullable: false
+  definition: Country
+  source: COUNTRY
+  sensitivity: none
+- name: is_affiliated
+  type: VARCHAR
+  nullable: true
+  definition: Is the sub-adviser an affiliated person of the Fund's investment adviser(s)
+  source: IS_AFFILIATED
+  sensitivity: none
+- name: is_advisor_hired
+  type: VARCHAR
+  nullable: true
+  definition: Was hired during the reporting period
+  source: IS_ADVISOR_HIRED
+  sensitivity: none
+- name: advisor_start_date
+  type: VARCHAR
+  nullable: true
+  definition: If hired during the reporting period, start date
+  source: ADVISOR_START_DATE
+  sensitivity: none
+- name: advisor_terminated_date
+  type: VARCHAR
+  nullable: true
+  definition: Termination date
+  source: ADVISOR_TERMINATED_DATE
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

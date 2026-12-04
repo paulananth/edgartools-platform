@@ -1,0 +1,82 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: FEEDER_FUNDS.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_fund_feeder:
+      each: record
+      key:
+      - fund_id
+      - row
+      columns:
+        fund_id:
+          text:
+            path: FUND_ID
+            path_mode: member
+        row:
+          ordinal: {}
+        fund_name:
+          text:
+            path: FUND_NAME
+            path_mode: member
+            null_if:
+            - ''
+        registered_file_num:
+          text:
+            path: REGISTERED_FILE_NUM
+            path_mode: member
+            null_if:
+            - ''
+        registered_series_id:
+          text:
+            path: REGISTERED_SERIES_ID
+            path_mode: member
+            null_if:
+            - ''
+        registered_fund_lei:
+          text:
+            path: REGISTERED_FUND_LEI
+            path_mode: member
+            null_if:
+            - ''
+        unregistered_file_num:
+          text:
+            path: UNREGISTERED_FILE_NUM
+            path_mode: member
+            null_if:
+            - ''
+        unregistered_fund_lei:
+          text:
+            path: UNREGISTERED_FUND_LEI
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_fund_feeder_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

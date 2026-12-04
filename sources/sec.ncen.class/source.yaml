@@ -14,8 +14,7 @@
 # once, each row dated and given its series by sec.ncen.fund's own reading of
 # the filing rows (FUND_ID); combine.yaml gives each row its class's latest row;
 # the Merge Stage takes one record per class (`distinct_on`).
-# Left out: the shares outstanding a class reports (none: N-CEN's table holds
-# the class's name, id and ticker only).
+# The master holds the class's name, id and ticker; the shares outstanding a class reports land in silver (silver-ncen_fund_class_shares.yaml).
 source: sec.ncen.class
 pass:
   name: classes
@@ -35,6 +34,15 @@ bookkeeping:
       # The combine's rows are the records, one per class; no record step.
       extract: combine.yaml
       master: {keys: {dataset: sec.ncen.class.v1, distinct_on: [class_id], table: share_class}}
+    # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml).
+    # A row's master is found by a join on `master_binding`. The quarter comes in as the run fact `period`.
+    ncen_fund_class_shares:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_fund_class_shares-csv.yaml
+      silver:
+        - {name: land_ncen_fund_class_shares, land: {silver: ncen_fund_class_shares, table: ncen_fund_class_shares}}
 execution:
   profile: source.read
   workers: 1

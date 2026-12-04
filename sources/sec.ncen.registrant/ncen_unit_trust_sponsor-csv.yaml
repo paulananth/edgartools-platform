@@ -1,0 +1,76 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: SPONSOR.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_unit_trust_sponsor:
+      each: record
+      key:
+      - accession_number
+      - row
+      columns:
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+        row:
+          ordinal: {}
+        sponsor_name:
+          text:
+            path: SPONSOR_NAME
+            path_mode: member
+            null_if:
+            - ''
+        crd_num:
+          text:
+            path: CRD_NUM
+            path_mode: member
+            null_if:
+            - ''
+        sponsor_lei:
+          text:
+            path: SPONSOR_LEI
+            path_mode: member
+            null_if:
+            - ''
+        state:
+          text:
+            path: STATE
+            path_mode: member
+            null_if:
+            - ''
+        country:
+          text:
+            path: COUNTRY
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_unit_trust_sponsor_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

@@ -1,0 +1,134 @@
+table: ncen_unit_trust
+definition: 'What a unit investment trust reports on one Form N-CEN: its series, its status and its answers to Part F.'
+grain: one row per unit investment trust report
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character accession number of the N-CEN filing this row belongs to.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: is_admin_hired_fired
+  type: VARCHAR
+  nullable: true
+  definition: Has an administrator been hired or terminated during the reporting period
+  source: IS_ADMIN_HIRED_FIRED
+  sensitivity: none
+- name: is_seperate_acct
+  type: VARCHAR
+  nullable: true
+  definition: Is the Registrant a separate account of an insurance company?
+  source: IS_SEPERATE_ACCT
+  sensitivity: none
+- name: existing_series_cnt
+  type: BIGINT
+  nullable: true
+  definition: Provide the number of series existing at the end of the reporting period that had outstanding securities registered
+    under the Securities Act
+  source: EXISTING_SERIES_CNT
+  sensitivity: none
+- name: new_series_cnt
+  type: BIGINT
+  nullable: true
+  definition: Number of new series for which registration statements under the Securities Act became effective during the
+    reporting period
+  source: NEW_SERIES_CNT
+  sensitivity: none
+- name: new_series_agg_value
+  type: DECIMAL(15,2)
+  nullable: true
+  definition: Total aggregate value of the portfolio securities on the date of deposit for the new series
+  source: NEW_SERIES_AGG_VALUE
+  sensitivity: none
+- name: series_current_prospectus
+  type: BIGINT
+  nullable: true
+  definition: Number of series for which a current prospectus was in existence at the end of the reporting period
+  source: SERIES_CURRENT_PROSPECTUS
+  sensitivity: none
+- name: series_cnt_additional_units
+  type: BIGINT
+  nullable: true
+  definition: Number of existing series for which additional units were registered under the Securities Act during the reporting
+    period
+  source: SERIES_CNT_ADDITIONAL_UNITS
+  sensitivity: none
+- name: total_value_additional_unit
+  type: DECIMAL(17,2)
+  nullable: true
+  definition: Total value of additional units
+  source: TOTAL_VALUE_ADDITIONAL_UNIT
+  sensitivity: none
+- name: value_unit_placed_subsequent
+  type: BIGINT
+  nullable: true
+  definition: Value of units placed in portfolios of subsequent series
+  source: VALUE_UNIT_PLACED_SUBSEQUENT
+  sensitivity: none
+- name: total_asset_for_all_series
+  type: DECIMAL(18,2)
+  nullable: true
+  definition: 'Provide the total assets of all series of the Registrant combined as of the end of the reporting period:'
+  source: TOTAL_ASSET_FOR_ALL_SERIES
+  sensitivity: none
+- name: series_id
+  type: VARCHAR
+  nullable: true
+  definition: Series ID of separate account.
+  source: SERIES_ID
+  sensitivity: none
+- name: num_contracts
+  type: BIGINT
+  nullable: true
+  definition: Number of contracts.
+  source: NUM_CONTRACTS
+  sensitivity: none
+- name: is_relyon_rule_6c_7
+  type: VARCHAR
+  nullable: true
+  definition: Reliance on rule 6c-7
+  source: IS_RELYON_RULE_6C_7
+  sensitivity: none
+- name: is_relyon_rule_11a_2
+  type: VARCHAR
+  nullable: true
+  definition: Reliance on rule 11a-2.
+  source: IS_RELYON_RULE_11A_2
+  sensitivity: none
+- name: is_relyon_rule_12d1_4
+  type: VARCHAR
+  nullable: true
+  definition: Reliance on rule 12d1-4
+  source: IS_RELYON_RULE_12D1_4
+  sensitivity: none
+- name: is_relyon_rule_12d1g
+  type: VARCHAR
+  nullable: true
+  definition: Reliance on rule 12(d)(1)(G)
+  source: IS_RELYON_RULE_12D1G
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- accession_number
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_registrant

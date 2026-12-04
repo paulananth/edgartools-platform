@@ -1,0 +1,703 @@
+table: ncen_fund
+definition: 'What a fund series reports on one Form N-CEN: its type, its statistics, its services and its answers to Parts
+  C and D (Items C.1-21, D.2-14).'
+grain: one row per fund series report
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The 20-character string formed from the 18-digit number assigned by the Commission to each EDGAR submission.
+  source: ACCESSION_NUMBER
+  sensitivity: none
+- name: fund_name
+  type: VARCHAR
+  nullable: true
+  definition: Full name of the Fund
+  source: FUND_NAME
+  sensitivity: none
+- name: series_id
+  type: VARCHAR
+  nullable: true
+  definition: Series identification number
+  source: SERIES_ID
+  sensitivity: none
+- name: lei
+  type: VARCHAR
+  nullable: true
+  definition: LEI
+  source: LEI
+  sensitivity: none
+- name: is_first_filing
+  type: VARCHAR
+  nullable: true
+  definition: Is this the first filing on this form by the Fund?
+  source: IS_FIRST_FILING
+  sensitivity: none
+- name: authorized_shares_cnt
+  type: BIGINT
+  nullable: true
+  definition: How many Classes of shares of the Fund (if any) are authorized?
+  source: AUTHORIZED_SHARES_CNT
+  sensitivity: none
+- name: added_new_shares_cnt
+  type: BIGINT
+  nullable: true
+  definition: How many new Classes of shares of the Fund were added during the reporting period?
+  source: ADDED_NEW_SHARES_CNT
+  sensitivity: none
+- name: terminated_shares_cnt
+  type: BIGINT
+  nullable: true
+  definition: How many Classes of shares of the Fund were terminated during the reporting period?
+  source: TERMINATED_SHARES_CNT
+  sensitivity: none
+- name: is_etf
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Exchange-Traded Fund'''
+  source: IS_ETF
+  sensitivity: none
+- name: is_etmf
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Exchange-Traded Managed Fund'''
+  source: IS_ETMF
+  sensitivity: none
+- name: is_index
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Index Fund'''
+  source: IS_INDEX
+  sensitivity: none
+- name: is_multi_inverse_index
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Multi Inverse Index'''
+  source: IS_MULTI_INVERSE_INDEX
+  sensitivity: none
+- name: is_interval
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Interval Fund'''
+  source: IS_INTERVAL
+  sensitivity: none
+- name: is_fund_of_fund
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Fund of Funds'''
+  source: IS_FUND_OF_FUND
+  sensitivity: none
+- name: is_master_feeder
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Master-Feeder Fund'''
+  source: IS_MASTER_FEEDER
+  sensitivity: none
+- name: is_money_market
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Money Market Fund'''
+  source: IS_MONEY_MARKET
+  sensitivity: none
+- name: is_target_date
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Target Date Fund'''
+  source: IS_TARGET_DATE
+  sensitivity: none
+- name: is_underlying_fund
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''Underlying fund'''
+  source: IS_UNDERLYING_FUND
+  sensitivity: none
+- name: is_fund_type_na
+  type: VARCHAR
+  nullable: true
+  definition: '''Y'' if fundType = ''N/A'''
+  source: IS_FUND_TYPE_NA
+  sensitivity: none
+- name: is_index_affiliated
+  type: VARCHAR
+  nullable: true
+  definition: Is the index whose performance the Fund tracks, constructed by an affiliated person of the Fund
+  source: IS_INDEX_AFFILIATED
+  sensitivity: none
+- name: is_index_exclusive
+  type: VARCHAR
+  nullable: true
+  definition: Is the index whose performance the Fund tracks, constructed exclusively for the fund
+  source: IS_INDEX_EXCLUSIVE
+  sensitivity: none
+- name: return_b4_fees_and_expenses
+  type: VARCHAR
+  nullable: true
+  definition: The annualized difference between TheFund's total return and Theindex's return during Thereporting period before
+    fund fees and expenses
+  source: RETURN_B4_FEES_AND_EXPENSES
+  sensitivity: none
+- name: return_aftr_fees_and_expenses
+  type: VARCHAR
+  nullable: true
+  definition: The annualized difference between The Fund's total return and The index's return during The reporting period
+    after fund fees and expenses
+  source: RETURN_AFTR_FEES_AND_EXPENSES
+  sensitivity: none
+- name: stdv_b4_fees_and_expenses
+  type: VARCHAR
+  nullable: true
+  definition: The annualized standard deviation of The daily difference between The Fund's total return and The index's return
+    during The reporting period before fund fees and expenses
+  source: STDV_B4_FEES_AND_EXPENSES
+  sensitivity: none
+- name: stdv_aftr_fees_and_expenses
+  type: VARCHAR
+  nullable: true
+  definition: The annualized standard deviation of The daily difference between The Fund's total return and The index's return
+    during The reporting period after fund fees and expenses
+  source: STDV_AFTR_FEES_AND_EXPENSES
+  sensitivity: none
+- name: is_non_diversified
+  type: VARCHAR
+  nullable: true
+  definition: Does the fund seek to operate as a non-diversified company
+  source: IS_NON_DIVERSIFIED
+  sensitivity: none
+- name: is_foreign_subsidiary
+  type: VARCHAR
+  nullable: true
+  definition: Does the fund invest in a controlled foreign corporation for the purpose of investing in certain types of instruments
+    such as, but not limited to, commodities
+  source: IS_FOREIGN_SUBSIDIARY
+  sensitivity: none
+- name: is_sec_lending_authorized
+  type: VARCHAR
+  nullable: true
+  definition: Is the Fund authorized to engage in securities lending transactions
+  source: IS_SEC_LENDING_AUTHORIZED
+  sensitivity: none
+- name: did_lend_securities
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund lend any of its securities during the reporting period
+  source: DID_LEND_SECURITIES
+  sensitivity: none
+- name: is_collateral_liquidated
+  type: VARCHAR
+  nullable: true
+  definition: During the report period, did any borrower fail to return the loaned securities by the contractual deadline
+    with the result that the Fund (or its securities lending agent) liquidated collateral pledged to secure the loaned securities
+  source: IS_COLLATERAL_LIQUIDATED
+  sensitivity: none
+- name: is_impacted_adversely
+  type: VARCHAR
+  nullable: true
+  definition: During the report period, did any borrower fail to return the loaned securities by the contractual deadline
+    with the result that the Fund was otherwise adversely impacted
+  source: IS_IMPACTED_ADVERSELY
+  sensitivity: none
+- name: is_pymnt_rev_sharing_split
+  type: VARCHAR
+  nullable: true
+  definition: 'Revenue sharing split: payment type to securities lending agents and cash collateral managers'
+  source: IS_PYMNT_REV_SHARING_SPLIT
+  sensitivity: none
+- name: is_pymnt_non_rev_sharing_split
+  type: VARCHAR
+  nullable: true
+  definition: 'Non-revenue sharing split (other than administrative fee): payment type to securities lending agents and cash
+    collateral managers'
+  source: IS_PYMNT_NON_REV_SHARING_SPLIT
+  sensitivity: none
+- name: is_pymnt_admin_fee
+  type: VARCHAR
+  nullable: true
+  definition: 'Administrative fee: payment type to securities lending agents and cash collateral managers'
+  source: IS_PYMNT_ADMIN_FEE
+  sensitivity: none
+- name: is_pymnt_cash_collateral_fee
+  type: VARCHAR
+  nullable: true
+  definition: 'Cash collateral reinvestment fee: payment type to securities lending agents and cash collateral managers'
+  source: IS_PYMNT_CASH_COLLATERAL_FEE
+  sensitivity: none
+- name: is_pymnt_indemni_fee
+  type: VARCHAR
+  nullable: true
+  definition: 'Indemnification fee: payment type to securities lending agents and cash collateral managers'
+  source: IS_PYMNT_INDEMNI_FEE
+  sensitivity: none
+- name: is_pymnt_other
+  type: VARCHAR
+  nullable: true
+  definition: 'Other: payment type to securities lending agents and cash collateral managers'
+  source: IS_PYMNT_OTHER
+  sensitivity: none
+- name: is_pymnt_na
+  type: VARCHAR
+  nullable: true
+  definition: 'N/A: payment type to securities lending agents and cash collateral managers'
+  source: IS_PYMNT_NA
+  sensitivity: none
+- name: other_fee_desc
+  type: VARCHAR
+  nullable: true
+  definition: If payment type to securities lending agents and cash collateral managers 'other', describe
+  source: OTHER_FEE_DESC
+  sensitivity: none
+- name: avg_value_sec_loan
+  type: DECIMAL(25,11)
+  nullable: true
+  definition: Provide the monthly average of the value of portfolio securities on loan during the reporting period
+  source: AVG_VALUE_SEC_LOAN
+  sensitivity: none
+- name: net_income_sec_lending
+  type: VARCHAR
+  nullable: true
+  definition: Provide the net income from securities lending activities
+  source: NET_INCOME_SEC_LENDING
+  sensitivity: none
+- name: is_relyon_rule_10f_3
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 10f-3 (17 CFR 270.10f-3)
+  source: IS_RELYON_RULE_10F_3
+  sensitivity: none
+- name: is_relyon_rule_12d1_1
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 12d1-1 (17 CFR 270.12d1-1)
+  source: IS_RELYON_RULE_12D1_1
+  sensitivity: none
+- name: is_relyon_rule_15a_4
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 15a-4 (17 CFR 270.15a-4)
+  source: IS_RELYON_RULE_15A_4
+  sensitivity: none
+- name: is_relyon_rule_17a_6
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 17a-6 (17 CFR 270.17a-6)
+  source: IS_RELYON_RULE_17A_6
+  sensitivity: none
+- name: is_relyon_rule_17a_7
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 17a-7 (17 CFR 270.17a-7)
+  source: IS_RELYON_RULE_17A_7
+  sensitivity: none
+- name: is_relyon_rule_17a_8
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 17a-8 (17 CFR 270.17a-8)
+  source: IS_RELYON_RULE_17A_8
+  sensitivity: none
+- name: is_relyon_rule_17e_1
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 17e-1 (17 CFR 270.17e-1)
+  source: IS_RELYON_RULE_17E_1
+  sensitivity: none
+- name: is_relyon_rule_22d_1
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 22d-1 (17 CFR 270.22d-1)
+  source: IS_RELYON_RULE_22D_1
+  sensitivity: none
+- name: is_relyon_rule_23c_1
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 23c-1 (17 CFR 270.23c-1)
+  source: IS_RELYON_RULE_23C_1
+  sensitivity: none
+- name: is_relyon_rule_32a_4
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 32a-4 (17 CFR 270.32a-4)
+  source: IS_RELYON_RULE_32A_4
+  sensitivity: none
+- name: is_relyon_rule_6c_11
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 6(c)-11 (17 CFR 270.6c-11)
+  source: IS_RELYON_RULE_6C_11
+  sensitivity: none
+- name: is_relyon_rule_12d1_4
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 12d1-4 (17 CFR 270.12d1-4)
+  source: IS_RELYON_RULE_12D1_4
+  sensitivity: none
+- name: is_relyon_rule_12d1g
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Section 12(d)(1)(G) of the Act (15 USC 80a-12(d)(1)(G))
+  source: IS_RELYON_RULE_12D1G
+  sensitivity: none
+- name: is_relyon_rule_18f_4
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund rely on Rule 18f-4 (17 CFR 270.18f-4)
+  source: IS_RELYON_RULE_18F_4
+  sensitivity: none
+- name: is_relyon_rule_18f_4c4
+  type: VARCHAR
+  nullable: true
+  definition: Is the Fund excepted from the rule 18f-4 (17 CFR 270.18f-4) program requirement and limit on fund leverage risk
+    under rule 18f-4(c)(4) (17 CFR 270.18f-4(c)(4)
+  source: IS_RELYON_RULE_18F_4C4
+  sensitivity: none
+- name: is_relyon_rule_18f_4c2
+  type: VARCHAR
+  nullable: true
+  definition: "Is the Fund a leveraged/inverse fund that, under rule 18f-4(c)(5) (17 CFR 270.18f\x024(c)(5)), is excepted\
+    \ from the requirement to comply with the limit on fund leverage risk described in rule 18f-4(c)(2) (17 CFR 270.18f-4(c)(2))"
+  source: IS_RELYON_RULE_18F_4C2
+  sensitivity: none
+- name: is_relyon_rule_18f_4di
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund enter into any reverse repurchase agreements or similar financing transactions under rule 18f-4(d)(i)
+    (17 CFR 270.18f-4(d)(i))
+  source: IS_RELYON_RULE_18F_4DI
+  sensitivity: none
+- name: is_relyon_rule_18f_4dii
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund enter into any reverse repurchase agreements or similar financing transactions under rule 18f-4(d)(ii)
+    (17 CFR 270.18f-4(d)(ii))
+  source: IS_RELYON_RULE_18F_4DII
+  sensitivity: none
+- name: is_relyon_rule_18f_4e
+  type: VARCHAR
+  nullable: true
+  definition: "Did the Fund enter into any unfunded commitment agreements under rule 18f\x024(e) (17 CFR 270.18f-4(e))"
+  source: IS_RELYON_RULE_18F_4E
+  sensitivity: none
+- name: is_relyon_rule_18f_4f
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund invest in a security on a when-issued or forward-settling basis, or with a non-standard settlement
+    cycle, in reliance on rule 18f-4(f) (17 CFR 270.18f-4(f))
+  source: IS_RELYON_RULE_18F_4F
+  sensitivity: none
+- name: is_relyon_rule_na
+  type: VARCHAR
+  nullable: true
+  definition: Rely on rule type is N/A
+  source: IS_RELYON_RULE_NA
+  sensitivity: none
+- name: has_exp_limit
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund have an expense limitation arrangement in place during the reporting period
+  source: HAS_EXP_LIMIT
+  sensitivity: none
+- name: has_exp_reduced_waived
+  type: VARCHAR
+  nullable: true
+  definition: Were any expenses of the Fund reduced or waived pursuant to an expense limitation arrangement during the reporting
+    period
+  source: HAS_EXP_REDUCED_WAIVED
+  sensitivity: none
+- name: has_exp_subj_recoup
+  type: VARCHAR
+  nullable: true
+  definition: Are the  fees waived subject to recoupment
+  source: HAS_EXP_SUBJ_RECOUP
+  sensitivity: none
+- name: has_exp_recouped
+  type: VARCHAR
+  nullable: true
+  definition: Were any expenses previously waived recouped during the period
+  source: HAS_EXP_RECOUPED
+  sensitivity: none
+- name: has_xagent_hired_fired_mi
+  type: VARCHAR
+  nullable: true
+  definition: Has a transfer agent been hired or terminated during the reporting period
+  source: HAS_XAGENT_HIRED_FIRED_MI
+  sensitivity: none
+- name: has_pricing_srvc_hired_fired
+  type: VARCHAR
+  nullable: true
+  definition: Was a pricing service hired or terminated during the reporting period
+  source: HAS_PRICING_SRVC_HIRED_FIRED
+  sensitivity: none
+- name: has_custodian_hired_fired_mi
+  type: VARCHAR
+  nullable: true
+  definition: Has a custodian been hired or terminated during the reporting period
+  source: HAS_CUSTODIAN_HIRED_FIRED_MI
+  sensitivity: none
+- name: has_sh_srvc_hired_fired
+  type: VARCHAR
+  nullable: true
+  definition: Has a shareholder servicing agent been hired or terminated during the reporting period
+  source: HAS_SH_SRVC_HIRED_FIRED
+  sensitivity: none
+- name: has_admin_hired_fired
+  type: VARCHAR
+  nullable: true
+  definition: Has an administrator been hired or terminated during the reporting period
+  source: HAS_ADMIN_HIRED_FIRED
+  sensitivity: none
+- name: agg_commission
+  type: VARCHAR
+  nullable: true
+  definition: Aggregate brokerage commissions paid by Fund during the reporting period
+  source: AGG_COMMISSION
+  sensitivity: none
+- name: agg_principal
+  type: VARCHAR
+  nullable: true
+  definition: Aggregate value of principal purchase/sale transactions of Fund during the reporting period
+  source: AGG_PRINCIPAL
+  sensitivity: none
+- name: did_pay_broker_research
+  type: VARCHAR
+  nullable: true
+  definition: During the reporting period, did the Fund pay commissions to broker-dealers for brokerage and research services
+    within the meaning of section 28(e) of the Exchange Act (15 U.S.C. 78bb)
+  source: DID_PAY_BROKER_RESEARCH
+  sensitivity: none
+- name: monthly_avg_net_assets
+  type: DECIMAL(26,9)
+  nullable: true
+  definition: Provide the Fund's (other than a money market fund's) monthly average net assets during the reporting period
+  source: MONTHLY_AVG_NET_ASSETS
+  sensitivity: none
+- name: daily_avg_net_assets
+  type: DECIMAL(24,8)
+  nullable: true
+  definition: Provide the money market fund's daily average net assets during the reporting period
+  source: DAILY_AVG_NET_ASSETS
+  sensitivity: none
+- name: has_line_of_credit
+  type: VARCHAR
+  nullable: true
+  definition: Does the Fund have available a line of credit
+  source: HAS_LINE_OF_CREDIT
+  sensitivity: none
+- name: has_interfund_lending
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund engage in interfund lending
+  source: HAS_INTERFUND_LENDING
+  sensitivity: none
+- name: has_interfund_borrowing
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund engage in interfund borrowing
+  source: HAS_INTERFUND_BORROWING
+  sensitivity: none
+- name: has_swing_pricing
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund (if not a Money Market Fund, Exchange-Traded Fund, or Exchange-Traded Managed Fund) engage in swing
+    pricing
+  source: HAS_SWING_PRICING
+  sensitivity: none
+- name: swing_factor_upper_limit
+  type: VARCHAR
+  nullable: true
+  definition: What was the swing factor upper limit
+  source: SWING_FACTOR_UPPER_LIMIT
+  sensitivity: none
+- name: did_make_rights_offering
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund make a rights offering with respect to any type of security during the reporting period
+  source: DID_MAKE_RIGHTS_OFFERING
+  sensitivity: none
+- name: did_make_second_offering
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund make a secondary offering during the reporting period
+  source: DID_MAKE_SECOND_OFFERING
+  sensitivity: none
+- name: is_secondary_common
+  type: VARCHAR
+  nullable: true
+  definition: Secondary offering type common stock
+  source: IS_SECONDARY_COMMON
+  sensitivity: none
+- name: is_secondary_preferred
+  type: VARCHAR
+  nullable: true
+  definition: Secondary offering type preferred stock
+  source: IS_SECONDARY_PREFERRED
+  sensitivity: none
+- name: is_secondary_warrants
+  type: VARCHAR
+  nullable: true
+  definition: Secondary offering type warrants
+  source: IS_SECONDARY_WARRANTS
+  sensitivity: none
+- name: is_secondary_convertibles
+  type: VARCHAR
+  nullable: true
+  definition: Secondary offering type convertible securities
+  source: IS_SECONDARY_CONVERTIBLES
+  sensitivity: none
+- name: is_secondary_bonds
+  type: VARCHAR
+  nullable: true
+  definition: Secondary offering type bonds
+  source: IS_SECONDARY_BONDS
+  sensitivity: none
+- name: is_secondary_other
+  type: VARCHAR
+  nullable: true
+  definition: Secondary offering type other
+  source: IS_SECONDARY_OTHER
+  sensitivity: none
+- name: other_secondary_desc
+  type: VARCHAR
+  nullable: true
+  definition: If secondary offering type other, describe
+  source: OTHER_SECONDARY_DESC
+  sensitivity: none
+- name: did_repurchase_security
+  type: VARCHAR
+  nullable: true
+  definition: Did the Fund repurchase any outstanding securities issued by the Fund during the reporting period
+  source: DID_REPURCHASE_SECURITY
+  sensitivity: none
+- name: is_repur_common
+  type: VARCHAR
+  nullable: true
+  definition: Repurchase type common stock
+  source: IS_REPUR_COMMON
+  sensitivity: none
+- name: is_repur_preferred
+  type: VARCHAR
+  nullable: true
+  definition: Repurchase type preferred stock
+  source: IS_REPUR_PREFERRED
+  sensitivity: none
+- name: is_repur_warrants
+  type: VARCHAR
+  nullable: true
+  definition: Repurchase type warrants
+  source: IS_REPUR_WARRANTS
+  sensitivity: none
+- name: is_repur_convertibles
+  type: VARCHAR
+  nullable: true
+  definition: Repurchase type convertible securities
+  source: IS_REPUR_CONVERTIBLES
+  sensitivity: none
+- name: is_repur_bonds
+  type: VARCHAR
+  nullable: true
+  definition: Repurchase type bonds
+  source: IS_REPUR_BONDS
+  sensitivity: none
+- name: is_repur_other
+  type: VARCHAR
+  nullable: true
+  definition: Repurchase type other
+  source: IS_REPUR_OTHER
+  sensitivity: none
+- name: other_repur_desc
+  type: VARCHAR
+  nullable: true
+  definition: if repurchase type other, describe
+  source: OTHER_REPUR_DESC
+  sensitivity: none
+- name: is_long_term_debt_default
+  type: VARCHAR
+  nullable: true
+  definition: Were any issues of the Fund's long-term debt in default at the close of the reporting period with respect to
+    the payment of principal, interest, or amortization
+  source: IS_LONG_TERM_DEBT_DEFAULT
+  sensitivity: none
+- name: is_accum_dividend_in_arrears
+  type: VARCHAR
+  nullable: true
+  definition: Were any accumulated dividends in arrears on securities issued by the Fund at the close of the reporting period
+  source: IS_ACCUM_DIVIDEND_IN_ARREARS
+  sensitivity: none
+- name: is_security_mat_modified
+  type: VARCHAR
+  nullable: true
+  definition: Have the terms of any constituent instruments defining the rights of the holders of any class of the Registrant's
+    securities been materially modified
+  source: IS_SECURITY_MAT_MODIFIED
+  sensitivity: none
+- name: management_fee
+  type: VARCHAR
+  nullable: true
+  definition: Provide the Fund's advisory fee as of the end of the reporting period as a percentage of net assets
+  source: MANAGEMENT_FEE
+  sensitivity: none
+- name: net_operating_expenses
+  type: VARCHAR
+  nullable: true
+  definition: Provide the Fund's net annual operating expenses as of the end of the reporting period (net of any waivers or
+    reimbursements) as a percentage of net assets
+  source: NET_OPERATING_EXPENSES
+  sensitivity: none
+- name: market_price_per_share
+  type: VARCHAR
+  nullable: true
+  definition: Market  price per share at end of reporting period
+  source: MARKET_PRICE_PER_SHARE
+  sensitivity: none
+- name: nav_per_share
+  type: VARCHAR
+  nullable: true
+  definition: Net asset value per share at end of reporting period
+  source: NAV_PER_SHARE
+  sensitivity: none
+- name: has_xagent_hired_fired_ce
+  type: VARCHAR
+  nullable: true
+  definition: Has a transfer agent been hired or terminated during the reporting period
+  source: HAS_XAGENT_HIRED_FIRED_CE
+  sensitivity: none
+- name: has_custodian_hired_fired_ce
+  type: VARCHAR
+  nullable: true
+  definition: Has a custodian been hired or terminated during the reporting period
+  source: HAS_CUSTODIAN_HIRED_FIRED_CE
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links:
+- columns:
+  - series_id
+  kinds:
+  - fund_structure
+  identifier: sec_series_id
+  to_part: fund
+  source_key: series_id
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.

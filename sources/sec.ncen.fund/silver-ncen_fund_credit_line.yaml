@@ -1,0 +1,79 @@
+table: ncen_fund_credit_line
+definition: Line of credit detail, with each row having FUND_ID and LINE_OF_CREDIT_SEQNUM as their keys (Form N-CEN Item C.20).
+grain: one row per line of credit of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: line_of_credit_seqnum
+  type: BIGINT
+  nullable: false
+  definition: Line of credit sequence number
+  source: LINE_OF_CREDIT_SEQNUM
+  sensitivity: none
+- name: is_credit_line_committed
+  type: VARCHAR
+  nullable: false
+  definition: Is the line of credit a committed or uncommitted line of credit?
+  source: IS_CREDIT_LINE_COMMITTED
+  sensitivity: none
+- name: line_of_credit_size
+  type: BIGINT
+  nullable: false
+  definition: What size is the line of credit?
+  source: LINE_OF_CREDIT_SIZE
+  sensitivity: none
+- name: credit_type
+  type: VARCHAR
+  nullable: false
+  definition: Is the line of credit just for the Fund, or is it shared among multiple funds?
+  source: CREDIT_TYPE
+  sensitivity: none
+- name: is_credit_line_used
+  type: VARCHAR
+  nullable: false
+  definition: Did the Fund draw on the line of credit this period?
+  source: IS_CREDIT_LINE_USED
+  sensitivity: none
+- name: average_credit_line_used
+  type: DECIMAL(23,9)
+  nullable: true
+  definition: If the Fund drew on the line of credit during this period, what was the average amount outstanding when the
+    line of credit was in use?
+  source: AVERAGE_CREDIT_LINE_USED
+  sensitivity: none
+- name: days_credit_used
+  type: BIGINT
+  nullable: true
+  definition: If the Fund drew on the line of credit during this period, what was the number of days that the line of credit
+    was in use?
+  source: DAYS_CREDIT_USED
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

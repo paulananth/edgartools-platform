@@ -1,0 +1,62 @@
+table: ncen_fund_collateral_manager
+definition: Each person managing any pooled investment vehicle in which cash collateral is invested in connection with securities
+  lending activities who does not also serve as securities lending agent (Form N-CEN Item C.6).
+grain: one row per collateral manager of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: collateral_manager_name
+  type: VARCHAR
+  nullable: false
+  definition: Full Name
+  source: COLLATERAL_MANAGER_NAME
+  sensitivity: none
+- name: collateral_manager_lei
+  type: VARCHAR
+  nullable: false
+  definition: LEI
+  source: COLLATERAL_MANAGER_LEI
+  sensitivity: none
+- name: is_affiliated
+  type: VARCHAR
+  nullable: false
+  definition: Is the cash collateral manager an affiliated person, or an affiliated person of an affiliated person, of a securities
+    lending agent retained by the Fund
+  source: IS_AFFILIATED
+  sensitivity: none
+- name: is_affiliated_with_fund
+  type: VARCHAR
+  nullable: false
+  definition: Is the cash collateral manager an affiliated person, or an affiliated person of an affiliated person, of the
+    Fund
+  source: IS_AFFILIATED_WITH_FUND
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

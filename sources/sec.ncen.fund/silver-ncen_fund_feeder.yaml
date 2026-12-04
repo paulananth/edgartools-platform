@@ -1,0 +1,71 @@
+table: ncen_fund_feeder
+definition: Each feeder fund if the registrant is a master fund (Form N-CEN Item C.3).
+grain: one row per feeder fund of a master fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: fund_name
+  type: VARCHAR
+  nullable: false
+  definition: Full name
+  source: FUND_NAME
+  sensitivity: none
+- name: registered_file_num
+  type: VARCHAR
+  nullable: false
+  definition: Investment Company Act file number (e.g., 811-)
+  source: REGISTERED_FILE_NUM
+  sensitivity: none
+- name: registered_series_id
+  type: VARCHAR
+  nullable: false
+  definition: Series identification number
+  source: REGISTERED_SERIES_ID
+  sensitivity: none
+- name: registered_fund_lei
+  type: VARCHAR
+  nullable: false
+  definition: LEI of feeder fund
+  source: REGISTERED_FUND_LEI
+  sensitivity: none
+- name: unregistered_file_num
+  type: VARCHAR
+  nullable: false
+  definition: SEC file number of the feeder fund's investment adviser (e.g., 801-)
+  source: UNREGISTERED_FILE_NUM
+  sensitivity: none
+- name: unregistered_fund_lei
+  type: VARCHAR
+  nullable: false
+  definition: 'LEI of feeder fund, if any:'
+  source: UNREGISTERED_FUND_LEI
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund

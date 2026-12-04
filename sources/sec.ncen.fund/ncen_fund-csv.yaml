@@ -1,0 +1,688 @@
+execution:
+  profile: source.read
+  workers: 1
+  max_artifacts: 512
+  max_input_bytes: 17179869184
+read:
+  format: tsv
+  container: zip
+  member: FUND_REPORTED_INFO.tsv
+  encoding:
+  - utf-8
+  - windows-1252
+  on_wrong_width: set_aside
+  context:
+    period:
+      type: text
+      max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
+  tables:
+    ncen_fund:
+      each: record
+      key:
+      - fund_id
+      - row
+      columns:
+        fund_id:
+          text:
+            path: FUND_ID
+            path_mode: member
+        row:
+          ordinal: {}
+        accession_number:
+          text:
+            path: ACCESSION_NUMBER
+            path_mode: member
+            null_if:
+            - ''
+        fund_name:
+          text:
+            path: FUND_NAME
+            path_mode: member
+            null_if:
+            - ''
+        series_id:
+          text:
+            path: SERIES_ID
+            path_mode: member
+            null_if:
+            - ''
+        lei:
+          text:
+            path: LEI
+            path_mode: member
+            null_if:
+            - ''
+        is_first_filing:
+          text:
+            path: IS_FIRST_FILING
+            path_mode: member
+            null_if:
+            - ''
+        authorized_shares_cnt:
+          text:
+            path: AUTHORIZED_SHARES_CNT
+            path_mode: member
+            null_if:
+            - ''
+        added_new_shares_cnt:
+          text:
+            path: ADDED_NEW_SHARES_CNT
+            path_mode: member
+            null_if:
+            - ''
+        terminated_shares_cnt:
+          text:
+            path: TERMINATED_SHARES_CNT
+            path_mode: member
+            null_if:
+            - ''
+        is_etf:
+          text:
+            path: IS_ETF
+            path_mode: member
+            null_if:
+            - ''
+        is_etmf:
+          text:
+            path: IS_ETMF
+            path_mode: member
+            null_if:
+            - ''
+        is_index:
+          text:
+            path: IS_INDEX
+            path_mode: member
+            null_if:
+            - ''
+        is_multi_inverse_index:
+          text:
+            path: IS_MULTI_INVERSE_INDEX
+            path_mode: member
+            null_if:
+            - ''
+        is_interval:
+          text:
+            path: IS_INTERVAL
+            path_mode: member
+            null_if:
+            - ''
+        is_fund_of_fund:
+          text:
+            path: IS_FUND_OF_FUND
+            path_mode: member
+            null_if:
+            - ''
+        is_master_feeder:
+          text:
+            path: IS_MASTER_FEEDER
+            path_mode: member
+            null_if:
+            - ''
+        is_money_market:
+          text:
+            path: IS_MONEY_MARKET
+            path_mode: member
+            null_if:
+            - ''
+        is_target_date:
+          text:
+            path: IS_TARGET_DATE
+            path_mode: member
+            null_if:
+            - ''
+        is_underlying_fund:
+          text:
+            path: IS_UNDERLYING_FUND
+            path_mode: member
+            null_if:
+            - ''
+        is_fund_type_na:
+          text:
+            path: IS_FUND_TYPE_NA
+            path_mode: member
+            null_if:
+            - ''
+        is_index_affiliated:
+          text:
+            path: IS_INDEX_AFFILIATED
+            path_mode: member
+            null_if:
+            - ''
+        is_index_exclusive:
+          text:
+            path: IS_INDEX_EXCLUSIVE
+            path_mode: member
+            null_if:
+            - ''
+        return_b4_fees_and_expenses:
+          text:
+            path: RETURN_B4_FEES_AND_EXPENSES
+            path_mode: member
+            null_if:
+            - ''
+        return_aftr_fees_and_expenses:
+          text:
+            path: RETURN_AFTR_FEES_AND_EXPENSES
+            path_mode: member
+            null_if:
+            - ''
+        stdv_b4_fees_and_expenses:
+          text:
+            path: STDV_B4_FEES_AND_EXPENSES
+            path_mode: member
+            null_if:
+            - ''
+        stdv_aftr_fees_and_expenses:
+          text:
+            path: STDV_AFTR_FEES_AND_EXPENSES
+            path_mode: member
+            null_if:
+            - ''
+        is_non_diversified:
+          text:
+            path: IS_NON_DIVERSIFIED
+            path_mode: member
+            null_if:
+            - ''
+        is_foreign_subsidiary:
+          text:
+            path: IS_FOREIGN_SUBSIDIARY
+            path_mode: member
+            null_if:
+            - ''
+        is_sec_lending_authorized:
+          text:
+            path: IS_SEC_LENDING_AUTHORIZED
+            path_mode: member
+            null_if:
+            - ''
+        did_lend_securities:
+          text:
+            path: DID_LEND_SECURITIES
+            path_mode: member
+            null_if:
+            - ''
+        is_collateral_liquidated:
+          text:
+            path: IS_COLLATERAL_LIQUIDATED
+            path_mode: member
+            null_if:
+            - ''
+        is_impacted_adversely:
+          text:
+            path: IS_IMPACTED_ADVERSELY
+            path_mode: member
+            null_if:
+            - ''
+        is_pymnt_rev_sharing_split:
+          text:
+            path: IS_PYMNT_REV_SHARING_SPLIT
+            path_mode: member
+            null_if:
+            - ''
+        is_pymnt_non_rev_sharing_split:
+          text:
+            path: IS_PYMNT_NON_REV_SHARING_SPLIT
+            path_mode: member
+            null_if:
+            - ''
+        is_pymnt_admin_fee:
+          text:
+            path: IS_PYMNT_ADMIN_FEE
+            path_mode: member
+            null_if:
+            - ''
+        is_pymnt_cash_collateral_fee:
+          text:
+            path: IS_PYMNT_CASH_COLLATERAL_FEE
+            path_mode: member
+            null_if:
+            - ''
+        is_pymnt_indemni_fee:
+          text:
+            path: IS_PYMNT_INDEMNI_FEE
+            path_mode: member
+            null_if:
+            - ''
+        is_pymnt_other:
+          text:
+            path: IS_PYMNT_OTHER
+            path_mode: member
+            null_if:
+            - ''
+        is_pymnt_na:
+          text:
+            path: IS_PYMNT_NA
+            path_mode: member
+            null_if:
+            - ''
+        other_fee_desc:
+          text:
+            path: OTHER_FEE_DESC
+            path_mode: member
+            null_if:
+            - ''
+        avg_value_sec_loan:
+          text:
+            path: AVG_VALUE_SEC_LOAN
+            path_mode: member
+            null_if:
+            - ''
+        net_income_sec_lending:
+          text:
+            path: NET_INCOME_SEC_LENDING
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_10f_3:
+          text:
+            path: IS_RELYON_RULE_10F_3
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_12d1_1:
+          text:
+            path: IS_RELYON_RULE_12D1_1
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_15a_4:
+          text:
+            path: IS_RELYON_RULE_15A_4
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_17a_6:
+          text:
+            path: IS_RELYON_RULE_17A_6
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_17a_7:
+          text:
+            path: IS_RELYON_RULE_17A_7
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_17a_8:
+          text:
+            path: IS_RELYON_RULE_17A_8
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_17e_1:
+          text:
+            path: IS_RELYON_RULE_17E_1
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_22d_1:
+          text:
+            path: IS_RELYON_RULE_22D_1
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_23c_1:
+          text:
+            path: IS_RELYON_RULE_23C_1
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_32a_4:
+          text:
+            path: IS_RELYON_RULE_32A_4
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_6c_11:
+          text:
+            path: IS_RELYON_RULE_6C_11
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_12d1_4:
+          text:
+            path: IS_RELYON_RULE_12D1_4
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_12d1g:
+          text:
+            path: IS_RELYON_RULE_12D1G
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_18f_4:
+          text:
+            path: IS_RELYON_RULE_18F_4
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_18f_4c4:
+          text:
+            path: IS_RELYON_RULE_18F_4C4
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_18f_4c2:
+          text:
+            path: IS_RELYON_RULE_18F_4C2
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_18f_4di:
+          text:
+            path: IS_RELYON_RULE_18F_4DI
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_18f_4dii:
+          text:
+            path: IS_RELYON_RULE_18F_4DII
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_18f_4e:
+          text:
+            path: IS_RELYON_RULE_18F_4E
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_18f_4f:
+          text:
+            path: IS_RELYON_RULE_18F_4F
+            path_mode: member
+            null_if:
+            - ''
+        is_relyon_rule_na:
+          text:
+            path: IS_RELYON_RULE_NA
+            path_mode: member
+            null_if:
+            - ''
+        has_exp_limit:
+          text:
+            path: HAS_EXP_LIMIT
+            path_mode: member
+            null_if:
+            - ''
+        has_exp_reduced_waived:
+          text:
+            path: HAS_EXP_REDUCED_WAIVED
+            path_mode: member
+            null_if:
+            - ''
+        has_exp_subj_recoup:
+          text:
+            path: HAS_EXP_SUBJ_RECOUP
+            path_mode: member
+            null_if:
+            - ''
+        has_exp_recouped:
+          text:
+            path: HAS_EXP_RECOUPED
+            path_mode: member
+            null_if:
+            - ''
+        has_xagent_hired_fired_mi:
+          text:
+            path: HAS_XAGENT_HIRED_FIRED_MI
+            path_mode: member
+            null_if:
+            - ''
+        has_pricing_srvc_hired_fired:
+          text:
+            path: HAS_PRICING_SRVC_HIRED_FIRED
+            path_mode: member
+            null_if:
+            - ''
+        has_custodian_hired_fired_mi:
+          text:
+            path: HAS_CUSTODIAN_HIRED_FIRED_MI
+            path_mode: member
+            null_if:
+            - ''
+        has_sh_srvc_hired_fired:
+          text:
+            path: HAS_SH_SRVC_HIRED_FIRED
+            path_mode: member
+            null_if:
+            - ''
+        has_admin_hired_fired:
+          text:
+            path: HAS_ADMIN_HIRED_FIRED
+            path_mode: member
+            null_if:
+            - ''
+        agg_commission:
+          text:
+            path: AGG_COMMISSION
+            path_mode: member
+            null_if:
+            - ''
+        agg_principal:
+          text:
+            path: AGG_PRINCIPAL
+            path_mode: member
+            null_if:
+            - ''
+        did_pay_broker_research:
+          text:
+            path: DID_PAY_BROKER_RESEARCH
+            path_mode: member
+            null_if:
+            - ''
+        monthly_avg_net_assets:
+          text:
+            path: MONTHLY_AVG_NET_ASSETS
+            path_mode: member
+            null_if:
+            - ''
+        daily_avg_net_assets:
+          text:
+            path: DAILY_AVG_NET_ASSETS
+            path_mode: member
+            null_if:
+            - ''
+        has_line_of_credit:
+          text:
+            path: HAS_LINE_OF_CREDIT
+            path_mode: member
+            null_if:
+            - ''
+        has_interfund_lending:
+          text:
+            path: HAS_INTERFUND_LENDING
+            path_mode: member
+            null_if:
+            - ''
+        has_interfund_borrowing:
+          text:
+            path: HAS_INTERFUND_BORROWING
+            path_mode: member
+            null_if:
+            - ''
+        has_swing_pricing:
+          text:
+            path: HAS_SWING_PRICING
+            path_mode: member
+            null_if:
+            - ''
+        swing_factor_upper_limit:
+          text:
+            path: SWING_FACTOR_UPPER_LIMIT
+            path_mode: member
+            null_if:
+            - ''
+        did_make_rights_offering:
+          text:
+            path: DID_MAKE_RIGHTS_OFFERING
+            path_mode: member
+            null_if:
+            - ''
+        did_make_second_offering:
+          text:
+            path: DID_MAKE_SECOND_OFFERING
+            path_mode: member
+            null_if:
+            - ''
+        is_secondary_common:
+          text:
+            path: IS_SECONDARY_COMMON
+            path_mode: member
+            null_if:
+            - ''
+        is_secondary_preferred:
+          text:
+            path: IS_SECONDARY_PREFERRED
+            path_mode: member
+            null_if:
+            - ''
+        is_secondary_warrants:
+          text:
+            path: IS_SECONDARY_WARRANTS
+            path_mode: member
+            null_if:
+            - ''
+        is_secondary_convertibles:
+          text:
+            path: IS_SECONDARY_CONVERTIBLES
+            path_mode: member
+            null_if:
+            - ''
+        is_secondary_bonds:
+          text:
+            path: IS_SECONDARY_BONDS
+            path_mode: member
+            null_if:
+            - ''
+        is_secondary_other:
+          text:
+            path: IS_SECONDARY_OTHER
+            path_mode: member
+            null_if:
+            - ''
+        other_secondary_desc:
+          text:
+            path: OTHER_SECONDARY_DESC
+            path_mode: member
+            null_if:
+            - ''
+        did_repurchase_security:
+          text:
+            path: DID_REPURCHASE_SECURITY
+            path_mode: member
+            null_if:
+            - ''
+        is_repur_common:
+          text:
+            path: IS_REPUR_COMMON
+            path_mode: member
+            null_if:
+            - ''
+        is_repur_preferred:
+          text:
+            path: IS_REPUR_PREFERRED
+            path_mode: member
+            null_if:
+            - ''
+        is_repur_warrants:
+          text:
+            path: IS_REPUR_WARRANTS
+            path_mode: member
+            null_if:
+            - ''
+        is_repur_convertibles:
+          text:
+            path: IS_REPUR_CONVERTIBLES
+            path_mode: member
+            null_if:
+            - ''
+        is_repur_bonds:
+          text:
+            path: IS_REPUR_BONDS
+            path_mode: member
+            null_if:
+            - ''
+        is_repur_other:
+          text:
+            path: IS_REPUR_OTHER
+            path_mode: member
+            null_if:
+            - ''
+        other_repur_desc:
+          text:
+            path: OTHER_REPUR_DESC
+            path_mode: member
+            null_if:
+            - ''
+        is_long_term_debt_default:
+          text:
+            path: IS_LONG_TERM_DEBT_DEFAULT
+            path_mode: member
+            null_if:
+            - ''
+        is_accum_dividend_in_arrears:
+          text:
+            path: IS_ACCUM_DIVIDEND_IN_ARREARS
+            path_mode: member
+            null_if:
+            - ''
+        is_security_mat_modified:
+          text:
+            path: IS_SECURITY_MAT_MODIFIED
+            path_mode: member
+            null_if:
+            - ''
+        management_fee:
+          text:
+            path: MANAGEMENT_FEE
+            path_mode: member
+            null_if:
+            - ''
+        net_operating_expenses:
+          text:
+            path: NET_OPERATING_EXPENSES
+            path_mode: member
+            null_if:
+            - ''
+        market_price_per_share:
+          text:
+            path: MARKET_PRICE_PER_SHARE
+            path_mode: member
+            null_if:
+            - ''
+        nav_per_share:
+          text:
+            path: NAV_PER_SHARE
+            path_mode: member
+            null_if:
+            - ''
+        has_xagent_hired_fired_ce:
+          text:
+            path: HAS_XAGENT_HIRED_FIRED_CE
+            path_mode: member
+            null_if:
+            - ''
+        has_custodian_hired_fired_ce:
+          text:
+            path: HAS_CUSTODIAN_HIRED_FIRED_CE
+            path_mode: member
+            null_if:
+            - ''
+        period:
+          context:
+            name: period
+pass:
+  name: read_ncen_fund_
+  files: '*.zip'
+  units:
+    each: file
+  context:
+    period:
+      fact: period

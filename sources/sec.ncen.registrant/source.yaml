@@ -31,6 +31,71 @@ bookkeeping:
       # The combine's rows are the records, one per CIK (`distinct_on`); no record step.
       extract: combine.yaml
       master: {keys: {dataset: sec.ncen.registrant.v1, distinct_on: [cik], table: filing}}
+    # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml).
+    # A row's master is found by a join on `master_binding`. The quarter comes in as the run fact `period`.
+    ncen_unit_trust:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust, land: {silver: ncen_unit_trust, table: ncen_unit_trust}}
+    ncen_unit_trust_administrator:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_administrator-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_administrator, land: {silver: ncen_unit_trust_administrator, table: ncen_unit_trust_administrator}}
+    ncen_unit_trust_contract_security:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_contract_security-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_contract_security, land: {silver: ncen_unit_trust_contract_security, table: ncen_unit_trust_contract_security}}
+    ncen_unit_trust_depositor:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_depositor-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_depositor, land: {silver: ncen_unit_trust_depositor, table: ncen_unit_trust_depositor}}
+    ncen_unit_trust_divestment:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_divestment-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_divestment, land: {silver: ncen_unit_trust_divestment, table: ncen_unit_trust_divestment}}
+    ncen_unit_trust_held_security:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_held_security-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_held_security, land: {silver: ncen_unit_trust_held_security, table: ncen_unit_trust_held_security}}
+    ncen_unit_trust_series:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_series-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_series, land: {silver: ncen_unit_trust_series, table: ncen_unit_trust_series}}
+    ncen_unit_trust_sponsor:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_sponsor-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_sponsor, land: {silver: ncen_unit_trust_sponsor, table: ncen_unit_trust_sponsor}}
+    ncen_unit_trust_trustee:
+      grain: run
+      run: {facts: [period]}
+      delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
+      extract: ncen_unit_trust_trustee-csv.yaml
+      silver:
+        - {name: land_ncen_unit_trust_trustee, land: {silver: ncen_unit_trust_trustee, table: ncen_unit_trust_trustee}}
     # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml):
     # the filing, the registrant and what the registrant has (Part B). A row's master is found by a join on
     # `master_binding`, so no MDM run comes before them. The quarter comes in as the run fact `period`.

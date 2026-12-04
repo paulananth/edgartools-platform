@@ -1,0 +1,59 @@
+table: ncen_fund_debt_default
+definition: Default on long-term debt (Form N-CEN Item D.5).
+grain: one row per long-term debt default of a fund
+columns:
+- name: fund_id
+  type: VARCHAR
+  nullable: false
+  definition: The identifier the data set gives a fund series' report on one filing.
+  source: FUND_ID
+  sensitivity: none
+- name: row
+  type: BIGINT
+  nullable: false
+  definition: The row's place among the file's rows, from 1.
+  source: the row's order in the file
+  sensitivity: none
+- name: default_nature
+  type: VARCHAR
+  nullable: false
+  definition: Nature of default
+  source: DEFAULT_NATURE
+  sensitivity: none
+- name: default_date
+  type: VARCHAR
+  nullable: false
+  definition: Date of default
+  source: DEFAULT_DATE
+  sensitivity: none
+- name: default_amnt_per_1000
+  type: DECIMAL(9,2)
+  nullable: false
+  definition: Amount of default per $1,000 face amount
+  source: DEFAULT_AMNT_PER_1000
+  sensitivity: none
+- name: total_default_amnt
+  type: BIGINT
+  nullable: false
+  definition: Total amount of default
+  source: TOTAL_DEFAULT_AMNT
+  sensitivity: none
+- name: period
+  type: VARCHAR
+  nullable: false
+  definition: The end of the quarter the data set covers (an ISO 8601 instant), from the run's period fact.
+  source: the run's period fact
+  sensitivity: none
+key:
+- fund_id
+- row
+links: []
+time:
+  as_of: period
+  as_at: period
+  event_time: null
+partition:
+- period
+load_mode: upsert
+why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+master_through: ncen_fund
