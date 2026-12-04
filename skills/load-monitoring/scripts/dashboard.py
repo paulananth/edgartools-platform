@@ -6,6 +6,9 @@ import design
 
 UID = "load-monitor"
 SOURCE = {"type": "prometheus", "uid": "prometheus"}
+# The lanes take one row a step: the load has about a hundred steps, so the panel is tall enough for them to read.
+LANES_H = 40
+LANES_Y_AFTER = 4 + LANES_H  # the panels under the lanes start here
 
 
 def steps(*limits_colours) -> dict:
@@ -74,7 +77,7 @@ def lanes() -> dict:
                            "whose state at the end of the time range is the one chosen. A step is grey while it is not running, orange while it "
                            "works, green when it is done, grey again once the whole load is complete, red when it failed, stalled or locked. A change of colour is the event; hover a bar for the step and its state. "
                            + " ".join(f"{name}: {meaning}." for name, _, _, meaning in design.STATES),
-            "gridPos": {"h": 16, "w": 24, "x": 0, "y": 4},
+            "gridPos": {"h": LANES_H, "w": 24, "x": 0, "y": 4},
             "targets": [target('load_step_state and on (lane, step) (load_step_info{state=~"${state:raw}"} @ end())',
                                legend="{{lane}} · {{step}}")],
             "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": mappings}], "color": {"mode": "fixed"},
@@ -112,7 +115,7 @@ def running_table() -> dict:
     rename.update({"lane": "Lane", "step": "Step"})
     return table("Running now", "Each running step. Attempt 2 or more means a restart. Log age turns amber at ten minutes and "
                  "red at twenty: the first sign of a stall. A step with no CPU, no session of its own working and a silent log is stalled. Why is the last of the step's five whys.",
-                 targets, rename, 20, 0, 14,
+                 targets, rename, LANES_Y_AFTER, 0, 14,
                  [colored("Log age min", steps((None, d.GREEN), (d.LOG_AGE_MINUTES[0], d.AMBER), (d.LOG_AGE_MINUTES[1], d.RED))),
                   colored("Attempt", steps((None, d.GREEN), (2, d.AMBER)))])
 
@@ -121,7 +124,7 @@ def waiting_table() -> dict:
     return table("Waiting for", "Each step that has not started and the step it waits for. A step waits only for the source "
                  "whose golden records its own records join; an empty cell means it waits for a free slot.",
                  [target('load_step_info{state="waiting"}', fmt="table", instant=True)],
-                 {"lane": "Lane", "step": "Step", "waits_for": "Waits for"}, 20, 14, 10, merge=False)
+                 {"lane": "Lane", "step": "Step", "waits_for": "Waits for"}, LANES_Y_AFTER, 14, 10, merge=False)
 
 
 def whys_table() -> dict:
@@ -130,7 +133,7 @@ def whys_table() -> dict:
                   "sessions, CPU and log: the symptom, its database sessions, its latest statement, what it waits on, and the cause. A "
                   "line that says not measured names what would measure it. Empty while every running step works.",
                   [target("load_step_why", fmt="table", instant=True)],
-                  {"lane": "Lane", "step": "Step", "number": "Why #", "why": "Because"}, 30, 0, 24, merge=False)
+                  {"lane": "Lane", "step": "Step", "number": "Why #", "why": "Because"}, LANES_Y_AFTER + 10, 0, 24, merge=False)
     panel["gridPos"]["h"] = 9
     panel["transformations"].append({"id": "sortBy", "options": {"sort": [{"field": "Step"}, {"field": "Why #"}]}})
     return panel
@@ -140,7 +143,7 @@ def rate() -> dict:
     return {"type": "timeseries", "title": "Rows written a minute", "datasource": SOURCE,
             "description": "Rows written to each store a minute, counted when a transaction commits. A flat line while steps "
                            "run is the stall to look for; the colour of a step's block says which.",
-            "gridPos": {"h": 8, "w": 24, "x": 0, "y": 39}, "targets": [target("load_store_rows_per_minute", legend="{{store}}")],
+            "gridPos": {"h": 8, "w": 24, "x": 0, "y": LANES_Y_AFTER + 19}, "targets": [target("load_store_rows_per_minute", legend="{{store}}")],
             "fieldConfig": {"defaults": {"custom": {"fillOpacity": 20, "lineWidth": 2, "spanNulls": True}, "unit": "none"}, "overrides": []},
             "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}}
 
