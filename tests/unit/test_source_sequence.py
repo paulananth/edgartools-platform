@@ -176,3 +176,32 @@ def test_malformed_sequence_is_reported_without_echoing_private_yaml(tmp_path, c
     output = capsys.readouterr()
     assert output.out == ""
     assert output.err == "Source sequence refused: sequence_file_invalid_or_missing\n"
+
+
+def test_a_source_that_reads_another_sources_file_must_come_after_it(tmp_path, capsys):
+    source(tmp_path, "company")
+    source(tmp_path, "person")
+    (tmp_path / "sources" / "person" / "source.yaml").write_text(
+        (tmp_path / "sources" / "person" / "source.yaml").read_text() + "lookup: {column: id, from: company/keys.yaml}\n")
+    code, result = check(tmp_path, capsys, {"company": entry(), "person": entry()})
+    assert code == 2 and "person reads company" in result
+    code, result = check(tmp_path, capsys, {"company": entry(), "person": entry(after=["company"])})
+    assert code == 0
+
+
+def test_a_lookup_through_a_chain_of_sources_is_declared(tmp_path, capsys):
+    for name in ("a", "b", "c"):
+        source(tmp_path, name)
+    path = tmp_path / "sources" / "c" / "source.yaml"
+    path.write_text(path.read_text() + "lookup: {column: id, from: a/keys.yaml}\n")
+    code, _ = check(tmp_path, capsys, {"a": entry(), "b": entry(after=["a"]), "c": entry(after=["b"])})
+    assert code == 0
+
+
+def test_a_read_in_both_directions_needs_no_order(tmp_path, capsys):
+    for name in ("a", "b"):
+        source(tmp_path, name)
+        path = tmp_path / "sources" / name / "source.yaml"
+        path.write_text(path.read_text() + f"lookup: {{column: id, from: {'b' if name == 'a' else 'a'}/keys.yaml}}\n")
+    code, _ = check(tmp_path, capsys, {"a": entry(), "b": entry(after=["a"])})
+    assert code == 0

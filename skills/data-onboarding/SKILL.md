@@ -143,7 +143,9 @@ the operational handoff below names every target and unresolved blocker.
 - The run's inputs are named where the source declares them: each fact and file its target needs, how it is
   produced, and where its captured files are (`sources/<source>/inputs.yaml`, never the load jobs file). Write how each is
   produced in a comment above the target; `scripts/run_inputs.py [source]` prints them with those comments.
-- The order it needs (the sources and the merge rules before it) is declared in the source sequence.
+- The order it needs is declared in the source sequence in the change that adds the source: `requires` for a genuine required input,
+  `after` for each source whose masters or files it reads (a `from: <source>/<file>` lookup). `rules sequence check` refuses an
+  undeclared read, directly or through other sources; two sources that read each other's files need no order.
 
 **A source extract has the fewest steps that make its records**, one per destination where it can. MDM and
 silver are two paths: a source that feeds both splits into at least two, one to MDM and one to silver, never

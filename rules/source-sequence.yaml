@@ -48,7 +48,7 @@ sources:
   sec.ncen.adviser:
     target: mastering
     requires: []
-    after: [iapd.adv]
+    after: [iapd.adv, sec.ncen.fund]
   # N-CEN's registrants join the Companies N-PORT's registrants made, and create the rest; the series link to them.
   sec.ncen.registrant:
     target: mastering
@@ -90,7 +90,7 @@ sources:
   sec.nport.security:
     target: mastering
     requires: []
-    after: [sec.thirteenf.securities]
+    after: [sec.thirteenf.securities, sec.nport.registrant]
   # Company facts (ticket 45): silver rows linked to the Company by CIK, so they
   # run after it. Its `silver` target (ticket 169) reads the files, lands
   # company_fact and records each file in the Change Journal.

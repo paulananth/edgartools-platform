@@ -47,9 +47,31 @@ def _configuration(document):
     return sources, order
 
 
+def _undeclared_lookups(sources: dict, root: Path) -> list[str]:
+    """Each `from: <source>/<file>` a source's files read is another source's file: that source must come before it, by `after` or
+    `requires`, directly or through other sources. A pair already ordered the other way is a mutual read of captured files, which
+    needs no order. Returns `<source> reads <other>` for each one that does not."""
+    def before(name, seen=()):
+        found = set()
+        for other in [*sources[name]["requires"], *sources[name]["after"]]:
+            if other not in seen:
+                found |= {other} | before(other, (*seen, name))
+        return found
+    missing = []
+    for name in sources:
+        folder = Path(root).parent / "sources" / name
+        text = "".join(path.read_text() for path in sorted(folder.glob("*.yaml"))) if folder.is_dir() else ""
+        for other in sorted(set(re.findall(r"\bfrom:\s*([\w.\-]+)/", text)) & set(sources) - {name}):
+            if other not in before(name) and name not in before(other):
+                missing.append(f"{name} reads {other}")
+    return missing
+
+
 def plan(document: dict, *, root: Path, selected=(), deferred=()) -> dict:
     """Check selected sources and their required closure, without loading unrelated files."""
     sources, order = _configuration(document)
+    if missing := _undeclared_lookups(sources, root):
+        raise Blocked("a source that reads another source's file names it in after or requires: " + "; ".join(missing))
     selected = _names(list(selected), "--source")
     deferred = _names(list(deferred), "--defer")
     if any(name not in sources for name in [*selected, *deferred]):
