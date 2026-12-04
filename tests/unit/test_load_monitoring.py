@@ -64,6 +64,21 @@ def test_a_step_that_waits_carries_what_it_waits_for():
     assert 'load_step_info{lane="2",source="beta",step="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
 
 
+def test_lane_occupancy_includes_claimed_work_before_the_load_process_starts():
+    claimed = {"name": "unstarted", "lane": "4", "source": "beta", "state": "waiting", "waits_for": []}
+    queued = {**claimed, "name": "queued", "lane": "-"}
+    snapshot = {**SNAPSHOT, "steps": [*SNAPSHOT["steps"], claimed, queued]}
+
+    def occupancy(reading):
+        return {line for line in exporter.render(reading).splitlines() if line.startswith("load_lane_occupied{")}
+
+    assert occupancy(snapshot) == {
+        'load_lane_occupied{lane="2",source="beta",step="b\\"1",activity="running"} 1',
+        'load_lane_occupied{lane="4",source="beta",step="unstarted",activity="claimed"} 1',
+    }
+    assert not occupancy({**snapshot, "complete": True})
+
+
 def test_a_failed_reading_is_a_down_metric_not_a_crash():
     assert exporter.down() == "load_monitor_up 0\n"
 

@@ -148,8 +148,10 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
   of its own). A priority 1 step may take the store's `priority_extra_percent` more than that limit (100 on `hosted`, so 16
   where the limit is 8), and while it still waits no step of a lower priority starts. A one-document priority 1 step starts
   once one of those is free, with all of its own, so the total can pass them (19 where its own are 8). Workers past the limit can
-  pass half the store's memory in `work_mem` shares. A running step is charged its workers until its database sessions are read, then its peak sessions, so `workers in use` can pass
-  the limit and stays there until steps finish or are given fewer workers. Judge the limit over a whole load: its first minutes leave idle a
+  pass half the store's memory in `work_mem` shares. Admission charges a running subpipeline its declared workers until two successful
+  session readings from its current start, then the peak active and idle-in-transaction session count from that start. The periodic
+  `workers in use` report uses the same peak after one successful reading. To explain an admission wait, compare the log with the
+  charges at the time of the wait. Judge the limit over a whole load: its first minutes leave idle a
   database that later steps fill. `53200: memory` is the store full: read the instance's log and metrics (`database-monitoring`). A resize of
   the instance needs the operator's approval.
 - **A failure stops only what depends on it.** A failed step stops the steps that wait on it, however far; its lane goes on with other ready
