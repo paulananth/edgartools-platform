@@ -18,9 +18,12 @@ approval:
   # this mirror (add-only: 15 empty tables, no removal), and run one hosted load; the evidence is the four-quarter disposable load, where every
   # table's rows equal its files' (ticket 10).
   - "Agreed"
+  # The mirror created on the platform's Snowflake account, on the operator's "yes" to "May I create the mirror
+  # edgartools_mirror on the new instance?" ({{now}}).
+  - "yes"
   # The entries below select the two final MDM consumer tables, published RDM codes, and every registered Silver output.
   # MDM/RDM workflow tables and Silver table_spec metadata stay internal; silver.master_binding is a required final link.
-verified: false                   # includes the planned fund report table; live readback is required after registration
+verified: true                    # read back exact: every recorded table replicating
 tables:
 - layer: mdm
   table: mastering_identifier
