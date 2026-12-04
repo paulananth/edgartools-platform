@@ -93,8 +93,8 @@ def test_no_step_names_a_lane_and_every_wait_is_for_a_step_that_exists():
         assert set(step.get("waits_for") or []) <= names - {step["name"]}, step["name"]
 
 
-def test_the_lanes_run_to_the_end_together_with_no_step_waiting_on_a_later_one():
-    """Each lane takes its steps in file order and a step runs once what it waits for is done: no lane deadlocks."""
+def test_every_step_of_the_load_jobs_can_finish_with_none_waiting_on_itself():
+    """A step runs once what it waits for is done: no two steps wait on each other."""
     assert chain.wait_problems(STEPS) == []
 
 def test_the_chain_builds_the_links_table_once_after_the_loads_and_no_target_builds_it():
@@ -115,8 +115,10 @@ def test_the_chain_builds_the_links_table_once_after_the_loads_and_no_target_bui
 @pytest.mark.parametrize("later, earlier", [
     ("openfigi-tickers", "openfigi-answers"), ("openfigi-registration-tickers", "openfigi-tickers"),
     ("nport-security-other-keys", "nport-security"), ("adv-fund-advisers", "adv-funds"), ("ownership-symbols", "ownership"),
+    ("gleif", "gleif-pairs"), ("adv-funds", "adv-mastering"), ("nport-fund", "nport-registrant"), ("ncen-class", "ncen-fund"),
+    ("ncen-director", "ncen-registrant"), ("ncen-compliance-officer", "ncen-registrant"), ("ncen-adviser", "ncen-registrant"),
 ])
-def test_a_later_batch_of_a_sources_records_waits_for_the_batch_before_it(later, earlier):
+def test_a_step_waits_for_the_step_of_its_providers_data_it_builds_on(later, earlier):
     assert earlier in BY_NAME[later]["waits_for"]
 
 
@@ -150,6 +152,11 @@ def ancestors(name):
     return found
 
 
+def provider_data(step):
+    """The provider's data a step reads: the first two parts of its source name."""
+    return step["source"].split(".")[:2]
+
+
 def steps_of(source):
     """The load jobs of one source that master (a target with a kind of its own)."""
     return [s["name"] for s in STEPS if s["source"] == source and INFERRED[key(s)]["kinds"]]
@@ -164,12 +171,12 @@ def test_a_load_follows_the_sources_its_rules_prefer():
 
 
 def test_every_wait_is_explained_by_what_the_rules_declare():
-    """A wait is a source the rules prefer first, or an earlier batch of the step's own source."""
+    """A wait is a source the rules prefer first, or an earlier step of the same provider's data."""
     for step in STEPS:
         item = INFERRED[key(step)]
         for waited in step.get("waits_for") or []:
             other = BY_NAME[waited]
-            assert other["source"] in item["prefer_after"] or other["source"] == step["source"], (step["name"], waited)
+            assert other["source"] in item["prefer_after"] or provider_data(other) == provider_data(step), (step["name"], waited)
 
 
 def test_a_step_takes_the_chains_defaults_for_what_it_does_not_say(tmp_path):
@@ -190,43 +197,43 @@ def _no_database(monkeypatch):
     monkeypatch.setattr(chain, "database_load", lambda reader_url: None)
 
 
-def _step(name, lane, minutes=60, waits=(), source=None, target="mastering"):
-    return {"name": name, "lane": lane, "minutes": minutes, "waits_for": list(waits), "source": source or name,
+def _step(name, minutes=60, waits=(), source=None, target="mastering"):
+    return {"name": name, "minutes": minutes, "waits_for": list(waits), "source": source or name,
             "target": target}
 
 
 def test_every_step_whose_waits_are_done_is_ready_whatever_its_place_in_the_file():
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B", waits=["a1"])]
+    steps = [_step("a1"), _step("a2"), _step("b1", waits=["a1"])]
     assert chain.ready(steps, done=set(), running=set(), failed=set(), free=5) == ["a1", "a2"]
     assert chain.ready(steps, done={"a1"}, running=set(), failed=set(), free=5) == ["a2", "b1"]
     assert chain.ready(steps, done={"a1"}, running={"a2"}, failed=set(), free=5) == ["b1"]
 
 
 def test_the_longest_step_starts_first_and_free_slots_bound_how_many_start():
-    steps = [_step("short", "A", minutes=10), _step("long", "B", minutes=400), _step("mid", "C", minutes=90)]
+    steps = [_step("short", minutes=10), _step("long", minutes=400), _step("mid", minutes=90)]
     assert chain.ready(steps, set(), set(), set(), free=2) == ["long", "mid"]
     assert chain.ready(steps, set(), set(), set(), free=0) == []
 
 
 def test_two_loads_of_one_source_and_target_never_start_together():
-    steps = [_step("x1", "A", source="one"), _step("x2", "B", source="one"), _step("y", "C", source="two")]
+    steps = [_step("x1", source="one"), _step("x2", source="one"), _step("y", source="two")]
     assert chain.ready(steps, set(), running=set(), failed=set(), free=5) == ["x1", "y"]
     assert chain.ready(steps, set(), running={"x1"}, failed=set(), free=5) == ["y"]  # x2 waits for x1's source and target
 
 
 def test_a_failed_step_blocks_whatever_waits_for_it_but_nothing_else():
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B", waits=["a1"]), _step("c1", "C")]
+    steps = [_step("a1"), _step("a2"), _step("b1", waits=["a1"]), _step("c1")]
     assert chain.ready(steps, done=set(), running=set(), failed={"a1"}, free=5) == ["a2", "c1"]
 
 
 def test_a_failure_blocks_everything_that_waits_on_it_however_far():
-    steps = [_step("a1", "A"), _step("a2", "A", waits=["a1"]), _step("a3", "A", waits=["a2"]), _step("b1", "B")]
+    steps = [_step("a1"), _step("a2", waits=["a1"]), _step("a3", waits=["a2"]), _step("b1")]
     assert chain.ready(steps, done=set(), running=set(), failed={"a1"}, free=5) == ["b1"]
     assert chain.blocked(steps, failed={"a1"}) == {"a2", "a3"}
 
 
 def test_a_load_already_running_outside_the_scheduler_keeps_its_source_and_target_busy():
-    steps = [_step("x1", "A", source="one"), _step("y", "B", source="two")]
+    steps = [_step("x1", source="one"), _step("y", source="two")]
     assert chain.ready(steps, set(), running=set(), failed=set(), free=5, busy={("one", "mastering")}) == ["y"]
 
 
@@ -269,7 +276,7 @@ def _scheduler(monkeypatch, tmp_path, outcomes):
 
 
 def test_the_scheduler_starts_each_step_when_its_lane_is_free_and_ends_when_all_are_done(monkeypatch, tmp_path):
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B", waits=["a1"])]
+    steps = [_step("a1"), _step("a2"), _step("b1", waits=["a1"])]
     state, started = _scheduler(monkeypatch, tmp_path, {"a1": 0, "a2": 0, "b1": 0})
     assert chain.auto(steps, state, slots=2) == 0
     assert started.index("a1") < started.index("a2") and started.index("a1") < started.index("b1")
@@ -277,7 +284,7 @@ def test_the_scheduler_starts_each_step_when_its_lane_is_free_and_ends_when_all_
 
 
 def test_the_scheduler_stops_on_a_cycle_of_waits_instead_of_sleeping_forever(monkeypatch, tmp_path):
-    steps = [_step("a1", "A", waits=["b1"]), _step("b1", "B", waits=["a1"])]
+    steps = [_step("a1", waits=["b1"]), _step("b1", waits=["a1"])]
     state, started = _scheduler(monkeypatch, tmp_path, {"a1": 0, "b1": 0})
     assert chain.auto(steps, state, slots=2) == 1
     assert started == []
@@ -292,21 +299,21 @@ def test_the_loads_running_on_the_machine_are_read_from_their_command_lines(monk
 
 
 def test_the_scheduler_carries_on_past_a_failed_step_and_stops_when_only_blocked_steps_remain(monkeypatch, tmp_path):
-    steps = [_step("a1", "A"), _step("a2", "A", waits=["a1"]), _step("c1", "C")]
+    steps = [_step("a1"), _step("a2", waits=["a1"]), _step("c1")]
     state, started = _scheduler(monkeypatch, tmp_path, {"a1": 1, "a2": 0, "c1": 0})
     assert chain.auto(steps, state, slots=2) == 1
     assert sorted(started) == ["a1", "c1"]  # a2 waits on the failed a1 and never starts
 
 
 def test_a_short_step_that_gates_a_long_tail_starts_before_a_longer_step_that_gates_nothing():
-    steps = [_step("gate", "A", minutes=10), _step("tail", "B", minutes=300, waits=["gate"]),
-             _step("alone", "C", minutes=120)]
+    steps = [_step("gate", minutes=10), _step("tail", minutes=300, waits=["gate"]),
+             _step("alone", minutes=120)]
     assert chain.chain_length(steps) == {"gate": 310, "tail": 300, "alone": 120}
     assert chain.ready(steps, set(), set(), set(), free=1) == ["gate"]
 
 
 def test_a_failure_with_low_headroom_does_not_stop_the_scheduler_while_a_step_can_still_start(monkeypatch, tmp_path):
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("c1", "C")]
+    steps = [_step("a1"), _step("a2"), _step("c1")]
     state, started = _scheduler(monkeypatch, tmp_path, {"a1": 1, "a2": 0, "c1": 0})
     readings = iter(["ok", "high", "high", "ok", "ok", "ok", "ok", "ok", "ok"])
     monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: next(readings))
@@ -385,7 +392,7 @@ def _run_auto(*args, **kwargs):
 def test_a_deadline_is_reported_as_missed_once_and_never_stops_a_load(monkeypatch, tmp_path):
     """Operator, 2026-11-18, after a deadline stopped four running steps that had hours of work in them: "Deadline must not
     stop loading". The deadline holds the run to its schedule and reports the miss; the loads go on."""
-    steps = [_step("a1", "A", minutes=600), _step("b1", "B", minutes=600)]
+    steps = [_step("a1", minutes=600), _step("b1", minutes=600)]
     state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=30, cycles=12)
     monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "ok")
     notes = []
@@ -397,7 +404,7 @@ def test_a_deadline_is_reported_as_missed_once_and_never_stops_a_load(monkeypatc
 
 
 def test_a_run_that_finishes_after_its_deadline_says_by_how_much(monkeypatch, tmp_path):
-    steps = [_step("a1", "A", minutes=60)]
+    steps = [_step("a1", minutes=60)]
     state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=30, cycles=12)
     monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "ok")
     notes = []
@@ -410,7 +417,7 @@ def test_a_run_that_finishes_after_its_deadline_says_by_how_much(monkeypatch, tm
 
 
 def test_a_run_that_finishes_in_the_first_cycle_past_its_deadline_still_says_so(monkeypatch, tmp_path):
-    steps = [_step("a1", "A", minutes=60)]
+    steps = [_step("a1", minutes=60)]
     state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=30, cycles=12)
     monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "ok")
     notes = []
@@ -471,7 +478,7 @@ def test_a_steps_measured_time_runs_from_its_first_start_to_its_done_line():
 
 
 def test_a_step_not_done_is_estimated_from_how_fast_the_done_ones_ran_against_their_bounds():
-    steps = [_step("a1", "A", minutes=100), _step("a2", "A", minutes=200), _step("b1", "B", minutes=400)]
+    steps = [_step("a1", minutes=100), _step("a2", minutes=200), _step("b1", minutes=400)]
     estimate = chain.estimates(steps, {"a1": 10.0, "a2": 40.0})
     assert estimate["a1"] == 10.0 and estimate["a2"] == 40.0  # what ran
     assert estimate["b1"] == pytest.approx(400 * 0.15)  # the median of 10/100 and 40/200 is 0.15 of the bound
@@ -479,7 +486,7 @@ def test_a_step_not_done_is_estimated_from_how_fast_the_done_ones_ran_against_th
 
 
 def test_the_projected_finish_is_the_longest_chain_left_less_what_a_running_step_has_done():
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B")]
+    steps = [_step("a1"), _step("a2"), _step("b1")]
     estimate = {"a1": 10.0, "a2": 40.0, "b1": 100.0}
     assert chain.remaining(steps, done=set(), running={}, estimate=estimate) == 100.0  # b1 alone is longer than a1+a2
     assert chain.remaining(steps, done={"a1"}, running={"b1": 70.0}, estimate=estimate) == 40.0  # b1 has 30 left, a2 40
@@ -490,7 +497,7 @@ def test_the_projected_finish_is_the_longest_chain_left_less_what_a_running_step
 
 
 def test_priority_uses_the_measured_time_when_it_is_given():
-    steps = [_step("short_bound", "A", minutes=10), _step("long_bound", "B", minutes=500)]
+    steps = [_step("short_bound", minutes=10), _step("long_bound", minutes=500)]
     assert chain.chain_length(steps)["long_bound"] == 500
     assert chain.chain_length(steps, {"short_bound": 300.0, "long_bound": 20.0}) == {"short_bound": 300.0, "long_bound": 20.0}
 
@@ -649,7 +656,7 @@ def test_a_capacity_name_gives_its_bounds_and_the_machine_gives_its_own(monkeypa
 
 
 def test_a_started_step_is_held_to_the_profiles_range(monkeypatch, tmp_path):
-    steps = [_step("a1", "A", minutes=600)]
+    steps = [_step("a1", minutes=600)]
     steps[0]["workers"] = 8  # the load jobs file asks for eight; a small task carries two
     state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=10)
     monkeypatch.setattr(chain, "machine_pressure", lambda relaxed=False: "ok")
@@ -659,7 +666,7 @@ def test_a_started_step_is_held_to_the_profiles_range(monkeypatch, tmp_path):
 
 def test_a_started_step_is_told_the_capacity_it_runs_on_so_its_own_check_uses_the_same_range(monkeypatch, tmp_path):
     commands = []
-    steps = [_step("a1", "A", minutes=600)]
+    steps = [_step("a1", minutes=600)]
     state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=10)
     original = chain.subprocess.Popen
     monkeypatch.setattr(chain.subprocess, "Popen", lambda command, **kw: commands.append(command) or original(command, **kw))
@@ -960,7 +967,7 @@ def test_a_catch_up_publishes_the_status_of_every_step_already_done_from_its_own
     seen = []
     monkeypatch.setattr(chain, "publish_catalog_status", lambda step: seen.append(step["name"]) or "published to svc.t")
     monkeypatch.setattr(chain, "publish_catalog_quality", lambda step: "quality results confirmed")
-    steps = [_step("a1", "A"), _step("b1", "B"), _step("c1", "C")]
+    steps = [_step("a1"), _step("b1"), _step("c1")]
     assert chain.catch_up(steps, state) == {"a1": "published to svc.t", "b1": "published to svc.t", "c1": None}
     assert seen == ["a1", "b1"]  # c1 is not done: nothing to say
 
@@ -982,7 +989,7 @@ def test_a_step_publishes_its_quality_results_from_its_run_and_its_status_even_w
         return '{"ok": true, "pipeline_status": {"execution_status": "Successful"}}', ""
 
     monkeypatch.setattr(chain, "run_catalog_status", fake)
-    assert chain.tell_catalog(_step("a1", "A"), state) == "confirmed as Successful"
+    assert chain.tell_catalog(_step("a1"), state) == "confirmed as Successful"
     run = "22222222-2222-4222-8222-222222222222"
     assert commands == [["rules", "catalog", "publish", "--bookkeeping-run", run], ["rules", "catalog", "status", "--bookkeeping-run", run]]
     assert notes[0].startswith("a1 catalog quality: not published") and notes[1] == "a1 catalog status: confirmed as Successful"
@@ -1198,7 +1205,7 @@ def test_the_memory_edges_of_pressure():
 
 
 def test_a_higher_priority_step_starts_before_one_with_a_longer_chain_behind_it():
-    steps = [_step("long", "A", minutes=500), _step("tail", "A", minutes=500), _step("urgent", "B", minutes=5)]
+    steps = [_step("long", minutes=500), _step("tail", minutes=500), _step("urgent", minutes=5)]
     steps[2]["priority"] = 1
     assert chain.ready(steps, done=set(), running=set(), failed=set(), free=1) == ["urgent"]  # priority first, the chain second
     steps[2]["priority"] = 3
@@ -1216,7 +1223,7 @@ def test_every_step_has_a_priority_of_one_two_or_three_and_the_chain_file_refuse
 
 
 def test_a_step_that_says_no_priority_is_three_and_starts_after_a_priority_two():
-    steps = [_step("plain", "A", minutes=500), _step("second", "B", minutes=5)]
+    steps = [_step("plain", minutes=500), _step("second", minutes=5)]
     steps[1]["priority"] = 2
     assert "priority" not in steps[0]
     assert chain.ready(steps, done=set(), running=set(), failed=set(), free=1) == ["second"]
@@ -1264,7 +1271,7 @@ def test_a_step_with_one_bundle_or_none_named_yet_is_never_moved(monkeypatch, tm
     one = "gleif mastering: 1 documents in 1 bundles\nBundle 1/1: 1 of 1 documents to load\n"
     for text in (one, ""):
         monkeypatch.setattr(chain, "step_log_text", lambda name, text=text: text)
-        steps = [_step("a1", "A", minutes=600)]
+        steps = [_step("a1", minutes=600)]
         steps[0]["workers"] = 2
         state, started, killed, now = _timed(monkeypatch, tmp_path, steps, ticks=10)
         levels = iter(["ok", "low", "low", "low", "high", "high", "low", "low", "high", "ok"])
@@ -1289,10 +1296,10 @@ def test_a_verdict_has_one_kind_the_words_follow():
 
 
 def test_a_snapshot_names_the_state_of_every_step_and_what_a_waiting_step_waits_for(tmp_path, monkeypatch):
-    steps = [{"name": "a1", "lane": "A", "source": "s1", "target": "mastering", "minutes": 60, "attempts": 2, "workers": 1},
-             {"name": "b1", "lane": "B", "source": "s2", "target": "mastering", "minutes": 60, "attempts": 2, "workers": 1,
+    steps = [{"name": "a1", "source": "s1", "target": "mastering", "minutes": 60, "attempts": 2, "workers": 1},
+             {"name": "b1", "source": "s2", "target": "mastering", "minutes": 60, "attempts": 2, "workers": 1,
               "waits_for": ["a1"]},
-             {"name": "c1", "lane": "C", "source": "s3", "target": "mastering", "minutes": 60, "attempts": 2, "workers": 1}]
+             {"name": "c1", "source": "s3", "target": "mastering", "minutes": 60, "attempts": 2, "workers": 1}]
     state = tmp_path / "state.log"
     state.write_text("11-23 07:00:00 ET a1 attempt 1 start\n11-23 07:10:00 ET a1 done: 5 min\n"
                      "11-23 07:10:30 ET c1 taken by lane 2\n11-23 07:11:00 ET c1 attempt 2 start\n")
@@ -1460,7 +1467,7 @@ def test_every_step_of_a_lane_tags_its_own_loads_sessions_with_its_name(tmp_path
     monkeypatch.setattr(chain, "run_deliveries", load)
     shared = {"OTHER": "kept"}
     for name in ("first", "second"):
-        assert chain.attempt_loop({**_step(name, "Q"), "workers": 1, "attempts": 1, "source": "s", "target": "t"}, shared,
+        assert chain.attempt_loop({**_step(name), "workers": 1, "attempts": 1, "source": "s", "target": "t"}, shared,
                                   tmp_path / "state.log")
     assert seen == {"first": "chain-first", "second": "chain-second"}
     assert shared == {"OTHER": "kept"}
@@ -1478,7 +1485,11 @@ def test_a_plan_of_one_step_or_lane_plans_only_it(monkeypatch, tmp_path):
     assert chain.main() == 0 and planned == ["company"]
     planned.clear()
     monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--plan", "--lane", "1"])
-    assert chain.main() == 0 and planned == [s["name"] for s in STEPS][::chain.lane_count(STEPS)]
+    assert chain.main() == 0 and planned
+    for lane in chain.lane_names(chain.lane_count(STEPS))[1:]:
+        monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--plan", "--lane", lane])
+        assert chain.main() == 0
+    assert sorted(planned) == sorted(s["name"] for s in STEPS)  # the lanes together plan every step once
 
 
 def test_a_plan_names_the_open_runs_a_load_would_finish_and_those_it_would_leave(monkeypatch):
@@ -1509,7 +1520,7 @@ def test_a_step_whose_needed_step_failed_in_another_lane_stops_at_once_and_never
     state = tmp_path / "state.log"
     state.write_text("11-23 07:00:00 ET a1 attempt 1 start\n11-23 07:02:00 ET a1 stopped: the same failure came back\n")
     monkeypatch.setattr(chain.time, "sleep", lambda s: pytest.fail("a step blocked by a failed step never waits"))
-    assert chain.wait_for(_step("b1", "B", waits=["a1"]), state, poll=0) == {"a1"}
+    assert chain.wait_for(_step("b1", waits=["a1"]), state, poll=0) == {"a1"}
     assert "b1 stopped: blocked by a1" in state.read_text() and chain.failed_steps(state) == {"a1", "b1"}
 
 
@@ -1522,10 +1533,10 @@ def test_a_step_out_of_attempts_counts_as_failed_for_the_steps_that_need_it(tmp_
 
 def test_a_lane_goes_on_with_other_ready_steps_after_a_failure_and_stops_only_what_waits_on_it(tmp_path, monkeypatch):
     state = tmp_path / "state.log"
-    steps = [_step("a1", "A", minutes=90), _step("a2", "A", waits=["a1"]), _step("a3", "A", minutes=30)]
+    steps = [_step("a1", minutes=90), _step("a2", waits=["a1"]), _step("a3", minutes=30)]
     ran = []
 
-    def attempt(step, env, state, share=None):
+    def attempt(step, env, state, share=None, give_back=False):
         ran.append(step["name"])
         chain.note(f"{step['name']} " + ("stopped: it broke" if step["name"] == "a1" else "done: Done"), state)
         return step["name"] != "a1"
@@ -1551,15 +1562,15 @@ def test_a_named_step_whose_needed_step_is_not_done_stops_and_never_waits_for_a_
     state = tmp_path / "state.log"
     state.write_text("")
     monkeypatch.setattr(chain.time, "sleep", lambda s: pytest.fail("a step named alone never waits on another"))
-    assert chain.wait_for(_step("b1", "B", waits=["a1"]), state, poll=0, others_run=False) == {"a1"}
+    assert chain.wait_for(_step("b1", waits=["a1"]), state, poll=0, others_run=False) == {"a1"}
     assert "b1 stopped: blocked by a1" in state.read_text()
 
 
 def test_a_lane_that_breaks_records_the_step_it_held_as_stopped(tmp_path, monkeypatch):
     state = tmp_path / "state.log"
-    steps = [_step("a1", "A"), _step("a2", "A")]
+    steps = [_step("a1"), _step("a2")]
 
-    def broken(step, env, state, share=None):
+    def broken(step, env, state, share=None, give_back=False):
         raise RuntimeError("the worker broke")
     checked(monkeypatch, chain, "attempt_loop", broken)
     checked(monkeypatch, chain, "external_loads", lambda: set())
@@ -1572,8 +1583,8 @@ def test_a_lane_that_breaks_records_the_step_it_held_as_stopped(tmp_path, monkey
 def test_named_steps_come_with_every_step_they_wait_for_so_none_is_refused():
     """Measured: an execution that named five steps was refused in 44 seconds because they waited on four steps it did
     not name. The closure names each step after what it waits for, and nothing else."""
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B", waits=["a2"]), _step("c1", "C", waits=["b1", "a1"]),
-             _step("d1", "D")]
+    steps = [_step("a1"), _step("a2"), _step("b1", waits=["a2"]), _step("c1", waits=["b1", "a1"]),
+             _step("d1")]
     named = chain.with_waits(steps, ["c1"])
     assert named == ["a2", "b1", "a1", "c1"]
     assert chain.wait_problems(steps, named=named) == []
@@ -1585,22 +1596,22 @@ def test_a_load_whose_step_would_wait_on_what_cannot_come_is_refused_before_any_
     """Measured: named steps ran six loads, then one waited on a step not in the run, and would have until its timeout.
     Every wait is checked before the first step: a needed step that does not exist, a later step of its own lane, or, for
     named steps, a step neither done nor earlier in the run."""
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B", waits=["a2"]), _step("c1", "C", waits=["b1"])]
+    steps = [_step("a1"), _step("a2"), _step("b1", waits=["a2"]), _step("c1", waits=["b1"])]
     assert chain.wait_problems(steps) == []
     assert chain.wait_problems(steps, named=["a1", "a2", "b1"]) == []
     assert chain.wait_problems(steps, named=["b1"], done={"a2"}) == []
     assert chain.wait_problems(steps, named=["a1", "c1"]) == ["c1 needs b1: not done, and not before it in this run"]
     assert chain.wait_problems(steps, named=["b1", "a2"]) == ["b1 needs a2: not done, and not before it in this run"]
     assert chain.wait_problems(steps, named=["x9"]) == ["x9: no such step"]
-    ghost = [*steps, _step("d1", "D", waits=["nope"])]
+    ghost = [*steps, _step("d1", waits=["nope"])]
     assert chain.wait_problems(ghost) == ["d1 needs nope: no such step"]
-    deadlock = [_step("a1", "A", waits=["b1"]), _step("b1", "B", waits=["a1"])]
+    deadlock = [_step("a1", waits=["b1"]), _step("b1", waits=["a1"])]
     assert chain.wait_problems(deadlock) == ["the steps cannot finish: a1, b1 wait on each other"]
 
 
 def test_begin_refuses_a_load_with_a_wait_problem_and_marks_no_start(tmp_path, monkeypatch, capsys):
     state = tmp_path / "state.log"
-    steps = [_step("a1", "A"), _step("b1", "B", waits=["a1"])]
+    steps = [_step("a1"), _step("b1", waits=["a1"])]
     assert chain.begin(steps, state, named=["b1"]) == 2
     assert "b1 needs a1" in capsys.readouterr().err and not state.exists()
     assert chain.begin(steps, state, named=["a1", "b1"]) == 0 and chain.LOAD_BEGINS in state.read_text()
@@ -1625,7 +1636,7 @@ def test_a_step_this_load_runs_is_done_only_once_this_load_finishes_it(tmp_path)
 def test_a_lane_whose_process_ended_without_its_notes_has_the_step_it_held_recorded_stopped(tmp_path):
     """A lane killed by a signal writes nothing: the worker records the step it held, so no step waits on it."""
     state = tmp_path / "state.log"
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("b1", "B")]
+    steps = [_step("a1"), _step("a2"), _step("b1")]
     chain.begin_load(state)
     for name, lane in (("a1", "1"), ("a2", "1"), ("b1", "2")):
         chain.note(f"{name} taken by lane {lane}", state)
@@ -1635,7 +1646,7 @@ def test_a_lane_whose_process_ended_without_its_notes_has_the_step_it_held_recor
 
 
 def test_the_whole_chain_in_file_order_is_refused_when_a_step_waits_on_a_later_one(tmp_path, capsys):
-    steps = [_step("a1", "A", waits=["b1"]), _step("b1", "B")]
+    steps = [_step("a1", waits=["b1"]), _step("b1")]
     assert chain.wait_problems(steps, named=[s["name"] for s in steps]) == [
         "a1 needs b1: not done, and not before it in this run"]
 
@@ -1931,8 +1942,8 @@ def test_a_compute_carries_the_workers_its_memory_and_vcpus_allow_and_names_whic
     monkeypatch.setattr(chain.os, "cpu_count", lambda: 8)
     monkeypatch.setattr(chain, "physical_gb", lambda: 8.0)  # `local` carries half of it: 4 GB, so 8 workers of half a gigabyte
     monkeypatch.setattr(chain, "in_container", lambda: False)
-    steps = [{"name": "a1", "lane": "A", "workers": 2}, {"name": "a2", "lane": "A", "workers": 8},
-             {"name": "b1", "lane": "B", "workers": widest}, {"name": "c1", "lane": "C", "workers": 1}]
+    steps = [{"name": "a1", "workers": 2}, {"name": "a2", "workers": 8},
+             {"name": "b1", "workers": widest}, {"name": "c1", "workers": 1}]
     # the workers a compute carries are its memory in worker-sized shares, at most four to a vCPU (the range a step's workers follow)
     assert chain.worker_budget(steps, capacity) == {"workers": carried, "limit": limit}
 
@@ -1943,7 +1954,7 @@ def test_the_hosted_load_has_a_lane_for_each_worker_its_store_carries(capsys, mo
     monkeypatch.setattr(chain, "physical_gb", lambda: 32.0)
     monkeypatch.setattr(chain, "in_container", lambda: True)
     monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--lane-count"])
-    assert chain.main() == 0 and int(capsys.readouterr().out) == 8
+    assert chain.main() == 0 and int(capsys.readouterr().out) == chain.store_workers()
     script = (ROOT / "infra/load-pipeline/load.sh").read_text()
     assert "--lane-count" in script and 'MaxConcurrency = $n' in script
 
@@ -1951,7 +1962,7 @@ def test_the_hosted_load_has_a_lane_for_each_worker_its_store_carries(capsys, mo
 def test_lanes_take_different_ready_steps_and_share_the_workers_until_ready_steps_run_out(tmp_path, monkeypatch):
     monkeypatch.setattr(chain, "carried", lambda steps, capacity="local": (8, "store"))
     checked(monkeypatch, chain, "external_loads", lambda: set())
-    steps = [_step(f"s{n}", "A") for n in range(1, 13)]
+    steps = [_step(f"s{n}") for n in range(1, 13)]
     state = tmp_path / "state.log"
     chain.begin_load(state)
     taken = [chain.take(steps, state, lane)[0]["name"] for lane in chain.lane_names(8)]
@@ -1964,7 +1975,7 @@ def test_lanes_take_different_ready_steps_and_share_the_workers_until_ready_step
 
 def test_a_paused_lane_takes_nothing_while_another_does(tmp_path, monkeypatch):
     checked(monkeypatch, chain, "external_loads", lambda: set())
-    steps = [_step("a1", "A"), _step("a2", "A")]
+    steps = [_step("a1"), _step("a2")]
     state = tmp_path / "state.log"
     chain.begin_load(state)
     chain.load_limits.keep(state, {"paused_lanes": ["1"]})
@@ -2003,7 +2014,7 @@ def test_inside_the_loader_container_local_is_the_whole_memory_the_runtime_gives
     A measured worker of 0.4 GB in 3.9 GB: 9 workers."""
     monkeypatch.setattr(chain.os, "cpu_count", lambda: 8)
     monkeypatch.setattr(chain, "physical_gb", lambda: 3.9)
-    steps = [{"name": "a1", "lane": "A", "workers": 4, "worker_gb": 0.4}, {"name": "b1", "lane": "B", "workers": 2, "worker_gb": 0.4}]
+    steps = [{"name": "a1", "workers": 4, "worker_gb": 0.4}, {"name": "b1", "workers": 2, "worker_gb": 0.4}]
     monkeypatch.setattr(chain, "in_container", lambda: True)
     assert chain.worker_budget(steps, "local") == {"workers": 9, "limit": "memory"}
     monkeypatch.setattr(chain, "in_container", lambda: False)  # on the Mac itself half of it is the load's: 1.95 GB, 4 workers
@@ -2013,10 +2024,10 @@ def test_inside_the_loader_container_local_is_the_whole_memory_the_runtime_gives
 
 def test_a_lane_of_a_load_that_named_its_steps_takes_only_those_and_a_load_that_named_none_takes_them_all(tmp_path, monkeypatch):
     """`--in-lanes` restarts what is left: the begin records the named steps, and a lane takes no other."""
-    steps = [_step("a1", "A"), _step("a2", "A"), _step("a3", "A"), _step("b1", "B")]
+    steps = [_step("a1"), _step("a2"), _step("a3"), _step("b1")]
     ran = []
 
-    def attempt(step, env, state, share=None):
+    def attempt(step, env, state, share=None, give_back=False):
         ran.append(step["name"])
         chain.note(f"{step['name']} done: Done", state)
         return True
@@ -2069,7 +2080,7 @@ def test_a_step_of_one_document_waits_for_all_its_workers_since_it_can_never_be_
 @pytest.mark.parametrize("value", [1, 0, "yes"])
 def test_one_document_is_a_boolean_in_the_load_jobs_file(value, tmp_path):
     jobs = tmp_path / "load-jobs.yaml"
-    jobs.write_text(yaml.safe_dump({"capture_label": "t", "steps": [{"name": "a", "lane": "A", "one_document": value}]}))
+    jobs.write_text(yaml.safe_dump({"capture_label": "t", "steps": [{"name": "a", "one_document": value}]}))
     with pytest.raises(ValueError, match="one_document is true or false"):
         chain.load_jobs(jobs, tmp_path)
 
@@ -2096,7 +2107,7 @@ def test_a_step_writes_the_peak_memory_its_load_was_sampled_at(code, text, line,
 
     checked(monkeypatch, chain, "run_deliveries", load)
     state = tmp_path / "state.log"
-    chain.attempt_loop({**_step("g", "G", source="s", target="t"), "workers": 2, "attempts": 1}, {}, state)
+    chain.attempt_loop({**_step("g", source="s", target="t"), "workers": 2, "attempts": 1}, {}, state)
     written = next(entry for entry in state.read_text().splitlines() if line in entry)
     assert written.endswith("; sampled peak 0.50 GB")
 
@@ -2110,7 +2121,7 @@ def test_a_step_declared_one_document_is_admitted_as_one(tmp_path, monkeypatch):
     monkeypatch.setattr(chain, "run_deliveries", lambda step, env, log: (0, "Done: 1 documents loaded, 0 already loaded before"))
     state = tmp_path / "state.log"
     for declared in (True, False):
-        step = {**_step("g", "G"), "workers": 8, "attempts": 1, "source": "s", "target": "t",
+        step = {**_step("g"), "workers": 8, "attempts": 1, "source": "s", "target": "t",
                 **({"one_document": True} if declared else {})}
         assert chain.attempt_loop(step, {}, state)
     assert seen == [True, False]
@@ -2131,8 +2142,8 @@ def test_a_step_with_a_measured_peak_waits_for_it_though_its_workers_need_less(t
 
 
 def test_the_unreached_peak_of_the_running_steps_is_their_declared_peak_less_what_they_hold():
-    steps = [{**_step("big", "A", source="s1"), "peak_gb": 1.0}, {**_step("plain", "B", source="s2")},
-             {**_step("idle", "C", source="s3"), "peak_gb": 4.0}]
+    steps = [{**_step("big", source="s1"), "peak_gb": 1.0}, {**_step("plain", source="s2")},
+             {**_step("idle", source="s3"), "peak_gb": 4.0}]
     listing = ("10 1 0:01 196608 edgar-warehouse load --source s1 --target mastering --workers 2\n"
                "11 10 0:01 65536 python -m worker\n"
                "20 1 0:01 512000 edgar-warehouse load --source s2 --target mastering --workers 2\n")
@@ -2143,7 +2154,7 @@ def test_the_unreached_peak_of_the_running_steps_is_their_declared_peak_less_wha
 @pytest.mark.parametrize("value", [0, -1.0, "1 GB", True])
 def test_a_peak_is_a_positive_number_of_gigabytes(value, tmp_path):
     jobs = tmp_path / "load-jobs.yaml"
-    jobs.write_text(yaml.safe_dump({"capture_label": "t", "steps": [{"name": "a", "lane": "A", "peak_gb": value}]}))
+    jobs.write_text(yaml.safe_dump({"capture_label": "t", "steps": [{"name": "a", "peak_gb": value}]}))
     with pytest.raises(ValueError, match="peak_gb is a positive number of gigabytes"):
         chain.load_jobs(jobs, tmp_path)
 
@@ -2312,7 +2323,7 @@ def _engine(monkeypatch, tmp_path, body):
     monkeypatch.setattr(chain, "STORES", tmp_path)
     monkeypatch.setattr(chain, "ROOT", tmp_path)
     checked(monkeypatch, chain, "admit", lambda want, worker_gb, lock, say, **more: want)
-    return {**_step("a1", "A"), "attempts": 1, "workers": 8, "bundles": 1, "deliveries": [{"delivery": "d", "capture": "c", "capture_run": "r"}]}
+    return {**_step("a1"), "attempts": 1, "workers": 8, "bundles": 1, "deliveries": [{"delivery": "d", "capture": "c", "capture_run": "r"}]}
 
 
 # The first load starts a worker process and works on; the next one, with other workers, finishes.
@@ -2421,7 +2432,7 @@ def test_a_load_ended_by_a_signal_nobody_asked_for_is_a_failed_attempt_and_a_req
 
 def test_a_load_that_has_ended_is_asked_nothing(monkeypatch, tmp_path):
     checked(monkeypatch, chain, "process_listing", lambda: "")
-    assert not chain.ask_move(_step("a1", "A"), 4, tmp_path / "state.log")
+    assert not chain.ask_move(_step("a1"), 4, tmp_path / "state.log")
     assert list(tmp_path.iterdir()) == []
 
 
@@ -2557,7 +2568,7 @@ def test_a_priority_1_step_may_take_as_many_store_workers_again(monkeypatch, tmp
             lambda: "edgar-warehouse load --source other --target silver --workers 8\n")
     checked(monkeypatch, chain, "run_deliveries", lambda step, env, log: log.write_text("") or (0, "Done: 0 documents loaded"))
     monkeypatch.setattr(chain, "admit", lambda want, gb, lock, **kwargs: found.append(kwargs["store"]()) or want)
-    assert chain.attempt_loop({**_step("first", "A"), "workers": 8, "priority": priority, "attempts": 1}, {}, state) is True
+    assert chain.attempt_loop({**_step("first"), "workers": 8, "priority": priority, "attempts": 1}, {}, state) is True
     assert found == [more]
 
 
@@ -2578,7 +2589,7 @@ def test_a_one_document_priority_1_step_starts_with_all_its_workers_while_one_of
         "sleep": lambda seconds: pytest.fail("it waited")}))
     checked(monkeypatch, chain, "run_deliveries",
             lambda step, env, log: started.append(step["workers"]) or log.write_text("") or (0, "Done: 0 documents loaded"))
-    step = {**_step("first", "A"), "workers": 8, "priority": 1, "one_document": True, "attempts": 1}
+    step = {**_step("first"), "workers": 8, "priority": 1, "one_document": True, "attempts": 1}
     assert chain.attempt_loop(step, {}, state) is True
     assert started == [8]
 
@@ -2604,13 +2615,13 @@ def test_a_restart_is_told_what_the_step_had_and_a_stated_count_never_passes_the
     monkeypatch.setattr(chain, "admit", admit)
     checked(monkeypatch, chain, "run_deliveries", deliveries)
     chain.load_limits.keep(state, {"steps": {"first": 40}})
-    assert chain.attempt_loop({**_step("first", "A"), "workers": 2, "attempts": 1}, {}, state) is True
+    assert chain.attempt_loop({**_step("first"), "workers": 2, "attempts": 1}, {}, state) is True
     assert asked == [(8, None), (6, 8)]
 
 
 def test_a_step_waiting_on_a_drained_step_is_no_failure(monkeypatch, tmp_path):
     state = tmp_path / "state.log"
-    steps = [{**_step("a1", "A"), "attempts": 1}, {**_step("b1", "B", waits=["a1"]), "attempts": 1}]
+    steps = [{**_step("a1"), "attempts": 1}, {**_step("b1", waits=["a1"]), "attempts": 1}]
     monkeypatch.setattr(chain, "LOGS", tmp_path)
     chain.begin_load(state)
     chain.load_limits.keep(state, {"drain": True})
@@ -2622,7 +2633,7 @@ def test_a_step_waiting_on_a_drained_step_is_no_failure(monkeypatch, tmp_path):
 
 
 def test_every_step_a_drain_leaves_unstarted_says_so_and_nothing_calls_it_a_failure(monkeypatch, tmp_path):
-    state, steps = tmp_path / "state.log", [{**_step(name, "A"), "attempts": 1} for name in ("a1", "a2", "a3")]
+    state, steps = tmp_path / "state.log", [{**_step(name), "attempts": 1} for name in ("a1", "a2", "a3")]
     monkeypatch.setattr(chain, "LOGS", tmp_path)
     chain.begin_load(state)
     chain.load_limits.keep(state, {"drain": True})
@@ -2665,7 +2676,7 @@ def test_a_step_of_one_document_or_one_bundle_is_never_moved(monkeypatch, tmp_pa
 
 def test_a_refused_or_unreadable_value_keeps_the_last_limits_and_each_new_version_is_said_once(tmp_path):
     state, source, memory = tmp_path / "state.log", tmp_path / "limits.json", chain.Memory()
-    steps = [_step("first", "A")]
+    steps = [_step("first")]
     state.write_text("")
     source.write_text('{"store_workers": 5}')
     assert chain.apply_limits(str(source), steps, state, memory) == {"store_workers": 5}
@@ -2682,10 +2693,10 @@ def test_a_refused_or_unreadable_value_keeps_the_last_limits_and_each_new_versio
 def test_limits_read_before_the_load_begins_are_kept_and_said_once_it_has(tmp_path):
     state, source, memory = tmp_path / "logs" / "state.log", tmp_path / "limits.json", chain.Memory()
     source.write_text('{"paused_lanes": ["1"]}')
-    assert chain.apply_limits(str(source), [_step("first", "A")], state, memory) == {"paused_lanes": ["1"]}
+    assert chain.apply_limits(str(source), [_step("first")], state, memory) == {"paused_lanes": ["1"]}
     assert not state.exists()
     state.write_text("")
-    chain.apply_limits(str(source), [_step("first", "A")], state, memory)
+    chain.apply_limits(str(source), [_step("first")], state, memory)
     assert "paused lanes 1" in state.read_text()
 
 
@@ -2699,15 +2710,15 @@ def test_the_stated_store_limit_stands_in_place_of_the_rule(tmp_path, monkeypatc
 
 
 def test_a_paused_lanes_step_waits_until_it_is_resumed_and_a_drain_stops_it_unstarted(tmp_path):
-    state, step = tmp_path / "state.log", _step("first", "A")
+    state, step = tmp_path / "state.log", {**_step("first"), "lane": "1"}
     state.write_text("")
-    chain.load_limits.keep(state, {"paused_lanes": ["A"]})
+    chain.load_limits.keep(state, {"paused_lanes": ["1"]})
     assert chain.may_start(step, state, sleep=lambda s: chain.load_limits.keep(state, {}), poll=0) is True
-    assert "first waits: lane A is paused" in state.read_text()
+    assert "first waits: lane 1 is paused" in state.read_text()
     chain.load_limits.keep(state, {"drain": True})
     assert chain.may_start(step, state, sleep=lambda s: pytest.fail("it waited"), poll=0) is False
     assert "first stopped: not started, the load is draining" in state.read_text()
-    assert chain.may_start(_step("other", "B"), state) is False  # a drain holds every lane
+    assert chain.may_start(_step("other"), state) is False  # a drain holds every lane
 
 
 def test_a_step_waiting_for_room_is_let_go_when_it_is_held_back(tmp_path):
@@ -2732,7 +2743,7 @@ def test_a_step_starts_with_the_workers_stated_for_it_and_a_drained_load_starts_
     monkeypatch.setattr(chain, "admit", admit)
     checked(monkeypatch, chain, "run_deliveries", lambda step, env, log: (0, "Done: 0 documents loaded"))
     chain.load_limits.keep(state, {"steps": {"first": 5}})
-    step = {**_step("first", "A"), "workers": 2, "attempts": 1}
+    step = {**_step("first"), "workers": 2, "attempts": 1}
     assert chain.attempt_loop(step, {}, state) is True
     assert asked == [5] and "first attempt 1 start with 5 of its 5 workers" in state.read_text()
     chain.load_limits.keep(state, {"drain": True})
@@ -2772,7 +2783,7 @@ def test_the_driver_is_ended_before_the_workers_it_started(monkeypatch, tmp_path
     checked(monkeypatch, chain, "process_listing", lambda: listing)
     ended = []
     checked(monkeypatch, chain.os, "kill", lambda pid, signal, /: ended.append(pid))
-    assert chain.ask_move(_step("a1", "A"), 4, tmp_path / "state.log")
+    assert chain.ask_move(_step("a1"), 4, tmp_path / "state.log")
     assert ended == [90, 5]
 
 
@@ -2782,7 +2793,7 @@ def test_a_load_that_ends_as_it_is_asked_leaves_no_request(monkeypatch, tmp_path
 
     checked(monkeypatch, chain, "process_listing", lambda: "90 1 0:01 100 edgar-warehouse load --source a1 --target mastering --workers 8\n")
     checked(monkeypatch, chain.os, "kill", gone)
-    assert not chain.ask_move(_step("a1", "A"), 4, tmp_path / "state.log")
+    assert not chain.ask_move(_step("a1"), 4, tmp_path / "state.log")
     assert list(tmp_path.iterdir()) == []
 
 
@@ -2886,7 +2897,7 @@ def test_a_step_waits_while_the_store_is_full_and_starts_with_no_more_than_it_ha
 
 def test_the_worker_budget_names_the_store_when_the_database_carries_fewer_workers_than_the_compute(monkeypatch):
     checked(monkeypatch, chain, "store_workers", lambda path=None: 4)
-    steps = [{"lane": "A", "workers": 2}, {"lane": "B", "workers": 2}, {"lane": "C", "workers": 2}]
+    steps = [{"workers": 2}, {"workers": 2}, {"workers": 2}]
     assert chain.worker_budget(steps, "local") == {"workers": 4, "limit": "store"}
 
 
@@ -2933,3 +2944,63 @@ def test_a_lock_count_that_could_not_be_read_is_said_unknown_never_zero(monkeypa
 def test_a_load_that_names_no_store_writes_no_store_line(monkeypatch):
     monkeypatch.delenv("LOAD_STORE", raising=False)
     assert chain.store_note(chain.Memory(), "postgresql://x/y", 4, 0, now=0.0, read=lambda url: pytest.fail("read")) is None
+
+
+def test_a_named_loads_only_step_starts_with_its_own_workers(tmp_path, monkeypatch):
+    """A share counted over steps the load does not name left a named step one worker while seven stood idle."""
+    monkeypatch.setattr(chain, "carried", lambda steps, capacity="local": (8, "store"))
+    checked(monkeypatch, chain, "external_loads", lambda: set())
+    steps = [_step(f"s{n}") for n in range(20)]
+    state = tmp_path / "state.log"
+    chain.begin_load(state, ["s0"])
+    assert chain.take(steps, state, "1")[0]["name"] == "s0" and chain.lane_share(steps, state) == 8
+
+
+def test_a_priority_1_step_starts_with_its_own_workers_and_another_with_its_share(tmp_path, monkeypatch):
+    checked(monkeypatch, chain, "external_loads", lambda: set())
+    shares = {}
+
+    def attempt(step, env, state, share=None, give_back=False):
+        shares[step["name"]] = share is not None
+        chain.note(f"{step['name']} done: Done", state)
+        return True
+    checked(monkeypatch, chain, "attempt_loop", attempt)
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    assert chain.run_lane([{**_step("long"), "priority": 1}, _step("other")], {}, state, "1")
+    assert shares == {"long": False, "other": True}
+
+
+def test_a_paused_lane_gives_back_a_step_it_had_not_started_so_another_takes_it(tmp_path, monkeypatch):
+    checked(monkeypatch, chain, "external_loads", lambda: set())
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    steps = [{**_step("a1"), "workers": 1, "attempts": 1}]
+    checked(monkeypatch, chain, "load_jobs", lambda: steps)
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    taken = chain.take(steps, state, "1")[0]
+    chain.load_limits.keep(state, {"paused_lanes": ["1"]})
+    assert chain.attempt_loop(taken, {}, state, give_back=True) is None
+    chain.note("a1 given back by lane 1", state)
+    assert chain.take(steps, state, "2")[0]["name"] == "a1"
+
+
+def test_a_lane_numbered_past_a_lowered_count_still_records_the_step_it_held(tmp_path, monkeypatch):
+    """The lane count follows the store's workers, which a limit may lower while a load runs: a dead lane above it was
+    refused, its step stayed taken and the other lanes waited on it for ever."""
+    monkeypatch.setattr(chain, "LOGS", tmp_path)
+    (tmp_path / "worker.env").write_text("")
+    monkeypatch.setattr(chain, "STORES", tmp_path)
+    monkeypatch.setattr(chain, "RUN", "low")
+    checked(monkeypatch, chain.subprocess, "Popen", lambda *a, **k: None)
+    checked(monkeypatch, chain, "lane_count", lambda steps, capacity="local": 4)
+    monkeypatch.syspath_prepend(str(ROOT / "skills/data-operations/scripts"))
+    import readiness
+
+    checked(monkeypatch, readiness, "image_commit", lambda root: "abc")
+    checked(monkeypatch, readiness, "gate", lambda *a: "")
+    state = tmp_path / "chain-low.log"
+    chain.begin_load(state)
+    chain.note("company taken by lane 7", state)
+    monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--run", "low", "--lane", "7", "--mark-stopped"])
+    assert chain.main() == 0 and "company" in chain.failed_steps(state)

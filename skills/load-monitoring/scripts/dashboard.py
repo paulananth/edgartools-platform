@@ -154,7 +154,7 @@ def annotations() -> list[dict]:
     def note(name: str, colour: str, expr: str, title: str, text: str = "{{step}} ({{source}})") -> dict:
         return {"datasource": SOURCE, "enable": True, "name": name, "iconColor": colour, "expr": expr, "step": "30s",
                 "titleFormat": title, "textFormat": text}
-    return [note("Restarts", design.AMBER, "changes(load_step_attempt[1m]) > 0", "Attempt restarted"),
+    return [note("Restarts", design.AMBER, "changes(load_step_attempt[1m]) > 0", "Attempt restarted", "{{step}} (lane {{lane}})"),
             note("Failures", design.RED, f"(changes(load_step_state[1m]) > 0) and (load_step_state == {design.CODE['failed']})", "Step failed"),
             note("Load complete", design.GREEN, "(changes(load_complete[1m]) > 0) and (load_complete == 1)", "Load complete",
                  "every step has finished; the lanes are grey until the next load")]

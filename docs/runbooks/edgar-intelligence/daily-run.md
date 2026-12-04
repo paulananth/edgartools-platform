@@ -197,7 +197,7 @@ A slow load has one saturated tier. Throttling hides which, so it comes last.
      against the limit;
    - the source: how fast one reader opens a file.
 2. **Remove a shared hot spot by design** when the database is the tier that waits on locks:
-   - merges of one kind of master data that join stored records take turns, so they share a lane; merges that only
+   - merges of one kind of master data that join stored records take turns by the engine's own lock; merges that only
      create by an identifier run side by side, since each new identifier value is claimed under its own lock and read
      again;
    - a lock held for a step instead of a transaction, or one lock taken where a lock per value would do, is a defect in

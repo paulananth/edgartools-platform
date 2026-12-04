@@ -238,12 +238,12 @@ def test_named_steps_are_checked_in_their_order_before_the_first_runs_and_a_refu
     assert "Catch" not in begin and "Retry" not in begin  # a refusal ends the execution before any step
 
 
-def test_a_lane_that_ends_without_success_has_its_unfinished_steps_recorded():
+def test_a_lane_that_ends_without_success_has_the_step_it_held_recorded():
     started = []
     codes = iter([Process(-9), Process(0)])
-    client = Client([{"action": "lane", "lane": "A"}])
+    client = Client([{"action": "lane", "lane": "1"}])
     activity_worker.work(client, "arn", lambda argv: started.append(argv[2:]) or next(codes), tasks=1)
-    assert started == [["--lane", "A"], ["--lane", "A", "--mark-stopped"]]
+    assert started == [["--lane", "1"], ["--lane", "1", "--mark-stopped"]]
     assert client.reports == [("failure", "t0", "Exit-9")]
 
 
@@ -268,7 +268,7 @@ def test_the_exporter_runs_in_the_pipeline_from_the_same_image_and_sees_the_work
 
 @pytest.mark.parametrize("task, forced", [
     ({"action": "step", "step": "company", "plan": False, "force": True}, True),
-    ({"action": "lane", "lane": "A", "plan": False, "force": True}, True),
+    ({"action": "lane", "lane": "1", "plan": False, "force": True}, True),
     ({"action": "step", "step": "company", "plan": False, "force": False}, False),
     ({"action": "step", "step": "company", "plan": False}, False),
     ({"action": "step", "step": "company", "plan": True, "force": True}, False)])
@@ -473,3 +473,31 @@ def test_a_load_without_a_run_label_gets_a_fresh_one_no_earlier_load_used(tmp_pa
 def test_a_load_with_a_run_label_resumes_that_load(tmp_path):
     (tmp_path / "chain-local-20261129.log").write_text("")
     assert run_label(tmp_path, run="local-20261129") == "local-20261129"
+
+
+def test_a_lane_the_execution_gave_up_on_records_the_step_it_held():
+    class Gone(Process):
+        def __init__(self):
+            super().__init__(-15)
+            self.waits = 0
+
+        def wait(self, timeout=None):
+            if timeout is not None:
+                raise activity_worker.subprocess.TimeoutExpired("lane", timeout)
+            return -15
+
+        def terminate(self):
+            pass
+    client = Client([])
+
+    class TaskTimedOut(Exception):
+        pass
+    client.exceptions = type("E", (), {"TaskTimedOut": TaskTimedOut})
+
+    def heartbeat(taskToken):
+        raise TaskTimedOut()
+    client.send_task_heartbeat = heartbeat
+    started = []
+    activity_worker.run_task(client, "t", {"action": "lane", "lane": "3"},
+                             lambda argv: started.append(argv[2:]) or (Gone() if len(started) == 1 else Process(0)), every=0.01)
+    assert started == [["--lane", "3"], ["--lane", "3", "--mark-stopped"]]

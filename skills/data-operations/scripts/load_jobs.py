@@ -1721,9 +1721,29 @@ def this_loads_lines(state: Path) -> list[str]:
 
 
 def taken_by(state: Path) -> dict[str, str]:
-    """The lane of each step a lane of this load has taken."""
-    return {found.group(1): found.group(2) for line in this_loads_lines(state)
-            if (found := re.search(r" ET (\S+) taken by lane (\S+)$", line))}
+    """The lane of each step a lane of this load holds or has finished: taken, and not given back."""
+    held: dict[str, str] = {}
+    for line in this_loads_lines(state):
+        if found := re.search(r" ET (\S+) (taken|given back) by lane (\S+)$", line):
+            if found.group(2) == "taken":
+                held[found.group(1)] = found.group(3)
+            else:
+                held.pop(found.group(1), None)
+    return held
+
+
+def queue(steps: list[dict], state: Path) -> tuple[dict[str, dict], list[str], set[str], set[str]]:
+    """This load's steps no lane has taken (by name), those of them ready in the order to take them, the steps under way and
+    the steps stopped by a failure they wait on. Only the steps the load names count: no lane takes another."""
+    lines = state.read_text().splitlines() if state.exists() else []
+    named = this_load(lines)[1]
+    done, failed, held = done_steps(state), failed_steps(state), set(taken_by(state))
+    mine = [step for step in steps if not named or step["name"] in named]
+    stuck = blocked(steps, failed) & {step["name"] for step in mine}
+    pending = {step["name"]: step for step in mine if step["name"] not in done | failed | held | stuck}
+    running = held - done - failed
+    chosen = [name for name in ready(steps, done, running, failed, len(steps), external_loads()) if name in pending]
+    return pending, chosen, running, stuck - done - failed - held
 
 
 def take(steps: list[dict], state: Path, lane: str) -> tuple[dict | None, bool]:
@@ -1732,42 +1752,38 @@ def take(steps: list[dict], state: Path, lane: str) -> tuple[dict | None, bool]:
     on a failed one is recorded as stopped; a draining load records every step not taken; a paused lane takes nothing."""
     with state.with_name(state.name + ".lanes.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        lines = state.read_text().splitlines() if state.exists() else []
-        named = this_load(lines)[1]
-        done, failed, held = done_steps(state), failed_steps(state), set(taken_by(state))
-        mine = [step for step in steps if not named or step["name"] in named]
-        stuck = blocked(steps, failed)
-        for step in mine:
-            if step["name"] in stuck - done - failed - held:
+        pending, chosen, _, stuck = queue(steps, state)
+        failed = failed_steps(state)
+        for step in steps:
+            if step["name"] in stuck:
                 by = sorted(set(step.get("waits_for") or []) & (failed | stuck))
                 note(f"{step['name']} stopped: blocked by {', '.join(by)}", state)
-        pending = {step["name"]: step for step in mine if step["name"] not in done | failed | held | stuck}
         limits = load_limits.applied(state)
         if limits.get("drain"):
             for name in pending:
                 note(f"{name} stopped: not started, the load is draining", state)
             return None, False
-        if lane in limits.get("paused_lanes", ()):
+        if lane in limits.get("paused_lanes", ()) or not chosen:
             return None, bool(pending)
-        for name in ready(steps, done, held - done - failed, failed, len(steps), external_loads()):
-            if name in pending:
-                note(f"{name} taken by lane {lane}", state)
-                return {**pending[name], "lane": lane}, True
-        return None, bool(pending)
+        note(f"{chosen[0]} taken by lane {lane}", state)
+        return {**pending[chosen[0]], "lane": lane}, True
 
 
 def lane_share(steps: list[dict], state: Path) -> int:
-    """The most workers a step starts with so that every lane with a step to run has one: the workers the load carries over
-    the lanes at work or with a ready step. As the ready steps run out, a step's share grows to its own workers."""
-    done, failed = done_steps(state), failed_steps(state)
-    running = set(taken_by(state)) - done - failed
-    at_work = min(lane_count(steps), len(running) + len(ready(steps, done, running, failed, len(steps))))
+    """The most workers a step below priority 1 starts with so that every lane with a step to run has one: the workers the
+    load carries over the lanes at work or with a ready step. As the ready steps run out, a later start gets more, up to its
+    own."""
+    _, chosen, running, _ = queue(steps, state)
+    at_work = min(lane_count(steps), len(running) + len(chosen))
     return max(1, carried(steps)[0] // max(1, at_work))
 
 
-def run_lane(steps: list[dict], env: dict, state: Path, lane: str, sleep=time.sleep, poll: int = GATE_POLL_SECONDS) -> bool:
+def run_lane(steps: list[dict], env: dict, state: Path, lane: str, sleep=time.sleep, poll: int = GATE_POLL_SECONDS,
+             beside: bool = True) -> bool:
     """Take ready step after ready step, each through its attempts, until none is left to take. A failed step stops only the
-    steps that wait on it: the lane goes on with the others, and ends unsuccessfully."""
+    steps that wait on it: the lane goes on with the others, and ends unsuccessfully. A step its paused lane had not started
+    is given back for another lane. With lanes `beside` it, a step below priority 1 starts with its share of the workers; a
+    priority 1 step, on the longest chain, starts with its own."""
     succeeded = True
     while True:
         step, more = take(steps, state, lane)
@@ -1776,12 +1792,18 @@ def run_lane(steps: list[dict], env: dict, state: Path, lane: str, sleep=time.sl
                 return succeeded and not load_limits.applied(state).get("drain")
             sleep(poll)
             continue
+        shared = beside and step.get("priority", 3) != 1
         try:
-            succeeded = attempt_loop(step, env, state, share=lambda: lane_share(steps, state)) and succeeded
+            ended = attempt_loop(step, env, state, share=(lambda: lane_share(steps, state)) if shared else None, give_back=True)
         except BaseException:  # the lane broke: record the step it held, so no step waits on it
             if step["name"] not in done_steps(state):
                 note(f"{step['name']} stopped: not done, lane {lane} broke", state)
             raise
+        if ended is None:
+            note(f"{step['name']} given back by lane {lane}", state)
+            sleep(poll)
+            continue
+        succeeded = ended and succeeded
 
 
 def mark_lane_stopped(steps: list[dict], state: Path, lane: str) -> None:
@@ -2140,6 +2162,12 @@ def held_back(step: dict, state: Path) -> bool:
     return bool(limits.get("drain")) or step.get("lane") in limits.get("paused_lanes", ())
 
 
+def paused(step: dict, state: Path) -> bool:
+    """The step's lane is paused and the load is not draining."""
+    limits = load_limits.applied(state)
+    return not limits.get("drain") and step.get("lane") in limits.get("paused_lanes", ())
+
+
 def may_start(step: dict, state: Path, sleep=time.sleep, poll: int = GATE_POLL_SECONDS) -> bool:
     """Wait while the step's lane is paused. False when the load drains: the step does not start."""
     said = False
@@ -2154,7 +2182,7 @@ def may_start(step: dict, state: Path, sleep=time.sleep, poll: int = GATE_POLL_S
     return True
 
 
-def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True, share=None) -> bool:
+def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True, share=None, give_back: bool = False) -> bool | None:
     name, log = step["name"], LOGS / f"chain-{RUN}-{step['name']}.log"
     if wait_for(step, state, others_run=others_run):
         return False
@@ -2167,6 +2195,8 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True, sh
     moved = []  # the output of this attempt's processes that a move ended, kept as `<log>.attempt-<n>.move-<m>`
     while attempt <= step["attempts"]:
         fresh = attempt == 1 and not moved  # a pause or a drain holds back a step that has not started, never one under way
+        if fresh and give_back and paused(step, state):
+            return None  # not started: its lane is paused, so another takes it
         if fresh and not may_start(step, state):
             return False
         want = asked_for or stated_count(load_limits.applied(state), step)
@@ -2183,7 +2213,7 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True, sh
         if not workers:
             continue
         asked_for = None
-        note(f"{name} attempt {attempt} start" + (f" with {workers} of its {want} workers" if workers != step["workers"] else ""), state)
+        note(f"{name} attempt {attempt} start" + (f" with {workers} of its {max(want, step['workers'])} workers" if workers != step["workers"] else ""), state)
         offset = error_log.position(errors)
         take_move(state, name)  # a request left for a load that had ended is not this one's
         with sampled_peak(step["source"], step["target"]) as peak:
@@ -2305,7 +2335,7 @@ def main() -> int:
             print(f"No step named {chosen}", file=sys.stderr)
             return 2
     lanes = lane_names(lane_count(steps, args.capacity))
-    if args.lane and args.lane not in lanes:
+    if args.lane and not (args.lane.isdigit() and int(args.lane) >= 1):  # the count follows limits a running load may change
         print(f"No lane named {args.lane}", file=sys.stderr)
         return 2
     if args.lookups and (args.only or args.lane or not args.finish and (args.list or args.plan)):
@@ -2407,7 +2437,7 @@ def main() -> int:
         named = with_waits(steps, names[names.index(args.start):]) if args.start else None
         if begin(steps, state, named):
             return 2
-        if not run_lane(steps, env, state, "1"):
+        if not run_lane(steps, env, state, "1", beside=False):
             return 1
     return 0 if finish(env, state, args.lookups) else 1
 

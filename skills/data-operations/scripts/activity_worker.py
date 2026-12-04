@@ -61,6 +61,12 @@ def command(task: dict) -> list[str]:
     raise ValueError(f"a task is readiness, begin with its steps, lanes, a lane or a step with its name, finish or refresh, not {sorted(task)}")
 
 
+def mark_stopped(task: dict, code: int, start) -> None:
+    """A lane that ended without success may have written nothing: record the step it held, so no step waits on it."""
+    if code and task.get("action") == "lane" and not task.get("plan"):
+        start([sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], "--mark-stopped"]).wait()
+
+
 def run_task(client, token: str, task: dict, start=subprocess.Popen, every: float = HEARTBEAT_SECONDS) -> int:
     """Run one task to its end and report it. Returns the exit code (-1 when the input was refused)."""
     if task.get("action") == "lanes":  # read from the load jobs file in this image: the state machine names no lane
@@ -85,9 +91,10 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
                 client.send_task_heartbeat(taskToken=token)
             except client.exceptions.TaskTimedOut:  # the execution gave up on this task: stop the work it no longer waits for
                 process.terminate()
-                return process.wait()
-    if code and task.get("action") == "lane" and not task.get("plan"):  # ended without its notes, perhaps: record them
-        start([sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], "--mark-stopped"]).wait()
+                code = process.wait()
+                mark_stopped(task, code, start)
+                return code
+    mark_stopped(task, code, start)
     if code == 0:
         client.send_task_success(taskToken=token, output=json.dumps({"exit": 0, **task}))
     else:

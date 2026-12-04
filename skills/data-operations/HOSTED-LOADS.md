@@ -135,9 +135,9 @@ an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readines
 - **A lane is a slot, never a list of steps.** No step names a lane. There are as many lanes as the workers the load carries (`--lane-count`), all
   start at once, and each takes the next step whose `waits_for` are done (`priority`, then the longest chain behind it) until none is left. A
   lane stands idle only when no step is ready: every step left waits on one under way. The longest chain of waits sets the time.
-- **While more steps are ready than lanes can feed, each starts with its share of the workers** (the workers the load carries over the lanes
-  with work), so every lane has one; as ready steps run out, a step gets up to its own workers. A step of one document always starts with all of
-  its own, and a stated count is followed as stated.
+- **While more steps are ready than lanes can feed, a step below priority 1 starts with its share of the workers** (the workers the load
+  carries over the lanes with work), so every lane has one; a later start gets more as ready steps run out, and a running step keeps what it
+  started with. A priority 1 step, a one-document step and a stated count start as stated.
 - **A load decides no worker count of its own.** A step starts when the container's free memory covers half its workers and the store carries
   its floor, then with as many as fit; with no other load running it starts at that half (`admit` in `load_jobs.py`). A running step's workers
   change only when a limit states them (below): the state file says `controller moves <step> from N to M workers`.
@@ -184,10 +184,10 @@ clear what was meant for one.
   the task's free memory and what the store can still take, and its restart never waits. A stated count is held to what the store carries (the
   step's own count where that is more). In a forced load a restarted step prepares every document again: move one only when the gain covers
   that.
-- **A paused lane** takes no further step; the step under way finishes. **Drain** starts no step in any lane: those left say `stopped: not
+- **A paused lane** takes no further step and gives back one it had not started; the step under way finishes. **Drain** starts no step in any lane: those left say `stopped: not
   started, the load is draining`, and the load ends failed, with no finish and no mirror refresh. A new execution loads what is left, and a forced
   one forces again every step it names, so pause a lane to hold work and drain only to end it.
-- **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key, step or lane is refused and the last
+- **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key or step, or a lane that is no positive number, is refused and the last
   limits stand.
 - **`load_scale.py`** raises the database's workers by two, to at most 16, whenever the limit holds steps back, no reading shows the database
   busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. It lowers them by two only when both of the last two

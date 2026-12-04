@@ -10,7 +10,8 @@
 # carries on where the last stopped.
 # `waits_for` names a step that must be done first, and is the only order between steps: every step whose waits are done
 # may run at once. Each wait comes from `infer_dependencies.py` (what the rules declare), or is a target that publishes a
-# later batch of its source's records and so follows the one before it; tests hold both. Never from a machine's size.
+# step of the same provider's data that follows the one before it (a later batch of its records, or records that
+# belong to the earlier step's); tests hold both. Never from a machine's size.
 # Links set no order: the links table is built once, after the last load (`load_jobs.py --finish`). Merges that must take
 # turns do so by the engine's own database lock.
 # A step names no lane. A lane is a slot (`load_jobs.py --lane <number>`) that takes the next ready step (`priority`, then
@@ -60,6 +61,7 @@ steps:
     minutes: 60
     attempts: 3
   - name: nport-fund
+    waits_for: [nport-registrant]
     source: sec.nport.fund
     target: mastering
     minutes: 60
@@ -236,16 +238,19 @@ steps:
     minutes: 30
     attempts: 3
   - name: ncen-director
+    waits_for: [ncen-registrant]
     source: sec.ncen.director
     target: mastering
     minutes: 30
     attempts: 3
   - name: ncen-compliance-officer
+    waits_for: [ncen-registrant]
     source: sec.ncen.compliance_officer
     target: mastering
     minutes: 30
     attempts: 3
   - name: ncen-adviser
+    waits_for: [ncen-registrant]
     source: sec.ncen.adviser
     target: mastering
     minutes: 60
@@ -266,9 +271,10 @@ steps:
     target: silver
     minutes: 60
     attempts: 3
-  # Form ADV's private funds, after the adviser filings of the same months (lane C runs in order), so each
-  # INVESTMENT_ADVISER_TO link finds its adviser; oldest month first, as the adviser filings load.
+  # Form ADV's private funds, after the adviser filings of the same months, so each INVESTMENT_ADVISER_TO link finds its
+  # adviser; oldest month first, as the adviser filings load.
   - name: adv-funds
+    waits_for: [adv-mastering]
     source: iapd.adv.fund
     target: mastering
     minutes: 60
@@ -607,7 +613,7 @@ steps:
     minutes: 120
     attempts: 3
   - name: ncen-class
-    waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, nport-security, openfigi-answers]
+    waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, nport-security, openfigi-answers, ncen-fund]
     source: sec.ncen.class
     target: mastering
     minutes: 60
@@ -638,7 +644,7 @@ steps:
     attempts: 3
   - name: gleif
     priority: 1
-    waits_for: [company]
+    waits_for: [company, gleif-pairs]
     source: gleif
     target: mastering
     input: [publisher, daily]

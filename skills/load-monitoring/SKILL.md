@@ -93,7 +93,7 @@ decorated, and a number is never rounded to look calm.
 
 | Interaction | What carries it in Grafana |
 |---|---|
-| A step starts, works, stalls or ends | The lane board: one bar a step, coloured by state, grouped by lane |
+| A step starts, works, stalls or ends | The lane board: one bar a step, coloured by state, grouped by source (the Running now table names the lane that took each running step) |
 | "Show me only the steps in one state" | A click on the Done, Running, Stalled-or-locked or Failed tile keeps only those steps on the lane board, by their state at the end of the time range; the Steps list at the top picks any filter, All shows every step. A tile counts with the same states it filters (`FILTERS` in `scripts/design.py`) |
 | "Why is it not running?" | The Waiting-for table: each waiting step and the step it waits for; empty means a free slot |
 | A restart | An annotation on the timelines at the moment an attempt count rises, and an amber Attempt cell |
