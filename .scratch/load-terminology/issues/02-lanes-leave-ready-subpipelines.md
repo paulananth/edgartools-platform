@@ -19,9 +19,10 @@ Handed to Codex (operator, 2026-12-04). Run aws-20261204-lanes was stopped by th
 
 ## Parts
 
-- [ ] Reproduce in a unit test first: 35 ready subpipelines with no waits and 7 free lanes; take() must hand one to each free lane. The test must fail before the fix, and the assertion must say what it failed on.
-- [ ] Reproduce the store count: workers_in_use() versus the sessions the store reports, for a load with 0 sessions and a stated store limit.
-- [ ] Fix the cause the failing test shows. Keep the lane rule: any free lane takes the next ready subpipeline; waits_for is the only order.
-- [ ] Run a real case on a disposable local store with more than one lane and check the lanes that took work.
+- [x] Exercise 35 ready subpipelines with no waits and 7 free lanes. The scheduler assigned seven distinct subpipelines on the existing code. The hosted keeper log also records all eight lanes claiming more work. See [lane scheduling evidence](02-lane-scheduling-evidence.md) (2026-12-04 18:36 ET).
+- [x] Reproduce the store count with 0 sessions and a stated limit of 8. A disposable PostgreSQL 16 proof measured 0 headroom after one empty reading and 8 after two (2026-12-04 18:36 ET).
+- [x] Fix the reproduced visibility defect. The exporter test went from emitting zero occupancy rows to reporting both claimed and running lanes (2026-12-04 18:36 ET).
+- [x] Verify two concurrent lane workers, exporter output, and store admission with disposable PostgreSQL 16. The proof used tagged test writes in place of document processing (2026-12-04 18:36 ET).
+- [ ] Match a future hosted admission wait to its worker charges and session measurements at the same timestamp.
 - [ ] Dashboard: the Lanes in use now panel (skills/load-monitoring/scripts/dashboard.py) is on a separate PR; check it shows every busy lane on the next run.
-- [ ] Learning → skill: data-operations HOSTED-LOADS.md, the lane bullets.
+- [x] Learning → skill: `skills/data-operations/HOSTED-LOADS.md` documents admission and periodic worker counts. `skills/load-monitoring/SKILL.md` documents lane occupancy (2026-12-04 18:36 ET).

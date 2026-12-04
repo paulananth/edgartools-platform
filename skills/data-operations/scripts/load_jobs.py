@@ -1315,8 +1315,10 @@ def status_snapshot(steps: list[dict], state: Path, reader_url: str | None, samp
     log gives the bundles done and the minutes left; the database (two readings `sample` seconds apart) the rows written a
     minute; the processes their CPU and memory; the log's file its age. `status_lines` writes it as text."""
     text = state.read_text() if state.exists() else ""
-    done = done_steps(state)
-    failed = failed_steps(state)
+    lines = text.splitlines()
+    done = done_steps(state, lines=lines)
+    failed = failed_steps(state, lines=lines)
+    lanes = taken_by(state, lines=lines)
     started = {}
     for found in re.finditer(r"^(\d\d-\d\d \d\d:\d\d:\d\d) ET (\S+) attempt (\d+) start", text, re.M):
         started[found.group(2)] = (datetime.strptime(found.group(1), "%m-%d %H:%M:%S").replace(year=clock().year), int(found.group(3)))
@@ -1330,7 +1332,6 @@ def status_snapshot(steps: list[dict], state: Path, reader_url: str | None, samp
     listing = process_listing()
     sessions = database_sessions(reader_url) if reader_url else {}
     tagged = (step_sessions(reader_url) or {}) if reader_url else {}
-    lanes = taken_by(state)
     rows = []
     for step in running:
         began, attempt = started[step["name"]]
@@ -1682,12 +1683,11 @@ def this_load(lines: list[str]) -> tuple[int, set[str] | None]:
     return -1, set()
 
 
-def done_steps(state: Path) -> set[str]:
+def done_steps(state: Path, *, lines: list[str] | None = None) -> set[str]:
     """The steps finished, read from the shared state file. A step this load runs is done only once this load finishes it
     (it may run again under a changed rule); one it does not run counts as done by any earlier load."""
-    if not state.exists():
-        return set()
-    lines = state.read_text().splitlines()
+    if lines is None:
+        lines = state.read_text().splitlines() if state.exists() else []
     start, runs = this_load(lines)
     done = set()
     for i, line in enumerate(lines):
@@ -1715,15 +1715,12 @@ def lane_names(count: int) -> list[str]:
     return [str(number) for number in range(1, count + 1)]
 
 
-def this_loads_lines(state: Path) -> list[str]:
-    lines = state.read_text().splitlines() if state.exists() else []
-    return lines[this_load(lines)[0] + 1:]
-
-
-def taken_by(state: Path) -> dict[str, str]:
+def taken_by(state: Path, *, lines: list[str] | None = None) -> dict[str, str]:
     """The lane of each step a lane of this load holds or has finished: taken, and not given back."""
+    if lines is None:
+        lines = state.read_text().splitlines() if state.exists() else []
     held: dict[str, str] = {}
-    for line in this_loads_lines(state):
+    for line in lines[this_load(lines)[0] + 1:]:
         if found := re.search(r" ET (\S+) (taken|given back) by lane (\S+)$", line):
             if found.group(2) == "taken":
                 held[found.group(1)] = found.group(3)
@@ -1878,16 +1875,16 @@ def load_complete(text: str) -> bool:
     return any(line.endswith(" ET chain done") for line in lines[this_load(lines)[0] + 1:])
 
 
-def failed_steps(state: Path) -> set[str]:
+def failed_steps(state: Path, *, lines: list[str] | None = None) -> set[str]:
     """The steps this load gave up on: a step-level `stopped:` line (not an attempt's) with no later attempt or finish,
     after the last `load begins` line."""
+    if lines is None:
+        lines = state.read_text().splitlines() if state.exists() else []
     last: dict[str, str] = {}
-    if state.exists():
-        lines = state.read_text().splitlines()
-        for line in lines[this_load(lines)[0] + 1:]:
-            found = re.search(r" ET (\S+) (?:attempt \d+ start|done:|stopped: )", line)
-            if found:
-                last[found.group(1)] = "stopped" if " stopped: " in line else "other"
+    for line in lines[this_load(lines)[0] + 1:]:
+        found = re.search(r" ET (\S+) (?:attempt \d+ start|done:|stopped: )", line)
+        if found:
+            last[found.group(1)] = "stopped" if " stopped: " in line else "other"
     return {name for name, event in last.items() if event == "stopped"}
 
 

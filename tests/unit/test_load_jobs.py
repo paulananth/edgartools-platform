@@ -1323,6 +1323,20 @@ def test_a_snapshot_names_the_state_of_every_step_and_what_a_waiting_step_waits_
     assert "c1 (lane 2, attempt 2" in "\n".join(chain.status_lines(snap))  # the text is the snapshot written out
 
 
+def test_a_snapshot_keeps_lane_ownership_and_completion_from_the_same_reading(tmp_path, monkeypatch):
+    state = tmp_path / "state.log"
+    state.write_text("12-04 17:33:00 ET load begins\n12-04 17:33:01 ET first taken by lane 1\n")
+    checked(monkeypatch, chain, "external_loads", set)
+
+    def next_assignment(seconds):
+        with state.open("a") as stream:
+            stream.write("12-04 17:33:02 ET first done: Done\n12-04 17:33:02 ET next taken by lane 1\n")
+
+    monkeypatch.setattr(chain.time, "sleep", next_assignment)
+    snapshot = chain.status_snapshot([_step("first"), _step("next")], state, None, sample=0)
+    assert [(step["lane"], step["state"]) for step in snapshot["steps"]] == [("1", "waiting"), ("-", "waiting")]
+
+
 def test_a_step_the_scheduler_gave_up_on_is_failed_until_it_starts_again(tmp_path):
     state = tmp_path / "state.log"
     state.write_text("11-23 07:00:00 ET a1 attempt 1 start\n11-23 07:01:00 ET a1 attempt 1 stopped rc=1: boom\n"

@@ -57,6 +57,9 @@ owns runtime restart and run recovery.
 
 The monitor shows the worker limit beside the workers running (`load_worker_budget`, `load_workers_running`): the limit is
 data-operations' `worker_budget` workers, every lane together, and its `limit` label names what sets it (store, memory or vcpu).
+`load_lane_occupied` uses the scheduler's lane assignments. `activity="claimed"` shows a subpipeline that holds a lane while its
+load process is absent. `activity="running"` shows a subpipeline with a visible load process. Finished and failed subpipelines
+do not occupy a lane.
 Workers running below the limit while steps wait is a defect to explain. Whether the limit is right is read from what it yields,
 never from the compute's idle CPU: report the store's rows written a minute
 (`load_store_rows_per_minute` and the state file's `store <name>:` lines),

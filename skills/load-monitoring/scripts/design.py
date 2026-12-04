@@ -13,6 +13,7 @@ STATES = (
     ("complete", 7, "#8b949e", "the load has finished: nothing runs until the next load begins"),
 )
 CODE = {name: code for name, code, _, _ in STATES}
+LANE_OCCUPANCY_METRIC = "load_lane_occupied"
 
 # The lane board's filters: a name and the states it keeps. A tile counts with its filter's pattern and a click on it selects
 # that filter, so a tile and the lanes it shows always mean the same states.

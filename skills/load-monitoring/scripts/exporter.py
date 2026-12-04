@@ -57,6 +57,10 @@ def render(snapshot: dict, age: float = 0.0) -> str:
         lines.append(sample("load_step_state", design.CODE["complete" if complete else step["state"]], source=step["source"], step=step["name"]))
         lines.append(sample("load_step_info", 1, lane=step["lane"], source=step["source"], step=step["name"], state=step["state"],
                             waits_for=", ".join(step["waits_for"])))
+        if not complete and step["lane"] != "-" and step["state"] not in {"done", "failed"}:
+            activity = "claimed" if step["state"] == "waiting" else "running"
+            lines.append(sample(design.LANE_OCCUPANCY_METRIC, 1, lane=step["lane"], source=step["source"],
+                                step=step["name"], activity=activity))
     lines += [sample("load_steps", count, state=state) for state, count in counts.items()]
     for row in snapshot["running"]:
         who = {"lane": row["lane"], "step": row["name"]}
