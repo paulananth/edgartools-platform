@@ -35,7 +35,7 @@ def test_the_worker_accepts_the_contract(path):
 
 def test_a_contract_need_not_state_a_record_limit():
     contract = {"read": {"format": "csv"}}
-    source_read.limits(contract, {})
+    assert source_read.limits(contract, {}) == (32 * 1024**2, None)
 
 
 def test_a_stated_record_limit_stays_within_the_ceiling():
