@@ -113,8 +113,8 @@ changed multi-record file does not imply every row became a new identity.
 
 **Prove an unchanged rerun.** Count the rows of every table of every store (MDM, Bookkeeping, Change Journal, silver,
 RDM, Rules) and the highest golden record change number, run the same load jobs again with its own log folder (the run's
-state file is read for `waits_for`, so copy it there), and count again. Every step should print `0 documents loaded`,
-and no table should change. Read a difference by what wrote it: a Bookkeeping run and its unit rows mean a step loaded
+state file is read for `waits_for`, so copy it there), and count again. Every subpipeline should print `0 documents loaded`,
+and no table should change. Read a difference by what wrote it: a Bookkeeping run and its unit rows mean a subpipeline loaded
 files, so find why the Journal did not skip them. Counts show inserts and deletes only, not an update to a stored
 row, so the change number covers golden records. Do not include `--finish`: it rebuilds the links table on purpose (and the lookups with `--finish --lookups`).
 
@@ -171,10 +171,10 @@ Bookkeeping/destination leases remain authoritative.
 
 ## Capacity: the workers follow the compute
 
-A step's workers are bounded by the compute it runs on, never by a fixed number. `load_jobs.py --capacity <name>` picks
+A subpipeline's workers are bounded by the compute it runs on, never by a fixed number. `load_jobs.py --capacity <name>` picks
 a profile of `rules/load-jobs.yaml`:
 
-| Profile | vCPU | Memory | Workers a step can carry |
+| Profile | vCPU | Memory | Workers a subpipeline can carry |
 |---|---|---|---|
 | `aws-small` | 0.5 | 1 GB | 1 to 2 |
 | `aws-medium` | 1 | 4 GB | 1 to 4 |
@@ -183,9 +183,9 @@ a profile of `rules/load-jobs.yaml`:
 
 The three AWS rows are the ECS tasks of the production Step Functions state machines (`edgartools-prod-small`, `-medium`,
 `-large`). A worker is sized at half a gigabyte, and four share a vCPU because a worker waits on the database much of the
-time. A larger task is a new profile; its workers follow with no change to the code. How many steps run at once is the
+time. A larger task is a new profile; its workers follow with no change to the code. How many subpipelines run at once is the
 Map state's `MaxConcurrency` in AWS (one in the production state machines today, so raise it deliberately: each running
-step opens its own database connections, and the hosted instance allows 500) and `--slots` on a machine.
+subpipeline opens its own database connections, and the hosted instance allows 500) and `--slots` on a machine.
 
 ## Contention: find the tier, then change the design or the scale
 
@@ -215,15 +215,15 @@ A slow load has one saturated tier. Throttling hides which, so it comes last.
 
 ## Progress, failure and recovery
 
-A step that stops keeps the errors of that attempt in `chain-<RUN>-<step>.log.attempt-<n>.errors` (the stores folder's
+A subpipeline that stops keeps the errors of that attempt in `chain-<RUN>-<subpipeline>.log.attempt-<n>.errors` (the stores folder's
 `load-errors.log` is shared by every lane and run, and rotated at 10 MiB: the last rotated file is `load-errors.log.1`, older
-ones `.2.gz` to `.5.gz`; at each rotation the files past five, or older than 30 days, are removed), and a step whose same failure comes back unchanged stops at once: a
-retry cannot change it. Read the step's own errors file first.
+ones `.2.gz` to `.5.gz`; at each rotation the files past five, or older than 30 days, are removed), and a subpipeline whose same failure comes back unchanged stops at once: a
+retry cannot change it. Read the subpipeline's own errors file first.
 
 Report a running load from `load_jobs.py --status --run <RUN>` (use the exact label passed to `load.sh`; the output names it). Report
-progress, rate, processes, database sessions and a verdict for each step; see the data-operations skill. Never report it merely as "running".
+progress, rate, processes, database sessions and a verdict for each subpipeline; see the data-operations skill. Never report it merely as "running".
 
-Diagnose as the reader login (`reader.env`): it shows sessions, locks and waits and reads no table. A step that needs the
+Diagnose as the reader login (`reader.env`): it shows sessions, locks and waits and reads no table. A subpipeline that needs the
 owner or a runtime login to be understood is a gap in the reader, to fix there.
 
 Use current CLI help and [Bookkeeping recovery](../../../skills/bookkeeping/RECOVERY.md).

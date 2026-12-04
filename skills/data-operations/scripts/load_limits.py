@@ -170,7 +170,8 @@ def rules() -> tuple[int, dict[str, int]]:
 
 
 def jobs() -> list[dict]:
-    return yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())["steps"]
+    rules = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())
+    return rules["subpipelines"] if "subpipelines" in rules else rules["steps"]
 
 
 def store(client, limits: dict) -> str:

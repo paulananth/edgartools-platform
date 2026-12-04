@@ -59,34 +59,51 @@ def _value(metrics: dict[str, list[dict]], name: str, labels: dict[str, str] | N
 
 
 def _states(metrics: dict[str, list[dict]]) -> dict[tuple[str, str], str]:
-    return {(sample["labels"].get("lane", ""), sample["labels"].get("step", "")):
-            sample["labels"].get("state", "unknown") for sample in metrics.get("load_step_info", [])}
+    return {(sample["labels"].get("lane", ""), sample["labels"].get("subpipeline", "")):
+            sample["labels"].get("state", "unknown") for sample in metrics.get("load_subpipeline_info", [])}
 
 
 def _bundles(metrics: dict[str, list[dict]]) -> dict[tuple[str, str], tuple[int, int]]:
     totals: dict[tuple[str, str], int] = {}
     done: dict[tuple[str, str], int] = {}
-    for sample in metrics.get("load_step_bundles_total", []):
+    for sample in metrics.get("load_subpipeline_bundles_total", []):
         labels = sample["labels"]
-        totals[(labels.get("lane", ""), labels.get("step", ""))] = int(sample["value"])
-    for sample in metrics.get("load_step_bundles_completed", []):
+        totals[(labels.get("lane", ""), labels.get("subpipeline", ""))] = int(sample["value"])
+    for sample in metrics.get("load_subpipeline_bundles_completed", []):
         labels = sample["labels"]
-        key = (labels.get("lane", ""), labels.get("step", ""))
+        key = (labels.get("lane", ""), labels.get("subpipeline", ""))
         if key in totals:
             done[key] = int(sample["value"])
     return {key: (count, totals[key]) for key, count in done.items()}
 
 def _attempts(metrics: dict[str, list[dict]]) -> dict[tuple[str, str], int]:
-    return {(sample["labels"].get("lane", ""), sample["labels"].get("step", "")): int(sample["value"])
-            for sample in metrics.get("load_step_attempt", [])}
+    return {(sample["labels"].get("lane", ""), sample["labels"].get("subpipeline", "")): int(sample["value"])
+            for sample in metrics.get("load_subpipeline_attempt", [])}
 
 
 def _summary(metrics: dict[str, list[dict]]) -> tuple[int, int, int, int, int]:
-    total = int(_value(metrics, "load_steps_total") or 0)
+    total = int(_value(metrics, "load_subpipelines_total") or 0)
     counts = {sample["labels"].get("state", "unknown"): int(sample["value"])
-              for sample in metrics.get("load_steps", [])}
+              for sample in metrics.get("load_subpipelines", [])}
     return total, counts.get("done", 0), sum(counts.get(state, 0) for state in ("progressing", "stalled", "locked")), \
         counts.get("waiting", 0), counts.get("failed", 0)
+
+
+def _subpipeline_metrics(metrics: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """Use one naming scheme for a reading from the selected exporter."""
+    if "load_subpipelines_total" in metrics or "load_steps_total" not in metrics:
+        return metrics
+    converted = dict(metrics)
+    for name, samples in metrics.items():
+        if name.startswith(("load_step_", "load_steps")):
+            current_name = name.replace("load_step", "load_subpipeline", 1)
+            converted[current_name] = []
+            for sample in samples:
+                labels = {**sample["labels"], "__name__": current_name}
+                if "step" in labels:
+                    labels["subpipeline"] = labels.pop("step")
+                converted[current_name].append({**sample, "labels": labels})
+    return converted
 
 
 class ProgressRelay:
@@ -119,17 +136,18 @@ class ProgressRelay:
         if age is None or age < 0 or age > self.max_snapshot_age:
             return self._unavailable("the exporter snapshot is stale")
 
+        metrics = _subpipeline_metrics(metrics)
         total, done, active, waiting, failed = _summary(metrics)
         current = {"states": _states(metrics), "attempts": _attempts(metrics), "bundles": _bundles(metrics),
                    "done": done, "total": total, "complete": _value(metrics, "load_complete") == 1}
-        summary = f"{done}/{total} steps complete; {active} active, {waiting} waiting, {failed} failed"
+        summary = f"{done}/{total} subpipelines complete; {active} active, {waiting} waiting, {failed} failed"
         bundle_summary = [f"{'/'.join(part for part in key if part)} bundles {count}/{bundle_total}"
                           for key, (count, bundle_total) in sorted(current["bundles"].items())]
         initial_summary = summary
         if bundle_summary:
             initial_summary += "; " + "; ".join(bundle_summary[:3])
             if len(bundle_summary) > 3:
-                initial_summary += f"; {len(bundle_summary) - 3} more active steps"
+                initial_summary += f"; {len(bundle_summary) - 3} more active subpipelines"
         recovered = self.unavailable
         self.unavailable = False
         if self.previous is None or recovered:
@@ -137,7 +155,7 @@ class ProgressRelay:
             self.reported_bundles = {key: count for key, (count, _) in current["bundles"].items()}
             if current["complete"]:
                 self.complete = True
-                return [f"LOAD_PROGRESS {self.run}: COMPLETE — {done}/{total} steps complete."]
+                return [f"LOAD_PROGRESS {self.run}: COMPLETE — {done}/{total} subpipelines complete."]
             prefix = "monitoring restored; " if recovered else ""
             return [f"LOAD_PROGRESS {self.run}: {prefix}{initial_summary}."]
 
@@ -178,7 +196,7 @@ class ProgressRelay:
         self.previous = current
         if current["complete"] and not self.complete:
             self.complete = True
-            return [f"LOAD_PROGRESS {self.run}: COMPLETE — {done}/{total} steps complete."]
+            return [f"LOAD_PROGRESS {self.run}: COMPLETE — {done}/{total} subpipelines complete."]
         if changes:
             return [f"LOAD_PROGRESS {self.run}: {'; '.join(changes)}; {summary}."]
         if done_changed:

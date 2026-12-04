@@ -1,23 +1,23 @@
 # The order a fresh store is loaded in: every captured source and target, each one's input and the facts and
 # revision no capture states, read by `skills/data-operations/scripts/load_jobs.py` (Edgar Intelligence initialize
-# runbook, "Load a fresh store"). A step is named after what it loads, never after a file or a date: it loads every
+# runbook, "Load a fresh store"). A subpipeline is named after what it loads, never after a file or a date: it loads every
 # delivery of its `sources/<source>/inputs.yaml`, in that file's order (oldest first), so a new delivery is an entry there
-# and no new step; the facts and revision that belong to one file are there too. `input` names one only where a source's inputs are different kinds of file.
-# `capture_label` names each step's capture run (`<label>-<step>`, then the delivery's name, or its
+# and no new subpipeline; the facts and revision that belong to one file are there too. `input` names one only where a source's inputs are different kinds of file.
+# `capture_label` names each subpipeline's capture run (`<label>-<subpipeline>`, then the delivery's name, or its
 # `capture_name` in the inputs file), and a fact is written as its value: both are inputs of a
 # record, so they stay as the store was loaded (a new value processes every file again, and the Stage refuses the changed
 # records under the same revision). The run's RUN names its state and logs only. `minutes` bounds one delivery's attempt, which
 # carries on where the last stopped.
-# `waits_for` names a step that must be done first, and is the only order between steps: every step whose waits are done
+# `waits_for` names a subpipeline that must be done first, and is the only order between subpipelines: every subpipeline whose waits are done
 # may run at once. Each wait comes from `infer_dependencies.py` (what the rules declare), or is a target that publishes a
-# step of the same provider's data that follows the one before it (a later batch of its records, or records that
-# belong to the earlier step's); tests hold both. Never from a machine's size.
+# subpipeline of the same provider's data that follows the one before it (a later batch of its records, or records that
+# belong to the earlier subpipeline's); tests hold both. Never from a machine's size.
 # Links set no order: the links table is built once, after the last load (`load_jobs.py --finish`). Merges that must take
 # turns do so by the engine's own database lock.
-# A step names no lane. A lane is a slot (`load_jobs.py --lane <number>`) that takes the next ready step (`priority`, then
+# A subpipeline names no lane. A lane is a slot (`load_jobs.py --lane <number>`) that takes the next ready subpipeline (`priority`, then
 # the longest chain behind it), and there are as many lanes as the workers the load carries.
 version: 1
-# The compute a load runs on, as vCPUs and gigabytes, and so how many workers a step can carry (load_jobs.py
+# The compute a load runs on, as vCPUs and gigabytes, and so how many workers a subpipeline can carry (load_jobs.py
 # `--capacity <name>`; `local` is this machine, measured). The AWS sizes are the ECS tasks of the production state
 # machines (edgartools-prod-small, -medium, -large), read from AWS; a bigger task is a new line here, and its workers
 # follow with no change to the code.
@@ -27,22 +27,22 @@ capacity:
   aws-large: {vcpu: 2, memory_gb: 8}
 # The databases a load writes to, by name (`LOAD_STORE=<name>`; a load that names none has no store bound): each one's cores,
 # memory and work_mem. `hosted` is the hosted instance (STANDARD_L: 2 cores, 8 GB, Snowflake's sizes page; work_mem 384 MB,
-# read from the instance). A step's worker holds a session there, and one sort or hash of a session may take work_mem: so a
+# read from the instance). A subpipeline's worker holds a session there, and one sort or hash of a session may take work_mem: so a
 # store carries four workers to a core and half its memory in work_mem shares (the rest is its shared buffers, the mirror's
-# change export and the system), across every running step. Admission stays inside it, unless a running load's limits state another, and the
-# lane budget names it when it is the limit. A resize is a changed line here. A priority 1 step may take
+# change export and the system), across every running subpipeline. Admission stays inside it, unless a running load's limits state another, and the
+# lane budget names it when it is the limit. A resize is a changed line here. A priority 1 subpipeline may take
 # `priority_extra_percent` more than the store carries.
 stores:
   hosted: {vcpu: 2, memory_gb: 8, work_mem_gb: 0.375, priority_extra_percent: 100}
-# What a step takes unless it says otherwise. `priority` (1 first, then 2, then 3) is the order among steps that can start now:
-# 1 the critical path, the steps with 100 minutes or more of chain behind them (their own time plus the longest run of steps
-# waiting on them, by the first full load's measured times), 2 the steps with 30 to under 100 minutes, 3 every other step. While
-# a priority 1 step waits for store workers, no step of a lower priority starts. A step
+# What a subpipeline takes unless it says otherwise. `priority` (1 first, then 2, then 3) is the order among subpipelines that can start now:
+# 1 the critical path, the subpipelines with 100 minutes or more of chain behind them (their own time plus the longest run of subpipelines
+# waiting on them, by the first full load's measured times), 2 the subpipelines with 30 to under 100 minutes, 3 every other subpipeline. While
+# a priority 1 subpipeline waits for store workers, no subpipeline of a lower priority starts. A subpipeline
 # that says nothing is 3. The init runbook's "Load priority" lists each tier, and a test holds that list to this file.
-# `worker_gb` is measured: six workers of two loads held 2.45 GB, about 0.4 GB each (the lane budget and a step's worker range use it).
+# `worker_gb` is measured: six workers of two loads held 2.45 GB, about 0.4 GB each (the lane budget and a subpipeline's worker range use it).
 defaults: {workers: 2, bundles: 1, priority: 3, worker_gb: 0.4}
 capture_label: fresh-v1
-steps:
+subpipelines:
   - name: company
     priority: 1
     source: sec.company
@@ -80,9 +80,9 @@ steps:
     target: mastering
     input: nport-answers
     workers: 4
-    # `peak_gb` is the least the step's load is known to reach: its source extract was killed for memory while holding 0.86 GB
+    # `peak_gb` is the least the subpipeline's load is known to reach: its source extract was killed for memory while holding 0.86 GB
     # (the kernel's `anon-rss`) and still growing, so its true peak is higher and not measured. Admission waits for it, and
-    # neither an admission nor a raise takes what the step has yet to reach of it while it runs.
+    # neither an admission nor a raise takes what the subpipeline has yet to reach of it while it runs.
     # A load's `done` line ends with the `sampled peak` it reached: the next reload declares the measured value from it.
     peak_gb: 0.9
     bundles: 3

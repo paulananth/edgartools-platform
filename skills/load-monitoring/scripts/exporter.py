@@ -46,39 +46,39 @@ def render(snapshot: dict, age: float = 0.0) -> str:
     run = snapshot.get("run")
     lines = ["# Counts, states and times of the load jobs; no row values.",
              sample("load_monitor_up", 1), sample("load_monitor_snapshot_age_seconds", age),
-             sample("load_steps_total", snapshot["total"])]
+             sample("load_subpipelines_total", snapshot["total"])]
     if run is not None:
         lines.append(sample("load_monitor_run_info", 1, run_hash=progress_relay.run_fingerprint(str(run))))
     complete = bool(snapshot.get("complete"))
     lines.append(sample("load_complete", int(complete)))
     counts = {name: 0 for name, *_ in design.STATES}
-    for step in snapshot["steps"]:
-        counts[step["state"]] += 1  # the tiles keep their counts; the lanes go grey once the load has finished
-        lines.append(sample("load_step_state", design.CODE["complete" if complete else step["state"]], source=step["source"], step=step["name"]))
-        lines.append(sample("load_step_info", 1, lane=step["lane"], source=step["source"], step=step["name"], state=step["state"],
-                            waits_for=", ".join(step["waits_for"])))
-        if not complete and step["lane"] != "-" and step["state"] not in {"done", "failed"}:
-            activity = "claimed" if step["state"] == "waiting" else "running"
-            lines.append(sample(design.LANE_OCCUPANCY_METRIC, 1, lane=step["lane"], source=step["source"],
-                                step=step["name"], activity=activity))
-    lines += [sample("load_steps", count, state=state) for state, count in counts.items()]
+    for subpipeline in snapshot["steps"]:
+        counts[subpipeline["state"]] += 1  # the tiles keep their counts; the lanes go grey once the load has finished
+        lines.append(sample("load_subpipeline_state", design.CODE["complete" if complete else subpipeline["state"]], source=subpipeline["source"], subpipeline=subpipeline["name"]))
+        lines.append(sample("load_subpipeline_info", 1, lane=subpipeline["lane"], source=subpipeline["source"], subpipeline=subpipeline["name"], state=subpipeline["state"],
+                            waits_for=", ".join(subpipeline["waits_for"])))
+        if not complete and subpipeline["lane"] != "-" and subpipeline["state"] not in {"done", "failed"}:
+            activity = "claimed" if subpipeline["state"] == "waiting" else "running"
+            lines.append(sample(design.LANE_OCCUPANCY_METRIC, 1, lane=subpipeline["lane"], source=subpipeline["source"],
+                                subpipeline=subpipeline["name"], activity=activity))
+    lines += [sample("load_subpipelines", count, state=state) for state, count in counts.items()]
     for row in snapshot["running"]:
-        who = {"lane": row["lane"], "step": row["name"]}
-        lines += [sample("load_step_attempt", row["attempt"], **who),
-                  sample("load_step_workers", row["workers"], **who),
-                  sample("load_step_elapsed_minutes", row["elapsed"], **who),
-                  sample("load_step_bound_minutes", row["bound"], **who),
-                  sample("load_step_log_age_minutes", row["log_age"], **who),
-                  sample("load_step_cpu_percent", row["cpu"], **who),
-                  sample("load_step_memory_mb", row["memory_mb"], **who),
-                  sample("load_step_rows_per_minute", row["rows_per_min"], store=row["store"], **who),
-                  sample("load_step_cause", 1, **who, cause=row["why"][-1])]
+        who = {"lane": row["lane"], "subpipeline": row["name"]}
+        lines += [sample("load_subpipeline_attempt", row["attempt"], **who),
+                  sample("load_subpipeline_workers", row["workers"], **who),
+                  sample("load_subpipeline_elapsed_minutes", row["elapsed"], **who),
+                  sample("load_subpipeline_bound_minutes", row["bound"], **who),
+                  sample("load_subpipeline_log_age_minutes", row["log_age"], **who),
+                  sample("load_subpipeline_cpu_percent", row["cpu"], **who),
+                  sample("load_subpipeline_memory_mb", row["memory_mb"], **who),
+                  sample("load_subpipeline_rows_per_minute", row["rows_per_min"], store=row["store"], **who),
+                  sample("load_subpipeline_cause", 1, **who, cause=row["why"][-1])]
         if row.get("bundles") is not None:
             finished, total = row["bundles"]
-            lines += [sample("load_step_bundles_completed", finished, **who),
-                      sample("load_step_bundles_total", total, **who)]
+            lines += [sample("load_subpipeline_bundles_completed", finished, **who),
+                      sample("load_subpipeline_bundles_total", total, **who)]
         if row.get("kind") != "progressing":
-            lines += [sample("load_step_why", 1, **who, number=str(number), why=words)
+            lines += [sample("load_subpipeline_why", 1, **who, number=str(number), why=words)
                       for number, words in enumerate(row["why"], 1)]
     for database, counts_ in snapshot["sessions"].items():
         lines += [sample("load_sessions", n, database=database, state=state) for state, n in counts_.items()]
@@ -107,10 +107,10 @@ class Reading:
         self.jobs.RUN = run
 
     def refresh(self) -> None:
-        steps = self.jobs.load_jobs()
+        subpipelines = self.jobs.load_jobs()
         counted, reader_url, _ = self.jobs.status_inputs()
-        shot = self.jobs.status_snapshot(steps, counted, reader_url, self.sample)
-        shot["budget"] = self.jobs.worker_budget(steps, os.environ.get("CAPACITY") or "local")
+        shot = self.jobs.status_snapshot(subpipelines, counted, reader_url, self.sample)
+        shot["budget"] = self.jobs.worker_budget(subpipelines, os.environ.get("CAPACITY") or "local")
         self.text, self.at = render(shot), time.time()
 
     def loop(self) -> None:
