@@ -79,7 +79,7 @@ def lanes() -> dict:
                            + " ".join(f"{name}: {meaning}." for name, _, _, meaning in design.STATES),
             "gridPos": {"h": LANES_H, "w": 24, "x": 0, "y": 4},
             "targets": [target('load_step_state and on (lane, step) (load_step_info{state=~"${state:raw}"} @ end())',
-                               legend="{{lane}} · {{step}}")],
+                               legend="{{source}} · {{lane}} · {{step}}")],
             "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": mappings}], "color": {"mode": "fixed"},
                                          "custom": {"fillOpacity": 85, "lineWidth": 0}}, "overrides": []},
             "options": {"mergeValues": True, "showValue": "never", "alignValue": "center", "rowHeight": 0.85,
