@@ -2513,9 +2513,9 @@ def test_a_moved_steps_restart_never_waits(tmp_path, want, had, left, free, star
     assert got == starts
 
 
-@pytest.mark.parametrize("priority, more", [(1, 4), (2, 0), (3, 0)])
-def test_a_priority_1_step_may_take_half_as_many_store_workers_again(monkeypatch, tmp_path, priority, more):
-    """With the store's workers all in use, a priority 1 step still finds half the store's limit again; another finds none."""
+@pytest.mark.parametrize("priority, more", [(1, 8), (2, 0), (3, 0)])
+def test_a_priority_1_step_may_take_as_many_store_workers_again(monkeypatch, tmp_path, priority, more):
+    """With the store's workers all in use, a priority 1 step still finds the store's limit again (100 percent on hosted); another finds none."""
     state, found = tmp_path / "state.log", []
     state.write_text("")
     monkeypatch.setattr(chain, "LOGS", tmp_path)
@@ -2533,7 +2533,7 @@ def test_a_priority_1_step_may_take_half_as_many_store_workers_again(monkeypatch
 
 
 def test_a_one_document_priority_1_step_starts_with_all_its_workers_while_one_of_the_extra_ones_is_free(monkeypatch, tmp_path):
-    """11 workers in use where the store's limit is 8: one of the 12 is free, and the step starts with all 8 of its own."""
+    """11 workers in use where the store's limit is 8: one of the 16 is free, and the step starts with all 8 of its own."""
     state, started, admit = tmp_path / "state.log", [], chain.admit
     state.write_text("")
     monkeypatch.setattr(chain, "LOGS", tmp_path)
