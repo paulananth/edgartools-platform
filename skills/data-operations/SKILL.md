@@ -67,11 +67,12 @@ command (below). Once nothing holds the six runtime logins, retire them with `pr
 
 ## Diagnose with the reader login
 
-Diagnosis (sessions, locks, waits, connections, what a load is doing) reads the database as the diagnostic login in
-the stores folder's `reader.env` (its `DATA_URL`, `CONTROL_URL` and `CONFIG_URL`): it has `pg_monitor`, which shows sessions, locks and
-statistics and the catalogs of each store (who holds what), never a table. Never diagnose as the owner, the administrator or a
-runtime login: each can change or read data, and a diagnosis that needs more than the reader shows is a gap to name.
-`load_jobs.py --auto` reads the database this way; [database-monitoring](../database-monitoring/SKILL.md) has the readings.
+Use [Database Monitoring](../database-monitoring/SKILL.md) for sessions, locks,
+waits and sanitized logs. The [reader duty](../data-platform/CONNECTIONS.md#database-connections-and-duties)
+also supports source-scoped shapes and counts when a failure needs retained
+record evidence; follow [Before a load starts](HOSTED-LOADS.md#before-a-load-starts).
+Use bounded aggregate output, never record values, and do not diagnose as the
+owner, administrator or loader.
 
 The scheduler judges the machine by what is happening now: the load average against the cores, and memory free. Swap used presses
 only while memory is short, because the system keeps swap long after the load that filled it; reading swap alone holds every

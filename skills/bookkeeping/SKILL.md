@@ -227,7 +227,7 @@ id, state, source and target, so it shows the run with no change. What differs f
   drives it and no guard waits on it; its documents load again in a new run, under inputs the store accepts.
 - The loader does the run's steps; `--workers` still splits each step (data-operations Resource sizing (Edgar Intelligence daily-run runbook)), and bundles still load at once (`--bundles`).
 - A run reads only its own steps. A target that needs what another target read names the same last rules file and reads
-  the files itself, with its own `context` (`extract: [{file: ..., context: ...}]`). Per-unit quality results are not published.
+  the files itself, with its own `context` (`extract: [{file: ..., context: ...}]`). Worker checks and retained receipts do not create Bookkeeping unit rows or prove that catalog quality results were published.
 - The grain is no part of a source's processing identity: changing it loads no file again.
 
 **Write `grain: run` on every target but a provider capture.** Every other step is a deterministic function of its input and
@@ -378,19 +378,18 @@ Use the runtime connection selected through the central connection section.
 attempt and an error. This aggregate omits unit keys and error text; do not copy
 `items[].error` into OpenMetadata.
 
-A command that only reads a run leaves it as it is, `rules catalog publish --bookkeeping-run` included: where the run's
-documents cannot be read (they are on another machine's disk), it is refused. Work on a run (claim, finalize, resume,
-delivery) blocks an unfinished run whose documents do not read back, so work a run only on a machine that holds its files.
-A complete run stays complete: the command is refused.
+`status`, `checks` and `leases` read the run. For a read-only catalog quality
+check, use the [quality evidence procedure](RECOVERY.md#the-version-2-quality-receipt-owner-procedure-measurement);
+catalog publish is a separate write. Work on a run (claim, finalize, resume,
+delivery) requires readable frozen documents; a completed run is not reopened.
 
 ## Recover mode
 
-Before resuming a run that stopped, find why it stopped by the [five whys](../data-platform/ROOT-CAUSE.md), silently: resuming
-an unchanged cause only fails again. Read [RECOVERY.md](RECOVERY.md). `edgar-warehouse bookkeeping resume <run-id>`
-reopens the run (exit 3 means it is not complete yet); then run the workers
-again. A completed unit is not checked again. A worker
-reconciles an earlier attempt's effect before writing. Delivery to the Journal
-of a run's committed events is the Change Journal skill's **recover-delivery**.
+Find why the run stopped before resuming. Use [Recovery decisions](RECOVERY.md)
+to choose the path for its grain. At unit grain, `edgar-warehouse bookkeeping resume <run-id>`
+reopens it (exit 3 means not complete); verified units stay complete and workers
+reconcile earlier effects before writing again. Use [Change Journal](../change-journal/SKILL.md#recover-delivery)
+for committed receipt delivery, not run execution.
 
 ## Result
 

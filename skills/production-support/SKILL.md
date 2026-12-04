@@ -5,11 +5,11 @@ description: Diagnose pipeline failures, observability gaps and resource ineffic
 
 # Production support
 
-Produce one evidence-backed diagnosis that combines operational, architecture
-and security findings. Monitoring collects telemetry normally; alerts and
-scheduled reviews invoke bounded AI investigations. Use existing monitoring and
-runbooks before adding infrastructure. This skill does not deploy an alert
-integration or continuously running agent.
+Produce one evidence-backed diagnosis for a failure, unexplained stall or
+bounded operational review. Existing monitors collect telemetry; a parent opens
+the investigation on a reported problem or review request. A healthy run stays
+with its watcher. This skill does not install an alert integration or run
+continuously.
 
 For Codex role discovery and installed-skill use, read
 [agent setup](references/agent-setup.md). The support role coordinates two
@@ -30,19 +30,23 @@ read [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) before que
 Use actual documented commands/interfaces; identify unavailable telemetry or
 unsupported recovery precisely instead of substituting assumed success.
 
-Collect only evidence needed to distinguish causes:
+Read one known log window or one bounded status query inline. Split evidence
+among read-only subagents only when at least two substantial slices can proceed
+independently and change the diagnosis:
 
-- Job/step status, exit reason, retries, queue/startup/stage durations and backlog.
-- CPU utilization with allocated CPU; memory peak/limit and OOM evidence; units
-  processed, throughput, I/O, throttling and relevant database waits.
-- Bounded log windows correlated to the same run/task and timestamps; deployment,
-  rules and input changes; verifier results and receipt references.
+- **Execution:** the selected run/task logs, attempt timeline, exits, retries,
+  allocation and progress, through [Load Monitoring](../load-monitoring/SKILL.md).
+- **Database:** pressure, blockers and sanitized server logs through
+  [Database Monitoring](../database-monitoring/SKILL.md).
+- **Durability:** Bookkeeping state/checks at the run's actual grain, Change
+  Journal receipts and destination readback when completion or replay is disputed.
 
-For data-pipeline correctness, use Bookkeeping's verified unit states, Change
-Journal receipts and destination read-back as evidence. Host metrics and task
-success show execution or liveness; they do not prove source completeness,
-record acceptance or published correctness. Correlate every count and duration
-to the same run, step and input scope before comparing it.
+Give each collector just its question, approved redacted inputs, bounds and the
+shared correlation keys: environment, run/execution, step/task/attempt, deployed
+revision, input scope and time window. It returns observations, evidence
+references, conflicts and unknowns, then stops at sufficient evidence or its
+bound. The coordinator reconciles the timeline. Task success proves execution,
+not verified work; a receipt proves delivery, not destination correctness.
 
 Separate observation from inference. Missing memory metrics do not prove spare
 capacity; high CPU does not prove the CPU is the bottleneck. Keep raw logs/data
@@ -81,22 +85,22 @@ validate claims on representative frozen inputs before production change.
 
 ## Act only through existing authority
 
-The diagnostic roles recommend. An authorized parent/operator uses the owning
-system's restricted execution interface for an action. Automatically execute
-only an existing, preapproved bounded runbook whose exact environment/target,
-version, allowed action, preconditions, attempt/resource/time limits and
-rollback/stop condition are verified immediately before execution. Preserve the
-authorization and outcome in the existing operational record. Revalidate scope
-after any earlier action changes it. A stale approval or mismatched target blocks
-the action. Everything else requires explicit operator approval.
+Support and its reviewers recommend; they execute no runbook actions. Send the
+recipient the evidence, proposed action, verification and unresolved risks:
 
-Keep Bookkeeping authoritative for execution transitions/recovery and Change
-Journal for events/receipts. A restart, platform success or agent opinion never
-marks work verified. Use existing fence/lease and verifier checks; route a code,
-rules, capacity or permission fix to its owner. The support agent cannot grant
-itself access, change IAM, bypass verification or execute arbitrary log commands.
-For timer/workflow changes use
-[pipeline-orchestration](../pipeline-orchestration/SKILL.md).
+- Run recovery: [Data Operations](../data-operations/SKILL.md) through Bookkeeping
+  at the run's grain. The producer owns pending Change Journal delivery.
+- Engine or live-rule fix: [MDM Engineering](../mdm-engineering/SKILL.md) where applicable.
+- Infrastructure or access: [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md).
+- Timers, workflow or dependency sequence: [Pipeline Orchestration](../pipeline-orchestration/SKILL.md).
+
+Only the separately authorized owner may execute, through the owning interface.
+Before using an existing preapproved runbook, the owner verifies the exact
+environment, target, version, permitted action, preconditions, limits and stop
+or rollback condition. Recheck after a scope change. A stale approval or mismatch
+blocks action; anything outside the runbook needs explicit operator approval.
+Keep the approval and outcome in the existing operational record. Never use a
+restart or a review to bypass Bookkeeping verification or Journal acknowledgement.
 
 ## Return a holistic report
 
@@ -110,4 +114,4 @@ is reached; future checks belong to the configured monitor, not an LLM poll loop
 
 ## Handshake
 
-Diagnoses from evidence: Bookkeeping, Change Journal, [load-monitoring](../load-monitoring/SKILL.md) readings and [database-monitoring](../database-monitoring/SKILL.md) findings. Hands a recommendation to [data-operations](../data-operations/SKILL.md) (recovery), [mdm-engineering](../mdm-engineering/SKILL.md) (a code fix) or [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) (infrastructure). It runs nothing itself. The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
+For evidence and action owners see [the ownership contract](../data-platform/OWNERSHIP.md#the-contract). An unavailable or stale signal is unknown, not a healthy or failed verdict.

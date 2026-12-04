@@ -11,22 +11,29 @@ In this repository, `.codex/agents/` exposes these canonical definitions for
 project-scoped discovery. A skill-wheel installation copies the templates with
 the skill, but does not register global agents. To use them elsewhere, copy the
 three templates into that trusted project's `.codex/agents/` or the operator's
-`~/.codex/agents/`, preserving unrelated definitions. Confirm discovery in a new
-session with the installed client; do not claim a current session hot-reloaded.
+`~/.codex/agents/`, preserving unrelated definitions. Start a new session in
+that trusted project. Use the installed `production-support` skill or its
+checked-out `skills/production-support/SKILL.md`; a role entry does not itself
+install the skill.
 See [custom agent configuration](https://developers.openai.com/codex/multi-agent/).
 
-The diagnostic roles read evidence and return recommendations. They inherit the
-parent's permissions and configured integrations; instructions do not create an
-independent read-only sandbox. Use a read-only parent session, restricted
-monitoring credentials and authorized bounded/redacted tools. Keep any approved
-mutation in a separately authorized owner/executor context. Read-only diagnostic
-roles do not execute runbook actions.
+The diagnostic roles inherit the parent's permissions; their prompts are not a
+sandbox. Give them redacted artifacts or restricted, bounded read interfaces.
+Do not pass a store connection file or expose a general table reader to
+collectors for stats and logs. Put approved mutations in a separate owner context.
 
-For an alert or scheduled review, the existing monitor invokes a bounded parent
-investigation with pipeline/run reference, question, redacted evidence references,
-lookback, deadline and cost budget. Ask it to use `production-support`, delegating
-to `pipeline-architecture-expert` and `pipeline-security-expert` and returning one
-consolidated report. Verify the selected host supports that nested delegation;
-otherwise the parent must obtain both reviews and pass them into the support
-role. Unavailable experts leave the diagnosis incomplete. Existing monitor
-integration must be qualified separately before automatic invocation is claimed.
+On a reported failure, unexplained stall or scheduled review, the parent gives
+`production-support` the incident question, run/version, evidence references,
+time window and budget. The coordinator sends the same minimized packet to
+`pipeline-architecture-expert` and `pipeline-security-expert` and waits for both
+findings. If the host cannot nest, the parent launches both reviewers and gives
+their results to the coordinator. Hosts without named roles may use approved
+equivalents, with the same independence and scope. If either result is missing,
+return an incomplete report and identify who must obtain the missing review.
+
+Prove role discovery and nesting on the selected host with an invented incident
+packet and a read-only session. Require evidence that the named roles launched
+and both expert results returned; file presence or a final answer claiming that
+they ran is not enough. Separately qualify any automatic alert dispatch. The
+AWS watcher can wake the parent on exit; the Prometheus relay only displays
+progress.

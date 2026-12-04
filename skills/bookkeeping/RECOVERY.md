@@ -1,13 +1,14 @@
 # Recovery decisions
 
-Read [INDEPENDENCE.md](INDEPENDENCE.md) before selecting an execution recovery
-path. `bookkeeping resume` rechecks retained evidence and reopens the run; the
-workers then continue it. The restricted-role and recovery gates
-(mastering to-do 20b) have not run, so do not claim qualified recovery. A
-dependency failure is implementation work, not a reason to reintroduce a loader
-into control.
+Read [INDEPENDENCE.md](INDEPENDENCE.md) and identify the run's grain, frozen
+runtime and retained evidence. The listed acceptance cases qualify only the
+scopes they exercise, not the selected deployment. Unit-grain recovery uses
+`bookkeeping resume` to recheck retained evidence before workers continue.
+For a run-grain load use [Data Operations](../data-operations/SKILL.md#when-it-stops);
+it has no unit leases to resume. An unsupported dependency path is a capability
+gap, not a reason to reintroduce a loader into control.
 
-Read bounded status and leases first. See the
+Read bounded status first, and leases at unit grain. See the
 [specification](SPEC.md) for authority and
 storage semantics; use live CLI help when an option differs.
 
