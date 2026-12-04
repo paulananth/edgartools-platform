@@ -174,6 +174,37 @@ def test_a_url_the_parser_refuses_prints_its_class_never_its_password(tmp_path, 
     assert printed.err.strip() == "failed: ValueError" and "p-invented" not in printed.out + printed.err
 
 
+class _Fresh(_Server):
+    """A fresh instance: the administrator's database only, none of the stores'."""
+
+    def __init__(self):
+        super().__init__()
+        self.opened = []
+
+    def connect(self, **settings):
+        self.opened.append(settings["dbname"])
+        if settings["dbname"] != "postgres":
+            raise OSError("no such database")
+        return self
+
+    def fetchall(self):
+        return [("postgres",)]
+
+    def close(self):
+        pass
+
+
+def test_a_fresh_instance_is_listed_without_looking_inside_a_database_it_has_not_got(tmp_path, monkeypatch, capsys):
+    (tmp_path / "services").write_text("[invented]\nhost=new.invalid\nport=5432\nuser=admin\n")
+    (tmp_path / "pgpass").write_text("new.invalid:5432:*:admin:a-new\n")
+    monkeypatch.setenv("PGSERVICEFILE", str(tmp_path / "services"))
+    monkeypatch.setenv("PGPASSFILE", str(tmp_path / "pgpass"))
+    instance = _Fresh()
+    monkeypatch.setattr("psycopg2.connect", instance.connect)
+    assert main(["--service", "invented", "--stores", str(_folder(tmp_path))]) == 0
+    assert instance.opened == ["postgres"] and "create database data" in capsys.readouterr().out
+
+
 def test_a_login_holding_a_schema_create_or_an_object_is_refused():
     class Database:
         def __init__(self, creates, owned, privileged=0):

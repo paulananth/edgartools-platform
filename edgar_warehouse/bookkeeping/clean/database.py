@@ -50,8 +50,6 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
     with engine.begin() as conn:
         if conn.scalar(text("SELECT current_database()")) != database_name:
             raise Blocked("Refusing migration outside fresh bookkeeping")
-        if int(conn.scalar(text("SHOW server_version_num"))) // 10000 != 16:
-            raise Blocked("Bookkeeping requires PostgreSQL 16")
         role = conn.execute(text("SELECT rolsuper,rolcreatedb,rolcreaterole FROM pg_roles WHERE rolname=:r"), {"r": runtime_role}).first()
         if not role or any(role) or conn.scalar(text("SELECT current_user")) == runtime_role:
             raise Blocked("An existing restricted runtime and separate migration owner are required")

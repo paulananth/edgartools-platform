@@ -39,9 +39,9 @@ and observation time in ET, and identify estimated charges and tax.
 | Layer | Location | Description |
 |-------|----------|-------------|
 | **Bronze** | S3 (`s3://<bucket>/`) and local captures | Provider files as captured, one receipt per file. Never mutated. |
-| **Merge Stage and MDM** | PostgreSQL 16 (local, or Snowflake Postgres when hosted) | Pre-merge records wait in the Merge Stage; the golden record is in MDM. |
-| **RDM** | PostgreSQL 16 | Code sets and their versions. |
-| **Silver** | PostgreSQL 16, written by `edgar_warehouse/silver_writer/` | Every detail of each source, typed and keyed. |
+| **Merge Stage and MDM** | PostgreSQL (local, or Snowflake Postgres when hosted) | Pre-merge records wait in the Merge Stage; the golden record is in MDM. |
+| **RDM** | PostgreSQL | Code sets and their versions. |
+| **Silver** | PostgreSQL, written by `edgar_warehouse/silver_writer/` | Every detail of each source, typed and keyed. |
 | **Mirror** | Snowflake mirror database (named in `rules/snowflake.yaml`) | One managed Postgres mirror database with Snowflake-managed Iceberg tables for approved final MDM, RDM and Silver outputs. Consumers read it; the mirror owns writes. |
 | **Gold** | Snowflake writable destination (database and schema named in `rules/snowflake.yaml`) | Use dbt when consumption requirements need transformations of approved mirror inputs. Direct mirror reads do not need dbt. Gold writes outside the managed mirror database. |
 
@@ -276,7 +276,12 @@ instance. Point every service connection's `account` at it, then, in order:
 5. Create the Postgres instance with `pg_connect.py --create` run by `uv run --python 3.12` (the system Python lacks `tomllib`);
    send its output to a private file, since it holds the administrator's login. After a partly failed `apply`, run `plan` again:
    the saved plan is stale.
-6. Read back a load's counts before its account is dropped: dropping an account drops its hosted store, and a reload is a full run.
+6. The private connection files and the loader's logins secret name an instance, not a connection: they keep naming the former
+   account's store until the stores are initialized on the new instance and the secret is deployed from the new files. The
+   readiness gate proves a store is ready, never which account holds it, and a service connection that reaches the new account
+   proves nothing about the store. Before a load, check inside a script that the worker file's host is the new instance's and
+   print only yes or no. Copy the former files aside before provisioning, so the former store stays readable.
+7. Read back a load's counts before its account is dropped: dropping an account drops its hosted store, and a reload is a full run.
 
 A finding about a person's own account (their MFA, their password) has no code fix: it is reported, and closes by the
 operator's signed acceptance (owner, reason, expiry) or by moving the work to a service identity.

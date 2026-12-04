@@ -92,7 +92,6 @@ try:
         raise AssertionError("Conflicting key was accepted")
     assert journal.list(source="unseen.source", feed="unseen.feed", limit=1)[0] == receipt
     with engine.connect() as conn:
-        assert int(conn.scalar(text("SHOW server_version_num"))) // 10000 == 16
         assert conn.scalar(text("SELECT current_user")) == "ledger_runtime"
         assert conn.scalar(text("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")) is False
     try:

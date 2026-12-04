@@ -12,6 +12,9 @@ The owner's connection now reaches a new account with nothing in it. Operator, 2
 - [x] Gold and operations databases (one schema each), ingress network rule and policy, Postgres instance made (2026-12-04 06:49 ET)
 - [x] `access_remediate.py` reads its account, keys and per-account state key itself and prints the owner-only SQL; skill section for a new account (2026-12-04 06:49 ET)
 - [ ] Access audit re-run on the new account: PASS
+- [x] A load started before the stores moved was stopped: the worker file and logins secret still named the former instance, so it wrote to the former store; secret deletion scheduled again (2026-12-04 10:31 ET)
+- [x] No store code requires one PostgreSQL major version; the store listing of a fresh instance no longer fails; tests `tests/unit/test_provision_hosted_store.py`, `test_reset_hosted_tables.py` (2026-12-04 10:31 ET)
+- [x] New instance: databases, logins, role guards, six store schemas, RDM codes, registration, Silver tables and worker grants (init runbook steps 2 to 7, each command exit 0) (2026-12-04 10:31 ET)
 - [ ] Hosted stores initialized on the new instance (data-operations "Initialize a hosted store"), AWS secrets updated, mirror re-created
 - [ ] Mirror operator and Gold writer connections re-proved on the new account
 - [x] Learning → skill: aws-snowflake-operations "A new, empty Snowflake account"; data-operations init note; testing: a recorded answer holds no rules fingerprint (2026-12-04 07:23 ET)
