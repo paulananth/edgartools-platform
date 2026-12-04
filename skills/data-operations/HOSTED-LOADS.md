@@ -132,15 +132,16 @@ To plan inside the loader image as a load would (a changed pipeline, a doubt abo
 an AWS execution with `{"steps": ["<step>"], "plan": true}`, which runs readiness first and starts the load machine's task, so use it only for a changed pipeline.
 
 ## How a load behaves
-- **A lane is a slot, never a list of steps.** No step names a lane. There are as many lanes as the workers the load carries (`--lane-count`), all
-  start at once, and each takes the next step whose `waits_for` are done (`priority`, then the longest chain behind it) until none is left. A
-  lane stands idle only when no step is ready: every step left waits on one under way. The longest chain of waits sets the time.
-- **While more steps are ready than lanes can feed, a step below priority 1 starts with its share of the workers** (the workers the load
-  carries over the lanes with work), so every lane has one; a later start gets more as ready steps run out, and a running step keeps what it
-  started with. A priority 1 step, a one-document step and a stated count start as stated.
-- **A load decides no worker count of its own.** A step starts when the container's free memory covers half its workers and the store carries
-  its floor, then with as many as fit; with no other load running it starts at that half (`admit` in `load_jobs.py`). A running step's workers
-  change only when a limit states them (below): the state file says `controller moves <step> from N to M workers`.
+- **A lane is a slot, never a list of subpipelines.** No subpipeline names a lane. Subpipelines are scheduled automatically by dependency and
+  lane availability. There are as many lanes as the workers the load carries (`--lane-count`), all start at once, and each takes the next
+  subpipeline whose `waits_for` are done (`priority`, then the longest chain behind it) until none is left. A lane stands idle only when no
+  subpipeline is ready: every subpipeline left waits on one under way. The longest chain of waits sets the time.
+- **While more subpipelines are ready than lanes can feed, a subpipeline below priority 1 starts with its share of the workers** (the workers
+  the load carries over the lanes with work), so every lane has one; a later start gets more as ready subpipelines run out, and a running
+  subpipeline keeps what it started with. A priority 1 subpipeline, a one-document subpipeline and a stated count start as stated.
+- **A load decides no worker count of its own.** A subpipeline starts when the container's free memory covers half its workers and the store
+  carries its floor, then with as many as fit; with no other load running it starts at that half (`admit` in `load_jobs.py`). A running
+  subpipeline's workers change only when a limit states them (below): the state file says `controller moves <subpipeline> from N to M workers`.
 - **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries four workers to a
   core and half its memory in `work_mem` shares, unless a limit states `store_workers`; a step waits (`waits for the store`) rather than
   overload it. A step is admitted once the store has room for half its workers (one worker for a one-document step, which then starts with all

@@ -4,6 +4,28 @@ The shared language for the AWS-first SEC EDGAR data platform: production operat
 
 ## Language
 
+### Load run
+
+**Load**:
+One run of the whole pipeline, started as one Step Functions execution and covering every source. It holds one Pipeline per source.
+_Avoid_: Job, batch, the pipeline (the whole load is the load, not a source's pipeline)
+
+**Pipeline**:
+The work of one source within a Load, named by the source: `iapd.adv.fund` has one. It holds its Subpipelines.
+_Avoid_: Job, the whole load, a source's Subpipeline
+
+**Subpipeline**:
+One unit of load work that a lane takes, for one source and one target, such as `adv-fund-custodian-ia`. It is listed in `rules/load-jobs.yaml`. Subpipelines are scheduled automatically: each starts when the Subpipelines in its `waits_for` are done and a lane is free, with no lane named in the file.
+_Avoid_: Step (a Step is an operation inside a Subpipeline), job, lane assignment
+
+**Step**:
+One operation inside a Subpipeline's source configuration, such as `source.read`, declared in `source.yaml`. Steps run in the order the source declares them, inside their Subpipeline.
+_Avoid_: Subpipeline, lane task
+
+**Lane**:
+A work slot a load gives its Subpipelines. Any free lane takes the next ready Subpipeline, whichever Pipeline it belongs to.
+_Avoid_: Queue, worker (a Lane is not a worker)
+
 ### Bookkeeping work control
 
 Bookkeeping controls work; it does none of it. Workers do the work, each in its own process, and check their own results.
