@@ -54,6 +54,11 @@ sources:
     target: mastering
     requires: []
     after: [sec.nport.registrant]
+  # N-CEN's directors and chief compliance officers that give a CRD number are Persons, linked to their registrant.
+  sec.ncen.person:
+    target: mastering
+    requires: []
+    after: [sec.ncen.registrant]
   sec.ncen.fund:
     target: mastering
     requires: []

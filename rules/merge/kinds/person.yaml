@@ -1,6 +1,6 @@
 # Person merge rules. Source: the SEC submissions document of each filer, read for Person.
 # An edit to a rule's steps or lists is a new version, listed anew in policy.yaml.
-version: person-2026-10-25.one-value-per-identifier
+version: person-2026-12-03.ncen-crd
 defaults:
   sources:
   - sec.submissions.person.v1
@@ -8,6 +8,8 @@ defaults:
   # the owner's name as a filing states it fills a field only where no submissions
   # document did.
   - sec.ownership.reporting_owner.v1
+  - sec.ncen.director.v1
+  - sec.ncen.compliance_officer.v1
   allow_unknown_effective: true
 rules:
 # Rule C-J (docs/specs/person/consumer.md; prototype policy-person.json), ported under
@@ -244,6 +246,38 @@ rules:
   - primitive: identifier_cardinality@1
     args:
       namespace: cik
+# A director or chief compliance officer N-CEN names joins the Person holding their CRD, or creates it
+# (ticket 39; operator: "Yes, CRD only"). A row with no CRD is no record, so a name alone never joins.
+- rule_id: ncen-director-crd
+  version: 2026-12-03.crd
+  family: binding
+  source: sec.ncen.director.v1
+  applies_to_verdict: person
+  emits:
+  - bind
+  on_no_match: mint
+  when:
+  - primitive: identifier_match@1
+    args:
+      namespace: crd
+  - primitive: identifier_cardinality@1
+    args:
+      namespace: crd
+- rule_id: ncen-compliance-officer-crd
+  version: 2026-12-03.crd
+  family: binding
+  source: sec.ncen.compliance_officer.v1
+  applies_to_verdict: person
+  emits:
+  - bind
+  on_no_match: mint
+  when:
+  - primitive: identifier_match@1
+    args:
+      namespace: crd
+  - primitive: identifier_cardinality@1
+    args:
+      namespace: crd
 normalizers:
   conformed: normalize_text@edgar-conformed-v1
 lists:
@@ -310,6 +344,21 @@ identifiers:
       # One value per master (ticket 138): what the engine has always enforced
       # (a second value sends the master to review), now stated, since the
       # engine reads this limit and a Security's identifiers have none.
+      reverse: 1
+    compatibility:
+      field: kind
+      predicate: kind_equal@1
+  # An individual's number in FINRA's Central Registration Depository, as N-CEN files it (nine digits with
+  # leading zeros); crd-v2 compares it without them, and the value is stored as filed. It is the person's
+  # own number, never a firm's: the Company kind holds the firms' (compatibility is by kind).
+  crd:
+    authority: FINRA Central Registration Depository
+    sources:
+    - sec.ncen.director.v1
+    - sec.ncen.compliance_officer.v1
+    normalizer: normalize_identifier@crd-v2
+    claim:
+      forward: 1
       reverse: 1
     compatibility:
       field: kind

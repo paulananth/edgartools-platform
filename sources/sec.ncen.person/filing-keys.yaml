@@ -1,0 +1,48 @@
+pass:
+  name: filing_keys
+  units: {each: file}
+  lookups:
+    filed: {column: accession_number, from: sec.nport.registrant/submissions.yaml, max_input_bytes: 67108864, max_input_rows: 1000000, table: filed, value_column: filed}
+# Each N-CEN filing's registrant CIK and filing date (REGISTRANT.tsv), for the readings that name a
+# filing by its accession number: the directors and the chief compliance officers (sec.ncen.person).
+# They need only these two values, so they read no other registrant column.
+execution: {profile: source.read, workers: 1, max_artifacts: 1}
+read:
+  format: json
+  limits: {max_bytes: 1048576, max_records: 1}
+  lookup_sets:
+    filed:
+      max_values: 1000000
+      max_bytes: 67108864
+      max_value_bytes: 64
+      pairs: true
+  tables:
+    filing_keys:
+      each: .
+      columns:
+        accession_number: {text: {path: ACCESSION_NUMBER}}
+        cik: {text: {path: CIK}}
+        # The filing date ("YYYY MM DD" in the filing pairs) as an instant.
+        filed_at:
+          transform:
+            value: {member_value: {lookup: filed, key: {text: {path: ACCESSION_NUMBER}}, on_many: error}}
+            transforms:
+            - {regex_replace: {pattern: ' ', with: '-'}}
+            - {pad: {left: '', right: 'T00:00:00+00:00'}}
+  stream:
+    framing: delimited
+    delimited: {format: tsv, encoding: utf-8}
+    container: zip
+    member: REGISTRANT.tsv
+    # Profiling, four quarters: 1,927 filings in 2026q1; four quarters 7,000 or fewer.
+    max_input_bytes: 1000000000
+    max_bytes: 100000000
+    max_record: 1048576
+    max_records: 1000000
+    max_depth: 64
+    ordinal_context: null
+    partition_bytes: 8388608
+    partition_records: 100000
+    max_partitions: 1000
+    max_spool_bytes: 1073741824
+    max_output_rows: 1000000

@@ -270,6 +270,20 @@ steps:
     target: ncen_registrant_website
     minutes: 30
     attempts: 3
+  - name: ncen-director
+    lane: C
+    waits_for: [ncen-registrant]
+    source: sec.ncen.person
+    target: directors
+    minutes: 30
+    attempts: 3
+  - name: ncen-compliance-officer
+    lane: C
+    waits_for: [ncen-registrant]
+    source: sec.ncen.person
+    target: compliance_officers
+    minutes: 30
+    attempts: 3
   - name: ncen-adviser
     lane: C
     source: sec.ncen.adviser
