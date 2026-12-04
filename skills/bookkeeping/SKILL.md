@@ -385,7 +385,7 @@ delivery) requires readable frozen documents; a completed run is not reopened.
 
 ## Recover mode
 
-Find why the run stopped before resuming. Use [Recovery decisions](RECOVERY.md)
+Find why the run stopped with the [five whys](../data-platform/ROOT-CAUSE.md) before resuming. Use [Recovery decisions](RECOVERY.md)
 to choose the path for its grain. At unit grain, `edgar-warehouse bookkeeping resume <run-id>`
 reopens it (exit 3 means not complete); verified units stay complete and workers
 reconcile earlier effects before writing again. Use [Change Journal](../change-journal/SKILL.md#recover-delivery)
