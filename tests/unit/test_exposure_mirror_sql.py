@@ -152,3 +152,9 @@ def test_readback_takes_the_listing_as_mirror_run_prints_it_with_snowflakes_uppe
     rows = [{"SOURCE_SCHEMA_NAME": t.split(".")[0], "SOURCE_TABLE_NAME": t.split(".")[1], "STATE": "REPLICATING"}
             for t in mirror_sql.tables(MANAGED, EXPOSURE)]
     assert mirror_sql.readback(MANAGED, EXPOSURE, rows).startswith("the mirror is exactly the record")
+
+
+def test_the_mirrors_reader_is_granted_the_new_targets_admin_role():
+    assert mirror_sql.grant_reader(NAMES, "INVENTED_WRITER") == "GRANT DATABASE ROLE INVENTED_MIRROR.INVENTED_MIRROR_ADMIN TO ROLE INVENTED_WRITER;\n"
+    with pytest.raises(SystemExit, match="plain identifier"):
+        mirror_sql.grant_reader(NAMES, "X; DROP ROLE Y")

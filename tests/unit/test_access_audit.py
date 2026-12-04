@@ -189,6 +189,17 @@ def test_the_owner_sql_holds_the_account_guards_only_an_owner_can_make():
     assert "create resource monitor" in sql and "statement_timeout_in_seconds = 7200" in sql and "grant role OWNERROLE to role ACCOUNTADMIN" in sql
 
 
+def test_each_service_identity_gets_a_key_pair_once_and_none_is_replaced(tmp_path):
+    public = tmp_path / "writer" / "writer.pub"
+    assert remediate.ensure_keys([public]) == ["writer.p8", "writer.pub"]
+    private = public.with_suffix(".p8")
+    held = private.read_text(), public.read_text()
+    assert "PRIVATE KEY" in held[0] and "PUBLIC KEY" in held[1] and private.stat().st_mode & 0o777 == 0o600
+    assert remediate.ensure_keys([public]) == [] and (private.read_text(), public.read_text()) == held
+    public.unlink()
+    assert remediate.ensure_keys([public]) == ["writer.pub"] and public.read_text() == held[1]
+
+
 def test_an_unset_account_comes_from_the_owners_connection(tmp_path, monkeypatch):
     home = tmp_path / ".snowflake"
     home.mkdir()

@@ -16,7 +16,8 @@ The owner's connection now reaches a new account with nothing in it. Operator, 2
 - [x] No store code requires one PostgreSQL major version; the store listing of a fresh instance no longer fails; tests `tests/unit/test_provision_hosted_store.py`, `test_reset_hosted_tables.py` (2026-12-04 10:31 ET)
 - [x] New instance: databases, logins, role guards, six store schemas, RDM codes, registration, Silver tables and worker grants (init runbook steps 2 to 7, each command exit 0) (2026-12-04 10:31 ET)
 - [x] Instance resized from `BURST_S` to `STANDARD_L` as the mirror operator on the operator's "yes" (approved resize run 2026-12-04 10:36 ET; read back READY `STANDARD_L` 10:41 ET); the mirror operator signs in to the new account and owns the instance (2026-12-04 10:50 ET)
-- [ ] Gold writer user made on the new account (it is not in the access Terraform root)
+- [x] Gold writer made by the access Terraform root on the new account (operator: "yes, fix the skill that creates gold"; plan 6 to create, applied); its key login creates and drops a Gold view and is refused a table, a view elsewhere and account usage (2026-12-04 11:01 ET)
+- [ ] Gold writer granted the new mirror target's admin database role, after the mirror reads back
 - [ ] Hosted stores initialized on the new instance (data-operations "Initialize a hosted store"), AWS secrets updated, mirror re-created
 - [ ] Mirror operator and Gold writer connections re-proved on the new account
 - [x] Learning → skill: aws-snowflake-operations "A new, empty Snowflake account"; data-operations init note; testing: a recorded answer holds no rules fingerprint (2026-12-04 07:23 ET)
