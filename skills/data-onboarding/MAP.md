@@ -174,10 +174,8 @@ starting from its "Defaults".
   captured-file path. The source worker requires
   `execution: {profile: source.read, workers: 1, max_artifacts: 1}`; workers
   may be 1 or 2 and max_artifacts 1 to 512 (one reading reads many documents:
-  a unit per document wastes a worker start on each). Declare `read.limits.max_bytes` at
-  most 33554432 and `read.limits.max_records` from 1 to 100000. Choose bounds
-  from measured inputs and split oversized captures into explicit units;
-  see [READING.md](../data-platform/READING.md) for output and preparation limits. The `acquisition` section (how
+  a unit per document wastes a worker start on each). A file read whole states no
+  record limit of its own; see [READING.md](../data-platform/READING.md) for output and preparation limits. The `acquisition` section (how
   the platform captures the files) belongs to the Bookkeeping skill: leave it
   out for a feed onboarded from files already captured. The `bookkeeping`
   section is required: its `mastering` target (version 2, each step with its

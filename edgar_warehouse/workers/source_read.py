@@ -239,13 +239,13 @@ def _derived_context(bound, artifacts):
 
 
 def limits(contract, execution) -> tuple[int, int]:
-    """The contract's per-file byte and record limits, within the step's bounds."""
+    """The contract's per-file byte limit, and its record limit where it states one, within the step's bounds."""
     max_bytes = contract["read"].get("limits", {}).get("max_bytes", 32 * 1024**2)
     max_records = contract["read"].get("limits", {}).get("max_records")
     if max_bytes > execution.get("max_input_bytes", 32 * 1024**2):
         raise ValueError("source.read reads a file of at most its max_input_bytes (32 MiB unless declared)")
-    if type(max_records) is not int or not 1 <= max_records <= INPUT_RECORDS:
-        raise ValueError(f"source.read requires a limit of 1..{INPUT_RECORDS} records")
+    if max_records is not None and (type(max_records) is not int or not 1 <= max_records <= INPUT_RECORDS):
+        raise ValueError(f"source.read takes a limit of 1..{INPUT_RECORDS} records, or none")
     return max_bytes, max_records
 
 

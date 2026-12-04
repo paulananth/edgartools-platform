@@ -31,3 +31,28 @@ def test_the_worker_accepts_the_contract(path):
     execution = source_read.execution_of(contract)
     if "stream" not in contract["read"]:
         source_read.limits(contract, execution)
+
+
+def test_a_contract_need_not_state_a_record_limit():
+    contract = {"read": {"format": "csv"}}
+    assert source_read.limits(contract, {}) == (32 * 1024**2, None)
+
+
+def test_a_stated_record_limit_stays_within_the_ceiling():
+    with pytest.raises(ValueError, match="records"):
+        source_read.limits({"read": {"limits": {"max_records": source_read.INPUT_RECORDS + 1}}}, {})
+
+
+def test_a_parquet_contract_need_not_state_a_limit():
+    pyarrow = pytest.importorskip("pyarrow")
+    import io
+    import json
+
+    import pyarrow.parquet
+
+    from edgar_warehouse.workers import source_parquet
+
+    file = io.BytesIO()
+    pyarrow.parquet.write_table(pyarrow.table({"name": ["a", "b"]}), file)
+    framed = source_parquet.document(file.getvalue(), {"read": {"format": "parquet"}})
+    assert json.loads(framed) == {"rows": [{"name": "a"}, {"name": "b"}]}
