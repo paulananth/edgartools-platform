@@ -5,7 +5,9 @@ Usage: access_remediate.py bootstrap | plan | apply --words "<the operator's wor
 
 The Terraform root is infra/terraform/access/snowflake/accounts/prod. It runs as a dedicated key-pair service identity
 (ACCESS_ADMIN_USER, ACCESS_ADMIN_ROLE, ACCESS_ADMIN_PRIVATE_KEY_FILE, SNOWFLAKE_ORGANIZATION, SNOWFLAKE_ACCOUNT_NAME), never as a
-person's account. A plan that would touch the operator's own administrator account, or destroy anything, is refused.
+person's account. Each one not set is read from the account the owner's connection names (`~/.snowflake/connections.toml`, the
+connection named by OWNER_CONNECTION, default `edgartools-prod`), the access-admin key file and the service users' public keys; the
+Terraform state key carries the account, so a new account starts a new state. A plan that would touch the operator's own administrator account, or destroy anything, is refused.
 `bootstrap` prints the one-time SQL that creates that identity (its public key only) for an administrator to run once.
 """
 from __future__ import annotations
@@ -13,27 +15,54 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
+import tomllib
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import yaml
 
 PROTECTED_USERS = {"ANANP11"}
 ROOT = Path("infra/terraform/access/snowflake/accounts/prod")
 ADMIN_ROLE = "EDGARTOOLS_PROD_ACCESS_ADMIN"
 KEY = Path.home() / ".snowflake" / "keys" / "edgartools_access_admin.p8"
+PUBLIC_KEYS = {"TF_VAR_log_reader_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_log_reader.pub",
+               "TF_VAR_auditor_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_auditor.pub",
+               "TF_VAR_mirror_operator_public_key": Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.pub"}
 
 
 def bootstrap_sql(public_key: str) -> str:
     """The least privilege the Terraform root needs: create roles and users, grant them, attach policies. Not ACCOUNTADMIN."""
     return f"""-- One-time setup of the access-admin identity. Run once, as an administrator, by whoever owns the account.
+create warehouse if not exists COMPUTE_WH warehouse_size = XSMALL auto_suspend = 60 auto_resume = true initially_suspended = true;
 create role if not exists {ADMIN_ROLE} comment = 'Applies the access controls in Terraform; not an administrator';
-grant create role, create user, create database, manage grants, apply password policy, apply authentication policy on account to role {ADMIN_ROLE};
+grant create role, create user, create database, manage grants, apply password policy, apply authentication policy, create network policy on account to role {ADMIN_ROLE};
+grant monitor usage on account to role {ADMIN_ROLE} with grant option;
+grant application role snowflake.events_viewer to role {ADMIN_ROLE};
+grant application role snowflake.postgres_mirror_admin to role {ADMIN_ROLE};
 grant usage on warehouse COMPUTE_WH to role {ADMIN_ROLE};
 create user if not exists {ADMIN_ROLE} type = service default_role = {ADMIN_ROLE} default_warehouse = COMPUTE_WH rsa_public_key = '{public_key}'
   statement_timeout_in_seconds = 900 comment = 'Terraform access controls';
 grant role {ADMIN_ROLE} to user {ADMIN_ROLE};
+"""
+
+
+def owner_sql(owner_role: str, monitor: str = "EDGARTOOLS_PROD_MONITOR", quota: int = 10, timeout: int = 7200) -> str:
+    """What only the account owner can do: the account guards (Snowflake lets only the owner create a resource monitor or set an account
+    parameter) and holding the roles that own the platform's objects. Terraform imports the guards afterwards; the values match
+    `monthly_credit_quota` and `account_statement_timeout_seconds` in the root's variables."""
+    return f"""-- Owner-only objects. Run once as the account owner, after the first `apply` made {owner_role}.
+create resource monitor if not exists {monitor} with credit_quota = {quota} frequency = monthly start_timestamp = immediately
+  triggers on 75 percent do notify on 100 percent do suspend;
+alter account set statement_timeout_in_seconds = {timeout};
+grant modify, monitor on resource monitor {monitor} to role {ADMIN_ROLE};
+grant role {ADMIN_ROLE} to role ACCOUNTADMIN;
+grant role {owner_role} to role ACCOUNTADMIN;
+-- Then: terraform import snowflake_resource_monitor.prod {monitor}; terraform import snowflake_account_parameter.statement_timeout STATEMENT_TIMEOUT_IN_SECONDS
 """
 
 
@@ -58,8 +87,38 @@ def terraform(*args: str, env=None) -> subprocess.CompletedProcess:
     return subprocess.run(["terraform", f"-chdir={ROOT}", *args], capture_output=True, text=True, env=env, check=False)
 
 
+def account_of_owner_connection() -> tuple[str, str]:
+    """The organization and account name the owner's connection reaches (`ORG-ACCOUNT`), upper case."""
+    name = os.environ.get("OWNER_CONNECTION", "edgartools-prod")
+    with (Path.home() / ".snowflake" / "connections.toml").open("rb") as handle:
+        account = tomllib.load(handle)[name]["account"]
+    organization, _, account_name = account.partition("-")
+    return organization.upper(), account_name.upper()
+
+
+def state_backend(organization: str, account_name: str) -> str:
+    """A backend config file: the committed bucket settings with the state key naming the account."""
+    if not (ROOT / "backend.hcl").exists():
+        sys.exit(f"{ROOT}/backend.hcl (the state bucket's settings, kept outside Git) or TF_BACKEND_CONFIG is missing")
+    text = (ROOT / "backend.hcl").read_text()
+    key = f"access/snowflake/prod-{organization}-{account_name}/terraform.tfstate".lower()
+    handle = tempfile.NamedTemporaryFile("w", suffix=".hcl", delete=False)
+    handle.write(re.sub(r'(?m)^key\s*=.*$', f'key    = "{key}"', text))
+    handle.close()
+    return handle.name
+
+
 def tf_env() -> dict:
     env = dict(os.environ)
+    organization, account_name = account_of_owner_connection() if not (env.get("SNOWFLAKE_ORGANIZATION") and env.get("SNOWFLAKE_ACCOUNT_NAME")) else ("", "")
+    for name, value in (("SNOWFLAKE_ORGANIZATION", organization), ("SNOWFLAKE_ACCOUNT_NAME", account_name), ("ACCESS_ADMIN_USER", ADMIN_ROLE),
+                        ("ACCESS_ADMIN_ROLE", ADMIN_ROLE), ("ACCESS_ADMIN_PRIVATE_KEY_FILE", str(KEY))):
+        env.setdefault(name, value)
+    for name, path in PUBLIC_KEYS.items():
+        if path.exists():
+            env.setdefault(name, "".join(line for line in path.read_text().splitlines() if "-----" not in line))
+    if not env.get("TF_BACKEND_CONFIG"):
+        env["TF_BACKEND_CONFIG"] = state_backend(env["SNOWFLAKE_ORGANIZATION"], env["SNOWFLAKE_ACCOUNT_NAME"])
     for source, target in (("SNOWFLAKE_ORGANIZATION", "TF_VAR_organization_name"), ("SNOWFLAKE_ACCOUNT_NAME", "TF_VAR_account_name"),
                            ("ACCESS_ADMIN_USER", "TF_VAR_access_admin_user"), ("ACCESS_ADMIN_ROLE", "TF_VAR_access_admin_role"),
                            ("ACCESS_ADMIN_PRIVATE_KEY_FILE", "TF_VAR_access_admin_private_key_file")):
@@ -92,9 +151,10 @@ def main(argv: list[str] | None = None) -> int:
             KEY.chmod(0o600)
         pub = subprocess.run(["openssl", "rsa", "-in", str(KEY), "-pubout"], capture_output=True, text=True, check=True).stdout
         print(bootstrap_sql("".join(line for line in pub.splitlines() if "-----" not in line)))
+        print(owner_sql(yaml.safe_load(Path("rules/snowflake.yaml").read_text())["owner"]))
         return 0
     env = tf_env()
-    for step in (["init", "-input=false", "-reconfigure"] if os.environ.get("TF_BACKEND_CONFIG") is None else ["init", "-input=false", "-backend-config=" + os.environ["TF_BACKEND_CONFIG"]], ["plan", "-input=false", "-out=access.plan"]):
+    for step in (["init", "-input=false", "-reconfigure", "-backend-config=" + env["TF_BACKEND_CONFIG"]], ["plan", "-input=false", "-out=access.plan"]):
         done = terraform(*step, env=env)
         if done.returncode:
             sys.exit(f"terraform {step[0]} failed (its output can name the account, so it is not shown)")
