@@ -23,7 +23,7 @@ aws ecs describe-task-definition --task-definition "$old" --query taskDefinition
 import json,sys
 t=json.load(sys.stdin); image=sys.argv[1]
 for c in t["containerDefinitions"]: c["image"]=image
-keep=("family","taskRoleArn","executionRoleArn","networkMode","containerDefinitions","volumes","placementConstraints","requiresCompatibilities","cpu","memory","runtimePlatform","ephemeralStorage")
+keep=("family","pidMode","taskRoleArn","executionRoleArn","networkMode","containerDefinitions","volumes","placementConstraints","requiresCompatibilities","cpu","memory","runtimePlatform","ephemeralStorage")
 json.dump({k:t[k] for k in keep if k in t},sys.stdout)' "$image" > "$spec"
 new="$(aws ecs register-task-definition --cli-input-json "file://$spec" --query taskDefinition.taskDefinitionArn --output text)"
 aws stepfunctions describe-state-machine --state-machine-arn "$machine" --query definition --output text | sed "s|$old|$new|g" > "$spec"
