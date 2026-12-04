@@ -33,12 +33,37 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation.
-- [ ] Use the existing generic path to send valid, flagged and deferred records through the real configured checks and assert stored outcomes and complete row accounting.
-- [ ] Record stored outcomes, affected checks and limitations; no mock-call-only, static-text or tautological proof.
+- [x] Operator approved scenarios S1–S4 and reuse of the existing PostgreSQL integration test before proof. (2026-12-03 22:22 ET)
+- [x] Ran valid, flagged and identity-deferred records through the configured mastering worker and Bookkeeping. The PostgreSQL integration test passed. (2026-12-03 22:22 ET)
+- [x] Recorded stored outcomes, complete accounting and proof limitations below. (2026-12-03 22:22 ET)
 - [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Learning → skill: none; the existing generic harness covers the required boundary. (2026-12-03 22:22 ET)
 
 ## Completion evidence
 
 Record the answer and artifact links under `## Answer` when resolved. Keep private values out of the public record. A not-applicable phase needs evidence and an explicit applicability disposition, not a false PASS. Do not mark this ticket resolved while a checklist item remains open.
+
+## Answer
+
+The approved scenarios below use the existing generic integration test, without new test code.
+
+### Proposed scenarios (Given–When–Then)
+
+All records are invented. The source differences are the registered contract and check configuration only.
+
+- **S1 Valid row passes.** Given the registered check `in_set@1` on `fields.name` with an allowed value, when a batch holds
+  one record with that value, then the record is staged and stored evidence counts it as checked with `rows_failed` 0.
+- **S2 Invalid row is flagged and kept.** Given the same check with `on_fail: flag`, when a record holds a value outside the
+  set, then the record is staged, not set aside; stored evidence names the check id, kind and rule version with
+  `rows_failed` 1; and the record's value appears nowhere in the stored evidence.
+- **S3 Deferred identity stays unknown.** Given `missing_record_identity` is listed as non-blocking and a record has no key,
+  when the batch runs, then the record is set aside under that reason and counted as `rows_unknown`, never as a pass or a fail.
+- **S4 Failing check reaches admitted evidence with closed row accounting.** Given S1–S3 records in one unit, when Bookkeeping
+  admits the run, then the admitted check row shows `rows_checked` 2, `rows_failed` 1, `rows_unknown` 1, status `unknown`;
+  `rows_checked + rows_unknown` equals `rows_expected` (3); and staged plus set-aside records equal the input count (3).
+
+### Observed proof
+
+`uv run --extra mdm-runtime --group dev pytest -q -p no:cacheprovider tests/integration/test_mdm_quality_evidence_postgres.py` — **1 passed in 4.92 s** on disposable PostgreSQL 16. The test staged two rows, set one aside for missing identity, and admitted one failure and one unknown into Bookkeeping. Synthetic names did not leak into the receipt or admitted evidence. Replaying the lost report left stored counts unchanged.
+
+This proves all four outcomes for one invented source and one configured check. It does not qualify other adapters, additional checks, or hosted publication.
