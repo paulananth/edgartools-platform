@@ -26,7 +26,7 @@ is not a new source.
 | Business words, subject domain, glossary meaning and catalog presentation | [Data Catalog](../data-catalog/SKILL.md) | Governance supplies the supported outputs and their evidence-backed path; the catalog projects their meaning. |
 | Class, kind, identifiers, relationships and store placement | [Data Modeling](../data-modeling/SKILL.md) | Governance uses those decisions when identifying output meaning; it does not redefine them. |
 | Destination mapping, publication and native readback | The selected destination's skill, such as [OpenMetadata](../openmetadata/SKILL.md) | Governance supplies the neutral path; the destination owns its mechanics and reports what its readback confirms. |
-| Running, diagnosing or recovering processing | [Data Operations](../data-operations/SKILL.md) | Governance identifies the configured step and evidence needed; Operations owns execution and recovery. |
+| Running or recovering processing | [Data Operations](../data-operations/SKILL.md) | Governance identifies the configured step and evidence needed; use [Production Support](../production-support/SKILL.md) to diagnose an unexplained incident. |
 
 The inputs are configured source contracts and reads, step order and declared
 checks, control-file dependencies, and available run evidence. The output is

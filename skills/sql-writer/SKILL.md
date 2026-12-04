@@ -82,4 +82,4 @@ SQL Server Express uses the `mssql` dialect. The 10 GB limit is an edition limit
 
 ## What this skill does not do
 
-It does not apply MDM, RDM, Bookkeeping, Change Journal, or silver migrations. Data-operations applies those. It does not invent a statement the library cannot compile. It does not accept a license or print a password.
+This skill renders SQL. Apply it only through the owner named in [Apply store DDL](../data-platform/STORES.md#apply-store-ddl). Report statements the library cannot compile; never print a password.

@@ -7,17 +7,18 @@ description: Watches the performance, locks and server log of the hosted Postgre
 
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
-Reads the one hosted instance (six stores: `mdm`, `rdm`, `rules`, `bookkeeping`, `change_journal`, `silver`) through its
-**diagnostic login**: a member of `pg_monitor` that cannot write, never the owner, the loader or a runtime login. It tells
-[data-operations](../data-operations/SKILL.md) why a load is slow or stopped. It never fixes: a kill, a vacuum, a setting
-or a worker change is the operator's call, made in data-operations.
+Use the [reader duty](../data-platform/CONNECTIONS.md#database-connections-and-duties)
+through the monitoring script for statistics and the separate event reader for
+sanitized server logs. Hand pressure and blocker evidence to Data Operations
+or Production Support. Monitoring does not kill sessions, vacuum, change
+settings or adjust workers.
 
 ## Hard stops
 
 | Never | Instead |
 |---|---|
 | Connect as the owner, the loader or a runtime login to look | The diagnostic login (`DATA_URL`, `CONTROL_URL` and `CONFIG_URL`, in the stores folder's `reader.env`) |
-| Print the address, a password or a login's URL | The script prints none; do not echo the environment |
+| Read business rows or print a connection URL | Use monitoring statistics and sanitized log counts. The reader's table grants are not a monitoring interface |
 | End a session, cancel a query, vacuum, or change a setting | Report the finding; the operator decides |
 | Paste a statement's literals, or a log's DETAIL, STATEMENT or CONTEXT lines (they quote values from the data) | The script replaces literals and drops those lines; keep it that way |
 | Read the server log as an administrator role | The read-only log role (see Postgres logs) |
@@ -70,8 +71,9 @@ python scripts/db_monitor.py logs --minutes 120
   message with a count and the first and last time: `memory` first, then `fatal`, `error`, `warning`.
 - **Memory lines.** `out of memory`, `could not resize shared memory`, `terminated by signal 9` (the system's kill),
   `invalid memory alloc request`, `cannot allocate memory`, `could not fork new process`, and the connection-exhaustion lines
-  (`remaining connection slots are reserved`, `too many clients`). One of these within a step's run window is that step's
-  cause until shown otherwise: read `memory` and `databases` beside it, and lower the step's workers before retrying.
+  (`remaining connection slots are reserved`, `too many clients`). Correlate an
+  entry with the affected attempt, check `memory` and `databases`, and report the
+  evidence to Data Operations before any retry or worker change.
 - **What the common ones mean.** `canceling autovacuum task` is vacuum yielding to a lock: harmless alone. `duplicate key
   value violates unique constraint` is a writer racing another (expected for claims, a defect for anything else).
   `Snowflake authentication failed` for a runtime login is a wrong or rotated password in a run's env file; for `postgres`,
@@ -104,12 +106,12 @@ python scripts/db_monitor.py budget --rate <cost per hour of the instance> --lim
 2. `locks`: if waiters exist, follow `blocker_pid`. Many waiters on one advisory lock are a queue behind one holder (the
    merge locks); a blocker idle in a transaction is a client that did not commit.
 3. `sessions`: an `active` session on `IO` is the disk; on `Client` the worker is the bottleneck, not the database.
-   `logs`: a memory line in the window means memory, whatever the step's own message says.
+   `logs`: correlate a memory line with the selected attempt before attributing its failure to memory.
    `telemetry` and `upload`: a store mostly idle while its sessions wait on `ClientRead`, and an upload under 1 MB/s on one
    connection, put a slow write on the client's path; production runs in AWS, so a local upload rate is a local figure only.
-   A step that dies with `out of memory` is `work_mem` times its sort and hash steps times its sessions against the
-   instance's memory: `memory` shows the setting, and the fix is a role-level `work_mem` ceiling for the loader and fewer
-   workers, never a retry at the same size.
+   For an out-of-memory exit, compare `work_mem` across sort/hash steps and
+   sessions with instance capacity. Give Data Operations the evidence for
+   sizing or settings; do not retry or adjust the load from monitoring.
 4. `statements`: the top total is the target to fix; compare two readings a few minutes apart, because the counters are
    cumulative since the last reset (a single reading shows history, not now).
 5. Report the numbers with what they mean, as counts: the waiting sessions, the longest wait, the blocker's state. Then
@@ -120,7 +122,7 @@ python scripts/db_monitor.py budget --rate <cost per hour of the instance> --lim
 - Statement text from `pg_stat_activity` is cut at 70 characters and has its literals replaced.
 - `statements` needs the `pg_stat_statements` extension, present on the hosted instance; a store without it fails the
   reading, not the others.
-- The login sees sessions of every store on the instance; `pg_monitor` shows no table rows.
+- Session statistics span the instance. The monitoring commands do not sample business rows; actual reader grants are described in [Connection duties](../data-platform/CONNECTIONS.md#database-connections-and-duties).
 - `logs` lags a few minutes and needs the read-only role; without it every other reading still works.
 - A reading is a moment: a lock held for a second does not show. Repeat before concluding anything.
 

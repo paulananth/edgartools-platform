@@ -1,6 +1,6 @@
 ---
 name: mdm-engineering
-description: Own MDM implementation and refinement. Use for an existing feed's mapping, quality or matching-rule changes, or for database-agnostic merge code, adapters, migrations, lookup qualification and mastering performance. Route configuration-first refinement to REFINING-RULES.md; data-operations applies silver DDL.
+description: Own MDM implementation and refinement. Use for an existing feed's mapping, quality or matching-rule changes, or for database-agnostic merge code, adapters, migrations, lookup qualification and mastering performance. Route supported configuration changes through REFINING-RULES.md.
 ---
 
 # MDM Engineering
@@ -31,14 +31,13 @@ to accommodate a source mapping.
 | Source mapping, matching policy or quality rule when the existing engine can express it | [Data Onboarding](../data-onboarding/SKILL.md) for new configuration; MDM Engineering's [Refining Rules](REFINING-RULES.md) for a live feed | Use the refinement procedure for supported configuration; change engine code only for a demonstrated gap. |
 | A part's class, kind, identifiers, relationship meaning and time model | [Data Modeling](../data-modeling/SKILL.md) | The approved model and contract become MDM Engineering inputs when they require reusable engine behavior or storage. |
 | Merge decisions, identity replay, relationship computation, persistence, adapter parity, migrations and their qualification | MDM Engineering | Return the supported behavior, migration requirements and proof evidence to the caller. |
-| Silver table specification and load, monitoring or recovery of a configured feed | [Data Operations](../data-operations/SKILL.md); [Bookkeeping](../bookkeeping/SKILL.md) owns run control and recovery | MDM Engineering supplies the MDM behavior and store contract; operations owns the run and silver DDL. |
+| Load, monitoring or operational recovery of a configured feed | [Data Operations](../data-operations/SKILL.md); [Bookkeeping](../bookkeeping/SKILL.md) owns run control | Supply the MDM behavior and store contract. For Silver registration or shared DDL, follow [Apply store DDL](../data-platform/STORES.md#apply-store-ddl). |
 | A failed or slow production run without a demonstrated code gap | [Production Support](../production-support/SKILL.md) | Bring back a reproducible engine or storage gap before requesting an MDM change. |
 
 The operator chooses PostgreSQL, MySQL or SQL Server Express. MDM has **one engine**: the mastering tables every merge
 writes, and the rules it runs by, registered in the Rules Database. Entity and source names and field policies arrive as
 data; storage holds no domain branch. Read [Storage on each database engine](references/storage-adapters.md) before
-provisioning, initializing or reviewing storage. A silver table spec is applied by
-[data-operations](../data-operations/SKILL.md).
+provisioning, initializing or reviewing storage.
 
 - **One engine.** A store holds only the tables, code and commands its one engine uses; `init` installs only what a
   reader, command or stored record uses. A table, module or command nothing uses is removed in the change that stops

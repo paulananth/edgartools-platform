@@ -46,20 +46,22 @@ it). The load never depends on it.
 exporter is not answering, then `load_monitor_up 1`. A host exporter served from a checkout goes blind when that
 checkout is deleted (`load_monitor_up 0`): stop it, never repair it, and let the pipeline's exporter take the port.
 
-A container runtime that stops answering blinds the exporter and freezes the load behind it: test the runtime first (a bounded
-`docker version`), and restart it before looking at anything else (HOSTED-LOADS, "The shortest time to load everything").
+A local container runtime that stops answering can blind the exporter and freeze
+the load. Check it first with a bounded `docker version`. Report the result to
+[Data Operations](../data-operations/HOSTED-LOADS.md#while-a-load-runs), which
+owns runtime restart and run recovery.
 
 The monitor shows the worker limit beside the workers running (`load_worker_budget`, `load_workers_running`): the limit is
 data-operations' `worker_budget` workers, every lane together, and its `limit` label names what sets it (store, memory or vcpu).
 Workers running below the limit while steps wait is a defect to explain. Whether the limit is right is read from what it yields,
-never from the compute's idle CPU: the store's rows written a minute (`load_store_rows_per_minute`, and the state file's
-`store <name>:` line every ten minutes) against the workers in use, beside the database's own CPU (`database-monitoring`
-`telemetry`). A store at its limit with its CPU saturated is right; one at its limit with CPU to spare is a limit to raise, by
-its `stores:` line.
+never from the compute's idle CPU: report the store's rows written a minute
+(`load_store_rows_per_minute` and the state file's `store <name>:` lines),
+workers in use, and the database's own CPU from [Database Monitoring](../database-monitoring/SKILL.md).
+Data Operations decides whether the store limit should change.
 
-A watcher reads the log of the run label it watches, never "the newest log": the newest one replays an old run's events as if they
-were new. After the runtime restarts, an execution it held no longer exists (`ExecutionDoesNotExist`): that is the restart, not a
-failed load; read the new execution and the run's state file.
+A watcher reads only its run's log. `ExecutionDoesNotExist` alone leaves status
+unknown; after a confirmed runtime restart, resolve the new execution and
+correlate it with the run's retained state.
 
 ## Watching an AWS load from the agent
 
@@ -69,11 +71,13 @@ no Grafana, checkout of the load or dashboard needed). Grafana and the `stream` 
 | When | Command | What it does |
 |---|---|---|
 | A load starts | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py install` | Adds the Stop hook to the project's `.claude/settings.local.json` (run from the project's root, with the skill linked from the main checkout) |
-| Right after, in the background | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py watch <run>` | Prints finished, failed, store and limit lines; ends when the execution ends (0); a step is given up on, AWS cannot be read or the run already has a watcher (1); or 30 minutes pass (2, `--minutes`) |
+| Right after, in the background | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py watch <run>` | Exits on successful execution (0); terminal failure, a step given up on, unreadable AWS or an existing watcher (1); or the time bound (2, default 30 minutes, `--minutes`) |
 | The load has ended | `/usr/bin/python3 -I <this skill>/scripts/aws_watch.py remove` | Takes the hook out; every other setting stays |
 
-- **The watcher's exit wakes the agent.** It reports what it must from that output and, while the execution runs, starts the
-  next watcher, which prints only what is new.
+- **The watcher's exit wakes the agent.** Read the reason, not just the code.
+  Unreadable AWS leaves status unknown; an existing watcher needs no duplicate.
+  Re-arm only while the execution is confirmed running and readable. A step
+  given up on need not end the whole execution.
 - **The hook holds the agent to it.** When a turn ends with a load running and no watcher process on it, the turn stays open
   once with the command to run. A turn that then ends with the load still unwatched, or with AWS not readable, ends with a notice. It works in Claude Code only;
   another runtime starts the watcher the same way and has no hook.

@@ -10,10 +10,12 @@ Read before starting or resuming a load on the hosted instance. Each rule is a c
 This page holds what both share: **the gate**, **where a load runs**, **how it behaves**, **while it runs** and **stopping**.
 
 ## The gate: nothing loads until the infrastructure is ready and tested
-`scripts/readiness.py` checks hosted readiness and writes `readiness.json` in the stores folder only on a full pass; `load_jobs.py` refuses to
-start, resume or finish a load without it (the read-only `--plan`, `--list`, `--status` and `--catalog-status` still run). A pass belongs to one
-store generation (a reset closes the gate) and one day; a new commit leaves it open, since every check reads live state. The gate that counts is the one the loader image runs as a load's first state:
-a pass on the Mac proves only the Mac, so a check reads through a Python driver the image installs, never a command-line tool.
+`scripts/readiness.py` writes `readiness.json` only on a full pass; `load_jobs.py`
+refuses to start, resume or finish without it. `--plan`, `--list` and `--status`
+do not start a load. `--catalog-status` bypasses the load gate but publishes to
+the catalog; use it only for the separate authorized publication.
+A pass belongs to one store generation and one day. Hosted readiness counts
+only from the loader image's own first state, not the Mac's check.
 
 The gate holds only operations controls: a fact about the live stores, logins, captures or mirror that the build cannot fix and that a load
 cannot cheaply discover for itself. Build-time controls are not re-checked here: that the code is `main`'s (the image is built only from a main commit, and a deploy takes only such an image), that the skills' commands resolve, the engine loads and the image holds the rules
@@ -52,10 +54,11 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 - **"Contradictory publications" is read from the stored revisions, not by running again.** Count the source's records by their `revision`
   (`mdm.mastering_record`, the revision is a key of its `body`) with the reader login: a revision that already holds records whose content the
   current rules no longer produce is the one to raise above, in the delivery's `revision:` of `inputs.yaml`; a pattern input's `revision:` is a floor under every folder's own, so a later folder's higher revision stays higher.
-- **Diagnose a failed run from the stored records, read only.** The reader login (`reader.env`, `ops_reader`) reads every table of
-  every store and writes none; read shapes and counts (a JSON type, a count by source), never print a value, and bound each query
-  (its statement timeout is 60 seconds: filter by source and `limit`; a count over the whole Merge Stage times out). The first run
-  after a rules change reprocesses every document of the source, so the "unchanged rerun" evidence belongs to the rules it ran under.
+- **Diagnose a failed run from stored records only when needed.** Use the
+  [reader duty](../data-platform/CONNECTIONS.md#database-connections-and-duties)
+  for source-scoped shapes and counts, with a 60-second statement limit;
+  never return record values. A first run under changed rules may reprocess the
+  source, so unchanged-rerun evidence belongs to the rules it ran under.
 - **Nothing else runs beside a load.** One load at a time (Step Functions' own record; no lock file). Never start `load_jobs.py` on the Mac
   beside the worker. A plan or smoke run before a load repeats readiness and is skipped.
 
@@ -191,9 +194,11 @@ clear what was meant for one.
 - **Read status inside the worker container**: `docker exec <worker> python /app/skills/data-operations/scripts/load_jobs.py --status --json
   --run <RUN>`; `docker exec <worker> ps` and `/proc/<pid>/io` show process work. Read the database with `database-monitoring` (`summary` and
   `locks` every check, `logs` after a database error). Mask the instance's hostname and addresses in `lsof`, `ps` and `sample` output.
-- **Test the container runtime every two minutes** with a bounded `docker version`; a runtime that stops answering freezes the worker. Restart
-  it with `orbctl stop`, then `orbctl start` (`orbctl restart` restarts Linux machines, not the Docker engine) and start the load again with the
-  same label: a restart loses only the step in flight. Check the VM's memory ceiling against what runs in it and turn off pausing the VM on sleep.
+- **Check local runtime liveness on a stall** with a bounded `docker version`.
+  A deterministic two-minute probe can detect a runtime freeze; routine agent
+  checks stay at 30 minutes. If the runtime is confirmed down and restart is
+  authorized, Data Operations uses `orbctl stop` then `orbctl start` and resumes
+  the local load with the same label. `orbctl restart` does not restart the engine.
 - **A step with no CPU, no session and no rows may be waiting, not stalled.** The mastering lease serializes steps that write the same masters.
   Read Bookkeeping's open runs and leases (`bookkeeping.pipeline_run` not complete, `bookkeeping.lease`) and the working sessions
   (`db_monitor.py sessions`); stop a step only when nothing holds what it waits for. A silver step may be uploading: a session `idle in
