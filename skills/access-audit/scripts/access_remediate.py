@@ -32,7 +32,8 @@ ADMIN_ROLE = "EDGARTOOLS_PROD_ACCESS_ADMIN"
 KEY = Path.home() / ".snowflake" / "keys" / "edgartools_access_admin.p8"
 PUBLIC_KEYS = {"TF_VAR_log_reader_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_log_reader.pub",
                "TF_VAR_auditor_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_auditor.pub",
-               "TF_VAR_mirror_operator_public_key": Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.pub"}
+               "TF_VAR_mirror_operator_public_key": Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.pub",
+               "TF_VAR_gold_writer_public_key": Path.home() / ".config" / "edgartools" / "gold-writer" / "gold-writer.pub"}
 
 
 def bootstrap_sql(public_key: str) -> str:
@@ -64,6 +65,25 @@ grant role {ADMIN_ROLE} to role ACCOUNTADMIN;
 grant role {owner_role} to role ACCOUNTADMIN;
 -- Then: terraform import snowflake_resource_monitor.prod {monitor}; terraform import snowflake_account_parameter.statement_timeout STATEMENT_TIMEOUT_IN_SECONDS
 """
+
+
+def ensure_keys(public_keys) -> list[str]:
+    """Each service identity's key pair beside its public key file: a missing private key is made (owner-only), a missing public
+    key is derived from it. No existing key is replaced. Returns the names of the files made."""
+    made = []
+    for public in public_keys:
+        private = public.with_suffix(".p8")
+        if not private.exists():
+            private.parent.mkdir(parents=True, exist_ok=True)
+            private.touch(mode=0o600)
+            subprocess.run(f"openssl genrsa 2048 2>/dev/null | openssl pkcs8 -topk8 -nocrypt -inform PEM -out '{private}'", shell=True, check=True)
+            private.chmod(0o600)
+            made.append(private.name)
+        if not public.exists():
+            derived = subprocess.run(["openssl", "rsa", "-in", str(private), "-pubout"], capture_output=True, text=True, check=True)
+            public.write_text(derived.stdout)
+            made.append(public.name)
+    return made
 
 
 def summarize(plan: dict, allow_destroy: bool = False) -> dict:
@@ -145,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--approvals", default=".scratch/access-audit/approvals.jsonl")
     args = parser.parse_args(argv)
     if args.command == "bootstrap":
+        if made := ensure_keys(PUBLIC_KEYS.values()):
+            print(f"-- key files made: {', '.join(made)}")
         if not KEY.exists():
             KEY.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(f"openssl genrsa 2048 2>/dev/null | openssl pkcs8 -topk8 -nocrypt -inform PEM -out {KEY}", shell=True, check=True)

@@ -101,8 +101,8 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
 
 8b. **First mirror** (data-platform's [hosted mirroring guide](../../../skills/data-platform/HOSTED-MIRRORING.md#at-init-mirror-only-what-gold-reads)).
    Step 6 creates the source tables before any load. For a fresh instance, run the exposure checks,
-   `mirror_sql.py exists`, `plan` and `create` with the approved new target. Grant the Gold writer the
-   target's `<target>_ADMIN` database role. Require exact table readback and `REPLICATING` before
+   `mirror_sql.py exists`, `plan` and `create` with the approved new target. Grant the Gold writer (made by the
+   access root) the target's `<target>_ADMIN` database role: `mirror_sql.py grant-reader --role <its role> | mirror_run.py`. Require exact table readback and `REPLICATING` before
    recording `verified: true` in `sources/managed-mirror.yaml`. For a schema reset, restart the
    existing mirror using the hosted reset runbook instead.
 

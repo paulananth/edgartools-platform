@@ -32,6 +32,10 @@ variable "mirror_operator_public_key" {
   type        = string
   description = "The mirror operator's RSA public key, without its header lines (the private key stays in ~/.config/edgartools/mirror-operator/)"
 }
+variable "gold_writer_public_key" {
+  type        = string
+  description = "The Gold writer's RSA public key, without its header lines (the private key stays in ~/.config/edgartools/gold-writer/)"
+}
 variable "postgres_instance" {
   type    = string
   default = "EDGARTOOLS_PROD_MDM"

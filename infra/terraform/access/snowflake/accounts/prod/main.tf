@@ -235,6 +235,55 @@ resource "snowflake_execute" "mirror_operator_owns_instance" {
   depends_on = [snowflake_grant_account_role.mirror_operator_to_admin]
 }
 
+# --- The Gold writer -------------------------------------------------------------------------------------------------
+# dbt builds Gold as this identity: it creates views, never tables, in the Gold schema only. It reads the mirror through the
+# target's <target>_ADMIN database role, which the mirror operator grants after each mirror create (mirror_sql.py grant-reader),
+# since a new target has a new role.
+resource "snowflake_account_role" "gold_writer" {
+  name    = "EDGARTOOLS_GOLD_WRITER"
+  comment = "Builds the Gold views from the managed mirror"
+}
+
+resource "snowflake_grant_privileges_to_account_role" "gold_writer_warehouse" {
+  account_role_name = snowflake_account_role.gold_writer.name
+  privileges        = ["USAGE"]
+  on_account_object {
+    object_type = "WAREHOUSE"
+    object_name = var.warehouse
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "gold_writer_database" {
+  account_role_name = snowflake_account_role.gold_writer.name
+  privileges        = ["USAGE"]
+  on_account_object {
+    object_type = "DATABASE"
+    object_name = local.gold_database
+  }
+}
+
+resource "snowflake_grant_privileges_to_account_role" "gold_writer_schema" {
+  account_role_name = snowflake_account_role.gold_writer.name
+  privileges        = ["USAGE", "CREATE VIEW"]
+  on_schema {
+    schema_name = "${local.gold_database}.${local.names.gold.schema}"
+  }
+}
+
+resource "snowflake_service_user" "gold_writer" {
+  name                         = "EDGARTOOLS_GOLD_WRITER"
+  default_role                 = snowflake_account_role.gold_writer.name
+  default_warehouse            = var.warehouse
+  rsa_public_key               = var.gold_writer_public_key
+  statement_timeout_in_seconds = var.service_statement_timeout_seconds
+  comment                      = "Gold writer"
+}
+
+resource "snowflake_grant_account_role" "gold_writer" {
+  role_name = snowflake_account_role.gold_writer.name
+  user_name = snowflake_service_user.gold_writer.name
+}
+
 # --- The database owner ---------------------------------------------------------------------------------------------------
 # The role named `owner` in rules/snowflake.yaml owns the platform's databases (held by the administrator role, whose grants this root never plans), so the Gold and operations databases
 # have a role of their own as owner rather than a person's account. Objects that already exist are imported once (terraform import:

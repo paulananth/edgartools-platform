@@ -17,12 +17,14 @@ the operator's approval:
     python mirror_sql.py verify | python mirror_run.py > listing.json   # mirror_run.py runs one statement as the mirror operator
     python mirror_sql.py readback --listing <JSON list of the listing's rows (source_schema_name, source_table_name, state) or of {table, state}>   # fails until the mirror is exactly the record, every table REPLICATING, in schemas MDM, RDM and SILVER
     python mirror_sql.py check --reads <sources file>   # fails when Gold reads a table the record does not list
+    python mirror_sql.py grant-reader --role <role>   # after a create: the Gold writer reads the new target
     python mirror_sql.py retire                  # TRUE: the target database goes with the mirror
     python mirror_sql.py release                 # FALSE, then the owner role takes the target
 """
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -144,6 +146,15 @@ def exists(names: dict) -> str:
     return f"SHOW DATABASES LIKE '{names['mirror']['database']}';\n"
 
 
+def grant_reader(names: dict, role: str) -> str:
+    """A reader of the mirror holds the target's <target>_ADMIN database role; each new target has a new one, so it is granted
+    after every create, by the mirror operator."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", role):
+        raise SystemExit("name the reader's role as a plain identifier")
+    target = names["mirror"]["database"]
+    return f"GRANT DATABASE ROLE {target}.{target}_ADMIN TO ROLE {role};\n"
+
+
 def retire(managed: dict) -> str:
     """Always TRUE: a target left behind by FALSE has no mirror to drop it."""
     return f"CALL SNOWFLAKE.POSTGRES.DROP_MIRROR('{managed['mirror']}', TRUE);\n"
@@ -165,7 +176,7 @@ def release(managed: dict, names: dict) -> str:
 
 def main(argv: list[str] | None = None) -> str:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("action", choices=["plan", "create", "alter", "verify", "check", "retire", "release", "exists", "readback",
+    parser.add_argument("action", choices=["plan", "create", "alter", "verify", "check", "retire", "release", "exists", "readback", "grant-reader",
                                            *LIFECYCLE])
     parser.add_argument("--managed", type=Path, default=MANAGED, help="the managed mirror record")
     parser.add_argument("--exposure", type=Path, default=EXPOSURE, help="the exposure list that bounds the record")
@@ -173,6 +184,7 @@ def main(argv: list[str] | None = None) -> str:
     parser.add_argument("--publication-limit", type=int, help="snowflake_cdc.max_publications, read from the instance (plan)")
     parser.add_argument("--publications-held", type=int, help="the publications the instance already holds (plan)")
     parser.add_argument("--instance", help="the Postgres instance (create)")
+    parser.add_argument("--role", help="the account role that reads the mirror (grant-reader)")
     parser.add_argument("--reads", type=Path, help="the dbt sources file Gold reads (check)")
     parser.add_argument("--listing", type=Path, help="a JSON list of {table, state} read from the listing (readback)")
     parser.add_argument("--mirrored", type=Path, help="a JSON list of the tables the mirror holds, read back (alter)")
@@ -192,6 +204,10 @@ def main(argv: list[str] | None = None) -> str:
         if not args.listing:
             parser.error("readback needs --listing")
         return readback(managed, load(args.exposure), load(args.listing))
+    if args.action == "grant-reader":
+        if not args.role:
+            parser.error("grant-reader needs --role")
+        return grant_reader(load(args.names), args.role)
     if args.action == "exists":
         return exists(load(args.names))
     if args.action == "retire":
