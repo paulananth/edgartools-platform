@@ -17,7 +17,6 @@ read:
   container: zip
   member: "IA_Schedule_D_7B2_*.csv"
   encoding: [utf-8, windows-1252]
-  limits: {max_bytes: 33554432, max_member_bytes: 33554432, max_records: 100000}
   context:
     published: {type: text, max_bytes: 64}
   tables:

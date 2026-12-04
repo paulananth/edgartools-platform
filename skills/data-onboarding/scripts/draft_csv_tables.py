@@ -99,7 +99,6 @@ def reader(table: dict, header: list[str], names: dict[str, str], pattern: str, 
         "read": {
             "format": "tsv" if plan.get("delimiter") == "tab" else "csv", "container": "zip", "member": pattern, "encoding": ["utf-8", "windows-1252"],
             "on_wrong_width": "set_aside",
-            "limits": {"max_bytes": 33554432, "max_member_bytes": 33554432, "max_records": 100000},
             "context": {"published": {"type": "text", "max_bytes": 64}},
             "tables": {table["name"]: {"each": "record", "key": keys(plan, split_by), "columns": columns}},
         },

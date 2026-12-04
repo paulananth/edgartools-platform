@@ -10,10 +10,6 @@ read:
   - utf-8
   - windows-1252
   on_wrong_width: set_aside
-  limits:
-    max_bytes: 33554432
-    max_member_bytes: 33554432
-    max_records: 100000
   context:
     published:
       type: text
