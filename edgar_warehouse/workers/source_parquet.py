@@ -71,7 +71,8 @@ def document(data, contract):
     parquet = pq.ParquetFile(io.BytesIO(data))
     # A take is a bounded sample of the authenticated physical file. Without
     # take, consume every projected row, including after the distinct set fills.
-    maximum = contract["read"]["limits"]["max_records"]
+    stated = contract["read"].get("limits", {})
+    maximum = stated.get("max_records")
     buffer = io.BytesIO()
     buffer.write(b'{"rows":[')
     encoder = json.JSONEncoder(
@@ -81,7 +82,7 @@ def document(data, contract):
         ensure_ascii=False,
         allow_nan=False,
     )
-    budget = contract["read"]["limits"]["max_bytes"]
+    budget = stated.get("max_bytes", 32 * 1024**2)
     seen, count, visited = set(), 0, 0
     for batch in parquet.iter_batches(batch_size=1000, columns=columns):
         for row in batch.to_pylist():
@@ -94,8 +95,8 @@ def document(data, contract):
                     continue
                 seen.add(encoded)
             count += 1
-            if count > maximum or buffer.tell() + len(encoded) + 3 > budget:
-                raise ValueError("Parquet framing exceeds declared row/byte budget")
+            if (maximum is not None and count > maximum) or buffer.tell() + len(encoded) + 3 > budget:
+                raise ValueError("Parquet framing exceeds its row or byte budget")
             if count > 1:
                 buffer.write(b",")
             buffer.write(encoded)

@@ -11,6 +11,7 @@ The operator agreed the worker change, and asked to deploy, finish the pending s
 - [x] Remove the size bounds from the 40 `iapd.adv.fund` readers and from the reader drafting script; a file read whole keeps the 32 MiB default, and with no record limit stated the engine's own default of 10,000,000 records applies (`rules check --source iapd.adv.fund` ok) (2026-12-04 16:31 ET)
 - [x] `source.read` takes a contract that states no record limit; test `test_a_contract_need_not_state_a_record_limit` failed before the fix with `ValueError: source.read requires a limit of 1..100000000 records` (2026-12-04 16:31 ET)
 - [x] `fund_custodian_ia` loaded end to end on a disposable local store from both monthly files: 112,197 and 20,169 rows in `silver.fund_custodian` (2026-12-04 16:31 ET)
+- [x] A Parquet file with no stated limit frames too (GoF review finding); `test_a_parquet_contract_need_not_state_a_limit` failed before with `KeyError: 'limits'` (2026-12-04 16:32 ET)
 - [ ] Code review
 - [ ] Loader image deployed
 - [ ] The pending steps load on the new account
