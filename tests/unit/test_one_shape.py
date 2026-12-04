@@ -1,4 +1,6 @@
 """Every load target has one shape, and it expands to the steps the engine runs."""
+from functools import lru_cache
+
 import pytest
 
 from edgar_warehouse.mdm import changed_files
@@ -7,6 +9,7 @@ from edgar_warehouse.rules import files, shape
 SOURCES = sorted(path.parent.name for path in (files.sources_root()).glob("*/source.yaml"))
 
 
+@lru_cache(maxsize=None)
 def targets():
     return {f"{name}/{target}": body for name in SOURCES
             for target, body in (files.source(name).get("bookkeeping", {}).get("targets") or {}).items()}
