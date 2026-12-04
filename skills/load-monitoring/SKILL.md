@@ -133,7 +133,7 @@ dependency lines need a custom panel plugin, which is a separate decision.
 
 - A step's projected end and the deadline rail (the load jobs script computes both in its
   log; the status does not return them yet).
-- Alert rules (a stall or a failure notifying someone) need a contact point.
+- Grafana has no stall alert contact point. AWS terminal load failures and timeouts have a separate [Production Support dispatcher](../production-support/references/agent-setup.md#automatic-aws-alert-dispatch).
 - Animation (see above).
 
 ## Agent progress relay
