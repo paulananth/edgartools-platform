@@ -184,8 +184,22 @@ def test_the_bootstrap_sql_creates_a_non_administrator_with_a_public_key_only():
     assert "PRIVATE" not in sql.upper()
 
 
+def test_the_owner_sql_holds_the_account_guards_only_an_owner_can_make():
+    sql = remediate.owner_sql("OWNERROLE")
+    assert "create resource monitor" in sql and "statement_timeout_in_seconds = 7200" in sql and "grant role OWNERROLE to role ACCOUNTADMIN" in sql
+
+
+def test_an_unset_account_comes_from_the_owners_connection(tmp_path, monkeypatch):
+    home = tmp_path / ".snowflake"
+    home.mkdir()
+    (home / "connections.toml").write_text('[edgartools-prod]\naccount = "orga-acctb"\n')
+    monkeypatch.setattr(remediate.Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.delenv("OWNER_CONNECTION", raising=False)
+    assert remediate.account_of_owner_connection() == ("ORGA", "ACCTB")
+
+
 def test_apply_needs_the_operators_words_and_records_them(tmp_path, monkeypatch):
-    for name in ("SNOWFLAKE_ORGANIZATION", "SNOWFLAKE_ACCOUNT_NAME", "ACCESS_ADMIN_USER", "ACCESS_ADMIN_ROLE", "ACCESS_ADMIN_PRIVATE_KEY_FILE"):
+    for name in ("SNOWFLAKE_ORGANIZATION", "SNOWFLAKE_ACCOUNT_NAME", "ACCESS_ADMIN_USER", "ACCESS_ADMIN_ROLE", "ACCESS_ADMIN_PRIVATE_KEY_FILE", "TF_BACKEND_CONFIG"):
         monkeypatch.setenv(name, "x")
     shown = plan(("snowflake_account_role.a", ["create"], {"name": "R"}))
 
@@ -202,7 +216,7 @@ def test_apply_needs_the_operators_words_and_records_them(tmp_path, monkeypatch)
 
 
 def test_the_operators_admin_account_is_never_the_access_admin(monkeypatch):
-    for name in ("SNOWFLAKE_ORGANIZATION", "SNOWFLAKE_ACCOUNT_NAME", "ACCESS_ADMIN_ROLE", "ACCESS_ADMIN_PRIVATE_KEY_FILE"):
+    for name in ("SNOWFLAKE_ORGANIZATION", "SNOWFLAKE_ACCOUNT_NAME", "ACCESS_ADMIN_ROLE", "ACCESS_ADMIN_PRIVATE_KEY_FILE", "TF_BACKEND_CONFIG"):
         monkeypatch.setenv(name, "x")
     monkeypatch.setenv("ACCESS_ADMIN_USER", "ANANP11")
     with pytest.raises(SystemExit, match="never the access admin"):
