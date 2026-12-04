@@ -146,6 +146,19 @@ Before changing or defending a mastering step, read [MASTERING-STANDARD.md](MAST
 terms, matching order and outcomes, what a duplicate identifier means, the three separate decisions and what is code against
 configuration.
 
+## Start here: choose the proof
+
+Use this for a claim about MDM behaviour, storage or an engine. A rule the configuration already expresses stays in [REFINING-RULES.md](REFINING-RULES.md); a new feed starts with [Data Onboarding](../data-onboarding/SKILL.md).
+
+Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the kind's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL, MySQL, SQL Server Express), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
+
+1. **Check the rules.** Read the current answer with `edgar-warehouse context <kind or code set> [entity id or namespace:value]` and check the rules offline with `edgar-warehouse rules check`. If the configuration already gives the claimed answer, or a rule change expresses it, stop: that is configuration, not engine work.
+2. **Demonstrate the gap.** A gap is a reproducible case the configuration cannot express and the engine gets wrong or refuses. Write the case and the assertion it breaks. Without one, stop and make no code change. A gap this change does not fix becomes its own capability-gap ticket with that case.
+3. **Pick the proof.** Take the row of [Choose the cheapest proof](#choose-the-cheapest-proof) that matches the claim, at its smallest cohort. Storage or a claim across engines runs `ADAPTER_ENGINES="postgresql mysql mssql" bash scripts/dev/adapter_test.sh <tests>`; an engine is supported only after its full caller path passes.
+4. **Hand back** the measured configuration change, or the engine change with its tests, counts and any [migration](#migrations). Name what stays unchecked.
+
+A refused engine operation is reported as unsupported, not fixed by a skill edit. Approval, provider access and switch-on belong to their owners ([Hard stops](#hard-stops)).
+
 ## Cross-reference completion
 
 **Retain computed matching evidence with its lookup keys.** A later source arrival must find both the key and
@@ -371,7 +384,7 @@ Name the claim in one sentence, then take the smallest cohort that can falsify i
 | A storage adapter or a change claimed to work across databases | The shared per-engine behavior checks above for every affected kind and source; preserve restricted-role, transaction and recovery guarantees |
 | A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: they build the bundle from the last commit, and the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker. Run the full local set after the last edit, not before it |
 | Speed | Time per batch over a whole feed: flat, not growing with the store. Each worker's process time is in the run's progress lines; `mastering.merge` gives one total a file. |
-| A version whose rules moved since its last proof, each change proven by its own merged PR at the level this table names for it | No new run: carry the last proof forward. Write a proof file from the last one: its counts and `batch_hash`, `passed: true`, `digest` set to the new version's digest (`rules record-proof` refuses any other), its acquisition evidence if it had any, and under `evidence` and `note` the run it came from and each change since with its PR. Record it with `rules record-proof --proof-uri --proof-sha256`; `rules pending` then shows that evidence for approval. A change without such a proof gets its own row's proof first |
+| A version whose rules moved since its last proof, each change proven by its own merged PR at the level this table names for it | No new run when each rules change has its own merged PR at this table's level, but no supported command records that carry-forward (`edgar-warehouse rules` has none). Until one exists, the version gets its own row's proof |
 
 **Compare two stores** by what they hold, never by the ids each store makes. Records: each body without its
 assertion id and publication key. Silver rows: column by column, without the load time; `master_binding` by
@@ -466,28 +479,7 @@ source record's current pointer, and grant the verifier what the installed
 test grants. A proof whose counts are all zero proved nothing: treat it as
 failed.
 
-### Retire redundant tests by their obligations
-
-Inventory collected cases for every selected engine, including fixture and
-parameter variants. For each proposed retirement, answer five whys: the failure
-it detects, its consequence, its current caller, the retained proof of the same
-boundary, and what would be lost. Compare the complete setup and assertions;
-similar names or overlapping happy paths do not establish equivalence. Keep
-distinct authorization, migration, concurrency, rollback and recovery checks.
-
-Map each retired case to executable retained proof, following replacements
-through to a case that remains. Verify that proof rejects the relevant fault.
-When removing a checkout wrapper, retain its shared scenario and the installed
-engine/kind invocation. Record obsolete obligations separately from duplicates.
-Count collected cases and existing fixture vectors separately; measure runtime
-separately too. A percentage target is not evidence for removing a test.
-
-Before deleting old code, find what is dead by the import graph from the live
-entry points (the commands and worker operations), never by a runtime pin
-list: a module named in a pin list looks reachable and is not. Delete the
-modules with their pins and their tests in one change, port the tests whose
-obligation still holds, and run the installed-bundle check that names required
-modules, since it fails on a deleted name only in CI.
+**Retire redundant tests by their obligations** in [retire-redundant-tests.md](references/retire-redundant-tests.md): the five whys per case, and dead code found by the import graph.
 
 ## Examples
 
