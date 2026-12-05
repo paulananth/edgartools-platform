@@ -13,7 +13,7 @@ import load_scale  # noqa: E402
 STEPS = [{"name": "company"}, {"name": "person"}]
 
 
-@pytest.mark.parametrize("value", ['{}', '{"store_workers": 12, "steps": {"company": 2}, "paused_lanes": ["2"], "drain": true}'])
+@pytest.mark.parametrize("value", ['{}', '{"store_workers": 12, "lanes": 16, "steps": {"company": 2}, "paused_lanes": ["2"], "drain": true}'])
 def test_a_stated_limit_is_read_as_it_is_written(value):
     assert load_limits.parse(value, STEPS) == json.loads(value)
 
@@ -23,6 +23,7 @@ def test_a_stated_limit_is_read_as_it_is_written(value):
     ("[1]", "not a JSON object"),
     ('{"workers": 4}', "unknown key workers"),
     ('{"store_workers": 0}', "store_workers is not a positive whole number"),
+    ('{"lanes": 0}', "lanes is not a positive whole number"),
     ('{"store_workers": 2.5}', "store_workers is not a positive whole number"),
     ('{"store_workers": true}', "store_workers is not a positive whole number"),
     ('{"steps": {"nobody": 2}}', "no subpipeline named nobody"),
@@ -68,6 +69,8 @@ def test_set_changes_only_what_it_names_and_refuses_a_wrong_name_without_writing
     ('{}', ["--step", "company=1"]),  # under the load jobs file's workers
     ('{"steps": {"company": 6}}', ["--unset-step", "company"]),
     ('{"store_workers": 12}', ["--clear"]),
+    ('{"lanes": 16}', ["--lanes", "4"]),
+    ('{}', ["--lanes", "4"]),  # under the rule's 8
     ('{}', ["--pause", "1"]),
     ('{}', ["--drain"]),
 ])
@@ -82,6 +85,7 @@ def test_scaling_down_is_refused_without_a_reason_and_written_with_one(before, c
 
 @pytest.mark.parametrize("before, change", [
     ('{}', ["--store-workers", "12"]),
+    ('{}', ["--lanes", "16"]),
     ('{}', ["--step", "company=8"]),
     ('{"paused_lanes": ["1"], "reason": "held"}', ["--resume", "1"]),
     ('{"store_workers": 6, "reason": "busy"}', ["--clear"]),
@@ -202,3 +206,15 @@ def test_one_reading_writes_the_new_limit_and_keeps_the_others_and_only_says_it_
     assert "room" in held.written[-1]["reason"]
     load_scale.once("r", True, clients, database=lambda: None, say=said.append)
     assert len(held.written) == 1 and "stays 10" in said[-1]
+
+
+def test_the_lanes_a_load_starts_with_are_the_ones_its_limits_state_and_none_when_they_state_none_or_cannot_be_read(tmp_path):
+    limits = tmp_path / "limits.json"
+    limits.write_text('{"lanes": 16}')
+    assert load_limits.stated_lanes(str(limits), STEPS) == 16
+    limits.write_text('{"store_workers": 24}')
+    assert load_limits.stated_lanes(str(limits), STEPS) is None  # no lanes stated: the workers the load carries decide
+    limits.write_text('{"lanes": 0}')
+    assert load_limits.stated_lanes(str(limits), STEPS) is None  # a value no load follows
+    assert load_limits.stated_lanes(str(tmp_path / "missing.json"), STEPS) is None
+    assert load_limits.stated_lanes(None, STEPS) is None

@@ -1989,6 +1989,28 @@ def test_the_hosted_load_has_a_lane_for_each_worker_its_store_carries(capsys, mo
     assert "--lane-count" in script and 'MaxConcurrency = $n' in script
 
 
+def test_a_load_has_the_lanes_its_limits_state_never_more_than_it_has_subpipelines():
+    twenty = [{"name": f"s{n}"} for n in range(20)]
+    assert chain.lane_names(chain.lane_count(twenty, stated=16)) == [str(n) for n in range(1, 17)]
+    assert chain.lane_count(twenty[:3], stated=16) == 3
+
+
+def test_a_lanes_share_of_the_workers_follows_the_lanes_the_limits_state(tmp_path, monkeypatch):
+    limits = tmp_path / "limits.json"
+    limits.write_text('{"lanes": 16}')
+    monkeypatch.setenv("LOAD_LIMITS", str(limits))
+    monkeypatch.setattr(chain, "STARTED_LANES", {})
+    monkeypatch.setattr(chain, "carried", lambda subpipelines, capacity="local": (32, "store"))
+    checked(monkeypatch, chain, "external_loads", lambda: set())
+    subpipelines = [_subpipeline(f"s{n}") for n in range(20)]
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    for lane in chain.lane_names(chain.load_lanes(subpipelines)):
+        assert chain.take(subpipelines, state, lane)[0] is not None
+    assert chain.load_lanes(subpipelines) == 16
+    assert chain.lane_share(subpipelines, state) == 2  # thirty-two workers over sixteen lanes
+
+
 def test_lanes_take_different_ready_subpipelines_and_share_the_workers_until_ready_subpipelines_run_out(tmp_path, monkeypatch):
     monkeypatch.setattr(chain, "carried", lambda subpipelines, capacity="local": (8, "store"))
     checked(monkeypatch, chain, "external_loads", lambda: set())
@@ -3046,7 +3068,7 @@ def test_a_lane_numbered_past_a_lowered_count_still_records_the_subpipeline_it_h
     monkeypatch.setattr(chain, "STORES", tmp_path)
     monkeypatch.setattr(chain, "RUN", "low")
     checked(monkeypatch, chain.subprocess, "Popen", lambda *a, **k: None)
-    checked(monkeypatch, chain, "lane_count", lambda subpipelines, capacity="local": 4)
+    checked(monkeypatch, chain, "lane_count", lambda subpipelines, capacity="local", stated=None: 4)
     monkeypatch.syspath_prepend(str(ROOT / "skills/data-operations/scripts"))
     import readiness
 

@@ -501,3 +501,10 @@ def test_a_lane_the_execution_gave_up_on_records_the_step_it_held():
     activity_worker.run_task(client, "t", {"action": "lane", "lane": "3"},
                              lambda argv: started.append(argv[2:]) or (Gone() if len(started) == 1 else Process(0)), every=0.01)
     assert started == [["--lane", "3"], ["--lane", "3", "--mark-stopped"]]
+
+
+def test_the_worker_names_as_many_lanes_as_the_limits_state(tmp_path, monkeypatch):
+    limits = tmp_path / "limits.json"
+    limits.write_text('{"lanes": 5}')
+    monkeypatch.setenv("LOAD_LIMITS", str(limits))
+    assert activity_worker.lanes() == ["1", "2", "3", "4", "5"]

@@ -2,14 +2,16 @@
 """The limits a running load follows, kept outside its image, and the commands that set them.
 
     load_limits.py show                                   the limits now, with their version
-    load_limits.py set [--store-workers N] [--step NAME=N]... [--unset-step NAME]... [--pause LANE]... [--resume LANE]...
+    load_limits.py set [--store-workers N] [--lanes N] [--step NAME=N]... [--unset-step NAME]... [--pause LANE]... [--resume LANE]...
                        [--drain | --no-drain] [--clear] [--reason "<why>"]   change them; a running load follows within a minute
 
 Scaling up comes first. A change that scales anything down (fewer workers, a lane held, a drain) is refused without
 `--reason`, and the load's state file shows the reason.
 
 Limits are one JSON object, every key optional; `{}` is the load jobs file's own limits:
-    {"store_workers": 8, "steps": {"<subpipeline>": 2}, "paused_lanes": ["<lane>"], "drain": false, "reason": "<why>"}
+    {"store_workers": 8, "lanes": 16, "steps": {"<subpipeline>": 2}, "paused_lanes": ["<lane>"], "drain": false, "reason": "<why>"}
+
+`lanes` is the lanes a load starts with (the lane count is fixed when it starts; a change reaches the next load).
 
 A load reads them from `LOAD_LIMITS`: `ssm:<parameter name>` (its AWS parameter, `PARAMETER` here) or a file. One reader
 in the load keeps the last good value beside its state file (`<state>.limits`), which every subpipeline reads. The load decides
@@ -28,6 +30,8 @@ PARAMETER = "/edgartools-prod-load/limits"
 REGION = "us-east-1"
 STORE = "hosted"  # the load jobs file's store a hosted load writes to
 REASON_CHARS = 200
+# The limits that are one whole number: what lowering one takes away, and how a load's state line names it.
+SCALARS = {"store_workers": ("the database's workers", "store {}"), "lanes": ("the lanes a load starts with", "{} lanes")}
 
 
 def parse(text: str, steps: list[dict]) -> dict:
@@ -39,15 +43,16 @@ def parse(text: str, steps: list[dict]) -> dict:
         raise ValueError("not JSON") from None
     if not isinstance(held, dict):
         raise ValueError("not a JSON object")
-    if unknown := sorted(set(held) - {"store_workers", "steps", "paused_lanes", "drain", "reason"}):
+    if unknown := sorted(set(held) - {"store_workers", "lanes", "steps", "paused_lanes", "drain", "reason"}):
         raise ValueError(f"unknown key {', '.join(unknown)}")
 
     def count(value, what: str) -> None:
         if type(value) is not int or value < 1:
             raise ValueError(f"{what} is not a positive whole number")
 
-    if "store_workers" in held:
-        count(held["store_workers"], "store_workers")
+    for key in SCALARS:
+        if key in held:
+            count(held[key], key)
     by_step = held.get("steps", {})
     if not isinstance(by_step, dict):
         raise ValueError("steps is not an object of subpipeline names and counts")
@@ -71,7 +76,7 @@ def parse(text: str, steps: list[dict]) -> dict:
 
 def said(limits: dict) -> str:
     """The limits in one line of a load's state file."""
-    parts = [f"store {limits['store_workers']}"] if "store_workers" in limits else []
+    parts = [named.format(limits[key]) for key, (_, named) in SCALARS.items() if key in limits]
     parts += [f"{name} {count}" for name, count in sorted(limits.get("steps", {}).items())]
     if limits.get("paused_lanes"):
         parts.append(f"paused lanes {', '.join(sorted(limits['paused_lanes']))}")
@@ -100,6 +105,17 @@ def read(source: str, client=parameters) -> tuple[str, str] | None:
         return None
 
 
+def stated_lanes(source: str | None, steps: list[dict]) -> int | None:
+    """The lanes a load is to start with, as its limits state them; None when none are stated or the limits cannot be read."""
+    found = read(source) if source else None
+    if found is None:
+        return None
+    try:
+        return parse(found[0], steps).get("lanes")
+    except ValueError:
+        return None
+
+
 def applied_path(state: Path) -> Path:
     return state.with_name(state.name + ".limits")
 
@@ -125,8 +141,9 @@ def changed(limits: dict, args) -> dict:
     """The limits after the changes a `set` command names."""
     new = {} if args.clear else dict(limits)
     new.pop("reason", None)  # a reason is of one change
-    if args.store_workers is not None:
-        new["store_workers"] = args.store_workers
+    for key in SCALARS:
+        if getattr(args, key) is not None:
+            new[key] = getattr(args, key)
     by_step = dict(new.get("steps", {}))
     for pair in args.step:
         name, mark, count = pair.partition("=")
@@ -148,9 +165,7 @@ def changed(limits: dict, args) -> dict:
 
 def scales_down(old: dict, new: dict, store_rule: int, step_rules: dict[str, int]) -> list[str]:
     """What a change takes away from the load, against the limits before it and, where none was stated, the rules'."""
-    taken = []
-    if new.get("store_workers", store_rule) < old.get("store_workers", store_rule):
-        taken.append("the database's workers")
+    taken = [what for key, (what, _) in SCALARS.items() if new.get(key, store_rule) < old.get(key, store_rule)]
     for name in sorted(set(old.get("steps", {})) | set(new.get("steps", {}))):
         if new.get("steps", {}).get(name, step_rules[name]) < old.get("steps", {}).get(name, step_rules[name]):
             taken.append(f"the workers of {name}")
@@ -184,7 +199,8 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("show", help="the limits now, with their version")
     setting = commands.add_parser("set", help="change the limits")
-    setting.add_argument("--store-workers", type=int)
+    for key in SCALARS:
+        setting.add_argument(f"--{key.replace('_', '-')}", type=int)
     for flag in ("step", "unset-step", "pause", "resume"):
         setting.add_argument(f"--{flag}", action="append", default=[])
     drain = setting.add_mutually_exclusive_group()
