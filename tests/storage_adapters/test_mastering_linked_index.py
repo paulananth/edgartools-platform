@@ -33,7 +33,7 @@ def test_the_query_for_linked_records_uses_the_partial_index(database_factory):
     with installed(database_factory) as db:
         db.cursor.execute("set local enable_seqscan = off")  # a tiny table scans; the question is whether the index can serve the query
         plan = db.cursor
-        plan.execute("explain select body from mastering_record where body like %s", ['%"relationships":[{%'])
+        plan.execute("explain " + db.linked_select, ['%"relationships":[{%'])
         text = "\n".join(r[0] for r in plan.fetchall())
         assert "mastering_record_linked" in text, text
         db.rollback()
