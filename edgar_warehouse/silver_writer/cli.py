@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 
@@ -57,7 +58,8 @@ def _handle(args):
             from edgar_warehouse.rules import files
 
             result = links.build(engine("silver"), engine("mdm"), digest(files.policy()),
-                                 datetime.now(timezone.utc).isoformat())
+                                 datetime.now(timezone.utc).isoformat(),
+                                 progress=lambda message: print(message, file=sys.stderr, flush=True))
         elif args.silver_command == "measures":
             from edgar_warehouse.financials import measures
 

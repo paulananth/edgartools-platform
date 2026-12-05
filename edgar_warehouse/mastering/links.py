@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from zlib import crc32
@@ -148,13 +149,21 @@ def calculate(store, policy: dict, as_of: str, last: Iterable[dict]) -> tuple[li
 TABLES = ("relationship", "relationship_evidence", "relationship_path")
 
 
-def build(silver, mdm, policy_digest: str, as_of: str) -> dict:
+def build(silver, mdm, policy_digest: str, as_of: str, *,
+          progress: Callable[[str], None] | None = None) -> dict:
     """The links table, built whole from the stored records as they are now, once a load's merges are done. A link
     keeps the start the last build gave it."""
     from edgar_warehouse.mastering.store import open_store
     from edgar_warehouse.rules import registry
     from edgar_warehouse.silver_writer.relational import DatabaseSink
 
+    started = time.monotonic()
+
+    def report(phase: str) -> None:
+        if progress is not None:
+            progress(f"silver links: {phase} (elapsed {time.monotonic() - started:.1f}s)")
+
+    report("read merge policy")
     rules = registry.engine()
     try:
         with rules.connect() as conn:
@@ -167,11 +176,13 @@ def build(silver, mdm, policy_digest: str, as_of: str) -> dict:
     with tempfile.TemporaryDirectory(prefix="links-") as folder:
         spool = Spool(Path(folder))
         try:
+            report("read existing relationships")
             with silver.connect() as conn:
                 held = conn.execute(text('select * from silver."relationship"').execution_options(
                     stream_results=True, yield_per=10_000))
                 for row in held.mappings():
                     spool.add("last", json.dumps({name: value for name, value in row.items() if name in KEPT}))
+            report("calculate relationships")
             db = open_store(mdm)
             try:
                 for edges, reasons in portions(db, policy, as_of, spool.values("last"), spool):
@@ -182,12 +193,14 @@ def build(silver, mdm, policy_digest: str, as_of: str) -> dict:
                             spool.add(table, json.dumps(row))
             finally:
                 db.close()
+            report("write relationship tables")
             sink = DatabaseSink(silver)
             for table in TABLES:
                 if spool.counts[table] or spool.counts["last"]:  # a store with no link yet stays empty (as `bind`); one that holds links is never emptied
                     land(sink, table, spool.values(table))
         finally:
             spool.close()
+    report("build master bindings")
     if silver.dialect.name == "postgresql":
         bound = bind(silver)  # MDM and silver are schemas of one database: the join runs there, no row reaches the client
     else:
@@ -199,11 +212,13 @@ def build(silver, mdm, policy_digest: str, as_of: str) -> dict:
             db.close()
         land(sink, "master_binding", bindings)
         bound = {"bindings": len(bindings)}
+    report("build set-aside records")
     rules = registry.engine()
     try:
         held = set_aside(silver, mdm, adapters_of(rules))
     finally:
         rules.dispose()
+    report("complete")
     return {"table": "relationship", "links": made, "rows": spool.counts["relationship"],
             "bindings": bound["bindings"], "set_aside": held, "waiting": dict(sorted(waiting.items()))}
 
