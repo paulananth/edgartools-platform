@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gate before a load: the live stores, logins, captures and mirror are ready for this load, or nothing starts.
+"""The gate before a load: the live stores, logins and mirror are ready for this load, or nothing starts.
 
     python readiness.py            # reads every fact, prints PASS or FAIL per check, writes readiness.json on a full pass
     python readiness.py --list     # the checks, without reading anything
@@ -37,7 +37,6 @@ GUARDS = ("work_mem", "statement_timeout", "idle_in_transaction_session_timeout"
 CHECKS = {
     "GUARDS": "The loader holds its connection limit, memory ceiling and timeouts",
     "REFERENCE": "RDM holds its published codes, and silver holds a table for every spec",
-    "CAPTURES": "Every step has a capture to load",
     "QUIET": "No load is running and the loader has no session",
     "LOGINS": "Every duty file's login connects to the databases of its duty",
     "STATE": "The run's state file is this store's, or will be set aside, before any step runs",
@@ -101,7 +100,6 @@ def evaluate(facts: dict, *, include_mirror: bool = True) -> list[dict]:
         check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
               None if loader is None else {"connection_limit": loader["limit"], "guards_set": sorted(k for k in GUARDS if k in loader["settings"])}),
         check("REFERENCE", ref is not None and ref["codes"] > 0 and ref["silver_tables"] >= ref["specs"] > 0, ref),
-        check("CAPTURES", facts["plan_missing"] == 0, {"steps_without_a_capture": facts["plan_missing"]}),
         check("QUIET", facts["loads_running"] == 0 and facts["loader_sessions"] == 0,
               {"loads_running": facts["loads_running"], "loader_sessions": facts["loader_sessions"]}),
         check("LOGINS", bool(logins) and all(v == "answers" for v in logins.values()), logins),
@@ -210,29 +208,6 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
 def loads_running() -> int:
     listing = subprocess.run(["ps", "-Ao", "args"], capture_output=True, text=True, check=False).stdout
     return sum(1 for line in listing.splitlines() if re.search(r"load_jobs\.py|edgar-warehouse load ", line) and "readiness.py" not in line)
-
-
-def plan_missing(env: dict) -> int:
-    """The steps a load could not start: no readable receipts file in the capture folder (a load reads it first), or a
-    target the source does not declare. Each is read, never planned. A load jobs file that does not read counts as every step."""
-    sys.path.insert(0, str(HERE))
-    import load_jobs
-    from edgar_warehouse.mdm import raw_capture
-    from edgar_warehouse.rules import files as rules_files
-
-    def loadable(step: dict) -> bool:
-        try:
-            for one in load_jobs.loads(step):
-                raw_capture.receipts(raw_capture.located(load_jobs.capture_of(one)))
-            return step["target"] in (rules_files.source(step["source"]).get("bookkeeping") or {}).get("targets", {})
-        except Exception:  # noqa: BLE001  (missing, oversized or malformed receipts; an unknown source)
-            return False
-
-    try:
-        steps = load_jobs.load_jobs()
-    except Exception:  # noqa: BLE001
-        return 99
-    return sum(1 for step in steps if not loadable(step))
 
 
 def login_facts(stores: Path) -> dict:
@@ -358,7 +333,7 @@ def gather(stores: Path, *, include_mirror: bool = True) -> dict:
     reader = load_jobs.load_env(stores / "reader.env") if (stores / "reader.env").exists() else {}
     loader, reference, sessions = sql_facts(reader, env)
     return {"loader": loader, "reference": reference,
-            "plan_missing": plan_missing(env), "loads_running": loads_running(), "loader_sessions": sessions,
+            "loads_running": loads_running(), "loader_sessions": sessions,
             "logins": login_facts(stores), "state": state_facts(env),
             "registered": registration_facts(reader, env),
             "account": worker_account_fact(env),

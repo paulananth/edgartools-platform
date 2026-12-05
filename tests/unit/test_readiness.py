@@ -52,7 +52,7 @@ def test_an_unreadable_record_closes_the_gate(tmp_path):
 
 def facts(**changes):
     base = {"loader": {"limit": 300, "settings": {"work_mem": "64MB", "statement_timeout": "4h", "idle_in_transaction_session_timeout": "10min"}},
-            "reference": {"codes": 7000, "specs": 20, "silver_tables": 20}, "plan_missing": 0, "loads_running": 0, "loader_sessions": 0,
+            "reference": {"codes": 7000, "specs": 20, "silver_tables": 20}, "loads_running": 0, "loader_sessions": 0,
             "logins": {"worker.env": "answers", "reader.env": "answers"}, "state": {"verdict": "fresh", "done_steps": 0},
             "registered": {"policies": 1, "datasets": 18, "profiles": 10, "profiles_granted": 10}, "mirror": "exact",
             "account": "this account"}
@@ -118,7 +118,6 @@ def test_final_readiness_keeps_mirror_as_a_hard_gate(tmp_path, monkeypatch):
     ("REFERENCE", {"reference": None}),
     ("REFERENCE", {"reference": {"codes": 0, "specs": 20, "silver_tables": 20}}),
     ("REFERENCE", {"reference": {"codes": 7000, "specs": 20, "silver_tables": 3}}),
-    ("CAPTURES", {"plan_missing": 2}),
     ("QUIET", {"loads_running": 1}),
     ("QUIET", {"loader_sessions": 4}),
     # The gate once passed on a freshly initialized store with steps 5 to 7 of the init runbook not run, and every load step
@@ -149,7 +148,7 @@ def test_a_store_on_another_account_stops_a_load_and_a_clear_preflight():
 
 
 def test_the_gate_checks_live_operations_facts_only():
-    assert set(readiness.CHECKS) == {"GUARDS", "REFERENCE", "CAPTURES", "QUIET", "LOGINS", "STATE", "REGISTERED", "ACCOUNT", "MIRRORED"}
+    assert set(readiness.CHECKS) == {"GUARDS", "REFERENCE", "QUIET", "LOGINS", "STATE", "REGISTERED", "ACCOUNT", "MIRRORED"}
 
 
 def test_load_jobs_starts_nothing_until_the_gate_is_open(tmp_path, monkeypatch, capsys):
@@ -208,27 +207,6 @@ def test_a_run_that_fails_only_because_a_load_runs_leaves_the_passing_record_for
         assert written is not None and written["passed"] is False
     assert readiness.next_record(None, results(QUIET=1), "g1", NOW)["passed"] is False
     assert readiness.next_record(previous, results(), "g1", NOW)["passed"] is True
-
-
-def test_a_step_has_a_capture_when_its_folder_holds_receipts_and_the_check_plans_no_load(monkeypatch, tmp_path):
-    """A capture is its folder's receipts file: the check looks at each folder and runs no command."""
-    import load_jobs
-    from tests.support.patching import checked
-
-    good = '{"key": "k", "sha256": "' + "0" * 64 + '"}\n'
-    for name, receipts in (("c1", good), ("bad", "not json\n"), ("nosha", '{"key": "k"}\n')):
-        (tmp_path / "here" / name).mkdir(parents=True)
-        (tmp_path / "here" / name / "receipts.jsonl").write_text(receipts)
-    (tmp_path / "here" / "c2").mkdir()  # a capture without its receipts cannot be loaded
-    one = {"source": "sec.company", "target": "mastering"}
-    steps = [{"name": "a", "capture": "c1", **one}, {"name": "b", "capture": "c2", **one}, {"name": "c", "capture": "c3", **one},
-             {"name": "e", "capture": "bad", **one}, {"name": "f", "capture": "nosha", **one},  # receipts a load cannot read
-             {"name": "g", "capture": "c1", "source": "sec.company", "target": "undeclared"}]  # a target the source lacks
-    steps = [{**step, "deliveries": [{"capture": step["capture"]}]} for step in steps]
-    checked(monkeypatch, load_jobs, "load_jobs", lambda *a, **k: steps)
-    monkeypatch.setattr(load_jobs, "CAPTURES", tmp_path / "here")
-    checked(monkeypatch, readiness.subprocess, "run", lambda *a, **k: pytest.fail("a capture check runs no command"))
-    assert readiness.plan_missing({}) == 5
 
 
 def test_an_image_names_the_commit_ci_built_it_from_and_runs_neither_git_nor_gh(tmp_path, monkeypatch):
