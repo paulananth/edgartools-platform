@@ -159,7 +159,8 @@ an AWS execution with `{"steps": ["<subpipeline>"], "plan": true}`, which runs r
   each); on AWS a new execution with no `steps`: every subpipeline runs, leaving out what the Change Journal holds, then the finish. A subpipeline this load
   runs is done only once this load finishes it.
 - **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `lookups`) and no `chain done`; the log is
-  `chain-<RUN>-links.log`. Fix it and start again as above, then the finish runs.
+  `chain-<RUN>-links.log` in the CloudWatch `keep/keep/<task-id>` stream. Each links phase logs its start and cumulative elapsed time.
+  Compare adjacent timestamps to locate the slow phase before changing the build. Use the load execution status and `links rc` to tell whether it finished.
 
 ## Adjusting a running load
 
@@ -229,8 +230,8 @@ clear what was meant for one.
 - **A dead run's wrapper that is still alive keeps waiting on the old execution**: stop it before starting again.
 - **A forced load reprocesses every document of every job**, so its time is the whole of the lanes: plan its window from the last forced run's
   longest chain.
-- **The finish takes at most six minutes** (`--finish` builds the links tables, `master_binding` and `set_aside`; the operator's bound): a longer
-  one is a defect. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
+- **The finish target is three minutes** (`--finish` builds the links tables, `master_binding` and `set_aside`). Verify the elapsed time and
+  equivalent output on a comparable hosted store. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
   inside one database as one statement, never through Python; keep of each record only what the result reads.
 
 ## Stopping loads
