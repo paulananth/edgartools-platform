@@ -10,7 +10,7 @@ case "$command" in
 esac
 keeper="$HOME/.local/share/edgartools/monitoring-stack/bin/monitor-when-loading.sh"
 log="$HOME/.local/state/edgartools/monitor-when-loading.log"
-[ -f "$keeper" ] || { mkdir -p "$(dirname "$log")"; echo "$(date '+%F %T') monitor keeper not found at $keeper: the monitor is not started" >> "$log"; exit 0; }
+[ -f "$keeper" ] || bash "$(dirname "$0")/install_keeper.sh" >> "$log" 2>&1 || exit 0   # a Mac without the keeper gets it from the skill
 (
   for _ in $(seq 30); do
     out="$(bash "$keeper" 2>&1)"; printf '%s\n' "$out" >> "$log"

@@ -431,5 +431,17 @@ def test_another_command_starts_no_monitor(tmp_path):
     assert run_start_hook(tmp_path, "ls", "monitor up for r") == ""
 
 
-def test_a_missing_keeper_is_written_to_the_log(tmp_path):
-    assert "keeper not found" in run_start_hook(tmp_path, START)
+def test_the_installer_puts_the_keeper_and_its_launch_agent_in_the_home_folder(tmp_path):
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    (stubs / "launchctl").write_text("#!/bin/sh\nexit 0\n")
+    (stubs / "launchctl").chmod(0o755)
+    done = subprocess.run(["bash", str(root / "skills/load-monitoring/scripts/install_keeper.sh")], capture_output=True, text=True, check=False,
+                          env={"HOME": str(tmp_path), "PATH": f"{stubs}:{os.environ['PATH']}"})
+    assert done.returncode == 0, done.stderr
+    keeper = tmp_path / ".local/share/edgartools/monitoring-stack/bin/monitor-when-loading.sh"
+    assert os.access(keeper, os.X_OK)
+    assert str(keeper) in (tmp_path / "Library/LaunchAgents/com.edgartools.monitor-when-loading.plist").read_text()
