@@ -315,7 +315,7 @@ def workers_range(vcpu: float, memory_gb: float, worker_gb: float = WORKER_GB) -
 
 
 CGROUP = Path("/sys/fs/cgroup")
-GATE_SETTLE_SECONDS = 30  # a load takes this long to show its memory: the next subpipeline is admitted after it
+GATE_SETTLE_SECONDS = 5  # a load shows its memory within this: the next subpipeline is admitted after it
 GATE_POLL_SECONDS = 5
 
 
