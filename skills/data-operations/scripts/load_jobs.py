@@ -1338,7 +1338,8 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
     cpu_before = {s["name"]: process_use(s["source"], s["target"])[0] for s in running}
     time.sleep(sample if before or running else 0)
     rate = writes_per_minute(before, database_writes(reader_url), sample) if before else {}
-    waiters = (database_load(reader_url) or {}).get("lock_waiters", 0)
+    pressure = database_load(reader_url) or {}
+    waiters = pressure.get("lock_waiters", 0)
     listing = process_listing()
     sessions = database_sessions(reader_url) if reader_url else {}
     tagged = (subpipeline_sessions(reader_url) or {}) if reader_url else {}
@@ -1371,7 +1372,7 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
     names = {s["name"] for s in subpipelines}
     return {"run": RUN, "time": f"{clock():%H:%M}", "total": len(subpipelines), "done": len(done & names), "failed": len(failed & names),
             "complete": load_complete(text), "writes": rate,
-            "lock_waiters": waiters, "sessions": sessions, "machine": machine_reading(), "running": rows,
+            "lock_waiters": waiters, "database": pressure, "sessions": sessions, "machine": machine_reading(), "running": rows,
             "steps": [{"name": s["name"], "lane": lanes.get(s["name"], "-"), "source": s["source"], "waits_for": sorted(s.get("waits_for") or []),
                        "state": "done" if s["name"] in done else "failed" if s["name"] in failed and s["name"] not in kinds
                        else kinds.get(s["name"], "waiting")} for s in subpipelines]}

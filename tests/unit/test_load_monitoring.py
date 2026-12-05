@@ -230,6 +230,29 @@ def test_the_exporter_shows_the_worker_limit_and_what_sets_it_beside_the_workers
     assert "load_worker_budget" not in exporter.render(SNAPSHOT)  # a reading with no budget shows none, never a guess
 
 
+def test_every_metric_a_panel_or_mark_reads_is_one_the_exporter_publishes():
+    """A panel that reads a metric nobody publishes stays empty, and reads as a quiet load."""
+    import re
+    board = dashboard.build()
+    queries = [t["expr"] for p in board["panels"] for t in p.get("targets", [])] + [a["expr"] for a in board["annotations"]["list"]]
+    read = {name for q in queries for name in re.findall(r"\bload_[a-z_]+\b", q) if not name.startswith("load_step")}  # load_step_* names are read as fallbacks, built from the current names
+    full = {**SNAPSHOT, "budget": {"workers": 8, "limit": "store"},
+            "database": {"active": 3, "connections": 40, "max_connections": 100, "lock_waiters": 1, "longest_wait": 12.0}}
+    published = set(re.findall(r"^(load_[a-z_]+)", exporter.render(full), re.M))
+    assert read - published == set()
+
+
+def test_the_exporter_publishes_the_machines_cores_and_the_databases_connections_locks_and_writes():
+    database = {"active": 3, "connections": 40, "max_connections": 100, "lock_waiters": 1, "longest_wait": 12.0}
+    text = exporter.render({**SNAPSHOT, "database": database})
+    for line in ("load_machine_cores 8", "load_machine_load_per_core 0.5", "load_lock_waiters 1", 'load_store_rows_per_minute{store="mdm"} 900',
+                 "load_database_connections 40", "load_database_max_connections 100", "load_database_active_sessions 3",
+                 "load_database_longest_lock_wait_seconds 12"):
+        assert line in text.splitlines(), line
+    unread = exporter.render({**SNAPSHOT, "database": {}})  # a database that cannot be read shows nothing, never a zero
+    assert "load_database_connections" not in unread and "load_lock_waiters" not in unread
+
+
 def selected(link_url: str) -> str:
     from urllib.parse import parse_qs, urlparse
     return parse_qs(urlparse(link_url).query)["var-state"][0]
