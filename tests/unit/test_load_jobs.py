@@ -803,6 +803,13 @@ def test_a_retry_is_pointless_only_when_the_same_error_comes_back_with_nothing_m
         assert not chain.retry_is_pointless(locked, locked), locked  # these clear when the other load ends
 
 
+def test_a_subpipeline_whose_capture_has_no_readable_receipts_stops_at_its_first_attempt():
+    stopped = "Load stopped: 0 of 0 did not finish"
+    for unreadable in ("FileNotFoundError: [Errno 2] No such file or directory: '/captures/c1/receipts.jsonl'",
+                       "ValueError: receipts.jsonl exceeds 67108864 bytes"):
+        assert chain.retry_is_pointless("", stopped, unreadable), unreadable
+
+
 def test_the_errors_an_attempt_wrote_to_the_shared_error_log_are_kept_with_that_subpipeline_and_not_another_lanes(tmp_path):
     log = tmp_path / "load-errors.log"
     log.write_text("$ old command\nOldError: before this attempt\n")

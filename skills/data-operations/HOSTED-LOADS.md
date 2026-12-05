@@ -17,14 +17,14 @@ the catalog; use it only for the separate authorized publication.
 A pass belongs to one store generation and one day. Hosted readiness counts
 only from the loader image's own first state, not the Mac's check.
 
-The gate holds only operations controls: a fact about the live stores, logins, captures or mirror that the build cannot fix and that a load
+The gate holds only operations controls: a fact about the live stores, logins or mirror that the build cannot fix and that a load
 cannot cheaply discover for itself. Build-time controls are not re-checked here: that the code is `main`'s (the image is built only from a main commit, and a deploy takes only such an image), that the skills' commands resolve, the engine loads and the image holds the rules
 and sources (the engine tests and the image's smoke run), and the task's disk and CPU (Terraform). The access audit is not a load control: it runs on
-its own and on every access change (access-audit skill).
+its own and on every access change (access-audit skill). A missing or unreadable capture is not a gate check: its subpipeline
+stops at its first attempt, naming the file, and the subpipelines that wait for it stop with it.
 
 The checks: the loader's store is an instance of the Snowflake account the load signs in to (`ACCOUNT`, read as the mirror
-operator, so a worker file or logins secret naming a former account's instance stops the load); the loader holds its connection limit, memory ceiling and timeouts; RDM holds its codes and silver a table per spec; every subpipeline has a
-capture; no load runs and the loader has no session; every duty file's login connects to its databases; the run's state file is this store's; the merge
+operator, so a worker file or logins secret naming a former account's instance stops the load); the loader holds its connection limit, memory ceiling and timeouts; RDM holds its codes and silver a table per spec; no load runs and the loader has no session; every duty file's login connects to its databases; the run's state file is this store's; the merge
 policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed tables. A fact that
 cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
 - **`REFERENCE` fails (silver holds fewer tables than specs):** a spec merged to `main` is registered in the hosted store by

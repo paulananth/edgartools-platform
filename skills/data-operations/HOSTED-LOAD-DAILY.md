@@ -12,7 +12,7 @@ every subpipeline and writes nothing: that is a normal result, not a failure. Da
 ## Each day
 1. **Unfinished work first.** A run that stopped or failed owns its inputs, leases and pins: resume it with its own `RUN`, after the fix is merged. Never start a
    competing run over the same resources, and never take a new label to hide a failed one.
-2. **The delivery is there.** Acquisition supplies the files and completion evidence; the gate's `CAPTURES` check proves each subpipeline's receipts are readable.
+2. **The delivery is there.** Acquisition supplies the files and completion evidence. A subpipeline whose receipts are missing or unreadable stops at its first attempt, naming the file; the subpipelines that wait for it stop with it.
    Replaying an old capture is not fresh data. A source whose delivery is absent or partial is deferred with its genuine dependants; independent work proceeds.
 3. **Start it.** One execution of `edgartools-prod-load-run`, named `aws-<date ET>` (`-2`, `-3` for another run the same day: HOSTED-LOADS, "Where a load
    runs", has the command). It runs the gate as the first state, then every lane, the finish and the mirror's refresh. Never `force`, never a reset.

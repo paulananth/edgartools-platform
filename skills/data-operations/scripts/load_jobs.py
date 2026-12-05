@@ -1626,7 +1626,7 @@ CLEARS_ITSELF = re.compile(r"deadline|deadlock|lock timeout|lock not available|c
                            r"connection (?:timed out|refused|reset|closed)|server closed the connection|timed out", re.I)
 
 
-NEVER_CLEARS = re.compile(r"contradictory publications")
+NEVER_CLEARS = re.compile(r"contradictory publications|receipts\.jsonl")  # a capture is immutable: its unreadable receipts stay so
 
 
 def cause_of(errors: str) -> str:
