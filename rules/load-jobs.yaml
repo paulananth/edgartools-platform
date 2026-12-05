@@ -1,4 +1,4 @@
-# The order a fresh store is loaded in: every captured source and target, each one's input and the facts and
+# The subpipelines that load a store: every captured source and target, each one's input and the facts and
 # revision no capture states, read by `skills/data-operations/scripts/load_jobs.py` (Edgar Intelligence initialize
 # runbook, "Load a fresh store"). A subpipeline is named after what it loads, never after a file or a date: it loads every
 # delivery of its `sources/<source>/inputs.yaml`, in that file's order (oldest first), so a new delivery is an entry there

@@ -105,7 +105,7 @@ decorated, and a number is never rounded to look calm.
 |---|---|
 | A subpipeline starts, works, stalls or ends | The lane board: one bar a subpipeline, coloured by state, grouped by source (the Running now table names the lane that took each running subpipeline) |
 | "Show me only the subpipelines in one state" | A click on the Done, Running, Stalled-or-locked or Failed tile keeps only those subpipelines on the lane board, by their state at the end of the time range; the Subpipelines list at the top picks any filter, All shows every subpipeline. A tile counts with the same states it filters (`FILTERS` in `scripts/design.py`) |
-| "Why is it not running?" | The Waiting-for table: each waiting subpipeline and the subpipeline it waits for; empty means a free slot |
+| "Why is it not running?" | The Waiting-for table lists unassigned subpipelines and their declared dependencies. Lanes in use now lists claimed and running subpipelines with their lanes. |
 | A restart | An annotation on the timelines at the moment an attempt count rises, and an amber Attempt cell |
 | A stall | Log age turns amber at ten minutes and red at twenty; the bar and the Stalled-or-locked tile turn red from one |
 | "Why is a running subpipeline not working?" | The Why panel: the five whys of each stalled or locked subpipeline (symptom, its own database sessions, its latest statement, what it waits on, the cause or what was not measured); the Why column of Running now holds the last. |

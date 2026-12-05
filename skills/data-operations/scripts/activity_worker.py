@@ -3,15 +3,15 @@
 
     ACTIVITY_ARN=<arn> AWS_ENDPOINT_URL_SFN=<url> python activity_worker.py
 
-A task's input says what to run: `{"action": "readiness"}`, `{"action": "begin", "steps": [...]}` (named steps: refuse the
-load when a wait could never end, else mark its start), `{"action": "lanes"}` (the same for every step, then the load's
+A task's input says what to run: `{"action": "readiness"}`, `{"action": "begin", "steps": [...]}` (named subpipelines: refuse the
+load when a wait could never end, else mark its start), `{"action": "lanes"}` (the same for every subpipeline, then the load's
 lanes as the task's output), `{"action": "lane", "lane": "<number>", "plan": false}`, `{"action": "step", "step": "<name>", "plan": false}`,
 `{"action": "finish"}` (what follows the loads: links and lookups), or `{"action": "refresh"}` (the mirror applies the load's
 writes now). The worker runs one task per lane at once; each lane
-takes the next step whose waits are done, until none is left. It
+takes the next subpipeline whose waits are done, until none is left. It
 sends a heartbeat while a task runs, so the state machine learns of a worker that died. Each task's output goes to this
 container's log; the run's own logs stay in `LOGS`. Beside the tasks, the controller (`load_jobs.control`) follows the limits
-stated outside the load (`load_limits`, from `LOAD_LIMITS`): it moves a running step only to the workers stated for it.
+stated outside the load (`load_limits`, from `LOAD_LIMITS`): it moves a running subpipeline only to the workers stated for it.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def forced(task: dict) -> list[str]:
 
 
 def begin_command(task: dict) -> list[str]:
-    """Before a load's first step: every wait must be able to end (named steps in their order), then the start is marked."""
+    """Before a load's first subpipeline: every wait must be able to end (named subpipelines in their order), then the start is marked."""
     named = task.get("steps")
     return [sys.executable, str(HERE / "load_jobs.py"), "--begin",
             *(["--steps", ",".join(named)] if named else []), *(["--plan"] if task.get("plan") else [])]
@@ -58,11 +58,11 @@ def command(task: dict) -> list[str]:
         return [sys.executable, str(MIRROR_REFRESH)]
     if task.get("action") == "step" and isinstance(task.get("step"), str) and task["step"]:
         return [sys.executable, str(HERE / "load_jobs.py"), "--only", task["step"], *(["--plan"] if task.get("plan") else []), *forced(task)]
-    raise ValueError(f"a task is readiness, begin with its steps, lanes, a lane or a step with its name, finish or refresh, not {sorted(task)}")
+    raise ValueError(f"a task is readiness, begin with its subpipelines, lanes, a lane or a subpipeline with its name, finish or refresh, not {sorted(task)}")
 
 
 def mark_stopped(task: dict, code: int, start) -> None:
-    """A lane that ended without success may have written nothing: record the step it held, so no step waits on it."""
+    """A lane that ended without success may have written nothing: record the subpipeline it held, so no subpipeline waits on it."""
     if code and task.get("action") == "lane" and not task.get("plan"):
         start([sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], "--mark-stopped"]).wait()
 
@@ -104,7 +104,7 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
 
 
 def lanes() -> list[str]:
-    """This load's lanes, by number: each takes ready step after ready step (`load_jobs.run_lane`)."""
+    """This load's lanes, by number: each takes ready subpipeline after ready subpipeline (`load_jobs.run_lane`)."""
     import load_jobs
 
     return load_jobs.lane_names(load_jobs.lane_count(load_jobs.load_jobs()))

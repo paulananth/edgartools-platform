@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Load every captured source into one store, in the order rules/load-jobs.yaml gives.
+"""Load captured sources into one store using subpipelines and dependencies from rules/load-jobs.yaml.
 
     python load_jobs.py --list               the subpipelines, in order
     python load_jobs.py --plan               what each subpipeline would load (documents and bundles); writes nothing

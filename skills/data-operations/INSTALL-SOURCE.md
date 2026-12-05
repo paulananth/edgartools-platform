@@ -4,7 +4,7 @@ Part of the `data-operations` skill: [SKILL.md](SKILL.md) says when to read this
 
 ## Operate one onboarded source
 
-Use this after Data Onboarding has prepared the source and its required Silver tables, and Bookkeeping has declared the load steps. `rules/source-sequence.yaml` names the run target: `after` is preferred order; `requires` is a dependency.
+Use this after Data Onboarding has prepared the source and its required Silver tables, and Bookkeeping has declared the load subpipelines. `rules/source-sequence.yaml` names the run target: `after` is preferred order; `requires` is a dependency.
 
 1. **Check the wiring.** Select that source alone:
    ```bash
@@ -32,4 +32,4 @@ Test and clear a source run (Edgar Intelligence daily-run runbook).
 
 Data Onboarding owns source files, source sequence, target declarations, Silver specs and first-time source-table registration. Bookkeeping owns load-job configuration. Data Platform owns store schemas and applies approved specs through its generic deployment and mirror procedures. Data Operations checks readiness and runs configured loads; it does not create these artifacts or tables.
 
-For a new feed or domain, follow [Data Onboarding](../data-onboarding/SKILL.md) and its [table procedure](../data-onboarding/TARGETS.md). After configuration, load steps, source-specific tables and mirror readiness are complete, use [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) for the first hosted load and [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) for recurring deliveries.
+For a new feed or domain, follow [Data Onboarding](../data-onboarding/SKILL.md) and its [table procedure](../data-onboarding/TARGETS.md). After configuration, load subpipelines, source-specific tables and mirror readiness are complete, use [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) for the first hosted load and [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) for recurring deliveries.
