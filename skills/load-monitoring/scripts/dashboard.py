@@ -166,6 +166,35 @@ def rate() -> dict:
             "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}}
 
 
+def trend(title: str, description: str, targets: list[dict], x: int, unit: str) -> dict:
+    """A line chart of the machine or the database over the time range, one third of the width, under the lane board."""
+    return {"type": "timeseries", "title": title, "datasource": SOURCE, "description": description,
+            "gridPos": {"h": 9, "w": 8, "x": x, "y": LANES_Y_AFTER + 37}, "targets": targets,
+            "fieldConfig": {"defaults": {"custom": {"fillOpacity": 10, "lineWidth": 2, "spanNulls": True}, "unit": unit, "min": 0}, "overrides": []},
+            "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}}
+
+
+def resources() -> list[dict]:
+    """The compute's CPU and memory, and the database's connections and locks: what limits the lanes when a lane stands idle."""
+    return [
+        trend("CPU", "The load task's CPU. The first line is the share of its cores the loader's processes use (every subpipeline's CPU added up); "
+              "the second is the machine's load per core, where the top of the scale means every core is busy and above it processes queue for one. "
+              "Both at the top mean the compute is the limit: more lanes need a bigger task. Hover a point for each line's value; the time range "
+              "at the top sets the span.",
+              [target("sum(load_subpipeline_cpu_percent) / (max(load_machine_cores) * 100)", legend="loader processes, share of cores"),
+               target("load_machine_load_per_core", "B", "machine load per core")], 0, "percentunit"),
+        trend("Memory", "What the loader's processes hold, every subpipeline added up, against the memory the task has free (the tile above "
+              "shows the free share, coloured by the load's own limits). Hover a point for each line's value; the time range at the top sets the span.",
+              [target("sum(load_subpipeline_memory_mb)", legend="loader processes"),
+               target("avg(load_subpipeline_memory_mb)", "B", "average a subpipeline")], 8, "decmbytes"),
+        trend("Database", "The hosted instance as the diagnostic login sees it: connections against its limit, sessions working now, and "
+              "sessions waiting on a lock (the Lock waiters tile's reading, coloured by the scheduler's own limit). Connections near the connection-limit "
+              "line hold the load back. Hover a point for each line's value; the time range at the top sets the span.",
+              [target("load_database_connections", legend="connections"), target("load_database_max_connections", "B", "connection limit"),
+               target("load_database_active_sessions", "C", "active sessions"), target("load_lock_waiters", "D", "waiting on locks")], 16, "none"),
+    ]
+
+
 def annotations() -> list[dict]:
     def note(name: str, colour: str, expr: str, title: str, text: str = "{{subpipeline}} ({{source}})") -> dict:
         return {"datasource": SOURCE, "enable": True, "name": name, "iconColor": colour, "expr": expr, "step": "30s",
@@ -199,6 +228,6 @@ def build() -> dict:
     return {"uid": UID, "title": "Load monitor", "tags": ["load", "monitoring"], "timezone": "America/New_York",
             "refresh": "10s", "time": {"from": "now-6h", "to": "now"}, "schemaVersion": 39, "editable": False,
             "graphTooltip": 1, "annotations": {"list": annotations()}, "templating": {"list": [filter_variable()]},
-            "panels": [*header(), lanes(), running_table(), waiting_table(), whys_table(), rate(), lane_board()],
+            "panels": [*header(), lanes(), running_table(), waiting_table(), whys_table(), rate(), lane_board(), *resources()],
             "description": "Is the load healthy, and why is a subpipeline not running? Colour carries the answer: read the lanes, "
                            "then the stat strip. Built from skills/load-monitoring."}

@@ -112,6 +112,7 @@ decorated, and a number is never rounded to look calm.
 | The load ends | A green "Load complete" annotation at the `chain done` line; every lane goes grey, the tiles keep their counts |
 | Database pressure | Lock waiters: amber at one, red at three (the scheduler's own limit) |
 | Memory pressure | Memory free: amber under a quarter, red under a tenth (the load's own limits) |
+| "Is the compute or the database the limit?" | CPU, Memory and Database panels under the lane board: the loader's CPU and memory against the task, and the instance's connections, active sessions and lock waiters against its connection limit |
 | A rate that has gone flat | Rows written a minute per store, beside the bars |
 
 Grafana recolours and redraws; it does not animate. A pulse, a rewind shake or
