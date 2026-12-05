@@ -118,9 +118,37 @@ def test_the_file_is_streamed_to_disk_from_an_approved_url_and_bounded_by_its_st
 def test_a_plan_names_the_newest_capture_and_sends_no_request(tmp_path, monkeypatch, capsys):
     (tmp_path / "gleif/daily-20261130-1600").mkdir(parents=True)
     (tmp_path / "gleif/daily-20261130-1600/receipts.jsonl").write_text("{}\n")
-    checked(monkeypatch, capture, "gleif_requests", lambda: pytest.fail("a plan sends no request"))
+    checked(monkeypatch, capture, "gleif_requests", lambda *, before_request=None: pytest.fail("a plan sends no request"))
     assert capture.main(["--plan", "--captures", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out) == {"newest": "gleif/daily-20261130-1600", "asks": capture.LISTING}
+
+
+@pytest.mark.parametrize("body, expected", [(BODY, ["file_downloaded", "finished"]), (BODY[:-1], ["failed"])])
+def test_capture_log_distinguishes_a_download_from_completion_or_failure(tmp_path, monkeypatch, capsys, body, expected):
+    def gleif(request):
+        return httpx.Response(200, content=listing() if str(request.url) == capture.LISTING else body)
+
+    monkeypatch.setattr(transport.httpx, "Client", partial(httpx.Client, transport=httpx.MockTransport(gleif)))
+    monkeypatch.setattr(transport.time, "sleep", lambda pause: None)
+    args = ["--captures", str(tmp_path)]
+    if body == BODY:
+        assert capture.main(args) == 0
+    else:
+        with pytest.raises(ValueError, match="bytes; the listing states"):
+            capture.main(args)
+
+    output = capsys.readouterr()
+    records = [json.loads(line.removeprefix("CAPTURE_EVENT ")) for line in output.err.splitlines()]
+    assert [record["event"] for record in records[:2]] == ["started", "progress"]
+    assert [record["event"] for record in records[2:]] == expected
+    assert [record["requests"] for record in records] == [0, 1] + [2] * len(expected)
+    assert FILE not in output.err
+    if body == BODY:
+        assert records[2]["bytes"] == len(BODY)
+        assert json.loads(output.out)["requests"] == records[-1]["requests"]
+        assert capture_folders.complete(str(tmp_path), "gleif/daily-*")
+    else:
+        assert not output.out and not capture_folders.complete(str(tmp_path), "gleif/daily-*")
 
 
 def test_the_listing_is_kept_beside_the_file_as_gleif_sent_it(tmp_path):

@@ -155,7 +155,13 @@ def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets
     monkeypatch.setattr(capture, "now", lambda: NOON)
     assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--since", "2026-11-30"]) == 0
     assert asked.asked == [capture.index_url(date(2026, 11, 30)), *urls]
-    assert json.loads(capsys.readouterr().out.splitlines()[-1])["total"]["files"] == 6
+    output = capsys.readouterr()
+    assert json.loads(output.out.splitlines()[-1])["total"]["files"] == 6
+    events = [json.loads(line.removeprefix("CAPTURE_EVENT ")) for line in output.err.splitlines()]
+    assert (events[0]["source"], events[0]["event"], events[0]["requests"]) == ("sec.ownership", "started", 0)
+    assert next(event["requests"] for event in events if event["event"] == "progress") == 1
+    assert (events[-1]["event"], events[-1]["requests"], events[-1]["exit_code"]) == ("finished", len(asked.asked), 0)
+    assert "invented@example.com" not in output.err
 
     folder = tmp_path / "sec.ownership/daily-20261130"
     _, receipts = raw_capture.receipts(raw_capture.located(folder))
@@ -262,19 +268,24 @@ def test_a_plan_names_the_window_and_sends_no_request(tmp_path, monkeypatch, cap
     (tmp_path / "sec.submissions.company/daily-20261125").mkdir(parents=True)
     (tmp_path / "sec.submissions.company/daily-20261125/receipts.jsonl").write_text("{}\n")
     checked(monkeypatch, capture, "sec_get",
-            lambda identity, rate, *, source=capture.DEFAULT_SOURCE: pytest.fail("a plan sends no request"))
+            lambda identity, rate, *, source=capture.DEFAULT_SOURCE, before_request=None: pytest.fail("a plan sends no request"))
     monkeypatch.setattr(capture, "now", lambda: NOON)
     assert capture.main(["--plan", "--captures", str(tmp_path)]) == 0
-    assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-25", "dates": ["2026-11-27", "2026-11-30"]}
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {"newest": "2026-11-25", "dates": ["2026-11-27", "2026-11-30"]}
+    assert not output.err
 
 
 def test_a_capture_needs_the_edgar_identity_and_never_prints_it(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("EDGAR_IDENTITY", raising=False)
     assert capture.main(["--captures", str(tmp_path), "--since", "2026-11-30"]) == 2
-    assert "EDGAR_IDENTITY" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "EDGAR_IDENTITY" in error
+    last = json.loads(error.splitlines()[-1].removeprefix("CAPTURE_EVENT "))
+    assert (last["event"], last["requests"], last["exit_code"]) == ("failed", 0, 2)
     monkeypatch.setenv("EDGAR_IDENTITY", "Invented Name invented@example.com")
     monkeypatch.setattr(capture, "now", lambda: NOON)
-    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.DEFAULT_SOURCE: provider())
+    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.DEFAULT_SOURCE, before_request=None: provider())
     assert capture.main(["--captures", str(tmp_path), "--since", "2026-11-30"]) == 0
     out = capsys.readouterr().out
     assert "invented@example.com" not in out and json.loads(out.splitlines()[-1])["total"]["files"] == 3
@@ -551,7 +562,7 @@ def test_a_quarter_capture_retains_bytes_and_replay_requests_only_the_listing(tm
     checked(monkeypatch, capture, "load_capture", lambda source, root=None: spec)
     url = "https://invented.example/datasets/2026q2_report.zip"
     asked = Provider({spec["listing"]["url"]: QUARTER_LISTING, url: b"invented archive bytes"})
-    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.DEFAULT_SOURCE: asked)
+    checked(monkeypatch, capture, "sec_get", lambda identity, rate, *, source=capture.DEFAULT_SOURCE, before_request=None: asked)
     monkeypatch.setenv("EDGAR_IDENTITY", "invented contact")
     args = ["--source", "invented", "--captures", str(tmp_path), "--since", "2026-04-01", "--until", "2026-06-30"]
     assert capture.main(args) == 0

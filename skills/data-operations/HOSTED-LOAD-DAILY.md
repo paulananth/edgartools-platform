@@ -23,6 +23,31 @@ every subpipeline and writes nothing: that is a normal result, not a failure. Da
 6. **Failure or a stop.** On the Mac the same label resumes; on AWS a new execution carries on from what each store holds (HOSTED-LOADS, "A failure stops only what depends on it"; "Stopping loads"). A load that ends at once with no subpipeline run read a stale state
    file after a reset: that is a one-time-load matter.
 
+## Watch an in-flight capture
+
+1. Use one private log per source invocation. When starting a separately authorized capture, send stdout and stderr directly
+   to that log so progress lines arrive as written. Resolve the log and source for a capture already underway; attach without
+   restarting it. Keep the watcher separate from the capture command.
+2. Use the host's Monitor tool with the filtered command below. In OMP, run it as a bounded background command with
+   `notify` matching `^CAPTURE_EVENT `. Use the deadline for observation, not for the capture. Tool-call hooks do not
+   observe downloads. Report the milestones in chat:
+   `file_downloaded` means the file matches the publisher's byte count; `finished` means the source command
+   returned successfully, not that the delivery passed receipt and hash readback.
+
+   ```bash
+   tail -n 0 -F "$capture_log" |
+     awk '/^CAPTURE_EVENT .*"event": "(file_downloaded|finished|failed|cancelled)"/ { print; fflush() }'
+   ```
+
+3. At each 30-minute check, use the latest `CAPTURE_EVENT` for cumulative provider request attempts and elapsed time
+   at that observation. The capture emits a count at the first attempt, no more than once a minute while making requests,
+   and at each milestone. If it supplies no count, report the count as unknown. Stay silent when no evidence changes.
+   Do not infer failure from silence.
+4. Stop observing when the selected capture finishes, fails, is cancelled, or reaches the observation deadline.
+   A lost or unreadable log leaves the outcome unknown. Stopping observation never stops the capture.
+
+This watcher makes no vendor requests. [Load Monitoring](../load-monitoring/SKILL.md) watches the downstream load, not acquisition.
+
 ## Prove an unchanged rerun
 Run the same load again over the same deliveries: every subpipeline prints `0 documents loaded` and no table of any store changes (count rows per table before and
 after; a Bookkeeping run with unit rows means a subpipeline loaded files, so find why the Journal did not skip them). `--finish` rebuilds the links on purpose, so it is

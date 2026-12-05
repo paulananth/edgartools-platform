@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
+from capture_progress import CaptureProgress  # noqa: E402
 
 LISTING = "https://goldencopy.gleif.org/api/v2/golden-copies/publishes/latest"
 FOLDERS = "gleif/daily-*"
@@ -48,7 +49,8 @@ def full_file_names() -> tuple[str, re.Pattern]:
     raise ValueError("The GLEIF load declares no full-publication file name")
 
 
-def capture(captures: str, get: Get, download: Download, clock: Callable[[], datetime]) -> dict:
+def capture(captures: str, get: Get, download: Download, clock: Callable[[], datetime], *,
+            downloaded: Callable[[int], None] | None = None) -> dict:
     """The latest publication captured into its folder (or found complete already), as counts."""
     started = clock()
     listing = get(LISTING)
@@ -70,13 +72,15 @@ def capture(captures: str, get: Get, download: Download, clock: Callable[[], dat
         download(full["url"], path, size)
         if path.stat().st_size != size:
             raise ValueError(f"{name} is {path.stat().st_size} bytes; the listing states {size}")
+        if downloaded is not None:
+            downloaded(size)
         capture_folders.write(captures, folder, [(name, path)],
                               {"facts": {"publication_count": count}, "revision": capture_folders.revision(started)},
                               kept=[("publication/latest.json", listing)])
     return {"folder": folder, "publication_count": count, "bytes": size, "requests": 2}
 
 
-def gleif_requests() -> tuple[Get, Download]:
+def gleif_requests(*, before_request: Callable[[], None] = lambda: None) -> tuple[Get, Download]:
     """A GET of the listing and a streamed download, through the platform's request code, to URLs the GLEIF golden copy
     feed approves."""
     from edgar_warehouse.rules import files
@@ -89,13 +93,13 @@ def gleif_requests() -> tuple[Get, Download]:
 
     def get(url: str) -> bytes:
         body = io.BytesIO()
-        transport.fetch(approved(url), IDENTITY, max_bytes=None, requests_per_second=1, before_request=lambda: None, sink=body)
+        transport.fetch(approved(url), IDENTITY, max_bytes=None, requests_per_second=1, before_request=before_request, sink=body)
         return body.getvalue()
 
     def download(url: str, path: Path, size: int) -> None:
         address = approved(url)
         with path.open("wb") as sink:
-            transport.fetch(address, IDENTITY, max_bytes=size, requests_per_second=1, before_request=lambda: None, sink=sink)
+            transport.fetch(address, IDENTITY, max_bytes=size, requests_per_second=1, before_request=before_request, sink=sink)
     return get, download
 
 
@@ -108,8 +112,14 @@ def main(argv: list[str] | None = None) -> int:
         found = capture_folders.complete(args.captures, FOLDERS)
         print(json.dumps({"newest": found[-1] if found else None, "asks": LISTING}))
         return 0
-    print(json.dumps(capture(args.captures, *gleif_requests(), lambda: datetime.now(timezone.utc))))
-    return 0
+
+    def run(progress: CaptureProgress) -> int:
+        result = capture(args.captures, *gleif_requests(before_request=progress.request), lambda: datetime.now(timezone.utc),
+                         downloaded=lambda size: progress.emit("file_downloaded", bytes=size))
+        print(json.dumps(result))
+        return 0
+
+    return CaptureProgress("gleif").run(run)
 
 
 if __name__ == "__main__":

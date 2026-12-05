@@ -64,6 +64,8 @@ Each daily run, in this order:
    no folder a load reads, and the next run takes that date again. Run one capture of a source at a time. The company and
    GLEIF loads find the folders by the pattern in their source's `inputs.yaml`. Ownership, 13F and N-PORT follow the
    company capture.
+
+   For progress while a capture runs, use [Watch an in-flight capture](../../../skills/data-operations/HOSTED-LOAD-DAILY.md#watch-an-in-flight-capture).
 4. **Verify.** Read every receipt back and compare each file's hash before the delivery check accepts it (see
    "Delivery availability" above).
 5. **Load.** Run the daily load in [HOSTED-LOAD-DAILY.md](../../../skills/data-operations/HOSTED-LOAD-DAILY.md) on the
