@@ -1,6 +1,6 @@
 ---
 name: data-operations
-description: "Operate configured sources and stores on PostgreSQL, MySQL or SQL Server Express: delivery readiness, loads, recovery, monitoring, timings and catalog status. Data Platform owns store DDL; Data Onboarding owns source-specific Silver table creation; Bookkeeping owns load-job configuration. Use after setup for one-time or recurring loads and operational recovery."
+description: "Operate configured sources and stores on PostgreSQL, MySQL or SQL Server Express: watch in-flight captures, check delivery readiness, run or recover loads and report timings and catalog status. Data Platform owns store DDL; Data Onboarding owns source-specific Silver table creation; Bookkeeping owns load-job configuration."
 ---
 
 # Data Operations
@@ -126,6 +126,8 @@ Read [STORES.md](../data-platform/STORES.md), "Qualify Silver storage", before d
 ## Operate an onboarded source
 
 Use [INSTALL-SOURCE.md](INSTALL-SOURCE.md) to check and operate an already configured source. Data Onboarding creates new source configuration and source-specific Silver tables; Bookkeeping owns load-job definitions. For hosted loads, read [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) for the first load and [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) for later deliveries, then [HOSTED-LOADS.md](HOSTED-LOADS.md).
+
+For an approved provider capture already underway, follow [Watch an in-flight capture](HOSTED-LOAD-DAILY.md#watch-an-in-flight-capture).
 
 ## Load a capture
 

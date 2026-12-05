@@ -44,6 +44,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
+from capture_progress import CaptureProgress  # noqa: E402
 
 DEFAULT_SOURCE = "sec.company"
 DATED = re.compile(r"daily-(\d{8})")
@@ -372,7 +373,7 @@ def prefixes(source: str = DEFAULT_SOURCE) -> list[str]:
     return [INDEX_PREFIX, *dict.fromkeys(url.split("{")[0] for url in urls)]
 
 
-def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE) -> Get:
+def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_request: Callable[[], None] = lambda: None) -> Get:
     """A GET to the SEC through the platform's request code: an approved URL, the identity, at most `rate` a second; None
     for a 404."""
     from edgar_warehouse.workers import provider_transport as transport
@@ -382,7 +383,7 @@ def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE) -> Get:
     def get(url: str) -> bytes | None:
         body = io.BytesIO()
         answer = transport.fetch(transport.approved_url(url, approved, "sec.conditional"), identity, max_bytes=None,
-                                 requests_per_second=rate, before_request=lambda: None, absent_ok=True, sink=body)
+                                 requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
         return None if answer.status == 404 else body.getvalue()
     return get
 
@@ -398,13 +399,13 @@ def at_least_one(text: str) -> int:
     return count
 
 
-def main_listing(args, spec: dict) -> int:
+def main_listing(args, spec: dict, progress: CaptureProgress | None) -> int:
     """A listing capture: one request for the listing, then each delivery it names that has no complete folder."""
     identity = os.environ.get("EDGAR_IDENTITY")
     if not identity:
         print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
         return 2
-    get = sec_get(identity, args.rate, source=args.source)
+    get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
     body = get(spec["listing"]["url"])
     if body is None:
         raise ValueError("The provider answered 404 for its listing")
@@ -430,10 +431,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-dates", type=at_least_one, help="capture at most this many dates")
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
+    return run(args) if args.plan else CaptureProgress(args.source).run(lambda progress: run(args, progress))
+
+
+def run(args, progress: CaptureProgress | None = None) -> int:
     try:
         spec = load_capture(args.source)
         if "listing" in spec:
-            return main_listing(args, spec)
+            return main_listing(args, spec, progress)
         held = captured(args.captures, source=args.source)
         dates = window(held, args.since, args.until, args.max_dates, now())
     except ValueError as refused:
@@ -446,7 +451,8 @@ def main(argv: list[str] | None = None) -> int:
     if not identity:
         print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
         return 2
-    done = capture(args.captures, dates, sec_get(identity, args.rate, source=args.source), now, source=args.source)
+    get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
+    done = capture(args.captures, dates, get, now, source=args.source)
     total = {name: sum(one.get(name, 0) for one in done) for name in ("index_lines", "selected", "units", "files", "missing", "requests")}
     print(json.dumps({"total": {"dates": len(done), "without_index": sum("index" in one for one in done), **total}}))
     return 0
