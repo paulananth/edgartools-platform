@@ -381,7 +381,8 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
     more than the subpipeline's own workers ask. With `had`, the workers a moved subpipeline's load ran with, it is a restart: it never
     waits, since it takes back what it gave up, and starts with `want`, a raise held to what the store has left. An `urgent`
     subpipeline (priority 1) that waits for the store holds `<gate>.urgent` shared, and a subpipeline that is not urgent waits while `ahead`
-    says one does, so the store's workers go to the urgent subpipeline first."""
+    says one does, so the store's workers go to the urgent subpipeline first. With `wait=False` it never waits: 0 when the gate is
+    held or the subpipeline cannot start now."""
     floor = want if one_document else max(1, min(want, base or want) // 2)
     store_floor = 1 if one_document else floor
     waited, waiting, marked = False, None, None  # a waiter holds `<gate>.wait` shared, so the controller raises nothing meanwhile
@@ -389,7 +390,11 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
         while True:  # the lock is held for a reading and an admission only: a subpipeline that waits lets the others be admitted
             handle = lock.open("a")
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX)
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:  # another subpipeline's settle window holds the gate: not now
+                    handle.close()
+                    return 0
                 if held_back():
                     handle.close()
                     return 0
@@ -405,7 +410,7 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
                 yields = not urgent and ahead()
                 if had is not None or not (short or full or busy or yields) or not running():
                     break  # admitted: the gate stays held through the settle window
-                if not wait:  # a lane checks before it claims: a subpipeline that cannot run now is not taken
+                if not wait:  # a lane checks before it takes: a subpipeline that cannot run now is not taken
                     handle.close()
                     return 0
                 if waiting is None:  # marked before the gate is let go, so the controller never sees a moment with neither held
@@ -1750,8 +1755,8 @@ def queue(subpipelines: list[dict], state: Path) -> tuple[dict[str, dict], list[
 
 def take(subpipelines: list[dict], state: Path, lane: str, admitted=None) -> tuple[dict | None, bool]:
     """The subpipeline a free lane takes now, marked as its own, and whether any subpipeline is still to be taken. One lane takes at a time.
-    With `admitted` (the workers a subpipeline is admitted with now, 0 when it cannot run), a lane takes only a subpipeline that runs at
-    once, with those workers as `granted`.
+    With `admitted` (the workers a subpipeline is admitted with now, 0 when it cannot run), a lane takes the first ready subpipeline
+    that runs at once, with those workers as `granted`; none behind a priority 1 subpipeline that cannot, so it gets the room first.
     Every subpipeline whose waits are done is ready, the file's `priority` first, then the longest chain (`ready`). A subpipeline that waits
     on a failed one is recorded as stopped; a draining load records every subpipeline not taken; a paused lane takes nothing."""
     with state.with_name(state.name + ".lanes.lock").open("a") as lock:
@@ -1769,11 +1774,14 @@ def take(subpipelines: list[dict], state: Path, lane: str, admitted=None) -> tup
             return None, False
         if lane in limits.get("paused_lanes", ()) or not chosen:
             return None, bool(pending)
-        granted = admitted(pending[chosen[0]]) if admitted else None
-        if granted == 0:
-            return None, True  # it cannot run now: no lane takes it, and this one looks again
-        note(f"{chosen[0]} taken by lane {lane}", state)
-        return {**pending[chosen[0]], "lane": lane, "granted": granted}, True
+        for name in chosen:
+            granted = admitted(pending[name]) if admitted else None
+            if granted != 0:
+                note(f"{name} taken by lane {lane}", state)
+                return {**pending[name], "lane": lane, "granted": granted}, True
+            if pending[name].get("priority", 3) == 1:
+                break
+        return None, True  # nothing can run now: this lane looks again
 
 
 def lane_share(subpipelines: list[dict], state: Path) -> int:
@@ -2236,7 +2244,7 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
         if fresh and not may_start(subpipeline, state):
             return False
         want = asked_for or wanted(subpipeline, state, share)
-        if granted is not None:  # the lane admitted it before it claimed it: its first attempt starts with those workers
+        if granted is not None:  # the lane admitted it before it took it: its first attempt starts with those workers
             workers, granted = granted, None
         else:
             workers = admit_for(subpipeline, state, want, had=workers if asked_for else None, fresh=fresh)

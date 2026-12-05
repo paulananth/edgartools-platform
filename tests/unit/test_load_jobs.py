@@ -1,4 +1,5 @@
 """The load jobs names every target a store loads, each with the facts its target declares."""
+import fcntl
 import importlib.util
 import itertools
 import json
@@ -3051,7 +3052,7 @@ def test_a_lane_numbered_past_a_lowered_count_still_records_the_subpipeline_it_h
     assert chain.main() == 0 and "company" in chain.failed_subpipelines(state)
 
 
-def test_a_step_that_cannot_run_now_is_not_claimed_by_any_lane(tmp_path):
+def test_a_subpipeline_that_cannot_run_now_is_not_taken_by_any_lane(tmp_path):
     state = tmp_path / "state.log"
     chain.begin_load(state)
     subpipelines = [_subpipeline("a1")]
@@ -3061,8 +3062,34 @@ def test_a_step_that_cannot_run_now_is_not_claimed_by_any_lane(tmp_path):
     assert (subpipeline["name"], subpipeline["granted"]) == ("a1", 3) and chain.taken_by(state) == {"a1": "1"}
 
 
+def test_a_lane_takes_the_next_ready_subpipeline_that_fits_when_the_first_cannot_run(tmp_path):
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    subpipelines = [{**_subpipeline("big"), "priority": 2}, {**_subpipeline("small"), "priority": 3}]
+    subpipeline, _ = chain.take(subpipelines, state, "1", admitted=lambda one: 0 if one["name"] == "big" else 2)
+    assert (subpipeline["name"], subpipeline["granted"]) == ("small", 2) and chain.taken_by(state) == {"small": "1"}
+
+
+def test_no_lane_takes_a_subpipeline_behind_a_priority_one_subpipeline_that_cannot_run(tmp_path):
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    subpipelines = [{**_subpipeline("urgent"), "priority": 1}, {**_subpipeline("small"), "priority": 3}]
+    asked = []
+    assert chain.take(subpipelines, state, "1", admitted=lambda one: asked.append(one["name"]) or 0) == (None, True)
+    assert asked == ["urgent"] and chain.taken_by(state) == {}
+
+
 def test_a_non_waiting_admission_answers_zero_at_once_when_memory_is_short(tmp_path):
     waited = []
     granted = chain.admit(4, 0.5, tmp_path / "gate", free=lambda: 0.1, running=lambda: True, pressed=lambda: False,
                           sleep=waited.append, wait=False)
     assert granted == 0 and waited == []
+
+
+def test_a_non_waiting_admission_answers_zero_at_once_while_another_holds_the_gate(tmp_path):
+    gate = tmp_path / "gate"
+    with gate.open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        granted = chain.admit(4, 0.5, gate, free=lambda: 99.0, running=lambda: True, pressed=lambda: False,
+                              sleep=lambda seconds: None, wait=False)
+    assert granted == 0
