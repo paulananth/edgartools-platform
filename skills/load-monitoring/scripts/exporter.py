@@ -86,8 +86,14 @@ def render(snapshot: dict, age: float = 0.0) -> str:
         running = snapshot["running"]
         lines += [sample("load_worker_budget", budget["workers"], limit=budget["limit"]),
                   sample("load_workers_running", sum(row["workers"] for row in running))]
+    lines += [sample("load_store_rows_per_minute", per_minute, store=store) for store, per_minute in snapshot["writes"].items()]
+    database = snapshot.get("database")
+    if database:  # the instance's own pressure, read as the diagnostic login: connections against the limit, active sessions, the longest lock wait
+        lines += [sample("load_database_connections", database["connections"]), sample("load_database_max_connections", database["max_connections"]),
+                  sample("load_database_active_sessions", database["active"]), sample("load_database_longest_lock_wait_seconds", database["longest_wait"]),
+                  sample("load_lock_waiters", snapshot["lock_waiters"])]
     machine = snapshot["machine"]
-    lines.append(sample("load_machine_load_per_core", machine["load"] / machine["cores"]))
+    lines += [sample("load_machine_cores", machine["cores"]), sample("load_machine_load_per_core", machine["load"] / machine["cores"])]
     if machine["memory_free"] is not None:
         lines.append(sample("load_machine_memory_free_ratio", machine["memory_free"]))
     return "\n".join(lines) + "\n"
