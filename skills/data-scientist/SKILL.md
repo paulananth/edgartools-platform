@@ -37,6 +37,7 @@ Start every task by stating the question being answered in one sentence. If the 
 | Unstructured (email, text, media, web pages, social) | Document database | NoSQL |
 
 - Location: on-premises cluster or a cloud provider (AWS, Azure, Google Cloud); use parallel/distributed storage when data outgrows one machine.
+- For EdgarTools Gold analysis, use the shared reader connection documented in [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md#access-identities-read-only-first); it reads Gold tables/views and has no persistent write grants. Snowflake may allow session-scoped temporary tables; they disappear when the connection closes.
 
 **Pipelines (ETL)** when data arrives from several sources or repeatedly:
 - Extract from each source at its own frequency (streaming, minutes, weekly).

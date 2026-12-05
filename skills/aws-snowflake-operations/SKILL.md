@@ -221,6 +221,11 @@ front of it silently orders by the wrong one, so order by the alias instead.
 - These identities, the resource monitor, the statement timeout and the key-pair-only authentication policy are code
   (`infra/terraform/access/snowflake`), applied by a dedicated access-admin service identity ([Fixing an access
   finding](#fixing-an-access-finding)), not by hand. The [access-audit](../access-audit/SKILL.md) skill grades them.
+- Analytical skills share the Gold reader service identity `EDGARTOOLS_GOLD_ANALYSIS_READER`. Its private connection settings live in
+  `~/.config/edgartools/gold-analysis-reader/gold-analysis-reader.env`; its key pair stays in that owner-only folder. The role has
+  `USAGE` on the warehouse and configured Gold database/schema and `SELECT` on current and future Gold tables/views; it has no persistent
+  write grants or access to the mirror/other databases. Snowflake allowed a session-scoped temporary table in validation; closing the
+  connection removes it. Data-science, data-storytelling and other analysis skills share this connection.
 - The server log quotes the data a failed statement held: read it only through the monitoring script, which drops those lines.
 - The Gold writer is the one identity that writes: a key-pair service user whose role reads the approved mirror databases and
   creates views (never tables) in the Gold schema only. dbt reads its settings from the private file

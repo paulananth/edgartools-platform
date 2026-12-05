@@ -1,7 +1,8 @@
 # Snowflake access controls as code
 
 `accounts/prod` holds the read-only roles and key-pair service users the access audit relies on (`EDGARTOOLS_PROD_LOG_READER`,
-`EDGARTOOLS_PROD_AUDITOR`), the monthly credit monitor and the account statement timeout. It is applied by the access-admin service identity, never by a person's administrator account.
+`EDGARTOOLS_PROD_AUDITOR`), and the shared Gold analysis reader (`EDGARTOOLS_GOLD_ANALYSIS_READER`), alongside the Gold writer,
+monthly credit monitor and account statement timeout. It is applied by the access-admin service identity, never by a person's administrator account.
 
 ```bash
 python skills/access-audit/scripts/access_remediate.py bootstrap     # once: the access-admin identity and its key pair

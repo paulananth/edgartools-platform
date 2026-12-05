@@ -33,7 +33,8 @@ KEY = Path.home() / ".snowflake" / "keys" / "edgartools_access_admin.p8"
 PUBLIC_KEYS = {"TF_VAR_log_reader_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_log_reader.pub",
                "TF_VAR_auditor_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_auditor.pub",
                "TF_VAR_mirror_operator_public_key": Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.pub",
-               "TF_VAR_gold_writer_public_key": Path.home() / ".config" / "edgartools" / "gold-writer" / "gold-writer.pub"}
+               "TF_VAR_gold_writer_public_key": Path.home() / ".config" / "edgartools" / "gold-writer" / "gold-writer.pub",
+               "TF_VAR_gold_analysis_reader_public_key": Path.home() / ".config" / "edgartools" / "gold-analysis-reader" / "gold-analysis-reader.pub"}
 
 
 def bootstrap_sql(public_key: str) -> str:
