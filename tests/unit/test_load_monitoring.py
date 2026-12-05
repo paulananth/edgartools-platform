@@ -1,6 +1,8 @@
 """The load monitor: design tokens, exporter metrics, the dashboard built from them and the compose refusal."""
 import importlib.util
+import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -393,3 +395,41 @@ def test_agent_relay_queries_the_existing_prometheus_datasource():
     assert called[0][0] == "GET"
     assert called[0][1].startswith("/api/datasources/proxy/uid/prometheus/api/v1/query?")
     assert "%7B__name__%3D~%22load_." in called[0][1]
+
+
+def run_start_hook(tmp_path, command, keeper_line=None):
+    """Run the load-start hook with a home folder holding a stub keeper; returns the keeper's log text."""
+    import json
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+    if keeper_line is not None:
+        keeper = tmp_path / ".local/share/edgartools/monitoring-stack/bin/monitor-when-loading.sh"
+        keeper.parent.mkdir(parents=True)
+        keeper.write_text(f'echo "{keeper_line}"\n')
+    (tmp_path / ".local/state/edgartools").mkdir(parents=True)
+    payload = json.dumps({"tool_input": {"command": command}})
+    done = subprocess.run(["bash", str(root / "skills/load-monitoring/scripts/monitor_on_load_start.sh")], input=payload, text=True,
+                          env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]}, capture_output=True, check=False)
+    assert done.returncode == 0
+    log = tmp_path / ".local/state/edgartools/monitor-when-loading.log"
+    for _ in range(50):
+        if log.exists() and log.read_text():
+            break
+        time.sleep(0.1)
+    return log.read_text() if log.exists() else ""
+
+
+START = "aws stepfunctions start-execution --state-machine-arn arn:x:edgartools-prod-load-run --name n"
+
+
+def test_starting_the_load_brings_the_monitor_up(tmp_path):
+    assert "monitor up for r" in run_start_hook(tmp_path, START, "monitor up for r")
+
+
+def test_another_command_starts_no_monitor(tmp_path):
+    assert run_start_hook(tmp_path, "ls", "monitor up for r") == ""
+
+
+def test_a_missing_keeper_is_written_to_the_log(tmp_path):
+    assert "keeper not found" in run_start_hook(tmp_path, START)

@@ -70,7 +70,7 @@ Data Operations decides whether the store limit should change.
 
 The `load-operator` agent (`.claude/agents/load-operator.md`) carries a Bash hook, `scripts/monitor_on_load_start.sh`: when a
 command starts the load state machine, it runs the monitor keeper every 30 s until the load task runs (at most 15 minutes), so
-the dashboard needs no wait for the launch agent's next tick.
+the dashboard comes up as the task starts.
 
 A watcher reads only its run's log. `ExecutionDoesNotExist` alone leaves status
 unknown; after a confirmed runtime restart, resolve the new execution and
