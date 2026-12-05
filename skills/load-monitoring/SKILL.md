@@ -68,6 +68,11 @@ never from the compute's idle CPU: report the store's rows written a minute
 workers in use, and the database's own CPU from [Database Monitoring](../database-monitoring/SKILL.md).
 Data Operations decides whether the store limit should change.
 
+The `load-operator` agent (`.claude/agents/load-operator.md`) carries a Bash hook, `scripts/monitor_on_load_start.sh`: when a
+command starts the load state machine, it runs the monitor keeper every 30 s until the load task runs (at most 15 minutes), so
+the dashboard comes up as the task starts. The keeper itself is `scripts/monitor_when_loading.sh`; `scripts/install_keeper.sh` copies it
+outside any checkout and loads its launch agent (every 300 s), and the hook runs the installer when the keeper is missing.
+
 A watcher reads only its run's log. `ExecutionDoesNotExist` alone leaves status
 unknown; after a confirmed runtime restart, resolve the new execution and
 correlate it with the run's retained state.
