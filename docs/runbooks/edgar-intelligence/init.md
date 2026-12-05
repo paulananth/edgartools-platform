@@ -12,7 +12,7 @@ a connection value.
 
 **Run every step, 1 to 9, in order, and say which ran.** The readiness gate (step 9) reads the result of steps 2b to 8b (steps 5 to 7 by its
 `REGISTERED` check, step 8b by `MIRRORED`) but does not run them: a store reset and given its schemas, with the registration, rules and worker grants skipped, passed an
-earlier gate, and every load step then stopped within seconds at "permission denied for schema mdm".
+earlier gate, and every load subpipeline then stopped within seconds at "permission denied for schema mdm".
 
 The stores folder is `~/.config/edgartools/hosted/`, one folder for the store: `owner.env` (the owner login, `DATA_URL`, `CONTROL_URL` and `CONFIG_URL`),
 `worker.env` (the runtime logins and the manifest root), `governance.env` (the registration login). `load --stores`
@@ -96,8 +96,8 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
 8. **Catalog (its own step, no gate of a load).** A catalog (the [openmetadata skill](../../../skills/openmetadata/SKILL.md)) describes the rules, so a reset of the stores
    changes none of it, but its text may have moved since it was last published. With the catalog's private file sourced:
    `edgar-warehouse rules catalog --root rules publish`, then `... check`. Done when `check` prints `confirmed` with no differences.
-   The statuses it already holds for the steps are the previous load's history; the new load's statuses supersede them (see
-   [data-operations](../../../skills/data-operations/SKILL.md#publish-a-steps-status-to-the-catalog)).
+   The statuses it already holds for the subpipelines are the previous load's history; the new load's statuses supersede them (see
+   [data-operations](../../../skills/data-operations/SKILL.md#publish-a-subpipelines-quality-results-and-status-to-the-catalog)).
 
 8b. **First mirror** (data-platform's [hosted mirroring guide](../../../skills/data-platform/HOSTED-MIRRORING.md#at-init-mirror-only-what-gold-reads)).
    Step 6 creates the source tables before any load. For a fresh instance, run the exposure checks,
@@ -117,38 +117,38 @@ A missing grant or login that a command names is a gap to fix through the centra
 
 ## Load a fresh store
 
-`rules/load-jobs.yaml` holds the order of every source and target, each one's inputs (its source names every delivery's folder in `sources/<source>/inputs.yaml`; a step's name holds no date), workers and the facts and revision no capture states, and
+`rules/load-jobs.yaml` lists the source and target for each subpipeline, its dependencies, inputs (the source names each delivery's folder in `sources/<source>/inputs.yaml`), workers, and the facts and revision no capture states, and
 `scripts/load_jobs.py` runs it, so a store is loaded the same way every time and nobody rewrites the list:
 
-After truncating tables for a full reload, confirm the state is fresh with zero done steps, and take the step
-count from the current loader's job list. Start the complete plan with `bash infra/load-pipeline/load.sh` (no step
+After truncating tables for a full reload, confirm the state is fresh with zero done subpipelines, and take the subpipeline
+count from the current loader's job list. Start the complete plan with `bash infra/load-pipeline/load.sh` (no subpipeline
 arguments): with no `RUN` set it makes a fresh label (`run-label.sh`, never one used before) and prints it. Set
 `RUN=<that label>` only to resume this same load.
 
-A load runs only in the loader image the build published from `main`, started by `infra/load-pipeline/load.sh [--plan|--force] [--finish] <step>...`
+A load runs only in the loader image the build published from `main`, started by `infra/load-pipeline/load.sh [--plan|--force] [--finish] <subpipeline>...`
 (data-operations, HOSTED-LOADS.md, "Where a load runs"). In a checkout `load_jobs.py` reads (`--plan`, `--list`, `--status`) and
 refuses to start, resume or finish a load. The commands below are what the image's worker runs:
 
 ```bash
-python <data-operations skill>/scripts/load_jobs.py --plan     # documents and bundles per step; writes nothing
-python <data-operations skill>/scripts/load_jobs.py --auto      # watch the loads; start each ready step when a slot is free
-python <data-operations skill>/scripts/load_jobs.py            # one process, the steps in file order; stays awake
-python <data-operations skill>/scripts/load_jobs.py --from <step>   # carry on; a step that is done costs one call
+python <data-operations skill>/scripts/load_jobs.py --plan     # documents and bundles per subpipeline; writes nothing
+python <data-operations skill>/scripts/load_jobs.py --auto      # watch the loads; start each ready subpipeline when a slot is free
+python <data-operations skill>/scripts/load_jobs.py            # one process, the subpipelines in file order; stays awake
+python <data-operations skill>/scripts/load_jobs.py --from <subpipeline>   # carry on; a subpipeline that is done costs one call
 ```
 
-**`load.sh` is the way to load a store**: the state machine runs every lane at once, and each lane takes the next step whose waits are done until none is left. `load_jobs.py --auto` is the scheduler for a machine that cannot run every lane at once (the command above, in the image). It starts the steps whose waits are done, longest
+**`load.sh` is the way to load a store**: the state machine runs every lane at once, and each lane takes the next subpipeline whose waits are done until none is left. `load_jobs.py --auto` is the scheduler for a machine that cannot run every lane at once (the command above, in the image). It starts the subpipelines whose waits are done, longest
 first, while a slot is free (`--slots`, by default half the machine's gigabytes, at most its cores, at least two) and the machine has
-headroom (a load average under one and a half times the cores, and memory not short: swap over three quarters used counts only while less than a quarter of memory is free, since the system keeps swap long after the load that filled it; under a tenth of memory free presses on its own, and an unreadable memory counts as short); it also reads the database as the reader login (a step starts only while fewer than three sessions wait on locks, none for a minute, and
-less than four fifths of its connections are in use), and it starts one step a
-cycle, since the load average lags. It changes no running step's workers: those change only by the limits stated for the load
-(HOSTED-LOADS, "Adjusting a running load"). Priorities and the projected end use each step's measured minutes (its first start to its `done` line) where it has run, and
-an estimate where it has not: its bound times the share of its bound the done steps used. A running step that outruns its
+headroom (a load average under one and a half times the cores, and memory not short: swap over three quarters used counts only while less than a quarter of memory is free, since the system keeps swap long after the load that filled it; under a tenth of memory free presses on its own, and an unreadable memory counts as short); it also reads the database as the reader login (a subpipeline starts only while fewer than three sessions wait on locks, none for a minute, and
+less than four fifths of its connections are in use), and it starts one subpipeline a
+cycle, since the load average lags. It changes no running subpipeline's workers: those change only by the limits stated for the load
+(HOSTED-LOADS, "Adjusting a running load"). Priorities and the projected end use each subpipeline's measured minutes (its first start to its `done` line) where it has run, and
+an estimate where it has not: its bound times the share of its bound the done subpipelines used. A running subpipeline that outruns its
 estimate has disproved it, and the projection then counts its bound, so it is an upper bound, never a promise. With `--hours H` or
 `--deadline HH:MM ET` the run is held to that schedule: a run behind it is allowed twice the cores in load, and at the
 deadline the miss is reported once, naming what is left, while every load goes on (a deadline never stops one; the run says how long
-after it the last step finished). A step that uses up its attempts blocks whatever waits for it; the
-rest carry on, and the scheduler stops, naming what cannot start, when nothing else can. Every step runs as
-`load_jobs.py --only <step>`, so the attempts and the one-load-of-a-source-and-target rule are the same as by hand.
+after it the last subpipeline finished). A subpipeline that uses up its attempts blocks whatever waits for it; the
+rest carry on, and the scheduler stops, naming what cannot start, when nothing else can. Every subpipeline runs as
+`load_jobs.py --only <subpipeline>`, so the attempts and the one-load-of-a-source-and-target rule are the same as by hand.
 
 **A fresh store starts a fresh state file, and a run label can be used again.** The run's `done` lines are read from
 `chain-<RUN>.log`, which names the store it belongs to: its instance (by the address, never shown) and its database's creation
@@ -158,23 +158,23 @@ again) sets it aside beside it (`chain-<RUN>.log.<store>`, `.<store>-<generation
 so an earlier load's lines never satisfy a wait and never stop a run. A generation that cannot be read changes nothing, and a file written without one (from before generations, or while it was unreadable) is trusted and learns it the next time it can be read; only from then is a reset of the stores caught for that file, so a label used again right after a reset should be a new one when the file is older than the generations. `--status` prints when the next run would set the file aside, and does not count its done lines.
 `--adopt-state` is for the operator who says an unmarked file is this store's and keeps it.
 
-A fresh store takes hours, and the shape is the same each time. The longest step is the GLEIF merge, which holds the mastering lease, so a step that
+A fresh store takes hours, and the shape is the same each time. The longest subpipeline is the GLEIF merge, which holds the mastering lease, so a subpipeline that
 writes silver for the same masters shows no CPU, no session and no rows until that merge ends, then runs at once: `--status` says "no sign of work"
-for it, and the log of a step with one document stays silent. That is a wait, not a stall; read the leases (below) before stopping anything. The finish
-(`--finish`) follows the last step and builds the links tables, `master_binding` and `set_aside` whole from the stored records; no silver row is rewritten.
+for it, and the log of a subpipeline with one document stays silent. That is a wait, not a stall; read the leases (below) before stopping anything. The finish
+(`--finish`) follows the last subpipeline and builds the links tables, `master_binding` and `set_aside` whole from the stored records; no silver row is rewritten.
 
-Masters come first and each source's silver target last, so silver rows find their masters as they land; a silver step
+Masters come first and each source's silver target last, so silver rows find their masters as they land; a silver subpipeline
 needs none before it (a row lands with its link key and finds its master by a join on `master_binding`, which `--finish` builds). A source's later
-delivery is a new publication and carries the next `--revision`. The load stops at the first step that does not finish
-in its attempts and names why in that step's log. After the last step it builds the links tables and `master_binding` once (`--finish` runs only those; the
-name-search lookups are built only on `--finish --lookups`, since a load reads none of them and only the context search does). Check a running load every 30 minutes; a step that stops reports at its
+delivery is a new publication and carries the next `--revision`. The load stops at the first subpipeline that does not finish
+in its attempts and names why in that subpipeline's log. After the last subpipeline it builds the links tables and `master_binding` once (`--finish` runs only those; the
+name-search lookups are built only on `--finish --lookups`, since a load reads none of them and only the context search does). Check a running load every 30 minutes; a subpipeline that stops reports at its
 check, never on a tighter loop.
 
 ### The links tables and `master_binding` are built once
 
 The links tables and `master_binding` (each source key's master) are built whole from every stored record
 (`edgar-warehouse silver links`), so no target carries a step for them. No master id is written on a silver row. A `load` run alone builds it after its last bundle when it mastered anything; a load that is one of several
-passes `--no-links` and the last step builds it (the load's `--finish`). A newly mastered record can be the end a
+passes `--no-links` and the last subpipeline builds it (the load's `--finish`). A newly mastered record can be the end a
 stored link waited for, so any load that masters builds, whatever its source states.
 
 ### Dependencies between loads
@@ -194,7 +194,7 @@ rules state three kinds of ordering:
 
 Everything else runs at the same time. The load jobs file states the order only as `waits_for`: the preferred and the must edges.
 Tests hold every wait to one of the two and every preferred edge to a wait, so a rule change that adds a dependency fails a test
-until the load jobs follow it. No step names a lane: a lane is a slot that takes the next ready step, and the loads that take
+until the load jobs follow it. No subpipeline names a lane: a lane is a slot that takes the next ready subpipeline, and the loads that take
 turns do so by the engine's own database lock.
 
 By hand, instead of `--auto`:
@@ -205,44 +205,44 @@ for lane in $(seq "$(python <data-operations skill>/scripts/load_jobs.py --lane-
 python <data-operations skill>/scripts/load_jobs.py --finish          # once every lane has ended successfully
 ```
 
-A step also waits for any other load of its own source and target to end.
+A subpipeline also waits for any other load of its own source and target to end.
 
 #### Fit the whole load into the window
 
-The window is met by the longest chain of steps that wait on one another, never by the sum of the steps. Plan it from
+The window is met by the longest chain of subpipelines that wait on one another, never by the sum of the subpipelines. Plan it from
 the rules:
 
-1. Print the edges: `python <data-operations skill>/scripts/infer_dependencies.py`. A step with no edge to a step still
+1. Print the edges: `python <data-operations skill>/scripts/infer_dependencies.py`. A subpipeline with no edge to a subpipeline still
    to run is ready at once.
 2. Declare a wait only for a dependency: a preferred edge, or a later batch of a source's records after the batch before it.
    A wait that is not needed leaves lanes idle.
-3. Every lane starts at once and takes the ready step whose `priority`, then whose own `minutes` plus the longest chain of
-   steps that wait on it, comes first.
-4. Read the critical path from the logs, not the plan: the step still running when the other lanes have ended sets the
-   total. If it is not the step the plan named, a step waited for something the rules do not state; fix the load jobs file
+3. Every lane starts at once and takes the ready subpipeline whose `priority`, then whose own `minutes` plus the longest chain of
+   subpipelines that wait on it, comes first.
+4. Read the critical path from the logs, not the plan: the subpipeline still running when the other lanes have ended sets the
+   total. If it is not the subpipeline the plan named, a subpipeline waited for something the rules do not state; fix the load jobs file
    and its test (`tests/unit/test_load_jobs.py` holds each wait to the inference).
 5. The lanes are as many as the workers the load carries (see daily run, "Resource sizing"). Memory in use beyond the
    machine's, shown by short memory (swap used while little is free) and a load average above the cores, slows every lane:
-   size the compute or the store, never the order of steps.
+   size the compute or the store, never the order of subpipelines.
 
-**`--plan` proves the documents, not the rest.** It counts what each step would read; it does not open a file a step reads
+**`--plan` proves the documents, not the rest.** It counts what each subpipeline would read; it does not open a file a subpipeline reads
 beside its capture, and it does not write, so it cannot find a missing right. A fresh store's first minutes find them:
-a step that uses up its attempts (the load jobs file sets them for each step) stops what waits on it and is named. Read its reason where the step's log points, the stores folder's
-`load-errors.log` (one file for every step, rotated at 10 MiB into `load-errors.log.1` and gzipped `.2.gz` to `.5.gz`: find the step's own command and its last lines), fix the cause, and run the
-load again; a step that is done costs one call. A silver step that reports "a value is not its column's type or a storage
+a subpipeline that uses up its attempts (the load jobs file sets them for each subpipeline) stops what waits on it and is named. Read its reason where the subpipeline's log points, the stores folder's
+`load-errors.log` (one file for every subpipeline, rotated at 10 MiB into `load-errors.log.1` and gzipped `.2.gz` to `.5.gz`: find the subpipeline's own command and its last lines), fix the cause, and run the
+load again; a subpipeline that is done costs one call. A silver subpipeline that reports "a value is not its column's type or a storage
 constraint refused the delivery" adds the database's SQLSTATE and the constraint or column it names; a SQLSTATE
 42501 is a missing right, not a value.
 
 #### Files a load needs beside its capture
 
 Some sources read a second file kept in their own capture folder, which no other load supplies. Such a load is **Needs**: it
-stops until the file is there, with the reason above. The load jobs file's steps for
+stops until the file is there, with the reason above. The load jobs file's subpipelines for
 these sources name the file by its fact (`facts`); the file is an additive copy of one already on this machine, with its
 receipt (the file, its bytes and its sha256), never a provider request.
 
 | Source | File | Where it comes from |
 |---|---|---|
-| OpenFIGI (every capture folder it loads) | the SEC's `company_tickers_exchange` file dated the step's `ticker_file_date` fact (the rules read whichever file is there and stamp that fact on the rows, so the date is the operator's to keep right) | the SEC Company capture that retained it (`bronze/reference/sec/company_tickers_exchange/<year>/<month>/<day>/`); copy it to `company_tickers_exchange/<year>/<month>/<day>/company_tickers_exchange.json` in the OpenFIGI capture folder, check its sha256 against the Company capture's receipt, and append its receipt line to the folder's `receipts.jsonl` |
+| OpenFIGI (every capture folder it loads) | the SEC's `company_tickers_exchange` file dated the subpipeline's `ticker_file_date` fact (the rules read whichever file is there and stamp that fact on the rows, so the date is the operator's to keep right) | the SEC Company capture that retained it (`bronze/reference/sec/company_tickers_exchange/<year>/<month>/<day>/`); copy it to `company_tickers_exchange/<year>/<month>/<day>/company_tickers_exchange.json` in the OpenFIGI capture folder, check its sha256 against the Company capture's receipt, and append its receipt line to the folder's `receipts.jsonl` |
 
 #### Examples: this store's dependencies
 
@@ -256,20 +256,20 @@ quarter's N-CEN registrants and advisers have nothing to follow, so they start a
 
 ## Load priority
 
-When several steps can start at once, `load_jobs.py --auto` starts them in the order of the load jobs file's `priority`, then the longest
-chain behind a step (its own time plus the longest run of steps waiting on it, by measured times). A priority orders only what is ready:
-a step still waits for its `waits_for`. The rule that sets a tier, and the measured chain that placed each step in it
+When several subpipelines can start at once, `load_jobs.py --auto` starts them in the order of the load jobs file's `priority`, then the longest
+chain behind a subpipeline (its own time plus the longest run of subpipelines waiting on it, by measured times). A priority orders only what is ready:
+a subpipeline still waits for its `waits_for`. The rule that sets a tier, and the measured chain that placed each subpipeline in it
 from the first full load, so a change of tier is a change of evidence (edit `priority` in `rules/load-jobs.yaml`; a test holds this
 table to that file):
 
-| Priority | Steps | Why |
+| Priority | Subpipelines | Why |
 |---|---|---|
-| 1 | `13f-filings`, `registration`, `ipo`, `company`, `nport-security`, `gleif-pairs`, `gleif`, `openfigi-answers` | The critical path: 100 minutes or more of chain behind each (measured: 242, 222, 214, 162, 147, 135, 134 and 111). `company` and `gleif-pairs` hold GLEIF behind them; `13f-filings`, `registration` and `ipo` are among the longest steps and start first |
+| 1 | `13f-filings`, `registration`, `ipo`, `company`, `nport-security`, `gleif-pairs`, `gleif`, `openfigi-answers` | The critical path: 100 minutes or more of chain behind each (measured: 242, 222, 214, 162, 147, 135, 134 and 111). `company` and `gleif-pairs` hold GLEIF behind them; `13f-filings`, `registration` and `ipo` are among the longest subpipelines and start first |
 | 2 | `company-facts`, `nport-security-silver`, `person` | 30 to under 100 minutes of chain (measured: 90, 90 and 50): long, but nothing waits on them |
-| 3 | every other step | Under 30 minutes of chain (the longest measured: 28) |
+| 3 | every other subpipeline | Under 30 minutes of chain (the longest measured: 28) |
 
-Every other step is priority 3, and a step added without a `priority` is priority 3. Measure again after a load that changed the
-critical path (`load_jobs.py --status --run <RUN>` shows its progress and `chain-<RUN>.log` its time) and move a step only on that evidence.
+Every other subpipeline is priority 3, and a subpipeline added without a `priority` is priority 3. Measure again after a load that changed the
+critical path (`load_jobs.py --status --run <RUN>` shows its progress and `chain-<RUN>.log` its time) and move a subpipeline only on that evidence.
 
 ## Mirror the final tables
 

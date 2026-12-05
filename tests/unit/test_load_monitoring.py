@@ -45,23 +45,23 @@ def test_every_state_has_one_code_and_not_running_or_complete_is_grey_running_or
 
 def test_once_the_load_is_complete_every_step_is_grey_and_the_done_count_stays():
     text = exporter.render({**SNAPSHOT, "complete": True})
-    assert 'load_step_state{source="alpha",step="a1"} 7' in text and 'load_step_state{source="alpha",step="c1"} 7' in text
-    assert "load_complete 1" in text and 'load_steps{state="done"} 1' in text
+    assert 'load_subpipeline_state{source="alpha",subpipeline="a1"} 7' in text and 'load_subpipeline_state{source="alpha",subpipeline="c1"} 7' in text
+    assert "load_complete 1" in text and 'load_subpipelines{state="done"} 1' in text
     running = exporter.render(SNAPSHOT)
-    assert "load_complete 0" in running and 'load_step_state{source="alpha",step="a1"} 5' in running
+    assert "load_complete 0" in running and 'load_subpipeline_state{source="alpha",subpipeline="a1"} 5' in running
 
 
 def test_the_exporter_writes_a_code_per_step_and_a_count_per_state_zeros_included():
     text = exporter.render(SNAPSHOT)
-    assert 'load_step_state{source="alpha",step="a1"} 5' in text and 'load_step_state{source="alpha",step="c1"} 6' in text
+    assert 'load_subpipeline_state{source="alpha",subpipeline="a1"} 5' in text and 'load_subpipeline_state{source="alpha",subpipeline="c1"} 6' in text
     for state in design.CODE:
-        assert f'load_steps{{state="{state}"}}' in text
-    assert 'load_steps{state="stalled"} 0' in text and "load_machine_load_per_core 0.5" in text
-    assert 'load_step_attempt{lane="2",step="b\\"1"} 2' in text  # a quote in a label is escaped
+        assert f'load_subpipelines{{state="{state}"}}' in text
+    assert 'load_subpipelines{state="stalled"} 0' in text and "load_machine_load_per_core 0.5" in text
+    assert 'load_subpipeline_attempt{lane="2",subpipeline="b\\"1"} 2' in text  # a quote in a label is escaped
 
 
 def test_a_step_that_waits_carries_what_it_waits_for():
-    assert 'load_step_info{lane="2",source="beta",step="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
+    assert 'load_subpipeline_info{lane="2",source="beta",subpipeline="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
 
 
 def test_lane_occupancy_includes_claimed_work_before_the_load_process_starts():
@@ -73,8 +73,8 @@ def test_lane_occupancy_includes_claimed_work_before_the_load_process_starts():
         return {line for line in exporter.render(reading).splitlines() if line.startswith("load_lane_occupied{")}
 
     assert occupancy(snapshot) == {
-        'load_lane_occupied{lane="2",source="beta",step="b\\"1",activity="running"} 1',
-        'load_lane_occupied{lane="4",source="beta",step="unstarted",activity="claimed"} 1',
+        'load_lane_occupied{lane="2",source="beta",subpipeline="b\\"1",activity="running"} 1',
+        'load_lane_occupied{lane="4",source="beta",subpipeline="unstarted",activity="claimed"} 1',
     }
     assert not occupancy({**snapshot, "complete": True})
 
@@ -117,6 +117,15 @@ def test_the_lane_board_maps_every_state_to_its_token_colour():
     assert all(meaning in lanes["description"] for *_, meaning in design.STATES)
 
 
+def test_lanes_in_use_reads_occupancy_with_current_and_legacy_labels():
+    panel = next(panel for panel in dashboard.build()["panels"] if panel["title"] == "Lanes in use now")
+    (query,) = panel["targets"]
+    assert query["instant"]
+    assert 'load_lane_occupied{subpipeline!=""} @ end()' in query["expr"]
+    assert 'load_lane_occupied{step!=""} @ end()' in query["expr"]
+    assert panel["transformations"][-1]["options"]["renameByName"]["activity"] == "Activity"
+
+
 def test_thresholds_are_the_chains_own_limits():
     by_title = {p["title"]: p for p in dashboard.build()["panels"]}
     steps = lambda title: [s["value"] for s in by_title[title]["fieldConfig"]["defaults"]["thresholds"]["steps"]]
@@ -134,7 +143,7 @@ def test_the_dashboard_is_code_in_eastern_time_with_restart_and_failure_marks():
     assert board["editable"] is False and board["timezone"] == "America/New_York"
     assert {a["name"] for a in board["annotations"]["list"]} == {"Restarts", "Failures", "Load complete"}
     complete = next(a for a in board["annotations"]["list"] if a["name"] == "Load complete")
-    assert "load_complete" in complete["expr"] and "{{step}}" not in complete["textFormat"]
+    assert "load_complete" in complete["expr"] and "{{subpipeline}}" not in complete["textFormat"]
 
 
 def test_a_stale_or_checkout_bound_compose_file_is_refused():
@@ -151,20 +160,20 @@ def test_the_compose_file_mounts_nothing_from_the_checkout():
 
 def test_a_running_step_publishes_the_cause_its_five_whys_end_on_and_the_table_shows_it():
     text = exporter.render(SNAPSHOT)
-    assert 'load_step_cause{lane="2",step="b\\"1",cause="the store reads the table from disk (\\"cache misses\\")"} 1' in text
+    assert 'load_subpipeline_cause{lane="2",subpipeline="b\\"1",cause="the store reads the table from disk (\\"cache misses\\")"} 1' in text
     running = dashboard.running_table()
-    assert any("load_step_cause" in t["expr"] for t in running["targets"])
+    assert any("load_subpipeline_cause" in t["expr"] for t in running["targets"])
     assert "Why" in str(running["transformations"])
 
 
 def test_a_step_that_is_not_progressing_publishes_all_five_whys_and_a_panel_lists_them():
     text = exporter.render(SNAPSHOT)
     for number, words in enumerate(["a", "b", "c", "d"], 1):
-        assert f'load_step_why{{lane="2",step="b\\"1",number="{number}",why="{words}"}} 1' in text
+        assert f'load_subpipeline_why{{lane="2",subpipeline="b\\"1",number="{number}",why="{words}"}} 1' in text
     healthy = {**SNAPSHOT, "running": [{**SNAPSHOT["running"][0], "kind": "progressing"}]}
-    assert "load_step_why" not in exporter.render(healthy)  # a step that works has no whys to show
+    assert "load_subpipeline_why" not in exporter.render(healthy)  # a step that works has no whys to show
     panel = dashboard.whys_table()
-    assert any("load_step_why" in t["expr"] for t in panel["targets"]) and "Because" in str(panel["transformations"])
+    assert any("load_subpipeline_why" in t["expr"] for t in panel["targets"]) and "Because" in str(panel["transformations"])
     assert panel in dashboard.build()["panels"] and panel["description"]
 
 
@@ -295,13 +304,13 @@ def prometheus_load_response(run_hash="5e09562eab856465261e35c5fbf0b4e0874cafa93
         sample("load_monitor_up", 1),
         sample("load_monitor_snapshot_age_seconds", 3),
         sample("load_monitor_run_info", 1, run_hash=run_hash),
-        sample("load_steps_total", 3),
+        sample("load_subpipelines_total", 3),
         sample("load_complete", complete),
-        *(sample("load_steps", count, state=name) for name, count in counts.items()),
-        sample("load_step_info", 1, lane="2", step="mastering", state=state, waits_for=""),
-        sample("load_step_attempt", attempt, lane="2", step="mastering"),
-        sample("load_step_bundles_completed", bundles, lane="2", step="mastering"),
-        sample("load_step_bundles_total", bundle_total, lane="2", step="mastering"),
+        *(sample("load_subpipelines", count, state=name) for name, count in counts.items()),
+        sample("load_subpipeline_info", 1, lane="2", subpipeline="mastering", state=state, waits_for=""),
+        sample("load_subpipeline_attempt", attempt, lane="2", subpipeline="mastering"),
+        sample("load_subpipeline_bundles_completed", bundles, lane="2", subpipeline="mastering"),
+        sample("load_subpipeline_bundles_total", bundle_total, lane="2", subpipeline="mastering"),
     ]}}
 
 
@@ -309,7 +318,7 @@ def test_prometheus_agent_relay_reports_initial_state_changes_and_no_poll_noise(
     relay = progress_relay.ProgressRelay("demo-run")
     first = progress_relay.parse_query_response(prometheus_load_response())
     assert relay.observe(first) == [
-        "LOAD_PROGRESS demo-run: 1/3 steps complete; 1 active, 0 waiting, 1 failed; 2/mastering bundles 2/100."
+        "LOAD_PROGRESS demo-run: 1/3 subpipelines complete; 1 active, 0 waiting, 1 failed; 2/mastering bundles 2/100."
     ]
     assert relay.observe(first) == []
 
@@ -317,14 +326,14 @@ def test_prometheus_agent_relay_reports_initial_state_changes_and_no_poll_noise(
         prometheus_load_response(state="stalled", bundles=4, bundle_total=100, attempt=2))
     assert relay.observe(changed) == [
         "LOAD_PROGRESS demo-run: 2/mastering restarted (attempt 2); 2/mastering stalled; "
-        "1/3 steps complete; 1 active, 0 waiting, 1 failed."
+        "1/3 subpipelines complete; 1 active, 0 waiting, 1 failed."
     ]
     assert relay.observe(changed) == []
     advanced = progress_relay.parse_query_response(
         prometheus_load_response(state="stalled", bundles=7, bundle_total=100, attempt=2))
     assert relay.observe(advanced) == [
         "LOAD_PROGRESS demo-run: 2/mastering bundles 7/100; "
-        "1/3 steps complete; 1 active, 0 waiting, 1 failed."
+        "1/3 subpipelines complete; 1 active, 0 waiting, 1 failed."
     ]
     assert relay.observe(advanced) == []
 
@@ -333,13 +342,13 @@ def test_prometheus_agent_relay_reports_initial_state_changes_and_no_poll_noise(
         "LOAD_PROGRESS demo-run: status unavailable — Prometheus is not serving this run; refusing mismatched progress."
     ]
     assert relay.observe(advanced) == [
-        "LOAD_PROGRESS demo-run: monitoring restored; 1/3 steps complete; 1 active, 0 waiting, 1 failed; "
+        "LOAD_PROGRESS demo-run: monitoring restored; 1/3 subpipelines complete; 1 active, 0 waiting, 1 failed; "
         "2/mastering bundles 7/100."
     ]
 
     complete = progress_relay.parse_query_response(
         prometheus_load_response(state="done", bundles=6, complete=1, done=3, failed="none"))
-    assert relay.observe(complete) == ["LOAD_PROGRESS demo-run: COMPLETE — 3/3 steps complete."]
+    assert relay.observe(complete) == ["LOAD_PROGRESS demo-run: COMPLETE — 3/3 subpipelines complete."]
     assert relay.observe(complete) == []
 
 
@@ -347,8 +356,8 @@ def test_exporter_publishes_run_fingerprint_and_measured_bundle_counts():
     row = {**SNAPSHOT["running"][0], "bundles": (4, 8)}
     text = exporter.render({**SNAPSHOT, "run": "demo-run", "running": [row]})
     assert 'load_monitor_run_info{run_hash="5e09562eab856465261e35c5fbf0b4e0874cafa93c19e5729b225f3f6fbc453b"} 1' in text
-    assert 'load_step_bundles_completed{lane="2",step="b\\"1"} 4' in text
-    assert 'load_step_bundles_total{lane="2",step="b\\"1"} 8' in text
+    assert 'load_subpipeline_bundles_completed{lane="2",subpipeline="b\\"1"} 4' in text
+    assert 'load_subpipeline_bundles_total{lane="2",subpipeline="b\\"1"} 8' in text
 
 
 def test_agent_relay_queries_the_existing_prometheus_datasource():

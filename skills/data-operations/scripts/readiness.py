@@ -277,7 +277,7 @@ def state_facts(env: dict) -> dict | None:
         path = load_jobs.LOGS / f"chain-{load_jobs.RUN}.log"
         text = path.read_text() if path.exists() else ""
         return {"verdict": load_jobs.state_verdict(text, load_jobs.store_id(url), generation),
-                "done_steps": len(load_jobs.done_steps(path)) if path.exists() else 0}
+                "done_steps": len(load_jobs.done_subpipelines(path)) if path.exists() else 0}
     except Exception:  # noqa: BLE001
         return None
 

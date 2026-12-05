@@ -25,7 +25,7 @@ def test_a_stated_limit_is_read_as_it_is_written(value):
     ('{"store_workers": 0}', "store_workers is not a positive whole number"),
     ('{"store_workers": 2.5}', "store_workers is not a positive whole number"),
     ('{"store_workers": true}', "store_workers is not a positive whole number"),
-    ('{"steps": {"nobody": 2}}', "no step named nobody"),
+    ('{"steps": {"nobody": 2}}', "no subpipeline named nobody"),
     ('{"steps": {"company": "2"}}', "the workers of company is not a positive whole number"),
     ('{"paused_lanes": ["Z"]}', "no lane named Z"),
     ('{"paused_lanes": ["0"]}', "no lane named 0"),
@@ -59,7 +59,7 @@ def test_set_changes_only_what_it_names_and_refuses_a_wrong_name_without_writing
     assert held.written[-1] == {"store_workers": 8, "paused_lanes": ["1"], "drain": True, "reason": "end it"}
     assert load_limits.main(["set", "--clear"], client=lambda: held) == 0 and held.written[-1] == {}
     assert load_limits.main(["set", "--step", "nobody=3"], client=lambda: held) == 1 and len(held.written) == 3
-    assert "no step named nobody" in capsys.readouterr().err
+    assert "no subpipeline named nobody" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("before, change", [

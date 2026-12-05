@@ -113,7 +113,7 @@ def test_the_state_machine_runs_readiness_then_the_given_steps_in_order_and_stop
     for task in (states["Readiness"], step, states["Finish"]):
         assert task["Resource"] == "${activity}" and task["HeartbeatSeconds"] > 2 * activity_worker.HEARTBEAT_SECONDS
     chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
-    assert not [s["name"] for s in chain["steps"] if f'"{s["name"]}"' in MACHINE.read_text()]
+    assert not [s["name"] for s in chain["subpipelines"] if f'"{s["name"]}"' in MACHINE.read_text()]
 
 
 def test_every_variable_the_compose_file_requires_is_set_before_load_sh_first_runs_compose():
@@ -189,7 +189,7 @@ def test_the_state_machine_names_no_step_so_the_load_jobs_file_alone_decides_wha
     in the image at run time."""
     text = MACHINE.read_text()
     chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
-    assert not sorted(s["name"] for s in chain["steps"] if f'"{s["name"]}"' in text)
+    assert not sorted(s["name"] for s in chain["subpipelines"] if f'"{s["name"]}"' in text)
 
 
 def test_each_load_gets_its_own_activity_so_no_poller_of_an_older_worker_takes_its_tasks():

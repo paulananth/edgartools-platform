@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Load every captured source into one store, in the order rules/load-jobs.yaml gives.
+"""Load captured sources into one store using subpipelines and dependencies from rules/load-jobs.yaml.
 
-    python load_jobs.py --list               the steps, in order
-    python load_jobs.py --plan               what each step would load (documents and bundles); writes nothing
+    python load_jobs.py --list               the subpipelines, in order
+    python load_jobs.py --plan               what each subpipeline would load (documents and bundles); writes nothing
     python load_jobs.py                      all the load jobs, then the links tables and master_binding
-    python load_jobs.py --from <step>        carry on from a step (a done step costs one call: nothing is loaded twice)
-    python load_jobs.py --only <step>        one step
-    python load_jobs.py --lane <number>      one lane: takes ready step after ready step; run `--lane-count` of them at once
+    python load_jobs.py --from <subpipeline>        carry on from a subpipeline (a done subpipeline costs one call: nothing is loaded twice)
+    python load_jobs.py --only <subpipeline>        one subpipeline
+    python load_jobs.py --lane <number>      one lane: takes ready subpipeline after ready subpipeline; run `--lane-count` of them at once
     python load_jobs.py --begin              mark a load's start in the load jobs state, before its lanes start
     python load_jobs.py --finish             only what follows the loads, once every lane is done
-    python load_jobs.py --catalog-status     publish the catalog quality results and status of every step already done
+    python load_jobs.py --catalog-status     publish the catalog quality results and status of every subpipeline already done
     python load_jobs.py --finish --lookups   the same, with the name-search lookups built first (only the context search needs them)
     python load_jobs.py --status --run <label>  what the named load is doing: progress, rate, processes, a verdict
-    python load_jobs.py --status --json --run <label>  the named load's state and the running steps, stores and machine
+    python load_jobs.py --status --json --run <label>  the named load's state and the running subpipelines, stores and machine
     python load_jobs.py --auto [--slots N] [--hours H | --deadline HH:MM]
-                                              watch the loads: start each ready step when a slot is free, with its workers held
+                                              watch the loads: start each ready subpipeline when a slot is free, with its workers held
                                               to --capacity, report a missed deadline and go on (see `auto`)
 
-A running load follows the limits stated outside it (`load_limits.py`): the database's workers, a step's workers, paused
+A running load follows the limits stated outside it (`load_limits.py`): the database's workers, a subpipeline's workers, paused
 lanes and drain. It decides none of them.
 
-Each step is the same resumable `load` command, run again until it finishes (a stopped attempt names why in its log and
-the next carries on from where it stopped). The load stops at the first step that does not finish in its attempts.
+Each subpipeline is the same resumable `load` command, run again until it finishes (a stopped attempt names why in its log and
+the next carries on from where it stopped). The load stops at the first subpipeline that does not finish in its attempts.
 STORES (default ~/.config/edgartools/hosted) is the stores folder, whose worker.env holds the logins; CAPTURES
 (a folder, or s3://bucket/prefix, read where it is) and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
 capture runs are the load jobs file's `capture_label`). The machine stays awake for all the load jobs
@@ -61,7 +61,7 @@ STORES = Path(os.environ.get("STORES") or HOME / ".config/edgartools/hosted")
 CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
-FORCE = "LOAD_FORCE"  # set by `--force` to the load's time (UTC) for this process and the steps it starts: a load is forced as a whole
+FORCE = "LOAD_FORCE"  # set by `--force` to the load's time (UTC) for this process and the subpipelines it starts: a load is forced as a whole
 def engine_command(environ: dict) -> list[str]:
     """The command that runs `edgar-warehouse`: the executable `EDGAR_WAREHOUSE` names (a checkout whose environment is
     built elsewhere), else `uv run --no-sync` in the checkout."""
@@ -87,48 +87,48 @@ def worker_env() -> dict:
     return load_env(path) if path.exists() else {}
 
 
-def resolve_input(step: dict, sources: Path) -> dict:
-    """The step with its `deliveries`, read from its source's `inputs.yaml`, which holds the inputs by name: the ones the step
+def resolve_input(subpipeline: dict, sources: Path) -> dict:
+    """The subpipeline with its `deliveries`, read from its source's `inputs.yaml`, which holds the inputs by name: the ones the subpipeline
     names with `input` (a name, or a list of names), else every one, in that order. An input is one folder (`folder`), or every
-    complete folder a pattern names (`folders`, see `found`). A step is named after what it loads, never after a file. Each
-    delivery has its own capture run: the step's, then the delivery's name (or its `capture_name`; empty for a delivery loaded
-    under the step's alone), so a delivery added to the file, or a folder found beside the others, renames no earlier one's.
+    complete folder a pattern names (`folders`, see `found`). A subpipeline is named after what it loads, never after a file. Each
+    delivery has its own capture run: the subpipeline's, then the delivery's name (or its `capture_name`; empty for a delivery loaded
+    under the subpipeline's alone), so a delivery added to the file, or a folder found beside the others, renames no earlier one's.
     The `facts` and `revision` that belong to one file are its delivery's."""
-    if "source" not in step:
-        return step
-    path = sources / step["source"] / "inputs.yaml"
+    if "source" not in subpipeline:
+        return subpipeline
+    path = sources / subpipeline["source"] / "inputs.yaml"
     held = {}
     if path.exists():
         held = (yaml.safe_load(path.read_text()) or {}).get("inputs") or {}
     if not held:
-        raise ValueError(f"{step['name']}: names no input, and {step['source']} holds none")
-    wanted = step.get("input", list(held))
+        raise ValueError(f"{subpipeline['name']}: names no input, and {subpipeline['source']} holds none")
+    wanted = subpipeline.get("input", list(held))
     names = [wanted] if isinstance(wanted, str) else wanted
     if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
-        raise ValueError(f"{step['name']}: input is a name or a list of names, not {wanted!r}")
+        raise ValueError(f"{subpipeline['name']}: input is a name or a list of names, not {wanted!r}")
     for name in names:
         if name not in held:
-            raise ValueError(f"{step['name']}: {step['source']} has no input {name!r} (it holds {sorted(held)})")
-    if "revision" in step:
-        raise ValueError(f"{step['name']}: a revision belongs to one file: state it on the delivery in {step['source']}/inputs.yaml")
+            raise ValueError(f"{subpipeline['name']}: {subpipeline['source']} has no input {name!r} (it holds {sorted(held)})")
+    if "revision" in subpipeline:
+        raise ValueError(f"{subpipeline['name']}: a revision belongs to one file: state it on the delivery in {subpipeline['source']}/inputs.yaml")
     deliveries = []
     for name in names:
         if "root" in held[name]:
-            raise ValueError(f"{step['name']}: input {name!r} states a root: every input is a folder under the captures folder")
-        for called, entry in held_deliveries(step, name, held[name]):
+            raise ValueError(f"{subpipeline['name']}: input {name!r} states a root: every input is a folder under the captures folder")
+        for called, entry in held_deliveries(subpipeline, name, held[name]):
             folder = entry.get("folder")
             if not isinstance(folder, str) or not folder or folder.startswith("/") or ".." in Path(folder).parts:
-                raise ValueError(f"{step['name']}: input {name!r} needs a folder under the captures folder, not {folder!r}")
+                raise ValueError(f"{subpipeline['name']}: input {name!r} needs a folder under the captures folder, not {folder!r}")
             called_as = entry.get("capture_name", called)
-            run = step["capture_run"] + (f"-{called_as}" if called_as else "")
-            deliveries.append({"delivery": called, "capture": folder, "capture_run": run, "minutes": step["minutes"],
-                               "facts": {**(step.get("facts") or {}), **taken(entry.get("facts") or {}, step, sources)},
+            run = subpipeline["capture_run"] + (f"-{called_as}" if called_as else "")
+            deliveries.append({"delivery": called, "capture": folder, "capture_run": run, "minutes": subpipeline["minutes"],
+                               "facts": {**(subpipeline.get("facts") or {}), **taken(entry.get("facts") or {}, subpipeline, sources)},
                                **({"revision": entry["revision"]} if "revision" in entry else {})})
-    # The step may take its minutes once a delivery: its bound is all of them, each load's is the file's.
-    return {**step, "deliveries": deliveries, "minutes": step["minutes"] * len(deliveries)}
+    # The subpipeline may take its minutes once a delivery: its bound is all of them, each load's is the file's.
+    return {**subpipeline, "deliveries": deliveries, "minutes": subpipeline["minutes"] * len(deliveries)}
 
 
-def held_deliveries(step: dict, name: str, entry: dict) -> list[tuple[str, dict]]:
+def held_deliveries(subpipeline: dict, name: str, entry: dict) -> list[tuple[str, dict]]:
     """An input's deliveries, by name: the input itself, or one a folder its pattern finds, named after that folder, with the
     facts and revision the folder states over the input's facts; the input's `revision` is a floor under each folder's own, raised when a rule change makes a delivery's records differ from what the store holds. `newest: true` takes the last folder by name alone, for
     folders that each replace the one before; `except` names folders a load leaves out (a captured folder is never edited, so a folder that
@@ -136,7 +136,7 @@ def held_deliveries(step: dict, name: str, entry: dict) -> list[tuple[str, dict]
     if "folders" not in entry:
         return [(name, entry)]
     if {"folder", "capture_name"} & set(entry):
-        raise ValueError(f"{step['name']}: input {name!r} names its folders by a pattern: a folder and a capture "
+        raise ValueError(f"{subpipeline['name']}: input {name!r} names its folders by a pattern: a folder and a capture "
                          "name belong to one folder")
     floor = entry.get("revision")
     return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
@@ -149,7 +149,7 @@ def held_deliveries(step: dict, name: str, entry: dict) -> list[tuple[str, dict]
 @functools.cache
 def found(captures: str, pattern: str) -> tuple[tuple[str, dict], ...]:
     """Each complete folder under the captures folder that a pattern (a glob on the folder's last part) names, in name order,
-    with what its `delivery.json` states. Listed once a process: every attempt of a step resolves the load jobs again, and
+    with what its `delivery.json` states. Listed once a process: every attempt of a subpipeline resolves the load jobs again, and
     the deliveries a process loads are the ones it found when it started."""
     held = tuple((folder, capture_folders.delivery(captures, folder)) for folder in capture_folders.complete(captures, pattern))
     for folder, stated in held:
@@ -158,50 +158,52 @@ def found(captures: str, pattern: str) -> tuple[tuple[str, dict], ...]:
     return held
 
 
-def taken(facts: dict, step: dict, sources: Path) -> dict:
-    """The facts of a file that the step's target declares (`run: {facts: [...]}`): two targets of one file take different ones."""
+def taken(facts: dict, subpipeline: dict, sources: Path) -> dict:
+    """The facts of a file that the subpipeline's target declares (`run: {facts: [...]}`): two targets of one file take different ones."""
     if not facts:
         return {}
-    targets = (yaml.safe_load((sources / step["source"] / "source.yaml").read_text()).get("bookkeeping") or {}).get("targets") or {}
-    declared = ((targets.get(step["target"]) or {}).get("run") or {}).get("facts") or []
+    targets = (yaml.safe_load((sources / subpipeline["source"] / "source.yaml").read_text()).get("bookkeeping") or {}).get("targets") or {}
+    declared = ((targets.get(subpipeline["target"]) or {}).get("run") or {}).get("facts") or []
     return {name: value for name, value in facts.items() if name in declared}
 
 
-def loads(step: dict) -> list[dict]:
-    """One load a delivery, in order: the step as `arguments` takes it, with the delivery's folder, capture run and position."""
-    return [{**step, **delivery} for delivery in step["deliveries"]]
+def loads(subpipeline: dict) -> list[dict]:
+    """One load a delivery, in order: the subpipeline as `arguments` takes it, with the delivery's folder, capture run and position."""
+    return [{**subpipeline, **delivery} for delivery in subpipeline["deliveries"]]
 
 
 def load_jobs(path: Path = ROOT / "rules/load-jobs.yaml", sources: Path = ROOT / "sources") -> list[dict]:
-    """The load jobs, each with the file's `defaults` for what it does not say itself and its deliveries."""
+    """The configured subpipelines with the file's defaults and each one's resolved deliveries."""
     chain = yaml.safe_load(path.read_text())
-    steps = [resolve_input({**(chain.get("defaults") or {}), "capture_run": f"{chain['capture_label']}-{step['name']}", **step}, sources)
-             for step in chain["steps"]]
-    for place, delivery in enumerate(one for step in steps for one in step.get("deliveries", ())):
+    definitions = chain["subpipelines"] if "subpipelines" in chain else chain["steps"]
+    defaults = chain.get("defaults") or {}
+    subpipelines = [resolve_input({**defaults, "capture_run": f"{chain['capture_label']}-{definition['name']}", **definition}, sources)
+                    for definition in definitions]
+    for place, delivery in enumerate(one for subpipeline in subpipelines for one in subpipeline.get("deliveries", ())):
         delivery["position"] = place  # a forced load's revision ends with it: each delivery publishes its own
-    for step in steps:
-        priority = step.get("priority", 3)
+    for subpipeline in subpipelines:
+        priority = subpipeline.get("priority", 3)
         if type(priority) is not int or priority not in (1, 2, 3):  # `true` and `2.0` are not tiers
-            raise ValueError(f"{step['name']}: priority must be 1, 2 or 3, not {priority!r}")
-        if type(step.get("one_document", False)) is not bool:  # `1` and `0.0` compare equal to a boolean
-            raise ValueError(f"{step['name']}: one_document is true or false, not {step['one_document']!r}")
-        peak = step.get("peak_gb")
+            raise ValueError(f"{subpipeline['name']}: priority must be 1, 2 or 3, not {priority!r}")
+        if type(subpipeline.get("one_document", False)) is not bool:  # `1` and `0.0` compare equal to a boolean
+            raise ValueError(f"{subpipeline['name']}: one_document is true or false, not {subpipeline['one_document']!r}")
+        peak = subpipeline.get("peak_gb")
         if peak is not None and (type(peak) not in (int, float) or peak <= 0):
-            raise ValueError(f"{step['name']}: peak_gb is a positive number of gigabytes, not {peak!r}")
-        measured = step.get("worker_gb")
+            raise ValueError(f"{subpipeline['name']}: peak_gb is a positive number of gigabytes, not {peak!r}")
+        measured = subpipeline.get("worker_gb")
         if measured is not None and not (isinstance(measured, (int, float)) and 0.01 <= measured <= 64):
-            raise ValueError(f"{step['name']}: worker_gb must be a number from 0.01 to 64 gigabytes, not {measured!r}")
-    return steps
+            raise ValueError(f"{subpipeline['name']}: worker_gb must be a number from 0.01 to 64 gigabytes, not {measured!r}")
+    return subpipelines
 
 
-def needs(steps: list[dict]) -> dict[str, set[str]]:
-    """What each step follows: every step it waits for, and nothing else."""
-    return {step["name"]: set(step.get("waits_for") or []) for step in steps}
+def needs(subpipelines: list[dict]) -> dict[str, set[str]]:
+    """What each subpipeline follows: every subpipeline it waits for, and nothing else."""
+    return {subpipeline["name"]: set(subpipeline.get("waits_for") or []) for subpipeline in subpipelines}
 
 
-def blocked(steps: list[dict], failed: set[str]) -> set[str]:
-    """Every step that follows a failed step through its waits, however far."""
-    follows, stuck = needs(steps), set()
+def blocked(subpipelines: list[dict], failed: set[str]) -> set[str]:
+    """Every subpipeline that follows a failed subpipeline through its waits, however far."""
+    follows, stuck = needs(subpipelines), set()
     while True:
         more = {name for name, before in follows.items() if name not in stuck and (before & (failed | stuck))}
         if not more:
@@ -209,14 +211,14 @@ def blocked(steps: list[dict], failed: set[str]) -> set[str]:
         stuck |= more
 
 
-def chain_length(steps: list[dict], minutes: dict[str, float] | None = None) -> dict[str, float]:
-    """Each step's time plus the longest chain of steps that must follow it: its measured or estimated minutes when
+def chain_length(subpipelines: list[dict], minutes: dict[str, float] | None = None) -> dict[str, float]:
+    """Each subpipeline's time plus the longest chain of subpipelines that must follow it: its measured or estimated minutes when
     given, else its `minutes` (a bound on one attempt, so only a proxy). Starting the long chains first is its use."""
-    after: dict[str, list[str]] = {step["name"]: [] for step in steps}
-    for name, before in needs(steps).items():
+    after: dict[str, list[str]] = {subpipeline["name"]: [] for subpipeline in subpipelines}
+    for name, before in needs(subpipelines).items():
         for earlier in before:
             after[earlier].append(name)
-    minutes, memo, walking = minutes or {s["name"]: s["minutes"] for s in steps}, {}, set()
+    minutes, memo, walking = minutes or {s["name"]: s["minutes"] for s in subpipelines}, {}, set()
 
     def total(name: str) -> int:
         if name in walking:  # a cycle of waits: counted once, and `auto` stops on it
@@ -231,7 +233,7 @@ def chain_length(steps: list[dict], minutes: dict[str, float] | None = None) -> 
 
 
 def measured(text: str) -> dict[str, float]:
-    """Each done step's minutes, from its first `attempt 1 start` to its `done:` line in the run's state file."""
+    """Each done subpipeline's minutes, from its first `attempt 1 start` to its `done:` line in the run's state file."""
     start, took = {}, {}
     for found in re.finditer(r"^(\d\d-\d\d \d\d:\d\d:\d\d) ET (\S+) (attempt \d+ start|done:)", text, re.M):
         when = datetime.strptime(found.group(1), "%m-%d %H:%M:%S")
@@ -244,8 +246,8 @@ def measured(text: str) -> dict[str, float]:
 
 
 def minutes_running(text: str, names: set[str], now: datetime) -> dict[str, float]:
-    """Minutes since each named step's first `attempt 1 start` in the state file. The file outlives a scheduler, so a restart
-    does not reset what a running step has used (a restarted scheduler once counted a 94-minute step as new and projected
+    """Minutes since each named subpipeline's first `attempt 1 start` in the state file. The file outlives a scheduler, so a restart
+    does not reset what a running subpipeline has used (a restarted scheduler once counted a 94-minute subpipeline as new and projected
     its end 3 hours too early)."""
     first = {}
     for found in re.finditer(r"^(\d\d-\d\d \d\d:\d\d:\d\d) ET (\S+) attempt 1 start", text, re.M):
@@ -254,43 +256,43 @@ def minutes_running(text: str, names: set[str], now: datetime) -> dict[str, floa
     return {n: (clock_now - first[n]).total_seconds() / 60 for n in names if n in first}
 
 
-def estimates(steps: list[dict], took: dict[str, float]) -> dict[str, float]:
-    """Each step's minutes: what it took when done, else its bound times the median share of its bound the done steps
+def estimates(subpipelines: list[dict], took: dict[str, float]) -> dict[str, float]:
+    """Each subpipeline's minutes: what it took when done, else its bound times the median share of its bound the done subpipelines
     used (the bound itself while nothing has run). An estimate, labelled so wherever it is shown."""
-    ratios = [took[s["name"]] / s["minutes"] for s in steps if s["name"] in took and s["minutes"]]
+    ratios = [took[s["name"]] / s["minutes"] for s in subpipelines if s["name"] in took and s["minutes"]]
     share = statistics.median(ratios) if ratios else 1.0
-    return {s["name"]: took.get(s["name"], s["minutes"] * share) for s in steps}
+    return {s["name"]: took.get(s["name"], s["minutes"] * share) for s in subpipelines}
 
 
-def remaining(steps: list[dict], done: set[str], running: dict[str, float], estimate: dict[str, float]) -> float:
-    """The minutes left on the longest chain of steps not yet done. A running step counts what it has not yet used of its
+def remaining(subpipelines: list[dict], done: set[str], running: dict[str, float], estimate: dict[str, float]) -> float:
+    """The minutes left on the longest chain of subpipelines not yet done. A running subpipeline counts what it has not yet used of its
     estimate (`running` gives each one's minutes so far); one that has outrun its estimate has disproved it, so its
     bound is all that is left to count and the figure is then an upper bound."""
-    def left(step: dict) -> float:
-        name, used = step["name"], running.get(step["name"], 0.0)
-        return max((estimate[name] if used < estimate[name] else step["minutes"]) - used, 0.0)
+    def left(subpipeline: dict) -> float:
+        name, used = subpipeline["name"], running.get(subpipeline["name"], 0.0)
+        return max((estimate[name] if used < estimate[name] else subpipeline["minutes"]) - used, 0.0)
 
-    cost = {s["name"]: 0.0 if s["name"] in done else left(s) for s in steps}
-    return max(chain_length(steps, cost).values(), default=0.0)
+    cost = {s["name"]: 0.0 if s["name"] in done else left(s) for s in subpipelines}
+    return max(chain_length(subpipelines, cost).values(), default=0.0)
 
 
-def ready(steps: list[dict], done: set[str], running: set[str], failed: set[str], free: int,
+def ready(subpipelines: list[dict], done: set[str], running: set[str], failed: set[str], free: int,
           busy: frozenset | set = frozenset(), estimate: dict[str, float] | None = None) -> list[str]:
-    """The steps to start now: each follows only done steps, is not blocked by a failure, and does not share its source
+    """The subpipelines to start now: each follows only done subpipelines, is not blocked by a failure, and does not share its source
     and target with a load already running (two loads of one pair write the same outputs). The load jobs file's `priority` first
     (1 before 2 before 3), then the longest chain (see `chain_length`); at most `free`."""
-    follows, stuck = needs(steps), blocked(steps, failed)
-    length = chain_length(steps, estimate)
-    taken = set(busy) | {(s["source"], s["target"]) for s in steps if s["name"] in running}
+    follows, stuck = needs(subpipelines), blocked(subpipelines, failed)
+    length = chain_length(subpipelines, estimate)
+    taken = set(busy) | {(s["source"], s["target"]) for s in subpipelines if s["name"] in running}
     chosen: list[dict] = []
-    for step in sorted(steps, key=lambda s: (s.get("priority", 3), -length[s["name"]])):
-        pair = (step["source"], step["target"])
-        if (step["name"] in done or step["name"] in running or step["name"] in failed or step["name"] in stuck
-                or not follows[step["name"]] <= done or pair in taken or len(chosen) >= free):
+    for subpipeline in sorted(subpipelines, key=lambda s: (s.get("priority", 3), -length[s["name"]])):
+        pair = (subpipeline["source"], subpipeline["target"])
+        if (subpipeline["name"] in done or subpipeline["name"] in running or subpipeline["name"] in failed or subpipeline["name"] in stuck
+                or not follows[subpipeline["name"]] <= done or pair in taken or len(chosen) >= free):
             continue
-        chosen.append(step)
+        chosen.append(subpipeline)
         taken.add(pair)
-    return [step["name"] for step in chosen]
+    return [subpipeline["name"] for subpipeline in chosen]
 
 
 def swap_fraction(text: str) -> float | None:
@@ -299,21 +301,21 @@ def swap_fraction(text: str) -> float | None:
     return float(found.group(2)) / float(found.group(1)) if found and float(found.group(1)) else None
 
 
-BOUNDARY_MINUTES = 1.0  # a step is moved this soon after one of its bundles completes, so next to nothing is abandoned
+BOUNDARY_MINUTES = 1.0  # a subpipeline is moved this soon after one of its bundles completes, so next to nothing is abandoned
 WORKER_GB = 0.5  # the memory a worker is sized for
-PEAK_SAMPLE_SECONDS = 10  # how often a running step's memory is read for the peak its done or stopped line names
+PEAK_SAMPLE_SECONDS = 10  # how often a running subpipeline's memory is read for the peak its done or stopped line names
 WORKERS_PER_VCPU = 4  # a worker waits on the database much of the time, so a vCPU carries several
 
 
 def workers_range(vcpu: float, memory_gb: float, worker_gb: float = WORKER_GB) -> tuple[int, int]:
     """The workers a task can carry, from what it has: its memory in worker-sized shares (`worker_gb`, half a gigabyte
-    unless a step has been measured smaller), at most four to a vCPU, never fewer than one. The range follows the compute
+    unless a subpipeline has been measured smaller), at most four to a vCPU, never fewer than one. The range follows the compute
     (a 1 vCPU, 4 GB task carries up to 4; 2 vCPU, 8 GB up to 8), so it is the configuration's, never a fixed two to eight."""
     return 1, max(1, min(int(memory_gb / worker_gb + 1e-9), int(vcpu * WORKERS_PER_VCPU)))
 
 
 CGROUP = Path("/sys/fs/cgroup")
-GATE_SETTLE_SECONDS = 30  # a load takes this long to show its memory: the next step is admitted after it
+GATE_SETTLE_SECONDS = 30  # a load takes this long to show its memory: the next subpipeline is admitted after it
 GATE_POLL_SECONDS = 30
 
 
@@ -365,26 +367,26 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
           sleep=time.sleep, settle: int = GATE_SETTLE_SECONDS, poll: int = GATE_POLL_SECONDS, say=lambda text: None,
           one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False,
           base: int | None = None, had: int | None = None, urgent: bool = False, ahead=lambda: False) -> int:
-    """The workers a step starts with: its own `want` when the memory is there, fewer when it is not (at least half of them;
-    all of them for a step of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed, unless no other load runs, when waiting would never end. One step is
-    admitted at a time: the lock is held through the settle window, so the next one reads the memory this one takes; a step
-    that waits holds it only while it reads, so a step that fits is admitted meanwhile. A
-    container whose memory cannot be read gives the step its own workers. One load runs in one container. The floor's memory is
-    at least the step's measured `peak_gb`, and the free memory read leaves out what the running steps have yet to reach of
-    theirs (`reserved`, `unreached_peaks`): a step still growing to its peak is not free memory. The store bounds it too
-    (`store`, the workers it can still take, `store_left`): a step waits until the store carries its floor, and starts with
-    no more than the store has left. A step of one document waits for one free store worker only, not all of its own: it
-    starts with all of them, past the store's limit. A wait ends with 0 workers when the step is `held_back` (its lane is
+    """The workers a subpipeline starts with: its own `want` when the memory is there, fewer when it is not (at least half of them;
+    all of them for a subpipeline of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed, unless no other load runs, when waiting would never end. One subpipeline is
+    admitted at a time: the lock is held through the settle window, so the next one reads the memory this one takes; a subpipeline
+    that waits holds it only while it reads, so a subpipeline that fits is admitted meanwhile. A
+    container whose memory cannot be read gives the subpipeline its own workers. One load runs in one container. The floor's memory is
+    at least the subpipeline's measured `peak_gb`, and the free memory read leaves out what the running subpipelines have yet to reach of
+    theirs (`reserved`, `unreached_peaks`): a subpipeline still growing to its peak is not free memory. The store bounds it too
+    (`store`, the workers it can still take, `store_left`): a subpipeline waits until the store carries its floor, and starts with
+    no more than the store has left. A subpipeline of one document waits for one free store worker only, not all of its own: it
+    starts with all of them, past the store's limit. A wait ends with 0 workers when the subpipeline is `held_back` (its lane is
     paused, or the load drains). With a `base`, the floor is half of the smaller of it and `want`: a stated count waits for no
-    more than the step's own workers ask. With `had`, the workers a moved step's load ran with, it is a restart: it never
+    more than the subpipeline's own workers ask. With `had`, the workers a moved subpipeline's load ran with, it is a restart: it never
     waits, since it takes back what it gave up, and starts with `want`, a raise held to what the store has left. An `urgent`
-    step (priority 1) that waits for the store holds `<gate>.urgent` shared, and a step that is not urgent waits while `ahead`
-    says one does, so the store's workers go to the urgent step first."""
+    subpipeline (priority 1) that waits for the store holds `<gate>.urgent` shared, and a subpipeline that is not urgent waits while `ahead`
+    says one does, so the store's workers go to the urgent subpipeline first."""
     floor = want if one_document else max(1, min(want, base or want) // 2)
     store_floor = 1 if one_document else floor
     waited, waiting, marked = False, None, None  # a waiter holds `<gate>.wait` shared, so the controller raises nothing meanwhile
     try:
-        while True:  # the lock is held for a reading and an admission only: a step that waits lets the others be admitted
+        while True:  # the lock is held for a reading and an admission only: a subpipeline that waits lets the others be admitted
             handle = lock.open("a")
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX)
@@ -415,9 +417,9 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
             handle.close()
             if not waited:
                 say(f"waits for {need:.1f} GB of free memory ({room:.1f} GB now"
-                    + (f", {held:.2f} GB more held for running steps' peaks)" if held else ")") if short else
+                    + (f", {held:.2f} GB more held for running subpipelines' peaks)" if held else ")") if short else
                     f"waits for the store: it takes {max(left, 0)} more workers, {store_floor} needed" if full else
-                    "waits for an urgent step on the store" if yields else
+                    "waits for an urgent subpipeline on the store" if yields else
                     "waits for the CPU (the machine is pressed)")
                 waited = True
             sleep(poll)
@@ -439,7 +441,7 @@ STORE = "LOAD_STORE"  # the name of the database the load writes to, a `stores:`
 
 
 def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None = None) -> int | None:
-    """The workers the named store carries at once across every running step (`LOAD_STORE` unless named): the limit stated for
+    """The workers the named store carries at once across every running subpipeline (`LOAD_STORE` unless named): the limit stated for
     the running load (`load_limits`), else four to a core within half its memory in work_mem shares. None when the load
     names no store."""
     name = name if name is not None else os.environ.get(STORE)
@@ -473,15 +475,15 @@ def workers_in_use(listing: str, charges: dict[tuple[str, str], int] | None = No
 
 
 def priority_extra(carried: int, path: Path = ROOT / "rules/load-jobs.yaml") -> int:
-    """The workers past `carried` a priority 1 step may take: the loaded store's `priority_extra_percent` of it, 0 unsaid."""
+    """The workers past `carried` a priority 1 subpipeline may take: the loaded store's `priority_extra_percent` of it, 0 unsaid."""
     store = ((yaml.safe_load(path.read_text()) or {}).get("stores") or {}).get(os.environ.get(STORE)) or {}
     return carried * int(store.get("priority_extra_percent", 0)) // 100
 
 
 def store_left(listing: str | None = None, charges: dict[tuple[str, str], int] | None = None,
                urgent: bool = False) -> int | None:
-    """The workers the store can still take (below zero when the running steps hold more); None with no store declared. An
-    `urgent` (priority 1) step also has the store's `priority_extra`."""
+    """The workers the store can still take (below zero when the running subpipelines hold more); None with no store declared. An
+    `urgent` (priority 1) subpipeline also has the store's `priority_extra`."""
     carried_by_store = store_workers()
     if carried_by_store is None:
         return None
@@ -495,7 +497,7 @@ def sessions_path(state: Path) -> Path:
 
 
 def record_sessions(state: Path, since: dict[str, datetime], seen: dict[str, int]) -> None:
-    """Keep each running step's most sessions at work (active or in a transaction) in its current start (`since`: its last
+    """Keep each running subpipeline's most sessions at work (active or in a transaction) in its current start (`since`: its last
     attempt or move), one reading a cycle, beside the state file. Its one writer is the controller, or the local scheduler
     (`auto`) where that runs the load instead."""
     path = sessions_path(state)
@@ -515,23 +517,23 @@ def record_sessions(state: Path, since: dict[str, datetime], seen: dict[str, int
 
 
 def measure_store(state: Path, reader_url: str | None, since: dict[str, datetime]) -> None:
-    """Read the running steps' sessions at work and keep each one's peak; a reading that fails keeps nothing, so the peaks kept
+    """Read the running subpipelines' sessions at work and keep each one's peak; a reading that fails keeps nothing, so the peaks kept
     stand and count no further reading."""
-    seen = step_sessions(reader_url) if reader_url and since else None
+    seen = subpipeline_sessions(reader_url) if reader_url and since else None
     if seen is not None:
         record_sessions(state, since, {name: one["active"] + one["idle_in_transaction"] for name, one in seen.items()})
 
 
-def session_charges(state: Path, steps: list[dict], since: dict[str, datetime], readings: int = 2) -> dict[tuple[str, str], int]:
-    """The store workers each running step is measured to hold, by its source and target: its peak sessions in its current start
+def session_charges(state: Path, subpipelines: list[dict], since: dict[str, datetime], readings: int = 2) -> dict[tuple[str, str], int]:
+    """The store workers each running subpipeline is measured to hold, by its source and target: its peak sessions in its current start
     (`since`; a peak of an earlier start is no measure of this one), once read `readings` times. Admitting and raising ask two
-    readings (a step just started has opened few yet); the state file's store line asks one, so it shows the sessions the store
-    holds. A step not measured is charged its declared workers."""
+    readings (a subpipeline just started has opened few yet); the state file's store line asks one, so it shows the sessions the store
+    holds. A subpipeline not measured is charged its declared workers."""
     try:
         kept = json.loads(sessions_path(state).read_text())
     except (OSError, ValueError):
         return {}
-    by_name = {step["name"]: (step["source"], step["target"]) for step in steps}
+    by_name = {subpipeline["name"]: (subpipeline["source"], subpipeline["target"]) for subpipeline in subpipelines}
     return {by_name[name]: one["peak"] for name, one in kept.items()
             if name in by_name and name in since and one.get("since") == since[name].isoformat() and one.get("readings", 0) >= readings}
 
@@ -617,19 +619,19 @@ def machine_pressure(relaxed: bool = False) -> str:
     return pressure(os.getloadavg()[0], os.cpu_count() or 1, swap_fraction(swap), relaxed, memory_free_fraction(memory))
 
 
-def clamped(steps: list[dict], name: str, capacity: tuple[float, float] | None = None) -> list[dict]:
-    """The steps with each one's workers held to the named capacity's range, whatever the run mode: the load jobs file asks
-    for what a step wants, the compute says what a task carries. Each step's range uses its own measured `worker_gb`
+def clamped(subpipelines: list[dict], name: str, capacity: tuple[float, float] | None = None) -> list[dict]:
+    """The subpipelines with each one's workers held to the named capacity's range, whatever the run mode: the load jobs file asks
+    for what a subpipeline wants, the compute says what a task carries. Each subpipeline's range uses its own measured `worker_gb`
     where the load jobs file has one (`capacity` replaces the named compute, for a test)."""
     held = []
-    for step in steps:
-        low, top = workers_range(*(capacity or capacity_of(name)), step.get("worker_gb", WORKER_GB))
-        held.append({**step, "workers": min(max(step["workers"], low), top)})
+    for subpipeline in subpipelines:
+        low, top = workers_range(*(capacity or capacity_of(name)), subpipeline.get("worker_gb", WORKER_GB))
+        held.append({**subpipeline, "workers": min(max(subpipeline["workers"], low), top)})
     return held
 
 
 def behind(elapsed: float, window: float, done: int, total: int) -> bool:
-    """More of the window used than of the work done (by the steps' `minutes`), with a tenth of slack."""
+    """More of the window used than of the work done (by the subpipelines' `minutes`), with a tenth of slack."""
     return total > 0 and (elapsed >= window or elapsed / window > done / total + 0.1)  # a window that has run out is behind
 
 
@@ -684,14 +686,14 @@ def external_loads() -> set[tuple[str, str]]:
 @dataclass
 class Memory:
     """What the controller keeps from one cycle to the next."""
-    finished: dict[str, tuple[int, datetime | None]] = field(default_factory=dict)  # a step's bundles done, and when seen to change
+    finished: dict[str, tuple[int, datetime | None]] = field(default_factory=dict)  # a subpipeline's bundles done, and when seen to change
     limits_version: str | None = None  # the version of the limits last read
     limits_said: str | None = None  # the line about them the state file has yet to hold
     writes: tuple[float, dict[str, int]] | None = None  # the stores' cumulative rows written, and when (monotonic) they were read
 
 
 def headroom(workers: int, span: tuple[int, int], free: float | None, worker_gb: float) -> tuple[int, int]:
-    """A running step's range: the capacity's, its top no higher than the free memory carries with one worker's share left over."""
+    """A running subpipeline's range: the capacity's, its top no higher than the free memory carries with one worker's share left over."""
     extra = 0 if free is None else max(0, int((free - WORKER_GB) / worker_gb + 1e-9))
     return span[0], min(span[1], workers + extra)
 
@@ -701,12 +703,12 @@ def gate_path(state: Path) -> Path:
 
 
 def move_path(state: Path, name: str) -> Path:
-    """The file that asks a running step to start again with another worker count."""
+    """The file that asks a running subpipeline to start again with another worker count."""
     return state.with_name(f"{state.name}.move-{name}")
 
 
 def take_move(state: Path, name: str) -> int | None:
-    """The worker count asked of a step, once: the request is removed as it is read."""
+    """The worker count asked of a subpipeline, once: the request is removed as it is read."""
     try:
         count = int(move_path(state, name).read_text())
     except (OSError, ValueError):
@@ -716,7 +718,7 @@ def take_move(state: Path, name: str) -> int | None:
 
 
 def last_starts(text: str, year: int) -> dict[str, datetime]:
-    """When each step's load last started, from the `attempt N start` lines of the state file (a moved step writes one again)."""
+    """When each subpipeline's load last started, from the `attempt N start` lines of the state file (a moved subpipeline writes one again)."""
     return {name: datetime.strptime(when, "%m-%d %H:%M:%S").replace(year=year, tzinfo=ZoneInfo("America/New_York"))
             for when, name in re.findall(r"^(\d\d-\d\d \d\d:\d\d:\d\d) ET (\S+) attempt \d+ start", text, re.M)}
 
@@ -730,7 +732,7 @@ def urgent_path(gate: Path) -> Path:
 
 
 def urgent_waiting(gate: Path) -> bool:
-    """A priority 1 step is waiting for the store: it holds `<gate>.urgent` shared."""
+    """A priority 1 subpipeline is waiting for the store: it holds `<gate>.urgent` shared."""
     with urgent_path(gate).open("a") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -740,7 +742,7 @@ def urgent_waiting(gate: Path) -> bool:
 
 
 def admitting(gate: Path) -> bool:
-    """A step is being admitted: it waits for memory (it holds the wait file shared) or has not yet shown what it takes (the gate's
+    """A subpipeline is being admitted: it waits for memory (it holds the wait file shared) or has not yet shown what it takes (the gate's
     lock is held through its settle window)."""
     for path in (gate, wait_path(gate)):
         with path.open("a") as handle:
@@ -751,37 +753,37 @@ def admitting(gate: Path) -> bool:
     return False
 
 
-def ask_move(step: dict, count: int, state: Path) -> bool:
-    """Ask a running step's loop for `count` workers and end its load (the driver first, so that its exit is the signal's, then the
+def ask_move(subpipeline: dict, count: int, state: Path) -> bool:
+    """Ask a running subpipeline's loop for `count` workers and end its load (the driver first, so that its exit is the signal's, then the
     workers it started, which can outlive it). The loop starts the load again, where it stopped. False when its load has already
     ended: nothing is left asked."""
     listing = process_listing()
-    driver = load_driver(listing, step["source"], step["target"])
+    driver = load_driver(listing, subpipeline["source"], subpipeline["target"])
     if not driver:
         return False
-    move_path(state, step["name"]).write_text(str(count))
+    move_path(state, subpipeline["name"]).write_text(str(count))
     try:
         os.kill(driver[0], signal.SIGTERM)
     except ProcessLookupError:
-        move_path(state, step["name"]).unlink(missing_ok=True)
+        move_path(state, subpipeline["name"]).unlink(missing_ok=True)
         return False
-    for pid in load_pids(listing, step["source"], step["target"]):
+    for pid in load_pids(listing, subpipeline["source"], subpipeline["target"]):
         if pid != driver[0]:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGTERM)
     return True
 
 
-def stated_count(limits: dict, step: dict) -> int | None:
-    """The workers stated for a step, never past what the store carries (or the step's own count where that is more): a count
-    no start would be given is asked of none. None when no limit names the step."""
-    want = limits.get("steps", {}).get(step["name"])
+def stated_count(limits: dict, subpipeline: dict) -> int | None:
+    """The workers stated for a subpipeline, never past what the store carries (or the subpipeline's own count where that is more): a count
+    no start would be given is asked of none. None when no limit names the subpipeline."""
+    want = limits.get("steps", {}).get(subpipeline["name"])
     carried = store_workers()
-    return want if want is None or carried is None else min(want, max(carried, step["workers"]))
+    return want if want is None or carried is None else min(want, max(carried, subpipeline["workers"]))
 
 
-def apply_limits(source: str | None, steps: list[dict], state: Path, memory: Memory, read=load_limits.read) -> dict:
-    """The limits the load follows from now (`load_limits`): a new version of its source is kept for the steps and named in the
+def apply_limits(source: str | None, subpipelines: list[dict], state: Path, memory: Memory, read=load_limits.read) -> dict:
+    """The limits the load follows from now (`load_limits`): a new version of its source is kept for the subpipelines and named in the
     state file once; a value that cannot be read, or is refused, leaves the last good one."""
     found = read(source) if source else None
     if source and not found and memory.limits_version is None:
@@ -790,7 +792,7 @@ def apply_limits(source: str | None, steps: list[dict], state: Path, memory: Mem
     if found and found[1] != memory.limits_version:
         value, memory.limits_version = found
         try:
-            limits = load_limits.parse(value, steps)
+            limits = load_limits.parse(value, subpipelines)
         except ValueError as wrong:
             memory.limits_said = f"limits refused: version {memory.limits_version}: {wrong}; the last ones stand"
         else:
@@ -803,7 +805,7 @@ def apply_limits(source: str | None, steps: list[dict], state: Path, memory: Mem
 
 
 def just_completed(memory: Memory, name: str, done: int, now: datetime) -> bool:
-    """Whether a bundle of the step completed within BOUNDARY_MINUTES, seen here: the moment a move abandons next to nothing."""
+    """Whether a bundle of the subpipeline completed within BOUNDARY_MINUTES, seen here: the moment a move abandons next to nothing."""
     before = memory.finished.get(name)
     if before is None or before[0] != done:
         memory.finished[name] = (done, now if before else None)
@@ -811,48 +813,48 @@ def just_completed(memory: Memory, name: str, done: int, now: datetime) -> bool:
     return changed_at is not None and now - changed_at <= timedelta(minutes=BOUNDARY_MINUTES)
 
 
-def control_cycle(steps: list[dict], state: Path, memory: Memory, reader_url: str | None = None, source: str | None = None) -> None:
-    """Follow the stated limits: move at most one running step to the workers stated for it, just after one of its bundles
-    completes, never a step of one document or one bundle. A raise stays inside the free memory and what the store can still
-    take, and none is made while a step is being admitted. Nothing is moved that no limit names: the load decides no worker count of its own."""
-    limits = apply_limits(source, steps, state, memory)
+def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_url: str | None = None, source: str | None = None) -> None:
+    """Follow the stated limits: move at most one running subpipeline to the workers stated for it, just after one of its bundles
+    completes, never a subpipeline of one document or one bundle. A raise stays inside the free memory and what the store can still
+    take, and none is made while a subpipeline is being admitted. Nothing is moved that no limit names: the load decides no worker count of its own."""
+    limits = apply_limits(source, subpipelines, state, memory)
     if not state.exists():
         return
     listing = process_listing()
-    over, now = done_steps(state) | failed_steps(state), clock()
+    over, now = done_subpipelines(state) | failed_subpipelines(state), clock()
     since = last_starts(state.read_text(), now.year)
-    running = {s["name"]: (s, count) for s in steps if s["name"] in since and s["name"] not in over
+    running = {s["name"]: (s, count) for s in subpipelines if s["name"] in since and s["name"] not in over
                for count in [load_workers(listing, s["source"], s["target"])] if count}
     if not running:
         return
     starts = {name: since[name] for name in running}
     measure_store(state, reader_url, starts)
-    held = session_charges(state, steps, starts, readings=1)
+    held = session_charges(state, subpipelines, starts, readings=1)
     reading = database_load(reader_url)
     if said := store_note(memory, reader_url, workers_in_use(listing, held), (reading or {}).get("lock_waiters"), time.monotonic()):
         note(said, state)
     moved = False
-    for name, (step, count) in running.items():
-        text = step_log_text(name)
+    for name, (subpipeline, count) in running.items():
+        text = subpipeline_log_text(name)
         progress = bundle_progress(text)
         boundary = progress is not None and just_completed(memory, name, progress[0], now)
-        want = stated_count(limits, step)
-        if moved or not boundary or want is None or want == count or step.get("one_document") or not movable(text):
+        want = stated_count(limits, subpipeline)
+        if moved or not boundary or want is None or want == count or subpipeline.get("one_document") or not movable(text):
             continue
         free = free_gb()
         if want > count:
-            if admitting(gate_path(state)):  # the memory read now is not yet what the admitted step takes
+            if admitting(gate_path(state)):  # the memory read now is not yet what the admitted subpipeline takes
                 continue
-            charges = session_charges(state, steps, starts)
+            charges = session_charges(state, subpipelines, starts)
             left = store_left(listing, charges)
             if left is not None:  # its restart gets what is left and what it is charged: more asked would move it again
-                want = min(want, left + charges.get((step["source"], step["target"]), count))
-            if free is not None:  # a running step still growing to its measured peak holds that memory already
-                free -= unreached_peaks(steps, listing)
-            want = headroom(count, (1, want), free, step.get("worker_gb", WORKER_GB))[1]
+                want = min(want, left + charges.get((subpipeline["source"], subpipeline["target"]), count))
+            if free is not None:  # a running subpipeline still growing to its measured peak holds that memory already
+                free -= unreached_peaks(subpipelines, listing)
+            want = headroom(count, (1, want), free, subpipeline.get("worker_gb", WORKER_GB))[1]
             if want <= count:
                 continue
-        if ask_move(step, want, state):
+        if ask_move(subpipeline, want, state):
             note(f"controller moves {name} from {count} to {want} workers (stated limit)", state)
             memory.finished.pop(name, None)
             moved = True
@@ -861,36 +863,36 @@ def control_cycle(steps: list[dict], state: Path, memory: Memory, reader_url: st
 def control(poll: int = 30) -> None:
     """The lane controller: a cycle every `poll` seconds for as long as the worker lives, following the limits of `LOAD_LIMITS`.
     A cycle that breaks is reported by its kind (a driver error can quote an address) and the next one goes on."""
-    steps, state, memory = load_jobs(), LOGS / f"chain-{RUN}.log", Memory()
+    subpipelines, state, memory = load_jobs(), LOGS / f"chain-{RUN}.log", Memory()
     reader, source = STORES / "reader.env", os.environ.get("LOAD_LIMITS")
     while True:
         try:
-            control_cycle(steps, state, memory, data_url(load_env(reader)) if reader.exists() else None, source)
+            control_cycle(subpipelines, state, memory, data_url(load_env(reader)) if reader.exists() else None, source)
         except Exception as error:  # noqa: BLE001
             print(f"lane controller: {type(error).__name__}; next cycle", flush=True)
         time.sleep(poll)
 
 
-def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: datetime | None = None,
+def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, deadline: datetime | None = None,
          reader_url: str | None = None, connections: int = 250, bounds: tuple[int, int] | None = None,
          capacity: str = "local") -> int:
-    """Watch the loads and start the next ready step whenever a slot is free and the machine is not pressed. One start
-    a cycle: the load average lags, so a started step is counted running before the next is judged. Each step runs as
-    `load_jobs.py --only <step> --workers <n>` (the attempt loop), with its own workers held to the capacity's
-    range (`bounds`; the machine's own when not given); a running step's workers are not changed. With a `deadline`, a run
+    """Watch the loads and start the next ready subpipeline whenever a slot is free and the machine is not pressed. One start
+    a cycle: the load average lags, so a started subpipeline is counted running before the next is judged. Each subpipeline runs as
+    `load_jobs.py --only <subpipeline> --workers <n>` (the attempt loop), with its own workers held to the capacity's
+    range (`bounds`; the machine's own when not given); a running subpipeline's workers are not changed. With a `deadline`, a run
     behind its schedule (more of the window used than of the work done) is allowed twice the cores in load; at the
-    deadline the miss is reported once, naming what is left, and the loads go on: a deadline never stops one (a stopped step
-    loses the work of its attempt), and the run says how long after the deadline it finished. A step that uses up its attempts
-    blocks what follows it and the rest carry on. Ends when every step is done (then the links tables and master_binding) or when
+    deadline the miss is reported once, naming what is left, and the loads go on: a deadline never stops one (a stopped subpipeline
+    loses the work of its attempt), and the run says how long after the deadline it finished. A subpipeline that uses up its attempts
+    blocks what follows it and the rest carry on. Ends when every subpipeline is done (then the links tables and master_binding) or when
     nothing more can start."""
     def range_of(name: str) -> tuple[int, int]:
         return bounds or bounds_for(capacity, by_name[name].get("worker_gb", WORKER_GB))
 
     children: dict[str, subprocess.Popen] = {}
     failed: set[str] = set()
-    by_name = {step["name"]: step for step in steps}
+    by_name = {subpipeline["name"]: subpipeline for subpipeline in subpipelines}
     started, cycle, missed = clock(), 0, False
-    total = sum(step["minutes"] for step in steps)
+    total = sum(subpipeline["minutes"] for subpipeline in subpipelines)
 
     def spawn(name: str, count: int) -> None:
         children[name] = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--only", name,
@@ -902,13 +904,13 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
                 del children[name]
                 if child.returncode != 0:
                     failed.add(name)
-        done = done_steps(state)
+        done = done_subpipelines(state)
         if set(by_name) <= done:
             if deadline and clock() >= deadline:  # also when the deadline passed in this very cycle
-                note(f"all steps done {(clock() - deadline).total_seconds() / 60:.0f} min after the deadline", state)
+                note(f"all subpipelines done {(clock() - deadline).total_seconds() / 60:.0f} min after the deadline", state)
             return 0
         if deadline and clock() >= deadline and not missed:
-            missed = True  # said once; the loads go on (a step stopped now would lose the work its attempt has done)
+            missed = True  # said once; the loads go on (a subpipeline stopped now would lose the work its attempt has done)
             note(f"deadline {deadline:%H:%M} ET passed: still loading; left: {', '.join(sorted(set(by_name) - done))}", state)
         slow = bool(deadline) and behind((clock() - started).total_seconds(), (deadline - started).total_seconds(),
                                          sum(by_name[n]["minutes"] for n in done if n in by_name), total)
@@ -920,35 +922,35 @@ def auto(steps: list[dict], state: Path, slots: int, poll: int = 30, deadline: d
         level = worst(machine_pressure(relaxed=slow), database)
         text = state.read_text() if state.exists() else ""
         measure_store(state, reader_url, {n: s for n, s in last_starts(text, clock().year).items() if n in children})
-        estimate = estimates(steps, measured(state.read_text()) if state.exists() else {})
-        length = chain_length(steps, estimate)
+        estimate = estimates(subpipelines, measured(state.read_text()) if state.exists() else {})
+        length = chain_length(subpipelines, estimate)
         cycle += 1
         if cycle % 10 == 1:
             running_now = {n for n in by_name if n not in done and (n in children or (by_name[n]["source"], by_name[n]["target"]) in external_loads())}
             minutes_in = minutes_running(state.read_text() if state.exists() else "", running_now, clock())
-            ends = clock() + timedelta(minutes=remaining(steps, done, minutes_in, estimate))
+            ends = clock() + timedelta(minutes=remaining(subpipelines, done, minutes_in, estimate))
             note(f"projected end {ends:%H:%M} ET (an estimate from the {len(measured(state.read_text()) if state.exists() else {})} "
-                 f"steps done){f' against the deadline {deadline:%H:%M} ET' if deadline else ''}; "
+                 f"subpipelines done){f' against the deadline {deadline:%H:%M} ET' if deadline else ''}; "
                  f"{reading['connections'] if reading else '?'} of {connections} target connections in use", state)
         busy = external_loads()
         free = slots - max(len(children), len(busy))
-        starts = ready(steps, done, set(children), failed, 1, busy, estimate) if free > 0 and level != "high" else []
+        starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate) if free > 0 and level != "high" else []
         for name in starts:
             low, top = range_of(name)
             count = min(max(by_name[name].get("workers", low), low), top)
             note(f"scheduler starts {name} (priority {by_name[name].get('priority', 3)}) at {count} workers", state)
             spawn(name, count)
-        if not children and not busy and not ready(steps, done, set(), failed, len(steps)):
+        if not children and not busy and not ready(subpipelines, done, set(), failed, len(subpipelines)):
             left = sorted(set(by_name) - done)
-            blockers = f"{', '.join(sorted(failed))} failed, so " if failed else "no step can follow what it waits for, so "
+            blockers = f"{', '.join(sorted(failed))} failed, so " if failed else "no subpipeline can follow what it waits for, so "
             note(f"scheduler stops: {blockers}{', '.join(left)} cannot start", state)
             return 1
         time.sleep(poll)
 
 
 def bundle_progress(text: str) -> tuple[int, int] | None:
-    """(bundles done, bundles in all) from a step's log: the `run ... complete in` lines, and the bundles an earlier
-    attempt already loaded, against the last `Bundle i/N:` line. None when the log names no bundles. Of a step with several deliveries, the
+    """(bundles done, bundles in all) from a subpipeline's log: the `run ... complete in` lines, and the bundles an earlier
+    attempt already loaded, against the last `Bundle i/N:` line. None when the log names no bundles. Of a subpipeline with several deliveries, the
     delivery it is at (after the log's last `Input` line)."""
     text = re.split(r"^Input \d+/\d+: .*$", text, flags=re.M)[-1]
     found = re.findall(r"^Bundle \d+/(\d+):", text, re.M)
@@ -956,15 +958,15 @@ def bundle_progress(text: str) -> tuple[int, int] | None:
     return (finished, int(found[-1])) if found else None
 
 
-def step_log_text(name: str) -> str:
+def subpipeline_log_text(name: str) -> str:
     log = LOGS / f"chain-{RUN}-{name}.log"
     return log.read_text() if log.exists() else ""
 
 
 def movable(text: str) -> bool:
-    """A step may be moved (stopped and started again with another worker count) only when its log names more than one bundle: a
-    move abandons the bundles in flight, so a step of one bundle, or one that has named none yet, would lose everything it has done
-    and start over. Two such steps were moved ten times in two hours and never finished."""
+    """A subpipeline may be moved (stopped and started again with another worker count) only when its log names more than one bundle: a
+    move abandons the bundles in flight, so a subpipeline of one bundle, or one that has named none yet, would lose everything it has done
+    and start over. Two such subpipelines were moved ten times in two hours and never finished."""
     progress = bundle_progress(text)
     return progress is not None and progress[1] > 1
 
@@ -1021,13 +1023,13 @@ def outlook(left: float | None, elapsed: float, bound: int, attempt: int, attemp
 IDLE_MINUTES = 10  # a session or a log silent this long is not work
 
 
-def application_name(step: str) -> str:
-    """The tag every database session of a step carries (libpq reads PGAPPNAME), so the store says whose a session is."""
-    return f"chain-{step}"
+def application_name(subpipeline: str) -> str:
+    """The tag every database session of a subpipeline carries (libpq reads PGAPPNAME), so the store says whose a session is."""
+    return f"chain-{subpipeline}"
 
 
 def summarize_sessions(rows) -> dict[str, dict]:
-    """Each step's sessions from rows of (application_name, state, wait event type, wait event, seconds since the last state
+    """Each subpipeline's sessions from rows of (application_name, state, wait event type, wait event, seconds since the last state
     change, statement): how many are active or idle in a transaction, the minutes since any changed, the commonest wait, and the
     newest statement by its verb and table only, never a value."""
     found: dict[str, dict] = {}
@@ -1050,12 +1052,12 @@ def summarize_sessions(rows) -> dict[str, dict]:
                 shape = re.match(r"\s*(insert\s+into|update|delete\s+from|select\b.*?\bfrom|copy)\s+([\w.\"]+)", statement or "", re.I | re.S)
                 one["newest"], one["statement"] = minutes, (
                     f"{shape.group(1).split()[0].lower()} {shape.group(2)}" if shape else (statement or "").split(" ")[0].lower())
-    return {step: {"active": one["active"], "idle_in_transaction": one["idle_in_transaction"], "lock_waiting": one["lock_waiting"],
+    return {subpipeline: {"active": one["active"], "idle_in_transaction": one["idle_in_transaction"], "lock_waiting": one["lock_waiting"],
                    "changed_min": 1e9 if one["changed_min"] is None else one["changed_min"], "statement": one["statement"],
-                   "wait": one["waits"].most_common(1)[0][0] if one["waits"] else "-"} for step, one in found.items()}
+                   "wait": one["waits"].most_common(1)[0][0] if one["waits"] else "-"} for subpipeline, one in found.items()}
 
 
-def step_sessions(reader_url: str) -> dict[str, dict] | None:
+def subpipeline_sessions(reader_url: str) -> dict[str, dict] | None:
     """The sessions of every load job, read as the diagnostic login (state, wait and statement shape, never a value); None when
     they cannot be read."""
     import psycopg2
@@ -1071,9 +1073,9 @@ def step_sessions(reader_url: str) -> dict[str, dict] | None:
 
 
 def verdict_kind(log_age: float, cpu: float, lock_waiters: int, evidence: dict | None = None) -> str:
-    """A step's state by its own evidence, never by a neighbour's: `locked` (a session of its own waits on a lock while the store has three
+    """A subpipeline's state by its own evidence, never by a neighbour's: `locked` (a session of its own waits on a lock while the store has three
     or more waiting), `progressing` (its processes work, its log moved, or one of its own database sessions is active or changed
-    state lately) or `stalled` (none of them). A step whose work is on the database side uses no CPU and writes no log, so its own
+    state lately) or `stalled` (none of them). A subpipeline whose work is on the database side uses no CPU and writes no log, so its own
     sessions are the evidence."""
     if lock_waiters >= 3 and evidence and evidence["lock_waiting"]:  # three waiting is the scheduler's own threshold: one is normal
         return "locked"
@@ -1082,14 +1084,14 @@ def verdict_kind(log_age: float, cpu: float, lock_waiters: int, evidence: dict |
     return "stalled"
 
 
-WAIT_CAUSES = (("IO:", "the store reads the table from disk (cache misses): the store's disk is the limit, not this step"),
-               ("Lock:", "another session holds a lock this step needs"),
+WAIT_CAUSES = (("IO:", "the store reads the table from disk (cache misses): the store's disk is the limit, not this subpipeline"),
+               ("Lock:", "another session holds a lock this subpipeline needs"),
                ("LWLock:", "a short internal lock of the database under many writers"),
-               ("Client:", "client-bound: the step's own round trips or compute, while the database is idle"))
+               ("Client:", "client-bound: the subpipeline's own round trips or compute, while the database is idle"))
 
 
 def five_whys(name: str, kind: str, elapsed: float, bound: int, log_age: float, cpu: float, evidence: dict | None) -> list[str]:
-    """Why this step reads as it does, five links, each from a reading: never a guess. A link that cannot be read says what
+    """Why this subpipeline reads as it does, five links, each from a reading: never a guess. A link that cannot be read says what
     would read it."""
     late = f", past its bound of {bound} min" if elapsed > bound else ""
     why = [f"{name} is {kind}{late}: its log is {log_age:.0f} min old and its processes use {cpu:.0f}% CPU"]
@@ -1106,13 +1108,13 @@ def five_whys(name: str, kind: str, elapsed: float, bound: int, log_age: float, 
     why.append("it waits on " + (wait if wait != "-" else "nothing: the database is running its statement"))
     cause = next((words for prefix, words in WAIT_CAUSES if wait.startswith(prefix)), None)
     if kind == "stalled" and evidence["active"] + evidence["idle_in_transaction"] == 0:
-        cause = "no session of this step is doing anything: it is between bundles or stopped"
+        cause = "no session of this subpipeline is doing anything: it is between bundles or stopped"
     why.append(cause or ("the database is running its statement" if wait == "-" else f"not measured: the wait {wait} has no cause named here"))
     return why
 
 
 def verdict(elapsed: float, bound: int, log_age: float, cpu: float, lock_waiters: int, evidence: dict | None = None) -> str:
-    """The words of `verdict_kind`; being past the step's bound is said first."""
+    """The words of `verdict_kind`; being past the subpipeline's bound is said first."""
     late = f"past its bound of {bound} min; " if elapsed > bound else ""
     kind = verdict_kind(log_age, cpu, lock_waiters, evidence)
     if kind == "locked":
@@ -1223,16 +1225,16 @@ def held_gb(listing: str, source: str, target: str) -> float | None:
     return sum(rss.get(pid, 0) for pid in pids) / 2**20 if pids else None
 
 
-def unreached_peaks(steps: list[dict], listing: str, besides: str | None = None) -> float:
-    """The gigabytes the running steps (other than `besides`) have yet to reach of their measured `peak_gb`: each one's peak less
+def unreached_peaks(subpipelines: list[dict], listing: str, besides: str | None = None) -> float:
+    """The gigabytes the running subpipelines (other than `besides`) have yet to reach of their measured `peak_gb`: each one's peak less
     the resident memory its driver and workers hold now (`held_gb`)."""
     held = 0.0
-    for step in steps:
-        if "peak_gb" not in step or step["name"] == besides:
+    for subpipeline in subpipelines:
+        if "peak_gb" not in subpipeline or subpipeline["name"] == besides:
             continue
-        now = held_gb(listing, step["source"], step["target"])
+        now = held_gb(listing, subpipeline["source"], subpipeline["target"])
         if now is not None:
-            held += max(0.0, step["peak_gb"] - now)
+            held += max(0.0, subpipeline["peak_gb"] - now)
     return held
 
 
@@ -1309,21 +1311,21 @@ def machine_reading() -> dict:
     return {"load": os.getloadavg()[0], "cores": os.cpu_count() or 1, "memory_free": free}
 
 
-def status_snapshot(steps: list[dict], state: Path, reader_url: str | None, sample: int = 20) -> dict:
-    """What every step and the stores are doing, as plain data: each step's state (`done`, `waiting`, or the kind of its
-    verdict while it runs) and, for each running step, how long, how far, how fast, what it holds and its verdict. The
+def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | None, sample: int = 20) -> dict:
+    """What every subpipeline and the stores are doing, as plain data: each subpipeline's state (`done`, `waiting`, or the kind of its
+    verdict while it runs) and, for each running subpipeline, how long, how far, how fast, what it holds and its verdict. The
     log gives the bundles done and the minutes left; the database (two readings `sample` seconds apart) the rows written a
     minute; the processes their CPU and memory; the log's file its age. `status_lines` writes it as text."""
     text = state.read_text() if state.exists() else ""
     lines = text.splitlines()
-    done = done_steps(state, lines=lines)
-    failed = failed_steps(state, lines=lines)
+    done = done_subpipelines(state, lines=lines)
+    failed = failed_subpipelines(state, lines=lines)
     lanes = taken_by(state, lines=lines)
     started = {}
     for found in re.finditer(r"^(\d\d-\d\d \d\d:\d\d:\d\d) ET (\S+) attempt (\d+) start", text, re.M):
         started[found.group(2)] = (datetime.strptime(found.group(1), "%m-%d %H:%M:%S").replace(year=clock().year), int(found.group(3)))
     busy = external_loads()
-    running = [s for s in steps if s["name"] not in done and s["name"] in started and (s["source"], s["target"]) in busy]
+    running = [s for s in subpipelines if s["name"] not in done and s["name"] in started and (s["source"], s["target"]) in busy]
     before = database_writes(reader_url) if reader_url else {}
     cpu_before = {s["name"]: process_use(s["source"], s["target"])[0] for s in running}
     time.sleep(sample if before or running else 0)
@@ -1331,44 +1333,44 @@ def status_snapshot(steps: list[dict], state: Path, reader_url: str | None, samp
     waiters = (database_load(reader_url) or {}).get("lock_waiters", 0)
     listing = process_listing()
     sessions = database_sessions(reader_url) if reader_url else {}
-    tagged = (step_sessions(reader_url) or {}) if reader_url else {}
+    tagged = (subpipeline_sessions(reader_url) or {}) if reader_url else {}
     rows = []
-    for step in running:
-        began, attempt = started[step["name"]]
+    for subpipeline in running:
+        began, attempt = started[subpipeline["name"]]
         elapsed = (clock().replace(tzinfo=None) - began).total_seconds() / 60
-        log = LOGS / f"chain-{RUN}-{step['name']}.log"
+        log = LOGS / f"chain-{RUN}-{subpipeline['name']}.log"
         age = (time.time() - log.stat().st_mtime) / 60 if log.exists() else elapsed
         progress = bundle_progress(log.read_text()) if log.exists() else None
-        seconds, memory = process_use(step["source"], step["target"])
-        cpu = cpu_percent(0.0, window_cpu(cpu_before[step["name"]], seconds), sample)
-        store = store_of(step["target"])
+        seconds, memory = process_use(subpipeline["source"], subpipeline["target"])
+        cpu = cpu_percent(0.0, window_cpu(cpu_before[subpipeline["name"]], seconds), sample)
+        store = store_of(subpipeline["target"])
         mine = rate.get(store, 0.0)
-        sharing = [o["name"] for o in running if o is not step and store_of(o["target"]) == store]
-        evidence = tagged.get(step["name"])
+        sharing = [o["name"] for o in running if o is not subpipeline and store_of(o["target"]) == store]
+        evidence = tagged.get(subpipeline["name"])
         kind = verdict_kind(age, cpu, waiters, evidence)
-        one = len(step.get("deliveries", ())) < 2  # a step of several deliveries does not know the bundles still to come
+        one = len(subpipeline.get("deliveries", ())) < 2  # a subpipeline of several deliveries does not know the bundles still to come
         left = minutes_left(*progress, elapsed, bundles_run(log.read_text())) if one and progress and progress[1] > 1 else None
         rows.append({
-            "name": step["name"], "lane": lanes.get(step["name"], "-"), "attempt": attempt, "attempts": step["attempts"],
-            "workers": load_workers(listing, step["source"], step["target"]) or step.get("workers", 2),
-            "elapsed": elapsed, "bound": step["minutes"], "bundles": progress, "left": left,
+            "name": subpipeline["name"], "lane": lanes.get(subpipeline["name"], "-"), "attempt": attempt, "attempts": subpipeline["attempts"],
+            "workers": load_workers(listing, subpipeline["source"], subpipeline["target"]) or subpipeline.get("workers", 2),
+            "elapsed": elapsed, "bound": subpipeline["minutes"], "bundles": progress, "left": left,
             "processes": len(seconds), "cpu": cpu, "memory_mb": memory, "store": store, "rows_per_min": mine,
             "shared_with": sharing, "log_age": age, "kind": kind, "evidence": evidence,
-            "why": five_whys(step["name"], kind, elapsed, step["minutes"], age, cpu, evidence),
-            "verdict": verdict(elapsed, step["minutes"], age, cpu, waiters, evidence),
-            "warning": outlook(left, elapsed, step["minutes"], attempt, step["attempts"])})
+            "why": five_whys(subpipeline["name"], kind, elapsed, subpipeline["minutes"], age, cpu, evidence),
+            "verdict": verdict(elapsed, subpipeline["minutes"], age, cpu, waiters, evidence),
+            "warning": outlook(left, elapsed, subpipeline["minutes"], attempt, subpipeline["attempts"])})
     kinds = {row["name"]: row["kind"] for row in rows}
-    names = {s["name"] for s in steps}
-    return {"run": RUN, "time": f"{clock():%H:%M}", "total": len(steps), "done": len(done & names), "failed": len(failed & names),
+    names = {s["name"] for s in subpipelines}
+    return {"run": RUN, "time": f"{clock():%H:%M}", "total": len(subpipelines), "done": len(done & names), "failed": len(failed & names),
             "complete": load_complete(text), "writes": rate,
             "lock_waiters": waiters, "sessions": sessions, "machine": machine_reading(), "running": rows,
             "steps": [{"name": s["name"], "lane": lanes.get(s["name"], "-"), "source": s["source"], "waits_for": sorted(s.get("waits_for") or []),
                        "state": "done" if s["name"] in done else "failed" if s["name"] in failed and s["name"] not in kinds
-                       else kinds.get(s["name"], "waiting")} for s in steps]}
+                       else kinds.get(s["name"], "waiting")} for s in subpipelines]}
 
 
 def status_lines(snapshot: dict) -> list[str]:
-    """One report line a running step: how long, how far, how fast, what it holds, and a verdict from the evidence."""
+    """One report line a running subpipeline: how long, how far, how fast, what it holds, and a verdict from the evidence."""
     rate, running = snapshot["writes"], snapshot["running"]
     lines = [f"run {snapshot['run']} — {snapshot['time']} ET: {len(running)} running, "
              f"{snapshot['done']} of {snapshot['total']} done; "
@@ -1393,8 +1395,8 @@ def status_lines(snapshot: dict) -> list[str]:
     return lines
 
 
-def status(steps: list[dict], state: Path, reader_url: str | None, sample: int = 20) -> list[str]:
-    return status_lines(status_snapshot(steps, state, reader_url, sample))
+def status(subpipelines: list[dict], state: Path, reader_url: str | None, sample: int = 20) -> list[str]:
+    return status_lines(status_snapshot(subpipelines, state, reader_url, sample))
 
 
 def status_inputs() -> tuple[Path, str | None, str]:
@@ -1421,11 +1423,11 @@ def forced_at() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def carried(steps: list[dict], capacity: str = "local") -> tuple[int, str]:
+def carried(subpipelines: list[dict], capacity: str = "local") -> tuple[int, str]:
     """The workers a compute carries and what limits them (`store` when the database carries fewer, `memory` when worker-sized
     shares of memory carry fewer than the vCPUs allow, else `vcpu`). A worker's size is the load jobs file's measured `worker_gb`
-    (the widest step's), else half a gigabyte."""
-    worker_gb = max((step.get("worker_gb", WORKER_GB) for step in steps), default=WORKER_GB)
+    (the widest subpipeline's), else half a gigabyte."""
+    worker_gb = max((subpipeline.get("worker_gb", WORKER_GB) for subpipeline in subpipelines), default=WORKER_GB)
     vcpu, memory_gb = capacity_of(capacity)
     workers = bounds_for(capacity, worker_gb)[1]
     by_store = store_workers()
@@ -1434,26 +1436,26 @@ def carried(steps: list[dict], capacity: str = "local") -> tuple[int, str]:
     return workers, ("memory" if int(memory_gb / worker_gb + 1e-9) <= int(vcpu * WORKERS_PER_VCPU) else "vcpu")
 
 
-def worker_budget(steps: list[dict], capacity: str = "local") -> dict:
+def worker_budget(subpipelines: list[dict], capacity: str = "local") -> dict:
     """The worker limit with what sets it, for the monitor: the workers every lane together may hold, and its limit (the store,
     the compute's memory or its vCPUs)."""
-    workers, limit = carried(steps, capacity)
+    workers, limit = carried(subpipelines, capacity)
     return {"workers": max(1, workers), "limit": limit}
 
 
-def capture_of(step: dict) -> str:
-    """The step's capture folder under the captures folder, which a load reads where it is: on this disk or in S3."""
-    return f"{str(CAPTURES).rstrip('/')}/{step['capture']}"
+def capture_of(subpipeline: dict) -> str:
+    """The subpipeline's capture folder under the captures folder, which a load reads where it is: on this disk or in S3."""
+    return f"{str(CAPTURES).rstrip('/')}/{subpipeline['capture']}"
 
 
-def arguments(step: dict) -> list[str]:
-    args = ["--source", step["source"], "--target", step["target"], "--capture", capture_of(step),
-            "--capture-run", step["capture_run"], "--stores", str(STORES),
-            "--workers", str(step["workers"]), "--bundles", str(step["bundles"]), "--minutes", str(step["minutes"]),
+def arguments(subpipeline: dict) -> list[str]:
+    args = ["--source", subpipeline["source"], "--target", subpipeline["target"], "--capture", capture_of(subpipeline),
+            "--capture-run", subpipeline["capture_run"], "--stores", str(STORES),
+            "--workers", str(subpipeline["workers"]), "--bundles", str(subpipeline["bundles"]), "--minutes", str(subpipeline["minutes"]),
             "--no-links"]  # the links table is built once, in `finish`
-    if "revision" in step and not os.environ.get(FORCE):
-        args += ["--revision", str(step["revision"])]
-    for name, value in (step.get("facts") or {}).items():
+    if "revision" in subpipeline and not os.environ.get(FORCE):
+        args += ["--revision", str(subpipeline["revision"])]
+    for name, value in (subpipeline.get("facts") or {}).items():
         args += ["--fact", f"{name}={value}"]
     if os.environ.get(FORCE):  # a forced load: the Change Journal is ignored and every document is processed again
         # The engine names a forced capture run `<run>+force-<its time>`: one time for every attempt, so all of them are one
@@ -1463,7 +1465,7 @@ def arguments(step: dict) -> list[str]:
         # file (`capture_folders.revision`). The place has a fixed width, so a later forced load ranks above an earlier one
         # however many dated folders add deliveries, and a folder captured after a forced load ranks above it.
         at = datetime.strptime(os.environ[FORCE], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-        args += ["--force", "--as-of", os.environ[FORCE], "--revision", str(capture_folders.revision(at, step.get("position", 0)))]
+        args += ["--force", "--as-of", os.environ[FORCE], "--revision", str(capture_folders.revision(at, subpipeline.get("position", 0)))]
     return args
 
 
@@ -1482,13 +1484,13 @@ def run(args: list[str], env: dict, log: Path | None = None, append: bool = Fals
 NO_DELIVERY = "no complete folder matches its inputs"
 
 
-def plan(step: dict, env: dict) -> str:
-    """What each delivery of the step would load."""
-    return "; ".join(plan_one(one, env) for one in loads(step)) or f"no delivery: {NO_DELIVERY}"
+def plan(subpipeline: dict, env: dict) -> str:
+    """What each delivery of the subpipeline would load."""
+    return "; ".join(plan_one(one, env) for one in loads(subpipeline)) or f"no delivery: {NO_DELIVERY}"
 
 
-def plan_one(step: dict, env: dict) -> str:
-    done = subprocess.run([*ENGINE, "load", *arguments(step), "--plan"], env=env, cwd=ROOT, capture_output=True, text=True)
+def plan_one(subpipeline: dict, env: dict) -> str:
+    done = subprocess.run([*ENGINE, "load", *arguments(subpipeline), "--plan"], env=env, cwd=ROOT, capture_output=True, text=True)
     found = re.search(r"\{.*\}", done.stdout, re.S)
     try:
         body = json.loads(found.group(0))
@@ -1660,8 +1662,8 @@ def redact(text: str) -> str:
 def errors_since(path: Path, start, source: str | None = None, target: str | None = None) -> str:
     """What was written to the shared error log after `start` (a position taken before the attempt: the log is rotated by
     size, and the position follows it across one rotation), addresses hidden, and, given a source and target, only
-    the blocks of that step's own commands (a block opens with `$ <command> --source X --target Y`): the file is shared
-    by every lane and every run, so another lane's errors in the same window are not this step's."""
+    the blocks of that subpipeline's own commands (a block opens with `$ <command> --source X --target Y`): the file is shared
+    by every lane and every run, so another lane's errors in the same window are not this subpipeline's."""
     from edgar_warehouse.rules import error_log
 
     text = error_log.since(path, start)
@@ -1675,7 +1677,7 @@ BEGINS = re.compile(r" ET load begins(?:: (.*))?$")
 
 
 def this_load(lines: list[str]) -> tuple[int, set[str] | None]:
-    """Where the last load began in the state file's lines, and the steps it runs (None: every step; no begin: none)."""
+    """Where the last load began in the state file's lines, and the subpipelines it runs (None: every subpipeline; no begin: none)."""
     for i in range(len(lines) - 1, -1, -1):
         found = BEGINS.search(lines[i])
         if found:
@@ -1683,8 +1685,8 @@ def this_load(lines: list[str]) -> tuple[int, set[str] | None]:
     return -1, set()
 
 
-def done_steps(state: Path, *, lines: list[str] | None = None) -> set[str]:
-    """The steps finished, read from the shared state file. A step this load runs is done only once this load finishes it
+def done_subpipelines(state: Path, *, lines: list[str] | None = None) -> set[str]:
+    """The subpipelines finished, read from the shared state file. A subpipeline this load runs is done only once this load finishes it
     (it may run again under a changed rule); one it does not run counts as done by any earlier load."""
     if lines is None:
         lines = state.read_text().splitlines() if state.exists() else []
@@ -1701,14 +1703,14 @@ LOAD_BEGINS = "load begins"
 
 
 def begin_load(state: Path, named: list[str] | None = None) -> None:
-    """Mark where this load begins in the shared state file, with the steps it runs (none named: every step). A failure
-    before it belongs to an earlier load, and so does a step done before it that this load runs again."""
+    """Mark where this load begins in the shared state file, with the subpipelines it runs (none named: every subpipeline). A failure
+    before it belongs to an earlier load, and so does a subpipeline done before it that this load runs again."""
     note(f"{LOAD_BEGINS}: {','.join(named)}" if named else LOAD_BEGINS, state)
 
 
-def lane_count(steps: list[dict], capacity: str = "local") -> int:
-    """A lane is a slot that takes the next ready step: the load has as many as the workers it carries, so each can hold one."""
-    return max(1, min(carried(steps, capacity)[0], len(steps)))
+def lane_count(subpipelines: list[dict], capacity: str = "local") -> int:
+    """A lane is a slot that takes the next ready subpipeline: the load has as many as the workers it carries, so each can hold one."""
+    return max(1, min(carried(subpipelines, capacity)[0], len(subpipelines)))
 
 
 def lane_names(count: int) -> list[str]:
@@ -1716,7 +1718,7 @@ def lane_names(count: int) -> list[str]:
 
 
 def taken_by(state: Path, *, lines: list[str] | None = None) -> dict[str, str]:
-    """The lane of each step a lane of this load holds or has finished: taken, and not given back."""
+    """The lane of each subpipeline a lane of this load holds or has finished: taken, and not given back."""
     if lines is None:
         lines = state.read_text().splitlines() if state.exists() else []
     held: dict[str, str] = {}
@@ -1729,32 +1731,32 @@ def taken_by(state: Path, *, lines: list[str] | None = None) -> dict[str, str]:
     return held
 
 
-def queue(steps: list[dict], state: Path) -> tuple[dict[str, dict], list[str], set[str], set[str]]:
-    """This load's steps no lane has taken (by name), those of them ready in the order to take them, the steps under way and
-    the steps stopped by a failure they wait on. Only the steps the load names count: no lane takes another."""
+def queue(subpipelines: list[dict], state: Path) -> tuple[dict[str, dict], list[str], set[str], set[str]]:
+    """This load's subpipelines no lane has taken (by name), those of them ready in the order to take them, the subpipelines under way and
+    the subpipelines stopped by a failure they wait on. Only the subpipelines the load names count: no lane takes another."""
     lines = state.read_text().splitlines() if state.exists() else []
     named = this_load(lines)[1]
-    done, failed, held = done_steps(state), failed_steps(state), set(taken_by(state))
-    mine = [step for step in steps if not named or step["name"] in named]
-    stuck = blocked(steps, failed) & {step["name"] for step in mine}
-    pending = {step["name"]: step for step in mine if step["name"] not in done | failed | held | stuck}
+    done, failed, held = done_subpipelines(state), failed_subpipelines(state), set(taken_by(state))
+    mine = [subpipeline for subpipeline in subpipelines if not named or subpipeline["name"] in named]
+    stuck = blocked(subpipelines, failed) & {subpipeline["name"] for subpipeline in mine}
+    pending = {subpipeline["name"]: subpipeline for subpipeline in mine if subpipeline["name"] not in done | failed | held | stuck}
     running = held - done - failed
-    chosen = [name for name in ready(steps, done, running, failed, len(steps), external_loads()) if name in pending]
+    chosen = [name for name in ready(subpipelines, done, running, failed, len(subpipelines), external_loads()) if name in pending]
     return pending, chosen, running, stuck - done - failed - held
 
 
-def take(steps: list[dict], state: Path, lane: str) -> tuple[dict | None, bool]:
-    """The step a free lane takes now, marked as its own, and whether any step is still to be taken. One lane takes at a time.
-    Every step whose waits are done is ready, the file's `priority` first, then the longest chain (`ready`). A step that waits
-    on a failed one is recorded as stopped; a draining load records every step not taken; a paused lane takes nothing."""
+def take(subpipelines: list[dict], state: Path, lane: str) -> tuple[dict | None, bool]:
+    """The subpipeline a free lane takes now, marked as its own, and whether any subpipeline is still to be taken. One lane takes at a time.
+    Every subpipeline whose waits are done is ready, the file's `priority` first, then the longest chain (`ready`). A subpipeline that waits
+    on a failed one is recorded as stopped; a draining load records every subpipeline not taken; a paused lane takes nothing."""
     with state.with_name(state.name + ".lanes.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        pending, chosen, _, stuck = queue(steps, state)
-        failed = failed_steps(state)
-        for step in steps:
-            if step["name"] in stuck:
-                by = sorted(set(step.get("waits_for") or []) & (failed | stuck))
-                note(f"{step['name']} stopped: blocked by {', '.join(by)}", state)
+        pending, chosen, _, stuck = queue(subpipelines, state)
+        failed = failed_subpipelines(state)
+        for subpipeline in subpipelines:
+            if subpipeline["name"] in stuck:
+                by = sorted(set(subpipeline.get("waits_for") or []) & (failed | stuck))
+                note(f"{subpipeline['name']} stopped: blocked by {', '.join(by)}", state)
         limits = load_limits.applied(state)
         if limits.get("drain"):
             for name in pending:
@@ -1766,56 +1768,56 @@ def take(steps: list[dict], state: Path, lane: str) -> tuple[dict | None, bool]:
         return {**pending[chosen[0]], "lane": lane}, True
 
 
-def lane_share(steps: list[dict], state: Path) -> int:
-    """The most workers a step below priority 1 starts with so that every lane with a step to run has one: the workers the
-    load carries over the lanes at work or with a ready step. As the ready steps run out, a later start gets more, up to its
+def lane_share(subpipelines: list[dict], state: Path) -> int:
+    """The most workers a subpipeline below priority 1 starts with so that every lane with a subpipeline to run has one: the workers the
+    load carries over the lanes at work or with a ready subpipeline. As the ready subpipelines run out, a later start gets more, up to its
     own."""
-    _, chosen, running, _ = queue(steps, state)
-    at_work = min(lane_count(steps), len(running) + len(chosen))
-    return max(1, carried(steps)[0] // max(1, at_work))
+    _, chosen, running, _ = queue(subpipelines, state)
+    at_work = min(lane_count(subpipelines), len(running) + len(chosen))
+    return max(1, carried(subpipelines)[0] // max(1, at_work))
 
 
-def run_lane(steps: list[dict], env: dict, state: Path, lane: str, sleep=time.sleep, poll: int = GATE_POLL_SECONDS,
+def run_lane(subpipelines: list[dict], env: dict, state: Path, lane: str, sleep=time.sleep, poll: int = GATE_POLL_SECONDS,
              beside: bool = True) -> bool:
-    """Take ready step after ready step, each through its attempts, until none is left to take. A failed step stops only the
-    steps that wait on it: the lane goes on with the others, and ends unsuccessfully. A step its paused lane had not started
-    is given back for another lane. With lanes `beside` it, a step below priority 1 starts with its share of the workers; a
-    priority 1 step, on the longest chain, starts with its own."""
+    """Take ready subpipeline after ready subpipeline, each through its attempts, until none is left to take. A failed subpipeline stops only the
+    subpipelines that wait on it: the lane goes on with the others, and ends unsuccessfully. A subpipeline its paused lane had not started
+    is given back for another lane. With lanes `beside` it, a subpipeline below priority 1 starts with its share of the workers; a
+    priority 1 subpipeline, on the longest chain, starts with its own."""
     succeeded = True
     while True:
-        step, more = take(steps, state, lane)
-        if step is None:
+        subpipeline, more = take(subpipelines, state, lane)
+        if subpipeline is None:
             if not more:
                 return succeeded and not load_limits.applied(state).get("drain")
             sleep(poll)
             continue
-        shared = beside and step.get("priority", 3) != 1
+        shared = beside and subpipeline.get("priority", 3) != 1
         try:
-            ended = attempt_loop(step, env, state, share=(lambda: lane_share(steps, state)) if shared else None, give_back=True)
-        except BaseException:  # the lane broke: record the step it held, so no step waits on it
-            if step["name"] not in done_steps(state):
-                note(f"{step['name']} stopped: not done, lane {lane} broke", state)
+            ended = attempt_loop(subpipeline, env, state, share=(lambda: lane_share(subpipelines, state)) if shared else None, give_back=True)
+        except BaseException:  # the lane broke: record the subpipeline it held, so no subpipeline waits on it
+            if subpipeline["name"] not in done_subpipelines(state):
+                note(f"{subpipeline['name']} stopped: not done, lane {lane} broke", state)
             raise
         if ended is None:
-            note(f"{step['name']} given back by lane {lane}", state)
+            note(f"{subpipeline['name']} given back by lane {lane}", state)
             sleep(poll)
             continue
         succeeded = ended and succeeded
 
 
-def mark_lane_stopped(steps: list[dict], state: Path, lane: str) -> None:
-    """Record the step a lane took and did not finish as stopped: its process ended without saying so (a signal, a lost
-    container), and a step waiting on it must stop, not wait."""
-    done = done_steps(state) | failed_steps(state)
+def mark_lane_stopped(subpipelines: list[dict], state: Path, lane: str) -> None:
+    """Record the subpipeline a lane took and did not finish as stopped: its process ended without saying so (a signal, a lost
+    container), and a subpipeline waiting on it must stop, not wait."""
+    done = done_subpipelines(state) | failed_subpipelines(state)
     for name, holder in taken_by(state).items():
         if holder == lane and name not in done:
             note(f"{name} stopped: not done, its lane's process ended", state)
 
 
-def with_waits(steps: list[dict], named: list[str]) -> list[str]:
-    """The named steps and every step they wait for, each after what it waits for: the steps an execution must name so none
-    waits for what cannot come (a named step runs alone, in the given order). A name that is no step stays, for `wait_problems`."""
-    by_name = {step["name"]: step for step in steps}
+def with_waits(subpipelines: list[dict], named: list[str]) -> list[str]:
+    """The named subpipelines and every subpipeline they wait for, each after what it waits for: the subpipelines an execution must name so none
+    waits for what cannot come (a named subpipeline runs alone, in the given order). A name that is no subpipeline stays, for `wait_problems`."""
+    by_name = {subpipeline["name"]: subpipeline for subpipeline in subpipelines}
     order: list[str] = []
 
     def add(name: str) -> None:
@@ -1830,39 +1832,39 @@ def with_waits(steps: list[dict], named: list[str]) -> list[str]:
     return order
 
 
-def wait_problems(steps: list[dict], named: list[str] | None = None, done: set[str] = frozenset()) -> list[str]:
-    """Every wait that could never end, before any step runs: a needed step that does not exist; steps that wait on each
-    other; and, for named steps run in order, a needed step neither done nor earlier in the run. Empty when every wait can end."""
-    by_name = {step["name"]: step for step in steps}
-    problems = [f"{step['name']} needs {need}: no such step" for step in steps
-                for need in step.get("waits_for") or [] if need not in by_name]
+def wait_problems(subpipelines: list[dict], named: list[str] | None = None, done: set[str] = frozenset()) -> list[str]:
+    """Every wait that could never end, before any subpipeline runs: a needed subpipeline that does not exist; subpipelines that wait on each
+    other; and, for named subpipelines run in order, a needed subpipeline neither done nor earlier in the run. Empty when every wait can end."""
+    by_name = {subpipeline["name"]: subpipeline for subpipeline in subpipelines}
+    problems = [f"{subpipeline['name']} needs {need}: no such subpipeline" for subpipeline in subpipelines
+                for need in subpipeline.get("waits_for") or [] if need not in by_name]
     if problems:
         return problems
     if named is not None:
         earlier = set(done)
-        for name in named:  # a named step runs alone, in the given order
+        for name in named:  # a named subpipeline runs alone, in the given order
             if name not in by_name:
-                problems.append(f"{name}: no such step")
+                problems.append(f"{name}: no such subpipeline")
                 continue
             problems += [f"{name} needs {need}: not done, and not before it in this run"
                          for need in by_name[name].get("waits_for") or [] if need not in earlier]
             earlier.add(name)
         return problems
-    follows, finished = needs(steps), set(done)
-    while True:  # a step moves once its waits are done
+    follows, finished = needs(subpipelines), set(done)
+    while True:  # a subpipeline moves once its waits are done
         moved = {name for name, before in follows.items() if name not in finished and before <= finished}
         if not moved:
             break
         finished |= moved
     stuck = sorted(set(follows) - finished)
-    return [f"the steps cannot finish: {', '.join(stuck)} wait on each other"] if stuck else []
+    return [f"the subpipelines cannot finish: {', '.join(stuck)} wait on each other"] if stuck else []
 
 
-def begin(steps: list[dict], state: Path, named: list[str] | None = None, plan: bool = False) -> int:
-    """Before a load's first step: refuse it when a wait could never end, else mark its start (a plan checks, writes nothing)."""
-    problems = wait_problems(steps, named, done_steps(state))
+def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None, plan: bool = False) -> int:
+    """Before a load's first subpipeline: refuse it when a wait could never end, else mark its start (a plan checks, writes nothing)."""
+    problems = wait_problems(subpipelines, named, done_subpipelines(state))
     if problems:
-        print("Not started: a step would wait for what cannot come: " + "; ".join(problems), file=sys.stderr)
+        print("Not started: a subpipeline would wait for what cannot come: " + "; ".join(problems), file=sys.stderr)
         return 2
     if not plan:
         begin_load(state, named)
@@ -1875,8 +1877,8 @@ def load_complete(text: str) -> bool:
     return any(line.endswith(" ET chain done") for line in lines[this_load(lines)[0] + 1:])
 
 
-def failed_steps(state: Path, *, lines: list[str] | None = None) -> set[str]:
-    """The steps this load gave up on: a step-level `stopped:` line (not an attempt's) with no later attempt or finish,
+def failed_subpipelines(state: Path, *, lines: list[str] | None = None) -> set[str]:
+    """The subpipelines this load gave up on: a subpipeline-level `stopped:` line (not an attempt's) with no later attempt or finish,
     after the last `load begins` line."""
     if lines is None:
         lines = state.read_text().splitlines() if state.exists() else []
@@ -1888,25 +1890,25 @@ def failed_steps(state: Path, *, lines: list[str] | None = None) -> set[str]:
     return {name for name, event in last.items() if event == "stopped"}
 
 
-def wait_for(step: dict, state: Path, poll: int = 30, others_run: bool = True) -> set[str]:
-    """Hold a step until the steps it waits for are done, and until no other load of its target is running
-    (two loads of one source and target at once write the same outputs). Returns the needed steps that failed: then the
-    step stops at once, recorded as failed so the steps that need it stop too, and never waits on work that cannot come.
-    A step run alone (`others_run` false) has no other lane to wait on: a needed step not done blocks it at once."""
-    needed = set(step.get("waits_for") or [])
-    if needed - done_steps(state) and others_run:
-        note(f"{step['name']} waits for {', '.join(sorted(needed - done_steps(state)))}", state)
-    while needed - done_steps(state):
-        blocked = needed & failed_steps(state) if others_run else needed - done_steps(state)
+def wait_for(subpipeline: dict, state: Path, poll: int = 30, others_run: bool = True) -> set[str]:
+    """Hold a subpipeline until the subpipelines it waits for are done, and until no other load of its target is running
+    (two loads of one source and target at once write the same outputs). Returns the needed subpipelines that failed: then the
+    subpipeline stops at once, recorded as failed so the subpipelines that need it stop too, and never waits on work that cannot come.
+    A subpipeline run alone (`others_run` false) has no other lane to wait on: a needed subpipeline not done blocks it at once."""
+    needed = set(subpipeline.get("waits_for") or [])
+    if needed - done_subpipelines(state) and others_run:
+        note(f"{subpipeline['name']} waits for {', '.join(sorted(needed - done_subpipelines(state)))}", state)
+    while needed - done_subpipelines(state):
+        blocked = needed & failed_subpipelines(state) if others_run else needed - done_subpipelines(state)
         if blocked:
             why = ("not started, the load is draining" if load_limits.applied(state).get("drain")
                    else f"blocked by {', '.join(sorted(blocked))}")
-            note(f"{step['name']} stopped: {why}", state)
+            note(f"{subpipeline['name']} stopped: {why}", state)
             return blocked
         time.sleep(poll)
-    pattern = f"edgar-warehouse load .*--source {re.escape(step['source'])} --target {re.escape(step['target'])}( |$)"
+    pattern = f"edgar-warehouse load .*--source {re.escape(subpipeline['source'])} --target {re.escape(subpipeline['target'])}( |$)"
     if subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0:
-        note(f"{step['name']} waits for another load of its source and target to end", state)
+        note(f"{subpipeline['name']} waits for another load of its source and target to end", state)
         while subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0:
             time.sleep(poll)
     return set()
@@ -1916,7 +1918,7 @@ CATALOG_KEYS = ("OPENMETADATA_URL", "OPENMETADATA_TOKEN")
 
 
 def last_run_id(text: str) -> str | None:
-    """The Bookkeeping run a step completed last, from its log: the catalog's status is that of the latest run."""
+    """The Bookkeeping run a subpipeline completed last, from its log: the catalog's status is that of the latest run."""
     found = re.findall(r"^\s+run ([0-9a-f-]{36}) complete", text, re.M)
     return found[-1] if found else None
 
@@ -1963,11 +1965,11 @@ def catalog_outcome(answer: str, error: str = "") -> str:
     return f"not published: {redact(str(body.get('cause') or 'no cause given'))[:120]}"
 
 
-def step_run_id(step_name: str) -> str | None:
-    """The Bookkeeping run to publish for a step: its last completed run, from its log or, when its last process found
+def subpipeline_run_id(subpipeline_name: str) -> str | None:
+    """The Bookkeeping run to publish for a subpipeline: its last completed run, from its log or, when its last process found
     everything already loaded and ran none, from the newest earlier one's: a moved process (`.attempt-<n>.move-<m>`) or an
     earlier attempt (`.attempt-<n>`, the last process of that attempt, after its moves)."""
-    log = LOGS / f"chain-{RUN}-{step_name}.log"
+    log = LOGS / f"chain-{RUN}-{subpipeline_name}.log"
     numbered = [((int(found.group(1)), int(found.group(2)) if found.group(2) else float("inf")), p)
                 for p in log.parent.glob(log.name + ".attempt-*")
                 if (found := re.search(r"\.attempt-(\d+)(?:\.move-(\d+))?$", p.name))]
@@ -2020,13 +2022,13 @@ RUNS_LIMIT = 1000  # `bookkeeping runs` refuses a larger page
 
 
 def runs_may_be_cut(rows: list[dict]) -> bool:
-    """A full page may have more runs behind it (newest first): the oldest steps' runs could be missing."""
+    """A full page may have more runs behind it (newest first): the oldest subpipelines' runs could be missing."""
     return len(rows) >= RUNS_LIMIT
 
 
 def bookkeeping_runs() -> list[dict]:
-    """Bookkeeping's run rows (`bookkeeping runs`), read once and kept for the process: the authority on which run is a step's,
-    where its logs name none (a step the lanes re-ran logged only `already loaded`)."""
+    """Bookkeeping's run rows (`bookkeeping runs`), read once and kept for the process: the authority on which run is a subpipeline's,
+    where its logs name none (a subpipeline the lanes re-ran logged only `already loaded`)."""
     global _RUNS
     if _RUNS is None:
         answer, _ = run_catalog_status([*ENGINE, "bookkeeping", "runs", "--limit", str(RUNS_LIMIT)],
@@ -2038,18 +2040,18 @@ def bookkeeping_runs() -> list[dict]:
     return _RUNS
 
 
-def run_to_publish(step: dict) -> str | None:
-    """A step's run for the catalog: the last one its logs completed, else Bookkeeping's latest for its source and target."""
-    return step_run_id(step["name"]) or latest_run(bookkeeping_runs(), step["source"], step["target"])
+def run_to_publish(subpipeline: dict) -> str | None:
+    """A subpipeline's run for the catalog: the last one its logs completed, else Bookkeeping's latest for its source and target."""
+    return subpipeline_run_id(subpipeline["name"]) or latest_run(bookkeeping_runs(), subpipeline["source"], subpipeline["target"])
 
 
-def publish_catalog_status(step: dict) -> str:
-    """Publish a finished step's latest Bookkeeping run as its target Pipeline's status in the catalog
+def publish_catalog_status(subpipeline: dict) -> str:
+    """Publish a finished subpipeline's latest Bookkeeping run as its target Pipeline's status in the catalog
     (`rules catalog status --bookkeeping-run`), when the catalog's address and token are configured."""
-    run = run_to_publish(step)
+    run = run_to_publish(subpipeline)
     env = catalog_env(catalog_env_file(os.environ, Path.home(), ROOT))
     if not run:
-        return "not published: the step completed no run of its own"
+        return "not published: the subpipeline completed no run of its own"
     if not env:
         return "not published: no catalog address and token configured"
     answer, error = run_catalog_status(
@@ -2061,13 +2063,13 @@ def publish_catalog_status(step: dict) -> str:
 QUALITY_TIMEOUT = 900  # `rules catalog publish` reconciles the whole catalog plan and reads every result back
 
 
-def publish_catalog_quality(step: dict) -> str:
-    """Publish a finished step's quality results to the catalog (`rules catalog publish --bookkeeping-run`: the verified receipts
+def publish_catalog_quality(subpipeline: dict) -> str:
+    """Publish a finished subpipeline's quality results to the catalog (`rules catalog publish --bookkeeping-run`: the verified receipts
     of that Bookkeeping run, one result per case and load), when the catalog's address and token are configured."""
-    run = run_to_publish(step)
+    run = run_to_publish(subpipeline)
     env = catalog_env(catalog_env_file(os.environ, Path.home(), ROOT))
     if not run:
-        return "not published: the step completed no run of its own"
+        return "not published: the subpipeline completed no run of its own"
     if not env:
         return "not published: no catalog address and token configured"
     answer, error = run_catalog_status(
@@ -2077,35 +2079,35 @@ def publish_catalog_quality(step: dict) -> str:
     return "quality results confirmed" if outcome.startswith("confirmed") else outcome
 
 
-def tell_catalog(step: dict, state: Path) -> str:
-    """Publish a step's quality results and status and note each outcome; the status outcome is returned. What cannot be
-    published is a note, never a failed load: the catalog describes the load and never decides it. A step's status is
+def tell_catalog(subpipeline: dict, state: Path) -> str:
+    """Publish a subpipeline's quality results and status and note each outcome; the status outcome is returned. What cannot be
+    published is a note, never a failed load: the catalog describes the load and never decides it. A subpipeline's status is
     published whether or not its quality results were."""
     for what, publish in (("quality", publish_catalog_quality), ("status", publish_catalog_status)):
         try:
-            outcome = publish(step)
-        except Exception as error:  # noqa: BLE001  whatever went wrong, the step stays done
+            outcome = publish(subpipeline)
+        except Exception as error:  # noqa: BLE001  whatever went wrong, the subpipeline stays done
             outcome = f"not published: {type(error).__name__}"
-        note(f"{step['name']} catalog {what}: {outcome}", state)
+        note(f"{subpipeline['name']} catalog {what}: {outcome}", state)
     return outcome
 
 
-def catch_up(steps: list[dict], state: Path) -> dict[str, str | None]:
-    """Publish the status of every step already done, from the step's own log (a step done before the catalog was configured,
-    or while it was unreachable). None for a step not done; a step with no run in any attempt's log is not published."""
-    done, outcomes = done_steps(state), {}
-    for step in steps:
-        if step["name"] not in done:
-            outcomes[step["name"]] = None
+def catch_up(subpipelines: list[dict], state: Path) -> dict[str, str | None]:
+    """Publish the status of every subpipeline already done, from the subpipeline's own log (a subpipeline done before the catalog was configured,
+    or while it was unreachable). None for a subpipeline not done; a subpipeline with no run in any attempt's log is not published."""
+    done, outcomes = done_subpipelines(state), {}
+    for subpipeline in subpipelines:
+        if subpipeline["name"] not in done:
+            outcomes[subpipeline["name"]] = None
             continue
-        outcomes[step["name"]] = tell_catalog(step, state)
+        outcomes[subpipeline["name"]] = tell_catalog(subpipeline, state)
     return outcomes
 
 
-def run_deliveries(step: dict, env: dict, log: Path) -> tuple[int, str]:
-    """Load every delivery of the step in order into one log, up to the first that does not finish; its exit code and the log's
+def run_deliveries(subpipeline: dict, env: dict, log: Path) -> tuple[int, str]:
+    """Load every delivery of the subpipeline in order into one log, up to the first that does not finish; its exit code and the log's
     text. One an earlier attempt loaded is a short call that finds it done."""
-    code, parts = 0, loads(step)
+    code, parts = 0, loads(subpipeline)
     log.write_text("" if parts else f"Done: 0 documents loaded, 0 already loaded before: {NO_DELIVERY}\n")
     for number, one in enumerate(parts, 1):
         if len(parts) > 1:
@@ -2118,7 +2120,7 @@ def run_deliveries(step: dict, env: dict, log: Path) -> tuple[int, str]:
 
 
 def done_line(text: str) -> str:
-    """A step's `Done:` line: its one delivery's, or the documents of all its deliveries together."""
+    """A subpipeline's `Done:` line: its one delivery's, or the documents of all its deliveries together."""
     found = re.findall(r"^Done: (\d+) documents loaded, (\d+) already loaded before", text, re.M)
     if len(found) > 1:
         return (f"Done: {sum(int(new) for new, _ in found)} documents loaded, {sum(int(old) for _, old in found)} already loaded "
@@ -2154,67 +2156,67 @@ def attempt_done_line(moved: list[str], text: str) -> str:
 ENDED_BY_SIGNAL = (-signal.SIGTERM, 128 + signal.SIGTERM)  # as a child of this process, or through a shell or launcher
 
 
-def held_back(step: dict, state: Path) -> bool:
+def held_back(subpipeline: dict, state: Path) -> bool:
     limits = load_limits.applied(state)
-    return bool(limits.get("drain")) or step.get("lane") in limits.get("paused_lanes", ())
+    return bool(limits.get("drain")) or subpipeline.get("lane") in limits.get("paused_lanes", ())
 
 
-def paused(step: dict, state: Path) -> bool:
-    """The step's lane is paused and the load is not draining."""
+def paused(subpipeline: dict, state: Path) -> bool:
+    """The subpipeline's lane is paused and the load is not draining."""
     limits = load_limits.applied(state)
-    return not limits.get("drain") and step.get("lane") in limits.get("paused_lanes", ())
+    return not limits.get("drain") and subpipeline.get("lane") in limits.get("paused_lanes", ())
 
 
-def may_start(step: dict, state: Path, sleep=time.sleep, poll: int = GATE_POLL_SECONDS) -> bool:
-    """Wait while the step's lane is paused. False when the load drains: the step does not start."""
+def may_start(subpipeline: dict, state: Path, sleep=time.sleep, poll: int = GATE_POLL_SECONDS) -> bool:
+    """Wait while the subpipeline's lane is paused. False when the load drains: the subpipeline does not start."""
     said = False
-    while held_back(step, state):
+    while held_back(subpipeline, state):
         if load_limits.applied(state).get("drain"):
-            note(f"{step['name']} stopped: not started, the load is draining", state)
+            note(f"{subpipeline['name']} stopped: not started, the load is draining", state)
             return False
         if not said:
-            note(f"{step['name']} waits: lane {step.get('lane')} is paused", state)
+            note(f"{subpipeline['name']} waits: lane {subpipeline.get('lane')} is paused", state)
             said = True
         sleep(poll)
     return True
 
 
-def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True, share=None, give_back: bool = False) -> bool | None:
-    name, log = step["name"], LOGS / f"chain-{RUN}-{step['name']}.log"
-    if wait_for(step, state, others_run=others_run):
+def attempt_loop(subpipeline: dict, env: dict, state: Path, others_run: bool = True, share=None, give_back: bool = False) -> bool | None:
+    name, log = subpipeline["name"], LOGS / f"chain-{RUN}-{subpipeline['name']}.log"
+    if wait_for(subpipeline, state, others_run=others_run):
         return False
     from edgar_warehouse.rules import error_log
 
     errors, offset, previous = STORES / "load-errors.log", (0, 0), ""
     jobs = load_jobs()
-    peaked = [one for one in jobs if "peak_gb" in one]  # the steps whose unreached peak this one's admission leaves out
+    peaked = [one for one in jobs if "peak_gb" in one]  # the subpipelines whose unreached peak this one's admission leaves out
     attempt, asked_for, attempt_peak = 1, None, 0.0  # the peak of every load of this attempt, moves included
     moved = []  # the output of this attempt's processes that a move ended, kept as `<log>.attempt-<n>.move-<m>`
-    while attempt <= step["attempts"]:
-        fresh = attempt == 1 and not moved  # a pause or a drain holds back a step that has not started, never one under way
-        if fresh and give_back and paused(step, state):
+    while attempt <= subpipeline["attempts"]:
+        fresh = attempt == 1 and not moved  # a pause or a drain holds back a subpipeline that has not started, never one under way
+        if fresh and give_back and paused(subpipeline, state):
             return None  # not started: its lane is paused, so another takes it
-        if fresh and not may_start(step, state):
+        if fresh and not may_start(subpipeline, state):
             return False
-        want = asked_for or stated_count(load_limits.applied(state), step)
-        if not want:  # a step of one document is never moved, so it starts with all its own
-            want = min(step["workers"], share()) if share and not step.get("one_document") else step["workers"]
-        workers = admit(want, step.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
-                        base=step["workers"], had=workers if asked_for else None,
-                        held_back=(lambda: held_back(step, state)) if fresh else lambda: False,
+        want = asked_for or stated_count(load_limits.applied(state), subpipeline)
+        if not want:  # a subpipeline of one document is never moved, so it starts with all its own
+            want = min(subpipeline["workers"], share()) if share and not subpipeline.get("one_document") else subpipeline["workers"]
+        workers = admit(want, subpipeline.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
+                        base=subpipeline["workers"], had=workers if asked_for else None,
+                        held_back=(lambda: held_back(subpipeline, state)) if fresh else lambda: False,
                         store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year)),
-                                                 urgent=step.get("priority", 3) == 1),
-                        one_document=step.get("one_document", False), peak_gb=step.get("peak_gb", 0.0),
-                        urgent=step.get("priority", 3) == 1, ahead=lambda: urgent_waiting(gate_path(state)),
+                                                 urgent=subpipeline.get("priority", 3) == 1),
+                        one_document=subpipeline.get("one_document", False), peak_gb=subpipeline.get("peak_gb", 0.0),
+                        urgent=subpipeline.get("priority", 3) == 1, ahead=lambda: urgent_waiting(gate_path(state)),
                         reserved=(lambda: unreached_peaks(peaked, process_listing(), besides=name)) if peaked else lambda: 0.0)
         if not workers:
             continue
         asked_for = None
-        note(f"{name} attempt {attempt} start" + (f" with {workers} of its {max(want, step['workers'])} workers" if workers != step["workers"] else ""), state)
+        note(f"{name} attempt {attempt} start" + (f" with {workers} of its {max(want, subpipeline['workers'])} workers" if workers != subpipeline["workers"] else ""), state)
         offset = error_log.position(errors)
         take_move(state, name)  # a request left for a load that had ended is not this one's
-        with sampled_peak(step["source"], step["target"]) as peak:
-            code, text = run_deliveries({**step, "workers": workers}, {**env, "PGAPPNAME": application_name(name)}, log)
+        with sampled_peak(subpipeline["source"], subpipeline["target"]) as peak:
+            code, text = run_deliveries({**subpipeline, "workers": workers}, {**env, "PGAPPNAME": application_name(name)}, log)
         attempt_peak = max(attempt_peak, peak[0])
         asked = take_move(state, name)
         sampled = f"; sampled peak {attempt_peak:.2f} GB" if attempt_peak else ""
@@ -2230,7 +2232,7 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True, sh
         note(f"{name} attempt {attempt} stopped rc={code}: "
              f"{redact(why[-1])[:200] if why else ''}{sampled}", state)
         log.rename(log.with_name(log.name + f".attempt-{attempt}"))
-        kept = errors_since(errors, offset, step["source"], step["target"])
+        kept = errors_since(errors, offset, subpipeline["source"], subpipeline["target"])
         if kept:
             log.with_name(log.name + f".attempt-{attempt}.errors").write_text(kept)
         current = why[-1] if why else ""
@@ -2241,22 +2243,22 @@ def attempt_loop(step: dict, env: dict, state: Path, others_run: bool = True, sh
         previous = current
         attempt += 1
         attempt_peak, moved = 0.0, []
-    note(out_of_attempts(name, step["attempts"]), state)
+    note(out_of_attempts(name, subpipeline["attempts"]), state)
     return False
 
 
 def out_of_attempts(name: str, attempts: int) -> str:
-    """The note of a step that used every attempt: a `stopped:` line, so the steps that need it stop instead of waiting."""
+    """The note of a subpipeline that used every attempt: a `stopped:` line, so the subpipelines that need it stop instead of waiting."""
     return f"{name} stopped: did not finish in {attempts} attempts: the load stops here"
 
 
-def run_only(step: dict, env: dict, state: Path) -> bool:
-    """One named step, through its attempts: what it waits for must be done already."""
+def run_only(subpipeline: dict, env: dict, state: Path) -> bool:
+    """One named subpipeline, through its attempts: what it waits for must be done already."""
     try:
-        return attempt_loop(step, env, state, others_run=False)
+        return attempt_loop(subpipeline, env, state, others_run=False)
     except BaseException:
-        if step["name"] not in done_steps(state):
-            note(f"{step['name']} stopped: not done, its run broke", state)
+        if subpipeline["name"] not in done_subpipelines(state):
+            note(f"{subpipeline['name']} stopped: not done, its run broke", state)
         raise
 
 
@@ -2295,12 +2297,12 @@ def main() -> int:
     parser.add_argument("--adopt-state", action="store_true",
                         help="keep a run state file that has done lines and no store marker, as this store's (otherwise it is set aside)")
     parser.add_argument("--catalog-status", action="store_true",
-                        help="publish the catalog quality results and status of every step already done; needs the catalog configured")
+                        help="publish the catalog quality results and status of every subpipeline already done; needs the catalog configured")
     parser.add_argument("--run", default=RUN, help="run label for state and log selection (defaults to RUN, then fresh-v1)")
     parser.add_argument("--status", action="store_true",
-                        help="one line a running step: progress, rate, processes, database writes and a verdict")
+                        help="one line a running subpipeline: progress, rate, processes, database writes and a verdict")
     parser.add_argument("--json", action="store_true", help="with --status: the same readings as one JSON document (counts, states and times only)")
-    parser.add_argument("--workers", type=int, help="with --only: the step's workers, within the capacity's range, instead of the load jobs file's")
+    parser.add_argument("--workers", type=int, help="with --only: the subpipeline's workers, within the capacity's range, instead of the load jobs file's")
     parser.add_argument("--capacity", default="local",
                         help="the compute: local (this machine, measured) or a profile of the load jobs file (aws-small, aws-medium, aws-large)")
     parser.add_argument("--connections", type=int, default=250,
@@ -2308,14 +2310,14 @@ def main() -> int:
     parser.add_argument("--deadline", help="with --auto: HH:MM ET today, the run's schedule: a miss is reported once and the loads go on")
     parser.add_argument("--hours", type=float, help="with --auto: a deadline this many hours from now")
     parser.add_argument("--begin", action="store_true",
-                        help="before a load's first step: refuse it when a wait could never end, else mark its start (the "
+                        help="before a load's first subpipeline: refuse it when a wait could never end, else mark its start (the "
                              "pipeline runs it; with --plan it only checks)")
     parser.add_argument("--mark-stopped", action="store_true",
-                        help="with --lane: record the step it took and did not finish as stopped (the pipeline, after a lane's process ended)")
-    parser.add_argument("--steps", help="with --begin or --closure: the named steps of the load, in order, comma-separated")
+                        help="with --lane: record the subpipeline it took and did not finish as stopped (the pipeline, after a lane's process ended)")
+    parser.add_argument("--subpipelines", "--steps", help="with --begin or --closure: the named subpipelines of the load, in order, comma-separated")
     parser.add_argument("--closure", action="store_true",
-                        help="with --steps: print the execution input that names those steps and every step they wait for, in order")
-    parser.add_argument("--auto", action="store_true", help="watch the loads and start each ready step when a slot is free")
+                        help="with --subpipelines: print the execution input that names those subpipelines and every subpipeline they wait for, in order")
+    parser.add_argument("--auto", action="store_true", help="watch the loads and start each ready subpipeline when a slot is free")
     parser.add_argument("--slots", type=int, default=max(2, min(os.cpu_count() or 2, int(
         os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2**30 // 2))), help="loads running at once")
     args = parser.parse_args()
@@ -2325,13 +2327,13 @@ def main() -> int:
             print("--force goes with loads (the whole run, --lane, --only or --auto): the rest has no document to force", file=sys.stderr)
             return 2
         os.environ[FORCE] = forced_at()
-    steps = clamped(load_jobs(), args.capacity)
-    names = [step["name"] for step in steps]
+    subpipelines = clamped(load_jobs(), args.capacity)
+    names = [subpipeline["name"] for subpipeline in subpipelines]
     for chosen in (args.start, args.only):
         if chosen and chosen not in names:
-            print(f"No step named {chosen}", file=sys.stderr)
+            print(f"No subpipeline named {chosen}", file=sys.stderr)
             return 2
-    lanes = lane_names(lane_count(steps, args.capacity))
+    lanes = lane_names(lane_count(subpipelines, args.capacity))
     if args.lane and not (args.lane.isdigit() and int(args.lane) >= 1):  # the count follows limits a running load may change
         print(f"No lane named {args.lane}", file=sys.stderr)
         return 2
@@ -2343,24 +2345,24 @@ def main() -> int:
         print(len(lanes))
         return 0
     if args.closure:
-        if not args.steps:
-            print("--closure names its steps with --steps", file=sys.stderr)
+        if not args.subpipelines:
+            print("--closure names its subpipelines with --subpipelines", file=sys.stderr)
             return 2
-        print(json.dumps({"steps": with_waits(steps, args.steps.split(","))}))
+        print(json.dumps({"steps": with_waits(subpipelines, args.subpipelines.split(","))}))
         return 0
     if args.list:
-        for step in steps:
-            print(f"p{step.get('priority', 3)} {step['name']:30} {step['source']} {step['target']} {' '.join(one['capture'] for one in loads(step))}")
+        for subpipeline in subpipelines:
+            print(f"p{subpipeline.get('priority', 3)} {subpipeline['name']:30} {subpipeline['source']} {subpipeline['target']} {' '.join(one['capture'] for one in loads(subpipeline))}")
         return 0
     state = LOGS / f"chain-{RUN}.log"
     if args.status:  # read-only: the reader login only, no loader login, no wake lock, nothing written
         counted, reader_url, notice = status_inputs()
         if args.json:
-            print(json.dumps(status_snapshot(steps, counted, reader_url), indent=1))
+            print(json.dumps(status_snapshot(subpipelines, counted, reader_url), indent=1))
             return 0
         if notice:
             print(notice)
-        print("\n".join(status(steps, counted, reader_url)))
+        print("\n".join(status(subpipelines, counted, reader_url)))
         return 0
     env = {**os.environ, **load_env(STORES / "worker.env")}
     if not (args.plan or args.catalog_status):
@@ -2369,7 +2371,7 @@ def main() -> int:
 
         if not readiness.image_commit(ROOT):
             print("Not started: a load runs only in the loader image the build built from main, never from a checkout: "
-                  "infra/load-pipeline/load.sh <step>...", file=sys.stderr)
+                  "infra/load-pipeline/load.sh <subpipeline>...", file=sys.stderr)
             return 2
         refused = readiness.gate(STORES, database_generation(data_url(env)) if data_url(env) else "")
         if refused:
@@ -2379,12 +2381,12 @@ def main() -> int:
     if sys.platform == "darwin":
         subprocess.Popen(["caffeinate", "-dimsu", "-w", str(os.getpid())])
     if args.workers is not None:
-        wanted = next((step for step in steps if step["name"] == args.only), {})
+        wanted = next((subpipeline for subpipeline in subpipelines if subpipeline["name"] == args.only), {})
         low, top = bounds_for(args.capacity, wanted.get("worker_gb", WORKER_GB))
         if not args.only or not low <= args.workers <= top:
             print(f"--workers goes with --only and is {low} to {top} on {args.capacity}", file=sys.stderr)
             return 2
-        steps = [{**step, "workers": args.workers} if step["name"] == args.only else step for step in steps]
+        subpipelines = [{**subpipeline, "workers": args.workers} if subpipeline["name"] == args.only else subpipeline for subpipeline in subpipelines]
     if not args.plan and data_url(env):
         try:
             outcome = ensure_store(state, store_id(data_url(env)), adopt=args.adopt_state,
@@ -2397,21 +2399,21 @@ def main() -> int:
                   "and kept beside it, and this store starts a fresh run state", flush=True)
         elif outcome == "adopted":
             print(f"{state.name} adopted as this store's, on your word", flush=True)
-    if args.begin:  # once, before the first step: every wait can end, and a failure before this line is an earlier load's
-        return begin(steps, state, args.steps.split(",") if args.steps else None, plan=args.plan)
+    if args.begin:  # once, before the first subpipeline: every wait can end, and a failure before this line is an earlier load's
+        return begin(subpipelines, state, args.subpipelines.split(",") if args.subpipelines else None, plan=args.plan)
     if args.mark_stopped:  # the worker, after a lane's process ended without success
-        mark_lane_stopped(steps, state, args.lane)
+        mark_lane_stopped(subpipelines, state, args.lane)
         return 0
     if args.plan:
-        # a lane plans its share of the steps, so the lanes together plan every one
-        shared = steps[int(args.lane) - 1::len(lanes)] if args.lane else steps
-        for step in shared:
-            if args.only and step["name"] != args.only:
+        # a lane plans its share of the subpipelines, so the lanes together plan every one
+        shared = subpipelines[int(args.lane) - 1::len(lanes)] if args.lane else subpipelines
+        for subpipeline in shared:
+            if args.only and subpipeline["name"] != args.only:
                 continue
-            print(f"{step['name']:30} {plan(step, env)}", flush=True)
+            print(f"{subpipeline['name']:30} {plan(subpipeline, env)}", flush=True)
         return 0
     if args.catalog_status:
-        for name, outcome in catch_up(steps, state).items():
+        for name, outcome in catch_up(subpipelines, state).items():
             print(f"{name:30} {outcome or 'not done'}")
         return 0
     if args.auto:
@@ -2421,20 +2423,20 @@ def main() -> int:
         elif args.deadline:
             hour, minute = map(int, args.deadline.split(":"))
             deadline = clock().replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if auto(steps, state, args.slots, deadline=deadline, connections=args.connections, capacity=args.capacity,
+        if auto(subpipelines, state, args.slots, deadline=deadline, connections=args.connections, capacity=args.capacity,
                 reader_url=data_url(load_env(STORES / "reader.env")) if (STORES / "reader.env").exists() else None):
             return 1
         return 0 if finish(env, state, args.lookups) else 1
     if not args.finish:
         if args.only:
-            return 0 if run_only(next(step for step in steps if step["name"] == args.only), env, state) else 1
+            return 0 if run_only(next(subpipeline for subpipeline in subpipelines if subpipeline["name"] == args.only), env, state) else 1
         if args.lane:
-            return 0 if run_lane(steps, env, state, args.lane) else 1
-        # one process, one lane: every step, or those from `--from` on in file order, each once what it waits for is done
-        named = with_waits(steps, names[names.index(args.start):]) if args.start else None
-        if begin(steps, state, named):
+            return 0 if run_lane(subpipelines, env, state, args.lane) else 1
+        # one process, one lane: every subpipeline, or those from `--from` on in file order, each once what it waits for is done
+        named = with_waits(subpipelines, names[names.index(args.start):]) if args.start else None
+        if begin(subpipelines, state, named):
             return 2
-        if not run_lane(steps, env, state, "1", beside=False):
+        if not run_lane(subpipelines, env, state, "1", beside=False):
             return 1
     return 0 if finish(env, state, args.lookups) else 1
 

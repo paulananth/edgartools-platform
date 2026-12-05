@@ -9,10 +9,10 @@ Scaling up comes first. A change that scales anything down (fewer workers, a lan
 `--reason`, and the load's state file shows the reason.
 
 Limits are one JSON object, every key optional; `{}` is the load jobs file's own limits:
-    {"store_workers": 8, "steps": {"<step>": 2}, "paused_lanes": ["<lane>"], "drain": false, "reason": "<why>"}
+    {"store_workers": 8, "steps": {"<subpipeline>": 2}, "paused_lanes": ["<lane>"], "drain": false, "reason": "<why>"}
 
 A load reads them from `LOAD_LIMITS`: `ssm:<parameter name>` (its AWS parameter, `PARAMETER` here) or a file. One reader
-in the load keeps the last good value beside its state file (`<state>.limits`), which every step reads. The load decides
+in the load keeps the last good value beside its state file (`<state>.limits`), which every subpipeline reads. The load decides
 none of them: whoever sets them does (`load_scale.py`, or by hand).
 """
 import argparse
@@ -31,7 +31,7 @@ REASON_CHARS = 200
 
 
 def parse(text: str, steps: list[dict]) -> dict:
-    """The limits a value states, or a ValueError naming what is wrong: an unknown key, step or lane, or a count that is no
+    """The limits a value states, or a ValueError naming what is wrong: an unknown key, subpipeline or lane, or a count that is no
     positive whole number."""
     try:
         held = json.loads(text)
@@ -50,11 +50,11 @@ def parse(text: str, steps: list[dict]) -> dict:
         count(held["store_workers"], "store_workers")
     by_step = held.get("steps", {})
     if not isinstance(by_step, dict):
-        raise ValueError("steps is not an object of step names and counts")
+        raise ValueError("steps is not an object of subpipeline names and counts")
     names = {step["name"] for step in steps}
     for name, value in by_step.items():
         if name not in names:
-            raise ValueError(f"no step named {name}")
+            raise ValueError(f"no subpipeline named {name}")
         count(value, f"the workers of {name}")
     paused = held.get("paused_lanes", [])
     if not isinstance(paused, list) or not all(isinstance(lane, str) for lane in paused):
@@ -105,7 +105,7 @@ def applied_path(state: Path) -> Path:
 
 
 def keep(state: Path, limits: dict) -> None:
-    """Put the limits where every step of the load reads them, whole."""
+    """Put the limits where every subpipeline of the load reads them, whole."""
     path = applied_path(state)
     path.parent.mkdir(parents=True, exist_ok=True)
     spare = path.with_name(path.name + ".new")
@@ -162,7 +162,7 @@ def scales_down(old: dict, new: dict, store_rule: int, step_rules: dict[str, int
 
 
 def rules() -> tuple[int, dict[str, int]]:
-    """The database's workers and each step's, as the load jobs file states them."""
+    """The database's workers and each subpipeline's, as the load jobs file states them."""
     import load_jobs
 
     store = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())["stores"][STORE]
@@ -170,7 +170,8 @@ def rules() -> tuple[int, dict[str, int]]:
 
 
 def jobs() -> list[dict]:
-    return yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())["steps"]
+    rules = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())
+    return rules["subpipelines"] if "subpipelines" in rules else rules["steps"]
 
 
 def store(client, limits: dict) -> str:
@@ -187,7 +188,7 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
     for flag in ("step", "unset-step", "pause", "resume"):
         setting.add_argument(f"--{flag}", action="append", default=[])
     drain = setting.add_mutually_exclusive_group()
-    drain.add_argument("--drain", dest="drain", action="store_true", default=None, help="start no more steps; the load ends unfinished")
+    drain.add_argument("--drain", dest="drain", action="store_true", default=None, help="start no more subpipelines; the load ends unfinished")
     drain.add_argument("--no-drain", dest="drain", action="store_false")
     setting.add_argument("--clear", action="store_true", help="drop every limit first")
     setting.add_argument("--reason", help="why: needed to scale anything down")

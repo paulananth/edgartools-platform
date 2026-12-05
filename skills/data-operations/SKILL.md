@@ -14,38 +14,44 @@ source's operational runbook and report verified progress with counts and reason
 Acquisition supplies completed deliveries independently. A catalog `Pipeline` entry describes a
 load and never starts or resumes one ([execution boundary](../openmetadata/SKILL.md#pipeline-execution-boundary)).
 
+## Load terminology
+
+A **load** covers its source **pipelines**. A **subpipeline** is one source and target that a lane can take, listed under
+`subpipelines` in `rules/load-jobs.yaml`. A subpipeline runs one or more **steps** declared in `source.yaml`, such as `source.read`.
+Use `load_jobs.py --closure --subpipelines <name>,...` to build the named load input. The Step Functions input field is `steps`.
+
 ## Find the root cause, silently
 
 A step that fails, a reading that disagrees with another, a retry about to be the fix, or a surprising time: find the root
 cause by the [five whys](../data-platform/ROOT-CAUSE.md) before acting or reporting, silently, and report the conclusion.
 
-## Publish a step's quality results and status to the catalog
+## Publish a subpipeline's quality results and status to the catalog
 
 The catalog describes the load; it takes no part in one (the [openmetadata skill's pipeline execution boundary](../openmetadata/SKILL.md#pipeline-execution-boundary)).
-A load neither reads nor writes it. After a load, `load_jobs.py --catalog-status` publishes each done step's latest Bookkeeping run twice: its
+A load neither reads nor writes it. After a load, `load_jobs.py --catalog-status` publishes each done subpipeline's latest Bookkeeping run twice: its
 verified quality results (`rules catalog publish --bookkeeping-run`, the flag that carries a load's quality receipts; `--results` is a direct
 silver run's file, ignored beside it), then the target Pipeline's status (`rules catalog status --bookkeeping-run`), when the catalog's address
 and token are in its private file (`OPENMETADATA_ENV_FILE`, else `~/.config/edgartools/openmetadata.env`, else the checkout's `.env`). After a
 load on AWS, `infra/load-pipeline/aws-catalog.sh <run>` reads the run's log from CloudWatch and publishes. What cannot be
-published is a note in the run's state file, and a step's status is published whether or not its quality results were.
+published is a note in the run's state file, and a subpipeline's status is published whether or not its quality results were.
 
-After a reset the catalog still says "Successful" for each step from before: history, which each step's new run supersedes. Read a status
+After a reset the catalog still says "Successful" for each subpipeline from before: history, which each subpipeline's new run supersedes. Read a status
 with its run's time, never delete the old ones without the operator's word, and bring the catalog's text up to the rules once the stores
 are initialized, on its own (the init runbook's catalog step, `docs/runbooks/edgar-intelligence/init.md`, owns the commands).
 
 ## Report a running load from its evidence
 
 Never report a load as "running". Run `load_jobs.py --status --run <label>` with the exact `RUN` passed to `infra/load-pipeline/load.sh`; the output names it.
-Omitting `--run` may inspect a different run's state. `--json` feeds [load-monitoring](../load-monitoring/SKILL.md). For each step, report:
+Omitting `--run` may inspect a different run's state. `--json` feeds [load-monitoring](../load-monitoring/SKILL.md). For each subpipeline, report:
 how long against its bound, how far (bundles done and the minutes left at the rate so far), what it wrote (rows a minute
-in its store, and which other running steps share that store), its processes' CPU and memory, the age of its log, and its
+in its store, and which other running subpipelines share that store), its processes' CPU and memory, the age of its log, and its
 verdict. The database sessions are shown by store (working, or waiting on the client), read as the reader login.
 
 Read the verdict, not the word "running":
-- **progressing**: its processes worked, its log moved in the last ten minutes, or one of its own database sessions (tagged `chain-<step>`) is active or
-  changed state lately; a neighbour's writes never count. There is no "unclear": a step that is not progressing is stalled, with five whys;
-- a step that **stopped**: read its own errors file (`chain-<RUN>-<step>.log.attempt-<n>.errors`), not the shared error log;
-  an unchanged failure, or a refusal the same inputs always give (contradictory publications), stops the step at once, naming its cause, and that run is `abandoned`;
+- **progressing**: its processes worked, its log moved in the last ten minutes, or one of its own database sessions (tagged `chain-<subpipeline>`) is active or
+  changed state lately; a neighbour's writes never count. There is no "unclear": a subpipeline that is not progressing is stalled, with five whys;
+- a subpipeline that **stopped**: read its own errors file (`chain-<RUN>-<subpipeline>.log.attempt-<n>.errors`), not the shared error log;
+  an unchanged failure, or a refusal the same inputs always give (contradictory publications), stops the subpipeline at once, naming its cause, and that run is `abandoned`;
 - **no sign of work** (stalled, with its five whys printed): no CPU, no session of its own working and a silent log: read its log and the stores folder's `load-errors.log` (and `.1`, rotated at 10 MiB)
   before saying anything else, since it may be stalled;
 - **waiting on database locks** (three or more sessions): the contention ladder of the daily-run runbook;
@@ -53,10 +59,10 @@ Read the verdict, not the word "running":
   running the loads is the limit, so more workers on it will not help; run the loaders on more compute;
 - **cannot finish in its remaining attempts**: raise its workers or its minutes now, not at its last attempt.
 
-A step's workers are found by their parentage (a spawned worker's command line names no source) and the count shown is the one
-the load was started with; a step that reads 0% CPU with several workers is a status that missed them, not an idle step.
-A single-document step has no progress in its log: say so, and report its database rows and sessions. A store's rows are
-shared by every step that writes it and cannot be split: say which steps share it. Check a running load every 30 minutes
+A subpipeline's workers are found by their parentage (a spawned worker's command line names no source) and the count shown is the one
+the load was started with; a subpipeline that reads 0% CPU with several workers is a status that missed them, not an idle subpipeline.
+A single-document subpipeline has no progress in its log: say so, and report its database rows and sessions. A store's rows are
+shared by every subpipeline that writes it and cannot be split: say which subpipelines share it. Check a running load every 30 minutes
 and report what changed, with the evidence, not that it is still going ([on AWS](../load-monitoring/SKILL.md#watching-an-aws-load-from-the-agent)).
 
 ## One login for every load
@@ -97,7 +103,7 @@ retained progress before making a new run.
 When deploying tested configuration to an environment, follow **Configuration
 promotion** in the Edgar Intelligence CI/CD runbook. Reuse the existing Rules approval procedure and exact
 release evidence; distinguish an approved release from its active deployment.
-For how long each load took, use [retained load timings](TIMING-REPORTS.md): resolve the configured log directory and run label, report every step and total wall time, and distinguish the timing evidence from catalog summaries and live monitoring.
+For how long each load took, use [retained load timings](TIMING-REPORTS.md): resolve the configured log directory and run label, report every subpipeline and total wall time, and distinguish the timing evidence from catalog summaries and live monitoring.
 
 ## Source creation belongs to onboarding
 
@@ -133,7 +139,7 @@ edgar-warehouse load \
   --workers <readers> --bundles <runs at once> --minutes <window>
 ```
 
-**A load uses `grain: run`**: one run row, no units or leases ([bookkeeping grain](../bookkeeping/SKILL.md#grain-how-much-bookkeeping-a-target-uses)). Write `grain: run` on every target (a test refuses one that does not); a run started without it is [By the unit](UNIT-GRAIN.md). Start a load only through the pipeline, never from a checkout: `infra/load-pipeline/load.sh <step>...` runs the load jobs in the image the build published from `main` ([HOSTED-LOADS.md](HOSTED-LOADS.md#where-a-load-runs)). Load every captured source through the load jobs (Edgar Intelligence initialize runbook) with `load_jobs.py --auto`: it watches the loads and starts each ready step when a slot is free, in the load jobs file's `priority` order (the init runbook's "Load priority" table), then the longest chain (by hand: `--begin`, one `--lane <number>` process for each of `--lane-count` lanes, then `--finish`). `waits_for` is the only order between steps; a lane is a slot that takes the next ready one, and a fresh store starts a fresh run state file: a run label can repeat, and a state file written for another store or another generation of this one, or with no marker, is set aside, kept and never a reason to stop (a file from before generations is trusted and learns its generation at its next start; `--status` says when the next run would set the file aside). Size `--workers` and `--bundles` by **Fit the load into the window**.
+**A load uses `grain: run`**: one run row, no units or leases ([bookkeeping grain](../bookkeeping/SKILL.md#grain-how-much-bookkeeping-a-target-uses)). Write `grain: run` on every target (a test refuses one that does not); a run started without it is [By the unit](UNIT-GRAIN.md). Start a load only through the pipeline, never from a checkout: `infra/load-pipeline/load.sh <subpipeline>...` runs the load jobs in the image the build published from `main` ([HOSTED-LOADS.md](HOSTED-LOADS.md#where-a-load-runs)). Load every captured source through the load jobs (Edgar Intelligence initialize runbook) with `load_jobs.py --auto`: it watches the loads and starts each ready subpipeline when a slot is free, in the load jobs file's `priority` order (the init runbook's "Load priority" table), then the longest chain (by hand: `--begin`, one `--lane <number>` process for each of `--lane-count` lanes, then `--finish`). `waits_for` is the only order between subpipelines; a lane is a slot that takes the next ready one, and a fresh store starts a fresh run state file: a run label can repeat, and a state file written for another store or another generation of this one, or with no marker, is set aside, kept and never a reason to stop (a file from before generations is trusted and learns its generation at its next start; `--status` says when the next run would set the file aside). Size `--workers` and `--bundles` by **Fit the load into the window**.
 
 - `--stores` is the stores folder configured through
   [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
@@ -238,7 +244,7 @@ securities and 13F securities in the same way.
 
 The captures folder (`CAPTURES`) holds every delivery a load reads: `~/.local/share/edgartools/mdm/captures/` on this machine,
 `s3://<bronze>/load/captures/` for an AWS load. A load reads it where it is. `sources/<source>/inputs.yaml` lists each delivery with its folder there,
-and a step of `rules/load-jobs.yaml` loads them all in order, or names the ones it takes with `input:` (a name or a list). A step's name holds no date: a new file is a line there. A source captured every day names its folders by a pattern instead (`folders: <parent>/daily-*`): each complete folder (one holding `receipts.jsonl`) is a delivery named after it, in name order, with the facts and revision its `delivery.json` states; a complete folder without one stops the load. `newest: true` takes the last folder alone, for a source whose every folder holds all its records, so a load never reads superseded copies again. The load's AWS task lists the captures prefix, so its role holds `s3:ListBucket` on that prefix as well as `s3:GetObject`. A capture checks what the load will refuse (its size limit, an answer it cannot wholly read) before it writes receipts. Each such folder states a revision above every earlier delivery of its source: the merge refuses two publications of one source at one revision whose records differ ("contradictory publications"), and ranks a longer revision above a shorter one, so a capture's revision is its time on the scale a forced load's is on (`capture_folders.revision`), or every folder captured after a forced load loses to it. A capture command approves its own URLs rather than adding a prefix to `sources/<source>/source.yaml`, since that file is part of the source's processing identity and a change to it processes every captured file again. Read that file, never a list copied here; `load_jobs.py --list` shows each step's resolved folder.
+and a subpipeline of `rules/load-jobs.yaml` loads them all in order, or names the ones it takes with `input:` (a name or a list). A subpipeline's name holds no date: a new file is a line there. A source captured every day names its folders by a pattern instead (`folders: <parent>/daily-*`): each complete folder (one holding `receipts.jsonl`) is a delivery named after it, in name order, with the facts and revision its `delivery.json` states; a complete folder without one stops the load. `newest: true` takes the last folder alone, for a source whose every folder holds all its records, so a load never reads superseded copies again. The load's AWS task lists the captures prefix, so its role holds `s3:ListBucket` on that prefix as well as `s3:GetObject`. A capture checks what the load will refuse (its size limit, an answer it cannot wholly read) before it writes receipts. Each such folder states a revision above every earlier delivery of its source: the merge refuses two publications of one source at one revision whose records differ ("contradictory publications"), and ranks a longer revision above a shorter one, so a capture's revision is its time on the scale a forced load's is on (`capture_folders.revision`), or every folder captured after a forced load loses to it. A capture command approves its own URLs rather than adding a prefix to `sources/<source>/source.yaml`, since that file is part of the source's processing identity and a change to it processes every captured file again. Read that file, never a list copied here; `load_jobs.py --list` shows each subpipeline's resolved folder.
 
 **A load never proves.** It reads its deliveries from `captures/` only, at every stage (extract, transformation, merge,
 silver): no second root, no proving run before or inside it. Check a rule change on a disposable store ([cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
@@ -295,7 +301,7 @@ Work it out from counts before starting:
 2. **Wide and narrow steps.** A wide step has one unit per file or group
    (`source.read`). A narrow step is one unit per bundle (`mastering.merge`,
    `mdm.prepare`). Only more bundles at once shorten narrow steps in total.
-3. **Bundles and readers.** The workers a step can carry come from the compute it runs on, its capacity profile (`load_jobs.py --capacity <local | aws-small | aws-medium | aws-large>`, the profiles in `rules/load-jobs.yaml`): a worker is sized at half a gigabyte and four share a vCPU, so a 1 vCPU, 4 GB task carries up to 4 and a 2 vCPU, 8 GB task up to 8, and a bigger task a new profile with no code change. A step starts at the load jobs file's workers held to the profile's range, and a running load's workers change only by the limits stated for it, up first and down only for a stated reason ([HOSTED-LOADS](HOSTED-LOADS.md#adjusting-a-running-load)); `local` is this machine measured at half its memory. `--workers` is the processes on each step at either grain, shared out to a step with fewer units (Resource sizing (Edgar Intelligence runbook)); keep `--bundles` × `--workers` near the core count. `load` never starts more workers than a step has units left. A merge into shared masters stays at one bundle when memory is the limiter.
+3. **Bundles and readers.** The workers a subpipeline can carry come from the compute it runs on, its capacity profile (`load_jobs.py --capacity <local | aws-small | aws-medium | aws-large>`, the profiles in `rules/load-jobs.yaml`): a worker is sized at half a gigabyte and four share a vCPU, so a 1 vCPU, 4 GB task carries up to 4 and a 2 vCPU, 8 GB task up to 8, and a bigger task a new profile with no code change. A subpipeline starts at the load jobs file's workers held to the profile's range, and a running load's workers change only by the limits stated for it, up first and down only for a stated reason ([HOSTED-LOADS](HOSTED-LOADS.md#adjusting-a-running-load)); `local` is this machine measured at half its memory. `--workers` sets the worker budget for each subpipeline. Its steps use that budget at either grain, sharing it across the units of a step with fewer units than workers (Resource sizing (Edgar Intelligence runbook)); keep `--bundles` × `--workers` near the core count. `load` never starts more workers than a step has units left. A merge into shared masters stays at one bundle when memory is the limiter.
 4. **The bound.** Measure one bundle first (`load` prints each run's
    minutes). The load takes roughly (the number of bundles ÷ `--bundles`,
    rounded up) × that time.
@@ -347,7 +353,7 @@ grain is deleted. A captured file is read once however many targets read it: a l
 target of the stores wrote from the same content with the same rules and worker code (kept by content under the
 manifest root's `extracts` folder; a run makes its own when a taken one is removed), so give two targets that need the same extract the same rules file and context.
 A second target stays only where it is a second publication or lands another table. Do not write a source-specific driver script: a missing step is a gap in
-`load`, fixed there. `--workers` is the one setting an operator sizes: processes on each step. A source's
+`load`, fixed there. `--workers` sets the subpipeline worker budget used to run each of its steps. A source's
 `execution.workers` is threads inside one read unit, worth setting to 2 only where a unit reads many files.
 
 ## Operate the recurring loop

@@ -30,7 +30,7 @@ LOG_GROUP = "/edgartools/prod/load"
 POLL_SECONDS = 30
 MISSES = 10  # polls in a row that could not be read end the watcher
 REPORTED = re.compile(r" ET (?:store |limits |chain done|scheduler stops|finish took|controller moves)| done: | stopped| failed| is paused")
-# a step or the finish is given up on (an attempt is retried; a step a drain holds back was asked to stay unstarted)
+# a subpipeline or the finish is given up on (an attempt is retried; a subpipeline a drain holds back was asked to stay unstarted)
 PROBLEM = re.compile(r" ET (?:\S+ stopped:(?! not started, the load is draining)|scheduler stops:)")
 
 
@@ -95,7 +95,7 @@ def new_lines(read, run, read_to):
 
 
 def watch(run, minutes, read=partial(aws, timeout=60), say=print, clock=time.monotonic, sleep=time.sleep):
-    """Report until the execution ends (0 when it succeeded); a step is given up on, AWS cannot be read or the run already
+    """Report until the execution ends (0 when it succeeded); a subpipeline is given up on, AWS cannot be read or the run already
     has a watcher (1); or the minutes pass (2)."""
     folder = state_folder()
     folder.mkdir(parents=True, exist_ok=True)
@@ -135,7 +135,7 @@ def follow(run, minutes, kept, read, say, clock, sleep):
             say(f"{now()} execution {run}: {status} {why[:400]}".rstrip())
             return 0 if status == "SUCCEEDED" else 1
         if any(PROBLEM.search(line) for line in lines or []):
-            say(f"{now()} watcher ends: a step was given up on; the load may go on, so watch it again")
+            say(f"{now()} watcher ends: a subpipeline was given up on; the load may go on, so watch it again")
             return 1
         if misses >= MISSES:
             say(f"{now()} watcher ends: AWS could not be read {misses} times in a row; check the AWS login")
@@ -219,7 +219,7 @@ def set_hook(settings, wanted):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="aws_watch.py", description="Watch a hosted load on AWS from the agent.")
     commands = parser.add_subparsers(dest="command", required=True)
-    watching = commands.add_parser("watch", help="watch one run until it ends, a step is given up on or the minutes pass")
+    watching = commands.add_parser("watch", help="watch one run until it ends, a subpipeline is given up on or the minutes pass")
     watching.add_argument("run")
     watching.add_argument("--minutes", type=float, default=30)
     for name in ("install", "remove"):

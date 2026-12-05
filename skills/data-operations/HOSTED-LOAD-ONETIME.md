@@ -17,20 +17,20 @@ until the worker file and the deployed logins secret name the new instance (the 
 3. Verify roles, registered merge policy and Dataset Contracts, worker grants and Silver tables against the initialization runbook. Send missing prerequisites to their owners; Data Operations does not apply DDL.
 4. Use a fresh run label. On AWS it is the execution's name (`aws-<date ET>`, never one used before). On the Mac do not set `RUN`: the load script makes
    one (`infra/load-pipeline/run-label.sh`: `local-<date ET>`, `-2`, `-3` when its state file is in the logs folder) and prints it; set `RUN=<printed label>`
-   only to resume that load. Confirm the state is fresh (zero done steps) and take the step count from the current loader's job list.
+   only to resume that load. Confirm the state is fresh (zero done subpipelines) and take the subpipeline count from the current loader's job list.
 
 ## New source readiness
-1. Data Onboarding owns source configuration, target declarations, approved Silver specs and first-time source-table creation. Bookkeeping owns the load-job steps; Data Platform owns store schemas and managed-mirror procedures. Data Operations starts after those prerequisites are ready.
-2. Check wiring through [INSTALL-SOURCE.md](INSTALL-SOURCE.md), then plan the configured step with `load_jobs.py --plan --only <step>`. A plan of every step takes minutes. `--begin` and a plan refuse a step with a missing dependency, steps that wait on each other, or a named step that is neither done nor earlier in the run.
+1. Data Onboarding owns source configuration, target declarations, approved Silver specs and first-time source-table creation. Bookkeeping owns the load-job subpipelines; Data Platform owns store schemas and managed-mirror procedures. Data Operations starts after those prerequisites are ready.
+2. Check wiring through [INSTALL-SOURCE.md](INSTALL-SOURCE.md), then plan the configured subpipeline with `load_jobs.py --plan --only <subpipeline>`. A plan of every subpipeline takes minutes. `--begin` and a plan refuse a subpipeline with a missing dependency, subpipelines that wait on each other, or a named subpipeline that is neither done nor earlier in the run.
 3. A run label names state and logs, never an input. A changed `capture_label` or fact changes the input of every record it reaches; the Change Journal processes those files again and the Stage refuses them under the same revision, so increase `--revision` above the last load's.
 
-After readiness passes, verify the deployed loader image contains the approved source configuration. Route image-only updates through [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md#image-management); use `infra/load-pipeline/aws-image.sh <commit>` rather than Terraform. Start the configured source steps and required dependencies only ([Where a load runs](HOSTED-LOADS.md#where-a-load-runs)). Reconcile loaded counts against the retained delivery, publish status with `infra/load-pipeline/aws-catalog.sh <run>`, and read the pipeline status back.
+After readiness passes, verify the deployed loader image contains the approved source configuration. Route image-only updates through [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md#image-management); use `infra/load-pipeline/aws-image.sh <commit>` rather than Terraform. Start the configured source subpipelines and required dependencies only ([Where a load runs](HOSTED-LOADS.md#where-a-load-runs)). Reconcile loaded counts against the retained delivery, publish status with `infra/load-pipeline/aws-catalog.sh <run>`, and read the pipeline status back.
 
 ## The first full load
 1. The gate prints `READY` (HOSTED-LOADS, "The gate"). The Change Journal is empty, so every file of every delivery is selected: the time is the whole of
    the lanes, never the changed part. Plan it against the operator's 2-hour window (`LOAD_DEADLINE_HOURS`; a miss is reported once, never a stop).
-2. Start it with no step names, so every lane starts at once and the finish follows: an AWS execution (or on this Mac `infra/load-pipeline/load.sh`); HOSTED-LOADS, "Where a load runs", has the flags and what follows a success (the mirror's refresh, the catalog's publish).
-3. Done when the state file has `chain done`, every step of the load jobs file is done, and the report names each step's loaded counts. A step
+2. Start it with no subpipeline names, so every lane starts at once and the finish follows: an AWS execution (or on this Mac `infra/load-pipeline/load.sh`); HOSTED-LOADS, "Where a load runs", has the flags and what follows a success (the mirror's refresh, the catalog's publish).
+3. Done when the state file has `chain done`, every subpipeline of the load jobs file is done, and the report names each subpipeline's loaded counts. A subpipeline
    that fails stops only what depends on it: fix, merge, and start again (HOSTED-LOADS, "How a load behaves": the same `RUN` on the Mac, a new
    execution on AWS).
 4. A forced replay (`--force`, every document again) is not a first load: only when the operator names it, with its own fresh label.

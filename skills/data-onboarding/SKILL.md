@@ -473,7 +473,7 @@ These name today's sources only as examples; nothing above depends on them.
   Company's are layers in `tests/mdm/policy_layers.py` (`LAYERS`, newest
   first). Running only the tests that load the rules misses them: CI
   then fails on the pinned digests.
-- **What a new source moves:** its entry in `rules/source-sequence.yaml` and its steps in `rules/load-jobs.yaml`: the
+- **What a new source moves:** its entry in `rules/source-sequence.yaml` and its subpipelines in `rules/load-jobs.yaml`: the
   source-order, one-shape and mastering tests read both files, so a source added without them fails there, and no test
   lists sources. Also the entity-type count in `tests/unit/test_entity_types.py` and, when it adds merge rules, the whole
   policy's digest in `tests/integration/fixtures/company-mastering-records.json`

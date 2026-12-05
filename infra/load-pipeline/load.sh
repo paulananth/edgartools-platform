@@ -3,10 +3,10 @@
 #
 #   infra/load-pipeline/load.sh [--plan|--force]                every lane of the load jobs file at once, then the finish, then the mirror's refresh
 #   --force: force publish: each load ignores the Change Journal and processes every document of its source again (use a new RUN)
-#   infra/load-pipeline/load.sh [--plan] [--finish] <step>...   only those steps, in order
-#   infra/load-pipeline/load.sh [--force] --in-lanes <step>...  only those steps, taken by the lanes at once (restart what is left)
+#   infra/load-pipeline/load.sh [--plan] [--finish] <subpipeline>...   only those subpipelines, in order
+#   infra/load-pipeline/load.sh [--force] --in-lanes <subpipeline>...  only those subpipelines, taken by the lanes at once (restart what is left)
 #
-# The steps and their waits come from the load jobs file in the image: every lane starts and takes the next step that is ready when
+# The subpipelines and their waits come from the load jobs file in the image: every lane starts and takes the next subpipeline that is ready when
 # the container has the memory for it, with the workers that fit (up to the load jobs file's).
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
 # finished on it), and while another execution runs (one load at a time). It waits, up to
@@ -21,7 +21,7 @@ while [ "${1:-}" = "--plan" ] || [ "${1:-}" = "--finish" ] || [ "${1:-}" = "--fo
 done
 [ "$force" = false ] || [ "$plan" = false ] || { echo "--force makes a publication again: a plan has none to make" >&2; exit 2; }
 [ "$plan" = false ] || [ "$finish" = false ] || { echo "--finish writes the links tables: it has no plan" >&2; exit 2; }
-[ "$inlanes" = false ] || [ "$#" -gt 0 ] || { echo "--in-lanes names the steps to run" >&2; exit 2; }
+[ "$inlanes" = false ] || [ "$#" -gt 0 ] || { echo "--in-lanes names the subpipelines to run" >&2; exit 2; }
 if [ "$#" -eq 0 ] && [ "$plan" = false ]; then finish=true; fi  # a load of every lane ends with the finish
 
 commit="$(git ls-remote https://github.com/paulananth/edgartools-platform.git refs/heads/main | cut -f1)"
@@ -63,7 +63,7 @@ done < <(sfn list-activities | jq -r '.activities[] | select(.name | startswith(
 ACTIVITY_ARN="$(sfn create-activity --name "edgartools-load-$(date +%Y%m%d%H%M%S)-$$" | jq -r .activityArn)"
 export ACTIVITY_ARN
 # Every lane starts (the emulator takes no computed value, and a lane queued in the worker times out on its heartbeat): the
-# loader admits each step by the memory the container has then, with the workers that fit (`admit` in load_jobs.py).
+# loader admits each subpipeline by the memory the container has then, with the workers that fit (`admit` in load_jobs.py).
 at_once="$(docker run --rm --network none -e LOAD_STORE=hosted --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
 definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json" | jq -c --argjson n "$at_once" '.States["Run lanes"].MaxConcurrency = $n')"
 if [ -n "$machine" ]; then
@@ -75,16 +75,16 @@ fi
 "${compose[@]}" up -d worker exporter >/dev/null
 
 if [ "$#" -gt 0 ]; then
-  steps="$(printf '%s\n' "$@" | jq -R 'select(length > 0)' | jq -sc .)"
-  input="{\"steps\": ${steps}, \"plan\": ${plan}, \"force\": ${force}, \"finish\": ${finish}}"
+  subpipelines="$(printf '%s\n' "$@" | jq -R 'select(length > 0)' | jq -sc .)"
+  input="{\"steps\": ${subpipelines}, \"plan\": ${plan}, \"force\": ${force}, \"finish\": ${finish}}"
   [ "$inlanes" = false ] || input="${input%\}}, \"inlanes\": true}"
 else
-  steps="every lane"
+  subpipelines="every lane"
   input="{\"plan\": ${plan}, \"force\": ${force}, \"finish\": ${finish}}"
 fi
 input="$(jq -c --arg run "$RUN" '. + {run: $run}' <<< "$input")"
 execution="$(sfn start-execution --state-machine-arn "$machine" --input "$input" | jq -r .executionArn)"
-echo "started ${execution##*:} on commit ${commit:0:8}: ${at_once} lanes at once, steps ${steps}, plan ${plan}, force ${force}, finish ${finish}, run ${RUN}"
+echo "started ${execution##*:} on commit ${commit:0:8}: ${at_once} lanes at once, subpipelines ${subpipelines}, plan ${plan}, force ${force}, finish ${finish}, run ${RUN}"
 printf 'Load chat execution: %s\n' "$execution"
 
 caffeinate -dimsu -w $$ 2>/dev/null &

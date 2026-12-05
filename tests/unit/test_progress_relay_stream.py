@@ -31,13 +31,13 @@ def reading(state="progressing", complete=0, done=1, attempt=1, run_hash=RUN_HAS
         sample("load_monitor_up", 1),
         sample("load_monitor_snapshot_age_seconds", age),
         sample("load_monitor_run_info", 1, run_hash=run_hash),
-        sample("load_steps_total", 3),
+        sample("load_subpipelines_total", 3),
         sample("load_complete", complete),
-        *(sample("load_steps", n, state=name) for name, n in counts.items()),
-        sample("load_step_info", 1, lane="B", step="mastering", state=state, waits_for=""),
-        sample("load_step_attempt", attempt, lane="B", step="mastering"),
-        sample("load_step_bundles_completed", 2, lane="B", step="mastering"),
-        sample("load_step_bundles_total", 100, lane="B", step="mastering"),
+        *(sample("load_subpipelines", n, state=name) for name, n in counts.items()),
+        sample("load_subpipeline_info", 1, lane="B", subpipeline="mastering", state=state, waits_for=""),
+        sample("load_subpipeline_attempt", attempt, lane="B", subpipeline="mastering"),
+        sample("load_subpipeline_bundles_completed", 2, lane="B", subpipeline="mastering"),
+        sample("load_subpipeline_bundles_total", 100, lane="B", subpipeline="mastering"),
     ]}})
 
 
@@ -73,12 +73,27 @@ def test_the_stream_reports_the_start_then_changes_and_stops_when_the_load_compl
         reading(state="done", complete=1, done=3),
     ])
     assert code == 0
-    assert lines[0] == "LOAD_PROGRESS demo-run: 1/3 steps complete; 1 active, 0 waiting, 0 failed; B/mastering bundles 2/100."
+    assert lines[0] == "LOAD_PROGRESS demo-run: 1/3 subpipelines complete; 1 active, 0 waiting, 0 failed; B/mastering bundles 2/100."
     assert lines[1] == ("LOAD_PROGRESS demo-run: B/mastering restarted (attempt 2); B/mastering stalled; "
-                        "1/3 steps complete; 1 active, 0 waiting, 0 failed.")
-    assert lines[-1] == "LOAD_PROGRESS demo-run: COMPLETE — 3/3 steps complete."
+                        "1/3 subpipelines complete; 1 active, 0 waiting, 0 failed.")
+    assert lines[-1] == "LOAD_PROGRESS demo-run: COMPLETE — 3/3 subpipelines complete."
     assert len(lines) == 3
     assert script.sleeps == 3 and not script.answers
+
+
+def test_the_stream_preserves_subpipeline_identity_when_the_exporter_changes_schema():
+    status, old = reading()
+    for sample in old["data"]["result"]:
+        labels = sample["metric"]
+        labels["__name__"] = labels["__name__"].replace("load_subpipeline", "load_step", 1)
+        if "subpipeline" in labels:
+            labels["step"] = labels.pop("subpipeline")
+
+    code, lines, _ = run_stream([(status, old), reading(attempt=2), reading(complete=1, done=3)])
+    assert code == 0
+    assert "1/3 subpipelines complete" in lines[0] and "B/mastering bundles 2/100" in lines[0]
+    assert "B/mastering restarted (attempt 2)" in lines[1]
+    assert lines[-1] == "LOAD_PROGRESS demo-run: COMPLETE — 3/3 subpipelines complete."
 
 
 def test_an_unreadable_run_is_reported_once_and_the_stream_recovers_when_monitoring_returns():
@@ -92,14 +107,14 @@ def test_an_unreadable_run_is_reported_once_and_the_stream_recovers_when_monitor
     assert code == 0
     unavailable = [line for line in lines if "status unavailable" in line]
     assert unavailable == ["LOAD_PROGRESS demo-run: status unavailable — Prometheus is unreachable."]
-    assert lines[-1] == "LOAD_PROGRESS demo-run: COMPLETE — 3/3 steps complete."
+    assert lines[-1] == "LOAD_PROGRESS demo-run: COMPLETE — 3/3 subpipelines complete."
 
 
 def test_a_stale_snapshot_is_not_reported_as_progress():
     code, lines, _ = run_stream([reading(age=600), reading(complete=1, done=3)])
     assert code == 0
     assert lines[0] == "LOAD_PROGRESS demo-run: status unavailable — the exporter snapshot is stale."
-    assert lines[-1] == "LOAD_PROGRESS demo-run: COMPLETE — 3/3 steps complete."
+    assert lines[-1] == "LOAD_PROGRESS demo-run: COMPLETE — 3/3 subpipelines complete."
 
 
 def test_the_stream_refuses_a_poll_interval_below_one_second():
