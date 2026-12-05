@@ -176,7 +176,7 @@ clear what was meant for one.
 |---|---|
 | Read the limits | `load_limits.py show` |
 | Set the database's workers | `load_limits.py set --store-workers 10` (lower than now: with `--reason "<why>"`) |
-| Set the lanes a load starts with | `load_limits.py set --lanes 16` (lower than now: with `--reason "<why>"`); the lane count is fixed when a load starts, so a change reaches the next load, not the one running |
+| Set the lanes a load starts with | `load_limits.py set --lanes 32` (lower than now: with `--reason "<why>"`); the lane count is fixed when a load starts, so a change reaches the next load, not the one running |
 | Set a subpipeline's workers | `load_limits.py set --step <subpipeline>=4` (`--unset-step <subpipeline>` returns it to the load jobs file) |
 | Hold a lane, then let it go | `load_limits.py set --pause 3 --reason "<why>"`, `load_limits.py set --resume 3` |
 | End the load after the subpipelines under way | `load_limits.py set --drain --reason "<why>"` |
