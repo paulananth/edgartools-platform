@@ -80,11 +80,14 @@ def portion_of(kind: str | None, source: str, together: set[str]) -> int:
     return TOGETHER if kind in together else 1 + _part(f"{kind} {source}")
 
 
-def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool) -> Iterator[tuple[list[dict], Counter]]:
+def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool, *,
+             report: Callable[[str], None] = lambda phase: None) -> Iterator[tuple[list[dict], Counter]]:
     """Every link in parts, each part's links and how many of its reported links have no result yet, by reason. `last` is the
     rows of the last build, so a link keeps a start its current record no longer shows."""
+    report("read link assertions")
     for subject, body in store.linked_records():  # a subject's records together: its revisions fold into one
         spool.add(f"records-{_part(subject)}", body.replace("\r", " ").replace("\n", " "))  # outside a text JSON holds either only as space
+    report("fold link revisions")
     ends: set[str] = set()
     for part in range(PORTIONS):
         claims = current_claims("[" + ",".join(spool.lines(f"records-{part}")) + "]", as_of, set())
@@ -99,10 +102,13 @@ def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool
             spool.add("claims", json.dumps([subject, {  # what a link reads of its record
                 "relationships": links, "assertion_id": claim["assertion_id"],
                 "source_meta": {"effective_at": meta["effective_at"]} if "effective_at" in meta else {}}]))
+    report("resolve link endpoints")
     bound = store.bound(sorted(ends))
     del ends
+    report("read endpoint master states")
     masters = store.master_states(sorted(set(bound.values())))
     store.commit()
+    report("group links and prior periods")
     types = relationships.types_of(policy)
     together = _together(types)
     for subject, claim in spool.values("claims"):
@@ -117,6 +123,7 @@ def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool
     for row in last:
         _declare(declared, row)
         spool.add(f"last-{portion_of(row['relationship_type'], row['source_master_id'], together)}", json.dumps(row))
+    report("calculate links and periods")
     for part in range(PORTIONS + 1):
         claims = dict(spool.values(f"links-{part}"))
         if claims:
@@ -182,10 +189,9 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
                     stream_results=True, yield_per=10_000))
                 for row in held.mappings():
                     spool.add("last", json.dumps({name: value for name, value in row.items() if name in KEPT}))
-            report("calculate relationships")
             db = open_store(mdm)
             try:
-                for edges, reasons in portions(db, policy, as_of, spool.values("last"), spool):
+                for edges, reasons in portions(db, policy, as_of, spool.values("last"), spool, report=report):
                     made += len(edges)
                     waiting += reasons
                     for table, found in rows_of(edges).items():
@@ -193,10 +199,10 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
                             spool.add(table, json.dumps(row))
             finally:
                 db.close()
-            report("write relationship tables")
             sink = DatabaseSink(silver)
             for table in TABLES:
                 if spool.counts[table] or spool.counts["last"]:  # a store with no link yet stays empty (as `bind`); one that holds links is never emptied
+                    report(f"write {table}")
                     land(sink, table, spool.values(table))
         finally:
             spool.close()

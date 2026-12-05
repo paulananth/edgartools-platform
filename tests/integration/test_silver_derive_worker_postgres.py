@@ -158,7 +158,7 @@ def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, 
                                                               "properties": {}}]}
     seen = []
 
-    def portions(db, policy, as_of, last, spool):
+    def portions(db, policy, as_of, last, spool, *, report):
         seen.append(list(last))
         yield [edge], {"no_master": 2}
 
@@ -171,7 +171,11 @@ def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, 
         monkeypatch.setattr(stores, "open_store", lambda engine: Master2())
         monkeypatch.setattr("edgar_warehouse.rules.registry.engine", lambda: Rules())
         monkeypatch.setattr("edgar_warehouse.rules.registry.policy", lambda conn, digest: {"relationships": {}})
-        first = links.build(runtime, MasterPolicy(), "invented", "2026-11-06T00:00:00+00:00")
+        progress = []
+        first = links.build(runtime, MasterPolicy(), "invented", "2026-11-06T00:00:00+00:00", progress=progress.append)
+        phases = [line.split(" (elapsed", 1)[0] for line in progress]
+        assert phases.index("silver links: write relationship") < phases.index("silver links: write relationship_evidence")
+        assert phases.index("silver links: write relationship_evidence") < phases.index("silver links: build master bindings")
         links.build(runtime, MasterPolicy(), "invented", "2026-11-06T00:00:00+00:00")
         assert first == {"table": "relationship", "links": 1, "rows": 1, "bindings": 0, "set_aside": 0,
                          "waiting": {"no_master": 2}}
@@ -196,7 +200,7 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
         for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "set-aside"):
             silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
         stores.install(owner, runtime_role=RUNTIME)
-        monkeypatch.setattr(links, "portions", lambda db, policy, as_of, last, spool: iter([(list(made), {"unresolved_endpoint": 1})]))
+        monkeypatch.setattr(links, "portions", lambda db, policy, as_of, last, spool, *, report: iter([(list(made), {"unresolved_endpoint": 1})]))
         monkeypatch.setattr(stores, "open_store", lambda engine: Master2())
         monkeypatch.setattr("edgar_warehouse.rules.registry.engine", lambda: Rules())
         monkeypatch.setattr("edgar_warehouse.rules.registry.policy", lambda conn, digest: {"relationships": {}})

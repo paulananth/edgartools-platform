@@ -230,8 +230,8 @@ clear what was meant for one.
 - **A dead run's wrapper that is still alive keeps waiting on the old execution**: stop it before starting again.
 - **A forced load reprocesses every document of every job**, so its time is the whole of the lanes: plan its window from the last forced run's
   longest chain.
-- **The finish takes at most six minutes** (`--finish` builds the links tables, `master_binding` and `set_aside`; the operator's bound): a longer
-  one is a defect. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
+- **The finish target is three minutes** (`--finish` builds the links tables, `master_binding` and `set_aside`). Verify the elapsed time and
+  equivalent output on a comparable hosted store. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
   inside one database as one statement, never through Python; keep of each record only what the result reads.
 
 ## Stopping loads
