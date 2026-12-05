@@ -189,9 +189,9 @@ def filter_variable() -> dict:
 def lane_board() -> dict:
     """One row per occupied lane, read at the end of the time range."""
     return table("Lanes in use now",
-                 "One row per occupied lane. Claimed work holds a lane and has no visible load process. Running work has a visible process.",
+                 "One row per occupied lane: a lane holds only a subpipeline admitted to run.",
                  [target(subpipeline_series(design.LANE_OCCUPANCY_METRIC, at=" @ end()"), fmt="table", instant=True)],
-                 {"lane": "Lane", "subpipeline": "Subpipeline", "source": "Source", "activity": "Activity"},
+                 {"lane": "Lane", "subpipeline": "Subpipeline", "source": "Source"},
                  LANES_Y_AFTER + 27, 0, 24, merge=False)
 
 

@@ -1,4 +1,5 @@
 """The load jobs names every target a store loads, each with the facts its target declares."""
+import fcntl
 import importlib.util
 import itertools
 import json
@@ -200,7 +201,7 @@ def _no_database(monkeypatch):
 
 def _subpipeline(name, minutes=60, waits=(), source=None, target="mastering"):
     return {"name": name, "minutes": minutes, "waits_for": list(waits), "source": source or name,
-            "target": target}
+            "target": target, "workers": 1}
 
 
 def test_every_subpipeline_whose_waits_are_done_is_ready_whatever_its_place_in_the_file():
@@ -954,7 +955,7 @@ def test_the_catalogs_answer_is_read_as_published_or_not_with_its_cause_and_neve
 def test_a_finished_subpipeline_never_calls_the_catalog_and_a_catch_up_is_its_own_command():
     """The catalog describes a load and takes no part in it: the subpipeline loop names no catalog, and `--catalog-status` publishes later."""
     import inspect
-    assert "catalog" not in inspect.getsource(chain.attempt_loop).lower() and not hasattr(chain, "after_done")
+    assert "catalog" not in inspect.getsource(chain.run_attempts).lower() and not hasattr(chain, "after_done")
     assert "--catalog-status" in inspect.getsource(chain.main)
 
 
@@ -1482,7 +1483,7 @@ def test_every_subpipeline_of_a_lane_tags_its_own_loads_sessions_with_its_name(t
     monkeypatch.setattr(chain, "run_deliveries", load)
     shared = {"OTHER": "kept"}
     for name in ("first", "second"):
-        assert chain.attempt_loop({**_subpipeline(name), "workers": 1, "attempts": 1, "source": "s", "target": "t"}, shared,
+        assert chain.run_attempts({**_subpipeline(name), "workers": 1, "attempts": 1, "source": "s", "target": "t"}, shared,
                                   tmp_path / "state.log")
     assert seen == {"first": "chain-first", "second": "chain-second"}
     assert shared == {"OTHER": "kept"}
@@ -1551,11 +1552,11 @@ def test_a_lane_goes_on_with_other_ready_subpipelines_after_a_failure_and_stops_
     subpipelines = [_subpipeline("a1", minutes=90), _subpipeline("a2", waits=["a1"]), _subpipeline("a3", minutes=30)]
     ran = []
 
-    def attempt(subpipeline, env, state, share=None, give_back=False):
+    def attempt(subpipeline, env, state, share=None, give_back=False, granted=None):
         ran.append(subpipeline["name"])
         chain.note(f"{subpipeline['name']} " + ("stopped: it broke" if subpipeline["name"] == "a1" else "done: Done"), state)
         return subpipeline["name"] != "a1"
-    checked(monkeypatch, chain, "attempt_loop", attempt)
+    checked(monkeypatch, chain, "run_attempts", attempt)
     checked(monkeypatch, chain, "external_loads", lambda: set())
     chain.begin_load(state)
     assert chain.run_lane(subpipelines, {}, state, "1") is False
@@ -1585,9 +1586,9 @@ def test_a_lane_that_breaks_records_the_subpipeline_it_held_as_stopped(tmp_path,
     state = tmp_path / "state.log"
     subpipelines = [_subpipeline("a1"), _subpipeline("a2")]
 
-    def broken(subpipeline, env, state, share=None, give_back=False):
+    def broken(subpipeline, env, state, share=None, give_back=False, granted=None):
         raise RuntimeError("the worker broke")
-    checked(monkeypatch, chain, "attempt_loop", broken)
+    checked(monkeypatch, chain, "run_attempts", broken)
     checked(monkeypatch, chain, "external_loads", lambda: set())
     chain.begin_load(state)
     with pytest.raises(RuntimeError):
@@ -2072,11 +2073,11 @@ def test_a_lane_of_a_load_that_named_its_subpipelines_takes_only_those_and_a_loa
     subpipelines = [_subpipeline("a1"), _subpipeline("a2"), _subpipeline("a3"), _subpipeline("b1")]
     ran = []
 
-    def attempt(subpipeline, env, state, share=None, give_back=False):
+    def attempt(subpipeline, env, state, share=None, give_back=False, granted=None):
         ran.append(subpipeline["name"])
         chain.note(f"{subpipeline['name']} done: Done", state)
         return True
-    checked(monkeypatch, chain, "attempt_loop", attempt)
+    checked(monkeypatch, chain, "run_attempts", attempt)
     checked(monkeypatch, chain, "external_loads", lambda: set())
     state = tmp_path / "named.log"
     chain.begin_load(state, ["a2", "b1"])
@@ -2152,7 +2153,7 @@ def test_a_subpipeline_writes_the_peak_memory_its_load_was_sampled_at(code, text
 
     checked(monkeypatch, chain, "run_deliveries", load)
     state = tmp_path / "state.log"
-    chain.attempt_loop({**_subpipeline("g", source="s", target="t"), "workers": 2, "attempts": 1}, {}, state)
+    chain.run_attempts({**_subpipeline("g", source="s", target="t"), "workers": 2, "attempts": 1}, {}, state)
     written = next(entry for entry in state.read_text().splitlines() if line in entry)
     assert written.endswith("; sampled peak 0.50 GB")
 
@@ -2168,7 +2169,7 @@ def test_a_subpipeline_declared_one_document_is_admitted_as_one(tmp_path, monkey
     for declared in (True, False):
         subpipeline = {**_subpipeline("g"), "workers": 8, "attempts": 1, "source": "s", "target": "t",
                 **({"one_document": True} if declared else {})}
-        assert chain.attempt_loop(subpipeline, {}, state)
+        assert chain.run_attempts(subpipeline, {}, state)
     assert seen == [True, False]
 
 
@@ -2395,7 +2396,7 @@ def test_a_running_subpipeline_asked_to_move_ends_its_load_and_its_workers_and_g
     subpipeline, state = _engine(monkeypatch, tmp_path, WORKS_THEN_FINISHES), tmp_path / "state.log"
     os.mkfifo(tmp_path / "pids")  # a read of it ends when the load has written it
     ended = []
-    lane = threading.Thread(target=lambda: ended.append(chain.attempt_loop(subpipeline, dict(os.environ), state, others_run=False)), daemon=True)
+    lane = threading.Thread(target=lambda: ended.append(chain.run_attempts(subpipeline, dict(os.environ), state, others_run=False)), daemon=True)
     lane.start()
     driver, worker = map(int, (tmp_path / "pids").read_text().split())
     listing = (f"{driver} 1 0:01 100 edgar-warehouse load --source a1 --target mastering --workers 8\n"
@@ -2428,7 +2429,7 @@ def test_a_moved_subpipelines_done_line_counts_what_every_process_of_the_attempt
     subpipeline, state = _engine(monkeypatch, tmp_path, LOADS_A_BUNDLE_THEN_IS_MOVED), tmp_path / "state.log"
     os.mkfifo(tmp_path / "pids")
     ended = []
-    lane = threading.Thread(target=lambda: ended.append(chain.attempt_loop(subpipeline, dict(os.environ), state, others_run=False)), daemon=True)
+    lane = threading.Thread(target=lambda: ended.append(chain.run_attempts(subpipeline, dict(os.environ), state, others_run=False)), daemon=True)
     lane.start()
     driver, worker = map(int, (tmp_path / "pids").read_text().split())
     listing = (f"{driver} 1 0:01 100 edgar-warehouse load --source a1 --target mastering --workers 8\n"
@@ -2462,7 +2463,7 @@ def test_each_bundle_counts_as_its_first_report_in_the_attempt_says(moved, last,
 def test_a_load_that_fails_by_itself_is_a_failed_attempt_though_a_move_was_asked_meanwhile(monkeypatch, tmp_path):
     state = tmp_path / "state.log"
     subpipeline = _engine(monkeypatch, tmp_path, "open(folder + '/state.log.move-a1', 'w').write('4'); print('SomeError: broken'); sys.exit(1)")
-    assert not chain.attempt_loop(subpipeline, dict(os.environ), state, others_run=False)
+    assert not chain.run_attempts(subpipeline, dict(os.environ), state, others_run=False)
     assert "a1 attempt 1 stopped rc=1" in state.read_text()
     assert not chain.move_path(state, "a1").exists()
 
@@ -2471,7 +2472,7 @@ def test_a_load_ended_by_a_signal_nobody_asked_for_is_a_failed_attempt_and_a_req
     state = tmp_path / "state.log"
     chain.move_path(state, "a1").write_text("4")
     subpipeline = _engine(monkeypatch, tmp_path, "os.kill(os.getpid(), 15); time.sleep(30)")
-    assert not chain.attempt_loop(subpipeline, dict(os.environ), state, others_run=False)
+    assert not chain.run_attempts(subpipeline, dict(os.environ), state, others_run=False)
     assert "a1 attempt 1 stopped rc=-15" in state.read_text()
 
 
@@ -2613,7 +2614,7 @@ def test_a_priority_1_subpipeline_may_take_as_many_store_workers_again(monkeypat
             lambda: "edgar-warehouse load --source other --target silver --workers 8\n")
     checked(monkeypatch, chain, "run_deliveries", lambda subpipeline, env, log: log.write_text("") or (0, "Done: 0 documents loaded"))
     monkeypatch.setattr(chain, "admit", lambda want, gb, lock, **kwargs: found.append(kwargs["store"]()) or want)
-    assert chain.attempt_loop({**_subpipeline("first"), "workers": 8, "priority": priority, "attempts": 1}, {}, state) is True
+    assert chain.run_attempts({**_subpipeline("first"), "workers": 8, "priority": priority, "attempts": 1}, {}, state) is True
     assert found == [more]
 
 
@@ -2635,7 +2636,7 @@ def test_a_one_document_priority_1_subpipeline_starts_with_all_its_workers_while
     checked(monkeypatch, chain, "run_deliveries",
             lambda subpipeline, env, log: started.append(subpipeline["workers"]) or log.write_text("") or (0, "Done: 0 documents loaded"))
     subpipeline = {**_subpipeline("first"), "workers": 8, "priority": 1, "one_document": True, "attempts": 1}
-    assert chain.attempt_loop(subpipeline, {}, state) is True
+    assert chain.run_attempts(subpipeline, {}, state) is True
     assert started == [8]
 
 
@@ -2660,7 +2661,7 @@ def test_a_restart_is_told_what_the_subpipeline_had_and_a_stated_count_never_pas
     monkeypatch.setattr(chain, "admit", admit)
     checked(monkeypatch, chain, "run_deliveries", deliveries)
     chain.load_limits.keep(state, {"steps": {"first": 40}})
-    assert chain.attempt_loop({**_subpipeline("first"), "workers": 2, "attempts": 1}, {}, state) is True
+    assert chain.run_attempts({**_subpipeline("first"), "workers": 2, "attempts": 1}, {}, state) is True
     assert asked == [(8, None), (6, 8)]
 
 
@@ -2789,10 +2790,10 @@ def test_a_subpipeline_starts_with_the_workers_stated_for_it_and_a_drained_load_
     checked(monkeypatch, chain, "run_deliveries", lambda subpipeline, env, log: (0, "Done: 0 documents loaded"))
     chain.load_limits.keep(state, {"steps": {"first": 5}})
     subpipeline = {**_subpipeline("first"), "workers": 2, "attempts": 1}
-    assert chain.attempt_loop(subpipeline, {}, state) is True
+    assert chain.run_attempts(subpipeline, {}, state) is True
     assert asked == [5] and "first attempt 1 start with 5 of its 5 workers" in state.read_text()
     chain.load_limits.keep(state, {"drain": True})
-    assert chain.attempt_loop({**subpipeline, "name": "second"}, {}, state) is False
+    assert chain.run_attempts({**subpipeline, "name": "second"}, {}, state) is False
     assert asked == [5] and "second stopped: not started, the load is draining" in state.read_text()
 
 
@@ -3005,11 +3006,11 @@ def test_a_priority_1_subpipeline_starts_with_its_own_workers_and_another_with_i
     checked(monkeypatch, chain, "external_loads", lambda: set())
     shares = {}
 
-    def attempt(subpipeline, env, state, share=None, give_back=False):
+    def attempt(subpipeline, env, state, share=None, give_back=False, granted=None):
         shares[subpipeline["name"]] = share is not None
         chain.note(f"{subpipeline['name']} done: Done", state)
         return True
-    checked(monkeypatch, chain, "attempt_loop", attempt)
+    checked(monkeypatch, chain, "run_attempts", attempt)
     state = tmp_path / "state.log"
     chain.begin_load(state)
     assert chain.run_lane([{**_subpipeline("long"), "priority": 1}, _subpipeline("other")], {}, state, "1")
@@ -3025,7 +3026,7 @@ def test_a_paused_lane_gives_back_a_subpipeline_it_had_not_started_so_another_ta
     chain.begin_load(state)
     taken = chain.take(subpipelines, state, "1")[0]
     chain.load_limits.keep(state, {"paused_lanes": ["1"]})
-    assert chain.attempt_loop(taken, {}, state, give_back=True) is None
+    assert chain.run_attempts(taken, {}, state, give_back=True) is None
     chain.note("a1 given back by lane 1", state)
     assert chain.take(subpipelines, state, "2")[0]["name"] == "a1"
 
@@ -3049,3 +3050,46 @@ def test_a_lane_numbered_past_a_lowered_count_still_records_the_subpipeline_it_h
     chain.note("company taken by lane 7", state)
     monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--run", "low", "--lane", "7", "--mark-stopped"])
     assert chain.main() == 0 and "company" in chain.failed_subpipelines(state)
+
+
+def test_a_subpipeline_that_cannot_run_now_is_not_taken_by_any_lane(tmp_path):
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    subpipelines = [_subpipeline("a1")]
+    assert chain.take(subpipelines, state, "1", admitted=lambda subpipeline: 0) == (None, True)
+    assert "taken by lane" not in state.read_text() and chain.taken_by(state) == {}
+    subpipeline, _ = chain.take(subpipelines, state, "1", admitted=lambda subpipeline: 3)
+    assert (subpipeline["name"], subpipeline["granted"]) == ("a1", 3) and chain.taken_by(state) == {"a1": "1"}
+
+
+def test_a_lane_takes_the_next_ready_subpipeline_that_fits_when_the_first_cannot_run(tmp_path):
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    subpipelines = [{**_subpipeline("big"), "priority": 2}, {**_subpipeline("small"), "priority": 3}]
+    subpipeline, _ = chain.take(subpipelines, state, "1", admitted=lambda one: 0 if one["name"] == "big" else 2)
+    assert (subpipeline["name"], subpipeline["granted"]) == ("small", 2) and chain.taken_by(state) == {"small": "1"}
+
+
+def test_no_lane_takes_a_subpipeline_behind_a_priority_one_subpipeline_that_cannot_run(tmp_path):
+    state = tmp_path / "state.log"
+    chain.begin_load(state)
+    subpipelines = [{**_subpipeline("urgent"), "priority": 1}, {**_subpipeline("small"), "priority": 3}]
+    asked = []
+    assert chain.take(subpipelines, state, "1", admitted=lambda one: asked.append(one["name"]) or 0) == (None, True)
+    assert asked == ["urgent"] and chain.taken_by(state) == {}
+
+
+def test_a_non_waiting_admission_answers_zero_at_once_when_memory_is_short(tmp_path):
+    waited = []
+    granted = chain.admit(4, 0.5, tmp_path / "gate", free=lambda: 0.1, running=lambda: True, pressed=lambda: False,
+                          sleep=waited.append, wait=False)
+    assert granted == 0 and waited == []
+
+
+def test_a_non_waiting_admission_answers_zero_at_once_while_another_holds_the_gate(tmp_path):
+    gate = tmp_path / "gate"
+    with gate.open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        granted = chain.admit(4, 0.5, gate, free=lambda: 99.0, running=lambda: True, pressed=lambda: False,
+                              sleep=lambda seconds: None, wait=False)
+    assert granted == 0

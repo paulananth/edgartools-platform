@@ -64,17 +64,17 @@ def test_a_step_that_waits_carries_what_it_waits_for():
     assert 'load_subpipeline_info{lane="2",source="beta",subpipeline="b\\"1",state="progressing",waits_for="a1"} 1' in exporter.render(SNAPSHOT)
 
 
-def test_lane_occupancy_includes_claimed_work_before_the_load_process_starts():
-    claimed = {"name": "unstarted", "lane": "4", "source": "beta", "state": "waiting", "waits_for": []}
-    queued = {**claimed, "name": "queued", "lane": "-"}
-    snapshot = {**SNAPSHOT, "steps": [*SNAPSHOT["steps"], claimed, queued]}
+def test_lane_occupancy_counts_every_lane_held_subpipeline_and_none_once_the_load_is_complete():
+    held = {"name": "unstarted", "lane": "4", "source": "beta", "state": "waiting", "waits_for": []}
+    queued = {**held, "name": "queued", "lane": "-"}
+    snapshot = {**SNAPSHOT, "steps": [*SNAPSHOT["steps"], held, queued]}
 
     def occupancy(reading):
         return {line for line in exporter.render(reading).splitlines() if line.startswith("load_lane_occupied{")}
 
     assert occupancy(snapshot) == {
-        'load_lane_occupied{lane="2",source="beta",subpipeline="b\\"1",activity="running"} 1',
-        'load_lane_occupied{lane="4",source="beta",subpipeline="unstarted",activity="claimed"} 1',
+        'load_lane_occupied{lane="2",source="beta",subpipeline="b\\"1"} 1',
+        'load_lane_occupied{lane="4",source="beta",subpipeline="unstarted"} 1',
     }
     assert not occupancy({**snapshot, "complete": True})
 
@@ -123,7 +123,6 @@ def test_lanes_in_use_reads_occupancy_with_current_and_legacy_labels():
     assert query["instant"]
     assert 'load_lane_occupied{subpipeline!=""} @ end()' in query["expr"]
     assert 'load_lane_occupied{step!=""} @ end()' in query["expr"]
-    assert panel["transformations"][-1]["options"]["renameByName"]["activity"] == "Activity"
 
 
 def test_thresholds_are_the_chains_own_limits():
