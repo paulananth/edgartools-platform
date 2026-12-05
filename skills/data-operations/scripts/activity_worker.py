@@ -107,7 +107,7 @@ def lanes() -> list[str]:
     """This load's lanes, by number: each takes ready subpipeline after ready subpipeline (`load_jobs.run_lane`)."""
     import load_jobs
 
-    return load_jobs.lane_names(load_jobs.lane_count(load_jobs.load_jobs()))
+    return load_jobs.lane_names(load_jobs.load_lanes(load_jobs.load_jobs()))
 
 
 def work(client, activity: str, start=subprocess.Popen, tasks: int | None = None) -> None:

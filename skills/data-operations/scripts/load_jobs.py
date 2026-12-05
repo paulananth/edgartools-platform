@@ -1716,9 +1716,21 @@ def begin_load(state: Path, named: list[str] | None = None) -> None:
     note(f"{LOAD_BEGINS}: {','.join(named)}" if named else LOAD_BEGINS, state)
 
 
-def lane_count(subpipelines: list[dict], capacity: str = "local") -> int:
-    """A lane is a slot that takes the next ready subpipeline: the load has as many as the workers it carries, so each can hold one."""
-    return max(1, min(carried(subpipelines, capacity)[0], len(subpipelines)))
+def lane_count(subpipelines: list[dict], capacity: str = "local", stated: int | None = None) -> int:
+    """A lane is a slot that takes the next ready subpipeline: the load has as many as its limits state (`lanes`), else as many
+    as the workers it carries, so each can hold one."""
+    return max(1, min(stated or carried(subpipelines, capacity)[0], len(subpipelines)))
+
+
+STARTED_LANES: dict[str | None, int | None] = {}  # the lanes each limits source stated, read once: a load keeps the lanes it started with
+
+
+def load_lanes(subpipelines: list[dict], capacity: str = "local") -> int:
+    """The lanes this load has: as many as its limits state (`LOAD_LIMITS`, read once), else as many as the workers it carries."""
+    source = os.environ.get("LOAD_LIMITS")
+    if source not in STARTED_LANES:
+        STARTED_LANES[source] = load_limits.stated_lanes(source, subpipelines)
+    return lane_count(subpipelines, capacity, STARTED_LANES[source])
 
 
 def lane_names(count: int) -> list[str]:
@@ -1789,7 +1801,7 @@ def lane_share(subpipelines: list[dict], state: Path) -> int:
     load carries over the lanes at work or with a ready subpipeline. As the ready subpipelines run out, a later start gets more, up to its
     own."""
     _, chosen, running, _ = queue(subpipelines, state)
-    at_work = min(lane_count(subpipelines), len(running) + len(chosen))
+    at_work = min(load_lanes(subpipelines), len(running) + len(chosen))
     return max(1, carried(subpipelines)[0] // max(1, at_work))
 
 
@@ -2372,7 +2384,7 @@ def main() -> int:
         if chosen and chosen not in names:
             print(f"No subpipeline named {chosen}", file=sys.stderr)
             return 2
-    lanes = lane_names(lane_count(subpipelines, args.capacity))
+    lanes = lane_names(load_lanes(subpipelines, args.capacity))
     if args.lane and not (args.lane.isdigit() and int(args.lane) >= 1):  # the count follows limits a running load may change
         print(f"No lane named {args.lane}", file=sys.stderr)
         return 2

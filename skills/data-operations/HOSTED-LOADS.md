@@ -133,7 +133,7 @@ an AWS execution with `{"steps": ["<subpipeline>"], "plan": true}`, which runs r
 
 ## How a load behaves
 - **A lane is a slot, never a list of subpipelines.** No subpipeline names a lane. Subpipelines are scheduled automatically by dependency and
-  lane availability. There are as many lanes as the workers the load carries (`--lane-count`), all start at once, and each takes the next
+  lane availability. There are as many lanes as its limits state (`lanes`), else as the workers the load carries (`--lane-count`), all start at once, and each takes the next
   subpipeline whose `waits_for` are done (`priority`, then the longest chain behind it) until none is left. A lane stands idle only when no
   subpipeline is ready: every subpipeline left waits on one under way. The longest chain of waits sets the time.
 - **While more subpipelines are ready than lanes can feed, a subpipeline below priority 1 starts with its share of the workers** (the workers
@@ -176,6 +176,7 @@ clear what was meant for one.
 |---|---|
 | Read the limits | `load_limits.py show` |
 | Set the database's workers | `load_limits.py set --store-workers 10` (lower than now: with `--reason "<why>"`) |
+| Set the lanes a load starts with | `load_limits.py set --lanes 16` (lower than now: with `--reason "<why>"`); the lane count is fixed when a load starts, so a change reaches the next load, not the one running |
 | Set a subpipeline's workers | `load_limits.py set --step <subpipeline>=4` (`--unset-step <subpipeline>` returns it to the load jobs file) |
 | Hold a lane, then let it go | `load_limits.py set --pause 3 --reason "<why>"`, `load_limits.py set --resume 3` |
 | End the load after the subpipelines under way | `load_limits.py set --drain --reason "<why>"` |
