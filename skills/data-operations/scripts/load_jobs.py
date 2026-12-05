@@ -315,8 +315,8 @@ def workers_range(vcpu: float, memory_gb: float, worker_gb: float = WORKER_GB) -
 
 
 CGROUP = Path("/sys/fs/cgroup")
-GATE_SETTLE_SECONDS = 5  # a load shows its memory within this: the next subpipeline is admitted after it
-GATE_POLL_SECONDS = 5
+GATE_SETTLE_SECONDS = 0  # a load shows its memory within this: the next subpipeline is admitted after it
+GATE_POLL_SECONDS = 1
 
 
 def free_gb(root: Path = CGROUP, meminfo: Path = Path("/proc/meminfo")) -> float | None:
