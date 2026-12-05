@@ -678,15 +678,18 @@ class Postgres(Store):
         return self.stream("select source_code, reason, json_build_object('probable_kind', b->'probable_kind', 'raw_record', "
                            f"{raw})::text from (select source_code, reason, body::json as b {self.held_back_from}) held")
 
-    # What the links build reads of a record: its identity, its links and the fields the reader requires, cut in the
-    # database so the profiles, fields and identifiers (a record's bulk) never cross the network. `json`, not `jsonb`,
-    # keeps the links' text as stored.
-    linked_select = ("select subject, json_build_object('assertion_id', b->'assertion_id', 'subject', b->'subject', "
-                     "'source_code', b->'source_code', 'record_key', b->'record_key', 'publication_key', b->'publication_key', "
-                     "'revision', b->'revision', 'mapping_version', b->'mapping_version', 'effective_at', b->'effective_at', "
-                     "'kind', b->'kind', 'fields', '{}'::json, 'identifiers', 'null'::json, 'profiles', '[]'::json, "
-                     "'relationships', b->'relationships')::text "
-                     "from (select subject, body::json b from mastering_record where body like %s) r")
+    # Expand the stored JSON once to select the identity, revision and links. Read only those fields across the network.
+    linked_select = (
+        "select r.subject, json_build_object('assertion_id', b.assertion_id, 'subject', b.subject, "
+        "'source_code', b.source_code, 'record_key', b.record_key, 'publication_key', b.publication_key, "
+        "'revision', b.revision, 'mapping_version', b.mapping_version, 'effective_at', b.effective_at, "
+        "'kind', b.kind, 'fields', '{}'::json, 'identifiers', 'null'::json, 'profiles', '[]'::json, "
+        "'relationships', b.relationships)::text "
+        "from mastering_record r cross join lateral json_to_record(r.body::json) as b("
+        "assertion_id json, subject json, source_code json, record_key json, publication_key json, "
+        "revision json, mapping_version json, effective_at json, kind json, relationships json) "
+        "where r.body like %s"
+    )
 
     def stream(self, sql: str, values=()):
         with self.connection.cursor(name="mastering_scan") as cursor:  # a server-side cursor: the rows arrive 50,000 at a time
