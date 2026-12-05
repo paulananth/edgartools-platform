@@ -58,9 +58,8 @@ def render(snapshot: dict, age: float = 0.0) -> str:
         lines.append(sample("load_subpipeline_info", 1, lane=subpipeline["lane"], source=subpipeline["source"], subpipeline=subpipeline["name"], state=subpipeline["state"],
                             waits_for=", ".join(subpipeline["waits_for"])))
         if not complete and subpipeline["lane"] != "-" and subpipeline["state"] not in {"done", "failed"}:
-            activity = "claimed" if subpipeline["state"] == "waiting" else "running"
             lines.append(sample(design.LANE_OCCUPANCY_METRIC, 1, lane=subpipeline["lane"], source=subpipeline["source"],
-                                subpipeline=subpipeline["name"], activity=activity))
+                                subpipeline=subpipeline["name"]))
     lines += [sample("load_subpipelines", count, state=state) for state, count in counts.items()]
     for row in snapshot["running"]:
         who = {"lane": row["lane"], "subpipeline": row["name"]}

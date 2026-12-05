@@ -316,7 +316,7 @@ def workers_range(vcpu: float, memory_gb: float, worker_gb: float = WORKER_GB) -
 
 CGROUP = Path("/sys/fs/cgroup")
 GATE_SETTLE_SECONDS = 30  # a load takes this long to show its memory: the next subpipeline is admitted after it
-GATE_POLL_SECONDS = 30
+GATE_POLL_SECONDS = 5
 
 
 def free_gb(root: Path = CGROUP, meminfo: Path = Path("/proc/meminfo")) -> float | None:
@@ -366,7 +366,7 @@ def cpu_level() -> str:
 def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_running, pressed=lambda: cpu_level() == "high",
           sleep=time.sleep, settle: int = GATE_SETTLE_SECONDS, poll: int = GATE_POLL_SECONDS, say=lambda text: None,
           one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False,
-          base: int | None = None, had: int | None = None, urgent: bool = False, ahead=lambda: False) -> int:
+          base: int | None = None, had: int | None = None, urgent: bool = False, ahead=lambda: False, wait: bool = True) -> int:
     """The workers a subpipeline starts with: its own `want` when the memory is there, fewer when it is not (at least half of them;
     all of them for a subpipeline of one document, which the controller never moves), and none until the memory of that floor is free and the CPU is not pressed, unless no other load runs, when waiting would never end. One subpipeline is
     admitted at a time: the lock is held through the settle window, so the next one reads the memory this one takes; a subpipeline
@@ -405,6 +405,9 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
                 yields = not urgent and ahead()
                 if had is not None or not (short or full or busy or yields) or not running():
                     break  # admitted: the gate stays held through the settle window
+                if not wait:  # a lane checks before it claims: a subpipeline that cannot run now is not taken
+                    handle.close()
+                    return 0
                 if waiting is None:  # marked before the gate is let go, so the controller never sees a moment with neither held
                     waiting = wait_path(lock).open("a")
                     fcntl.flock(waiting, fcntl.LOCK_SH)
@@ -1745,8 +1748,10 @@ def queue(subpipelines: list[dict], state: Path) -> tuple[dict[str, dict], list[
     return pending, chosen, running, stuck - done - failed - held
 
 
-def take(subpipelines: list[dict], state: Path, lane: str) -> tuple[dict | None, bool]:
+def take(subpipelines: list[dict], state: Path, lane: str, admitted=None) -> tuple[dict | None, bool]:
     """The subpipeline a free lane takes now, marked as its own, and whether any subpipeline is still to be taken. One lane takes at a time.
+    With `admitted` (the workers a subpipeline is admitted with now, 0 when it cannot run), a lane takes only a subpipeline that runs at
+    once, with those workers as `granted`.
     Every subpipeline whose waits are done is ready, the file's `priority` first, then the longest chain (`ready`). A subpipeline that waits
     on a failed one is recorded as stopped; a draining load records every subpipeline not taken; a paused lane takes nothing."""
     with state.with_name(state.name + ".lanes.lock").open("a") as lock:
@@ -1764,8 +1769,11 @@ def take(subpipelines: list[dict], state: Path, lane: str) -> tuple[dict | None,
             return None, False
         if lane in limits.get("paused_lanes", ()) or not chosen:
             return None, bool(pending)
+        granted = admitted(pending[chosen[0]]) if admitted else None
+        if granted == 0:
+            return None, True  # it cannot run now: no lane takes it, and this one looks again
         note(f"{chosen[0]} taken by lane {lane}", state)
-        return {**pending[chosen[0]], "lane": lane}, True
+        return {**pending[chosen[0]], "lane": lane, "granted": granted}, True
 
 
 def lane_share(subpipelines: list[dict], state: Path) -> int:
@@ -1784,16 +1792,22 @@ def run_lane(subpipelines: list[dict], env: dict, state: Path, lane: str, sleep=
     is given back for another lane. With lanes `beside` it, a subpipeline below priority 1 starts with its share of the workers; a
     priority 1 subpipeline, on the longest chain, starts with its own."""
     succeeded = True
+
+    def share_of(subpipeline: dict):
+        return (lambda: lane_share(subpipelines, state)) if beside and subpipeline.get("priority", 3) != 1 else None
+
+    def admitted(subpipeline: dict) -> int:
+        return admit_for(subpipeline, state, wanted(subpipeline, state, share_of(subpipeline)), wait=False)
+
     while True:
-        subpipeline, more = take(subpipelines, state, lane)
+        subpipeline, more = take(subpipelines, state, lane, admitted=admitted)
         if subpipeline is None:
             if not more:
                 return succeeded and not load_limits.applied(state).get("drain")
             sleep(poll)
             continue
-        shared = beside and subpipeline.get("priority", 3) != 1
         try:
-            ended = attempt_loop(subpipeline, env, state, share=(lambda: lane_share(subpipelines, state)) if shared else None, give_back=True)
+            ended = run_attempts(subpipeline, env, state, share=share_of(subpipeline), give_back=True, granted=subpipeline.get("granted"))
         except BaseException:  # the lane broke: record the subpipeline it held, so no subpipeline waits on it
             if subpipeline["name"] not in done_subpipelines(state):
                 note(f"{subpipeline['name']} stopped: not done, lane {lane} broke", state)
@@ -2181,15 +2195,38 @@ def may_start(subpipeline: dict, state: Path, sleep=time.sleep, poll: int = GATE
     return True
 
 
-def attempt_loop(subpipeline: dict, env: dict, state: Path, others_run: bool = True, share=None, give_back: bool = False) -> bool | None:
+def wanted(subpipeline: dict, state: Path, share) -> int:
+    """The workers a subpipeline asks for now: its stated count, else its own, held to the lane's share when it shares a lane."""
+    want = stated_count(load_limits.applied(state), subpipeline)
+    if not want:  # a subpipeline of one document is never moved, so it starts with all its own
+        want = min(subpipeline["workers"], share()) if share and not subpipeline.get("one_document") else subpipeline["workers"]
+    return want
+
+
+def admit_for(subpipeline: dict, state: Path, want: int, *, had: int | None = None, fresh: bool = True, wait: bool = True) -> int:
+    """The admission of a subpipeline (`admit`), with the store, the reserved peaks and the holds of its own state. `wait=False` answers
+    at once: 0 means it cannot run now."""
+    jobs = load_jobs()
+    peaked = [one for one in jobs if "peak_gb" in one]  # the subpipelines whose unreached peak this one's admission leaves out
+    name = subpipeline["name"]
+    return admit(want, subpipeline.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
+                 base=subpipeline["workers"], had=had,
+                 held_back=(lambda: held_back(subpipeline, state)) if fresh else lambda: False,
+                 store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year)),
+                                          urgent=subpipeline.get("priority", 3) == 1),
+                 one_document=subpipeline.get("one_document", False), peak_gb=subpipeline.get("peak_gb", 0.0),
+                 urgent=subpipeline.get("priority", 3) == 1, ahead=lambda: urgent_waiting(gate_path(state)),
+                 reserved=(lambda: unreached_peaks(peaked, process_listing(), besides=name)) if peaked else lambda: 0.0,
+                 wait=wait)
+
+
+def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = True, share=None, give_back: bool = False, granted: int | None = None) -> bool | None:
     name, log = subpipeline["name"], LOGS / f"chain-{RUN}-{subpipeline['name']}.log"
     if wait_for(subpipeline, state, others_run=others_run):
         return False
     from edgar_warehouse.rules import error_log
 
     errors, offset, previous = STORES / "load-errors.log", (0, 0), ""
-    jobs = load_jobs()
-    peaked = [one for one in jobs if "peak_gb" in one]  # the subpipelines whose unreached peak this one's admission leaves out
     attempt, asked_for, attempt_peak = 1, None, 0.0  # the peak of every load of this attempt, moves included
     moved = []  # the output of this attempt's processes that a move ended, kept as `<log>.attempt-<n>.move-<m>`
     while attempt <= subpipeline["attempts"]:
@@ -2198,17 +2235,11 @@ def attempt_loop(subpipeline: dict, env: dict, state: Path, others_run: bool = T
             return None  # not started: its lane is paused, so another takes it
         if fresh and not may_start(subpipeline, state):
             return False
-        want = asked_for or stated_count(load_limits.applied(state), subpipeline)
-        if not want:  # a subpipeline of one document is never moved, so it starts with all its own
-            want = min(subpipeline["workers"], share()) if share and not subpipeline.get("one_document") else subpipeline["workers"]
-        workers = admit(want, subpipeline.get("worker_gb", WORKER_GB), gate_path(state), say=lambda text: note(f"{name} {text}", state),
-                        base=subpipeline["workers"], had=workers if asked_for else None,
-                        held_back=(lambda: held_back(subpipeline, state)) if fresh else lambda: False,
-                        store=lambda: store_left(charges=session_charges(state, jobs, last_starts(state.read_text(), clock().year)),
-                                                 urgent=subpipeline.get("priority", 3) == 1),
-                        one_document=subpipeline.get("one_document", False), peak_gb=subpipeline.get("peak_gb", 0.0),
-                        urgent=subpipeline.get("priority", 3) == 1, ahead=lambda: urgent_waiting(gate_path(state)),
-                        reserved=(lambda: unreached_peaks(peaked, process_listing(), besides=name)) if peaked else lambda: 0.0)
+        want = asked_for or wanted(subpipeline, state, share)
+        if granted is not None:  # the lane admitted it before it claimed it: its first attempt starts with those workers
+            workers, granted = granted, None
+        else:
+            workers = admit_for(subpipeline, state, want, had=workers if asked_for else None, fresh=fresh)
         if not workers:
             continue
         asked_for = None
@@ -2255,7 +2286,7 @@ def out_of_attempts(name: str, attempts: int) -> str:
 def run_only(subpipeline: dict, env: dict, state: Path) -> bool:
     """One named subpipeline, through its attempts: what it waits for must be done already."""
     try:
-        return attempt_loop(subpipeline, env, state, others_run=False)
+        return run_attempts(subpipeline, env, state, others_run=False)
     except BaseException:
         if subpipeline["name"] not in done_subpipelines(state):
             note(f"{subpipeline['name']} stopped: not done, its run broke", state)
