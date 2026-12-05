@@ -2286,19 +2286,28 @@ def test_the_status_reads_the_share_of_memory_free_inside_a_linux_container(monk
     assert chain.machine_reading()["memory_free"] == 0.3
 
 
-def test_the_next_subpipeline_is_admitted_only_after_the_first_has_settled(tmp_path):
+def test_the_next_subpipeline_is_admitted_at_once_and_reads_the_first_one_s_quota_as_taken(tmp_path):
+    """The gate is released when a subpipeline is admitted: the next one comes in at once, with the memory the first one's quota holds
+    taken from the free reading (3.0 GB free, the first holds 4 workers x 0.4 GB, so the second gets 3 workers, not 4)."""
     import threading
     import time as clock
     lock = tmp_path / "gate"
-    chain.admit(4, 0.4, lock, free=lambda: 3.0, running=lambda: True, pressed=lambda: False, sleep=lambda s: None, settle=0.4)
+    assert chain.admit(4, 0.4, lock, free=lambda: 3.0, running=lambda: True, pressed=lambda: False, sleep=lambda s: None, settle=60) == 4
     began, seen = clock.monotonic(), []
     second = threading.Thread(target=lambda: seen.append((chain.admit(4, 0.4, lock, free=lambda: 3.0, running=lambda: True,
-                                                                      pressed=lambda: False, sleep=lambda s: None, settle=0), clock.monotonic() - began)))
+                                                                      pressed=lambda: False, sleep=lambda s: None, settle=60), clock.monotonic() - began)))
     second.start()
     second.join(5)
-    assert seen and seen[0][0] == 4 and seen[0][1] >= 0.3  # it came in once the first's window had passed
+    assert seen and seen[0][0] == 3 and seen[0][1] < 0.5
 
 
+def test_a_reservation_is_released_once_its_hold_has_passed(tmp_path):
+    import time as clock
+    lock = tmp_path / "gate"
+    assert chain.admit(4, 0.4, lock, free=lambda: 3.0, running=lambda: True, pressed=lambda: False, sleep=lambda s: None, settle=0.2) == 4
+    assert chain.admit(4, 0.4, lock, free=lambda: 3.0, running=lambda: True, pressed=lambda: False, sleep=lambda s: None, settle=0.2) == 3
+    clock.sleep(0.3)
+    assert chain.admit(4, 0.4, lock, free=lambda: 3.0, running=lambda: True, pressed=lambda: False, sleep=lambda s: None, settle=0.2) == 4
 def test_a_subpipeline_waiting_for_memory_lets_a_subpipeline_that_fits_be_admitted_meanwhile(tmp_path):
     """A subpipeline waiting for all its workers' memory never holds the gate while it waits: subpipelines of other lanes that fit start."""
     lock, room, admitted, waiting = tmp_path / "gate", [1.0], [], threading.Event()
