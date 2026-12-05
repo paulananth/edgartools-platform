@@ -36,6 +36,10 @@ variable "gold_writer_public_key" {
   type        = string
   description = "The Gold writer's RSA public key, without its header lines (the private key stays in ~/.config/edgartools/gold-writer/)"
 }
+variable "gold_analysis_reader_public_key" {
+  type        = string
+  description = "The shared Gold analysis reader's RSA public key; its private key stays in ~/.config/edgartools/gold-analysis-reader/"
+}
 variable "postgres_instance" {
   type    = string
   default = "EDGARTOOLS_PROD_MDM"
