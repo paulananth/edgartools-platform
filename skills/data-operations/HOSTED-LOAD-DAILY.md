@@ -49,6 +49,7 @@ every subpipeline and writes nothing: that is a normal result, not a failure. Da
 This watcher makes no vendor requests. [Load Monitoring](../load-monitoring/SKILL.md) watches the downstream load, not acquisition.
 
 ## Prove an unchanged rerun
-Run the same load again over the same deliveries: every subpipeline prints `0 documents loaded` and no table of any store changes (count rows per table before and
-after; a Bookkeeping run with unit rows means a subpipeline loaded files, so find why the Journal did not skip them). `--finish` rebuilds the links on purpose, so it is
-left out of this proof. The daily-run runbook has the full procedure.
+An unchanged day's run prints `0 documents loaded` for every subpipeline; that printed result is the proof. Row counts per table are not taken
+each day (over-processing: the Change Journal already shows what changed). Count rows before and after only when a Bookkeeping run shows unit rows
+for a day that should be unchanged, to find why the Journal did not skip them. `--finish` rebuilds the links on purpose and is left out of this proof.
+The daily-run runbook has the full procedure.
