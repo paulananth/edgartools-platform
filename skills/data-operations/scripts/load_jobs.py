@@ -315,8 +315,8 @@ def workers_range(vcpu: float, memory_gb: float, worker_gb: float = WORKER_GB) -
 
 
 CGROUP = Path("/sys/fs/cgroup")
-GATE_SETTLE_SECONDS = 5  # a load shows its memory within this: the next subpipeline is admitted after it
-GATE_POLL_SECONDS = 5
+GATE_SETTLE_SECONDS = 5  # an admitted subpipeline's quota is reserved this long, until the live memory reading shows it
+GATE_POLL_SECONDS = 1
 
 
 def free_gb(root: Path = CGROUP, meminfo: Path = Path("/proc/meminfo")) -> float | None:
@@ -363,6 +363,33 @@ def cpu_level() -> str:
     return pressure(os.getloadavg()[0], os.cpu_count() or 1, None)
 
 
+def reservations_path(gate: Path) -> Path:
+    return gate.with_name(gate.name + ".reserved")
+
+
+def reserved_gb(gate: Path) -> float:
+    """The gigabytes admitted subpipelines hold while their quota has not yet shown in the memory reading. Read by the caller holding the gate."""
+    return sum(item["gb"] for item in active_reservations(gate))
+
+
+def active_reservations(gate: Path) -> list[dict]:
+    path, now = reservations_path(gate), time.time()
+    try:
+        items = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return []
+    return [item for item in items if item["until"] > now]
+
+
+def reserve(gate: Path, gb: float, hold: float) -> None:
+    """Hold `gb` for `hold` seconds, after which the live memory reading shows it. Called by the caller holding the gate."""
+    path = reservations_path(gate)
+    items = active_reservations(gate) + [{"gb": gb, "until": time.time() + hold}]
+    spare = path.with_name(path.name + ".new")
+    spare.write_text(json.dumps(items))
+    spare.replace(path)
+
+
 def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_running, pressed=lambda: cpu_level() == "high",
           sleep=time.sleep, settle: int = GATE_SETTLE_SECONDS, poll: int = GATE_POLL_SECONDS, say=lambda text: None,
           one_document: bool = False, peak_gb: float = 0.0, reserved=lambda: 0.0, store=lambda: None, held_back=lambda: False,
@@ -400,7 +427,7 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
                     return 0
                 room, held = free(), 0.0
                 if room is not None:
-                    held = reserved()
+                    held = reserved() + reserved_gb(lock)
                     room -= held
                 need = max(floor * worker_gb, peak_gb)
                 left = store()
@@ -436,13 +463,14 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
             waiting.close()
         if marked is not None:
             marked.close()
-    timer = threading.Timer(settle, handle.close)  # closing the file releases the lock
-    timer.daemon = True
-    timer.start()
     if had is not None:  # the controller weighed the memory when it asked for the move
-        return want if left is None else max(min(want, had), min(want, left))
-    granted = want if room is None else max(floor, min(want, int(room / worker_gb + 1e-9)))
-    return granted if left is None else max(floor, min(granted, left))
+        granted = want if left is None else max(min(want, had), min(want, left))
+    else:
+        granted = want if room is None else max(floor, min(want, int(room / worker_gb + 1e-9)))
+        granted = granted if left is None else max(floor, min(granted, left))
+    reserve(lock, max(granted * worker_gb, peak_gb), settle)  # the quota is held while the gate is let go
+    handle.close()  # closing the file releases the lock: the next subpipeline reads the reservation, not a settle window
+    return granted
 
 
 STORE = "LOAD_STORE"  # the name of the database the load writes to, a `stores:` entry of the load jobs file
