@@ -10,13 +10,8 @@ with no Gold views, or with a view missing, and the first Gold build is then the
 
 ## Parts
 
-- [ ] Decide the identity that lists Gold's views. Readiness reads Snowflake as the mirror operator, and nothing read shows
-  that role has USAGE on the Gold database; `EDGARTOOLS_GOLD_ANALYSIS_READER` has SELECT on Gold's current and future views. Confirm the
-  chosen identity's grant is read-only, with a count of the views it lists.
-- [ ] A `GOLD` check in `CHECKS` and `evaluate`, reading the Gold views' names through a listing seam like `mirror_fact`, and
-  comparing them with the rendered model names. It passes when every name exists, and it does not run the link tests.
-- [ ] Unit test: it fails when one rendered view is missing from the listing, and passes when all are present. The test states
-  the expected count from the render, not a copied number.
-- [ ] Live check on the hosted store after the next build: `readiness.py` shows the GOLD line, its evidence counts only.
-- [ ] Learning → skill: data-operations `readiness.py` description and the init runbook step 9 (eight checks becomes nine), in the
-  same PR.
+- [x] The identity that lists Gold's views is `EDGARTOOLS_GOLD_ANALYSIS_READER` (SELECT only, no write grants): it listed 97 views of the 115 rendered in the hosted Gold schema. The mirror operator is not used: nothing shows it holds USAGE on Gold. (2026-12-06 17:18 ET)
+- [x] A `GOLD` check reads the Gold schema's view names through a listing seam (`gold_fact`, like `mirror_fact`) and compares them with the rendered model names; it does not run the link tests. It sits in `INIT_CHECKS`, asked by `readiness.py --gold`, not in `CHECKS`: the hosted worker runs `readiness.py` with no Gold reader login and a load needs no Gold, so asking in a load's gate would stop every hosted load. (branch `claude/gold-readiness-check`) (2026-12-06 17:18 ET)
+- [x] Unit tests: a missing view fails with its count, a complete listing passes, an extra view is ignored, a refused listing names only the error number, and a load's gate never asks. Expected names come from the render. `tests/unit/test_readiness.py`: 50 passed; before the change `gold_fact` did not exist (AttributeError). (2026-12-06 17:18 ET)
+- [ ] Live check after the final Gold build (ticket 10): `readiness.py --gold` prints `PASS GOLD`. Today the live read prints `missing: 18 of 115 views`, which matches the build that skipped the 18 views behind failed tests.
+- [x] Learning → skill: the `readiness.py` description and init runbook step 9 name `--gold` and the `GOLD` check. (2026-12-06 17:18 ET)
