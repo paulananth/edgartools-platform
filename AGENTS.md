@@ -38,6 +38,14 @@ Grok need beyond it.
 - During code review, check whether `gof-refactor-reviewer` is available. When unavailable, state that limitation and perform a focused manual design-pattern review.
 - Follow the skill's default of leaving the current design in place unless demonstrated change history and present-day costs justify the refactor.
 
+## Tests
+
+- Do not write tautological tests. Assert observable behavior against an
+  independently determined expectation and verify that the test fails when
+  the behavior is wrong.
+- Remove existing tautological tests when found. If a test also checks distinct
+  behavior, preserve that coverage with an independent assertion before removal.
+
 ## Data and parser notes
 
 - Raw provider download (capture) and bronze persistence are implemented by this repo, not by `edgartools`: a capture is a Bookkeeping worker (`edgar_warehouse/workers/provider_capture.py`).
