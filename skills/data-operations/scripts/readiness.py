@@ -48,6 +48,7 @@ CHECKS = {
 INIT_CHECKS = {
     "GOLD": "Every Gold view the configuration renders exists, so the init build left no view out (a load needs no Gold, so a load's gate never asks)",
 }
+ALL_CHECKS = {**CHECKS, **INIT_CHECKS}
 GOLD_READER = Path.home() / ".config" / "edgartools" / "gold-analysis-reader" / "gold-analysis-reader.env"
 MIRROR_OPERATOR = Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.env"
 DUTY_FILES = ("worker.env", "governance.env", "reader.env")  # each connects to every store database; owner.env to `postgres`
@@ -97,7 +98,7 @@ def next_record(previous: dict | None, results: list[dict], generation: str, at:
 def evaluate(facts: dict, *, include_mirror: bool = True, include_gold: bool = False) -> list[dict]:
     """Grade the load-readiness facts; a clear preflight defers only the mirror gate, and init's proof adds Gold."""
     def check(cid, ok, evidence):
-        return {"id": cid, "title": {**CHECKS, **INIT_CHECKS}[cid], "ok": bool(ok), "evidence": evidence}
+        return {"id": cid, "title": ALL_CHECKS[cid], "ok": bool(ok), "evidence": evidence}
     loader, ref = facts["loader"], facts["reference"]
     logins, state = facts["logins"], facts["state"]
     reg = facts["registered"]
@@ -335,6 +336,7 @@ def run_as(login: Path, keys: dict, who: str, sql: str) -> list[dict]:
 
 
 def run_as_mirror_operator(sql: str) -> list[dict]:
+    """One statement run as the mirror operator, the one identity that may list the mirror (a key pair; nothing of its file is printed)."""
     return run_as(MIRROR_OPERATOR, {"account": "MIRROR_SNOWFLAKE_ACCOUNT", "user": "MIRROR_SNOWFLAKE_USER",
                                     "private_key_file": "MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", "role": "MIRROR_SNOWFLAKE_ROLE",
                                     "warehouse": "MIRROR_SNOWFLAKE_WAREHOUSE"}, "mirror operator", sql)
@@ -392,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.build_engine:
         return build_engine()
     if args.list:
-        for cid, title in {**CHECKS, **INIT_CHECKS}.items():
+        for cid, title in ALL_CHECKS.items():
             print(f"{cid:10} {title}")
         return 0
     preflight = args.progress_step == "preflight"
@@ -421,24 +423,28 @@ def main(argv: list[str] | None = None) -> int:
                         "completed" if result["ok"] else "failed", stores)
     for r in results:
         print(f"{'PASS' if r['ok'] else 'FAIL':5} {r['id']:10} {r['title']}\n      evidence: {r['evidence']}")
+    gate_results = [r for r in results if r["id"] not in INIT_CHECKS]  # init's proof never reaches the record a load's gate reads
     passed = all(result["ok"] for result in results)
     if preflight:
         print("CLEAR PREFLIGHT READY" if passed else "CLEAR PREFLIGHT BLOCKED")
         return 0 if passed else 1
     env = load_jobs.load_env(stores / "worker.env")
     generation = load_jobs.database_generation(load_jobs.data_url(env)) if load_jobs.data_url(env) else ""
+    gate_passed = all(r["ok"] for r in gate_results) and bool(generation)
     passed = passed and bool(generation)
     try:
         previous = json.loads((stores / READY).read_text())
     except (OSError, ValueError):
         previous = None
-    written = next_record(previous, results, generation, now())
+    written = next_record(previous, gate_results, generation, now())
     if written is None:
         print("NOT READY: a load is running (QUIET); the passing record for this store stands, so the running load goes on")
         return 1
     (stores / READY).write_text(json.dumps(written))
     os.chmod(stores / READY, 0o600)
-    print("READY: a load may start" if passed else "NOT READY: nothing starts until every check passes")
+    print("READY: a load may start" if gate_passed else "NOT READY: nothing starts until every check passes")
+    if gate_passed and not passed:
+        print("GOLD: a view the configuration renders is missing; build Gold (init step 8c). A load is not held for it.")
     return 0 if passed else 1
 
 
