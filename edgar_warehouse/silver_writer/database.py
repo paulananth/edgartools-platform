@@ -1,11 +1,10 @@
-"""The silver schema on PostgreSQL: checksummed migrations, then one table per
-registered spec. The schema owner migrates and registers; the restricted runtime
+"""The silver schema on PostgreSQL: one repeatable schema file, then one table per
+registered spec. The schema owner initializes and registers; the restricted runtime
 only reads specs and writes rows into registered tables."""
 
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 
 from sqlalchemy import text
@@ -19,53 +18,34 @@ LOCK = 730706  # the advisory lock that serialises migrating and registering
 
 
 def migrate(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
-    """Create the schema, or apply the numbered changes not yet installed, then let the runtime role
+    """Bring the silver schema to the current schema file (every statement is repeatable), then let the runtime role
     read the registry and nothing else; each registered table grants its own rows."""
     if engine.dialect.name == "mysql":
         from .mysql import migrate as selected_migrate
         return selected_migrate(engine, runtime_role=runtime_role, existing_only=existing_only)
     if engine.dialect.name != "postgresql":
         raise Blocked("Silver currently supports PostgreSQL and MySQL; other engines are deferred")
-    # The current schema, then any numbered change made after it.
-    paths = [MIGRATIONS / "schema.sql", *sorted(MIGRATIONS.glob("[0-9]*.sql"))]
+    source = (MIGRATIONS / "schema.sql").read_text()
     with engine.begin() as conn:
         _separate(conn, runtime_role)
         conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
         exists = conn.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname='silver')"))
-        saved = conn.scalar(text("SELECT obj_description(oid,'pg_namespace') FROM pg_namespace WHERE nspname='silver'"))
         if existing_only and not exists:
             raise Blocked("Silver is not initialized; run silver init first")
-        if exists and not saved:
+        if exists and not conn.scalar(text("SELECT to_regclass('silver.table_spec') IS NOT NULL")):
             raise Blocked("Refusing to adopt an untracked silver schema")
-        checksums = json.loads(saved) if saved else {}
-        if checksums and "schema.sql" not in checksums:
-            raise Blocked("This silver store does not hold this build's schema; rebuild the store")
-        if set(checksums) - {p.name for p in paths}:
-            raise Blocked("Installed silver migration is absent from this build")
-        for path in paths:
-            source = path.read_text()
-            checksum = hashlib.sha256(source.encode()).hexdigest()
-            if path.name in checksums:
-                if checksums[path.name] != checksum:
-                    raise Blocked("Installed silver migration checksum differs")
-            else:
-                conn.execute(text(source))
-                checksums[path.name] = checksum
-        comment = canonical(checksums).replace("'", "''")
-        conn.exec_driver_sql(f"COMMENT ON SCHEMA silver IS '{comment}'")
+        conn.execute(text(source))
         runtime = _quote(conn, runtime_role)
         conn.exec_driver_sql(f"REVOKE ALL ON SCHEMA silver FROM PUBLIC,{runtime}")
-        conn.exec_driver_sql(f"REVOKE ALL ON silver.table_spec, silver.table_context FROM PUBLIC,{runtime}")
+        conn.exec_driver_sql(f"REVOKE ALL ON silver.table_spec, silver.table_context, silver.set_aside_checkpoint FROM PUBLIC,{runtime}")
         conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA silver TO {runtime}")
         conn.exec_driver_sql(f"GRANT SELECT ON silver.table_spec, silver.table_context TO {runtime}")
-        if "002-set-aside-checkpoint.sql" in checksums:
-            conn.exec_driver_sql(f"REVOKE ALL ON silver.set_aside_checkpoint FROM PUBLIC,{runtime}")
-            conn.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE ON silver.set_aside_checkpoint TO {runtime}")
+        conn.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE ON silver.set_aside_checkpoint TO {runtime}")
         if conn.scalar(text("SELECT has_schema_privilege(:r,'silver','CREATE') "
                             "OR has_table_privilege(:r,'silver.table_spec','INSERT,UPDATE,DELETE,TRUNCATE')"),
                        {"r": runtime_role}):
             raise Blocked("Runtime inherits silver schema ownership or registry rights")
-    return checksums
+    return {"schema.sql": hashlib.sha256(source.encode()).hexdigest()}
 
 
 def created(engine, spec: dict) -> dict:

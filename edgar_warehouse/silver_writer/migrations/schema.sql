@@ -3,9 +3,9 @@
 -- approved silver table spec (docs/specs/profiling/findings.md section 6) when
 -- the schema owner registers it; the registry keeps the spec it was made from.
 
-CREATE SCHEMA silver;
+CREATE SCHEMA IF NOT EXISTS silver;
 
-CREATE TABLE silver.table_spec (
+CREATE TABLE IF NOT EXISTS silver.table_spec (
     table_name text PRIMARY KEY,
     spec jsonb NOT NULL,
     sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
@@ -20,14 +20,17 @@ COMMENT ON COLUMN silver.table_spec.spec IS 'The approved silver table spec: gra
 COMMENT ON COLUMN silver.table_spec.sha256 IS 'The sha256 of the spec in canonical JSON: what a load checks it writes against.';
 COMMENT ON COLUMN silver.table_spec.registered_at IS 'When the schema owner created the table from the spec.';
 
-CREATE VIEW silver.table_context AS
+-- A link names every kind its master may be (`kinds`), and finds that master by a Dataset Contract's record key
+-- (`source_code`) or by an identifier the master holds (`identifier`), with the row's exchange column (`venue`) when
+-- several masters hold the value. The context shows each link as its spec states it.
+CREATE OR REPLACE VIEW silver.table_context AS
  SELECT t.table_name,
     t.spec ->> 'grain' AS grain,
     t.spec -> 'key' AS key,
-    coalesce((SELECT jsonb_agg(jsonb_build_object(
-                'columns', l -> 'columns', 'kind', l ->> 'kind', 'source_code', l ->> 'source_code',
-                'source_key', l ->> 'source_key',
-                'inclusion', l -> 'inclusion'))
+    coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                'columns', l -> 'columns', 'kinds', l -> 'kinds', 'source_code', l ->> 'source_code',
+                'identifier', l ->> 'identifier', 'venue', l ->> 'venue', 'source_key', l ->> 'source_key',
+                'inclusion', l -> 'inclusion')))
                 FROM jsonb_array_elements(coalesce(t.spec -> 'links', '[]'::jsonb)) l), '[]'::jsonb) AS links,
     t.spec -> 'time' AS time_columns,
     t.spec ->> 'load_mode' AS load_mode,
@@ -41,9 +44,15 @@ COMMENT ON VIEW silver.table_context IS
 COMMENT ON COLUMN silver.table_context.table_name IS 'The silver table, in the silver schema.';
 COMMENT ON COLUMN silver.table_context.grain IS 'What one row is.';
 COMMENT ON COLUMN silver.table_context.key IS 'The columns that identify a row.';
-COMMENT ON COLUMN silver.table_context.links IS 'Each pointer to a master: the source key column, the master kind and Dataset Contract, the column holding the master''s MDM id (empty until the entity is mastered), and the share of source keys profiling found among the master''s keys (inclusion).';
+COMMENT ON COLUMN silver.table_context.links IS 'Each pointer to a master: the source key column, the kinds its master may be, and how the master is found (a Dataset Contract''s record key, or an identifier the master holds, with the row''s exchange column when several hold it), and the share of source keys profiling found among the master''s keys (inclusion).';
 COMMENT ON COLUMN silver.table_context.time_columns IS 'The as-of, as-at and event time columns.';
 COMMENT ON COLUMN silver.table_context.load_mode IS 'append (rows only grow), upsert (rows change by key) or snapshot (the table is the latest delivery).';
 COMMENT ON COLUMN silver.table_context.definition IS 'The table in plain words: its definition, or the spec''s why.';
 COMMENT ON COLUMN silver.table_context.spec_ref IS 'The registry row and spec digest this answer comes from.';
 COMMENT ON COLUMN silver.table_context.registered_at IS 'When the table was created from its spec.';
+
+CREATE TABLE IF NOT EXISTS silver.set_aside_checkpoint (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    input_digest text NOT NULL,
+    output_digest text NOT NULL
+);
