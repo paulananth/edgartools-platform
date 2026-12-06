@@ -3,6 +3,8 @@ from hashlib import md5, sha256
 
 from sqlalchemy import text
 
+from edgar_warehouse.mastering import checkpoint
+
 COLUMNS = ("namespace", "value", "source_code", "reason", "probable_kind")
 
 # Frame each UTF-8 value by byte length. NULL is distinct from an empty string.
@@ -25,16 +27,17 @@ PUBLISHED = text(f"""
     from groups
 """)
 
+STEP = "set_aside"
+
+
 def matching_count(silver, input_digest: str) -> int | None:
     """Reuse only if both the input and the published values still match."""
+    last = checkpoint.held(silver, STEP, input_digest)
+    if last is None:
+        return None
     with silver.connect() as conn:
-        expected = conn.scalar(text(
-            "select output_digest from silver.set_aside_checkpoint where singleton and input_digest = :input"
-        ), {"input": input_digest})
-        if expected is None:
-            return None
         actual = conn.execute(PUBLISHED).one()
-        return actual.rows if actual.digest == expected else None
+    return actual.rows if actual.digest == last.output_digest else None
 
 
 def remember(silver, input_digest: str, rows: dict) -> None:
@@ -59,9 +62,4 @@ def remember(silver, input_digest: str, rows: dict) -> None:
             checksum.update(f"{len(encoded)}:".encode("ascii"))
             checksum.update(encoded)
     output_digest = sha256("".join(groups[bucket].hexdigest() for bucket in sorted(groups)).encode("ascii")).hexdigest()
-    with silver.begin() as conn:
-        conn.execute(text(
-            "insert into silver.set_aside_checkpoint (singleton, input_digest, output_digest) "
-            "values (true, :input, :output) on conflict (singleton) do update "
-            "set input_digest = excluded.input_digest, output_digest = excluded.output_digest"
-        ), {"input": input_digest, "output": output_digest})
+    checkpoint.remember(silver, STEP, input_digest, output_digest)
