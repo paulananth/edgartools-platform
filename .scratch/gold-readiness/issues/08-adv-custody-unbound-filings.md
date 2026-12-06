@@ -1,6 +1,6 @@
 # The ADV custody filings with no filings master
 
-Status: open
+Status: resolved
 Priority: P2
 Type: research
 
@@ -16,8 +16,7 @@ Does the filings feed omit these 95 filings, or does the custody feed carry fili
 
 ## Parts
 
-- [ ] Count the 95 by filing period and form from the custody and filings captures already on the machine (counts only).
-- [ ] Check whether the filings feed lists them in another capture or period.
-- [ ] Decide: set aside with a reason, or declare the measured share on the link (PR #2446's 0.98 for custody already covers
-  98.9%; 99.53% of filings resolve). The operator decides; record the recommendation here.
-- [ ] Learning → skill: data-profiling and data-quality (a small orphan tail is measured and set aside with its reason).
+- [x] The 95 by period (mirror, counts only): 2026-03 18, 2026-06 12, 2026-07 15, 2026-08 10, 2026-09 15, 2026-10 8, 2026-11 17. Only the 2026-03 and 2026-06 captures are on this machine; the 95 are spread over seven periods. (2026-12-06 18:56 ET)
+- [x] The filings feed lists them where a capture is held: 30 of the 95 are in the captured filings base files (named, with a CRD and a SEC file number), and every custody filing of the 2026-03 and 2026-06 captures (9,722 and 1,864) is in the same period's filings base file, so the feed does not omit them and no filing id repeats across periods. They are in no binding under any source and not in `set_aside`. 24 of the 30 carry an LEI (80%, against 20% of all filings): the lead, not confirmed. The reason a filing is held back is in the hosted mastering store's held-back records, which the mirror does not carry. (2026-12-06 18:56 ET)
+- [x] Decision: no spec change. The link declares 0.98 and 99.53% resolve, so its test passes. The open question, why 95 listed filings with an LEI are held back, needs a read of the hosted held-back records (a read-only look at `mastering_deferred`, counts by reason) and is the one follow-up, owned by mastering, not by Gold. (2026-12-06 18:56 ET)
+- [x] Learning → skill (2026-12-06 18:56 ET): `skills/data-quality/SKILL.md`, "Every link resolves": a small unresolved tail is measured by period and by what sets it apart, and its reason is read from the held-back records before a share is declared.
