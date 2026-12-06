@@ -154,6 +154,42 @@ def calculate(store, policy: dict, as_of: str, last: Iterable[dict]) -> tuple[li
 
 
 TABLES = ("relationship", "relationship_evidence", "relationship_path")
+PUBLISHED = (*TABLES, "master_binding")  # what a build writes
+LINKS_VERSION = 1  # bump when how links are calculated or stored changes
+
+
+def published_digest(silver) -> str:
+    """The tables a build writes, as one digest: each one's row count and the sum of a hash of each row's version (`xmin`)."""
+    from edgar_warehouse.control_contract import digest
+
+    with silver.connect() as conn:
+        return digest([[str(value) for value in conn.execute(text(
+            f'select count(*), coalesce(sum(hashtextextended(xmin::text, 0)::numeric), 0) from silver."{table}"')).one()]
+            for table in PUBLISHED])
+
+
+def unchanged(silver, mdm, policy_digest: str, as_of: str, report: Callable[[str], None]) -> tuple[str | None, dict | None]:
+    """(the digest of what this build would read, the last build's result) when the tables it wrote are still what these
+    inputs gave: the build then has nothing to do. (None, None) on an engine that cannot say; (digest, None) to build."""
+    from edgar_warehouse.control_contract import digest
+    from edgar_warehouse.mastering import checkpoint
+    from edgar_warehouse.mastering.store import Postgres, open_store
+
+    if silver.dialect.name != "postgresql":
+        return None, None
+    db = open_store(mdm)
+    try:
+        if not isinstance(db, Postgres):
+            return None, None
+        report("check links input")
+        # The input is read before the build, so a write during it makes the next build run again, never a stale reuse.
+        input_digest = digest([LINKS_VERSION, policy_digest, as_of[:10], db.links_input_digest()])
+    finally:
+        db.close()
+    last = checkpoint.held(silver, "links", input_digest)
+    if last is not None and last.output_digest == published_digest(silver):
+        return input_digest, json.loads(last.result)
+    return input_digest, None
 
 
 def build(silver, mdm, policy_digest: str, as_of: str, *,
@@ -170,6 +206,10 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
         if progress is not None:
             progress(f"silver links: {phase} (elapsed {time.monotonic() - started:.1f}s)")
 
+    input_digest, last = unchanged(silver, mdm, policy_digest, as_of, report)
+    if last is not None:
+        report("reuse links")
+        return {"table": "relationship", **last, "set_aside": set_aside_of(silver, mdm, report)}
     report("read merge policy")
     rules = registry.engine()
     try:
@@ -218,6 +258,19 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
             db.close()
         land(sink, "master_binding", bindings)
         bound = {"bindings": len(bindings)}
+    result = {"links": made, "rows": spool.counts["relationship"], "bindings": bound["bindings"],
+              "waiting": dict(sorted(waiting.items()))}
+    if input_digest is not None:
+        from edgar_warehouse.mastering import checkpoint
+        checkpoint.remember(silver, "links", input_digest, published_digest(silver), json.dumps(result))
+    held = set_aside_of(silver, mdm, report)
+    return {"table": "relationship", **result, "set_aside": held}
+
+
+def set_aside_of(silver, mdm, report: Callable[[str], None]) -> int:
+    """`set_aside`, with the adapters of the Rules Database's current readings."""
+    from edgar_warehouse.rules import registry
+
     report("build set-aside records")
     rules = registry.engine()
     try:
@@ -225,8 +278,7 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
     finally:
         rules.dispose()
     report("complete")
-    return {"table": "relationship", "links": made, "rows": spool.counts["relationship"],
-            "bindings": bound["bindings"], "set_aside": held, "waiting": dict(sorted(waiting.items()))}
+    return held
 
 
 def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda phase: None) -> int:

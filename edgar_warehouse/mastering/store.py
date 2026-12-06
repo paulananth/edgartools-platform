@@ -671,6 +671,19 @@ class Postgres(Store):
                                            'UTF8')), 'hex') from groups"""
         )[0][0]
 
+    # Every table a link is calculated from, each row named by its key.
+    LINK_INPUTS = (("mastering_record", "assertion_id"), ("mastering_master", "entity_id"),
+                   ("mastering_profile", "entity_id || '/' || position"))
+
+    def links_input_digest(self) -> str:
+        """What the links are calculated from, as one digest: for each table a link reads, its row count and the sum of a
+        hash of each row's key and version (`xmin`, which a changed or rewritten row takes anew). The sum is order-free,
+        so the database reads each table once and sorts nothing."""
+        from edgar_warehouse.control_contract import digest
+
+        return digest([self.rows(f"select count(*), coalesce(sum(hashtextextended(({key}) || xmin::text, 0)::numeric), 0)::text "
+                                 f"from {table}")[0] for table, key in self.LINK_INPUTS])
+
     def held_back(self, paths) -> Iterator:
         """Each held-back body cut in the database to its Probable Kind and the raw record's `paths`: a body's bulk (the
         whole filing as read) never crosses the network."""

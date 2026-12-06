@@ -216,6 +216,63 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
             assert conn.scalar(text("SELECT count(*) FROM silver.relationship")) == 1  # nothing was removed
 
 
+def test_a_links_build_whose_inputs_and_tables_are_unchanged_does_nothing_and_any_change_builds_again(postgres, monkeypatch):
+    """The second build over the same stored records, policy and day reads nothing and writes nothing; a new record or an
+    altered table builds again."""
+    from edgar_warehouse.mastering import links, merge, store as stores
+    from edgar_warehouse.mastering.store import open_store
+    from tests.storage_adapters.test_mastering import COMPANY, SEC, record
+
+    admin, _ = postgres
+    edge = {"relationship_id": "invented", "type": "ISSUED_BY", "scope": "invented", "source_id": "a", "target_id": "b",
+            "evidence": [{"assertion_id": "c"}], "periods": [{"valid_from": "2026-03-01T00:00:00+00:00",
+                                                              "valid_from_basis": "observed", "valid_to": None,
+                                                              "properties": {}}]}
+    calculated = []
+
+    def portions(db, policy, as_of, last, spool, *, report):
+        calculated.append(as_of)
+        yield [edge], {"no_master": 2}
+
+    with silver_database(admin) as (owner, runtime):
+        silver.init(owner, runtime_role=RUNTIME)
+        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "set-aside"):
+            silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
+        stores.install(owner, runtime_role=RUNTIME)
+        monkeypatch.setattr(links, "portions", portions)
+        monkeypatch.setattr("edgar_warehouse.rules.registry.engine", lambda: Rules())
+        monkeypatch.setattr("edgar_warehouse.rules.registry.policy", lambda conn, digest: {"relationships": {}})
+        day = "2026-11-06T00:00:00+00:00"
+
+        def build(when=day):
+            phases = []
+            result = links.build(runtime, runtime, "invented", when, progress=lambda line: phases.append(line.split(" (elapsed", 1)[0]))
+            return result, phases
+
+        first, phases = build()
+        assert len(calculated) == 1 and "silver links: reuse links" not in phases
+        again, phases = build("2026-11-06T23:00:00+00:00")  # the same day, a later hour
+        assert len(calculated) == 1 and "silver links: reuse links" in phases and "silver links: read link assertions" not in phases
+        assert again == first
+
+        _, phases = build("2026-11-07T00:00:00+00:00")  # a new day
+        assert len(calculated) == 2
+
+        db = open_store(runtime)  # a record the links are calculated from
+        merge.merge_file(db, COMPANY, [record(SEC, "K1", cik="0000000017")])
+        db.commit()
+        db.close()
+        build("2026-11-07T01:00:00+00:00")
+        assert len(calculated) == 3
+
+        with owner.begin() as conn:  # a table a build wrote, changed
+            conn.execute(text("DELETE FROM silver.relationship"))
+        build("2026-11-07T02:00:00+00:00")
+        assert len(calculated) == 4
+        with runtime.connect() as conn:
+            assert conn.scalar(text("SELECT count(*) FROM silver.relationship")) == 1
+
+
 def test_the_worker_no_longer_builds_links():
     with pytest.raises(ValueError, match="silver.derive builds one of"):
         silver_derive._build({"keys": {"build": "links", "silver": "relationship", "reads": "mastering_record"}})

@@ -51,8 +51,11 @@ COMMENT ON COLUMN silver.table_context.definition IS 'The table in plain words: 
 COMMENT ON COLUMN silver.table_context.spec_ref IS 'The registry row and spec digest this answer comes from.';
 COMMENT ON COLUMN silver.table_context.registered_at IS 'When the table was created from its spec.';
 
-CREATE TABLE IF NOT EXISTS silver.set_aside_checkpoint (
-    singleton boolean PRIMARY KEY CHECK (singleton),
+-- What a repeatable build last read and wrote: the digest of its inputs, the digest of the tables it wrote, and its result.
+-- A build whose inputs and published tables still match these writes nothing.
+CREATE TABLE IF NOT EXISTS silver.build_checkpoint (
+    step text PRIMARY KEY,
     input_digest text NOT NULL,
-    output_digest text NOT NULL
+    output_digest text NOT NULL,
+    result text
 );
