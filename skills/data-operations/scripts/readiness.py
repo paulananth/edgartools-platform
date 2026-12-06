@@ -3,6 +3,7 @@
 
     python readiness.py            # reads every fact, prints PASS or FAIL per check, writes readiness.json on a full pass
     python readiness.py --list     # the checks, without reading anything
+    python readiness.py --gold     # init's proof as well: every Gold view the configuration renders exists in Snowflake
     python readiness.py --build-engine   # rebuild the compiled engine from this checkout and record what it was built from
 
 `load_jobs.py` refuses to start, resume or finish a load unless the stores folder's `readiness.json` was written by a full
@@ -44,6 +45,11 @@ CHECKS = {
     "ACCOUNT": "The loader's store is an instance of the Snowflake account the load signs in to",
     "MIRRORED": "The managed mirror holds exactly the tables its record lists, each replicating, so Gold reads what the load writes",
 }
+INIT_CHECKS = {
+    "GOLD": "Every Gold view the configuration renders exists, so the init build left no view out (a load needs no Gold, so a load's gate never asks)",
+}
+ALL_CHECKS = {**CHECKS, **INIT_CHECKS}
+GOLD_READER = Path.home() / ".config" / "edgartools" / "gold-analysis-reader" / "gold-analysis-reader.env"
 MIRROR_OPERATOR = Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.env"
 DUTY_FILES = ("worker.env", "governance.env", "reader.env")  # each connects to every store database; owner.env to `postgres`
 
@@ -89,10 +95,10 @@ def next_record(previous: dict | None, results: list[dict], generation: str, at:
             "checks": {r["id"]: r["ok"] for r in results}}
 
 
-def evaluate(facts: dict, *, include_mirror: bool = True) -> list[dict]:
-    """Grade the load-readiness facts; a clear preflight defers only the mirror gate."""
+def evaluate(facts: dict, *, include_mirror: bool = True, include_gold: bool = False) -> list[dict]:
+    """Grade the load-readiness facts; a clear preflight defers only the mirror gate, and init's proof adds Gold."""
     def check(cid, ok, evidence):
-        return {"id": cid, "title": CHECKS[cid], "ok": bool(ok), "evidence": evidence}
+        return {"id": cid, "title": ALL_CHECKS[cid], "ok": bool(ok), "evidence": evidence}
     loader, ref = facts["loader"], facts["reference"]
     logins, state = facts["logins"], facts["state"]
     reg = facts["registered"]
@@ -109,6 +115,8 @@ def evaluate(facts: dict, *, include_mirror: bool = True) -> list[dict]:
     ]
     if include_mirror:
         results.append(check("MIRRORED", facts["mirror"] == "exact", {"mirror": facts["mirror"]}))
+    if include_gold:
+        results.append(check("GOLD", facts["gold"] == "built", {"gold": facts["gold"]}))
     return results
 
 
@@ -306,27 +314,60 @@ class SnowflakeRefused(Exception):
     """The statement was not run: Snowflake's error number only (a driver error's text can name the account), or why it was not tried."""
 
 
-def run_as_mirror_operator(sql: str) -> list[dict]:
-    """One statement run as the mirror operator, through the Snowflake driver the loader image installs (the `mirror` extra), so
-    the gate in the worker reads what the gate on the Mac reads. A refusal raises SnowflakeRefused with Snowflake's error number."""
+def run_as(login: Path, keys: dict, who: str, sql: str) -> list[dict]:
+    """One statement run as one service identity (`keys`: the login file's names for account, user, key file, role and warehouse),
+    through the Snowflake driver the loader image installs (the `mirror` extra), so the gate in the worker reads what the gate on the
+    Mac reads. A refusal raises SnowflakeRefused with Snowflake's error number."""
     sys.path.insert(0, str(HERE))
     import load_jobs
     import snowflake.connector
     try:
-        env = load_jobs.load_env(MIRROR_OPERATOR)
+        env = load_jobs.load_env(login)
+        settings = {name: env[key] for name, key in keys.items()}
     except (KeyError, OSError):
-        raise SnowflakeRefused("not tried: the mirror operator's login is missing") from None
+        raise SnowflakeRefused(f"not tried: the {who}'s login is missing") from None
     try:
-        with snowflake.connector.connect(account=env["MIRROR_SNOWFLAKE_ACCOUNT"], user=env["MIRROR_SNOWFLAKE_USER"],
-                                         authenticator="SNOWFLAKE_JWT", private_key_file=env["MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH"],
-                                         role=env["MIRROR_SNOWFLAKE_ROLE"], warehouse=env["MIRROR_SNOWFLAKE_WAREHOUSE"],
-                                         login_timeout=60, query_timeout=120) as connection:
+        with snowflake.connector.connect(account=settings["account"], user=settings["user"], authenticator="SNOWFLAKE_JWT",
+                                         private_key_file=settings["private_key_file"], role=settings["role"],
+                                         warehouse=settings["warehouse"], login_timeout=60, query_timeout=120) as connection:
             return connection.cursor(snowflake.connector.DictCursor).execute(sql.strip().rstrip(";")).fetchall()
     except snowflake.connector.Error as exc:
         raise SnowflakeRefused(f"{exc.errno:06d}" if isinstance(exc.errno, int) and exc.errno >= 0 else "without a number") from None
 
 
-def gather(stores: Path, *, include_mirror: bool = True) -> dict:
+def run_as_mirror_operator(sql: str) -> list[dict]:
+    """One statement run as the mirror operator, the one identity that may list the mirror (a key pair; nothing of its file is printed)."""
+    return run_as(MIRROR_OPERATOR, {"account": "MIRROR_SNOWFLAKE_ACCOUNT", "user": "MIRROR_SNOWFLAKE_USER",
+                                    "private_key_file": "MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", "role": "MIRROR_SNOWFLAKE_ROLE",
+                                    "warehouse": "MIRROR_SNOWFLAKE_WAREHOUSE"}, "mirror operator", sql)
+
+
+def run_as_gold_reader(sql: str) -> list[dict]:
+    """Gold is listed by the shared read-only analysis reader, the one identity whose grants are SELECT on Gold and nothing else."""
+    return run_as(GOLD_READER, {"account": "SNOWFLAKE_ACCOUNT", "user": "SNOWFLAKE_USER", "private_key_file": "SNOWFLAKE_PRIVATE_KEY_FILE",
+                                "role": "SNOWFLAKE_ROLE", "warehouse": "SNOWFLAKE_WAREHOUSE"}, "Gold reader", sql)
+
+
+def gold_fact(listing=None) -> str:
+    """"built" when every view the Gold configuration renders is in the Gold schema; else how many are missing, or why it was not
+    read. Names and counts only: the link tests are `dbt test`'s, not this gate's."""
+    sys.path.insert(0, str(REPO))
+    from edgar_warehouse.gold import views
+    try:
+        config = views.load()
+        expected = {name.removesuffix(".sql").upper() for name in views.render_models(config)}
+        destination = config["destination"]
+        rows = (listing or run_as_gold_reader)(f"SHOW VIEWS IN SCHEMA {destination['database']}.{destination['schema']}")
+        present = {str(row.get("name") or row.get("NAME")).upper() for row in rows}
+    except SnowflakeRefused as refused:
+        return f"unreadable (Snowflake error {refused})"
+    except Exception as exc:  # noqa: BLE001  a driver's error can quote the account: its class only
+        return f"unreadable ({type(exc).__name__})"
+    missing = expected - present
+    return "built" if not missing else f"missing: {len(missing)} of {len(expected)} views"
+
+
+def gather(stores: Path, *, include_mirror: bool = True, include_gold: bool = False) -> dict:
     sys.path.insert(0, str(HERE))
     import load_jobs
     env = {**os.environ, **load_jobs.load_env(stores / "worker.env")}
@@ -337,7 +378,8 @@ def gather(stores: Path, *, include_mirror: bool = True) -> dict:
             "logins": login_facts(stores), "state": state_facts(env),
             "registered": registration_facts(reader, env),
             "account": worker_account_fact(env),
-            "mirror": mirror_fact() if include_mirror else "deferred until the mirror is restarted"}
+            "mirror": mirror_fact() if include_mirror else "deferred until the mirror is restarted",
+            "gold": gold_fact() if include_gold else "not asked"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -345,13 +387,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--build-engine", action="store_true", help="rebuild the compiled engine from this checkout and record what it was built from")
     parser.add_argument("--stores", default=os.environ.get("STORES") or str(Path.home() / ".config/edgartools/hosted"))
+    parser.add_argument("--gold", action="store_true", help="init's proof: also require every rendered Gold view to exist")
     parser.add_argument("--progress-run-id", help="Publish check events to a hosted-clear progress run")
     parser.add_argument("--progress-step", choices=("preflight", "readiness"), default="readiness")
     args = parser.parse_args(argv)
     if args.build_engine:
         return build_engine()
     if args.list:
-        for cid, title in CHECKS.items():
+        for cid, title in ALL_CHECKS.items():
             print(f"{cid:10} {title}")
         return 0
     preflight = args.progress_step == "preflight"
@@ -362,13 +405,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.progress_run_id:
         from edgar_warehouse.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
         progress = (record_unit, set_step_state, set_step_total)
-        total = len(CHECKS) - int(preflight)
+        total = len(CHECKS) - int(preflight) + int(args.gold and not preflight)
         set_step_total(args.progress_run_id, args.progress_step, total, stores)
         set_step_state(args.progress_run_id, args.progress_step, "running", stores)
     sys.path.insert(0, str(HERE))
     import load_jobs
     try:
-        results = evaluate(gather(stores, include_mirror=not preflight), include_mirror=not preflight)
+        gold = args.gold and not preflight
+        results = evaluate(gather(stores, include_mirror=not preflight, include_gold=gold), include_mirror=not preflight, include_gold=gold)
     except Exception:
         if progress:
             progress[1](args.progress_run_id, args.progress_step, "failed", stores)
@@ -379,24 +423,28 @@ def main(argv: list[str] | None = None) -> int:
                         "completed" if result["ok"] else "failed", stores)
     for r in results:
         print(f"{'PASS' if r['ok'] else 'FAIL':5} {r['id']:10} {r['title']}\n      evidence: {r['evidence']}")
+    gate_results = [r for r in results if r["id"] not in INIT_CHECKS]  # init's proof never reaches the record a load's gate reads
     passed = all(result["ok"] for result in results)
     if preflight:
         print("CLEAR PREFLIGHT READY" if passed else "CLEAR PREFLIGHT BLOCKED")
         return 0 if passed else 1
     env = load_jobs.load_env(stores / "worker.env")
     generation = load_jobs.database_generation(load_jobs.data_url(env)) if load_jobs.data_url(env) else ""
+    gate_passed = all(r["ok"] for r in gate_results) and bool(generation)
     passed = passed and bool(generation)
     try:
         previous = json.loads((stores / READY).read_text())
     except (OSError, ValueError):
         previous = None
-    written = next_record(previous, results, generation, now())
+    written = next_record(previous, gate_results, generation, now())
     if written is None:
         print("NOT READY: a load is running (QUIET); the passing record for this store stands, so the running load goes on")
         return 1
     (stores / READY).write_text(json.dumps(written))
     os.chmod(stores / READY, 0o600)
-    print("READY: a load may start" if passed else "NOT READY: nothing starts until every check passes")
+    print("READY: a load may start" if gate_passed else "NOT READY: nothing starts until every check passes")
+    if gate_passed and not passed:
+        print("GOLD: a view the configuration renders is missing; build Gold (init step 8c). A load is not held for it.")
     return 0 if passed else 1
 
 
