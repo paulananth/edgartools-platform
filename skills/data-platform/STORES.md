@@ -14,7 +14,7 @@ A temporary table of one session (a write's staging rows, a calculation's steps)
 is not a persistent store table and is allowed.
 
 Data-profiling writes a logical silver spec and applies none. MDM engineering
-writes the MDM migration files and does not apply a profile's silver spec.
+writes the MDM schema files and does not apply a profile's silver spec.
 
 Use the operator's selected engine for each store: PostgreSQL, MySQL or SQL
 Server Express. Resolve the connection's dialect and verify it matches that
@@ -31,14 +31,14 @@ database, `bookkeeping` and `change_journal` in the control database, and `rules
 first use. The required initialization path uses the same logical schema
 and supported command interface with a storage adapter for the selected
 engine. [sql-writer](../sql-writer/SKILL.md) compiles portable tables and
-queries; the migration owns installation, grants, checksums and readback.
+queries; init owns installation, grants, checksums and readback.
 MDM's shared merge behavior and storage-adapter requirements belong to
 [MDM engineering](../mdm-engineering/SKILL.md#database-agnostic-merge-logic).
 
 **Check support per store and build.** Connection acceptance does not establish
 initialization or normal-caller support. Silver implements PostgreSQL and MySQL;
 SQL Server Silver remains deferred. For every store, verify its selected-engine
-migration, restricted-role operations and populated recovery before claiming
+init, restricted-role operations and populated recovery before claiming
 readiness. Route a missing capability to engineering while leaving that target
 incomplete; retain the selected engine instead of substituting PostgreSQL.
 
@@ -59,7 +59,7 @@ including the hosted Bookkeeping control group.
 `init` is the whole step on a fresh store, and it brings an initialized one to current: it applies a schema file that arrives later and prints the
 same checksums when nothing has. Only the Rules Database also has a `migrate` command.
 
-**Where each table's shape is written.** Each store's definition sits beside the code that writes and migrates it (a silver
+**Where each table's shape is written.** Each store's definition sits beside the code that writes and initializes it (a silver
 source's spec sits under `rules/`), so the two change in one commit. That file is the source: the Data Catalog's columns and the DDL a spec registers are
 made from it, never edited by hand. Read the table's columns there, or in the Data Catalog for the published tables.
 
@@ -70,7 +70,7 @@ made from it, never edited by hand. Read the table's columns there, or in the Da
 | Rules | `rules_used`, the registry (`policy`, `dataset_reading`), and a draft (`draft`), written in Python (`edgar_warehouse/rules/db.py`) so one definition serves every dialect |
 | Bookkeeping | `edgar_warehouse/bookkeeping/clean/migrations/schema.sql`, with `mysql-v1.sql` |
 | Change Journal | `edgar_warehouse/change_journal/migrations/schema.sql`; `native/` holds one file per dialect |
-| Silver, fixed part | `edgar_warehouse/silver_writer/migrations/schema.sql`, with `mysql-v1.sql` |
+| Silver, fixed part | `edgar_warehouse/silver_writer/schema/schema.sql`, with `mysql-v1.sql` |
 | Silver, one table per source | `sources/<source>/silver-<table>.yaml` (and `rules/silver/`): a spec stewards review, registered as DDL by `deploy-silver.sh` for every dialect |
 
 Then every committed silver table, with the silver owner's login:
@@ -79,7 +79,7 @@ Then every committed silver table, with the silver owner's login:
 in its links or words is recorded over the held one, and any other changed one is refused (register it as a new table).
 
 The runtime role exists, has no administrative privileges, and is not the
-migration login. Done when the selected engine's migration history matches
+owner login. Done when the selected engine's recorded schema matches
 the build, required objects and grants read back correctly, and restricted
 runtime operations work. `edgar-warehouse doctor` shows the stores that
 answer; it does not prove complete schemas or database-agnostic merging.

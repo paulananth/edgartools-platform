@@ -16,6 +16,6 @@ class Sink(Protocol):
 
 
 # Compatibility import for existing callers. All selected destinations use the
-# same implementation; the name is retained until callers have migrated.
+# same implementation.
 from .relational import DatabaseSink
 PostgresSink = DatabaseSink

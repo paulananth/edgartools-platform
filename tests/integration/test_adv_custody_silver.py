@@ -41,7 +41,7 @@ def test_the_reading_columns_are_the_specs():
 
 def test_a_custody_row_lands_once_with_its_amount(database):
     with silver_database(database.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         spec = spec_file(FOLDER / "silver-custody.yaml", None)
         assert silver.register(owner, spec, runtime_role=RUNTIME)["created"] is True
         sink = PostgresSink(runtime)
@@ -55,7 +55,7 @@ def test_a_custody_row_lands_once_with_its_amount(database):
 def test_the_custody_fact_links_to_the_master_without_copying_its_name(database):
     engine = database.application
     role = engine.url.username
-    silver.migrate(database.admin, runtime_role=role)
+    silver.init(database.admin, runtime_role=role)
     for path in (FOLDER / "silver-custody.yaml", files.ROOT / "silver/silver-master-binding.yaml"):
         silver.register(database.admin, spec_file(path, None), runtime_role=role)
 

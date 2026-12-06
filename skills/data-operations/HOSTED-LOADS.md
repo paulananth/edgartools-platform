@@ -164,7 +164,7 @@ an AWS execution with `{"steps": ["<subpipeline>"], "plan": true}`, which runs r
   identifier reads and formatting, and snapshot writes. For slow PostgreSQL reads, compare the assertion cursor with the set-aside source lookup and body read.
   The classification-source partial index serves source discovery. Check its plan after applying the MDM schema before attributing snapshot time to that lookup.
   On PostgreSQL, `reuse set-aside snapshot` means deferred identities, identifier rules and published contents all matched.
-  Apply the Silver checkpoint migration before promoting an image that uses reuse. Measure the first build and the next unchanged finish separately.
+  Run `silver init` (infra/scripts/deploy-silver.sh) before promoting an image that uses reuse: it creates the checkpoint table. Measure the first build and the next unchanged finish separately.
   Run the finish after the load has drained and while no other load is writing deferred records to the store. Use the load execution status and `links rc` to tell whether it finished.
 
 ## Adjusting a running load

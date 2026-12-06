@@ -70,7 +70,7 @@ def test_the_rows_fit_the_silver_spec():
 def test_facts_land_exact_once(database):
     landed_rows = rows()
     with silver_database(database.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         spec = spec_file(FOLDER / "silver-company-fact.yaml", None)
         assert silver.register(owner, spec, runtime_role=RUNTIME)["created"] is True
         sink = PostgresSink(runtime)
@@ -85,7 +85,7 @@ def test_facts_land_exact_once(database):
 def test_a_figure_silver_cannot_hold_exactly_is_refused_never_rounded(database):
     too_fine = [{**rows()[0], "value": "0.00000000001", "period": "2025-01-01/2025-01-31"}]
     with silver_database(database.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         spec = spec_file(FOLDER / "silver-company-fact.yaml", None)
         silver.register(owner, spec, runtime_role=RUNTIME)
         with pytest.raises(Blocked, match="not its column's type"):

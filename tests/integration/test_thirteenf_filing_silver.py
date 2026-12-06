@@ -89,7 +89,7 @@ def test_each_managers_13f_reports_land_in_silver_and_other_forms_do_not(databas
     for profile in workers:
         grant_profile(databases.admin, profile=profile, worker="bk_runtime")
     with silver_database(databases.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         assert silver.register(owner, spec_file(FOLDER / "silver-filing.yaml", None), runtime_role=RUNTIME)["created"]
         monkeypatch.setattr(silver_land, "engines", lambda: runtime)  # an empty MDM: no manager mastered
         monkeypatch.setattr(runtime, "dispose", lambda: None)

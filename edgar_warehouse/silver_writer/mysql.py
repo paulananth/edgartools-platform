@@ -11,7 +11,7 @@ from . import spec as specs
 from .storage import registry
 from .tables import data_table, staging_name
 
-PAYLOAD = Path(__file__).parent / "migrations/mysql-v1.sql"
+PAYLOAD = Path(__file__).parent / "schema/mysql-v1.sql"
 
 
 def separate(conn, role):
@@ -35,8 +35,8 @@ def separate(conn, role):
         raise Blocked("Runtime inherits broad or administrative storage privileges")
     for source in ("TABLE_PRIVILEGES", "COLUMN_PRIVILEGES"):
         if conn.scalar(text("SELECT COUNT(*) FROM information_schema." + source + " WHERE GRANTEE=:g AND TABLE_SCHEMA=:d "
-                            "AND TABLE_NAME IN ('silver_migrations','table_spec') AND PRIVILEGE_TYPE<>'SELECT'"), params):
-            raise Blocked("Runtime can mutate registration or migration metadata")
+                            "AND TABLE_NAME IN ('silver_schema','table_spec') AND PRIVILEGE_TYPE<>'SELECT'"), params):
+            raise Blocked("Runtime can mutate registration or schema metadata")
     return grantee
 
 
@@ -55,31 +55,31 @@ def owner(engine, role):
         finally: conn.execute(text("SELECT RELEASE_LOCK(:n)"), {"n": lock})
 
 
-def migrate(engine, *, runtime_role, existing_only=False):
+def init(engine, *, runtime_role, existing_only=False):
     payload = PAYLOAD.read_text()
     checksum = hashlib.sha256(payload.encode()).hexdigest()
     with owner(engine, runtime_role) as (conn, account):
         names = set(inspect(conn).get_table_names())
-        if "silver_migrations" not in names:
+        if "silver_schema" not in names:
             if existing_only: raise Blocked("Silver is not initialized; run silver init first")
             if names: raise Blocked("Refusing to adopt untracked Silver storage")
-            conn.execute(text("CREATE TABLE silver_migrations (id SMALLINT PRIMARY KEY, checksum CHAR(64) NOT NULL, "
+            conn.execute(text("CREATE TABLE silver_schema (id SMALLINT PRIMARY KEY, checksum CHAR(64) NOT NULL, "
                               "complete SMALLINT NOT NULL) ENGINE=InnoDB COMMENT='silver-native:" + checksum + "'"))
-        held = conn.execute(text("SELECT checksum,complete FROM silver_migrations WHERE id=1")).first()
+        held = conn.execute(text("SELECT checksum,complete FROM silver_schema WHERE id=1")).first()
         if held is None:
-            if (set(inspect(conn).get_table_names()) != {"silver_migrations"}
-                or inspect(conn).get_table_comment("silver_migrations")["text"] != "silver-native:" + checksum
-                or {c["name"] for c in inspect(conn).get_columns("silver_migrations")} != {"id", "checksum", "complete"}
-                or conn.scalar(text("SELECT COUNT(*) FROM silver_migrations"))):
-                raise Blocked("Untracked Silver migration metadata")
-            conn.execute(text("INSERT INTO silver_migrations VALUES (1,:h,0)"), {"h": checksum})
+            if (set(inspect(conn).get_table_names()) != {"silver_schema"}
+                or inspect(conn).get_table_comment("silver_schema")["text"] != "silver-native:" + checksum
+                or {c["name"] for c in inspect(conn).get_columns("silver_schema")} != {"id", "checksum", "complete"}
+                or conn.scalar(text("SELECT COUNT(*) FROM silver_schema"))):
+                raise Blocked("Untracked Silver schema metadata")
+            conn.execute(text("INSERT INTO silver_schema VALUES (1,:h,0)"), {"h": checksum})
         elif held.checksum != checksum:
-            raise Blocked("Installed Silver migration checksum differs")
+            raise Blocked("Installed Silver schema checksum differs")
         # A completed frozen installation is never dismantled on a rerun.
         if held is None or not held.complete:
             for statement in payload.strip().split("\n-- statement boundary\n"):
                 conn.execute(text(statement))
-            conn.execute(text("UPDATE silver_migrations SET complete=1 WHERE id=1"))
+            conn.execute(text("UPDATE silver_schema SET complete=1 WHERE id=1"))
         quote = conn.dialect.identifier_preparer.quote_identifier
         database = quote(engine.url.database)
         conn.execute(text("GRANT SELECT ON " + database + ".table_spec TO " + account))
@@ -96,9 +96,9 @@ def register(engine, spec, *, runtime_role):
     if len({c.casefold() for c in columns}) != len(columns) or "_silver_key" in {c.casefold() for c in columns}:
         raise Blocked("MySQL cannot preserve these distinct configured column names")
     with owner(engine, runtime_role) as (conn, account):
-        held_migration = conn.execute(text("SELECT checksum,complete FROM silver_migrations WHERE id=1")).first()
-        if not held_migration or not held_migration.complete or held_migration.checksum != hashlib.sha256(PAYLOAD.read_bytes()).hexdigest():
-            raise Blocked("Silver migration incomplete or differs from this build")
+        held_schema = conn.execute(text("SELECT checksum,complete FROM silver_schema WHERE id=1")).first()
+        if not held_schema or not held_schema.complete or held_schema.checksum != hashlib.sha256(PAYLOAD.read_bytes()).hexdigest():
+            raise Blocked("Silver schema incomplete or differs from this build")
         catalog = registry("mysql")
         held = conn.execute(select(catalog.c.sha256, catalog.c.spec).where(catalog.c.table_name == name)).first()
         if held and held.sha256 != checksum and specs.shape(held.spec) != specs.shape(spec):

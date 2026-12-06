@@ -101,7 +101,7 @@ FACTS = [
 def built(postgres):
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
         for name in ("silver-company-fact.yaml", "silver-company-line-item.yaml", "silver-company-line-item-input.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)

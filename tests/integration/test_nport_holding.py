@@ -163,7 +163,7 @@ def test_each_row_finds_its_holder_and_security_through_the_binding(database, tm
                     identifiers={"cik": "0000000001"})],
                  cusip.policy_body())  # N-PORT's ISIN rule waits for its switch-on (ticket 138); on here, for the test only.
     with silver_database(database.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         spec = spec_file(FOLDER / "silver-holding.yaml", None)
         assert silver.register(owner, spec, runtime_role=RUNTIME)["created"] is True
         sink = PostgresSink(runtime)
@@ -234,7 +234,7 @@ def test_the_land_step_lands_every_holding_once_and_its_verifier_confirms(databa
                 "input": {"uri": "memory://rows/0.json", "sha256": "invented"}}
     monkeypatch.setattr(silver_land, "_artifacts", lambda e, a: iter([{"tables": {"holding": copy.deepcopy(rows)}}]))
     with silver_database(database.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         assert silver.register(owner, spec_file(FOLDER / "silver-holding.yaml", None), runtime_role=RUNTIME)["created"]
         monkeypatch.setattr(silver_land, "engines", lambda: runtime)
         monkeypatch.setattr(runtime, "dispose", lambda: None)

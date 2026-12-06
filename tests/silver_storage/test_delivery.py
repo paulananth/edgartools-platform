@@ -9,7 +9,7 @@ from sqlalchemy.exc import DBAPIError
 
 from tests.support.duty import duty_url
 from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.silver_writer.database import migrate, register
+from edgar_warehouse.silver_writer.database import init, register
 from edgar_warehouse.silver_writer.context import TableContext
 from edgar_warehouse.silver_writer.relational import DatabaseSink
 from edgar_warehouse.silver_writer.tables import data_table
@@ -21,9 +21,9 @@ from tests.unit.test_silver_writer import a_spec
 def silver(database_factory):
     with database_factory(store="silver") as (owner, runtime, role):
         with pytest.raises(Blocked, match="not initialized"):
-            migrate(owner, runtime_role=role, existing_only=True)
-        installed = migrate(owner, runtime_role=role)
-        assert migrate(owner, runtime_role=role, existing_only=True) == installed
+            init(owner, runtime_role=role, existing_only=True)
+        installed = init(owner, runtime_role=role)
+        assert init(owner, runtime_role=role, existing_only=True) == installed
         yield owner, runtime, role
 
 
@@ -43,7 +43,7 @@ def stored(runtime, config):
 
 
 @pytest.mark.parametrize("mode", ["append", "upsert", "snapshot"])
-def test_normal_modes_repeat_and_populated_migration(silver, mode):
+def test_normal_modes_repeat_and_populated_init(silver, mode):
     owner, runtime, role = silver
     config = spec(load_mode=mode)
     assert register(owner, config, runtime_role=role)["created"]
@@ -69,7 +69,7 @@ def test_normal_modes_repeat_and_populated_migration(silver, mode):
         assert land(sink, config["table"], changed[:1])["deleted"] == 1
         assert [row["visit_id"] for row in stored(runtime, config)] == [1]
         with pytest.raises(Blocked, match="empty delivery"): land(sink, config["table"], [])
-    assert migrate(owner, runtime_role=role, existing_only=True)
+    assert init(owner, runtime_role=role, existing_only=True)
     assert land(sink, config["table"], changed[:1] if mode == "snapshot" else rows())["inserted"] == 0
 
 

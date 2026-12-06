@@ -39,7 +39,7 @@ def _handle(args):
 
     try:
         if args.silver_command == "init":
-            result = database.migrate(owned("silver"), runtime_role=args.runtime_role)
+            result = database.init(owned("silver"), runtime_role=args.runtime_role)
         elif args.silver_command == "register":
             result = database.register(owned("silver"), spec_file(args.spec, args.part),
                                        runtime_role=args.runtime_role)

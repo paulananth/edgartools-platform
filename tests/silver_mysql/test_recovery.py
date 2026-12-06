@@ -5,7 +5,7 @@ from sqlalchemy.engine import Connection
 
 from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.silver_writer import mysql
-from edgar_warehouse.silver_writer.database import migrate, register
+from edgar_warehouse.silver_writer.database import init, register
 from edgar_warehouse.silver_writer.relational import DatabaseSink
 from edgar_warehouse.silver_writer.writer import land
 from tests.unit.test_silver_writer import a_spec
@@ -22,19 +22,19 @@ def test_empty_marker_interruption_recovers(store, monkeypatch):
     owner, runtime, role = store
     execute = Connection.execute
     def interrupted(conn, statement, *args, **kwargs):
-        if str(statement).startswith("INSERT INTO silver_migrations"):
+        if str(statement).startswith("INSERT INTO silver_schema"):
             raise RuntimeError("Invented interruption")
         return execute(conn, statement, *args, **kwargs)
     with monkeypatch.context() as patch:
         patch.setattr(Connection, "execute", interrupted)
-        with pytest.raises(RuntimeError, match="interruption"): migrate(owner, runtime_role=role)
-    assert migrate(owner, runtime_role=role)
-    assert migrate(owner, runtime_role=role, existing_only=True)
+        with pytest.raises(RuntimeError, match="interruption"): init(owner, runtime_role=role)
+    assert init(owner, runtime_role=role)
+    assert init(owner, runtime_role=role, existing_only=True)
 
 
 def test_register_after_create_interruption_resumes_without_adopting_data(store, monkeypatch):
     owner, runtime, role = store
-    migrate(owner, runtime_role=role)
+    init(owner, runtime_role=role)
     config = a_spec(links=[], master_through="member")
     execute = Connection.execute
     def interrupted(conn, statement, *args, **kwargs):
@@ -51,7 +51,7 @@ def test_register_after_create_interruption_resumes_without_adopting_data(store,
 
 def test_permissive_session_is_refused_before_delivery(store):
     owner, runtime, role = store
-    migrate(owner, runtime_role=role)
+    init(owner, runtime_role=role)
     register(owner, a_spec(links=[], master_through="member"), runtime_role=role)
     @event.listens_for(runtime, "checkout")
     def permissive(dbapi, record, proxy):
@@ -64,7 +64,7 @@ def test_permissive_session_is_refused_before_delivery(store):
 def test_runtime_cannot_shadow_registry_with_a_temporary_table(store):
     from sqlalchemy.exc import DBAPIError
     owner, runtime, role = store
-    migrate(owner, runtime_role=role)
+    init(owner, runtime_role=role)
     config = a_spec(links=[], master_through="member")
     register(owner, config, runtime_role=role)
     with pytest.raises(DBAPIError):
@@ -74,23 +74,23 @@ def test_runtime_cannot_shadow_registry_with_a_temporary_table(store):
 
 
 @pytest.mark.parametrize("table,column", [("table_spec", False), ("table_spec", True),
-                                          ("silver_migrations", False), ("silver_migrations", True)])
+                                          ("silver_schema", False), ("silver_schema", True)])
 def test_metadata_write_grants_are_refused(store, table, column):
     owner, runtime, role = store
-    migrate(owner, runtime_role=role)
+    init(owner, runtime_role=role)
     quote = owner.dialect.identifier_preparer.quote_identifier
     field = "spec" if table == "table_spec" else "complete"
     with owner.begin() as conn:
         conn.execute(text("GRANT " + ("UPDATE(" + field + ")" if column else "UPDATE") + " ON "
                           + quote(owner.url.database) + "." + quote(table) + " TO '" + role + "'@'%'"))
-    with pytest.raises(Blocked, match="metadata"): migrate(owner, runtime_role=role)
+    with pytest.raises(Blocked, match="metadata"): init(owner, runtime_role=role)
 
 
 def test_partition_index_recovers_after_interrupted_create_and_populated_upgrade(store, monkeypatch):
     from sqlalchemy import inspect, select
     from edgar_warehouse.silver_writer.tables import data_table
     owner, runtime, role = store
-    migrate(owner, runtime_role=role)
+    init(owner, runtime_role=role)
     config = a_spec(links=[], master_through="member")
     execute = Connection.execute
     def interrupted(conn, statement, *args, **kwargs):
@@ -122,7 +122,7 @@ def test_partition_index_recovers_after_interrupted_create_and_populated_upgrade
 def test_runtime_cannot_change_partition_index(store):
     from sqlalchemy.exc import DBAPIError
     owner, runtime, role = store
-    migrate(owner, runtime_role=role)
+    init(owner, runtime_role=role)
     register(owner, a_spec(links=[], master_through="member"), runtime_role=role)
     with pytest.raises(DBAPIError):
         with runtime.begin() as conn:
@@ -131,7 +131,7 @@ def test_runtime_cannot_change_partition_index(store):
 
 def test_calendar_interval_refusal_preserves_existing_rows(store):
     owner, runtime, role = store
-    migrate(owner, runtime_role=role)
+    init(owner, runtime_role=role)
     config = a_spec(links=[], master_through="member", columns=[{"name": "visit_id", "type": "BIGINT", "nullable": False},
                                      {"name": "duration", "type": "INTERVAL", "nullable": True}],
                     partition=[], time={"as_of": None, "as_at": "loaded_at", "event_time": None})

@@ -133,7 +133,7 @@ def recovery_run(databases, tmp_path, monkeypatch):
     rid = submit(databases, tmp_path, book, report, recovery_target())
 
     with silver_database(databases.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=SILVER_RUNTIME)
+        silver.init(owner, runtime_role=SILVER_RUNTIME)
         # The disposable silver table: the source's own company_fact spec (its Company link looks nothing up at landing).
         spec = deepcopy(spec_file(FOLDER / "silver-company-fact.yaml", None))
         spec["table"] = "recovery_fact"

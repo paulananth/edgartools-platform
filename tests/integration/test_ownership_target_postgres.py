@@ -97,7 +97,7 @@ def test_the_silver_path_lands_every_row_with_no_merge_and_no_owner_mastered(dat
         grant_profile(databases.admin, profile=profile, worker="bk_runtime")
 
     with silver_database(databases.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         for name in ("silver-owner.yaml", "silver-line.yaml"):
             assert silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)["created"]
         monkeypatch.setattr(silver_land, "engines", lambda: runtime)  # an empty MDM: no owner mastered

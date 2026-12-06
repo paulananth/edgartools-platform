@@ -60,7 +60,7 @@ def test_a_joint_filings_lines_land_once_and_each_owner_finds_its_master(databas
     owners = tables["reporting_owner"]
     assert (len(lines), len(owners)) == (2, 2)
     with silver_database(database.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
         for name, rows in (("line", lines), ("owner", owners)):
             spec = spec_file(FOLDER / f"silver-{name}.yaml", None)

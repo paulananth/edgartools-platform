@@ -25,7 +25,7 @@ def opened(database_factory):
         if owner.dialect.name != "postgresql":
             pytest.skip("the in-database build is the PostgreSQL path; MySQL keeps the writer")
         stores.install(owner, runtime_role=role)
-        silver.migrate(owner, runtime_role=role)
+        silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)
         db = open_store(runtime)
         try:
