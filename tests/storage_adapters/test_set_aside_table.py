@@ -64,7 +64,8 @@ def test_a_record_a_classification_rule_held_back_is_set_aside_by_its_formatted_
                    {"entity": {"lei": {"$": "INVENTEDLEI000000001"}, "name": "Example", "registration": {"cik": "22"}}}, "branch"))
         phases = []
         assert links.set_aside(runtime, mdm, ADAPTERS.get, report=phases.append) == 8
-        assert phases == ["read set-aside source contracts", "read and format set-aside identifiers", "write set-aside snapshot"]
+        assert phases[:1] == ["read set-aside source contracts"]
+        assert phases[-2:] == ["read and format set-aside identifiers", "write set-aside snapshot"]
         assert held(owner) == [
             ("cik", "0000000017", "invented.filer.v1", "classification_deferred", "fund_structure"),
             ("cik", "0000000018", "invented.filer.v1", "classification_entity_undetermined", None),
@@ -112,3 +113,39 @@ def test_classification_source_lookup_can_use_the_partial_postgresql_index(datab
         db.cursor.execute(f"explain select distinct source_code {db.held_back_from}", ())
         plan = "\n".join(row[0] for row in db.cursor.fetchall())
         assert "Index Only Scan using mastering_deferred_classification_source" in plan, plan
+
+
+def test_set_aside_reuses_only_a_matching_input_rules_and_published_snapshot(database_factory):
+    with opened(database_factory) as (owner, runtime, mdm, db):
+        if db.dialect != "postgresql":
+            pytest.skip("PostgreSQL snapshot reuse")
+        code = "invented.filer.v1"
+        held_back(db, ("d1", code, "classification_deferred", {"cik": "17", "other": "42"}, None))
+        assert links.set_aside(runtime, mdm, ADAPTERS.get) == 1
+        phases = []
+        assert links.set_aside(runtime, mdm, ADAPTERS.get, report=phases.append) == 1
+        assert "reuse set-aside snapshot" in phases
+        assert "read and format set-aside identifiers" not in phases
+
+        revised = {code: {**ADAPTERS[code], "identifiers": {"cik": "other"}}}
+        assert links.set_aside(runtime, mdm, revised.get) == 1
+        assert held(owner) == [("cik", "0000000042", code, "classification_deferred", None)]
+
+        with owner.begin() as conn:
+            conn.execute(text("UPDATE silver.set_aside SET reason = 'incorrect'"))
+        assert links.set_aside(runtime, mdm, revised.get) == 1
+        assert held(owner) == [("cik", "0000000042", code, "classification_deferred", None)]
+
+        held_back(db, ("d2", code, "classification_deferred", {"other": "51"}, None))
+        assert links.set_aside(runtime, mdm, revised.get) == 2
+        db.cursor.execute("delete from mastering_deferred where deferred_id = 'd1'")
+        db.commit()
+        assert links.set_aside(runtime, mdm, revised.get) == 1
+        assert held(owner) == [("cik", "0000000051", code, "classification_deferred", None)]
+
+        # A repair to the stored tuple with the same ID also invalidates reuse.
+        db.cursor.execute("update mastering_deferred set body = jsonb_set(body::jsonb, %s, %s::jsonb)::text "
+                          "where deferred_id = 'd2'", ("{raw_record,other}", json.dumps("60")))
+        db.commit()
+        assert links.set_aside(runtime, mdm, revised.get) == 1
+        assert held(owner) == [("cik", "0000000060", code, "classification_deferred", None)]
