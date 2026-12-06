@@ -65,6 +65,7 @@ links:
   source_code: iapd.adv.fund.v1
   to_part: fund
   source_key: fund_id
+  inclusion: 0.25
 time:
   as_of: published
   as_at: published
@@ -73,4 +74,5 @@ partition:
 - published
 load_mode: upsert
 why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's
-  fund is found by its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+  fund is found by its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file. Its `fund_id` names another id the fund is also known by, not the row's own fund (that is the reference id), so
+  it links only when some adviser's filing lists that fund; the share declared is the measured one.
