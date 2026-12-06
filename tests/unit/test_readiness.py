@@ -71,7 +71,7 @@ def test_clear_preflight_skips_only_the_mirror_gate_and_does_not_open_load_readi
 
     stores = tmp_path / "stores"
     run_id = start_run(stores_folder=stores)
-    monkeypatch.setattr(readiness, "gather", lambda _stores, include_mirror: facts(mirror="missing: silver.set_aside"))
+    monkeypatch.setattr(readiness, "gather", lambda _stores, include_mirror, include_gold=False: facts(mirror="missing: silver.set_aside"))
 
     assert readiness.main([
         "--stores", str(stores), "--progress-run-id", run_id, "--progress-step", "preflight",
@@ -91,7 +91,7 @@ def test_final_readiness_keeps_mirror_as_a_hard_gate(tmp_path, monkeypatch):
 
     stores = tmp_path / "stores"
     run_id = start_run(stores_folder=stores)
-    monkeypatch.setattr(readiness, "gather", lambda _stores, include_mirror: facts(mirror="missing: silver.set_aside"))
+    monkeypatch.setattr(readiness, "gather", lambda _stores, include_mirror, include_gold=False: facts(mirror="missing: silver.set_aside"))
     monkeypatch.setitem(
         sys.modules,
         "load_jobs",
@@ -191,6 +191,35 @@ def test_a_login_that_fails_or_a_state_file_unread_closes_the_gate(change):
 def test_a_state_file_that_will_be_set_aside_is_shown_and_a_catalog_that_drifted_or_is_down_never_closes_the_gate():
     assert failed(facts(state={"verdict": "set aside", "done_steps": 59})) == set()
     assert failed(facts(catalog="drift")) == set() and "CATALOG" not in readiness.CHECKS
+
+
+def rendered_views():
+    from edgar_warehouse.gold import views
+    return sorted(name.removesuffix(".sql") for name in views.render_models())
+
+
+def test_gold_is_built_only_when_the_snowflake_listing_holds_every_view_the_configuration_renders():
+    names = rendered_views()
+    listing = [{"name": name.upper()} for name in names]
+    assert names  # a render that came back empty would make "built" meaningless
+    assert readiness.gold_fact(lambda sql: listing) == "built"
+    assert readiness.gold_fact(lambda sql: listing[1:]) == f"missing: 1 of {len(names)} views"
+    assert readiness.gold_fact(lambda sql: []) == f"missing: {len(names)} of {len(names)} views"
+    assert readiness.gold_fact(lambda sql: listing + [{"name": "A_VIEW_THE_CONFIGURATION_DOES_NOT_RENDER"}]) == "built"
+    assert readiness.gold_fact(lambda sql: None).startswith("unreadable")
+
+
+def test_a_refused_gold_listing_names_only_the_error_number():
+    def refused(sql):
+        raise readiness.SnowflakeRefused("390144")
+    assert readiness.gold_fact(refused) == "unreadable (Snowflake error 390144)"
+
+
+def test_a_load_gate_never_asks_for_gold_and_init_s_proof_fails_on_a_missing_view():
+    asked = readiness.evaluate(facts(gold="missing: 1 of 3 views"), include_gold=True)
+    assert [r["id"] for r in asked if not r["ok"]] == ["GOLD"]
+    assert "GOLD" not in {r["id"] for r in readiness.evaluate(facts(gold="missing: 1 of 3 views"))}
+    assert readiness.evaluate(facts(gold="built"), include_gold=True)[-1]["ok"] is True
 
 
 def results(**failing):
