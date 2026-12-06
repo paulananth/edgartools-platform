@@ -139,6 +139,7 @@ links:
   source_code: sec.nport.fund.v1
   to_part: fund
   source_key: series_id
+  inclusion: 0.99
 - columns:
   - registrant_cik
   kinds: [company]

@@ -357,6 +357,7 @@ links:
   identifier: sec_series_id
   to_part: fund
   source_key: series_id
+  inclusion: 0.99
 - columns:
   - registrant_cik
   kinds:
