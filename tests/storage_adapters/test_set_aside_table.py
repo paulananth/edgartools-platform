@@ -62,7 +62,9 @@ def test_a_record_a_classification_rule_held_back_is_set_aside_by_its_formatted_
                   ("d4", "invented.listing.v1", "classification_deferred", {"issuer": "20", "tickers": ["EXA", "EXB"]}, None),
                   ("d7", "invented.nested.v1", "classification_deferred",
                    {"entity": {"lei": {"$": "INVENTEDLEI000000001"}, "name": "Example", "registration": {"cik": "22"}}}, "branch"))
-        assert links.set_aside(runtime, mdm, ADAPTERS.get) == 8
+        phases = []
+        assert links.set_aside(runtime, mdm, ADAPTERS.get, report=phases.append) == 8
+        assert phases == ["read set-aside source contracts", "read and format set-aside identifiers", "write set-aside snapshot"]
         assert held(owner) == [
             ("cik", "0000000017", "invented.filer.v1", "classification_deferred", "fund_structure"),
             ("cik", "0000000018", "invented.filer.v1", "classification_entity_undetermined", None),
@@ -97,3 +99,16 @@ def test_one_identifier_two_feeds_held_back_is_two_rows_and_one_feed_holding_it_
         links.set_aside(runtime, mdm, ADAPTERS.get)
         assert held(owner) == [("cik", "0000000017", "invented.filer.v1", "classification_deferred", "person"),
                                ("cik", "0000000017", "invented.listing.v1", "classification_deferred", None)]
+
+
+def test_classification_source_lookup_can_use_the_partial_postgresql_index(database_factory):
+    with opened(database_factory) as (_, _, _, db):
+        if db.dialect != "postgresql":
+            pytest.skip("PostgreSQL partial index")
+        held_back(db, ("d1", "invented.filer.v1", "classification_deferred", {"cik": "17"}, None),
+                  ("d2", "invented.listing.v1", "relationship_end_missing", {"issuer": "18"}, None))
+        assert db.held_back_sources() == ["invented.filer.v1"]
+        db.cursor.execute("set local enable_seqscan = off")
+        db.cursor.execute(f"explain select distinct source_code {db.held_back_from}", ())
+        plan = "\n".join(row[0] for row in db.cursor.fetchall())
+        assert "Index Only Scan using mastering_deferred_classification_source" in plan, plan
