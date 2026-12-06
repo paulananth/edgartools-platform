@@ -49,6 +49,7 @@ links:
   identifier: sec_class_id
   to_part: security
   source_key: class_id
+  inclusion: 0.99
 time:
   as_of: period
   as_at: period
