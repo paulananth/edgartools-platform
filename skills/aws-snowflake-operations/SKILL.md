@@ -227,21 +227,16 @@ front of it silently orders by the wrong one, so order by the alias instead.
   write grants or access to the mirror/other databases. Snowflake allowed a session-scoped temporary table in validation; closing the
   connection removes it. Data-science, data-storytelling and other analysis skills share this connection.
 - The server log quotes the data a failed statement held: read it only through the monitoring script, which drops those lines.
-- The Gold writer is the one identity that writes: a key-pair service user whose role reads the approved mirror databases and
-  creates views (never tables) in the Gold schema only. dbt reads its settings from the private file
-  `~/.config/edgartools/gold-writer/gold-writer.env` (account, user, role, warehouse and the private key's path; the key stays in that
-  folder, mode 0600). Its role, user and grants are the access Terraform root's, and `access_remediate.py bootstrap` makes any
-  service identity's missing key pair; no part of it is typed by hand. Prove a new writer by connecting with the key and checking that a view in its schema is created and dropped, and
-  that a table, a view in another schema and an account-usage read are refused. It reads the mirror through the target's
-  `<target>_ADMIN` database role, which `CREATE_MIRROR` gives its caller with grant option; a new target has a new role, so after each
-  create the mirror operator grants it: `mirror_sql.py grant-reader --role <writer role> | mirror_run.py` (data-platform's exposure
-  scripts).
-- The mirror operator makes, reads back and changes the managed Postgres mirrors, and nothing else: a key-pair service user
-  (`~/.config/edgartools/mirror-operator/mirror-operator.env`, key in that folder, mode 0600) whose role holds the
-  `SNOWFLAKE.POSTGRES_MIRROR_ADMIN` application role and owns the Postgres instance, since `CREATE_MIRROR` refuses any role
-  that does not own it. The role holds ownership through `COPY CURRENT GRANTS`, and the administrator holds the operator role, so it
-  keeps control of the instance. Prove it by connecting with the key: the mirror procedures are listed, and creating a database
-  and reading account usage are refused.
+- The Snowflake deployer is the key-pair service user for explicitly requested agent deployments. Its connection settings live in
+  `~/.config/edgartools/deployer/deployer.env`. The access administrator provisions and revokes the deployer through the access root.
+  GitHub Actions validates repository changes.
+- Run `uv run --extra mirror python skills/data-platform/scripts/snowflake_deploy.py ddl --sql-file <reviewed statement>`
+  for DDL using the platform owner role. Run the same script with `gold` to generate the project and build with dbt under the Gold role.
+  The Gold role reads the approved mirror and creates views in the Gold schema. After each mirror creation run
+  `mirror_sql.py grant-reader --role EDGARTOOLS_GOLD_WRITER | mirror_run.py`.
+- For mirror lifecycle and membership changes, `mirror_run.py` connects as the deployer under the mirror operator role. That role holds
+  `SNOWFLAKE.POSTGRES_MIRROR_ADMIN` and owns the Postgres instance for `CREATE_MIRROR`. The loader uses its mirror operator login
+  from `~/.config/edgartools/mirror-operator/mirror-operator.env` for refresh and readiness.
 - An access change made by an account owner's SQL, before the access-admin identity exists, is the same objects as the Terraform
   and is written there too; import them (`terraform import`) before the first apply, or the plan tries to create them again.
 

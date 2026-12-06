@@ -1,6 +1,6 @@
 """After a load, the mirror applies its pending changes now, not at its next interval: `python mirror_refresh.py`.
 
-It runs as the mirror operator (`mirror_run.py`'s login), calls REFRESH_MIRROR on the mirror the record names, and waits until
+It runs with the loader's mirror operator login, calls REFRESH_MIRROR on the mirror the record names, and waits until
 LIST_MIRRORS shows that mirror's last apply time set again and moved (the refresh clears it, the apply sets it), so Gold reads the
 load once it returns 0. Exit 1: refused, or not applied
 within the minutes given; the mirror then applies the load at its interval.

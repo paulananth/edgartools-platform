@@ -112,7 +112,7 @@ before `SNOWFLAKE.POSTGRES.CREATE_MIRROR`; it creates billable infrastructure.
 
 Two permissions a mirror needs beyond the sub-skill's grant sequence:
 - The role that calls `CREATE_MIRROR` must own the Postgres instance ("does not own the requested postgres instance"):
-  the mirror operator does (aws-snowflake-operations, "Access identities"); the administrator never creates a mirror.
+  the deployer does under the mirror operator role (aws-snowflake-operations, "Access identities").
 - Snowflake's system login `snowflake_system` must hold CONNECT on each mirrored database ("permission denied for
   database"): the stores revoke it from PUBLIC, and `infra/scripts/harden-hosted-roles.py` grants it.
 
@@ -128,7 +128,7 @@ Changing the table list changes the mirror: record the operator's words, then us
 
 ### Add a table to the existing mirror
 
-Never a new mirror, rename or retire. The Snowflake driver comes with `uv sync --extra mdm --extra s3 --extra mirror`; without it `mirror_run.py` fails on `import snowflake`, and an `alter` fed its empty listing fails with `NoneType`. Let `EXPO` be this skill's `scripts/exposure` folder; `mirror_sql.py` prints SQL, and `mirror_run.py` runs it as the mirror operator.
+Never a new mirror, rename or retire. The Snowflake driver comes with `uv sync --extra mdm --extra s3 --extra mirror`; without it `mirror_run.py` fails on `import snowflake`, and an `alter` fed its empty listing fails with `NoneType`. Let `EXPO` be this skill's `scripts/exposure` folder; `mirror_sql.py` prints SQL, and `mirror_run.py` runs it as the deployer under the mirror operator role.
 1. Approve the table on the exposure list, state its size (`pg_total_relation_size` on the source), and list it in `sources/managed-mirror.yaml`. Record the operator's words for the change; merge the record to `main` before the load: the loader image is built from `main`.
 2. The table must exist in the `data` database and be on `destination/authorised_data_sharing.yaml`. After a store reset, first run the rebind in [Hosted reset](../data-operations/HOSTED-RESET.md) (step 6).
 3. Read the listing: `uv run --no-sync python $EXPO/mirror_sql.py verify | uv run --no-sync python $EXPO/mirror_run.py > listing.json`. An empty listing means metadata has not filled yet: wait and read again, because `alter` would otherwise plan every recorded table.
@@ -161,7 +161,7 @@ database that already exists (even one the mirror operator owns, so ownership ca
 `DROP_MIRROR(<mirror>, FALSE)` has no mirror, and the administrator can then `GRANT OWNERSHIP ON DATABASE <name> TO ROLE <owner role>` (without `COPY CURRENT GRANTS`, which
 is refused for an application-owned object; the mirror operator alone gets "Insufficient privileges") and the owner role drops it: no support request. `scripts/exposure/mirror_sql.py release` writes both steps for a mirror whose target the owner role should own: the data stays, but nothing refreshes it. So:
 - rename by recreating, with `scripts/exposure/mirror_sql.py` (it writes the `CREATE_MIRROR`, `ALTER_MIRROR`, `LIST_MIRRORED_TABLES` and `DROP_MIRROR`
-  text from `sources/managed-mirror.yaml`, `destination/authorised_data_sharing.yaml` and `rules/snowflake.yaml`, so no call is typed by hand): `CREATE_MIRROR` (the skill's SETUP) with the new target name and a new mirror name, as the mirror operator, while
+  text from `sources/managed-mirror.yaml`, `destination/authorised_data_sharing.yaml` and `rules/snowflake.yaml`, so no call is typed by hand): `CREATE_MIRROR` (the skill's SETUP) with the new target name and a new mirror name, as the deployer under the mirror operator role, while
   the old mirror still replicates (an instance holds two); when every table reads `REPLICATING` with equal counts, move the readers and
   the configuration, then `DROP_MIRROR(<old mirror>, TRUE)` so its target goes with it;
 - always drop a mirror with the second argument `TRUE`, never `FALSE`.
