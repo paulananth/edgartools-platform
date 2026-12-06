@@ -17,6 +17,12 @@ Grok need beyond it.
   residual notes from a fresh closeout branch; a local or pushed commit alone
   does not complete the review handoff. Preserve unfinished work explicitly.
 
+## Merging
+
+- Merge when every CI check is green and the PR is ready, without asking. Watch CI with
+  `bash scripts/dev/merge_on_green.sh <pr> [minutes]`, never a hand-written loop; the
+  detail is in CLAUDE.md, "Merging".
+
 ## Tooling
 
 - Use the GitHub CLI (`gh`) for GitHub pull requests, issues, reviews and CI operations.
