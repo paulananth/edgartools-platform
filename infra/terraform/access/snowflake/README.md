@@ -38,5 +38,16 @@ persistent access configuration and apply that reviewed change to disable the se
 Keep the Gold role so existing views retain their owner. The access administrator can re-enable
 the prior login during rollback.
 
+## Run Snowflake deployments
+
+From an agent worktree, run the requested operation:
+
+```bash
+uv run --extra mirror python skills/data-platform/scripts/snowflake_deploy.py ddl --sql-file <reviewed-statement.sql>
+uv run --extra mirror python skills/data-platform/scripts/snowflake_deploy.py gold
+```
+
+DDL uses the platform owner role. Gold generates the dbt project and builds views under the Gold role.
+
 The hosted initialization runbook runs only on an explicit operator request. Use the existing
 PostgreSQL store owner for schema steps and the deployer for the Snowflake steps.

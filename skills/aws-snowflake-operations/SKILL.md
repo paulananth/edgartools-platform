@@ -230,9 +230,9 @@ front of it silently orders by the wrong one, so order by the alias instead.
 - The Snowflake deployer is the key-pair service user for explicitly requested agent deployments. Its connection settings live in
   `~/.config/edgartools/deployer/deployer.env`. The access administrator provisions and revokes the deployer through the access root.
   GitHub Actions validates repository changes.
-- Run `uv run --extra mirror python skills/data-platform/scripts/snowflake_deploy.py ddl --sql-file <reviewed statement>`
-  for DDL using the platform owner role. Run the same script with `gold` to generate the project and build with dbt under the Gold role.
-  The Gold role reads the approved mirror and creates views in the Gold schema. After each mirror creation run
+- The deployer uses the platform owner role for DDL and the Gold role to build views from the approved mirror.
+  See the [Snowflake deployment runbook](https://github.com/paulananth/edgartools-platform/blob/main/infra/terraform/access/snowflake/README.md#run-snowflake-deployments).
+  After each mirror creation run
   `mirror_sql.py grant-reader --role EDGARTOOLS_GOLD_WRITER | mirror_run.py`.
 - For mirror lifecycle and membership changes, `mirror_run.py` connects as the deployer under the mirror operator role. That role holds
   `SNOWFLAKE.POSTGRES_MIRROR_ADMIN` and owns the Postgres instance for `CREATE_MIRROR`. The loader uses its mirror operator login
