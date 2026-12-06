@@ -652,6 +652,25 @@ class Postgres(Store):
 
     scans = True
 
+    def held_back_snapshot(self) -> None:
+        """Read deferred identity and any needed bodies from the same snapshot."""
+        self.cursor.execute("set transaction isolation level repeatable read read only")
+
+    def held_back_digest(self) -> str:
+        """Hash content-addressed deferred identities. The tuple version also detects a corrected stored row."""
+        return self.rows(
+            f"""with groups as (
+                select left(md5(deferred_id), 2) as bucket,
+                       encode(sha256(convert_to(string_agg(
+                           json_build_array(deferred_id, source_code, reason, xmin::text)::text, ''
+                           order by deferred_id collate "C"), 'UTF8')), 'hex') as digest
+                {self.held_back_from}
+                group by left(md5(deferred_id), 2)
+            )
+            select encode(sha256(convert_to(coalesce(string_agg(digest, '' order by bucket collate "C"), ''),
+                                           'UTF8')), 'hex') from groups"""
+        )[0][0]
+
     def held_back(self, paths) -> Iterator:
         """Each held-back body cut in the database to its Probable Kind and the raw record's `paths`: a body's bulk (the
         whole filing as read) never crosses the network."""

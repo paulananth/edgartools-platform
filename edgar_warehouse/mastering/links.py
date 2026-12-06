@@ -234,19 +234,34 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
     keyed as a Gold link resolves (namespace, value) with the feed, the reason and the Probable Kind; no field of the record.
     The identifiers are the feed's own contract's (`adapter_of(source code)`, its adapter mapping), formatted as a stored
     record's are."""
-    from edgar_warehouse.mastering.store import open_store
+    from edgar_warehouse.control_contract import digest
+    from edgar_warehouse.mastering import set_aside_checkpoint
+    from edgar_warehouse.mastering.store import Postgres, open_store
     from edgar_warehouse.mdm.adapters import UnsupportedRecord, record_identifiers
     from edgar_warehouse.silver_writer.relational import DatabaseSink
 
     rows = {}
     db = open_store(mdm)
+    input_digest = None
     try:
+        reuse = isinstance(db, Postgres) and silver.dialect.name == "postgresql"
+        if reuse:
+            db.held_back_snapshot()
         report("read set-aside source contracts")
         codes = db.held_back_sources()
-        paths = sorted({path for code in codes if adapter_of(code) for path in adapter_of(code).get("identifiers", {}).values()})
+        mappings = {code: adapter_of(code) for code in codes}
+        paths = sorted({path for mapping in mappings.values() if mapping for path in mapping.get("identifiers", {}).values()})
+        if reuse:
+            report("check set-aside snapshot")
+            # Bump the version whenever identifier formatting or set-aside row semantics change.
+            input_digest = digest([1, db.held_back_digest(), mappings])
+            count = set_aside_checkpoint.matching_count(silver, input_digest)
+            if count is not None:
+                report("reuse set-aside snapshot")
+                return count
         report("read and format set-aside identifiers")
         for code, reason, body in db.held_back(paths):
-            mapping = adapter_of(code)
+            mapping = mappings.get(code)
             if mapping is None:
                 continue
             record = json.loads(body)
@@ -267,6 +282,8 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
         db.close()
     report("write set-aside snapshot")
     land(DatabaseSink(silver), "set_aside", rows.values())
+    if input_digest is not None:
+        set_aside_checkpoint.remember(silver, input_digest, rows)
     return len(rows)
 
 
