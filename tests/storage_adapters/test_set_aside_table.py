@@ -149,3 +149,25 @@ def test_set_aside_reuses_only_a_matching_input_rules_and_published_snapshot(dat
         db.commit()
         assert links.set_aside(runtime, mdm, revised.get) == 1
         assert held(owner) == [("cik", "0000000060", code, "classification_deferred", None)]
+
+
+def test_set_aside_checkpoint_migration_preserves_a_registered_snapshot(database_factory, tmp_path, monkeypatch):
+    with database_factory("silver") as (owner, runtime, role):
+        if owner.dialect.name != "postgresql":
+            pytest.skip("PostgreSQL checkpoint migration")
+        migrations = silver.MIGRATIONS
+        for path in migrations.glob("*.sql"):
+            if path.name != "002-set-aside-checkpoint.sql":
+                (tmp_path / path.name).write_bytes(path.read_bytes())
+        monkeypatch.setattr(silver, "MIGRATIONS", tmp_path)
+        silver.migrate(owner, runtime_role=role)
+        silver.register(owner, spec_file(SPEC, None), runtime_role=role)
+        with runtime.begin() as conn:
+            conn.execute(text("insert into silver.set_aside (namespace, value, source_code, reason, loaded_at) "
+                              "values ('cik', '0000000017', 'invented.filer.v1', 'classification_deferred', now())"))
+
+        monkeypatch.setattr(silver, "MIGRATIONS", migrations)
+        assert "002-set-aside-checkpoint.sql" in silver.migrate(owner, runtime_role=role)
+        assert held(owner) == [("cik", "0000000017", "invented.filer.v1", "classification_deferred", None)]
+        with runtime.connect() as conn:
+            assert conn.scalar(text("select count(*) from silver.set_aside_checkpoint")) == 0

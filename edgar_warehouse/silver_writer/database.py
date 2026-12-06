@@ -58,8 +58,9 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
         conn.exec_driver_sql(f"REVOKE ALL ON silver.table_spec, silver.table_context FROM PUBLIC,{runtime}")
         conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA silver TO {runtime}")
         conn.exec_driver_sql(f"GRANT SELECT ON silver.table_spec, silver.table_context TO {runtime}")
-        conn.exec_driver_sql(f"REVOKE ALL ON silver.set_aside_checkpoint FROM PUBLIC,{runtime}")
-        conn.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE ON silver.set_aside_checkpoint TO {runtime}")
+        if "002-set-aside-checkpoint.sql" in checksums:
+            conn.exec_driver_sql(f"REVOKE ALL ON silver.set_aside_checkpoint FROM PUBLIC,{runtime}")
+            conn.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE ON silver.set_aside_checkpoint TO {runtime}")
         if conn.scalar(text("SELECT has_schema_privilege(:r,'silver','CREATE') "
                             "OR has_table_privilege(:r,'silver.table_spec','INSERT,UPDATE,DELETE,TRUNCATE')"),
                        {"r": runtime_role}):
