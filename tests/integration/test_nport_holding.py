@@ -48,13 +48,13 @@ def reported_pairs(store, root, raw) -> list[list[str]]:
             for row in store.json(part["receipt"])["tables"]["reported"]]
     rows += [row for artifact in store.json(reading)["artifacts"] for row in artifact.get("tables", {}).get("reported", [])]
     return [[row["accession_number"], row["as_of"]] for row in rows if row["as_of"]]
-def holding_rows(root: Path) -> list[dict]:
+def holding_rows(root: Path, with_cusip: list[str] = isin.WITH_CUSIP) -> list[dict]:
     store = Artifacts()
     root.mkdir(parents=True, exist_ok=True)
     body = io.BytesIO()
     with zipfile.ZipFile(body, "w") as z:
         z.writestr("FUND_REPORTED_HOLDING.tsv", "\n".join("\t".join(r) for r in [
-            cusip.COLUMNS, *([*h, ""] for h in isin.HOLDINGS), isin.WITH_CUSIP]) + "\n")
+            cusip.COLUMNS, *([*h, ""] for h in isin.HOLDINGS), with_cusip]) + "\n")
         z.writestr("SUBMISSION.tsv", "ACCESSION_NUMBER\tFILING_DATE\tREPORT_DATE\n"
                    + "".join(f"{a}\t{d}\t{REPORTED[a]}\n" for a, d in cusip.FILINGS.items()))
         z.writestr("FUND_REPORTED_INFO.tsv", "ACCESSION_NUMBER\tSERIES_ID\n"
@@ -89,6 +89,15 @@ def test_each_holding_names_the_security_record_its_holdings_make(tmp_path):
     copies = {"cusip", "isin", "issuer_lei", "asset_cat", "issuer_type",
               "investment_country", "is_restricted_security", "derivative_cat"}
     assert all(not copies & set(r) for r in rows.values())
+
+
+def test_a_holding_filed_with_the_not_available_text_as_its_cusip_takes_its_isin(tmp_path):
+    """The text filers give for no CUSIP is no CUSIP, like all zeros: the holding's key is the next identifier it has, never that text."""
+    placeholder = ["A-1", "9", "Example Corp", isin.OTHER, "Note", "N/A"]
+    rows = {r["holding_id"]: r for r in holding_rows(tmp_path / "rows", with_cusip=placeholder)}
+    records = {r["provenance"]["record_key"] for r in isin.prepared_records(tmp_path / "securities", with_cusip=placeholder)}
+    assert rows["9"]["security_key"] == isin.ONE  # the ISIN filed for holding 9 (isin.PAIRS)
+    assert "N/A" not in records and rows["9"]["security_key"] in records
 
 
 def test_the_holder_is_the_series_else_the_registrant(tmp_path):
