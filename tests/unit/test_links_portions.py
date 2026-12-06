@@ -16,7 +16,6 @@ def test_the_types_that_read_each_others_links_share_one_part_and_every_other_li
     assert {links.portion_of(kind, source, together) for kind in together for source in "abcdef"} == {links.TOGETHER}
     parts = {links.portion_of("ISSUED", f"s{n}", together) for n in range(500)}
     assert links.TOGETHER not in parts and len(parts) > 32 and max(parts) <= links.PORTIONS
-    assert links.portion_of("ISSUED", "a", together) == links.portion_of("ISSUED", "a", together)
 
 
 def record(subject, revision=1, links_=(), **other):

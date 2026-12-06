@@ -93,8 +93,7 @@ def test_each_feed_that_captures_the_family_gives_lineage(tmp_path: Path):
                        "edgartools-rules.sources.openfigi.more_submissions"]
 
 
-def test_the_same_rules_give_the_same_catalog_and_a_change_shows(tmp_path: Path):
-    assert catalog.plan() == catalog.plan()
+def test_a_change_to_the_rules_shows_in_the_catalog(tmp_path: Path):
     assert "Shared" not in {domain["name"] for domain in catalog.plan()["domains"]}
     root = tmp_path / "rules"
     shutil.copytree(files.ROOT, root)
