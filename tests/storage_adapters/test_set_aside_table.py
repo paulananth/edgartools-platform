@@ -62,7 +62,9 @@ def test_a_record_a_classification_rule_held_back_is_set_aside_by_its_formatted_
                   ("d4", "invented.listing.v1", "classification_deferred", {"issuer": "20", "tickers": ["EXA", "EXB"]}, None),
                   ("d7", "invented.nested.v1", "classification_deferred",
                    {"entity": {"lei": {"$": "INVENTEDLEI000000001"}, "name": "Example", "registration": {"cik": "22"}}}, "branch"))
-        assert links.set_aside(runtime, mdm, ADAPTERS.get) == 8
+        phases = []
+        assert links.set_aside(runtime, mdm, ADAPTERS.get, report=phases.append) == 8
+        assert phases == ["read set-aside source contracts", "read and format set-aside identifiers", "write set-aside snapshot"]
         assert held(owner) == [
             ("cik", "0000000017", "invented.filer.v1", "classification_deferred", "fund_structure"),
             ("cik", "0000000018", "invented.filer.v1", "classification_entity_undetermined", None),

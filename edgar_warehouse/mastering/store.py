@@ -671,12 +671,16 @@ class Postgres(Store):
         def cut(node: dict, at: list[str]) -> str:
             return "json_build_object(" + ", ".join(
                 f"'{name}', " + (cut(child, at + [name]) if isinstance(child, dict) else
-                                 "b#>'{" + ",".join(["raw_record", *at, name]) + "}'")
+                                 "b.raw_record#>'{" + ",".join([*at, name]) + "}'")
                 for name, child in node.items()) + ")"
 
         raw = cut(tree, []) if tree else "'{}'::json"
-        return self.stream("select source_code, reason, json_build_object('probable_kind', b->'probable_kind', 'raw_record', "
-                           f"{raw})::text from (select source_code, reason, body::json as b {self.held_back_from}) held")
+        # Extract the raw record once so each identifier path searches only that record.
+        return self.stream(
+            f"select source_code, reason, json_build_object('probable_kind', b.probable_kind, 'raw_record', {raw})::text "
+            "from (select source_code, reason, body " + self.held_back_from + ") held "
+            "cross join lateral json_to_record(held.body::json) as b(probable_kind json, raw_record json)"
+        )
 
     # Expand the stored JSON once to select the identity, revision and links. Read only those fields across the network.
     linked_select = (

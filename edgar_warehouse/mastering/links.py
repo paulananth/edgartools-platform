@@ -221,7 +221,7 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
     report("build set-aside records")
     rules = registry.engine()
     try:
-        held = set_aside(silver, mdm, adapters_of(rules))
+        held = set_aside(silver, mdm, adapters_of(rules), report=report)
     finally:
         rules.dispose()
     report("complete")
@@ -229,7 +229,7 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
             "bindings": bound["bindings"], "set_aside": held, "waiting": dict(sorted(waiting.items()))}
 
 
-def set_aside(silver, mdm, adapter_of) -> int:
+def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda phase: None) -> int:
     """`silver.set_aside`, a snapshot: each identifier of a record a classification rule held back (CONTEXT.md, Set Aside),
     keyed as a Gold link resolves (namespace, value) with the feed, the reason and the Probable Kind; no field of the record.
     The identifiers are the feed's own contract's (`adapter_of(source code)`, its adapter mapping), formatted as a stored
@@ -241,8 +241,10 @@ def set_aside(silver, mdm, adapter_of) -> int:
     rows = {}
     db = open_store(mdm)
     try:
+        report("read set-aside source contracts")
         codes = db.held_back_sources()
         paths = sorted({path for code in codes if adapter_of(code) for path in adapter_of(code).get("identifiers", {}).values()})
+        report("read and format set-aside identifiers")
         for code, reason, body in db.held_back(paths):
             mapping = adapter_of(code)
             if mapping is None:
@@ -263,6 +265,7 @@ def set_aside(silver, mdm, adapter_of) -> int:
                                      "probable_kind": probable}  # one row a key, whichever file held it back: the first reason in order
     finally:
         db.close()
+    report("write set-aside snapshot")
     land(DatabaseSink(silver), "set_aside", rows.values())
     return len(rows)
 
