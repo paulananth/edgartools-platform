@@ -25,9 +25,10 @@
 # Security once by its one key; combine.yaml joins the filed words and every
 # ISIN filed with a CUSIP onto each; mdm.prepare reads table `security`. The same
 # read writes the issuer tables issuer-reduce.yaml groups.
-# A usable CUSIP is filed and not a stand-in (000000000, 999999999: rules/identifiers/cusip.yaml;
-# N/A, the text a filer gives for none); one failing its check digit stays a CUSIP
-# record and is set aside by the Dataset Contract, counted.
+# A usable CUSIP is filed and is none of the stand-ins for none: 000000000 and 999999999 (rules/identifiers/cusip.yaml), or N/A,
+# the text a filer gives for none. The rules language has no shared list, so every CUSIP read below repeats the stand-ins and
+# tests/unit/test_nport_cusip_stand_ins.py fails when one read lacks one. A CUSIP failing its check digit stays a CUSIP record
+# and is set aside by the Dataset Contract, counted.
 source: sec.nport.security
 pass:
   name: holdings
@@ -484,6 +485,7 @@ read:
                       - ''
                       - '000000000'
                       - '999999999'
+                      - 'N/A'
                   right:
                     value:
                       path: NO_SUCH_COLUMN
@@ -505,6 +507,7 @@ read:
             - ''
             - '000000000'
             - '999999999'
+            - 'N/A'
         share_class:
           choose:
             condition:
@@ -614,6 +617,7 @@ read:
                       - ''
                       - '000000000'
                       - '999999999'
+                      - 'N/A'
                   right:
                     value:
                       path: NO_SUCH_COLUMN
