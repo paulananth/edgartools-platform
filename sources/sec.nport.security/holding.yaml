@@ -73,7 +73,7 @@ read:
                 default: ""
                 transforms:
                 - case: upper
-                null_if: ["", "000000000", "999999999"]
+                null_if: ["", "000000000", "999999999", "N/A"]
             - member_value: {lookup: isin, key: {text: {path: HOLDING_ID}}, on_many: "null"}
             - member_value: {lookup: sedol, key: {text: {path: HOLDING_ID}}, on_many: "null"}
             - member_value: {lookup: loanx, key: {text: {path: HOLDING_ID}}, on_many: "null"}
