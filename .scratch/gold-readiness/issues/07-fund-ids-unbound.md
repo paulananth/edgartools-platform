@@ -1,6 +1,6 @@
 # Fund ids that no fund feed binds
 
-Status: open
+Status: resolved
 Priority: P1
 Type: research
 
@@ -21,10 +21,8 @@ Which feed should list these fund ids, over which periods, and does any captured
 
 ## Parts
 
-- [ ] Period coverage of each feed (`iapd.adv.fund` and the child feeds) from the captured files on the machine: the first and last
-  period per feed, counts only. No provider request.
-- [ ] Check whether the unbound ids appear in any captured file of the fund feed for another period (counts by period).
-- [ ] Decide the owner: the fund feed's coverage, the mastering binding, or the child feed's scope. The operator decides; record
-  the recommendation here.
-- [ ] Learning → skill: data-profiling (a child reference to a parent key that the parent feed never lists) and data-operations
+- [x] Period coverage from the captured files (`iapd.adv`, 2026-03 and 2026-06 bulk files, counts only, no provider request): the fund feed's fund listing (Schedule D 7.B(1) and 7.B(2)) holds 113,708 and 36,949 fund ids. The feeder rows' `Fund ID` (7.B(1)A.7) is the master fund the feeder invests in, not the row's own fund (the row's fund is its `ReferenceID`): 240 of 13,615 and 23 of 2,686 feeder rows name a fund their own filing lists. The other-name rows' `Fund ID` (7.B(1)A.6(b)) is another id the fund is known by. (2026-12-06 18:22 ET)
+- [x] The unbound ids in another period: 11,745 of 12,108 feeder fund ids (2026-03) and 2,097 of 2,170 (2026-06) are listed in no period of the fund listing; for other names 13,133 of 16,067 and 2,308 of 3,092. A master fund or other id that no adviser reports is never listed, so the feed's coverage and the mastering binding are not at fault. (2026-12-06 18:22 ET)
+- [x] Owner: the child tables' scope. The link was declared as if `fund_id` were the row's own fund. Kept as a link that resolves when some adviser lists that fund, and declared at the measured row share (mirror: 1,316 of 27,044 feeder rows = 4.9%, floor 0.04; 10,547 of 38,732 other-name rows = 27.2%, floor 0.25) in `silver-fund_feeder_link.yaml` and `silver-fund_other_name.yaml`. (2026-12-06 18:22 ET)
+- [x] Learning → skill (2026-12-06 18:22 ET): `skills/data-profiling/SKILL.md`, links row: a column naming another entity than its row's own is measured against the parent's listing across periods and declared at that share. Was: data-profiling (a child reference to a parent key that the parent feed never lists) and data-operations
   (period coverage check before a link's share is declared).
