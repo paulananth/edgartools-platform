@@ -236,7 +236,7 @@ resource "snowflake_execute" "mirror_operator_owns_instance" {
 }
 
 # --- The Gold writer -------------------------------------------------------------------------------------------------
-# dbt builds Gold as this identity: it creates views, never tables, in the Gold schema only. It reads the mirror through the
+# The Gold role used by dbt: it creates views, never tables, in the Gold schema only. It reads the mirror through the
 # target's <target>_ADMIN database role, which the mirror operator grants after each mirror create (mirror_sql.py grant-reader),
 # since a new target has a new role.
 resource "snowflake_account_role" "gold_writer" {
@@ -275,6 +275,7 @@ resource "snowflake_service_user" "gold_writer" {
   default_role                 = snowflake_account_role.gold_writer.name
   default_warehouse            = var.warehouse
   rsa_public_key               = var.gold_writer_public_key
+  disabled                     = var.retire_gold_writer_login ? "true" : null
   statement_timeout_in_seconds = var.service_statement_timeout_seconds
   comment                      = "Gold writer"
 }

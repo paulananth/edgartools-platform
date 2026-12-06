@@ -14,6 +14,8 @@ a connection value.
 `REGISTERED` check, step 8b by `MIRRORED`) but does not run them: a store reset and given its schemas, with the registration, rules and worker grants skipped, passed an
 earlier gate, and every load subpipeline then stopped within seconds at "permission denied for schema mdm".
 
+Run this sequence only after the operator explicitly requests hosted initialization. The agent runs the PostgreSQL steps with the store owner and the Snowflake steps with the deployer.
+
 The stores folder is `~/.config/edgartools/hosted/`, one folder for the store: `owner.env` (the owner login, `DATA_URL`, `CONTROL_URL` and `CONFIG_URL`),
 `worker.env` (the runtime logins and the manifest root), `governance.env` (the registration login). `load --stores`
 takes it. A second copy of these files elsewhere goes stale, and a stale copy fails `doctor` with a login error.
@@ -101,14 +103,14 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
 
 8b. **First mirror** (data-platform's [hosted mirroring guide](../../../skills/data-platform/HOSTED-MIRRORING.md#at-init-mirror-only-what-gold-reads)).
    Step 6 creates the source tables before any load. For a fresh instance, run the exposure checks,
-   `mirror_sql.py exists`, `plan` and `create` with the approved new target. Grant the Gold writer (made by the
-   access root) the target's `<target>_ADMIN` database role: `mirror_sql.py grant-reader --role <its role> | mirror_run.py`. Require exact table readback and `REPLICATING` before
+   `mirror_sql.py exists`, `plan` and `create` with the approved new target. Run Snowflake statements through
+   `mirror_run.py` as the deployer. Grant the Gold role the target's `<target>_ADMIN` database role: `mirror_sql.py grant-reader --role <its role> | mirror_run.py`. Require exact table readback and `REPLICATING` before
    recording `verified: true` in `sources/managed-mirror.yaml`. For a schema reset, restart the
    existing mirror using the hosted reset runbook instead.
 
 8c. **Gold** (data-modeling's [Gold](../../../skills/data-modeling/GOLD.md)). Gold is views over the mirror, so it is built here, once, and a load
-   adds no Gold step: the mirror carries each load's writes and the views read them. As the Gold writer, `dbt build` (the views and the link
-   tests; never `dbt run` alone, so a failed test stops Gold). Done when every view and test passes. The link tests read what the loads and
+   adds no Gold step: the mirror carries each load's writes and the views read them. Run `uv run --extra mirror python skills/data-platform/scripts/snowflake_deploy.py gold`.
+   This generates the dbt project and runs `dbt build` as the deployer with the Gold role. Done when every view and test passes. The link tests read what the loads and
    the finish write, so the build is run again only when Gold's configuration changes; after a load, once its `mirror: applied at` line shows the mirror's refresh applied it (an AWS load: in the worker's log), `dbt test` reads the links.
 
 9. **Ready.** `python <data-operations skill>/scripts/readiness.py` reads the infrastructure and writes `readiness.json` only when every check passes (guards, reference data, quiet instance, each duty file's login, the run's state file). Done when it prints `READY` (eight checks; `REGISTERED`: the merge policy, the Dataset Contracts and every worker profile; `MIRRORED`: the mirror is exactly its record, every table replicating). The gate is not this runbook: say which steps ran and which did not before a load starts. A load does not start without it, and a reset of the databases or a day's age closes it again.

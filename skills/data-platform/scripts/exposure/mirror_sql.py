@@ -3,18 +3,18 @@
 The tables are the ones sources/managed-mirror.yaml lists, the system of record for the mirror; each must be on
 destination/authorised_data_sharing.yaml, whose layers give the PostgreSQL schemas. The mirror's name, database, refresh interval and table
 format come from the same record, the target database from rules/snowflake.yaml, and the call is the mirror skill's SETUP
-step 5 with Snowflake-managed storage. Run the output as the mirror operator, after the skill's read-only pre-flight and
+step 5 with Snowflake-managed storage. Run the output as the deployer under the mirror operator role, after the skill's read-only pre-flight and
 the operator's approval:
 
     python mirror_sql.py exists                                         # read-back: does the target database exist (absent before a create)
     python mirror_sql.py plan --publication-limit 2 --publications-held 0   # the one mirror of the data database, or the refusal
     python mirror_sql.py create --instance <instance> > create.sql      # the record, the exposure list and the names file
-    snow sql -c <connection> -f create.sql
+    uv run --extra mirror python mirror_run.py < create.sql
     python mirror_sql.py alter --mirrored <JSON list of the mirrored schema.table names, read back>   # adds and removes the difference
     python mirror_sql.py verify                  # the listing call
     python mirror_sql.py suspend|restart|resume|status   # for a schema reset: suspend, then restart the same mirror after source init
     python mirror_refresh.py                      # after a load: the mirror applies its pending changes now, and it waits until they are applied
-    python mirror_sql.py verify | python mirror_run.py > listing.json   # mirror_run.py runs one statement as the mirror operator
+    python mirror_sql.py verify | python mirror_run.py > listing.json   # mirror_run.py runs one statement as the deployer
     python mirror_sql.py readback --listing <JSON list of the listing's rows (source_schema_name, source_table_name, state) or of {table, state}>   # fails until the mirror is exactly the record, every table REPLICATING, in schemas MDM, RDM and SILVER
     python mirror_sql.py check --reads <sources file>   # fails when Gold reads a table the record does not list
     python mirror_sql.py grant-reader --role <role>   # after a create: the Gold writer reads the new target
