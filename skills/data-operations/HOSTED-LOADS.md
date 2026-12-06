@@ -161,7 +161,8 @@ an AWS execution with `{"steps": ["<subpipeline>"], "plan": true}`, which runs r
 - **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `lookups`) and no `chain done`; the log is
   `chain-<RUN>-links.log` in the CloudWatch `keep/keep/<task-id>` stream. Each links phase logs its start and cumulative elapsed time.
   Compare adjacent timestamps to locate the slow phase before changing the build. Set-aside timing separates contract lookup,
-  identifier reads and formatting, and snapshot writes. Use the load execution status and `links rc` to tell whether it finished.
+  identifier reads and formatting, and snapshot writes. For slow PostgreSQL reads, compare the assertion cursor with the set-aside source lookup and body read.
+  The classification-source partial index serves source discovery. Check its plan after applying the MDM schema before attributing snapshot time to that lookup. Use the load execution status and `links rc` to tell whether it finished.
 
 ## Adjusting a running load
 
