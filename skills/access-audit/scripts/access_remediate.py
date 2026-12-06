@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Close access findings as code: bootstrap the access-admin identity, plan, apply with a recorded approval, then re-audit.
 
-Usage: access_remediate.py bootstrap | plan | apply --words "<the operator's words>" [--allow-destroy]
+Usage: access_remediate.py bootstrap | deployer-config | plan | apply --words "<the operator's words>" [--allow-destroy]
 
 The Terraform root is infra/terraform/access/snowflake/accounts/prod. It runs as a dedicated key-pair service identity
 (ACCESS_ADMIN_USER, ACCESS_ADMIN_ROLE, ACCESS_ADMIN_PRIVATE_KEY_FILE, SNOWFLAKE_ORGANIZATION, SNOWFLAKE_ACCOUNT_NAME), never as a
@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -30,7 +31,9 @@ PROTECTED_USERS = {"ANANP11"}
 ROOT = Path("infra/terraform/access/snowflake/accounts/prod")
 ADMIN_ROLE = "EDGARTOOLS_PROD_ACCESS_ADMIN"
 KEY = Path.home() / ".snowflake" / "keys" / "edgartools_access_admin.p8"
-PUBLIC_KEYS = {"TF_VAR_log_reader_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_log_reader.pub",
+DEPLOYER_PUBLIC_KEY = Path.home() / ".config" / "edgartools" / "deployer" / "deployer.pub"
+PUBLIC_KEYS = {"TF_VAR_deployer_public_key": DEPLOYER_PUBLIC_KEY,
+               "TF_VAR_log_reader_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_log_reader.pub",
                "TF_VAR_auditor_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_auditor.pub",
                "TF_VAR_mirror_operator_public_key": Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.pub",
                "TF_VAR_gold_writer_public_key": Path.home() / ".config" / "edgartools" / "gold-writer" / "gold-writer.pub",
@@ -158,13 +161,35 @@ def record(path: Path, words: str, counts: dict) -> None:
         handle.write(json.dumps({"at": stamp, "words": words, "plan": counts}) + "\n")
 
 
+def configure_deployer(warehouse: str) -> None:
+    organization, account_name = account_of_owner_connection()
+    if not all(re.fullmatch(r"[A-Za-z0-9_]+", value) for value in (organization, account_name, warehouse)):
+        sys.exit("Expected a Snowflake organization-account identifier and warehouse name.")
+    config = DEPLOYER_PUBLIC_KEY.with_suffix(".env")
+    config.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    values = {"ACCOUNT": f"{organization}-{account_name}", "WAREHOUSE": warehouse,
+              "PRIVATE_KEY_PATH": str(DEPLOYER_PUBLIC_KEY.with_suffix(".p8"))}
+    contents = "".join(f"DEPLOYER_SNOWFLAKE_{name}={shlex.quote(value)}\n" for name, value in values.items())
+    if config.exists() and config.read_text() != contents:
+        sys.exit("Existing deployer.env differs. Review it before changing its account or warehouse.")
+    ensure_keys([DEPLOYER_PUBLIC_KEY])
+    if not config.exists():
+        with os.fdopen(os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+            handle.write(contents)
+    print("Snowflake deployer environment and key pair are ready for the access plan.")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["bootstrap", "plan", "apply"])
+    parser.add_argument("command", choices=["bootstrap", "deployer-config", "plan", "apply"])
     parser.add_argument("--words", help="apply: the operator's exact words approving this plan")
     parser.add_argument("--allow-destroy", action="store_true")
     parser.add_argument("--approvals", default=".scratch/access-audit/approvals.jsonl")
+    parser.add_argument("--warehouse", default="COMPUTE_WH", help="warehouse for deployer-config")
     args = parser.parse_args(argv)
+    if args.command == "deployer-config":
+        configure_deployer(args.warehouse)
+        return 0
     if args.command == "bootstrap":
         if made := ensure_keys(PUBLIC_KEYS.values()):
             print(f"-- key files made: {', '.join(made)}")

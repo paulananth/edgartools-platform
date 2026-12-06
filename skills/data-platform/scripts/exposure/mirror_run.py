@@ -1,4 +1,4 @@
-"""Run one Snowflake Postgres mirror statement as the mirror operator."""
+"""Run one Snowflake Postgres mirror statement as the deployer."""
 from __future__ import annotations
 
 import argparse
@@ -11,13 +11,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "data-operations" / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mirror_sql  # noqa: E402
-import readiness  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import snowflake_deploy  # noqa: E402
 PROGRESS = {
     "suspended": ("mirror_suspend", "suspended", "LIST_MIRRORS"),
     "reconciled": ("mirror_restore", "reconciled", ""),
     "restarted": ("mirror_restore", "restarted", "RESTART_MIRROR"),
     "readback": ("mirror_restore", "readback", "LIST_MIRRORED_TABLES"),
 }
+
+
+def run_mirror_statement(sql: str) -> list[dict]:
+    return snowflake_deploy.execute(sql, "mirror")
 
 
 def publication_tables(stores: Path, managed: dict) -> list[str]:
@@ -50,7 +55,7 @@ def publication_tables(stores: Path, managed: dict) -> list[str]:
 def reconcile_publication(stores: Path, *, approved_digest: str | None) -> list[dict]:
     managed, exposure = mirror_sql.load(mirror_sql.MANAGED), mirror_sql.load(mirror_sql.EXPOSURE)
     target = mirror_sql.load(mirror_sql.NAMES)["mirror"]["database"]
-    rows = readiness.run_as_mirror_operator(mirror_sql.lifecycle(managed, "status"))
+    rows = run_mirror_statement(mirror_sql.lifecycle(managed, "status"))
     matches = [row for row in rows if row.get("MIRROR_NAME") == managed["mirror"]]
     if (len(matches) != 1 or matches[0].get("STATUS") != "SUSPENDED"
             or matches[0].get("POSTGRES_DATABASE") != managed["postgres_database"]
@@ -71,7 +76,7 @@ def reconcile_publication(stores: Path, *, approved_digest: str | None) -> list[
     if digest != approved_digest:
         raise ValueError("Source publication plan changed; review the new plan before applying.")
     if statement:
-        readiness.run_as_mirror_operator(statement)
+        run_mirror_statement(statement)
         held = publication_tables(stores, managed)
     if set(held) != expected:
         raise ValueError(f"Source publication is incomplete: {', '.join(sorted(expected - set(held)))}; "
@@ -120,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             rows = reconcile_publication(args.stores_folder, approved_digest=args.plan_sha256)
             if args.apply:
                 record_unit(args.progress_run_id, "mirror_restore", "reconciled", "completed", args.stores_folder)
-        except (readiness.SnowflakeRefused, ValueError, FileNotFoundError) as error:
+        except (snowflake_deploy.DeploymentRefused, ValueError, FileNotFoundError) as error:
             print(str(error), file=sys.stderr)
             return 1
         print(json.dumps(rows))
@@ -155,14 +160,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         record_unit(args.progress_run_id, step, unit_id, "running", args.stores_folder)
     try:
-        rows = readiness.run_as_mirror_operator(statement)
+        rows = run_mirror_statement(statement)
         if unit:
             verify_progress_unit(unit, rows)
             record_unit(args.progress_run_id, step, unit_id, "completed", args.stores_folder)
-    except (readiness.SnowflakeRefused, ValueError, SystemExit) as refused:
+    except (snowflake_deploy.DeploymentRefused, ValueError, SystemExit) as refused:
         if unit and record_unit:
             record_unit(args.progress_run_id, step, unit_id, "failed", args.stores_folder)
-        if isinstance(refused, readiness.SnowflakeRefused):
+        if isinstance(refused, snowflake_deploy.DeploymentRefused):
             print(f"Snowflake error {refused}", file=sys.stderr)
         else:
             print(str(refused), file=sys.stderr)

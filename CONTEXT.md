@@ -364,16 +364,27 @@ _Avoid_: A raw table dump, an answer without its version or source
 
 ### Snowflake operational roles
 
-**Deployer Role**:
-The account role that creates and owns Terraform-managed Snowflake infrastructure (warehouses, schemas, the dashboard Streamlit app) — deployment of infrastructure, not ownership of pipeline data objects.
-_Avoid_: Owning the Gold views or the mirror, running dbt against Gold
+**Snowflake Deployer**:
+The service identity agents use for platform DDL, database initialization, managed mirror lifecycle, and Gold builds. The Snowflake Access Administrator manages its access and credentials.
+
+**Snowflake Access Administrator**:
+The service identity that provisions Snowflake service users and manages their roles, grants, and credentials.
 
 **Managed Mirror**:
 The one Snowflake copy of the data database's final tables (MDM, RDM and silver, as the schemas `MDM`, `RDM` and `SILVER`), kept current by Snowflake at its refresh interval. It carries only the tables the mirror record lists, and Snowflake owns its writes. Init makes it once the tables exist, before any load; a store reset removes it, and the next init makes it again.
 _Avoid_: A copy written by the platform's own code, a mirror per store, mirroring working tables (the merge stage, reviews, lookups)
 
+**Mirror Refresh**:
+The loader operation that applies pending changes to the tables in an existing managed mirror after a successful load.
+
+**Suspend Mirror**:
+Pause replication while retaining the managed mirror and its target database for resumption.
+
+**Retire Mirror**:
+End a managed mirror permanently. Target database retention is an explicit part of retirement.
+
 **Gold**:
-The views in Snowflake that consumers read, written by dbt over the Managed Mirror by the Gold writer, the one identity that creates them. A Gold view reads only mirrored tables.
+The views in Snowflake that consumers read, built by dbt over the Managed Mirror. A Gold view reads only mirrored tables.
 _Avoid_: Gold tables copied from the mirror without a measured need, Gold reading the stores directly
 
 **Reader Role**:

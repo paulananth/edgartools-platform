@@ -40,7 +40,7 @@ EXPOSURE = {
 def test_suspension_check_writes_only_verified_progress(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(mirror_run.mirror_sql, "load", lambda _path: MANAGED if _path == mirror_run.mirror_sql.MANAGED else EXPOSURE)
     monkeypatch.setattr(mirror_run.mirror_sql, "tables", lambda _managed, _exposure: ["silver.set_aside"])
-    monkeypatch.setattr(mirror_run.readiness, "run_as_mirror_operator", lambda _statement: [
+    monkeypatch.setattr(mirror_run, "run_mirror_statement", lambda _statement: [
         {"MIRROR_NAME": "edgartools_mirror", "STATUS": "SUSPENDED"}
     ])
     run_id = start_run(stores_folder=tmp_path)
@@ -69,7 +69,7 @@ def test_rebind_plans_from_source_and_refuses_stale_digest(tmp_path, monkeypatch
             held.append("silver.set_aside")
         return []
 
-    monkeypatch.setattr(mirror_run.readiness, "run_as_mirror_operator", execute)
+    monkeypatch.setattr(mirror_run, "run_mirror_statement", execute)
     monkeypatch.setattr(mirror_run, "publication_tables", lambda *_: list(held))
     plan, = mirror_run.reconcile_publication(tmp_path, approved_digest=None)
     assert plan["add"] == ["silver.set_aside"]
@@ -83,7 +83,7 @@ def test_rebind_plans_from_source_and_refuses_stale_digest(tmp_path, monkeypatch
 def test_mirror_restart_is_refused_until_the_store_reset_finishes(tmp_path, monkeypatch, capsys):
     run_id = start_run(stores_folder=tmp_path)
     called = []
-    monkeypatch.setattr(mirror_run.readiness, "run_as_mirror_operator", lambda statement: called.append(statement) or [])
+    monkeypatch.setattr(mirror_run, "run_mirror_statement", lambda statement: called.append(statement) or [])
     monkeypatch.setattr(sys, "stdin", io.StringIO("CALL SNOWFLAKE.POSTGRES.RESTART_MIRROR('edgartools_mirror');"))
     assert mirror_run.main(["--progress-run-id", run_id, "--progress-unit", "restarted",
                             "--stores-folder", str(tmp_path)]) == 1
@@ -111,7 +111,7 @@ def test_final_mirror_readback_fails_until_every_table_replicates(tmp_path, monk
     ready_for_mirror_restore(run_id, tmp_path)
     record_unit(run_id, "mirror_restore", "reconciled", "completed", tmp_path)
     record_unit(run_id, "mirror_restore", "restarted", "completed", tmp_path)
-    monkeypatch.setattr(mirror_run.readiness, "run_as_mirror_operator", lambda _statement: [
+    monkeypatch.setattr(mirror_run, "run_mirror_statement", lambda _statement: [
         {"SOURCE_SCHEMA_NAME": "silver", "SOURCE_TABLE_NAME": "set_aside", "STATE": "SNAPSHOTTING"}
     ])
     monkeypatch.setattr(sys, "stdin", io.StringIO("CALL SNOWFLAKE.POSTGRES.LIST_MIRRORED_TABLES('edgartools_mirror');"))
