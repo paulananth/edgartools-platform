@@ -13,19 +13,19 @@ from edgar_warehouse.control_contract import Blocked, canonical, digest as spec_
 
 from . import spec as specs
 
-MIGRATIONS = Path(__file__).parent / "migrations"
-LOCK = 730706  # the advisory lock that serialises migrating and registering
+SCHEMA = Path(__file__).parent / "schema"
+LOCK = 730706  # the advisory lock that serialises init and registering
 
 
-def migrate(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
+def init(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
     """Bring the silver schema to the current schema file (every statement is repeatable), then let the runtime role
     read the registry and nothing else; each registered table grants its own rows."""
     if engine.dialect.name == "mysql":
-        from .mysql import migrate as selected_migrate
-        return selected_migrate(engine, runtime_role=runtime_role, existing_only=existing_only)
+        from .mysql import init as selected_init
+        return selected_init(engine, runtime_role=runtime_role, existing_only=existing_only)
     if engine.dialect.name != "postgresql":
         raise Blocked("Silver currently supports PostgreSQL and MySQL; other engines are deferred")
-    source = (MIGRATIONS / "schema.sql").read_text()
+    source = (SCHEMA / "schema.sql").read_text()
     with engine.begin() as conn:
         _separate(conn, runtime_role)
         conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})

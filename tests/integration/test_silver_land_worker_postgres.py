@@ -42,7 +42,7 @@ def landed(database, monkeypatch):
     two_filers = [{"tables": {"company_fact": rows("0000000042")}}, {"tables": {"company_fact": rows("0000000043")}}]
     monkeypatch.setattr(silver_land, "_artifacts", lambda envelope, artifacts: iter(copy.deepcopy(two_filers)))
     with silver_database(database.admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         assert silver.register(owner, spec_file(FOLDER / "silver-company-fact.yaml", None), runtime_role=RUNTIME)["created"]
         monkeypatch.setattr(silver_land, "engines", lambda: runtime)
         monkeypatch.setattr(runtime, "dispose", lambda: None)

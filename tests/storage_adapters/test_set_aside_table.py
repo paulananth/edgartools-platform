@@ -28,7 +28,7 @@ def opened(database_factory):
         if owner.dialect.name == "mssql":
             pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(mdm_owner, runtime_role=mdm_role)
-        silver.migrate(owner, runtime_role=role)
+        silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)
         db = open_store(mdm)
         try:
@@ -155,7 +155,7 @@ def test_init_restores_a_missing_checkpoint_table_and_keeps_a_registered_snapsho
     with database_factory("silver") as (owner, runtime, role):
         if owner.dialect.name != "postgresql":
             pytest.skip("PostgreSQL silver init")
-        silver.migrate(owner, runtime_role=role)
+        silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)
         with runtime.begin() as conn:
             conn.execute(text("insert into silver.set_aside (namespace, value, source_code, reason, loaded_at) "
@@ -163,7 +163,7 @@ def test_init_restores_a_missing_checkpoint_table_and_keeps_a_registered_snapsho
         with owner.begin() as conn:
             conn.execute(text("drop table silver.set_aside_checkpoint"))
 
-        assert silver.migrate(owner, runtime_role=role) == silver.migrate(owner, runtime_role=role)  # repeatable
+        assert silver.init(owner, runtime_role=role) == silver.init(owner, runtime_role=role)  # repeatable
         assert held(owner) == [("cik", "0000000017", "invented.filer.v1", "classification_deferred", None)]
         with runtime.connect() as conn:
             assert conn.scalar(text("select count(*) from silver.set_aside_checkpoint")) == 0

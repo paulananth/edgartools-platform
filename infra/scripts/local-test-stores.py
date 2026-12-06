@@ -219,7 +219,7 @@ class LocalStores:
     def provision(self, name: str, *, migrate=True, include_silver=False):
         from edgar_warehouse.mdm.store import migrate as mdm
         from edgar_warehouse.rdm.database import migrate as rdm
-        from edgar_warehouse.silver_writer.database import migrate as silver
+        from edgar_warehouse.silver_writer.database import init as silver
         from edgar_warehouse.rules.db import migrate as rules
         from edgar_warehouse.bookkeeping.clean.database import migrate as bookkeeping
         from edgar_warehouse.change_journal.database import migrate as journal

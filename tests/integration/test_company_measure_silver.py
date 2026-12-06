@@ -89,7 +89,7 @@ FACTS = [fact(TWO_ENDS, "Revenues", 110, "2023-06-30", "2022-07-01"),
 def built(postgres):
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
-        silver.migrate(owner, runtime_role=RUNTIME)
+        silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
         for name in ("silver-company-fact.yaml", "silver-company-line-item.yaml", "silver-company-measure.yaml",
                      "silver-company-measure-input.yaml"):

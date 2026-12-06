@@ -1,6 +1,6 @@
 """Real PG16: the silver writer (profiling ticket 06).
 
-The silver schema migrates from zero with the owner and a restricted runtime
+The silver schema is created from zero with the owner and a restricted runtime
 apart; a spec becomes a table with a comment on every column; the same spec
 again changes nothing and a changed spec is refused; each load mode reruns
 without change; a link names how a row finds its master by a join, and no id is
@@ -91,13 +91,13 @@ def silver_database(admin):
 
 @pytest.fixture
 def stores(postgres):
-    """A migrated silver database."""
+    """An initialized silver database."""
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         with pytest.raises(Blocked, match="not initialized"):
-            silver.migrate(owner, runtime_role=RUNTIME, existing_only=True)
-        first = silver.migrate(owner, runtime_role=RUNTIME)
-        assert silver.migrate(owner, runtime_role=RUNTIME, existing_only=True) == first  # installs nothing
+            silver.init(owner, runtime_role=RUNTIME, existing_only=True)
+        first = silver.init(owner, runtime_role=RUNTIME)
+        assert silver.init(owner, runtime_role=RUNTIME, existing_only=True) == first  # installs nothing
         yield owner, runtime
 
 
@@ -188,8 +188,8 @@ def test_append_lands_typed_rows_reruns_unchanged_and_refuses_a_changed_row(stor
     with pytest.raises(Blocked, match="append only"):
         land(sink, "visit", visits((2, "amount", "4")))
     assert table(runtime) == rows  # nothing written
-    # Migrating again over the populated schema installs nothing and keeps the runtime's rights.
-    assert silver.migrate(owner, runtime_role=RUNTIME, existing_only=True)
+    # Initializing again over the populated schema installs nothing and keeps the runtime's rights.
+    assert silver.init(owner, runtime_role=RUNTIME, existing_only=True)
     assert land(sink, "visit", visits())["inserted"] == 0
 
 
