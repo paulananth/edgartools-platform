@@ -163,7 +163,7 @@ def test_init_restores_a_missing_checkpoint_table_and_keeps_a_registered_snapsho
         with owner.begin() as conn:
             conn.execute(text("drop table silver.build_checkpoint"))
 
-        assert silver.init(owner, runtime_role=role) == silver.init(owner, runtime_role=role)  # repeatable
+        silver.init(owner, runtime_role=role)  # a second run succeeds and keeps the registered snapshot
         assert held(owner) == [("cik", "0000000017", "invented.filer.v1", "classification_deferred", None)]
         with runtime.connect() as conn:
             assert conn.scalar(text("select count(*) from silver.build_checkpoint")) == 0

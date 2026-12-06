@@ -139,6 +139,11 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   (ticket 152's first test did, 2026-11-01). The Standards reviewer checks the line.
 - **Writing a test:** follow [the test-writing rules](skills/testing/SKILL.md#writing-a-test)
   (operator, 2026-11-16): assert behaviour, never a file's text, a copied count or a mock's own answer.
+- **No tautological tests.** A test asserts observable behaviour against an expectation determined
+  independently of the code under test, and fails when the behaviour is wrong. Do not write a test whose
+  expected value is computed by the same code it checks, a mock's echo, or a check that always passes.
+  A test found to be tautological is removed; if it also checks distinct behaviour, that behaviour gets an
+  independent assertion first, then the tautological test is removed.
 - A conclusion reached by reading code is not proof of behaviour: test each
   case the claim covers (one test per kind, per source), since the untested
   case is where a gap hides.

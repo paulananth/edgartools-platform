@@ -17,6 +17,12 @@ Grok need beyond it.
   residual notes from a fresh closeout branch; a local or pushed commit alone
   does not complete the review handoff. Preserve unfinished work explicitly.
 
+## Merging
+
+- Merge when every CI check is green and the PR is ready, without asking. Watch CI with
+  `bash scripts/dev/merge_on_green.sh <pr> [minutes]`, never a hand-written loop; the
+  detail is in CLAUDE.md, "Merging".
+
 ## Tooling
 
 - Use the GitHub CLI (`gh`) for GitHub pull requests, issues, reviews and CI operations.
@@ -37,14 +43,6 @@ Grok need beyond it.
 - A new design with no existing code to review uses `gof-pattern-selector` in place of `gof-refactor-reviewer`.
 - During code review, check whether `gof-refactor-reviewer` is available. When unavailable, state that limitation and perform a focused manual design-pattern review.
 - Follow the skill's default of leaving the current design in place unless demonstrated change history and present-day costs justify the refactor.
-
-## Tests
-
-- Do not write tautological tests. Assert observable behavior against an
-  independently determined expectation and verify that the test fails when
-  the behavior is wrong.
-- Remove existing tautological tests when found. If a test also checks distinct
-  behavior, preserve that coverage with an independent assertion before removal.
 
 ## Data and parser notes
 
