@@ -211,6 +211,13 @@ the same pass stays waiting in that pass. A run that loads several feeds
 therefore applies its passes until one changes nothing, and reports how many
 it took; the last pass must change nothing.
 
+**A waiting record is woken by what its rules read.** A record that reads a lookup (a cross-reference, lookup only) states no
+identifier a later arrival could give a golden record, and a golden record that gives an identifier up changes what a rule finds
+too. The Stage indexes a waiting record by its cross references, counts an identifier a golden record gave up as changed, and
+decides the woken record again (its conflict review closed first, reopened by the rule where it still conflicts). A file is done
+under the rules it was merged under, so a rule change reaches records the journal passes again. Prove a rule that reads a lookup by
+a record that binds after the lookup changes, with no new delivery of the record.
+
 Never load "everything connected" to a batch. Through one shared end, a
 network of links makes every batch cost the whole network.
 

@@ -84,7 +84,7 @@ class Store:
 
 # One entry per store (GoF consult, ticket 05 RDM part): silver specs add one.
 STORES = {
-    "MDM": Store("MDM", "mdm", True, "edgar-warehouse mdm check-connectivity", "edgar_warehouse.context:Context"),
+    "MDM": Store("MDM", "mdm", True, "edgar-warehouse mdm init", "edgar_warehouse.context:Context"),
     "RDM": Store("RDM", "rdm", False, "edgar-warehouse rdm init", "edgar_warehouse.rdm.context:CodeContext"),
     "SILVER": Store("silver", "silver", False, "edgar-warehouse silver init",
                     "edgar_warehouse.silver_writer.context:TableContext"),

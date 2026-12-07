@@ -84,6 +84,15 @@ def test_identical_records_again_change_no_master(database_factory):
         assert db.changes(checkpoint) == []
 
 
+def test_the_same_records_under_other_rules_are_merged_again_and_under_the_same_rules_are_not(database_factory):
+    with opened(database_factory) as db:
+        batch = [record(SEC, "1", cik="0000000017")]
+        merge.merge_file(db, COMPANY, batch)
+        changed = merge.Settings(POLICY, "another-invented-digest", "company", AS_OF)
+        assert not merge.merge_file(db, changed, batch)["skipped"]
+        assert merge.merge_file(db, changed, batch)["skipped"] and merge.merge_file(db, COMPANY, batch)["skipped"]
+
+
 def test_every_identifier_a_master_holds_can_be_found_and_two_masters_may_hold_one(database_factory):
     """A SEDOL or a ticker no rule keys on is still held; merging two masters holding one value keeps it once."""
     with opened(database_factory) as db:
@@ -136,7 +145,7 @@ def test_a_failed_file_leaves_nothing_and_runs_again(database_factory, monkeypat
         with pytest.raises(RuntimeError):
             merge.merge_file(db, COMPANY, batch)
         monkeypatch.undo()
-        assert masters(db) == {} and not db.file_done(merge.file_key(batch))
+        assert masters(db) == {} and not db.file_done(merge.file_key(batch, COMPANY))
         assert not merge.merge_file(db, COMPANY, batch)["skipped"]
         assert len(live(db)) == 1
 

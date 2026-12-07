@@ -136,8 +136,8 @@ rules:
 - rule_id: nport-security-filed-cusip
   # "A security found in N-PORT must be a mastered Security" (ticket 204; operator, 2026-11-10): a holding whose CUSIP
   # fails its check digit and which states no ISIN, SEDOL or LoanX is keyed by the CUSIP as filed, flagged by the
-  # `cusip_check_digit` quality check. It creates; the value never joins a Security by itself (a steward merges a
-  # near-match with `mdm steward resolve`).
+  # `cusip_check_digit` quality check. It creates; the value never joins a Security by itself (a near-match
+  # is merged by a rule or a steward split's reverse, never by this value).
   version: 2026-11-10.last-resort
   family: binding
   source: sec.nport.security.v2

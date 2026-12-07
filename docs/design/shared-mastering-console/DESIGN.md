@@ -31,7 +31,7 @@ Each screen shows which question a rule answers.
 | Registration | `frozen.register` through `rules register` | Nothing; registering stays a command |
 | Rules a run used | `rules_used` (`Rules.history/body`) | Shows them for a run |
 | Merge | `mastering/merge.py` `merge_file` | Never writes a golden record |
-| Stewardship | `mastering/steward.py` `split/resolve` | Preview and confirm only |
+| Stewardship | `mastering/steward.py` `split` | Preview and confirm only |
 | Catalog | `rules/catalog.py`; OpenMetadata is published to, not authored in | Nothing |
 
 There is no save, prove, approve or activate step for a rule. Older notes and skills that still mention one are wrong; fix them in a separate change, and do not bring the step back to match them.
@@ -46,7 +46,7 @@ There is no save, prove, approve or activate step for a rule. Older notes and sk
 | Try records | Invented records run through the real engine, baseline against the change: created, joined, waiting or review, and the fields that changed | A disposable local store (`local-test-stores.py up`), never the shared or hosted one |
 | Golden record | Source contributions, identifier holders, history and open review reasons | Read the MDM store |
 
-Steward actions (resolve a review, split two identities) come after these: preview first, then one confirmed call to `steward.resolve/split`. The confirm re-reads the review under the store's lock and refuses if it changed since the preview.
+The steward action (split two identities) comes after these: preview first, then one confirmed call to `steward.split`. The confirm re-reads the merge under the store's lock and refuses if it changed since the preview.
 
 ## What the merge must keep (the engine's own rules)
 
