@@ -562,6 +562,38 @@ def test_only_a_us_composites_ticker_names_an_issuer_in_the_sec_ticker_file(tmp_
     assert links[SHARED] == [("ISSUED_BY", subject_key("sec.company.v1", "0000051143"))]  # the SEC file's CIK for EXA
 
 
+def redelivered(record: dict, revision: int, **changes) -> dict:
+    """The same record delivered again as a later revision, under the identifiers and fields `changes` gives."""
+    return {**record, "revision": revision, "publication_key": f"p{revision}", "assertion_id": f"{record['assertion_id']}-r{revision}", **changes}
+
+
+def ticker_then_corrected(database, tmp_path):
+    """HOME's earlier delivery stated its home ticker; the corrected reading states none (ticket 15)."""
+    records, _ = prepared_records(tmp_path, ("isin",))
+    home = next(r for r in records if r["provenance"]["record_key"] == HOME)
+    assert "ticker" not in home["identifiers"]
+    load(database, [[redelivered(home, 1, identifiers={**home["identifiers"], "ticker": "EXA"})]])
+    assert securities(database)[bound(database, CODE, HOME)]["identifiers"]["ticker"] == ["EXA"]
+    return home
+
+
+def test_a_security_stops_holding_a_ticker_its_record_no_longer_states_when_it_is_delivered_again_as_a_later_revision(database, tmp_path):
+    home = ticker_then_corrected(database, tmp_path)
+    masters.seed(database.application, [redelivered(home, 2)], policy_body())
+    after = securities(database)[bound(database, CODE, HOME)]
+    assert "ticker" not in after["identifiers"] and after["identifiers"]["isin"] == [HOME]
+    assert masters.cross_referencing(database.application, "composite_figi", "BBGZ0000JP69") == [bound(database, CODE, HOME)]
+
+
+def test_the_corrected_reading_of_the_same_revision_is_refused_and_the_master_keeps_what_it_held(database, tmp_path):
+    """A changed reading changes a record under the same revision, which the Stage refuses: the reload is given a revision
+    above the last load's (`load --revision N`)."""
+    home = ticker_then_corrected(database, tmp_path)
+    with pytest.raises(ValueError, match="contradictory publications"):
+        masters.seed(database.application, [redelivered(home, 1, assertion_id=f"{home['assertion_id']}-again")], policy_body())
+    assert securities(database)[bound(database, CODE, HOME)]["identifiers"]["ticker"] == ["EXA"]
+
+
 def test_an_answer_openfigi_did_not_find_is_a_record_with_its_identifier_and_no_security_data(tmp_path):
     records = unfound_records(tmp_path, ("cusip",))
     assert {r["provenance"]["record_key"] for r in records} == {MISSING, *OTHERS}
