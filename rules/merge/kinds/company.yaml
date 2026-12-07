@@ -458,15 +458,19 @@ rules:
 # custodian named by neither is not bound (its name id is lookup only) until a
 # proven name rule (ticket 07b). Switched on (rebuild-priorities ticket 76;
 # operator, 2026-10-17 08:31 ET: "Switch on all three (Recommended)").
+# The CRD is the adviser's identity, so a filing binds by it first: when its CRD and a CIK it lists reach two Companies, it
+# joins the one its CRD names and the other's CIK is withheld, never merged (the Security rules' CUSIP-first, `on_conflict: first`;
+# operator, 2026-12-07: "accept recommendation"). A filing whose listed CIKs reach two Companies and whose CRD names none still goes
+# to review (iapd-adv-cik).
 - rule_id: iapd-adv-crd
-  # Version "filings v2": the filings carry their CIKs, a new dataset code (iapd.adv.filings.v2).
-  version: 2026-11-08.filings-v2
+  version: 2026-12-07.crd-first
   family: binding
   source: iapd.adv.filings.v2
   applies_to_verdict: company
   emits:
   - bind
   on_no_match: mint
+  on_conflict: first
   when:
   - primitive: identifier_match@1
     args:

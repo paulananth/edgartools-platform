@@ -18,16 +18,16 @@ def company(code, key, identifiers, name, **more):
 
 def test_a_record_stating_two_identifiers_is_searched_on_both_together(database):
     holds_cik = masters.seed(database.application, [company(SEC, "0000999101", {"cik": "0000999101"}, "Holds The Cik")])
-    masters.seed(database.application, [company(ADV, "f0", {"crd": "999102"}, "Holds The Crd")])
+    holds_crd = masters.seed(database.application, [company(ADV, "f0", {"crd": "999102"}, "Holds The Crd")])
     assert len(masters.bodies(database.application)) == 2
     # Control: a filing stating only the CIK finds the one Company holding it and joins it, with no review.
     joined = masters.seed(database.application, [company(ADV, "f-cik", {"cik": "0000999101"}, "States The Cik")])
     assert joined[("f-cik")] == holds_cik["0000999101"] and masters.reviews(database.application) == []
-    # A filing stating both finds two golden records, each through one identifier alone: it joins neither and goes to
-    # review (step 4); had only the CIK been searched, it would have joined the first without notice.
+    # A filing stating both finds two golden records, each through one identifier alone. The filings' rule binds by the CRD first
+    # (the adviser's identity): it joins the Company its CRD names, never the one its CIK names, and goes to no review.
     both = masters.seed(database.application, [company(ADV, "f-both", {"cik": "0000999101", "crd": "999102"}, "States Both")])
-    assert both.get("f-both") is None
-    assert "conflicting_identifiers" in masters.reviews(database.application)
+    assert both["f-both"] == holds_crd["f0"] != holds_cik["0000999101"]
+    assert "conflicting_identifiers" not in masters.reviews(database.application)
     assert len(masters.bodies(database.application)) == 2
 
 
