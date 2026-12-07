@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from edgar_warehouse.mastering import store as stored
-from edgar_warehouse.mastering.store import Contended
+from edgar_warehouse.mastering.store import Contended, read_values
 from edgar_warehouse.mdm.activation import activated
 from edgar_warehouse.mdm import matching
 from edgar_warehouse.mdm.evidence import PROFILE_KINDS
@@ -26,6 +26,7 @@ from edgar_warehouse.rules.source_engine import (
 NORMALIZERS = {kind.normalizer_name: kind.upper for kind in TYPES.values()}
 KINDS = {role: sorted(kinds) for role, kinds in PROFILE_KINDS.items()}
 WAITING = "binding_required"
+CONFLICT = "conflicting_identifiers"
 EXACT = "exact"
 NAME_ID = "name_id"  # the cross reference an exact-name rule keys on unless it names another
 
@@ -38,8 +39,9 @@ class Settings:
     as_of: str
 
 
-def file_key(records: list[dict]) -> str:
-    return hashlib.sha256("".join(sorted(r["assertion_id"] for r in records)).encode()).hexdigest()
+def file_key(records: list[dict], settings: "Settings") -> str:
+    """A file is done under the rules it was merged under: the same records merged under other rules are a new file."""
+    return hashlib.sha256((settings.policy_digest + "".join(sorted(r["assertion_id"] for r in records))).encode()).hexdigest()
 
 
 def first(value):
@@ -180,7 +182,7 @@ def _merge_parts(store, settings: Settings, parts: list[list[dict]], deferred, q
 
 def _merge_file(store, settings, records, again, deferred, quiet, record_updates, release_identifiers, *,
                 shared: bool) -> dict:
-    key = file_key([*records, *({"assertion_id": r["deferred_id"]} for r in deferred)])
+    key = file_key([*records, *({"assertion_id": r["deferred_id"]} for r in deferred)], settings)
     try:
         store.take_lock(settings.kind, shared=shared)
         if store.file_done(key) and not again:
@@ -223,8 +225,8 @@ def _wake(store, settings: Settings, records: list[dict], arrived: set, tried: s
         wanted = defaultdict(set)
         for r in records:
             if r["source_code"] in waits:
-                for namespace, values in (r.get("identifiers") or {}).items():
-                    wanted[namespace].update(v for v in (values if isinstance(values, list) else [values]) if v)
+                for namespace, value in read_values(r):
+                    wanted[namespace].add(value)
         came = {(n, v) for n, v, e in store.holders(wanted) if e not in written} if wanted else set()
         look = arrived | came
         ready = [r for r in store.waiting_for(look) if r["subject"] not in tried] if look else []
@@ -256,7 +258,8 @@ def _release_waiting(store, settings: Settings, arrived: set, tried: set | None 
             break
         tried.update(r["subject"] for r in ready)
         arrived = set()
-        _merge(store, settings, ready, file_key(ready), True, arrived)
+        store.close_reviews(CONFLICT, [r["subject"] for r in ready])  # decided again: the rule reopens it where it still conflicts
+        _merge(store, settings, ready, file_key(ready, settings), True, arrived)
         released += len(store.bound([r["subject"] for r in ready]))
     return released
 
@@ -304,7 +307,7 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
         refuse_if_split(store, verdict["target"], keep, gone)
         records = [json.loads(body) for _, _, body in store.split(keep, gone)]
         store.add_decision(verdict, keep, gone)
-        counts = _merge(store, settings, records, file_key(records), True)
+        counts = _merge(store, settings, records, file_key(records, settings), True)
         store.commit()
         return counts
     except BaseException:
@@ -313,7 +316,7 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
 
 
 def _merge(store, settings: Settings, records: list[dict], key: str, again: bool, arrived: set | None = None) -> dict:
-    """One file of records into golden records. `arrived` collects the identifiers its golden records now hold."""
+    """One file of records into golden records. `arrived` collects the identifiers its golden records now hold or gave up."""
     check_source_priorities(settings.policy, records)
     store.load_stage([(r["assertion_id"], r["subject"], r["source_code"], r["record_key"],
                        first(r["identifiers"].get("lei")),
@@ -335,6 +338,7 @@ def _merge(store, settings: Settings, records: list[dict], key: str, again: bool
     store.index_waiting(waiting)
     held = {s: bound[s] for s in subjects if s in bound} | named
     store.close_reviews(WAITING, sorted(held))  # a record that found its golden record no longer waits
+    store.close_reviews(CONFLICT, sorted(held))  # nor conflicts
     store.save_records(held)
     store.add_binds(binds)
     touched = set(held.values()) | survivors
@@ -604,9 +608,9 @@ def _write_masters(store, settings: Settings, entities: list, counts: Counter) -
     for review in reviews:
         counts[str(review.get("reason"))] += 1
     store.write_masters(list(masters.items()))
-    store.keep_identifiers({e: {(namespace, value) for namespace, values in body["identifiers"].items() for value in values}
-                            for e, body in masters.items()})
+    dropped = store.keep_identifiers({e: {(namespace, value) for namespace, values in body["identifiers"].items() for value in values}
+                                      for e, body in masters.items()})
     held = sorted({(namespace, value, e) for e, body in masters.items()
                    for namespace, values in body["identifiers"].items() for value in values})
     store.add_identifiers(held)
-    return {(namespace, value) for namespace, value, _ in held}
+    return {(namespace, value) for namespace, value, _ in held} | dropped  # what a golden record now holds or gave up changed for those who read it

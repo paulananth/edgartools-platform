@@ -26,16 +26,19 @@ after the reload and its finish (counts only).
    records state none: they link by lookup-only cross-references (`ticker`, `issuer_symbol_id`), so the OpenFIGI mastering
    that fixed the tickers woke nothing. The Change Journal skipping unchanged documents adds a second layer in front.
 
-## Fix to build (generic, in the load, no forced closure)
+## Fix (in the Merge Stage, no command and no finish step)
 
-At the finish, re-evaluate each open `conflicting_identifiers` and `binding_required` review against the current
-lookup, and bind the record when its rule now finds exactly one golden record. Test first: a record that went to review
-while two Securities held its ticker binds, with no new delivery, once one Security holds it; and a record still held by
-two stays in review. Applies to every source whose matching reads cross-references.
+- A waiting record is indexed by the cross references it reads as well as the identifiers it states, so an identifier
+  arriving at a golden record wakes it.
+- The identifiers a golden record gives up count as changed, so a reused ticker that one Security drops wakes the record in review.
+- A woken record's `conflicting_identifiers` review is closed before it is decided again (the rule reopens it where it still
+  conflicts), and a record that binds closes it.
+- `file_key` holds the merge policy digest: the same records under other rules are a new file, so a rule change reaches records
+  the Change Journal passes again (the journal's identity holds the part of the policy that acts on the source).
 
 ## Parts
 
-- [ ] Test first: the two cases above, failing on `main`.
-- [ ] The finish re-evaluates open reviews; the counts of bound and still-open are in its output.
-- [ ] Run it on the hosted stores: the 227, 118 and 19 are read back by count (each bound or declared with its reason).
+- [x] Test first: `tests/integration/test_reevaluated_reviews.py::test_a_record_in_review_for_a_reused_ticker_binds_when_one_security_gives_the_ticker_up` failed on the old Stage with `None == <the Security's golden record>` (the Form 4 record stayed unbound); `tests/storage_adapters/test_mastering.py::test_the_same_records_under_other_rules_are_merged_again_and_under_the_same_rules_are_not` failed with `assert not True` (the file was skipped); both pass now (2026-12-07 18:04 ET)
+- [x] The Merge Stage wakes by cross references and by given-up identifiers, closes the conflict of a record that binds, and keys a file by the policy digest (`merge.py`, `store.py`); the mastering adapter tests pass on PostgreSQL and MySQL (2026-12-07 18:04 ET)
+- [ ] After the image is deployed, a load of the sources whose records are stranded (nothing wakes a record whose lookup changed before this fix) re-decides them; run it on the hosted stores: the 227, 118 and 19 are read back by count (each bound or declared with its reason).
 - [ ] Learning → skill: `skills/mdm-engineering` (a waiting record is re-decided when the lookup it reads changes, not only when an identifier it states arrives) and `skills/data-operations` (a reload does not re-merge unchanged records; the finish does).
