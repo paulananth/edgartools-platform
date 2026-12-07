@@ -18,7 +18,7 @@ settings or adjust workers.
 | Never | Instead |
 |---|---|
 | Connect as the owner, the loader or a runtime login to look | The diagnostic login (`DATA_URL`, `CONTROL_URL` and `CONFIG_URL`, in the stores folder's `reader.env`) |
-| Read business rows or print a connection URL | Use monitoring statistics and sanitized log counts. The reader's table grants are not a monitoring interface |
+| Read business rows or print a connection URL | Use monitoring statistics and sanitized log counts. Monitoring reads no table; reading tables to research data quality is [production support's](../production-support/SKILL.md#the-one-owner-and-what-it-reaches) duty |
 | End a session, cancel a query, vacuum, or change a setting | Report the finding; the operator decides |
 | Paste a statement's literals, or a log's DETAIL, STATEMENT or CONTEXT lines (they quote values from the data) | The script replaces literals and drops those lines; keep it that way |
 | Read the server log as an administrator role | The read-only log role (see Postgres logs) |

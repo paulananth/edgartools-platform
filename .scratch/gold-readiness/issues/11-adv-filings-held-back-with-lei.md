@@ -14,6 +14,6 @@ What reason does the mastering store hold for these filings, and is the LEI the 
 
 ## Parts
 
-- [ ] Read the hosted mastering store's held-back records, read-only, counts by reason for `iapd.adv.filings.v2`, and compare with the 95.
-- [ ] Decide the owner (mastering rule, source rule or none) and record the recommendation here. The operator decides.
+- [x] Read the hosted mastering store, read-only as `ops_reader` after its grants were restored (ticket 13), counts only: `mastering_deferred` holds no `iapd.adv.filings.v2` row, so the 95 are not set aside. All 95 are in the stage (`mastering_record`, `iapd.adv.filings.v2`), none has a binding of any source, and each has two open reviews, `binding_required` and `conflicting_identifiers`. Their identifiers are a CIK and a CRD (95 of 95), none an LEI, and no record carries an LEI in the stage column, so the LEI is not the cause: a CIK or CRD is already on another master. The feed holds 118 open `conflicting_identifiers` reviews over 37,174 stage records and 37,056 bound; 95 of the 118 are named by `adv_custody`. (2026-12-07 06:42 ET)
+- [ ] Decide the owner (mastering rule, source rule or none) and record the recommendation here. Recommendation: a mastering rule owns it, since the conflict is two masters claiming one identifier; read which namespace conflicts for the 118 and whether the other master is a duplicate. The operator decides.
 - [ ] Learning → skill: none, or the line the finding changes.

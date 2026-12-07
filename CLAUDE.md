@@ -32,6 +32,8 @@ never copies a rule, since copies drift (ticket 63, 2026-11-03; ticket 213).
 - **Before a load, or for delivery readiness, file changes, resource sizing and
   run recovery**: [data-operations](skills/data-operations/SKILL.md); before
   SEC, GLEIF or OpenFIGI loads also [the load sequence](docs/initial-and-daily-source-load.md).
+- **A load or pipeline failed, a load must restart, or loaded data looks wrong**:
+  [production-support](skills/production-support/SKILL.md) (the one owner: it reads the stores, Gold and the runs, and restarts a failed hosted load).
 - **Choosing or writing tests, starting a watcher, or copying files** (never copy without a check):
   [testing](skills/testing/SKILL.md).
 - **Starting, backing up or copying the local stores**:
