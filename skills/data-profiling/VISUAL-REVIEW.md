@@ -1,6 +1,6 @@
 # Visual review of profiling evidence
 
-Use after `profile_data.py run` and before `approve`. The page is a private, read-only aid for reviewing findings; it neither approves nor changes data.
+Use after a completed [initial profiling run](SKILL.md#run-this-phase) and before `approve`. The page is a private, read-only aid for reviewing findings; it neither approves nor changes data.
 
 ## Build a candidate summary
 

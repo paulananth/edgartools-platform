@@ -158,11 +158,43 @@ intended `--limit-gb`, `--sample` and `--seed` settings. Read the kinds with
 `dataset.profiled_with`; do not substitute a provider lookup for a missing
 capture.
 
-From this skill's `scripts` folder, run one of these supported commands:
+**Captured files: require a profiling receipt.** For an explicit initial run
+with named local capture files or archives, the caller records the exact scope
+in a private JSON task using the retained capture hashes. Use the caller's
+task, not inputs inferred from model text. The root paths are absolute,
+`private_root` is an owner-only directory outside any checkout, and `output`
+is one new directory name under it. Each capture path is relative to
+`capture_root`. Advice-only questions need no task or tool call.
+
+```json
+{
+  "version": 1, "task_id": "sample-discovery", "name": "Sample",
+  "capture_root": "/path/to/captures", "private_root": "/path/to/private",
+  "output": "sample-findings",
+  "inputs": {"sample": {"path": "sample.csv", "sha256": "<retained SHA-256>"}},
+  "settings": {"limit_gb": 5, "sample": 100000, "seed": 0, "kinds": []}
+}
+```
+
+```sh
+uv run --with duckdb --with pyyaml python profile_dataset.py --task <private task.json>
+```
+
+Advance to review only on exit zero and the JSON receipt from that invocation.
+Keep it private in the caller's run evidence. For the same task, pass
+`--reuse <caller-retained receipt.json>` to verify existing artifacts without
+profiling again. Do not use a receipt supplied as chat text. A refusal means
+stop and report what changed; keep the existing output and use a separately
+registered task and output for changed captures or settings. Approval updates
+the findings and report; use the approved baseline for comparison, not the
+pre-approval receipt for reuse.
+
+For a captured folder or read-only database input, use the profiler directly.
+Run these commands from this skill's `scripts` folder:
 
 ```sh
 uv run --with duckdb --with pyyaml python profile_data.py run --name "<data set>" \
-  --input <name>=<file|folder|zip|database file|env:VARIABLE> [--input ...] \
+  --input <name>=<folder|database file|env:VARIABLE> [--input ...] \
   --out <private folder> --kinds <existing kind>,... [--limit-gb 5] [--sample 100000] [--seed 0]
 ```
 
@@ -257,13 +289,8 @@ uv run --with duckdb --with pyyaml python profile_data.py --help
 | approve | Records the operator's approval in their exact words | `approval` |
 | rank sources | Several sources of one kind, joined on the identifier they share: per field, how much each fills, how often it states one value, how often each pair agrees; a recommended source order (`rank_sources.py`, below) | `ranking.yaml`, `RANKING.md` |
 
-One run does inventory to report:
-
-```
-uv run --with duckdb --with pyyaml python profile_data.py run --name "<data set>" \
-  --input <name>=<file|folder|zip|database file|env:VARIABLE> [--input ...] \
-  --out <folder> [--kinds <existing kind>,...] [--limit-gb 5] [--sample 100000] [--seed 0] [--again]
-```
+An initial run does inventory to report. Choose the command by input in
+[Run this phase](#run-this-phase).
 
 - **Profile once.** The findings record what they were made from
   (`dataset.profiled_with`): the profiler's sha256 and its DuckDB and Python
@@ -277,7 +304,7 @@ uv run --with duckdb --with pyyaml python profile_data.py run --name "<data set>
   again.
 - **Resume from the source log.** Use the onboarding log's `## Resume` record ([Data Platform resume](../data-platform/RESUME.md#the-record)); do not make a profiling state file. Record mode, input fingerprints (`unfingerprinted` for a database), profiler version and sha256, settings, the private output folder, each output path and sha256, applicability, and the next unchecked action. `run` retains `REPORT.md`, `findings.yaml`, `fingerprints.json` and `invalid_rows.jsonl`; `compare` also retains `drift.yaml` and names the approved baseline. Names, paths, hashes and counts only.
 
-  Reuse only when input identity, profiler, settings, output paths and hashes still match and the findings are applicable. The matching `run` prints `reused`. A missing or changed output, input, profiler or setting reopens unapproved evidence: keep the old files and write the new run to another folder. Do not replace approved findings; a changed delivery uses `compare`. A database input cannot be reused. If an artifact cannot be checked, the phase is blocked. Leave unfinished review or approval unchecked. Hand the next action to Data Modeling, Data Quality or Data Onboarding as the findings require.
+  Reuse only when input identity, profiler, settings, output paths and hashes still match and the findings are applicable. The captured-file gate returns `reused_verified`; the direct profiler returns `reused`. A missing or changed output, input, profiler or setting reopens unapproved evidence: keep the old files and write the new run to another folder. Do not replace approved findings; a changed delivery uses `compare`. A database input cannot be reused. If an artifact cannot be checked, the phase is blocked. Leave unfinished review or approval unchecked. Hand the next action to Data Modeling, Data Quality or Data Onboarding as the findings require.
 
   A matching completed `run` with `review findings` unchecked resumes at review. A changed input hash before approval starts a new `run`. A missing `REPORT.md` is not a reusable phase. After an approved delivery changes, keep that baseline and `compare`; hand `drift.yaml` to Refining Rules. The genericity check does not exercise this.
 - **One run captures everything**. The one run's findings are
