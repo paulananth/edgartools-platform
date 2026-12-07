@@ -610,8 +610,8 @@ def register(subparsers):
         schema.add_argument("--agent-role", default="rules_agent")
         schema.add_argument("--registrar-role", default="rules_governance",
                             help="The login that registers rules for MDM (`rules register`)")
-        schema.add_argument("--deployer-role", default="rules_policy_deployer",
-                            help="The group that may add to the policy table alone (`rules deploy`)")
+        schema.add_argument("--deployer-role", default=None,
+                            help="The group that may add to the policy table alone (`rules deploy`); named where provisioning made it")
         schema.set_defaults(handler=_handle)
     deploying = commands.add_parser("deploy", help="Deploy the merge rules: add the rules files' policy to the policy table "
                                     "and write nothing else (rerunning changes nothing); a run uses no rule that is not deployed")

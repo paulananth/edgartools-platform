@@ -77,7 +77,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    Run it once: a second run is refused at its first insert, since every version exists, and changes nothing; to check, count `rdm.code_set_version` (one per pin) and `rdm.published_code`. Done when every pin reads `pin ok` and
    `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
 5. **Registration login.** With `owner.env` sourced, `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to
-   the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role`, `rules_policy_deployer`, may add to
+   the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role rules_policy_deployer` (named where provisioning made the group) may add to
    `rules.policy` and read it, and nothing else; the loader's role reads it).
 6. **Source configurations.** `edgar-warehouse rules check` (every source, offline), then, with `governance.env`
    sourced, `edgar-warehouse rules register`. Done when it prints a digest for the merge rules and every Dataset Contract.
