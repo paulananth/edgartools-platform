@@ -10,9 +10,6 @@ from edgar_warehouse.mdm import commands as commands
 @pytest.mark.parametrize("argv,function", [
     (["mdm", "check-connectivity"], "check_connectivity"),
     (["mdm", "steward", "split", "--merge", "m", "--by", "Sam", "--reason", "wrong", "--policy-digest", "d"], "steward_split"),
-    (["mdm", "steward", "resolve", "--subject", "s", "--result", "merge", "--by", "Sam", "--reason", "same",
-      "--policy-digest", "d"], "steward_resolve"),
-    (["mdm", "clear-source", "--source", "openfigi.security.v4"], "clear_source"),
 ])
 def test_each_command_runs_its_function(monkeypatch, argv, function):
     called = []
@@ -32,29 +29,6 @@ def test_a_split_previews_unless_confirmed_and_needs_who_and_why():
         del argv[at:at + 2]
         with pytest.raises(SystemExit):
             parser.parse_args(argv)
-
-
-def test_a_resolution_previews_unless_confirmed_and_needs_a_result_who_and_why():
-    parser = build_parser()
-    resolve = ["mdm", "steward", "resolve", "--subject", "s", "--result", "exclude", "--by", "Sam", "--reason", "other",
-               "--policy-digest", "d"]
-    assert parser.parse_args(resolve).confirm is False and parser.parse_args([*resolve, "--confirm"]).confirm is True
-    for missing in ("--subject", "--result", "--by", "--reason", "--policy-digest"):
-        argv = resolve[:]
-        at = argv.index(missing)
-        del argv[at:at + 2]
-        with pytest.raises(SystemExit):
-            parser.parse_args(argv)
-    with pytest.raises(SystemExit):
-        parser.parse_args([*resolve[:resolve.index("--result") + 1], "drop", *resolve[resolve.index("--result") + 2:]])
-
-
-def test_clearing_a_source_previews_unless_confirmed_and_needs_the_source():
-    parser = build_parser()
-    clear = ["mdm", "clear-source", "--source", "x.v1"]
-    assert parser.parse_args(clear).confirm is False and parser.parse_args([*clear, "--confirm"]).confirm is True
-    with pytest.raises(SystemExit):
-        parser.parse_args(["mdm", "clear-source"])
 
 
 def test_init_takes_only_the_runtime_role():

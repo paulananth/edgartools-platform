@@ -57,31 +57,6 @@ def steward_split(args) -> int:
     return 0
 
 
-def steward_resolve(args) -> int:
-    """Close a `conflicting_identifiers` review (ticket 207): previews unless `--confirm`."""
-    from functools import cache
-
-    from edgar_warehouse.mastering import steward
-    from edgar_warehouse.mastering.store import open_store
-    from edgar_warehouse.rules import registry
-    from edgar_warehouse.workers.mastering_merge import _settings
-
-    at = datetime.now(timezone.utc).isoformat()
-    engine = mdm_engine(restricted=True)
-    rules = registry.engine()
-    db = open_store(engine)
-    manifest = {"policy_digest": args.policy_digest, "as_of": at}
-    try:
-        report = steward.resolve(db, cache(lambda kind: _settings(rules, manifest, kind)), subject=args.subject,
-                                 result=args.result, actor=args.by, reason=args.reason, at=at, confirm=args.confirm)
-    finally:
-        db.close()
-        engine.dispose()
-        rules.dispose()
-    print(json.dumps(report, sort_keys=True))
-    return 0
-
-
 def open_mastering_runs() -> list[str]:
     """The Bookkeeping runs of a mastering target that are running. A worker between two merge transactions holds no kind lock,
     so the store's own quiet check cannot see that a load goes on: this is the other half of it."""
@@ -100,32 +75,6 @@ def _refuse_while_loading(action: str) -> bool:
               f"{', '.join(open[:3])}); wait for the loads to end", file=sys.stderr)
         return True
     return False
-
-
-def clear_source(args) -> int:
-    """Restart one source from empty (the `data-operations` skill): previews unless `--confirm`."""
-    if _refuse_while_loading("Clearing"):
-        return 1
-    from edgar_warehouse.mastering import clear
-    from edgar_warehouse.mastering.store import open_store
-
-    # The owner login: the runtime role may not delete decisions, which are the record of what was decided.
-    from edgar_warehouse.database_connections import owner_engine
-
-    from edgar_warehouse.mastering.store import NotQuiet
-
-    engine = owner_engine("mdm")
-    db = open_store(engine)
-    try:
-        report = clear.clear(db, args.source, confirm=args.confirm)
-    except (ValueError, NotQuiet) as refused:
-        print(f"Clearing stopped: {refused}", file=sys.stderr)
-        return 1
-    finally:
-        db.close()
-        engine.dispose()
-    print(json.dumps(report, sort_keys=True))
-    return 0
 
 
 def _print_mdm_report(read) -> int:

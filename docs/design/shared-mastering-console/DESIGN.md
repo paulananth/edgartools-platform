@@ -31,7 +31,7 @@ Each screen shows which question a rule answers.
 | Registration | `frozen.register` through `rules register` | Nothing; registering stays a command |
 | Rules a run used | `rules_used` (`Rules.history/body`) | Shows them for a run |
 | Merge | `mastering/merge.py` `merge_file` | Never writes a golden record |
-| Stewardship | `mastering/steward.py` `split/resolve` | Preview and confirm only |
+| Stewardship | `mastering/steward.py` `split` | Preview and confirm only |
 | Catalog | `rules/catalog.py`; OpenMetadata is published to, not authored in | Nothing |
 
 There is no save, prove, approve or activate step for a rule. Older notes and skills that still mention one are wrong; fix them in a separate change, and do not bring the step back to match them.
