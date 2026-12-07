@@ -152,6 +152,7 @@ links:
   source_code: sec.nport.security.v2
   to_part: security
   source_key: security_key
+  inclusion: 0.99
 time:
   as_of: period
   as_at: filed
