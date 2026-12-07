@@ -10,7 +10,8 @@ effort. PR #2446's ticket 08 keeps its own rebuild part; this one is the final p
 
 ## Parts
 
-- [ ] PR #2446 is merged to `main` (open today: `gh pr view 2446` reports OPEN), so the declared shares the rebuild reads are on `main`.
+- [x] The declared shares are on `main` (#2446, #2450, #2456, #2458 merged). (2026-12-06 21:06 ET)
+- [x] Dress rehearsal, before the N-PORT reload (operator: "go for step 1", 2026-12-06 21:06 ET), `snowflake_deploy.py gold` as the deployer from a worktree at `main` (5d02206f0), 38 s: dbt reports 190 nodes (115 views and 75 tests): 188 pass, 1 test fails, 1 view is skipped. The failing test is `nport_holding_security_key_resolves` (77.07% against its declared 0.99, silver still holds the old keys); the skipped view is `fact_nport_holding`, which waits on that test. Every other link test passes, so the reload is the only blocker left.
 - [ ] Run `uv run --extra mirror python skills/data-platform/scripts/snowflake_deploy.py gold` from the agent worktree, with the
   expected view and test counts from the render stated before the run.
 - [ ] Read back: 115 views exist, 75 link tests run, and each failing test is named with its count. Target: no failing test, or each
