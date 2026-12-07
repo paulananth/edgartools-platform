@@ -382,7 +382,7 @@ def test_the_plan_names_what_load_would_finish_leave_and_load_and_does_nothing(t
                     "finishable_runs": ["old-1"],
                     "left_as_they_are": {"old-rules-1": "blocked under other rules (example-1)",
                                          "pinned-1": "pinned to other worker code (source.read)"},
-                    "blocked": None}
+                    "blocked": None, "revision": 0}
     # Only reads: the runs and their pins. Nothing is prepared, submitted or driven.
     assert {c[:2] for c in commands.calls} <= {("bookkeeping", "runs"), ("workers", "describe")}
 
@@ -403,7 +403,7 @@ def test_the_plan_flag_prints_the_plan_and_the_capture_run_is_only_needed_to_loa
         def __init__(self, **_):
             pass
 
-        def plan(self, *, capture):
+        def plan(self, *, capture, facts=None, revision=None):
             return {"documents": 3, "capture": str(capture)}
 
         def close(self):
@@ -411,7 +411,7 @@ def test_the_plan_flag_prints_the_plan_and_the_capture_run_is_only_needed_to_loa
 
     monkeypatch.setattr(loading, "Loader", Stub)
     base = dict(source="example", target="by_letter", capture=tmp_path, stores=tmp_path, workers=1, bundles=1,
-                minutes=1, as_of=None, fact=None, file=None)
+                minutes=1, as_of=None, fact=None, file=None, revision=None)
 
     assert loading._handle(type("Args", (), {**base, "plan": True, "capture_run": None})()) == 0
     assert json.loads(capsys.readouterr().out) == {"documents": 3, "capture": str(tmp_path)}
@@ -740,3 +740,8 @@ def test_a_target_that_masters_nothing_builds_no_links(tmp_path, monkeypatch):
     found.target = "everything"
     assert found.build_links() is None and commands.calls == []
 
+
+def test_a_plan_states_the_revision_the_load_would_give_so_it_can_be_compared_with_what_the_store_holds(tmp_path, monkeypatch):
+    folder = capture(tmp_path / "c", "letters/a.json")
+    assert loader(tmp_path, monkeypatch, Recorded()).plan(capture=folder, revision=7)["revision"] == 7
+    assert loader(tmp_path, monkeypatch, Recorded()).plan(capture=folder)["revision"] == 0  # a capture that states no date, no revision given

@@ -1526,14 +1526,69 @@ def plan(subpipeline: dict, env: dict) -> str:
     return "; ".join(plan_one(one, env) for one in loads(subpipeline)) or f"no delivery: {NO_DELIVERY}"
 
 
+def dataset_codes(source: str) -> list[str]:
+    """The Dataset Contracts a source states: the codes its records carry in the Stage."""
+    body = yaml.safe_load((ROOT / "sources" / source / "source.yaml").read_text()) or {}
+    return sorted(body.get("dataset_contracts") or {})
+
+
+@functools.cache
+def _held_at(url: str, code: str, revision: int) -> tuple[int, int] | None:
+    """(records of `code` the Stage holds at `revision`, the highest revision it holds for `code`), one scan of that source's
+    records; None when the store cannot be read (the plan then says it did not compare, never that nothing is held)."""
+    import contextlib
+
+    try:
+        import psycopg2
+
+        with contextlib.closing(psycopg2.connect(url.replace("postgresql+psycopg2", "postgresql"), connect_timeout=10)) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SET statement_timeout = '180s'")
+                cursor.execute("SELECT count(*) FILTER (WHERE r = %s), coalesce(max(r), 0) FROM "
+                               "(SELECT (body::jsonb->>'revision')::bigint AS r FROM mdm.mastering_record WHERE source_code = %s) t",
+                               (revision, code))
+                at, highest = cursor.fetchone()
+                return int(at), int(highest)
+    except Exception:  # noqa: BLE001  nothing about the connection is reported
+        return None
+
+
+def held_at(env: dict, codes: list[str], revision: int) -> dict[str, tuple[int, int]] | None:
+    """For each source code the Stage holds records of at `revision`: (how many, the highest revision it holds); None when
+    the store cannot be read, or names no database."""
+    url = data_url(env)
+    if not url:
+        return None
+    found = {code: _held_at(url, code, revision) for code in codes}
+    if any(held is None for held in found.values()):
+        return None
+    return {code: held for code, held in found.items() if held[0]}
+
+
+def revision_advice(revision: int, held: dict[str, tuple[int, int]]) -> str:
+    """What to say when the revision a load would give is one the Stage already holds records at. A plan counts every document of a
+    delivery, whatever the Change Journal will leave out, so this is advice for the case that matters, never a refusal: if the source's
+    rules changed since those records were loaded, the Stage refuses the changed records at that revision ("Source native revision
+    has contradictory publications"), after the delivery is prepared."""
+    if not held:
+        return ""
+    highest = max(top for _, top in held.values())
+    return (f"revision {revision} already holds {sum(n for n, _ in held.values())} records of {', '.join(sorted(held))}: a source whose "
+            f"rules changed since then is refused there. Reload with force publish (an automatic revision) or give the delivery a revision above {highest}")
+
+
 def plan_one(subpipeline: dict, env: dict) -> str:
     done = subprocess.run([*ENGINE, "load", *arguments(subpipeline), "--plan"], env=env, cwd=ROOT, capture_output=True, text=True)
     found = re.search(r"\{.*\}", done.stdout, re.S)
     try:
         body = json.loads(found.group(0))
-        return (f"documents {body.get('documents')} bundles {body.get('bundles')} blocked {body.get('blocked')} "
+        line = (f"documents {body.get('documents')} bundles {body.get('bundles')} blocked {body.get('blocked')} "
                 f"open runs: {len(body.get('finishable_runs') or [])} to finish first, "
                 f"{len(body.get('left_as_they_are') or {})} left")
+        if isinstance(body.get("revision"), int) and body.get("documents") and not body.get("finishable_runs"):
+            held = held_at(env, dataset_codes(subpipeline["source"]), body["revision"])
+            line += " | revision not compared: the store could not be read" if held is None else (f" | {revision_advice(body['revision'], held)}" if held else "")
+        return line
     except (AttributeError, ValueError):
         return "no plan: " + (done.stderr.strip().splitlines() or ["?"])[-1][:140]
 
