@@ -164,10 +164,13 @@ edgar-warehouse load \
 - **A capture left by `provider.capture` has no `receipts.jsonl`.** Run
   `scripts/capture_receipts.py <capture folder>` once: it writes one receipt per
   file and never replaces a receipts file.
-- **A reload whose inputs changed needs `--revision N`** (default: the revision the delivery's date gives, which the
-  load prints, else 0). A changed input (a new Name Matching, say) changes a record under the
+- **A reload whose inputs changed needs a new revision** (default: the revision the delivery's date gives, which the
+  load prints, else 0). A changed input (a new Name Matching, a changed source rule) changes a record under the
   same revision, and the Stage refuses it ("Source native revision has
-  contradictory publications"): pass a revision higher than the last load's.
+  contradictory publications"), after the delivery is prepared. `load_jobs.py --plan` says it first: its line for a
+  delivery names the revision it would give and, when the Stage already holds records of the source at it, what to do. The
+  automatic way is force publish (a revision from the load's time and the delivery's place, which keeps the deliveries'
+  order); the other is a `revision:` above the last load's in the delivery's `inputs.yaml`.
 - **Plan when in doubt.** Add `--plan` (no `--capture-run` needed) before claiming or
   starting a load you doubt (a changed rule or capture); a routine load needs none. It changes nothing and prints which open runs `load` would
   finish, which it would leave and why (a run pinned to old worker code is

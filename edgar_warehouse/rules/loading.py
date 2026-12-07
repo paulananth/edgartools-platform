@@ -285,10 +285,11 @@ class Loader:
         """The capture's documents this target reads, in bundles of the source's limit."""
         return cut_bundles(self.reading, self.target, capture)
 
-    def plan(self, *, capture: Path) -> dict:
+    def plan(self, *, capture: Path, facts: list[str] | None = None, revision: int | None = None) -> dict:
         """What `load` would do, read-only: no bundle is prepared, no run submitted or driven. The runs it
         would finish, the runs it would leave and why (their documents then load again in new runs), a
-        blocked run that would stop it, and the documents and bundles."""
+        blocked run that would stop it, the documents and bundles, and the revision the load would give them (the one it
+        is given, else the delivery's date), so a plan can be compared with the revisions the store holds."""
         plan = {"source": self.source, "target": self.target, "blocked": None}
         try:
             plan["finishable_runs"], plan["left_as_they_are"] = self.open_runs()
@@ -297,7 +298,7 @@ class Loader:
             plan["blocked"], plan["finishable_runs"], plan["left_as_they_are"] = str(stopped), None, None
         cut = self.cut(capture)
         plan.update(documents=len({k for b in cut for k in b}), bundle_size=self.reading["execution"]["max_artifacts"],
-                    bundles=len(cut))
+                    bundles=len(cut), revision=self.delivery(capture, facts or [], revision)[1])
         preparation = self.reading["bookkeeping"]["targets"][self.target].get("preparation")
         if preparation:
             plan["preparation"] = preparation
@@ -412,7 +413,7 @@ def _handle(args) -> int:
         loader = Loader(source=args.source, target=args.target, stores=args.stores.expanduser(),
                         workers=args.workers, minutes=args.minutes, at_a_time=args.bundles)
         if args.plan:
-            print(json.dumps(loader.plan(capture=args.capture), indent=1, sort_keys=True))
+            print(json.dumps(loader.plan(capture=args.capture, facts=args.fact or [], revision=args.revision), indent=1, sort_keys=True))
             return 0
         if not args.capture_run:
             raise RunStopped("--capture-run is required unless --plan")
