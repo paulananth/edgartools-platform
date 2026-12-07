@@ -35,4 +35,4 @@ Also found dead beside them and removed: `Store.bind_record`, `Store.has_open_re
 
 - [x] Both commands, `mastering/clear.py`, `steward.resolve`, the three store methods and their tests are removed; the CLI, the docs, the skills and the rules comment name only what remains (2026-12-07 18:29 ET)
 - [ ] Decide `check-connectivity` (a duplicate of the readiness gate?) and the five unused store methods named above: each needs its callers shown first.
-- [ ] Learning → skill: `skills/data-operations/SKILL.md` ("A source loaded under rules that no longer fit it"), done above, or none.
+- [x] Learning → skill: `skills/data-operations/SKILL.md` ("A source loaded under rules that no longer fit it": load it again; no command clears a source) (2026-12-07 18:30 ET)

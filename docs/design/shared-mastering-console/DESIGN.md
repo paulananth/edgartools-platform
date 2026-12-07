@@ -46,7 +46,7 @@ There is no save, prove, approve or activate step for a rule. Older notes and sk
 | Try records | Invented records run through the real engine, baseline against the change: created, joined, waiting or review, and the fields that changed | A disposable local store (`local-test-stores.py up`), never the shared or hosted one |
 | Golden record | Source contributions, identifier holders, history and open review reasons | Read the MDM store |
 
-Steward actions (resolve a review, split two identities) come after these: preview first, then one confirmed call to `steward.resolve/split`. The confirm re-reads the review under the store's lock and refuses if it changed since the preview.
+The steward action (split two identities) comes after these: preview first, then one confirmed call to `steward.split`. The confirm re-reads the merge under the store's lock and refuses if it changed since the preview.
 
 ## What the merge must keep (the engine's own rules)
 

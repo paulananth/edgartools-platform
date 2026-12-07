@@ -199,7 +199,8 @@ What it does, in order:
    something in that slice changed: find what before the load spends hours.
    **Force publish** (`load --force`) is the explicit exception: it ignores the Change Journal and processes every
    document of the source again, as a new publication of the capture run (`<run>+force-<time>`); the journal records
-   it as forced. Use it when the result must be made again whatever the journal holds (to rebuild from retained files). Never for a daily run. Through the pipeline: `infra/load-pipeline/load.sh --force`
+   it as forced. Use it when the result must be made again whatever the journal holds (to rebuild from retained files). Never for a daily run.
+   Through the pipeline: `infra/load-pipeline/load.sh --force`
    (every load job, or the named ones); its fresh `RUN` label keeps the forced load's state apart from the earlier one.
 
 It prints one line per bundle as it goes. At the end it prints a JSON
