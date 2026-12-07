@@ -1,6 +1,6 @@
 # The insider tables: load them or take their links out of Gold
 
-Status: open
+Status: resolved
 Priority: P2
 Type: grilling
 
@@ -14,13 +14,13 @@ Carries PR #2446's ticket 08 part "`insider_position_issuer_cik` and `insider_re
 
 Should the insider tables be loaded for Gold now, or should their issuer links leave Gold's scope until the load exists?
 
-Recommendation: take the two links out of Gold's scope now and keep the tables in silver. Loading them is a source onboarding
-(its own approval), and Gold does not need them for the 13F holdings requirement the configuration names.
+The ticket's first recommendation (take the links out of scope) assumed loading is a source onboarding. It is not: `sec.ownership` is a
+configured source (`ownership` and `ownership-silver` in `rules/load-jobs.yaml`, 139 MB captured on this machine), so loading is a load.
+Revised recommendation: load them.
 
 ## Parts
 
-- [ ] Operator's decision recorded here, one question at a time: load or take out of scope.
-- [ ] If out of scope: the two links drop from `destination/gold/gold.yaml` with a requirement or are declared not in scope, and
-  the rendered test count falls by two (the render's count, not a copied number).
-- [ ] If loaded: a separate onboarding ticket is opened, and this ticket waits for its load count.
-- [ ] Learning → skill: data-modeling `GOLD.md` (a link with no loaded table is scoped out of Gold, not left failing).
+- [x] Operator's decision: load the insider tables (AskUserQuestion, one question, recommendation "Load them"). (2026-12-06 19:36 ET)
+- [ ] ~~If out of scope: the two links drop from `destination/gold/gold.yaml`~~ not taken: the operator chose to load.
+- [x] If loaded: the load is ticket 12, and ticket 10 waits for its count. (2026-12-06 19:36 ET)
+- [x] Learning → skill (2026-12-06 19:36 ET): none beyond ticket 02's line in `skills/data-modeling/GOLD.md`; a link whose table is not loaded is read from the link measure (`link_shares.py`), and the cause (not loaded, or the link is wrong) is told by the table's row count before any scope change.
