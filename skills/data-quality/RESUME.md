@@ -17,6 +17,17 @@ Record paths, hashes, counts and decisions, not data values or credentials.
 Select the earliest invalidated action or first unchecked action; skip earlier
 verified steps whose evidence still matches. Retain the old evidence marked stale.
 
+## Resume an entity trace
+
+Keep follow-up probes in the existing audit record, or in the source's
+`## Resume` for source work. For each group, keep the observation, question,
+owner, bound, evidence reference and next unchecked action. Reuse a completed
+probe only for the same population, snapshot and generations, rule and
+evaluator revisions, and artifact hashes. When a pin changes, reopen the
+affected probe and its dependent conclusions; retain the prior evidence as
+stale and leave unrelated verified groups intact. A missing required artifact
+blocks that conclusion; it is not a clean result.
+
 ## Add draft rules with TestGen
 
 When TestGen is requested, use DataKitchen TestGen to define and measure draft
