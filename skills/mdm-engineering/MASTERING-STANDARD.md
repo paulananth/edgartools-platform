@@ -121,6 +121,8 @@ different business actions.
 
 ## Proof for a mastering change
 
+[Qualifying a match or classification rule](QUALIFYING-RULES.md) says how to draw, label and measure a rule's precision.
+
 Explicit expected answers for create, join, review, wait and release, field conflicts, correction, unchanged replay, split
 exclusion and failure rollback, for each source route, not one generic happy path. Required counterexamples: similar
 names with contradictory authoritative identifiers do not consolidate; two people with one name stay separate; an organization
