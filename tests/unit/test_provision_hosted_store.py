@@ -61,7 +61,7 @@ def test_every_file_moves_to_the_new_instance_and_only_the_administrator_takes_a
 def test_missing_duty_files_are_made_private_with_a_new_password_and_none_is_replaced(tmp_path):
     (tmp_path / "worker.env").write_text(duty_file("postgresql://edgar_loader:keep-invented@h:5432"))
     made = ensure_files(tmp_path, "new.invalid", 5432, {"user": "admin", "password": "a-new"})
-    assert made == ["owner.env", "governance.env", "reader.env"]
+    assert made == ["owner.env", "governance.env", "reader.env", "rules-deployer.env"]
     assert read_url(tmp_path, "worker.env").endswith("keep-invented@h:5432/data")  # an existing file is left as it is
     reader = read_url(tmp_path, "reader.env")
     assert reader.startswith("postgresql://ops_reader:") and reader.endswith("@new.invalid:5432/data") and "a-new" not in reader
@@ -120,7 +120,7 @@ class _Server:
 
 
 HELD = {"edgar_loader": ("l-invented", set(DATABASES)), "governance": ("g-invented", set(DATABASES)),
-        "ops_reader": ("r-invented", set(DATABASES))}
+        "ops_reader": ("r-invented", set(DATABASES)), "rules_deployer": ("d-invented", {"config"})}
 
 
 def test_the_logins_groups_and_memberships_of_each_duty_are_made():
@@ -131,7 +131,7 @@ def test_the_logins_groups_and_memberships_of_each_duty_are_made():
     assert "give ops_reader pg_monitor: sessions, locks and statistics, no table" in steps
     assert "data: connect for edgar_loader, governance (never TEMPORARY: run-time code creates no table)" in steps
     assert "control: connect for edgar_loader, governance (never TEMPORARY: run-time code creates no table)" in steps
-    assert "config: connect for edgar_loader, governance (never TEMPORARY: run-time code creates no table)" in steps
+    assert "config: connect for edgar_loader, governance, rules_deployer (never TEMPORARY: run-time code creates no table)" in steps
     assert "config: connect for ops_reader" in steps
     assert DATABASES == ("data", "control", "config")
 
@@ -328,3 +328,12 @@ def test_listing_changes_nothing_and_a_schema_the_administrator_cannot_change_is
 def test_a_revoke_that_changed_nothing_is_refused_because_the_administrator_does_not_own_the_schema():
     with pytest.raises(Refused, match=r"data\.mdm: PUBLIC keeps CREATE \(the administrator does not own the schema\)"):
         close_public_create(_Schemas(keeps=True), "data", confirm=True)
+
+
+def test_the_rules_deployer_is_one_login_on_the_config_database_alone_in_its_own_group():
+    steps = provision(_Server(), HELD, "admin", confirm=False)
+    assert "create login rules_deployer" in steps and "put rules_deployer in rules_policy_deployer" in steps
+    assert "config: connect for edgar_loader, governance, rules_deployer (never TEMPORARY: run-time code creates no table)" in steps
+    assert "data: connect for edgar_loader, governance (never TEMPORARY: run-time code creates no table)" in steps
+    assert "control: connect for edgar_loader, governance (never TEMPORARY: run-time code creates no table)" in steps
+    assert not any("rules_deployer" in step and "silver" in step for step in steps)

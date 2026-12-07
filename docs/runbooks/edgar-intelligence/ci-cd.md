@@ -13,7 +13,7 @@ Copying files into a folder named final establishes neither.
 | --- | --- |
 | Author | data-onboarding creates a source; refining-rules changes an existing source/domain. The exact configuration and generated documents are versioned. |
 | Check | Validate only changed documents locally; CI checks the full Rules tree ([LOAD](../../../skills/data-onboarding/LOAD.md)). |
-| Deploy | The rules files ship with the image. `rules register` registers the merge rules and Dataset Contracts in the destination's MDM. |
+| Deploy | The rules files ship with the image, and no rule is applied by shipping them or by a load. `rules deploy` (the `rules_deployer` login, which adds to the policy table and nothing else) deploys the merge rules on purpose; a run whose files' policy is not deployed stops. `rules register` registers the Dataset Contracts. |
 | Operate | data-operations checks the completed delivery, capacity and dependencies, then submits/resumes and verifies through Bookkeeping and Change Journal. |
 
 Keep a release record referencing the source configuration, dataset/matching/

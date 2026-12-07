@@ -262,7 +262,7 @@ def test_registered_preparation_uses_the_selected_worker_environment_and_dispose
     monkeypatch.setattr(registry, "policy", lambda conn, digest: None)
     # The value is only a presence marker: connection construction is stubbed above.
     selected["DATA_URL"] = "invented-present"
-    with pytest.raises(RunStopped, match="registered mastering policy"):
+    with pytest.raises(RunStopped, match="deployed mastering policy"):
         with preparation.registered_store("invented-policy", selected):
             pytest.fail("unregistered policy was admitted")
     assert seen == [(selected, True), "rules disposed", "disposed"]

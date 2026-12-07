@@ -435,7 +435,7 @@ The steps below are what it runs, for a run you drive by hand.
 1. For a combined run already submitted in Parse, retain its `run_id` and
    continue its declared steps. Otherwise submit:
    `edgar-warehouse rules run --source <name> --target <merge target> --input-manifest <uri> --input-sha256 <sha256>`.
-   A source with a `dataset_contracts` section is registered in MDM first (`rules register`; `load` does it).
+   A source with a `dataset_contracts` section is registered in MDM first (`rules register`; `load` does it). A merge rule is never registered by a load: `rules deploy` deploys it on purpose, and a run whose files' policy is not deployed stops.
 2. Work **each declared profile in dependency order**: `source.read`,
    `mdm.prepare`, `mastering.merge`. For example:
    `edgar-warehouse workers work mdm.prepare <run_id> --reports <uri> --limit 100`.

@@ -26,7 +26,8 @@ def _handle(args):
 
         owner = get_engine(owner_url("rules"))
         try:
-            result = migrate(owner, agent_role=args.agent_role, registrar_role=args.registrar_role)
+            result = migrate(owner, agent_role=args.agent_role, registrar_role=args.registrar_role,
+                             deployer_role=args.deployer_role)
         finally:
             owner.dispose()
     elif args.rules_command == "entity-types":
@@ -34,6 +35,13 @@ def _handle(args):
                    "entity_types": ",".join(found["types"]), "rule_id": found.get("rule_id")}
                   for kind, name, path in files.documents() if kind == "source"
                   for code, found in sorted(files.entity_types(files.load_source(path)).items())]
+    elif args.rules_command == "deploy":
+        deployer = get_engine()  # the duty file sourced: the deployer's login can add a policy and write nothing else
+        try:
+            with deployer.begin() as conn:
+                result = frozen.is_deployed(conn, Path(args.root)) if args.check else frozen.deploy(conn, Path(args.root))
+        finally:
+            deployer.dispose()
     elif args.rules_command == "register":
         # The store owner's connection: the runtime login cannot add to MDM's registry.
         from edgar_warehouse.database_connections import owner_url
@@ -41,7 +49,7 @@ def _handle(args):
         owner = get_engine(owner_url("rules"))  # the governance file: the registration login adds to the registry
         try:
             with owner.begin() as conn:
-                result = frozen.register(conn, args.source or None, Path(args.root))
+                result = frozen.register(conn, args.source or None, Path(args.root), policy=not args.no_policy)
         finally:
             owner.dispose()
     else:
@@ -602,11 +610,19 @@ def register(subparsers):
         schema.add_argument("--agent-role", default="rules_agent")
         schema.add_argument("--registrar-role", default="rules_governance",
                             help="The login that registers rules for MDM (`rules register`)")
+        schema.add_argument("--deployer-role", default=None,
+                            help="The group that may add to the policy table alone (`rules deploy`); named where provisioning made it")
         schema.set_defaults(handler=_handle)
+    deploying = commands.add_parser("deploy", help="Deploy the merge rules: add the rules files' policy to the policy table "
+                                    "and write nothing else (rerunning changes nothing); a run uses no rule that is not deployed")
+    deploying.add_argument("--root", default=str(files.ROOT))
+    deploying.add_argument("--check", action="store_true", help="Only say whether the rules files' policy is deployed (reads, writes nothing)")
+    deploying.set_defaults(handler=_handle)
     registering = commands.add_parser("register", help="Register the merge rules and the sources' Dataset Contracts "
                                       "for MDM from the files (rerunning changes nothing)")
     registering.add_argument("--source", action="append", help="Only this source (repeatable); default every source")
     registering.add_argument("--root", default=str(files.ROOT))
+    registering.add_argument("--no-policy", action="store_true", help="Register the Dataset Contracts only: the merge rules are deployed by `rules deploy`")
     registering.set_defaults(handler=_handle)
     mapping = commands.add_parser(
         "mapdoc", help="The Mapping Documents (spreadsheets) generated from the rules files")

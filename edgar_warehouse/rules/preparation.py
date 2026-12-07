@@ -43,7 +43,7 @@ def registered_store(policy_digest, environment):
         finally:
             rules.dispose()
         if policy is None:
-            raise RunStopped("Automatic preparation requires the load's registered mastering policy")
+            raise RunStopped("Automatic preparation requires the load's deployed mastering policy: deploy the rules first (`rules deploy`)")
         store = open_store(engine)
         yield store
     finally:

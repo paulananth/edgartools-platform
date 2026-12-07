@@ -36,13 +36,16 @@ OWNER_FILE = "owner.env"
 # Each duty: its file, its login, the databases it connects to and the group roles that carry its privileges. A group holds
 # what its store's `init` grants it; the login holds nothing of its own, so no login can create anything (ddl_free checks the loader).
 RUNTIME_ROLES = ("mdm_runtime", "rdm_runtime", "rules_agent", "bookkeeping_runtime", "change_journal_runtime", "silver_runtime")
+CONFIG_ONLY = ("config",)  # the Rules Database alone
 LOADER = "edgar_loader"
 GOVERNANCE = "governance"
+RULES_DEPLOYER = "rules_deployer"  # the agent that deploys a merge rule: adds a policy to the Rules Database's policy table, nothing else
 READER = "ops_reader"  # production support: sessions, locks and statistics (pg_monitor) and SELECT on every table, never a write
 DUTIES = {
     "worker.env": (LOADER, DATABASES, RUNTIME_ROLES),
     "governance.env": (GOVERNANCE, DATABASES, ("mdm_governance", "rules_governance")),
     "reader.env": (READER, DATABASES, ("pg_monitor",)),
+    "rules-deployer.env": (RULES_DEPLOYER, CONFIG_ONLY, ("rules_policy_deployer",)),
 }
 # Groups put into other groups: the Bookkeeping worker duty, and the Rules agent's access for Rules governance.
 GROUPS = {"bookkeeping_control": ("bookkeeping_runtime",), "rules_agent": ("rules_governance",)}

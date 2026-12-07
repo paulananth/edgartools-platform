@@ -93,8 +93,9 @@ edgar-warehouse load --source <name> --target <target> --capture <capture folder
 
 `load` does the whole path for one source's target ([data-operations](../data-operations/SKILL.md#load-a-capture)):
 
-1. It registers the merge rules and the source's Dataset Contracts from the files, in the config database's `rules` schema
-   (`rules register`; registering what is registered changes nothing).
+1. It registers the source's Dataset Contracts from the files, in the config database's `rules` schema
+   (`rules register --no-policy`; registering what is registered changes nothing). It registers no merge rule: the rules files'
+   policy must already be deployed (`rules deploy`, below), or the load stops before it reads a document.
 2. It cuts the capture into bundles and leaves out every document the Change Journal holds as processed
    under these rules.
 3. It submits each bundle (`rules run`) and drives it to `complete`.

@@ -72,12 +72,13 @@ def _exact(size: int):
     return String(size).with_variant(VARCHAR(size, charset="utf8mb4", collation="utf8mb4_0900_bin"), "mysql")
 
 
-def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None = None) -> dict:
+def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None = None, deployer_role: str | None = None) -> dict:
     """Create the tables (rerunning changes nothing). On PostgreSQL they sit in the `rules` schema. The agent
     role, when named, may add to `rules_used` and to a draft, and read the registry, which the workers read; the
-    registrar role, when named, may add to the registry. Nothing may change or delete a row."""
+    registrar role, when named, may add to the registry; the deployer role, when named, may add to the policy table and read it, and
+    nothing else. Nothing may change or delete a row."""
     made = tables(engine.dialect.name)
-    roles = [role for role in (agent_role, registrar_role) if role]
+    roles = [role for role in (agent_role, registrar_role, deployer_role) if role]
     if any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", role) for role in roles):
         raise Blocked("A role is a plain role name")
     postgres = engine.dialect.name == "postgresql"
@@ -88,7 +89,8 @@ def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None
             target.create(conn, checkfirst=True)
         grants = [(agent_role, "SELECT, INSERT", [TABLE, DRAFT]),
                   (agent_role, "SELECT", ["policy", "dataset_reading"]),
-                  (registrar_role, "SELECT, INSERT", ["policy", "dataset_reading"])]
+                  (registrar_role, "SELECT, INSERT", ["policy", "dataset_reading"]),
+                  (deployer_role, "SELECT, INSERT", ["policy"])]
         for role, privileges, names in grants:
             if not role:
                 continue

@@ -38,12 +38,35 @@ def export(kind: str, name: str, root: Path | None = None) -> dict:
     return of(kind, name, files.LAYOUT[kind][0](found[(kind, name)]))
 
 
-def register(conn, sources: list[str] | None = None, root: Path | None = None) -> dict:
-    """Register the merge rules and each named source's Dataset Contracts in MDM (every source's, when
-    none is named), on the store owner's connection. Registering what is registered changes nothing."""
-    from edgar_warehouse.mdm.store import current_reading, register_dataset, register_policy
+def _policy_body(root: Path | None) -> dict:
+    return export("merge", "platform", root)["body"]
 
-    receipts = {"policy_digest": register_policy(conn, export("merge", "platform", root)["body"]), "datasets": {}}
+
+def deploy(conn, root: Path | None = None) -> dict:
+    """Deploy the merge rules: add the rules files' policy to the Rules Database's policy table under its digest, and write
+    nothing else. A run reads a policy only from that table, by the digest of the files it was started from, so a rule reaches
+    a run only through this call. Deploying what is deployed changes nothing."""
+    from edgar_warehouse.mdm.store import register_policy
+
+    return {"policy_digest": register_policy(conn, _policy_body(root))}
+
+
+def is_deployed(conn, root: Path | None = None) -> dict:
+    """Whether the rules files' policy is deployed: its digest and a yes or no. Reads the policy table, writes nothing."""
+    from edgar_warehouse.rules import registry
+    from edgar_warehouse.mdm.store import digest
+
+    key = digest(_policy_body(root))
+    return {"policy_digest": key, "deployed": registry.policy(conn, key) is not None}
+
+
+def register(conn, sources: list[str] | None = None, root: Path | None = None, *, policy: bool = True) -> dict:
+    """Register each named source's Dataset Contracts in MDM (every source's, when none is named), and the merge rules unless
+    `policy` is off (a load leaves them to `deploy`), on the store owner's connection. Registering what is registered changes nothing."""
+    from edgar_warehouse.mdm.store import current_reading, digest as policy_digest, register_dataset, register_policy
+
+    body = _policy_body(root)
+    receipts = {"policy_digest": register_policy(conn, body) if policy else policy_digest(body), "datasets": {}}
     names = sources if sources is not None else [name for kind, name, _ in files.documents(root) if kind == "source"]
     for name in names:
         frozen = export("source", name, root)
