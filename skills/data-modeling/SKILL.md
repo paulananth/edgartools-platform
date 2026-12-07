@@ -56,7 +56,7 @@ Use this for each part whose class, identity, relationship or destination needs 
 4. Write one decision: class and destination, kind or code set, matching identity versus lookup-only identifiers, and why. Carry an unknown with the finding that failed to settle it.
 5. Hand the decision and the approved findings to Data Onboarding for a new feed, or Refining Rules for a live one. A change to joins or row grain also completes [Prove the model](#9-prove-the-model-on-the-data-before-building) first.
 
-Open [GOLD.md](GOLD.md), [DIMENSIONAL.md](DIMENSIONAL.md) or [TEMPORAL.md](TEMPORAL.md) only for that kind of decision. The [hard stops](#hard-stops) stay in force.
+Open [GOLD.md](GOLD.md), [DIMENSIONAL.md](DIMENSIONAL.md), [TEMPORAL.md](TEMPORAL.md) or [EXTERNAL-SOURCES.md](EXTERNAL-SOURCES.md) (an outside registry's relationship or identifier) only for that kind of decision. The [hard stops](#hard-stops) stay in force.
 
 ## What the platform already says
 
