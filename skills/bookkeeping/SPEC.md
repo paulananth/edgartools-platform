@@ -342,6 +342,30 @@ needs a legacy registry connection. The explicit `Rules.activate` Python
 legacy registry argument remains for original-stack handoffs. No real rule
 versions are approved or activated by this implementation task.
 
+## Rules for changing a control operation
+
+Follow these when a change touches how a control operation validates, claims, expands or completes work.
+
+- **Admit and freeze definitions once, and have the database enforce them.** The frozen identity of the configuration, runtime and rules, a
+  unit's identity and descriptor, and its parent lineage do not change after admission. Guards on those fields must refuse an update, delete or
+  truncate (a numbered migration adds them, in the existing layout); the migration owner owns the tables and guards, and the runtime role neither owns them nor inherits the owner. A stored digest
+  alone protects nothing against a caller who can rewrite both the definition and its digest.
+- **An ordinary operation validates the run header and the unit it acts on,** read by key (a generated unit also reads its sealed parent or batch commitment); full reconciliation belongs at admission, audit
+  and recovery, and final completion re-checks that the audited scope and evidence did not change before it commits. A new validation
+  path applies to new runs only; an old run drains without conversion. Say what moves: a corrupt row that no operation touches is found when it is used or audited, not on the next unrelated call.
+- **Publish generated children in one transaction:** lock the parent and run, verify current authority, insert the whole deterministic
+  batch (the first admission rejects a collision), seal its accepted count, raise the expected-work count, then commit. A replay of a committed batch changes nothing; a conflicting replay is refused.
+- **A lease check and the state change are one conditional update** or one transaction holding the row lock, never a read of authority
+  followed by an unconditional update. Fanout and completion take locks in one order.
+- **A full audit reads one snapshot** (one statement, or a short read-only repeatable-read transaction); separate reads at the default
+  isolation can straddle a committed fanout. A restricted function that bypasses a guard locks its search path to trusted schemas, and
+  public execute is revoked, so it is no second way around the guards.
+- **Qualify before removing a check.** Run the exact path as the restricted role: rejected definition updates, deletes, truncation and guard
+  replacement; two concurrent fanouts, replay after an uncertain commit, zero-child sealing, failure between each fanout statement, expired
+  or replaced leases, stale tokens, completion racing a fanout; recovery finding missing or extra definitions, broken lineage and wrong
+  sealed counts. Measure 100, 1,000 and 10,000 units with the same stubs, recording SQL calls, rows fetched and latency per operation: the
+  target is bounded reads for an ordinary operation and roughly linear total control work, with fanout contention recorded apart.
+
 ## Verification and remaining acceptance
 
 Mandatory PostgreSQL acceptance has no prerequisite skips:
