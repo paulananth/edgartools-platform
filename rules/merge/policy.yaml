@@ -211,12 +211,12 @@ automatic_rules:
 - kind: security
   family: binding
   rule_id: ncen-class-ticker
-  rule_version: 2026-11-14.ticker-finds
+  rule_version: 2026-12-07.decided-again-by-its-lookup
   verdict: bind
 - kind: security
   family: binding
   rule_id: form4-security-ticker
-  rule_version: 2026-11-07.one-record-per-filing
+  rule_version: 2026-12-07.decided-again-by-its-lookup
   verdict: bind
 - kind: security
   family: exact_name_binding
