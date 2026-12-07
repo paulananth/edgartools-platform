@@ -8,7 +8,6 @@ from edgar_warehouse.cli import build_parser
 from edgar_warehouse.mdm import commands as commands
 
 @pytest.mark.parametrize("argv,function", [
-    (["mdm", "check-connectivity"], "check_connectivity"),
     (["mdm", "steward", "split", "--merge", "m", "--by", "Sam", "--reason", "wrong", "--policy-digest", "d"], "steward_split"),
 ])
 def test_each_command_runs_its_function(monkeypatch, argv, function):

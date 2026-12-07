@@ -6,7 +6,6 @@ import json
 import sys
 from datetime import datetime, timezone
 
-from sqlalchemy import text
 
 from .connections import mdm_engine
 
@@ -75,26 +74,6 @@ def _refuse_while_loading(action: str) -> bool:
               f"{', '.join(open[:3])}); wait for the loads to end", file=sys.stderr)
         return True
     return False
-
-
-def _print_mdm_report(read) -> int:
-    """Run one read on the MDM database as the application role and print it."""
-    mdm = mdm_engine()
-    try:
-        with mdm.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
-            report = read(conn)
-    finally:
-        mdm.dispose()
-    print(json.dumps(report, sort_keys=True))
-    return 0
-
-
-def check_connectivity(args) -> int:
-    def report(conn):
-        return {"sql": conn.scalar(text("SELECT 1")) == 1,
-                "migrations": conn.scalar(text("SELECT count(*) FROM mdm.migration"))}
-
-    return _print_mdm_report(report)
 
 
 def build_lookups(args) -> int:

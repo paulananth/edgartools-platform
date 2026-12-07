@@ -24,15 +24,14 @@ Operator, 2026-12-07: "Yes retire both, apply 7 wastes analysis to mdm commands.
 | `init` | 2 | keep | none: the store's one setup |
 | `prepare-capture` | 1 (the load) | keep, internal | Transport: a CLI beside the load's own call; leave until a second caller shows |
 | `build-lookups` | 2 | keep | Over-processing if built each load: only the context search reads the lookups, so the finish builds them only with `--lookups` |
-| `check-connectivity` | 4 mentions | candidate | Duplicate of the readiness gate (LOGINS, GUARDS, REFERENCE); keep until its callers are shown to need it |
+| `check-connectivity` | 0 calls (a hint string and a runbook line) | retired | Over-production: `SELECT 1` and a migration count; the readiness gate (LOGINS, GUARDS, REFERENCE) says more, and the other stores name `init` as their check |
 | `steward split` | 2 | keep | none: the one steward decision left (reverse a merge, with evidence) |
 
 Also found dead beside them and removed: `Store.bind_record`, `Store.has_open_review`, `Store.waiting_record`, `steward.reached`,
-`steward.apart_from`. Found unused before this change and left: `_acquire`, `claim_identifiers`, `lock_values`, `next_number`,
-`release_locks` (store).
+`steward.apart_from`. `_acquire`, `claim_identifiers`, `lock_values`, `next_number` and `release_locks` are called inside `store.py`: they stay.
 
 ## Parts
 
 - [x] Both commands, `mastering/clear.py`, `steward.resolve`, the three store methods and their tests are removed; the CLI, the docs, the skills and the rules comment name only what remains (2026-12-07 18:29 ET)
-- [ ] Decide `check-connectivity` (a duplicate of the readiness gate?) and the five unused store methods named above: each needs its callers shown first.
+- [x] `check-connectivity` is retired with `_print_mdm_report`; the MDM store's check hint is `mdm init`, as RDM's and silver's are (2026-12-07 18:38 ET)
 - [x] Learning → skill: `skills/data-operations/SKILL.md` ("A source loaded under rules that no longer fit it": load it again; no command clears a source) (2026-12-07 18:30 ET)

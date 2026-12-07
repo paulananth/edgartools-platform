@@ -1,7 +1,6 @@
 """CLI subcommand: `edgar-warehouse mdm ...`, MDM only.
 
-Commands: init, check-connectivity,
-prepare-capture, build-lookups and steward split.
+Commands: init, prepare-capture, build-lookups and steward split.
 """
 from __future__ import annotations
 
@@ -51,9 +50,6 @@ def register_mdm_subparser(subparsers: argparse._SubParsersAction) -> None:
     split.add_argument("--policy-digest", required=True, help="The registered merge rules the masters are replayed under")
     split.add_argument("--confirm", action="store_true", help="Write the split (without it, only show it)")
     split.set_defaults(handler=_logged_handler("steward-split", _command("steward_split")))
-
-    check = mdm_sub.add_parser("check-connectivity", help="Check the MDM database connection and schema")
-    check.set_defaults(handler=_logged_handler("check-connectivity", _command("check_connectivity")))
 
 
 def _handle_migrate(args: argparse.Namespace) -> int:
