@@ -22,5 +22,5 @@ Revised recommendation: load them.
 
 - [x] Operator's decision: load the insider tables (AskUserQuestion, one question, recommendation "Load them"). (2026-12-06 19:36 ET)
 - [ ] ~~If out of scope: the two links drop from `destination/gold/gold.yaml`~~ not taken: the operator chose to load.
-- [x] If loaded: the load is ticket 12, and ticket 10 waits for its count. (2026-12-06 19:36 ET)
+- [x] If loaded: the tables were already loaded (23,889 and 9,247 rows on the mirror), so there is no load; the real gap, issuers with no company master, is ticket 12. (2026-12-06 19:36 ET)
 - [x] Learning → skill (2026-12-06 19:36 ET): none beyond ticket 02's line in `skills/data-modeling/GOLD.md`; a link whose table is not loaded is read from the link measure (`link_shares.py`), and the cause (not loaded, or the link is wrong) is told by the table's row count before any scope change.
