@@ -19,6 +19,14 @@ WRITTEN = ("master", "file", "delivery", "identifier", "record", "name_key", "re
            "lookup", "lookup_progress", "profile")
 
 
+
+def read_values(record: dict):
+    """The (namespace, value) pairs a record states as identifiers or reads as cross references."""
+    for ns, vs in {**(record.get("cross_references") or {}), **(record.get("identifiers") or {})}.items():
+        for v in (vs if isinstance(vs, list) else [vs]):
+            if v:
+                yield ns, v
+
 class NotQuiet(RuntimeError):
     """Another session is merging: the whole store, and any reader that resumes from a change number, waits for a quiet store."""
 
@@ -450,9 +458,7 @@ class Store:
     def index_waiting(self, records: list[dict]) -> None:
         """A waiting record is found by the identifiers it states and by the cross references it reads (lookup only: a golden
         record that holds or gives up that value changes what its rules find)."""
-        rows = {("waiting", f"{ns}:{v}"[:64], r["subject"]) for r in records
-                for ns, vs in {**(r.get("cross_references") or {}), **(r.get("identifiers") or {})}.items()
-                for v in (vs if isinstance(vs, list) else [vs]) if v}
+        rows = {("waiting", f"{ns}:{v}"[:64], r["subject"]) for r in records for ns, v in read_values(r)}
         rows |= {("waiting", ":", r["subject"]) for r in records}
         if rows:
             self.insert("mastering_name_key", ("role", "value", "subject"), sorted(rows))

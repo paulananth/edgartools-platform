@@ -1,10 +1,8 @@
-"""A record in review is decided again when what its rule reads changes, in the load itself (ticket mastering-revisions/03).
+"""A record in review is decided again, in the load, when what its rule reads changes (ticket mastering-revisions/03).
 
 A Form 3, 4 or 5 states its issuer's trading symbol as a cross-reference, lookup only: it finds the Security that holds the
-ticker. A record that went to review (two Securities held the ticker) states no identifier of its own, so an identifier arriving
-at a golden record never woke it, and one a golden record gave up was never counted. The Merge Stage now wakes a waiting record
-by the cross references it reads, counts an identifier a golden record gave up as changed, and closes the conflict a bound record
-no longer has. Invented values only."""
+ticker. The record states no identifier of its own, so the Merge Stage indexes it by the cross references it reads, counts an
+identifier a golden record gives up as a change, and closes the conflict a bound record no longer has. Invented values only."""
 
 from __future__ import annotations
 

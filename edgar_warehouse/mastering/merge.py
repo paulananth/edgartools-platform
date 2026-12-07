@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from edgar_warehouse.mastering import store as stored
-from edgar_warehouse.mastering.store import Contended
+from edgar_warehouse.mastering.store import Contended, read_values
 from edgar_warehouse.mdm.activation import activated
 from edgar_warehouse.mdm import matching
 from edgar_warehouse.mdm.evidence import PROFILE_KINDS
@@ -225,8 +225,8 @@ def _wake(store, settings: Settings, records: list[dict], arrived: set, tried: s
         wanted = defaultdict(set)
         for r in records:
             if r["source_code"] in waits:
-                for namespace, values in (r.get("identifiers") or {}).items():
-                    wanted[namespace].update(v for v in (values if isinstance(values, list) else [values]) if v)
+                for namespace, value in read_values(r):
+                    wanted[namespace].add(value)
         came = {(n, v) for n, v, e in store.holders(wanted) if e not in written} if wanted else set()
         look = arrived | came
         ready = [r for r in store.waiting_for(look) if r["subject"] not in tried] if look else []
