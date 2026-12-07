@@ -448,7 +448,10 @@ class Store:
     # A record that waits is findable by the identifiers it states: role `waiting` of `mastering_name_key`, value
     # `<namespace>:<value>`, and one `:` row for a record that states none (so it is indexed once).
     def index_waiting(self, records: list[dict]) -> None:
-        rows = {("waiting", f"{ns}:{v}"[:64], r["subject"]) for r in records for ns, vs in (r.get("identifiers") or {}).items()
+        """A waiting record is found by the identifiers it states and by the cross references it reads (lookup only: a golden
+        record that holds or gives up that value changes what its rules find)."""
+        rows = {("waiting", f"{ns}:{v}"[:64], r["subject"]) for r in records
+                for ns, vs in {**(r.get("cross_references") or {}), **(r.get("identifiers") or {})}.items()
                 for v in (vs if isinstance(vs, list) else [vs]) if v}
         rows |= {("waiting", ":", r["subject"]) for r in records}
         if rows:
@@ -498,14 +501,18 @@ class Store:
             self.insert("mastering_profile", ("entity_id", "position", "profile_id", "role", "valid_from", "valid_to", "body"), profiles)
         self.changed.update(entity for entity, _ in rows)
 
-    def keep_identifiers(self, held: dict) -> None:
-        """Delete each master's identifier rows that its new body no longer holds, so the table stays the authority."""
+    def keep_identifiers(self, held: dict) -> set:
+        """Delete each master's identifier rows that its new body no longer holds, so the table stays the authority;
+        answer the (namespace, value) pairs it deleted."""
+        dropped = set()
         for block in blocks(sorted(held)):
             for namespace, value, entity in self.rows(
                     f"select namespace,value,entity_id from mastering_identifier where entity_id in ({marks(block)})", block):
                 if (namespace, value) not in held[entity]:
                     self.cursor.execute("delete from mastering_identifier where namespace=%s and value=%s and entity_id=%s",
                                         [namespace, value, entity])
+                    dropped.add((namespace, value))
+        return dropped
 
     def assembled(self, rows: list) -> dict:
         """Whole golden records, from rows of (entity id, the columns in order, text), put back together with their
