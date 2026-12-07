@@ -82,6 +82,9 @@ This skill supplies the evidence, from the one profile:
 Standing rule, worked adaptively and lean against
 [the seven wastes](../data-platform/SKILL.md#the-seven-wastes).
 
+- **A stand-in for "none" in an identifier column is nulled in the source rule** (the filers' own text for not available, all zeros, all
+  nines), in every rule that reads the column, so the record falls through to its next identifier; it is never left as a key that fails a
+  link test.
 - **Start from what the profile already holds** (Motion, Over-processing). The
   column profile records each field's shape counts; read them before touching
   the files again. A field with one shape on every filled row is done.
