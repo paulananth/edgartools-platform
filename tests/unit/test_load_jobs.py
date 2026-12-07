@@ -3135,7 +3135,7 @@ def test_a_non_waiting_admission_answers_zero_at_once_while_another_holds_the_ga
 
 def test_a_plan_says_when_the_revision_it_would_give_is_held_already_and_what_to_do():
     advice = chain.revision_advice(5, {"example.v1": (40, 9), "other.v1": (2, 6)})
-    assert "revision 5 already holds 42 records of example.v1, other.v1" in advice
+    assert "revision 5 already holds 42 records of example.v1, other.v1" in advice and "a source whose rules changed since then" in advice
     assert "force publish" in advice and "above 9" in advice
     assert chain.revision_advice(5, {}) == ""      # nothing is held at that revision
 
@@ -3147,3 +3147,59 @@ def test_a_plan_line_carries_the_advice_when_the_plan_names_a_revision_the_store
     checked(monkeypatch, chain, "dataset_codes", lambda source: ["example.v1"])
     line = chain.plan(BY_NAME["company"], {})
     assert line.startswith("documents 7 bundles 2 blocked None open runs: 0 to finish first, 0 left") and "revision 5 already holds 40 records" in line
+
+
+def test_the_datasets_a_source_states_are_the_codes_the_stage_holds_its_records_under():
+    assert "openfigi.security.v4" in chain.dataset_codes("openfigi")
+    assert chain.dataset_codes("sec.nport.security") == ["sec.nport.security.v2"]
+
+
+class _Connection:
+    def __init__(self, row, fail=False):
+        self.row, self.fail, self.statements = row, fail, []
+
+    def cursor(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        if self.fail:
+            raise OSError("down")
+        self.statements.append((" ".join(sql.split()), params))
+
+    def fetchone(self):
+        return self.row
+
+    def close(self):
+        pass
+
+
+def test_the_stage_is_scanned_once_a_source_for_the_revision_and_an_unreadable_store_is_not_read_as_nothing_held(monkeypatch):
+    import psycopg2
+
+    chain._held_at.cache_clear()
+    reading = _Connection((40, 9))
+    monkeypatch.setattr(psycopg2, "connect", lambda *a, **k: reading)
+    assert chain._held_at("postgresql://invented", "example.v1", 5) == (40, 9)
+    assert chain._held_at("postgresql://invented", "example.v1", 5) == (40, 9)          # the second is the cache's
+    scan = [params for sql, params in reading.statements if "FROM (SELECT" in sql]
+    assert scan == [(5, "example.v1")]
+    chain._held_at.cache_clear()
+    monkeypatch.setattr(psycopg2, "connect", lambda *a, **k: _Connection(None, fail=True))
+    assert chain._held_at("postgresql://invented", "example.v1", 6) is None
+    monkeypatch.setattr(chain, "data_url", lambda env: "postgresql://invented")
+    monkeypatch.setattr(chain, "_held_at", lambda url, code, revision: None)
+    assert chain.held_at({}, ["example.v1"], 6) is None
+
+
+def test_a_plan_line_says_when_the_revision_could_not_be_compared(monkeypatch):
+    body = '{"documents": 7, "bundles": 2, "blocked": null, "finishable_runs": [], "left_as_they_are": {}, "revision": 5}'
+    checked(monkeypatch, chain.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": body, "stderr": ""})())
+    checked(monkeypatch, chain, "held_at", lambda env, codes, revision: None)
+    checked(monkeypatch, chain, "dataset_codes", lambda source: ["example.v1"])
+    assert chain.plan(BY_NAME["company"], {}).endswith("| revision not compared: the store could not be read")

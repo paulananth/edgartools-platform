@@ -1533,9 +1533,9 @@ def dataset_codes(source: str) -> list[str]:
 
 
 @functools.cache
-def _held_at(url: str, code: str, revision: int) -> tuple[int, int]:
+def _held_at(url: str, code: str, revision: int) -> tuple[int, int] | None:
     """(records of `code` the Stage holds at `revision`, the highest revision it holds for `code`), one scan of that source's
-    records; (0, 0) when the store cannot be read."""
+    records; None when the store cannot be read (the plan then says it did not compare, never that nothing is held)."""
     import contextlib
 
     try:
@@ -1549,28 +1549,32 @@ def _held_at(url: str, code: str, revision: int) -> tuple[int, int]:
                                (revision, code))
                 at, highest = cursor.fetchone()
                 return int(at), int(highest)
-    except Exception:  # noqa: BLE001  a plan reads for advice only; nothing about the connection is reported
-        return 0, 0
+    except Exception:  # noqa: BLE001  nothing about the connection is reported
+        return None
 
 
-def held_at(env: dict, codes: list[str], revision: int) -> dict[str, tuple[int, int]]:
-    """For each source code the Stage holds records of at `revision`: (how many, the highest revision it holds)."""
+def held_at(env: dict, codes: list[str], revision: int) -> dict[str, tuple[int, int]] | None:
+    """For each source code the Stage holds records of at `revision`: (how many, the highest revision it holds); None when
+    the store cannot be read, or names no database."""
     url = data_url(env)
     if not url:
-        return {}
+        return None
     found = {code: _held_at(url, code, revision) for code in codes}
+    if any(held is None for held in found.values()):
+        return None
     return {code: held for code, held in found.items() if held[0]}
 
 
 def revision_advice(revision: int, held: dict[str, tuple[int, int]]) -> str:
-    """What to say when the revision a load would give is one the Stage already holds records at. A reading that changed is
-    refused there ("Source native revision has contradictory publications"), after the delivery is prepared; unchanged documents
-    are left out by the Change Journal first, so this is advice, never a refusal."""
+    """What to say when the revision a load would give is one the Stage already holds records at. A plan counts every document of a
+    delivery, whatever the Change Journal will leave out, so this is advice for the case that matters, never a refusal: if the source's
+    rules changed since those records were loaded, the Stage refuses the changed records at that revision ("Source native revision
+    has contradictory publications"), after the delivery is prepared."""
     if not held:
         return ""
     highest = max(top for _, top in held.values())
-    return (f"revision {revision} already holds {sum(n for n, _ in held.values())} records of {', '.join(sorted(held))}: a reading that "
-            f"changed is refused there. Reload with force publish (an automatic revision) or give the delivery a revision above {highest}")
+    return (f"revision {revision} already holds {sum(n for n, _ in held.values())} records of {', '.join(sorted(held))}: a source whose "
+            f"rules changed since then is refused there. Reload with force publish (an automatic revision) or give the delivery a revision above {highest}")
 
 
 def plan_one(subpipeline: dict, env: dict) -> str:
@@ -1582,9 +1586,8 @@ def plan_one(subpipeline: dict, env: dict) -> str:
                 f"open runs: {len(body.get('finishable_runs') or [])} to finish first, "
                 f"{len(body.get('left_as_they_are') or {})} left")
         if isinstance(body.get("revision"), int) and body.get("documents") and not body.get("finishable_runs"):
-            advice = revision_advice(body["revision"], held_at(env, dataset_codes(subpipeline["source"]), body["revision"]))
-            if advice:
-                line += f" | {advice}"
+            held = held_at(env, dataset_codes(subpipeline["source"]), body["revision"])
+            line += " | revision not compared: the store could not be read" if held is None else (f" | {revision_advice(body['revision'], held)}" if held else "")
         return line
     except (AttributeError, ValueError):
         return "no plan: " + (done.stderr.strip().splitlines() or ["?"])[-1][:140]

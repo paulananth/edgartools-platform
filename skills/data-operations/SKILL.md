@@ -165,7 +165,7 @@ edgar-warehouse load \
   `scripts/capture_receipts.py <capture folder>` once: it writes one receipt per
   file and never replaces a receipts file.
 - **A reload whose inputs changed needs a new revision** (default: the revision the delivery's date gives, which the
-  load prints, else 0). A changed input (a new Name Matching, a changed reading) changes a record under the
+  load prints, else 0). A changed input (a new Name Matching, a changed source rule) changes a record under the
   same revision, and the Stage refuses it ("Source native revision has
   contradictory publications"), after the delivery is prepared. `load_jobs.py --plan` says it first: its line for a
   delivery names the revision it would give and, when the Stage already holds records of the source at it, what to do. The
