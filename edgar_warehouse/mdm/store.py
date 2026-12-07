@@ -161,7 +161,7 @@ def _stamp(engine: Engine, *, application_role: str) -> dict:
 
 
 def register_policy(conn: Connection, body: dict) -> str:
-    """On a Rules Database connection of the governance login; the loader cannot add to the registry.
+    """On a Rules Database connection of the governance login or the rules deployer; the loader cannot add to the registry.
 
     A body is refused, by name and with its reason, unless every rule in it is
     well formed and every `automatic_rules` entry names a rule version it holds

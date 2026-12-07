@@ -342,16 +342,20 @@ class Loader:
         self.say(f"Delivery of {stated.isoformat()}, read from the capture: revision {revision}")
         return facts, revision
 
+    def require_deployed_rules(self) -> None:
+        """A load registers no merge rule: it stops, before it changes anything, unless the rules files' policy is deployed."""
+        if not json.loads(self.commands("governance", "rules", "deploy", "--check"))["deployed"]:
+            raise RunStopped("The merge rules of these files are not deployed: deploy the rules first (`rules deploy`)")
+
     def load(self, *, capture: Path, capture_run: str, as_of: str, facts: list[str], run_files: list[str],
              revision: int | None = None, force: bool = False, links: bool = True) -> dict:
         result = {"source": self.source, "target": self.target, "finished_open_runs": [], "bundles": []}
         facts, revision = self.delivery(capture, facts, revision)
         result["silver_tables"] = self.created(silver_specs(self.source, self.reading, self.target))
+        self.require_deployed_rules()  # `created` only checks the tables; nothing is written before this stops the load
         # This source's Dataset Contracts, registered in MDM from the files. A load registers no merge rule: the rules files' policy
         # must already be deployed (`rules deploy`), or the load stops before it reads a document.
         result["registered"] = json.loads(self.commands("governance", "rules", "register", "--no-policy", "--source", self.source))
-        if not json.loads(self.commands("governance", "rules", "deploy", "--check"))["deployed"]:
-            raise RunStopped("The merge rules of these files are not deployed: deploy the rules first (`rules deploy`)")
         unfinished, result["left_as_they_are"] = self.open_runs()
         for run_id, why in result["left_as_they_are"].items():
             self.say(f"Run {run_id} is left as it is: {why}")

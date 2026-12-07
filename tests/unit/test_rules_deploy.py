@@ -63,3 +63,45 @@ def test_a_run_whose_rules_were_not_deployed_stops_and_one_whose_rules_were_depl
     with engine.begin() as conn:
         frozen.deploy(conn, root)
     assert mastering_merge._settings(engine, manifest, "company").policy == body
+
+
+def test_the_check_says_no_until_the_policy_is_deployed_and_writes_nothing(engine, root):
+    with engine.begin() as conn:
+        asked = frozen.is_deployed(conn, root)
+    assert asked["deployed"] is False and counts(engine)["policy"] == 0
+    with engine.begin() as conn:
+        deployed = frozen.deploy(conn, root)
+    with engine.begin() as conn:
+        assert frozen.is_deployed(conn, root) == {"policy_digest": deployed["policy_digest"], "deployed": True}
+
+
+def test_registering_without_the_policy_leaves_the_policy_table_empty_and_registering_with_it_fills_it(engine, root):
+    with engine.begin() as conn:
+        receipt = frozen.register(conn, [], root, policy=False)
+    assert counts(engine)["policy"] == 0 and len(receipt["policy_digest"]) == 64
+    with engine.begin() as conn:
+        assert frozen.register(conn, [], root)["policy_digest"] == receipt["policy_digest"]
+    assert counts(engine)["policy"] == 1
+
+
+def test_the_deploy_command_deploys_and_its_check_only_reads(root, tmp_path, monkeypatch, capsys):
+    import json
+    from argparse import Namespace
+
+    from edgar_warehouse.rules import cli, db
+
+    path = f"sqlite:///{tmp_path / 'rules.db'}"
+    migrate(create_engine(path))
+    monkeypatch.setattr(db, "get_engine", lambda *a, **k: create_engine(path))  # the command disposes its engine
+
+    def run(check):
+        cli._handle(Namespace(rules_command="deploy", root=str(root), check=check))
+        return json.loads(capsys.readouterr().out)
+
+    def stored():
+        with create_engine(path).connect() as conn:
+            return conn.scalar(text("SELECT count(*) FROM policy"))
+
+    assert run(check=True)["deployed"] is False and stored() == 0
+    assert set(run(check=False)) == {"policy_digest"} and stored() == 1
+    assert run(check=True)["deployed"] is True and stored() == 1

@@ -39,7 +39,7 @@ def _handle(args):
         deployer = get_engine()  # the duty file sourced: the deployer's login can add a policy and write nothing else
         try:
             with deployer.begin() as conn:
-                result = frozen.deployed(conn, Path(args.root)) if args.check else frozen.deploy(conn, Path(args.root))
+                result = frozen.is_deployed(conn, Path(args.root)) if args.check else frozen.deploy(conn, Path(args.root))
         finally:
             deployer.dispose()
     elif args.rules_command == "register":

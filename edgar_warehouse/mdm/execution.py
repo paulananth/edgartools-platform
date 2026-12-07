@@ -112,7 +112,7 @@ def batch_input(
             # Fail before reading a record, not on the first one.
             raise Conflict(
                 f"Contract {spec['source_code']} names a classification rule; "
-                f"its pinned policy {policy_digest!r} is not registered"
+                f"its pinned policy {policy_digest!r} is not deployed: deploy the rules first (`rules deploy`)"
             )
         # Checked here too, not only per batch: an activation decides a
         # record's kind at read time, before the Merge Stage sees the batch.

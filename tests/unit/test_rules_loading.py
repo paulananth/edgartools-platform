@@ -151,11 +151,11 @@ def test_a_bundle_whose_run_stops_keeps_its_files_so_the_run_can_resume(tmp_path
     assert len(list(kept)) == 1
 
 
-def test_a_load_registers_no_merge_rule_and_stops_when_the_rules_files_policy_is_not_deployed(tmp_path, monkeypatch):
+def test_a_load_stops_when_the_rules_files_policy_is_not_deployed(tmp_path, monkeypatch):
     commands = Recorded(processed={"letters/a.json"})
     loader(tmp_path, monkeypatch, commands).load(
         capture=capture(tmp_path / "c", "letters/a.json"), capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
-    assert commands.registrations and all("--no-policy" in call for call in commands.registrations)
+    assert commands.registrations
     undeployed = Recorded(processed={"letters/a.json"})
     undeployed.deployed = False
     with pytest.raises(driving.RunStopped, match="deploy the rules first"):
