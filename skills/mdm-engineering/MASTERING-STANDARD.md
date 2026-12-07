@@ -57,6 +57,16 @@ candidates, name and address score them). **Our rule that a name matches only as
 identifier exists and only where the name is unique on both sides, is stricter than any published practice.** It is an
 operator ruling, so cite it as one, not as the standard.
 
+- **Candidate selection comes first, and a narrow one misses matches.** Rules are applied only to the candidates a search or blocking
+  key returns, so candidate recall is measured on its own, apart from match quality. A blocking key is not an identity.
+- **A missing identifier does not conflict with a known one.** (The product that documents a group-wide constraint says a null can match a
+  known value; a general identifier veto is this platform's rule.) A conflict is two different non-null values of an authoritative
+  identifier, and it applies to the whole group a match would form, not to one pair: a bridge whose middle record lacks the
+  identifier still conflicts at its ends. A changed constraint can force a split and review proposals. An exact shared identifier does
+  not bypass a contradicting authoritative identifier, a kind check, a temporal scope or a uniqueness rule.
+- **A review proposal's confidence orders the queue; it never decides automatic grouping.** No numeric cutoff is portable: set one
+  from a labelled corpus and a stated false-merge tolerance, never from a vendor's default.
+
 ## Outcomes
 
 | Found | Industry | Here |
@@ -112,9 +122,31 @@ different business actions.
 ## Survivorship and explanation
 
 - Source rank is a starting policy; a later arrival alone never makes a source authoritative. Trust is per attribute.
+- This platform's rule: quality and validity, and any declared freshness rule, apply at a pinned as-of time before source priority; recency then breaks ties
+  within the eligible order. Never average conflicting legal facts.
+- **Related fields are chosen together.** A declared field group (an address with its country and postal code) comes from one
+  accepted assertion; independent winners per part can build a value no source asserted.
+- **Missing, clear and retract are three different things** (this platform's rule; null handling is a configurable choice in the products). A blank never silently erases a known value (null handling is a policy
+  choice, stated per field); a clear is a separately authorized claim; withdrawing a source's contribution recomputes the field from
+  the remaining eligible evidence (withdrawing one assertion is not retiring the identity), and the master values reflect active
+  contributions only.
+- **An override has a lifecycle.** A steward's correction lasts until its stated expiry or an explicit revocation; a contradicting
+  source update opens review rather than silently ending it (the review step is this platform's rule; one product expires an override when the source value changes). A field may declare another expiry (when the source value equals the
+  override, when the source value changes) only explicitly.
 - For each selected field, expose its source assertion, effective time and selection policy, and why the alternatives lost.
   Each merge, review or override keeps the rule version, evidence, actor where there is one, and reason. An ordinary
   identifier join may stay a source-to-master binding without a separate decision row.
+- Say which reversal is meant: undoing the last merge only (C into B, B into A: restore B alone) differs from undoing the whole
+  tree (restore B with C). Reversal recomputes field values from the current contributions, and a relationship kept on the
+  surviving record stays there unless a rule moves it; cascading to dependants is a separate setting.
+- After an incorrect merge, this platform keeps a scoped match exclusion until an evidence-bound decision revokes it, so a replay cannot recreate
+  the same merge; scope it so unrelated future identities are not blocked. A split needs its own work: reassign the source records, correct
+  the consumers, and never promise that a retired id returns. Rematching a whole master together keeps the result consistent, and manual
+  matches and splits survive a rematch unless a strategy removes them. A later update to matched attributes creates a merge
+  proposal, never a split; an inactive contribution may stay matchable while left out of field selection.
+- This platform's rule: a published id is not renamed by new evidence. An approved consolidation names an existing survivor and keeps the other id as an
+  alias; a rebuild that must reproduce public ids restores the registry of bindings, decisions and ids as input, which differs from
+  regenerating ids from the latest source set.
 - Reversal is proved after later source updates, not only immediately. Define the redistribution of assertions,
   identifiers, relationships and aliases, and the consumer notification. A steward's deliberate split is never silently
   undone by the next automated match.
@@ -147,10 +179,17 @@ Read while writing this file; none is a ruling.
 - Reltio: automatic and suspect rules; the crosswalk is unique and an automatic merge keeps it so; a negative rule that
   demotes every merge to review is documented as discouraged.
 - Informatica: exact-match and fuzzy-match base objects; load puts a record in staging, then the XREF, then the base
-  object; attribute-level trust.
+  object; attribute-level trust with decay and steward override; an option decides whether a null reaches the base object; a merge
+  keeps an established id over a new record's; linear and tree unmerge differ, and child cascade is separate.
 - Semarchy: ID-matched against fuzzy-matched entities; matches group by transitive closure.
-- Ataccama: matching never merges two existing identities; it raises proposals; partitions prevent cross-kind comparison.
-- Profisee: deterministic, fuzzy, probabilistic and learned methods; matching, merging and survivorship as separate steps.
+- Ataccama: matching never merges two existing identities; it raises proposals; partitions prevent cross-kind comparison;
+  constraints bind the whole group and a null can match a known value; permanent and expiring overrides; rematch keeps manual
+  matches and splits by default.
+- Profisee: deterministic, fuzzy, probabilistic and learned methods; matching, merging and survivorship as separate steps; retained
+  history is what makes a mistaken merge undoable. Its technical documentation was not readable, so survivor, null and unmerge rules
+  stay unverified.
+- Rimes and Matrix: public pages describe validation, enrichment and lineage; they disclose no match scoring, identifier veto, null
+  handling, survivor choice or unmerge rule, so those cells stay unknown.
 - EBX: a merge policy chooses to create a golden record for singletons or only on a positive match.
 - GLEIF: checks the identifier first, then registration authority and identifier, then scores name, form, address,
   jurisdiction and date; a duplicate LEI is a registry defect found before publication.
