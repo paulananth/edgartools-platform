@@ -3,7 +3,7 @@
 Status: open
 Priority: P1
 Type: task
-Blocked by: 01, 02, 06, 07, 08, 09
+Blocked by: 01, 06, 12
 
 When the link causes are decided, Gold is rebuilt as the deployer and every view and test is read back. This ticket closes the
 effort. PR #2446's ticket 08 keeps its own rebuild part; this one is the final proof for the whole effort.
