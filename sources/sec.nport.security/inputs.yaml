@@ -5,3 +5,6 @@ inputs:
   2026q2:
     folder: sec.nport-datasets/2026q2
     capture_name: ""
+    # Above 739797, the revision the store holds for every record of this delivery: a changed reading changes a record under
+    # its old revision, which the Stage refuses.
+    revision: 739798
