@@ -311,9 +311,23 @@ master keyed by the same CIK.
   one class. No Share Class kind. Few found
   identifiers carry one, mostly equities, and a class rarely spans three or
   more identifiers.
+- **Each class of an issuer's stock is its own Security, found by its own CUSIP.** Two classes of one issuer are two instruments under
+  one issuer; the identifier stays put while the spellings around it do not. Managers file one CUSIP under many titles of class
+  (a class title, a bare common-stock word, a ticker-like code) and under several issuer spellings, including a renamed issuer's
+  former name. So a title or an issuer string never keys a Security, grouping by title splits one instrument across its spellings, and
+  a class name never goes on the issuer's Company.
+- **An option on a stock is another instrument** with its own CUSIP, never another share class of the stock. A renamed issuer's old
+  CUSIP can still appear in filings; it stays its own identifier on the Security it names.
 - **A fund's share classes (Class A, Class I) are not Securities.** They
   belong to the fund series, not here. Operator: "Profile first
   (Recommended)".
+
+## The issuer is a Company, never a string
+
+Company mastering reads the SEC registrant file, keyed by CIK; the issuer string on a holding row is no input to it. One CIK that
+renamed is one Company and the filed spellings are aliases. A product trust named on holding rows is not its sponsor's legal name, and
+nothing joins them by those strings: a trust with its own CIK is its own Company. Pointing a product's Security at its sponsor is a
+sponsor relationship to be specified and decided, not a result company mastering already produces.
 
 ## Every OpenFIGI field (decided)
 
