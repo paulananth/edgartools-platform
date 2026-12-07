@@ -129,13 +129,38 @@ other entities have the same values or defects.
 5. Group issue candidates by one evidenced failure pattern. For each, state
    the affected layer, table and field; population count and denominator; the
    expected and observed behavior; impact; the evidence snapshot and rule
-   version; and a root-cause hypothesis clearly marked as unconfirmed. Keep
-   examples masked and separate measured facts from interpretation.
+   version; and the evidenced cause or an explicitly unresolved hypothesis.
+   When distinct explanations are still plausible, [choose follow-up probes](#choose-follow-up-probes).
+   Keep examples masked and separate measured facts from interpretation.
 6. Deliver issue-ready analysis only. Do not alter stores, mappings, rules,
    quality configuration, catalogs, or create tickets as part of this audit.
    Convert an agreed finding into a ticket only when the operator asks.
 
 A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../data-platform/ROOT-CAUSE.md), silently, and report the conclusion.
+
+### Choose follow-up probes
+
+Use the grouped observations, not a checklist of stores. Within the authorized
+scope, set a read and time bound. Prefer the cheapest read-only probe that
+could change the cause or handoff; name the observation that would rule each
+explanation out before reading again.
+
+1. **Check what can be joined.** Match the snapshot, pinned generations, rule
+   version, join keys and time basis. If they disagree, isolate the stale
+   evidence and reconcile provenance before using it. Keep unknowns out of
+   current-policy defect counts and visible in trace coverage.
+2. **Split only when evidence changes the next probe.** Share one probe for
+   groups that use the same mapping path and evidence; keep their counts
+   separate. For [cross-store pointers](#cross-store-pointers), compare
+   preparation with verified landing only for required pointers whose
+   authoritative target and source binding exist but whose landing is wrong.
+   Expected no-key, ambiguous and missing-binding groups keep their own dispositions.
+3. **Replan after each result.** Add or split a probe only for a new,
+   evidenced distinction. Close disproved explanations without dropping their
+   observations. Stop at an evidenced actionable cause, a missing prerequisite,
+   or the bound; report the unresolved group and next owner. A bounded probe
+   can identify a cause, not replace a population count. Reconcile all trace
+   outcomes with their own denominators and [resume from matching evidence](RESUME.md#resume-an-entity-trace).
 
 ## Hard stops
 
