@@ -18,7 +18,7 @@ no-ticket and guide-path tests are checked on each.
 - [ ] `company-mastering-fund-issuer`, `13f-alphabet-class-a-c` into `security-master` and `company-financials`
 - [ ] `bookkeeping-per-unit-validation` into `bookkeeping`; `change-journal-decoupling-results` into `change-journal`
 - [ ] `custom-parsing-inventory`, `custom-parsing-implementation-notes`, `configuration-replacement-results`, `rust-artifact-parsing`, `rust-13f-yaml-rerun`, `heavy-parse-*` into `data-platform` (READING) and `data-onboarding`
-- [ ] `datakitchen-testgen-test-types` into `data-quality` (one citation exists; check the whole test-type list is there)
+- [x] `datakitchen-testgen-test-types` into `data-quality`: read the note against "Check kinds"; the method was already there (a check is a rule, the column type first, the key checks the key, values from rules, order by cost, `one_value` has no twin, the dimension in the `why`); added what it lacked, `identifier` has no TestGen twin and a column that must never hold a stand-in. The skill holds no list of the 89 types (the operator's rule that skills hold no lists replaces "check the whole list is there"; the note stays the evidence). Tests: no-ticket citations and line limit (462 lines). (2026-12-06 21:33 ET)
 - [ ] `data-operations-skill-landscape` into `data-operations`; `dtcc-public-data` and `dtcc-discovery-repeat` into `data-onboarding` Examples
 - [ ] `auto-ontology-api`, `openmetadata-2.0.7-upgrade`, `intel-python-install-support`, `claude-codex-runtimes` into `auto-ontology`, `openmetadata`, `data-platform` (install) and `CLAUDE.md`
 - [ ] `.scratch/company-mastering/research` (109 files) and `.scratch/rebuild-priorities/research` (23 files): list each one's durable rule and its target skill first, then write
