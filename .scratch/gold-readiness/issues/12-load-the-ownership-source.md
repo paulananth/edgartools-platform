@@ -1,22 +1,33 @@
-# Load the ownership source so the insider links test real rows
+# The insider issuers have no company master
 
 Status: open
-Priority: P1
-Type: task
+Priority: P2
+Type: research
 
-Decided in ticket 09: the operator chose to load the insider tables. `insider_position` and `insider_reporting_owner` hold one row each on
-the hosted mirror, so `insider_position.issuer_cik` and `insider_reporting_owner.issuer_cik` test one row and resolve none.
+Ticket 09's premise was wrong: the insider tables are loaded. On the hosted mirror `insider_position` holds 23,889 rows (2,294 distinct issuer
+CIKs) and `insider_reporting_owner` 9,247 rows. Gold's link test counts only rows whose identifier is not in `set_aside` (company phase 2,
+decision 10), and 23,888 of the 23,889 position rows (9,246 of 9,247 owner rows) have an issuer CIK that `set_aside` holds, so the test sees
+one row, with no master and not set aside: a CIK 10 digits long that no feed has bound or held back.
 
-`sec.ownership` is configured: the jobs `ownership` (mastering), `ownership-symbols` and `ownership-silver` are in `rules/load-jobs.yaml`, and
-the captures `daily-20261130` and `p07-cohort` (139 MB) are on this machine. A hosted load starts AWS runs and needs the logins that are
-removed between loads, so it follows the hosted-load runbook (`skills/data-operations/HOSTED-LOADS.md`) and the load-operator.
+Why the issuers are held back (distinct issuer CIKs in `set_aside`, counts): 2,016 by `sec.submissions.person.v1` as `classification_deferred`
+with probable kind `company`; 263 `classification_entity_undetermined` by the same feed; 65 by `sec.company.v1` as probable fund structure; the
+rest under 30. So about 2,000 issuers of insider filings are probably companies, and no company feed has made their master. Gold shows them as
+the unknown member; the test cannot see it, because set-aside identifiers are out of scope by design.
+
+The operator chose "load them" (ticket 09) on the premise that the tables were empty. There is nothing to load.
+
+## Question
+
+Why do about 2,000 probable-company issuer CIKs have no company master: does the company feed's coverage (a capture of the company submissions
+files, or the catalog the company load reads) omit them, or does a classification rule hold them back that a later load would settle?
 
 ## Parts
 
-- [ ] Read the state of the ownership source on the hosted stores (read-only): which of the three jobs ran, and the row counts of the
-  insider tables, so the load starts at the failed or missing step.
-- [ ] Restore the logins, run the missing jobs by the hosted-load runbook, and read the readiness gate first. The operator's word is
-  needed to start the hosted run.
-- [ ] After the load, mirror the insider tables and measure the two links with `skills/data-onboarding/scripts/link_shares.py --only insider`;
-  declare each link's `inclusion` from that figure, or find the cause of a gap (counts only).
-- [ ] Learning → skill: data-operations (a source's silver tables checked for rows before Gold's first build) or "none".
+- [ ] Count, from the company captures on this machine (no provider request), how many of the 2,016 probable-company issuer CIKs the company
+  submissions or company catalog files list, and in which delivery.
+- [ ] If listed: read why the company load did not master them (the held-back reason in the hosted mastering store, counts by reason).
+  If not listed: the company feed's coverage is the gap, and a capture needs the operator's permission.
+- [ ] Decide with the operator: reload company, widen its coverage, or declare the two insider links' share from the measured one row (`inclusion: 0`).
+  Gold's two insider tests need one of these; the operator decides.
+- [ ] Learning → skill: data-quality (a link test that counts only identifiers outside `set_aside` hides a large held-back share; the held-back share
+  is measured beside it) or "none".
