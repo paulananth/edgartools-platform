@@ -12,7 +12,7 @@ no-ticket and guide-path tests are checked on each.
 
 - [x] Mastering research (industry standard for steps 1 to 4, in-market EDM products, Fencore/Rimes/Informatica guidance, rule-driven merge) into `skills/mdm-engineering/MASTERING-STANDARD.md`, linked from `SKILL.md`: genericity, no-ticket and guide-path tests, 150 passed. 2026-11-19 08:56 ET
 - [x] Dimensional modeling research into `skills/data-modeling/GOLD.md` and `DIMENSIONAL.md` (ticket 03). 2026-11-19 08:56 ET
-- [ ] Three earlier vendor merge-rule notes (Informatica, Ataccama and Profisee, vendor summary): check against `MASTERING-STANDARD.md`, add what it lacks
+- [x] Three earlier vendor merge-rule notes (Informatica, Ataccama and Profisee, vendor summary) checked against `MASTERING-STANDARD.md`; added what it lacked: candidate recall, a missing identifier is no conflict, review confidence never decides grouping, quality before priority, field groups, missing vs clear vs retract, override lifecycle, which reversal, a scoped match exclusion, published-id stability; vendor facts only under Examples. Tests: no-ticket, genericity, guide path. (2026-12-06 21:37 ET)
 - [ ] MDM and silver boundary research (`.scratch/mdm-silver-boundary/research`: shared parse, independent mappings, pinned versions, publication manifest) into `data-modeling/GOLD.md` and `data-platform`
 - [ ] `current-mdm-entity-and-domain-model`, `edgartools-entities-and-relationships`, `sec-gleif-relationship-sources`, `gleif-mdm-comparison`, `gleif-open-data-augmentation`, `new-repo-for-new-mdm` into `data-modeling` (relationships) and `security-master`
 - [ ] `company-mastering-fund-issuer`, `13f-alphabet-class-a-c` into `security-master` and `company-financials`
