@@ -399,6 +399,13 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
 - **`one_value` has no TestGen twin.** "Within a group one value, flag the
   minority" is this engine's own kind; it carries rules such as the rows of one
   document agreeing on what the document is. Keep it for group consistency.
+- **`identifier` has no outside twin either.** A word search of the standard's check types finds none that checks a registered
+  shape with a check digit (its pattern type is a regex only); keep `identifier` for identifiers.
+- **A closed list passes nulls.** An `in_set` check leaves a null alone, so pair it with a required check when a missing value is
+  a defect.
+- **A column that must never hold a stand-in** (the filers' own text for none, all zeros) is the inverse of `in_set`: the
+  placeholder list must not appear and the value is not null. The cure is nulling the stand-in in the source rule; the check
+  proves none reached the table. The inverse of `in_set` is a new kind, declared once a rule needs it.
 - **Name the dimension in the `why`** (completeness, validity, consistency,
   uniqueness, timeliness, or accuracy). Accuracy requires a declared authoritative
   reference or governed cross-source comparison; without one, report it unknown.
