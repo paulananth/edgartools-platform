@@ -131,13 +131,13 @@ read:
                       skip: "null"
                       values:
                       - {join: {path: us_composite.us_composite_sample, item_path: figi_ticker, separator: "", max_items: 1, null_if_empty: true}}
-                      # A ticker asked that no listing answers keeps the ticker asked: it is Set Aside by it. An answer that lists
-                      # the symbol only abroad is another market's security: the string asked is not its ticker.
+                      # A ticker asked that no listing answers keeps the ticker asked: it is Set Aside by it. An answer OpenFIGI
+                      # found, with however many listings and no US composite, is another market's security: the string asked is not its ticker.
                       - choose:
                           condition: {equal: {left: {text: {path: id_type}}, right: {const: {value: id_ticker}}}}
                           then:
                             choose:
-                              condition: {test: {path: listing, kind: present}}
+                              condition: {equal: {left: {text: {path: found}}, right: {const: {value: found}}}}
                               then: {value: {path: NO_SUCH_FIELD}}
                               else: {text: {path: id}}
                           else: {value: {path: NO_SUCH_FIELD}}

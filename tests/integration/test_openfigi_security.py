@@ -29,6 +29,7 @@ import pytest
 
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
 from edgar_warehouse.mdm import adapters
+from edgar_warehouse.mdm.evidence import subject_key
 from edgar_warehouse.rules import files
 from edgar_warehouse.mastering import reads
 from edgar_warehouse.mastering.store import open_store
@@ -49,7 +50,7 @@ BROKEN = "ZZ0000146"
 OTHERS = ["ZZ0000054", "ZZ0000062", "ZZ0000070", "ZZ0000088", "ZZ0000096", "ZZ0000104", "ZZ0000112"]
 # A Japanese ISIN with no US listing: its Japanese composite is its primary listing (ticket 120).
 HOME = "JP0000000091"
-LISTED, UNLISTED, ABROAD = "EXK", "EXL", "EXM"  # tickers asked: one OpenFIGI lists, one it does not know, one it lists only abroad
+LISTED, UNLISTED, ABROAD, ABROAD_TWICE = "EXK", "EXL", "EXM", "EXN"  # tickers asked: one OpenFIGI lists, one it does not know, one it lists only abroad
 # An ISIN sharing a listing FIGI with one CUSIP answer (EQUITY's US composite) is that
 # Security; one sharing FIGIs with two (SOLE's and DOUBLE's) leads to two (ticket 138).
 SHARED, TWICE = "ZZ0000000099", "ZZ0000000107"
@@ -95,11 +96,14 @@ ANSWERS = {
                       listing("BBGZZ0000US1", "EXJ", "UN", "BBGZ0000BK13", None)]},
     LISTED: {"data": [listing("BBGZ0000VS87", "EXK", "US", "BBGZ0000VS87", "BBGZ0000SC86")]},
     # A symbol a German listing carries and no US composite: the string is another market's, not the US symbol asked.
+    # The same, listed on two German venues: still no US composite, still no ticker.
+    ABROAD_TWICE: {"data": [listing("BBGZ0000GR13", "EXN", "GR", "BBGZ0000GR13", "BBGZ00000SC6", name="ABROAD CORP"),
+                            listing("BBGZ0000GY18", "EXN", "GY", "BBGZ0000GR13", "BBGZ00000SC6", name="ABROAD CORP")]},
     ABROAD: {"data": [listing("BBGZ0000GR13", "EXM", "GR", "BBGZ0000GR13", "BBGZ00000SC6", name="ABROAD CORP")]},
 }
 KINDS = {"cusip": ("id_cusip", [[EQUITY, BOND, MISSING, UNHELD, SOLE, DOUBLE, BROKEN], *[[o] for o in OTHERS]]),
          "isin": ("id_isin", [[ISIN, HOME, SHARED, TWICE], *[[o] for o in ISIN_OTHERS]]),
-         "ticker": ("id_ticker", [[LISTED, UNLISTED, ABROAD]])}
+         "ticker": ("id_ticker", [[LISTED, UNLISTED, ABROAD, ABROAD_TWICE]])}
 
 
 def capture(root: Path, word: str) -> list[str]:
@@ -555,7 +559,7 @@ def test_only_a_us_composites_ticker_names_an_issuer_in_the_sec_ticker_file(tmp_
     records, _ = prepared_records(tmp_path, ("isin",))
     links = {r["provenance"]["record_key"]: [(x["type"], x["target_subject"]) for x in r["relationships"]] for r in records}
     assert links[HOME] == []
-    assert [kind for kind, _ in links[SHARED]] == ["ISSUED_BY"]
+    assert links[SHARED] == [("ISSUED_BY", subject_key("sec.company.v1", "0000051143"))]  # the SEC file's CIK for EXA
 
 
 def test_an_answer_openfigi_did_not_find_is_a_record_with_its_identifier_and_no_security_data(tmp_path):
@@ -569,7 +573,7 @@ def test_a_ticker_openfigi_does_not_know_is_set_aside_as_not_listed_by_the_ticke
     not know names no Security, so it is Set Aside by the ticker asked and Gold leaves its rows out."""
     held: list[dict] = []
     records, refused = prepared_all(tmp_path, ("ticker",), held=held)
-    assert [(r["provenance"]["record_key"], r["identifiers"].get("ticker")) for r in records] == [(LISTED, LISTED), (ABROAD, None)]
+    assert [(r["provenance"]["record_key"], r["identifiers"].get("ticker")) for r in records] == [(LISTED, LISTED), (ABROAD, None), (ABROAD_TWICE, None)]
     assert refused == {UNLISTED: "classification_not_listed"}
     contract = files.source("openfigi")["dataset_contracts"][CODE]["contract"]["adapter"]
     assert [adapters.record_identifiers(row, contract)[0] for row in held] == [{"ticker": UNLISTED}]
