@@ -55,6 +55,9 @@ uv pip install --python <journal-venv>/bin/python <wheel-path>
 <journal-venv>/bin/edgar-change-journal --help
 ```
 
+The wheel bounds SQLAlchemy below 2.1: that release makes a plain `postgresql://` URL default to psycopg 3, while the wheel declares psycopg2.
+A clean installation is the proof, since an unbounded resolve picks the newest release.
+
 The independent and full warehouse wheels share the `edgar_warehouse`
 namespace: do not install both distributions in the same environment. Only
 the wheel built from the repository is supported here; no standalone source
