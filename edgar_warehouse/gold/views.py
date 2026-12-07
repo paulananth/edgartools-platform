@@ -6,6 +6,7 @@ an invented fixture. Nothing here connects to a database or creates an object.
 """
 from __future__ import annotations
 
+from decimal import Decimal
 import re
 from pathlib import Path
 
@@ -362,6 +363,31 @@ def render(config: dict | None = None, dialect: str = "snowflake", qualify: bool
             for item in order}
 
 
+def link_pairs(item: dict) -> list[tuple[str, dict]]:
+    """The (source table, link) pairs one object reads its masters through."""
+    pairs = [(item.get("source"), link) for link in item.get("links", [])]
+    if "parent" in item:
+        pairs.append((item["parent"]["source"], item["parent"]["single_link"]))
+    return pairs
+
+
+def resolution(link: dict, source: str, ctx: Context) -> tuple[str, str]:
+    """(the link's declared share as text, the query counting its filled keys `n` and those that find a master `found`)."""
+    found, master_id = master_join(link, ctx, "s", "b")
+    share = "1.0" if link.get("inclusion") is None else str(link["inclusion"])  # the declared share, never through a float
+    return share, (f"SELECT COUNT(*) AS n, COUNT({master_id}) AS found FROM {ctx.mirror(source)} s "
+                   f"{found} WHERE {ctx.column(link['column'])} IS NOT NULL{in_scope(link, ctx, 's', 'b')}")
+
+
+def link_measures(config: dict | None = None, dialect: str = "snowflake", qualify: bool = True) -> dict[str, tuple[Decimal, str]]:
+    """{the link's Gold test name: (its declared share, the query measuring it)}: what a share is declared from, since the test
+    checks the same count against it."""
+    config = config or load()
+    ctx = Context(config, dialect, qualify)
+    return {f"{source.split('.')[1]}_{link['column']}_resolves": (Decimal(share), count)
+            for item in config["objects"] for source, link in link_pairs(item) for share, count in [resolution(link, source, ctx)]}
+
+
 def quality_tests(config: dict | None = None, dialect: str = "snowflake", qualify: bool = True,
                   dbt: bool = False) -> dict[str, str]:
     """{test name: query}, each query returning rows only on a defect (a dbt singular test), so Gold never shows a link
@@ -374,16 +400,10 @@ def quality_tests(config: dict | None = None, dialect: str = "snowflake", qualif
         f"SELECT source_code, source_key FROM {ctx.mirror('silver.master_binding')} "
         f"GROUP BY source_code, source_key HAVING COUNT(DISTINCT master_id) > 1")}
     for item in config["objects"]:
-        pairs = [(item.get("source"), link) for link in item.get("links", [])]
-        if "parent" in item:
-            pairs.append((item["parent"]["source"], item["parent"]["single_link"]))
-        for source, link in pairs:
-            found, master_id = master_join(link, ctx, "s", "b")
+        for source, link in link_pairs(item):
             column, table = link["column"], source.split(".")[1]
-            share = "1.0" if link.get("inclusion") is None else str(link["inclusion"])  # the declared share, never through a float
-            tests[f"{table}_{column}_resolves"] = (
-                f"SELECT t.n, t.found FROM (SELECT COUNT(*) AS n, COUNT({master_id}) AS found FROM {ctx.mirror(source)} s "
-                f"{found} WHERE {ctx.column(column)} IS NOT NULL{in_scope(link, ctx, 's', 'b')}) t WHERE t.found < {share} * t.n")
+            share, count = resolution(link, source, ctx)
+            tests[f"{table}_{column}_resolves"] = f"SELECT t.n, t.found FROM ({count}) t WHERE t.found < {share} * t.n"
             if link_type(link) == "identifier":
                 tests[f"{table}_{column}_one_master"] = (
                     f"SELECT h.value FROM ({holders(link, ctx, '> 1')}) h "
