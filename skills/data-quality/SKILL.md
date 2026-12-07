@@ -448,7 +448,9 @@ incomplete/unknown detail and exact readback.
 Gold shows no link turned empty in silence. The Gold generator writes dbt tests, each returning rows only on a defect:
 
 - **Every link resolves:** the share of filled keys that find a master is at least the silver link's declared `inclusion` (1.0 when
-  none is declared).
+  none is declared). A small unresolved tail is measured by period and by what sets it apart (counts only), and its reason is read
+  from the mastering store's held-back records before a share is declared; a tail that is not set aside and has no reason read is
+  a finding, not a share.
 - **One master per identifier:** for a link by identifier, no value the table reads is held by two masters of the kind. Such a value
   is a mastering defect, shown to a steward; Gold leaves the row unresolved rather than guess.
 - **One master per source key:** `master_binding` binds each source code and source key to one master, so no join doubles a
