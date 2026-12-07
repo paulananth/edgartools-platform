@@ -141,7 +141,6 @@ platform validation slice 2a):
 
 ```bash
 edgar-warehouse mdm init --application-role <runtime-role>
-edgar-warehouse mdm check-connectivity
 edgar-warehouse mdm prepare-capture --source <source> ...
 ```
 

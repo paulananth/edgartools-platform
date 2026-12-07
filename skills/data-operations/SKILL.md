@@ -199,8 +199,8 @@ What it does, in order:
    something in that slice changed: find what before the load spends hours.
    **Force publish** (`load --force`) is the explicit exception: it ignores the Change Journal and processes every
    document of the source again, as a new publication of the capture run (`<run>+force-<time>`); the journal records
-   it as forced. Use it when the result must be made again whatever the journal holds (after `mdm clear-source`,
-   or to rebuild from retained files). Never for a daily run. Through the pipeline: `infra/load-pipeline/load.sh --force`
+   it as forced. Use it when the result must be made again whatever the journal holds (to rebuild from retained files). Never for a daily run.
+   Through the pipeline: `infra/load-pipeline/load.sh --force`
    (every load job, or the named ones); its fresh `RUN` label keeps the forced load's state apart from the earlier one.
 
 It prints one line per bundle as it goes. At the end it prints a JSON
@@ -278,23 +278,14 @@ passes over every batch it already merged. Price both before stopping a load (me
 time and the seconds a merged batch costs); restart only when the gain beats that cost, and let a nearly
 finished run finish.
 
-### Restart one source from empty
+### A source loaded under rules that no longer fit it
 
-A source loaded under rules that no longer fit it (a Dataset Contract that got a new dataset code, a rule that
-changed what its records join) is cleared and loaded again. Never delete rows by hand.
-
-1. **Count first.** With the store's owner connection from [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment)
-   (the runtime role may not delete decisions):
-   `edgar-warehouse mdm clear-source --source <dataset code>`. It runs every delete and rolls back, and prints what
-   would go: the source's records, the golden records only it made (with the aliases of their merges) and what hangs
-   on them. It refuses, and clears nothing, when a golden record also holds another source's records: replay those
-   instead.
-2. **Say it to the operator, then `--confirm`.** It is one transaction; a second run removes nothing.
-3. **Load again.** Reload the rules under a new version label and activate them (merge policy first), then
-   `load` with a **new** `--capture-run`. Runs left open before are finished or left as they are (see "When it
-   stops"); their documents load again. Silver, Bookkeeping and the Change Journal need no clearing: a changed
-   dataset code or rules version is a new processing identity.
-4. **Read the load's own report** (`Done: N documents loaded`, and the runs it finished or left) before the next source.
+Load it again: no command clears a source, and no row is deleted by hand. A changed rule or dataset code is a new processing
+identity, so the Change Journal passes the documents again and the Merge Stage merges each file again under the new policy. A
+golden record made under the old rules stays; removing one is a hosted reset ([HOSTED-RESET](HOSTED-RESET.md)). Reload the rules
+under a new version label and activate them (merge policy first), then `load` with a **new** `--capture-run`. Runs left open before
+are finished or left as they are (see "When it stops"). Read the load's own report (`Done: N documents loaded`, and the runs it
+finished or left) before the next source.
 
 ### Fit the load into the window
 

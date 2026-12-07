@@ -57,11 +57,3 @@ def test_the_lookups_are_built_when_only_other_targets_run(monkeypatch, lookups_
             lambda: Book([{"run_id": "r2", "name": "x", "target": "silver", "state": "running"}]))
     assert commands.build_lookups(None) == 0
     assert lookups_command == [1] and json.loads(capsys.readouterr().out)["masters"] == 0
-
-
-def test_clear_is_refused_while_a_mastering_run_is_open(monkeypatch, capsys):
-    checked(monkeypatch, bookkeeping_cli, "configured_bookkeeping",
-            lambda: Book([{"run_id": "r1", "name": "gleif", "target": "mastering", "state": "running"}]))
-    checked(monkeypatch, commands, "mdm_engine", lambda **kw: pytest.fail("the store was opened"))
-    assert commands.clear_source(type("A", (), {"source": "s", "confirm": True})()) == 1
-    assert "r1" in capsys.readouterr().err
