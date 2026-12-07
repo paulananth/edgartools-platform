@@ -1526,14 +1526,66 @@ def plan(subpipeline: dict, env: dict) -> str:
     return "; ".join(plan_one(one, env) for one in loads(subpipeline)) or f"no delivery: {NO_DELIVERY}"
 
 
+def dataset_codes(source: str) -> list[str]:
+    """The Dataset Contracts a source states: the codes its records carry in the Stage."""
+    body = yaml.safe_load((ROOT / "sources" / source / "source.yaml").read_text()) or {}
+    return sorted(body.get("dataset_contracts") or {})
+
+
+@functools.cache
+def _held_at(url: str, code: str, revision: int) -> tuple[int, int]:
+    """(records of `code` the Stage holds at `revision`, the highest revision it holds for `code`), one scan of that source's
+    records; (0, 0) when the store cannot be read."""
+    import contextlib
+
+    try:
+        import psycopg2
+
+        with contextlib.closing(psycopg2.connect(url.replace("postgresql+psycopg2", "postgresql"), connect_timeout=10)) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SET statement_timeout = '180s'")
+                cursor.execute("SELECT count(*) FILTER (WHERE r = %s), coalesce(max(r), 0) FROM "
+                               "(SELECT (body::jsonb->>'revision')::bigint AS r FROM mdm.mastering_record WHERE source_code = %s) t",
+                               (revision, code))
+                at, highest = cursor.fetchone()
+                return int(at), int(highest)
+    except Exception:  # noqa: BLE001  a plan reads for advice only; nothing about the connection is reported
+        return 0, 0
+
+
+def held_at(env: dict, codes: list[str], revision: int) -> dict[str, tuple[int, int]]:
+    """For each source code the Stage holds records of at `revision`: (how many, the highest revision it holds)."""
+    url = data_url(env)
+    if not url:
+        return {}
+    found = {code: _held_at(url, code, revision) for code in codes}
+    return {code: held for code, held in found.items() if held[0]}
+
+
+def revision_advice(revision: int, held: dict[str, tuple[int, int]]) -> str:
+    """What to say when the revision a load would give is one the Stage already holds records at. A reading that changed is
+    refused there ("Source native revision has contradictory publications"), after the delivery is prepared; unchanged documents
+    are left out by the Change Journal first, so this is advice, never a refusal."""
+    if not held:
+        return ""
+    highest = max(top for _, top in held.values())
+    return (f"revision {revision} already holds {sum(n for n, _ in held.values())} records of {', '.join(sorted(held))}: a reading that "
+            f"changed is refused there. Reload with force publish (an automatic revision) or give the delivery a revision above {highest}")
+
+
 def plan_one(subpipeline: dict, env: dict) -> str:
     done = subprocess.run([*ENGINE, "load", *arguments(subpipeline), "--plan"], env=env, cwd=ROOT, capture_output=True, text=True)
     found = re.search(r"\{.*\}", done.stdout, re.S)
     try:
         body = json.loads(found.group(0))
-        return (f"documents {body.get('documents')} bundles {body.get('bundles')} blocked {body.get('blocked')} "
+        line = (f"documents {body.get('documents')} bundles {body.get('bundles')} blocked {body.get('blocked')} "
                 f"open runs: {len(body.get('finishable_runs') or [])} to finish first, "
                 f"{len(body.get('left_as_they_are') or {})} left")
+        if isinstance(body.get("revision"), int) and body.get("documents") and not body.get("finishable_runs"):
+            advice = revision_advice(body["revision"], held_at(env, dataset_codes(subpipeline["source"]), body["revision"]))
+            if advice:
+                line += f" | {advice}"
+        return line
     except (AttributeError, ValueError):
         return "no plan: " + (done.stderr.strip().splitlines() or ["?"])[-1][:140]
 

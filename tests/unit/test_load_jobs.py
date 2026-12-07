@@ -3131,3 +3131,19 @@ def test_a_non_waiting_admission_answers_zero_at_once_while_another_holds_the_ga
         granted = chain.admit(4, 0.5, gate, free=lambda: 99.0, running=lambda: True, pressed=lambda: False,
                               sleep=lambda seconds: None, wait=False)
     assert granted == 0
+
+
+def test_a_plan_says_when_the_revision_it_would_give_is_held_already_and_what_to_do():
+    advice = chain.revision_advice(5, {"example.v1": (40, 9), "other.v1": (2, 6)})
+    assert "revision 5 already holds 42 records of example.v1, other.v1" in advice
+    assert "force publish" in advice and "above 9" in advice
+    assert chain.revision_advice(5, {}) == ""      # nothing is held at that revision
+
+
+def test_a_plan_line_carries_the_advice_when_the_plan_names_a_revision_the_store_holds(monkeypatch):
+    body = '{"documents": 7, "bundles": 2, "blocked": null, "finishable_runs": [], "left_as_they_are": {}, "revision": 5}'
+    checked(monkeypatch, chain.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": body, "stderr": ""})())
+    checked(monkeypatch, chain, "held_at", lambda env, codes, revision: {"example.v1": (40, 5)} if (codes, revision) == (["example.v1"], 5) else {})
+    checked(monkeypatch, chain, "dataset_codes", lambda source: ["example.v1"])
+    line = chain.plan(BY_NAME["company"], {})
+    assert line.startswith("documents 7 bundles 2 blocked None open runs: 0 to finish first, 0 left") and "revision 5 already holds 40 records" in line
