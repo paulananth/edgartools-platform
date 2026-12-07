@@ -15,8 +15,9 @@
 # - "(c) MDM + silver listings (Recommended)" (2026-10-17): every listing
 #   lands in silver; the record carries the levels with one value.
 # - "US composite (Recommended)" (2026-10-17): the share-class FIGI when there
-#   is one, the US composite FIGI and its ticker when there is one, and the
-#   ticker of the only listing when there is one.
+#   is one, the US composite FIGI and its ticker when there is one. The ticker is the US composite's only
+#   (operator, 2026-12-07: "Accept recommendation"): a home market's ticker can equal a US symbol, and the
+#   issuer the SEC's ticker file names belongs to the US symbol.
 # The run, in order: requests.yaml gives the pair set `asked` (batch and
 # position to the identifier); this reading streams each answer file, one
 # answer a record (`wrapper: null`, ticket 104), its position the context
