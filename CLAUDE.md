@@ -223,6 +223,9 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   at a time with your recommendation.
 
 **Code and stores**
+- **No version-specific implementation** (operator, 2026-12-07: "Never pin anything to pg16 no version-specific
+  implementation"): code, tests, docs and skills name PostgreSQL (or MySQL, SQL Server), never a version of it. A
+  statement or test that works only on one version is a defect to fix, not a version to name.
 - **Build generic** (operator, 2026-11-04: "Always build generic make it a
   rule"): a case that has a sibling (a second identifier class, source, kind or
   format) is built once for all of them, as a list, a parameter or one shared
@@ -280,7 +283,7 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   the source again). Provider access retains its existing authorization.
 
 **The shared server**
-- Use one permanent local PostgreSQL 16 server shared by all agents, on the
+- Use one permanent local PostgreSQL server shared by all agents, on the
   Docker context already configured on the machine (operator, 2026-10-17). All
   agents look up the same Company identities in the shared MDM. Separate Git
   worktrees isolate code edits; routine lookups and development use the
