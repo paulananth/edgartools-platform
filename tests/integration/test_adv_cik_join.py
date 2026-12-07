@@ -74,18 +74,48 @@ def test_a_second_pass_of_the_same_records_changes_nothing(database):
     assert before[0] == 2
 
 
-def test_a_filing_whose_crd_and_cik_name_two_companies_binds_by_its_crd_and_the_cik_is_withheld(database):
-    """The CRD is the adviser's identity (the filings' own rule); a CIK another Company holds does not stop the filing joining it."""
+def ciks_of(database, master) -> list:
+    return sorted(masters.bodies(database.application)[master].get("identifiers", {}).get("cik") or [])
+
+
+def crd_and_cik_two_companies(database):
+    """The CRD names the Company N-CEN created, the CIK the Company SEC created."""
     load(database, [[ncen_adviser("100001"), company(ADVISER_CIK)], [adviser("100001", ADVISER_CIK)]])
+    return bound(database, NCEN, "N100001"), bound(database, COMPANIES, ADVISER_CIK)
+
+
+def test_a_filing_whose_crd_and_cik_name_two_companies_joins_the_one_its_crd_names_and_opens_no_review(database):
+    by_crd, by_cik = crd_and_cik_two_companies(database)
+    assert by_crd is not None and by_cik is not None and by_crd != by_cik
+    assert bound(database, FILINGS, "F100001") == by_crd
     assert companies(database) == 2
-    by_crd = bound(database, NCEN, "N100001")
-    assert bound(database, FILINGS, "F100001") == by_crd is not None
-    assert by_crd != bound(database, COMPANIES, ADVISER_CIK)
     assert "conflicting_identifiers" not in masters.reviews(database.application)
-    assert ADVISER_CIK not in (masters.bodies(database.application)[by_crd].get("identifiers", {}).get("cik") or [])
+
+
+def test_the_cik_a_filing_gave_way_on_stays_on_the_company_that_holds_it_and_never_goes_onto_the_crds(database):
+    by_crd, by_cik = crd_and_cik_two_companies(database)
+    assert ciks_of(database, by_cik) == [ADVISER_CIK]
+    assert ciks_of(database, by_crd) == []
 
 
 def test_a_filing_whose_crd_names_no_company_still_goes_to_review_when_its_ciks_name_two(database):
     load(database, [[company(ADVISER_CIK), company(FUND_CIK)], [adviser("100009", ADVISER_CIK, FUND_CIK)]])
     assert bound(database, FILINGS, "F100009") is None
     assert "conflicting_identifiers" in masters.reviews(database.application)
+
+
+def test_a_filing_whose_crd_names_a_company_binds_by_it_when_its_ciks_name_two_others_and_withholds_both(database):
+    load(database, [[ncen_adviser("100001"), company(ADVISER_CIK), company(FUND_CIK)], [adviser("100001", ADVISER_CIK, FUND_CIK)]])
+    by_crd = bound(database, NCEN, "N100001")
+    assert by_crd is not None and bound(database, FILINGS, "F100001") == by_crd
+    assert companies(database) == 3 and "conflicting_identifiers" not in masters.reviews(database.application)
+    assert ciks_of(database, by_crd) == []
+
+
+def test_a_second_pass_of_a_filing_that_gave_way_on_its_cik_changes_nothing(database):
+    records = [ncen_adviser("100001"), company(ADVISER_CIK), adviser("100001", ADVISER_CIK)]
+    policy = load(database, [records[:2], records[2:]])
+    before = (companies(database), bound(database, FILINGS, "F100001"), ciks_of(database, bound(database, NCEN, "N100001")))
+    masters.seed(database.application, records, policy)
+    assert (companies(database), bound(database, FILINGS, "F100001"), ciks_of(database, bound(database, NCEN, "N100001"))) == before
+    assert before[0] == 2 and before[2] == []
