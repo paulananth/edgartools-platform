@@ -80,3 +80,24 @@ the owning MDM readings and identity state. Storing an opaque field or passing
 another engine's tests does not qualify native cross-reference retrieval.
 When inputs carry no cross-references, record the profiling evidence for that
 scope instead of inventing a mapping or silently omitting the check.
+
+## Where an identifier's value comes from, and why a record is held back
+
+- **The issuing authority is the contract's `authority`; its `sources` are the feeds whose value joins.** The contract names the
+  authority's own feed and any feed the operator accepted as a source. A feed that states an identifier it does not issue and is not
+  named in `sources` maps it as a cross-reference (above): found by a rule that names the feed, never held, minted or merged by. An
+  identifier of one kind (a security's) is never another kind's (an entity's), whatever feed states it.
+- **A record waits or goes to review for a reason the stores keep.** `binding_required` is a record waiting for a master its rule has not
+  yet reached; `conflicting_identifiers` is a record whose identifier reaches a master holding another value of a key its contract
+  names (`yields_to`, `conflicts_with`). Both can be open on one record. A record held back by a classification rule is in
+  the held-back table with its reason, and in silver's set-aside table by identifier; a record in review is in neither.
+- **Read the reason before declaring a share or blaming an identifier.** Count the stage records of the feed, their open reviews by reason,
+  their bindings and the masters holding each of their identifiers (counts only, through the support reader: production support's
+  skill names the login). Name the identifier by the namespace the review reads, not by the one that looks suspicious: a value kept as a
+  cross-reference is not the one a review compares.
+
+### Examples
+
+An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, the custodians feed and N-PORT registrants, and not
+the Form ADV filings feed, whose Item 1.P LEI is the lookup-only cross-reference `adv_lei`. A FIGI is a Security identifier that OpenFIGI
+issues, never a Company's.

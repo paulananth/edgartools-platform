@@ -37,7 +37,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
 2. **Databases.**
    A fresh instance gets its three databases (`data`: mdm, rdm and silver; `control`: bookkeeping and the change journal; `config`: rules,
    each store a schema) and their restricted logins from the stores folder's own files, each login with the password its URL already holds (no login
-   is rotated; the first confirmed run also makes the diagnostic login `ops_reader`, with `pg_monitor` and no store, and its
+   is rotated; the first confirmed run also makes the diagnostic login `ops_reader`, with `pg_monitor` and `SELECT` on every table of every store (never a write), and its
    `reader.env`). Each login gets CONNECT on its databases, never TEMPORARY, and PUBLIC gets nothing: no load creates a
    table, temporary or not. Every URL then
    names the new instance, and the administrator's URLs its new password:
