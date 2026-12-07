@@ -14,7 +14,12 @@ no-ticket and guide-path tests are checked on each.
 - [x] Dimensional modeling research into `skills/data-modeling/GOLD.md` and `DIMENSIONAL.md` (ticket 03). 2026-11-19 08:56 ET
 - [ ] Three earlier vendor merge-rule notes (Informatica, Ataccama and Profisee, vendor summary): check against `MASTERING-STANDARD.md`, add what it lacks
 - [ ] MDM and silver boundary research (`.scratch/mdm-silver-boundary/research`: shared parse, independent mappings, pinned versions, publication manifest) into `data-modeling/GOLD.md` and `data-platform`
-- [ ] `current-mdm-entity-and-domain-model`, `edgartools-entities-and-relationships`, `sec-gleif-relationship-sources`, `gleif-mdm-comparison`, `gleif-open-data-augmentation`, `new-repo-for-new-mdm` into `data-modeling` (relationships) and `security-master`
+- [x] Six notes read once, each with its disposition (2026-12-07):
+  - `sec-gleif-relationship-sources`, `gleif-mdm-comparison` and `gleif-open-data-augmentation` into the new `skills/data-modeling/EXTERNAL-SOURCES.md`, linked from `SKILL.md`: what an input supports (meaning is the source's own, absence is not proof, an alias is not a second entity, a mapping is evidence, two sources keep two edges) and how an external identifier links (home key stays, evidence tiers, adjudication, gates before a link goes live); source names only under Examples.
+  - `current-mdm-entity-and-domain-model`: none. It describes the retired MDM's typed registry (separate Company, Adviser and Person identities), which the rebuild replaced with profiles on a shared identity (`CONTEXT.md`); writing it would state what was.
+  - `edgartools-entities-and-relationships`: none beyond one Examples line. It describes a library the platform does not depend on.
+  - `new-repo-for-new-mdm`: none. A one-time repository decision, already recorded in ADR 0016.
+  Tests: no-ticket citations, genericity (new file included) and the 500-line limit, 195 passed. (2026-12-06 21:41 ET)
 - [ ] `company-mastering-fund-issuer`, `13f-alphabet-class-a-c` into `security-master` and `company-financials`
 - [ ] `bookkeeping-per-unit-validation` into `bookkeeping`; `change-journal-decoupling-results` into `change-journal`
 - [ ] `custom-parsing-inventory`, `custom-parsing-implementation-notes`, `configuration-replacement-results`, `rust-artifact-parsing`, `rust-13f-yaml-rerun`, `heavy-parse-*` into `data-platform` (READING) and `data-onboarding`
