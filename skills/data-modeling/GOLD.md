@@ -167,7 +167,8 @@ Gold object, in this order; an object that fails one is dropped or deferred, not
 **No silver table is silver-only.** A silver table is approved for a use when its spec is approved, so Gold carries it: the
 fact view is made from the spec, never written by hand. The spec's `key` is the fact's key; each of its `links` becomes a
 `<to_part>_key` column holding the canonical master it resolves to, of any of the link's `kinds` (the unknown member when
-no master holds the id); its
+no master holds the id), and the link's `inclusion` is the measured share of its filled keys that find one (never a guess; 1.0 when
+none is declared); its
 `time.as_of` is the business date, `time.event_time` the event date and `time.as_at` the recorded date; every other spec column is carried as filed. A fact
 the spec alone cannot make (a date or a manager taken from a parent table) is written as its own object in the
 configuration, and the spec's generated fact gives way to it. Each dimension a link names is configured. The mirror then

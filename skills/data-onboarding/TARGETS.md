@@ -119,6 +119,9 @@ Every step says what differs for each target.
     a key may have been staged by either of two contracts (one column holding
     either of two identifier types), give that column two links; each row finds
     its master through the contract that staged its key.
+  - **A link's `inclusion` is its measured share.** Gold tests that at least that share of a link's filled keys finds a master
+    through `master_binding` (1.0 when none is declared). Declare it only from that measure on a first load, with where it was
+    measured; a column that names another entity than its row's own, or a placeholder in the key, is explained first.
   - **A master whose record key has several parts** is found by that key as
     MDM writes it: the parts as a compact JSON list (`["<part 1>","<part 2>"]`).
     Build that text as a column in the reading (`concat` of the parts) and
