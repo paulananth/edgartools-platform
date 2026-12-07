@@ -52,6 +52,27 @@ bucket (`--captures s3://<bucket>/load/captures`), never to a folder on the mach
 holds is the schedule that starts the capture; the capture's rules, folders and inputs, and the load, are configuration in the
 repository. A disposable local folder proves one real day before the first hosted run, then it is deleted. A source that
 needs anything else on the Mac is a gap in the generic scripts: write the ticket and ask.
+
+## Prove a reader before it replaces anything
+
+- **Compare with the prior answer, never only with a second reader.** Two readers that share one configuration share its typo: a field
+  path spelled unlike the source lost a field and the two agreed. Keep the prior output's hashes: a lost field changes them.
+- **Put the awkward valid cases through both:** text in a CDATA block, namespaced attributes, a literal stand-in text (`none`, `nan`) the
+  old reader blanked, a whitespace-only value one reader keeps and another turns to null. Compare each with one golden projection.
+- **Then put the same mutations through both:** wrong root, malformed document, wrong namespace, a DTD declaration, a missing header, a
+  wrong record count, a duplicate header. A reader that returns an empty success where the old one refuses is not equivalent.
+- **Equivalence covers what a reader owns beyond the projection:** scope and deletion deferrals, the failure reason, assertion identifiers and
+  time normalization, size bounds, hash checks and complete evidence. A probe on bounded synthetic fixtures proves the cases it holds and
+  no more, and a passing test that shows an incompatibility is no evidence of equivalence. Keep classification, address interpretation,
+  array expansion, aggregation and validation in code until a replacement preserves each observed behaviour.
+- **Choose the parser by the bytes' syntax.** An HTML document needs an HTML parser (it recovers from errors and ignores namespaces); an
+  XML document needs an XML parser (an error is fatal). Each fails differently on the other's bytes.
+- **Port to a faster implementation only where the bytes are large, the parse repeats and the rules are mechanical,** and measure first; the
+  work after the bytes are read (classification, name repair, unit rules) stays in code unless a measurement shows the bytes are the cost:
+  fresh processes, several trials in rotated order, the median and the range, the machine's other load noted. A gain across separate
+  runs is not a cause, and a speed ratio counts only when both sides produce the same output. A prototype that matches does not switch
+  production: the cutover is its own change.
+
 ## Prepare a new source for handoff
 
 Keep the reader, approved Silver specs, inputs and Mapping Document under `sources/<source>/`. For commands accepting `--root`, use `<worktree>/rules` and confirm it in `edgar-warehouse doctor`. Record source dependencies in `rules/source-sequence.yaml` and hand the targets to Bookkeeping for `rules/load-jobs.yaml`. Record provider facts in `sources/providers.yaml` and the [provider registry](../data-operations/PROVIDERS.md). For Silver exposure, follow the [managed-mirror procedure](../data-platform/HOSTED-MIRRORING.md).
