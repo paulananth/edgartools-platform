@@ -3,7 +3,7 @@
 Status: open
 Priority: P1
 Type: task
-Blocked by: 01, 12, and a reload of the N-PORT holdings (the stored keys are old)
+Blocked by: 01, and a reload of the N-PORT holdings (the stored keys are old)
 
 When the link causes are decided, Gold is rebuilt as the deployer and every view and test is read back. This ticket closes the
 effort. PR #2446's ticket 08 keeps its own rebuild part; this one is the final proof for the whole effort.

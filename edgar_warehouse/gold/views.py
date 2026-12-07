@@ -289,14 +289,15 @@ def set_aside_lacks(link: dict, ctx: Context, value: str) -> str:
             f"WHERE a.namespace = {literal(link['identifier'])} AND a.value = {value})")
 
 
-def in_scope(link: dict, ctx: Context, row: str, alias: str) -> str:
+def in_scope(link: dict, ctx: Context, row: str, alias: str, master_id: str) -> str:
     """The test's condition on a row beyond a filled key (company phase 2, decision 10): an identifier the Set Aside
-    table holds is out of scope; for a venue link, so is a value several masters hold on a row whose wording maps to no
+    table holds is out of scope unless a master holds it (the table is per feed: one feed holds back a key another feed
+    mastered, and that row resolves); for a venue link, so is a value several masters hold on a row whose wording maps to no
     MIC ("exchange not mapped"). A source-code link's key is no identifier, so the Set Aside table holds none of it."""
     if link_type(link) == "source_code":
         return ""
     key = f"CAST({ctx.column(link['column'], row)} AS VARCHAR)"
-    scope = f" AND {set_aside_lacks(link, ctx, key)}"
+    scope = f" AND ({set_aside_lacks(link, ctx, key)} OR {master_id} IS NOT NULL)"
     if link_type(link) == "venue":
         scope += f" AND NOT ({alias}w.mic IS NULL AND {key} IN (SELECT x.value FROM ({holders(link, ctx, '> 1')}) x))"
     return scope
@@ -376,7 +377,7 @@ def resolution(link: dict, source: str, ctx: Context) -> tuple[str, str]:
     found, master_id = master_join(link, ctx, "s", "b")
     share = "1.0" if link.get("inclusion") is None else str(link["inclusion"])  # the declared share, never through a float
     return share, (f"SELECT COUNT(*) AS n, COUNT({master_id}) AS found FROM {ctx.mirror(source)} s "
-                   f"{found} WHERE {ctx.column(link['column'])} IS NOT NULL{in_scope(link, ctx, 's', 'b')}")
+                   f"{found} WHERE {ctx.column(link['column'])} IS NOT NULL{in_scope(link, ctx, 's', 'b', master_id)}")
 
 
 def link_measures(config: dict | None = None, dialect: str = "snowflake", qualify: bool = True) -> dict[str, tuple[Decimal, str]]:

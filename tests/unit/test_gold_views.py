@@ -482,6 +482,15 @@ def test_a_key_the_set_aside_table_holds_is_out_of_its_links_test(db):
     assert failing(db, test) == [(5, 4)]   # another namespace's value is another key
 
 
+def test_a_key_held_back_by_one_feed_that_another_feed_mastered_still_counts_as_resolved(db):
+    """The set-aside table is per feed: the person feed holds back a CIK that is a company, and the company feed masters it.
+    Only a held-back key no master holds is out of scope; one a master holds resolves and counts."""
+    test = views.quality_tests(dialect="sqlite", qualify=False)["thirteenf_filing_cik_resolves"]
+    assert failing(db, test) == [(5, 4)]
+    db.execute("insert into set_aside values ('cik', '0000000001', 'sec.submissions.person.v1', 'classification_deferred', 'company')")
+    assert failing(db, test) == [(5, 4)]   # the filing rows of that CIK still count and still resolve
+
+
 VENUE = {"kinds": ["security"], "identifier": "ticker", "venue": "exchange", "dimensions": ["dim_security"]}
 
 
