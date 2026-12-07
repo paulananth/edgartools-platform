@@ -21,8 +21,18 @@ cannot choose among them (the rule's own comment: one ticker names several secur
 symbol, not the security's title or exchange). So the record waits (`binding_required`) and the several-match goes to review
 (`conflicting_identifiers`). The creating rule `form4-security-issuer-symbol` is behind it and is not reached.
 
+## Why several Securities hold one symbol (root cause, measured)
+
+The Security masters keep `ticker` as one flat identifier with no exchange, so one symbol string is held by every Security that lists under
+it anywhere. The 227 records' 72 symbols are held by 150 Securities: 72 have a US composite listing of the symbol (exactly one per
+symbol, 72 of 72) and 78 hold the same string only on non-US exchanges (India, Malaysia, Australia and others, by their exchange codes).
+A Form 4 states the symbol of a US-listed issuer, so only the US-listed holder can be meant. The holders are different issuers by name
+(60 symbols have two holders of one security type, 7 two types, 5 three or four holders), not duplicate Securities of one issuer. The
+cause is the identifier's missing exchange, not duplicate Securities.
+
 ## Parts
 
 - [x] Mechanism read on the real hosted data: all 227 records state a symbol held by 2 to 4 Securities (216, 8 and 3), 72 symbols. (2026-12-07)
-- [ ] Decide, with the operator, what the symbol should do when several Securities hold it. Options: (a) stay in review for a steward (small and bounded: 227 records, 72 symbols; recommended); (b) narrow by the filing's issuer, binding where exactly one of the Securities holding the symbol is the issuer's (needs the Form 4 issuer on the record and a way for the rule to compare it with a Security's issuer; read whether the rules language can say it first); (c) create by issuer and symbol when several hold it (it would make a second Security beside OpenFIGI's, so not recommended).
+- [x] Operator picked (b), narrow and never create ("B, no duplicates", 2026-12-07). (2026-12-07 10:26 ET)
+- [ ] Write the narrowing as a rule: among the Securities holding the symbol, bind where exactly one is the filing's own, by its US listing of the symbol (exact for 72 of 72 symbols; needs no issuer on the record) or by its issuer (needs the Form 4 issuer on the record and a comparison with a Security's issuer). Read whether the rules language can say either, then a test that fails before it; it never creates a Security.
 - [ ] Learning → skill: the line the decision changes in `skills/security-master/SKILL.md`, or none.
