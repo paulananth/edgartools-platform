@@ -6,6 +6,7 @@ security was never mastered. Each test is one of the skill's proofs; the rendere
 import json
 import sqlite3
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -269,6 +270,14 @@ def test_a_link_that_resolves_less_than_its_inclusion_fails_its_gold_test(db):
     assert failing(db, test) == [(5, 4)]
     db.execute("insert into mastering_identifier values ('cik', '0000000009', 'c4')")
     assert failing(db, test) == []
+
+
+def test_the_measure_of_a_link_gives_its_filled_keys_and_those_that_find_a_master_beside_its_declared_share(db):
+    """The measure reads what the Gold test reads, so a share is declared from the figure the test will check."""
+    measures = views.link_measures(dialect="sqlite", qualify=False)
+    declared, query = measures["thirteenf_filing_cik_resolves"]
+    assert declared == Decimal('1.0') and failing(db, query) == [(5, 4)]
+    assert set(measures) == {name for name in views.quality_tests(dialect="sqlite", qualify=False) if name.endswith("_resolves")}
 
 
 def test_a_generated_fact_link_takes_its_inclusion_from_the_silver_spec():
