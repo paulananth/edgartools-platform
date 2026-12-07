@@ -1,19 +1,20 @@
 # The files this source loads from: each delivery by name, its folder under the captures folder.
 # A load step loads them all, in this order, or the one it names with `input:`. Read by the load only: no rules version holds it.
-# `capture_name` is what the delivery is called in its capture run, an input of its records, so it stays as the store was loaded.
+# `revision` is above every revision the store holds for the delivery's records, in the delivery's order (a changed reading changes a
+# record under its old revision, which the Stage refuses). `capture_name` is what the delivery is called in its capture run, an input of its records, so it stays as the store was loaded.
 inputs:
   nport-answers:
     folder: openfigi/2026q2-nport
     capture_name: ""
     facts: {ticker_file_date: "2026-09-02"}
-    revision: 0
+    revision: 3
   form4-tickers:
     folder: openfigi/form4-tickers-20261109
     capture_name: ""
     facts: {ticker_file_date: "2026-09-02"}
-    revision: 1
+    revision: 4
   registration-tickers:
     folder: openfigi/registration-tickers-20261127
     capture_name: ""
     facts: {ticker_file_date: "2026-09-02"}
-    revision: 2
+    revision: 5
