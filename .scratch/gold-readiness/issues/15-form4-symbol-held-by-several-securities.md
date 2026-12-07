@@ -30,6 +30,24 @@ A Form 4 states the symbol of a US-listed issuer, so only the US-listed holder c
 (60 symbols have two holders of one security type, 7 two types, 5 three or four holders), not duplicate Securities of one issuer. The
 cause is the identifier's missing exchange, not duplicate Securities.
 
+## Which narrowing is closer to the truth (measured 2026-12-07, hosted stores, counts only)
+
+The record key carries the filing's issuer CIK (`[accession, issuer CIK, symbol]`), so both narrowings can be checked against it.
+
+- **By US listing:** exactly one holder has a US composite listing of the symbol for all 227 records. Where the filing's issuer can be matched
+  to a holder by name (218 of 227, all found as a Company by CIK), that holder is the US-listed one in 218 of 218; none points to a
+  non-US holder. The other 9 match several holders by name (a company listed in two markets), and the US listing still decides them.
+- **By issuer:** the Security-to-issuer link cannot decide. For all 227 records every holder of the symbol, the US-listed one and the
+  foreign-only ones (241 foreign-only holders), carries an `ISSUED_BY` link to the filing's issuer: (2 of 2) for 216 records, (3 of 3) for 8
+  and (4 of 4) for 3.
+- **Why:** the OpenFIGI reading (`sources/openfigi/record.yaml`) sets a Security's `ticker` to the US composite's ticker, else the home
+  composite's, else the only listing's, and derives `issuer_cik` (the `ISSUED_BY` link) from the SEC's ticker file by that string. So a
+  foreign-only Security whose home ticker equals a US symbol takes the US issuer. Across the store, 201 foreign-only Securities hold a
+  string a US-listed Security also holds, and 174 of them carry an `ISSUED_BY` link to that US holder's issuer.
+
+So the US listing is the closer to truth, and the issuer path is polluted by the same cause: 174 `ISSUED_BY` links from foreign-only
+Securities to US issuers are very likely false.
+
 ## Parts
 
 - [x] Mechanism read on the real hosted data: all 227 records state a symbol held by 2 to 4 Securities (216, 8 and 3), 72 symbols. (2026-12-07)
