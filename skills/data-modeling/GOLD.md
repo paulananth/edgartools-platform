@@ -325,7 +325,8 @@ when the measure list is a code set). A fact joins a dimension through
 canonical master of its kinds holding the value; with a `venue`, of several,
 the one listed on the row's Trading Venue at the operating MIC, then the one
 holding the home identifier); no master id is stored on a silver row. A link's
-test leaves out a row whose identifier the Set Aside table holds, and a venue
+test leaves out a row whose identifier the Set Aside table holds and no master holds
+(the table is per feed: a key one feed holds back and another mastered resolves and counts), and a venue
 link's row whose exchange maps to no MIC when several masters hold its value.
 The Gold generator writes the views and the dbt tests of every link (the data-quality skill, "Gold link rules"); run
 `dbt build`, never `dbt run` alone, so a failed test stops Gold. The build is an init step (the initialize runbook, step 8c), never a step of a
