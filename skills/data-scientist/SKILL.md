@@ -69,10 +69,10 @@ Check after cleaning: row counts before/after, no unexpected nulls, value ranges
 Goal: understand the data, form hypotheses, assess characteristics.
 
 1. **Know your columns**: list each field and its type.
-2. **Preview**: look at the first rows.
+2. **Preview**: inspect rows only when authorized; start with governed aggregates for an aggregate question.
 3. **Describe**: count, unique, top, frequency for categoricals; mean, std, min, quartiles, max for numerics. Compare counts across columns to spot missing data.
 4. **Visualize anyway**: summary statistics can be identical for very different data (Anscombe's quartet). Always plot distributions and relationships.
-5. **Ask follow-up questions**: break totals down by a second variable (e.g. by year and by site/outcome).
+5. **Follow up on surprises** with [bounded probes](#choose-follow-up-probes), not a sweep of every dimension.
 6. **Outliers**: use histograms/box plots; investigate before removing; never delete silently.
 
 **Chart rules**
@@ -85,6 +85,31 @@ Goal: understand the data, form hypotheses, assess characteristics.
 
 **Dashboards** (many charts for ongoing monitoring): put headline KPIs on top, add filters, highlight the current period, use tooltips for detail. Tools: Tableau, Power BI, Looker, or Python/R/JavaScript.
 
+### Choose follow-up probes
+
+Pin the measure definition, eligible population, grain, filters, time basis,
+and input snapshot. Stay within the authorized data scope and set a read and
+time bound. Use the smallest read-only probe whose result could change the
+answer; state what would disprove the explanation before querying.
+
+1. **Start with meaning.** If an overall comparison reverses within groups,
+   check numerator and denominator definitions and eligible counts before
+   comparing composition and within-group rates. Route unresolved definitions
+   to their owner; leave incompatible comparisons unknown instead of switching
+   measures or joining on a different grain.
+2. **Replan from the evidence.** Share a probe across questions with the same
+   inputs and scope. Drop disproved explanations and split only when a remaining
+   distinction could change the answer. Recombine compatible, disjoint groups
+   that cover the population using the sum of numerators divided by the sum of
+   denominators for additive rates; use the governed rollup otherwise. Report
+   support counts; a zero denominator is undefined, and sparse groups do not
+   justify a separate conclusion without adequate evidence.
+3. **Stop and record.** Finish when the question is reconciled, more reads would
+   not change the answer, or a prerequisite or bound blocks progress. Report
+   what remains unresolved. Reuse aggregates only when the pins match. Keep the
+   initial observation, probe result and next step in the existing analysis record.
+   For source work use its existing [resume record](../data-platform/RESUME.md#the-record).
+
 ---
 
 ## 4. Experimentation & Prediction
@@ -92,11 +117,22 @@ Goal: understand the data, form hypotheses, assess characteristics.
 ### Experiments / A/B tests
 1. Form a question (e.g. does title A or B get more clicks?).
 2. Form a null hypothesis (A and B perform the same).
-3. Pick one metric (e.g. click-through rate) and get its baseline.
-4. Calculate the sample size **before** running. Rates far from 50% (e.g. clicks under 3%) and smaller detectable differences both need larger samples.
-5. Randomly split users (e.g. 50/50), run until the sample size is reached; don't peek and stop early.
+3. Before seeing outcomes, fix the primary metric and baseline, eligible population,
+   analysis plan, effect worth acting on, and stopping rule.
+4. Size the experiment **before** running from the baseline, detectable effect,
+   error rate and power. State whether the effect is absolute or relative.
+5. Randomly assign at the planned unit. Run to the planned stopping rule;
+   an unplanned interim look does not justify stopping early.
 6. Test significance with the right test (t-test, z-test, chi-square, ANOVA).
-7. Interpret: pick the winner, or if not significant, conclude any difference is smaller than the threshold that matters; running longer won't fix that. Design a new experiment if needed.
+7. Report the estimated effect and uncertainty against the planned decision
+   rule. A nonsignificant difference does not establish equivalence.
+
+**Confirm separately.** A pattern found by searching subgroups or looking at
+interim results is exploratory. Keep the running experiment's population,
+metric and stopping rule fixed. To confirm a new hypothesis, specify the
+comparison and decision rule in advance and use independent evidence suited
+to the claim (a new randomized experiment for an experimental causal claim,
+or an untouched holdout for predictive validation).
 
 ### Time series forecasting
 - Data points ordered in time (prices, rates, sensor readings).
@@ -121,4 +157,5 @@ Goal: understand the data, form hypotheses, assess characteristics.
 - Cleaning steps taken and rows affected.
 - Key charts (labeled, honest axes) with one-sentence takeaways.
 - Method, assumptions, and uncertainty (significance, intervals, per-class metrics).
+- Which findings are descriptive or exploratory, which are confirmed, and what remains unresolved.
 - A plain-language recommendation and the next question worth asking.
