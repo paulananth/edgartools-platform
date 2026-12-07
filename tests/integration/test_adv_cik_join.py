@@ -17,7 +17,7 @@ from tests.integration.test_openfigi_security import bound
 from tests.mdm import policy_layers
 from tests.support import masters
 
-FILINGS, COMPANIES = "iapd.adv.filings.v2", "sec.company.v1"
+FILINGS, COMPANIES, NCEN = "iapd.adv.filings.v2", "sec.company.v1", "sec.ncen.adviser.v1"
 ADVISER_CIK, FUND_CIK, NEW_CIK = "0000900001", "0000900002", "0000900003"
 
 
@@ -32,6 +32,10 @@ def adviser(crd: str, *ciks: str) -> dict:
 
 def company(cik: str) -> dict:
     return core.source(key=cik, source_code=COMPANIES, kind="company", fields={}, identifiers={"cik": cik})
+
+
+def ncen_adviser(crd: str) -> dict:
+    return core.source(key=f"N{crd}", source_code=NCEN, kind="company", fields={}, identifiers={"crd": crd})
 
 
 def companies(database) -> int:
@@ -68,3 +72,20 @@ def test_a_second_pass_of_the_same_records_changes_nothing(database):
     masters.seed(database.application, records, policy)
     assert (companies(database), bound(database, FILINGS, "F100001"), bound(database, FILINGS, "F100002")) == before
     assert before[0] == 2
+
+
+def test_a_filing_whose_crd_and_cik_name_two_companies_binds_by_its_crd_and_the_cik_is_withheld(database):
+    """The CRD is the adviser's identity (the filings' own rule); a CIK another Company holds does not stop the filing joining it."""
+    load(database, [[ncen_adviser("100001"), company(ADVISER_CIK)], [adviser("100001", ADVISER_CIK)]])
+    assert companies(database) == 2
+    by_crd = bound(database, NCEN, "N100001")
+    assert bound(database, FILINGS, "F100001") == by_crd is not None
+    assert by_crd != bound(database, COMPANIES, ADVISER_CIK)
+    assert "conflicting_identifiers" not in masters.reviews(database.application)
+    assert ADVISER_CIK not in (masters.bodies(database.application)[by_crd].get("identifiers", {}).get("cik") or [])
+
+
+def test_a_filing_whose_crd_names_no_company_still_goes_to_review_when_its_ciks_name_two(database):
+    load(database, [[company(ADVISER_CIK), company(FUND_CIK)], [adviser("100009", ADVISER_CIK, FUND_CIK)]])
+    assert bound(database, FILINGS, "F100009") is None
+    assert "conflicting_identifiers" in masters.reviews(database.application)

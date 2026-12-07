@@ -18,6 +18,7 @@ file's own rule), (b) create its own master by its CRD, or (c) stay in review fo
 ## Parts
 
 - [x] The mechanism and its two groups read on the real hosted data: 118 of 118 open reviews are 72 CIKs on 2+ masters and 46 a CRD master that differs from the CIK master. (2026-12-07 06:58 ET)
-- [ ] A test on the real policy through the Merge Stage (the PG16 harness of `tests/integration/test_adv_cik_join.py`), one case per group: the existing test covers CIKs on two Companies; add a CRD held by one Company and a CIK by another.
-- [ ] The operator picks (a), (b) or (c) with this evidence; the rule change is written and tested (a test that fails before it), by configuration where the rules language can say it.
-- [ ] Learning → skill: the rule's line in `skills/mdm-engineering/CROSS-REFERENCE.md`, or none.
+- [x] A test on the real policy through the Merge Stage (2026-12-07 08:31 ET: the CRD-versus-CIK case failed before the rule (`assert None == '<master id>'`, the filing unbound) and the CIKs-on-two-Companies case passes before and after) (the PG16 harness of `tests/integration/test_adv_cik_join.py`), one case per group: the existing test covers CIKs on two Companies; add a CRD held by one Company and a CIK by another.
+- [x] The operator picked (c) for the CIK lists and (a) for a CRD that differs from the CIK's master ("accept recommendation", "Yes", 2026-12-07); the rule is `on_conflict: first` on `iapd-adv-crd`, version `2026-12-07.crd-first`, with the step-3 test and the company Mapping Document updated. It reaches the hosted store only through `rules deploy` and a mastering rerun, which need the operator's word. (2026-12-07 08:31 ET)
+- [ ] Deploy it and read the result: `rules deploy`, then the load; the 36 and the other 10 CRD-versus-CIK reviews (46 of the 118) leave review and the 72 CIK-list reviews stay.
+- [x] Learning → skill (2026-12-07 08:31 ET): `skills/mdm-engineering/CROSS-REFERENCE.md`, Examples (the filing's CRD-first rule).

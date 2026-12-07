@@ -70,7 +70,7 @@ automatic_rules:
 - kind: company
   family: binding
   rule_id: iapd-adv-crd
-  rule_version: 2026-11-08.filings-v2
+  rule_version: 2026-12-07.crd-first
   verdict: bind
 - kind: company
   family: binding

@@ -101,3 +101,6 @@ scope instead of inventing a mapping or silently omitting the check.
 An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, the custodians feed and N-PORT registrants, and not
 the Form ADV filings feed, whose Item 1.P LEI is the lookup-only cross-reference `adv_lei`. A FIGI is a Security identifier that OpenFIGI
 issues, never a Company's.
+A Form ADV filing states a CRD, the adviser's identity, and the CIKs Item 1.D(3) lists. Its CRD rule says `on_conflict: first`: when its CRD and a
+listed CIK reach two Companies it joins the CRD's and the other's CIK is withheld; a filing whose listed CIKs reach two Companies and whose CRD
+names none still goes to review.
