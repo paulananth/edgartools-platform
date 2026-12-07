@@ -34,6 +34,14 @@ restored. This is local testing, not a production deployment.
   outside Docker volumes. Reports contain counts, never source values,
   credentials or database addresses.
 
+## Install on a host
+
+The project needs the declared Python minor (see `.python-version`) and `uv`; `uv sync` with the extras a task needs builds the local Rust
+extensions. Match the interpreter, `uv` and Rust toolchain to the host's own architecture: an x86_64 interpreter on an ARM64 machine
+(under emulation) needs x86_64 packages throughout, and mixing the two in one environment fails. A stable-ABI wheel built for one Python minor works from that minor upward, never across operating systems or architectures, and
+`UV_PYTHON_ARCH` selects the interpreter's architecture under emulation. A Linux wheel needs a new enough system C library. Only the Linux x86_64 path is exercised in continuous integration, so an
+install on another host is unproven until it is run there.
+
 ## The local test server
 
 One store holds every source's loads on a machine: the six databases above. It is the
