@@ -65,7 +65,7 @@ def _settings(rules, manifest: dict, kind: str):
     with rules.connect() as conn:
         policy = registry.policy(conn, manifest["policy_digest"])
     if policy is None:
-        raise ValueError("The manifest's policy is not registered")
+        raise ValueError("The manifest's policy is not deployed: deploy the rules first (`rules deploy`)")
     return Settings(policy, manifest["policy_digest"], kind, manifest["as_of"])
 
 

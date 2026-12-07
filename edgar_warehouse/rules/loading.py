@@ -347,8 +347,11 @@ class Loader:
         result = {"source": self.source, "target": self.target, "finished_open_runs": [], "bundles": []}
         facts, revision = self.delivery(capture, facts, revision)
         result["silver_tables"] = self.created(silver_specs(self.source, self.reading, self.target))
-        # The merge rules and this source's Dataset Contracts, registered in MDM from the files.
-        result["registered"] = json.loads(self.commands("governance", "rules", "register", "--source", self.source))
+        # This source's Dataset Contracts, registered in MDM from the files. A load registers no merge rule: the rules files' policy
+        # must already be deployed (`rules deploy`), or the load stops before it reads a document.
+        result["registered"] = json.loads(self.commands("governance", "rules", "register", "--no-policy", "--source", self.source))
+        if not json.loads(self.commands("governance", "rules", "deploy", "--check"))["deployed"]:
+            raise RunStopped("The merge rules of these files are not deployed: deploy the rules first (`rules deploy`)")
         unfinished, result["left_as_they_are"] = self.open_runs()
         for run_id, why in result["left_as_they_are"].items():
             self.say(f"Run {run_id} is left as it is: {why}")

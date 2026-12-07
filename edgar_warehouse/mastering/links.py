@@ -218,7 +218,7 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
     finally:
         rules.dispose()
     if policy is None:
-        raise ValueError("The merge policy of the rules files is not registered: load or register a source first")
+        raise ValueError("The merge policy of the rules files is not deployed: deploy the rules first (`rules deploy`)")
     made, waiting = 0, Counter()
     with tempfile.TemporaryDirectory(prefix="links-") as folder:
         spool = Spool(Path(folder))

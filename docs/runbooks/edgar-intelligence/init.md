@@ -77,9 +77,13 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    Run it once: a second run is refused at its first insert, since every version exists, and changes nothing; to check, count `rdm.code_set_version` (one per pin) and `rdm.published_code`. Done when every pin reads `pin ok` and
    `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
 5. **Registration login.** With `owner.env` sourced, `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to
-   the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; the loader's role reads it).
+   the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role`, `rules_policy_deployer`, may add to
+   `rules.policy` and read it, and nothing else; the loader's role reads it).
 6. **Source configurations.** `edgar-warehouse rules check` (every source, offline), then, with `governance.env`
    sourced, `edgar-warehouse rules register`. Done when it prints a digest for the merge rules and every Dataset Contract.
+   A merge rule changed later is deployed on purpose, never by a load: with `rules-deployer.env` sourced (the `rules_deployer` login, which
+   may add to `rules.policy` and read it, and nothing else), `edgar-warehouse rules deploy` adds the rules files' policy under its digest
+   (`rules deploy --check` says whether it is deployed, and writes nothing). A run whose files' policy is not deployed stops.
    Then apply the approved Silver specs with Data Platform's generic deployment:
    `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/owner.env`.
    For a new source, Data Onboarding owns its Silver spec and first-time table
