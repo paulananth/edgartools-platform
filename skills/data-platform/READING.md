@@ -4,6 +4,12 @@ Use this reference when writing a captured JSON contract. It describes the
 implemented engine grammar; a source version is approved through the normal
 Rules workflow after its test run.
 
+## One extract, two consumers
+
+A source's reader produces the extract once. MDM maps it through the source's `adapter` and Silver maps it through each table spec, so
+the two mappings are independent: a Silver table never depends on which fields MDM selects, and a mapping change reruns only its own
+consumer's work. The extract keeps every structured source field, so each mapping can read what it needs.
+
 ## Streamed JSON record projection
 
 ### Full-source archive attestation

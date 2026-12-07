@@ -102,6 +102,23 @@ query qualification separately from catalog import. Check a running compilation
 at the repository's 30-minute interval, with a deadline and an exit on success
 or failure.
 
+## Query and API boundary
+
+What follows is what the checked upstream documentation says; verify it against the pinned release's own OpenAPI, MCP and setup pages
+before relying on it (`main` is no release pin).
+
+- **Agents query through the MCP server.** It exposes a short allow-list of semantic reads and query tools and changes no catalog or underlying database. The REST routes are not read-only: editing a term, column or SQL attribute changes AutoOntology's semantic model (treat it
+  as a proposal, never as a platform-authoritative change); creating a connection stores it and triggers ingestion on a best-effort basis; a model import
+  replaces by default (take a scoped backup, import into an isolated target, compare an exact re-export); resetting the compiled layer
+  deletes and rebuilds compiled state across its databases and is never routine cleanup. Keep the manage, edit, import and reset
+  permissions out of ordinary query clients; an API token acts as its owner, and route permissions still apply.
+- **The public contract is the web application's.** The backend and ingestion services stay internal and unexposed.
+- **Ready means compiled semantics and a live source connection.** A non-empty catalog or a compiled layer alone does not show that SQL
+  runs. Ask one answerable and one unsupported question, read the generated SQL and the returned rows (a chat answer returns at most 100
+  rows, with truncation metadata), and validate scope before any claim.
+- **An approved definition becomes canonical in the repository,** reviewed into its owning rules and published by the existing publisher;
+  there is no documented synchronization from AutoOntology to the catalog.
+
 ## Resource ownership and evidence
 
 An image cache is not a running deployment. For local Compose, confirm active containers with `docker ps`; image labels show build/project provenance, while container labels identify the owning worktree or Compose project. Treat a cached AutoOntology image, pgvector image, or pgAdmin image as unused until a running container and Compose project prove otherwise. Keep AutoOntology's application images and volumes separate from OpenMetadata's server, metadata database, and search images.

@@ -9,6 +9,14 @@ never data files, and asks the operator before each request to a provider.
 - **Authority** is the provider's own page. A search result, a blog or our own code is never the authority.
 - **Unverified** means no provider page we could read states it. Settle it by reading the page in a browser, then edit
   the row; never copy a search snippet into a row as fact.
+- **Access is not a licence.** A free public page, or a download that works anonymously, proves one download and nothing about
+  automated extraction, database compilation or redistribution. Read the provider's full terms in the page itself (a text-only view can
+  drop collapsed clauses) and record the rights as unverified until a page states them; obtain the dataset's own agreement before an
+  automated load.
+- **A page's update date does not date each file it links,** and a publication date is not an effective date. An account or member
+  number is a source-specific role, not a company's or an entity's identifier.
+- **A service a provider has retired is not onboarded;** read the registry that took over its data. An aggregate report is weak
+  evidence for an entity's identity, and a regulated public feed may withhold the party's identity altogether.
 - A new source gets a row in the same change that onboards it. A row names the page, what it publishes, how to learn
   what changed, cadence, access rules, our capture and what is still unverified.
 - Sources with no provider (our own sets) say so: `financial-line-items`, `mdm-kinds` and `mdm-relationship-types` are
