@@ -376,7 +376,7 @@ rules:
       namespace: share_class_figi
 # the ticker and sends several Securities (a reused ticker) to review. It needs OpenFIGI first.
 - rule_id: form4-security-ticker
-  version: 2026-11-07.one-record-per-filing
+  version: 2026-12-07.decided-again-by-its-lookup
   family: binding
   source: sec.ownership.security.v2
   applies_to_verdict: security
@@ -431,7 +431,7 @@ rules:
     args:
       namespace: sec_class_id
 - rule_id: ncen-class-ticker
-  version: 2026-11-14.ticker-finds
+  version: 2026-12-07.decided-again-by-its-lookup
   family: binding
   source: sec.ncen.class.v1
   applies_to_verdict: security
