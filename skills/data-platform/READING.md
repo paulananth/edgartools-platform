@@ -4,6 +4,15 @@ Use this reference when writing a captured JSON contract. It describes the
 implemented engine grammar; a source version is approved through the normal
 Rules workflow after its test run.
 
+## One extract, two consumers
+
+MDM and Silver read the same stored source extract, each through its own mapping, progress and retries. The extract keeps every
+structured source field before any consumer transforms it, so MDM's interpretation never depends on which fields Silver selects or on
+whether Silver finished. A consumer's mapping changes alone: only that consumer's work reruns. A change to the reader makes a new
+extract version, and the versions still needed are kept within the capture retention. A reader failure stops both, since the extract is
+their shared prerequisite. A source may declare a separate reader when sharing does not fit, and says why. Combined outputs need
+compatible verified inputs.
+
 ## Streamed JSON record projection
 
 ### Full-source archive attestation
