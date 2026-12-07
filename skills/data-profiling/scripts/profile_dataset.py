@@ -29,6 +29,21 @@ FORMATS = inputs.TABULAR | inputs.RECORDS | {"zip"}
 LABEL = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
+TASK_HELP = """\
+Caller-registered task JSON:
+{
+  "version": 1, "task_id": "sample-discovery", "name": "Sample",
+  "capture_root": "/path/to/captures", "private_root": "/path/to/private",
+  "output": "sample-findings",
+  "inputs": {"sample": {"path": "sample.csv", "sha256": "<retained SHA-256>"}},
+  "settings": {"limit_gb": 5, "sample": 100000, "seed": 0, "kinds": []}
+}
+
+Use absolute root paths and capture paths relative to capture_root.
+private_root must be owner-only and outside any checkout. For a fresh
+run, output is one new directory name under private_root.
+"""
+
 
 def _object(pairs: list[tuple[str, object]]) -> dict:
     body = dict(pairs)
@@ -184,7 +199,8 @@ def _execute(task: dict, prior: dict | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="profile_dataset.py", description=__doc__)
+    parser = argparse.ArgumentParser(prog="profile_dataset.py", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter, epilog=TASK_HELP)
     parser.add_argument("--task", type=Path, required=True, help="caller-registered JSON task")
     parser.add_argument("--reuse", type=Path, help="receipt retained by the caller for this task (verify without profiling)")
     args = parser.parse_args(argv)

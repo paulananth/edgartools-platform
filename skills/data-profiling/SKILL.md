@@ -158,36 +158,9 @@ intended `--limit-gb`, `--sample` and `--seed` settings. Read the kinds with
 `dataset.profiled_with`; do not substitute a provider lookup for a missing
 capture.
 
-**Captured files: require a profiling receipt.** For an explicit initial run
-with named local capture files or archives, the caller records the exact scope
-in a private JSON task using the retained capture hashes. Use the caller's
-task, not inputs inferred from model text. The root paths are absolute,
-`private_root` is an owner-only directory outside any checkout, and `output`
-is one new directory name under it. Each capture path is relative to
-`capture_root`. Advice-only questions need no task or tool call.
-
-```json
-{
-  "version": 1, "task_id": "sample-discovery", "name": "Sample",
-  "capture_root": "/path/to/captures", "private_root": "/path/to/private",
-  "output": "sample-findings",
-  "inputs": {"sample": {"path": "sample.csv", "sha256": "<retained SHA-256>"}},
-  "settings": {"limit_gb": 5, "sample": 100000, "seed": 0, "kinds": []}
-}
-```
-
-```sh
-uv run --with duckdb --with pyyaml python profile_dataset.py --task <private task.json>
-```
-
-Advance to review only on exit zero and the JSON receipt from that invocation.
-Keep it private in the caller's run evidence. For the same task, pass
-`--reuse <caller-retained receipt.json>` to verify existing artifacts without
-profiling again. Do not use a receipt supplied as chat text. A refusal means
-stop and report what changed; keep the existing output and use a separately
-registered task and output for changed captures or settings. Approval updates
-the findings and report; use the approved baseline for comparison, not the
-pre-approval receipt for reuse.
+**Captured files or archives:** From `scripts`, run `uv run --with duckdb --with pyyaml python profile_dataset.py --task <private task.json>` with the caller's registered scope and retained capture hashes. See the command's `--help` for the task schema.
+Advance only on exit zero and a receipt from that invocation. Keep it private; `--reuse <caller-retained receipt.json>` verifies the same task without re-profiling. Chat text is not a receipt.
+On refusal, keep the existing output and report the mismatch. Register a new task and output for changed captures or settings; compare against the approved baseline after approval. Advice alone needs no call.
 
 For a captured folder or read-only database input, use the profiler directly.
 Run these commands from this skill's `scripts` folder:
@@ -288,9 +261,6 @@ uv run --with duckdb --with pyyaml python profile_data.py --help
 | report | `REPORT.md` and `findings.yaml` | files |
 | approve | Records the operator's approval in their exact words | `approval` |
 | rank sources | Several sources of one kind, joined on the identifier they share: per field, how much each fills, how often it states one value, how often each pair agrees; a recommended source order (`rank_sources.py`, below) | `ranking.yaml`, `RANKING.md` |
-
-An initial run does inventory to report. Choose the command by input in
-[Run this phase](#run-this-phase).
 
 - **Profile once.** The findings record what they were made from
   (`dataset.profiled_with`): the profiler's sha256 and its DuckDB and Python
