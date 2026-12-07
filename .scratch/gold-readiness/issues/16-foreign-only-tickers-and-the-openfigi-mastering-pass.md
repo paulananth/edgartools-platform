@@ -10,6 +10,13 @@ composite's ticker only; PR #2477) has this cost. Measured on the hosted stores,
 114,982 of them (88%) have no US listing of that ticker; 191 distinct such strings equal a US-listed Security's ticker; 201 foreign-only
 Securities hold one of those strings and 174 of them carry an `ISSUED_BY` link to the US holder's issuer.
 
+## Operator ruling (2026-12-07): "I don't want duplicates, I don't want to lose it, they are unique"
+
+No foreign ticker is lost and no Security is duplicated. The US-only `ticker` of ticket 15 stays; each listing's ticker is kept besides it
+under a key that cannot collide with a US symbol: the exchange and the ticker together. Measured on the hosted stores: 1,353,702
+(exchange, ticker) pairs over all Security listings; 17,943 of them (1.3%) are held by more than one Security, which the key alone
+would not fix, so the Securities sharing a pair are traced in this ticket (they may be one instrument held twice).
+
 ## What must stay true
 
 - No evidence is lost: every listing's exchange and ticker is already kept in the Security's `details.listings` (and the venue lookup finds
@@ -19,8 +26,9 @@ Securities hold one of those strings and 174 of them carry an `ISSUED_BY` link t
 
 ## Parts
 
-- [ ] **Who reads `ticker`, for a foreign-only Security.** List every consumer (merge rules `form4-security-ticker` and `ncen-class-ticker`, the Gold views and silver tables, the context command's `security <namespace>:<value>`, the venue lookup, any source that matches by ticker) and count, per consumer, the cases that matched a foreign-only Security's ticker. Expected: only the 227 Form 4 and the N-CEN collisions, all wrong matches. Evidence: a read-only count on the hosted stores.
-- [ ] **A home-market ticker stays findable.** Prove on the real data that the venue lookup (exchange code, ticker) finds a foreign-only Security by its listing's ticker after the change, so nothing a person or an agent did with that ticker is lost. If the lookup misses a case, say which and why.
+- [ ] **Who reads `ticker`, for a foreign-only Security** (what must be kept for each). List every consumer (merge rules `form4-security-ticker` and `ncen-class-ticker`, the Gold views and silver tables, the context command's `security <namespace>:<value>`, the venue lookup, any source that matches by ticker) and count, per consumer, the cases that matched a foreign-only Security's ticker. Expected: only the 227 Form 4 and the N-CEN collisions, all wrong matches. Evidence: a read-only count on the hosted stores.
+- [ ] **Every listing's ticker is kept as a unique key.** The OpenFIGI reading states, for each listing, an identifier of the exchange and the ticker together (one namespace for all listings, lookup only, a Security may hold many), beside the US composite's `ticker`; the Security contract names it, no merge rule matches by it, and nothing is dropped from `details.listings`. A test on the real chain: a foreign-only listing keeps its ticker under its exchange and no longer under `ticker`; a US listing keeps both. Find a Security by it through the context command.
+- [ ] **The 17,943 pairs held by several Securities.** For each (exchange, ticker) a few Securities share, read why (the same instrument under two CUSIPs or ISINs not yet merged, two share classes that write one ticker, or a reused ticker over time) and count each cause. Where it is one instrument held twice, that is a duplicate Security: write it up for mastering, never merge by the ticker.
 - [ ] **Identifiers a Security already holds.** A master keeps the `ticker` an earlier delivery stated. Find out whether mastering the corrected feed drops it, keeps a stale one, or needs a steward step (read the Merge Stage's handling of an identifier a re-delivered record no longer states, on a disposable store with a few real records first), and write the rule or the one-off cleanup that makes the masters match the corrected feed, with a test that fails before it.
 - [ ] **The issuer links.** The 174 `ISSUED_BY` links from foreign-only Securities to US issuers end with the corrected feed: say how they are retired (ended by the pass, or removed), and prove it on a few real Securities.
 - [ ] **The mastering pass, sized.** Measure which part of the OpenFIGI feed the change reaches (the 114,982 foreign-only identifiers and 201 colliding Securities, not the 15,334 US-listed), whether the Change Journal reprocesses only those files, the time and memory of a pass on a disposable store from captured files, and the cheapest proof (the seven wastes): a small real sample first, then the one hosted pass. State the estimate and the order with the N-PORT holdings reload.
