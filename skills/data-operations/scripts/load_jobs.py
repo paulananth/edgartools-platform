@@ -2471,7 +2471,6 @@ def main() -> int:
     if args.lane and not (args.lane.isdigit() and int(args.lane) >= 1):  # the count follows limits a running load may change
         print(f"No lane named {args.lane}", file=sys.stderr)
         return 2
-        return 0
     if args.lane_count:
         print(len(lanes))
         return 0

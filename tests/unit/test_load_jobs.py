@@ -1154,7 +1154,7 @@ def test_the_finish_brings_the_lookups_up_to_date_before_the_links(monkeypatch):
     assert calls == [["mdm", "build-lookups"], ["silver", "links"]]
 
 
-def test_no_flag_asks_for_the_lookups(monkeypatch, capsys):
+def test_the_lookups_flag_is_refused_because_the_finish_always_builds_them(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--lookups", "--finish"])
     with pytest.raises(SystemExit) as refused:
         chain.main()
