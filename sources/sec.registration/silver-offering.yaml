@@ -93,6 +93,7 @@ links:
   to_part: listed_security
   source_key: ticker
   venue: exchange
+  inclusion: 0.98
 time:
   as_of: null
   as_at: captured_at
