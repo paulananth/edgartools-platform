@@ -96,6 +96,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-modeling: Measure effectiveness](issues/18-data-modeling-effectiveness.md): Revised guidance prompted fewer unsupported assumptions and proposed remaps, but final handoffs tied and the timing bar was missed.
 - [data-modeling: Distinguish Silver source keys from resolved master IDs](issues/97-data-modeling-silver-link.md): Source-key facts store the key; readers resolve the master ID through `silver.master_binding`.
 - [data-quality: Make progress resumable](issues/28-data-quality-resume.md): Shared source logs resume draft TestGen checks and reuse measurements only when the rule and corpus evidence matches.
+- [data-quality: Specify generic verification](issues/29-data-quality-generic-verification.md): One configured check accounts for valid, flagged and identity-deferred rows and preserves the admitted evidence on replay.
 
 ## Not yet specified
 
