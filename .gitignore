@@ -61,9 +61,10 @@ Thumbs.db
 # Temp files
 .tmp/
 
-# AI agent tooling (the shared review agents are tracked; the rest stays local)
+# AI agent tooling (the shared review agents and the project's hooks are tracked; permissions and the rest stay local, in settings.local.json)
 .claude/*
 !.claude/agents/
+!.claude/settings.json
 .codex
 
 # Local go-live wizard state and sanitized reports

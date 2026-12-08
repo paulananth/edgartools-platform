@@ -427,6 +427,31 @@ def test_starting_the_load_brings_the_monitor_up(tmp_path):
     assert "monitor up for r" in run_start_hook(tmp_path, START, "monitor up for r")
 
 
+def test_the_project_settings_bring_the_monitor_up_for_any_session_that_starts_the_load(tmp_path):
+    """The hook is the repo's own (`.claude/settings.json`), so no agent type or local setup decides whether the monitor comes up."""
+    import json
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+    settings = json.loads((root / ".claude/settings.json").read_text())
+    entries = [h for e in settings.get("hooks", {}).get("PostToolUse", []) if e.get("matcher") == "Bash" for h in e["hooks"]]
+    assert len(entries) == 1
+    keeper = tmp_path / ".local/share/edgartools/monitoring-stack/bin/monitor-when-loading.sh"
+    keeper.parent.mkdir(parents=True)
+    keeper.write_text('echo "monitor up for r"\n')
+    (tmp_path / ".local/state/edgartools").mkdir(parents=True)
+    payload = json.dumps({"tool_input": {"command": START}})
+    done = subprocess.run(["bash", "-c", entries[0]["command"]], input=payload, text=True, capture_output=True, check=False,
+                          env={"HOME": str(tmp_path), "PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(root)})
+    assert done.returncode == 0
+    log = tmp_path / ".local/state/edgartools/monitor-when-loading.log"
+    for _ in range(50):
+        if log.exists() and log.read_text():
+            break
+        time.sleep(0.1)
+    assert "monitor up for r" in log.read_text()
+
+
 def test_another_command_starts_no_monitor(tmp_path):
     assert run_start_hook(tmp_path, "ls", "monitor up for r") == ""
 
