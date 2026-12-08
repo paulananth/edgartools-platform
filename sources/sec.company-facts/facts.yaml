@@ -32,6 +32,12 @@ read:
     reason: A file with facts must name its filer's CIK
   - test:
       choose:
+        condition: {test: {path: facts.cef, kind: missing}}
+        then: {test: {path: facts.cef, kind: missing}}
+        else: {test: {path: facts.cef, kind: object}}
+    reason: Taxonomy cef must be a JSON object of concepts
+  - test:
+      choose:
         condition: {test: {path: facts.dei, kind: missing}}
         then: {test: {path: facts.dei, kind: missing}}
         else: {test: {path: facts.dei, kind: object}}
@@ -48,6 +54,12 @@ read:
         then: {test: {path: facts.ffd, kind: missing}}
         else: {test: {path: facts.ffd, kind: object}}
     reason: Taxonomy ffd must be a JSON object of concepts
+  - test:
+      choose:
+        condition: {test: {path: facts.fnd, kind: missing}}
+        then: {test: {path: facts.fnd, kind: missing}}
+        else: {test: {path: facts.fnd, kind: object}}
+    reason: Taxonomy fnd must be a JSON object of concepts
   - test:
       choose:
         condition: {test: {path: facts.ifrs-full, kind: missing}}
@@ -80,6 +92,12 @@ read:
     reason: Taxonomy us-gaap must be a JSON object of concepts
   - test:
       choose:
+        condition: {test: {path: facts.us-gaap-ebp, kind: missing}}
+        then: {test: {path: facts.us-gaap-ebp, kind: missing}}
+        else: {test: {path: facts.us-gaap-ebp, kind: object}}
+    reason: Taxonomy us-gaap-ebp must be a JSON object of concepts
+  - test:
+      choose:
         condition: {test: {path: facts.vip, kind: missing}}
         then: {test: {path: facts.vip, kind: missing}}
         else: {test: {path: facts.vip, kind: object}}
@@ -88,14 +106,17 @@ read:
     # The taxonomies with a table below. A taxonomy not listed refuses the file
     # (lookup_missing), never drops silently: add its table and its line here.
     taxonomies:
+      cef: {known: true}
       dei: {known: true}
       ecd: {known: true}
       ffd: {known: true}
+      fnd: {known: true}
       ifrs-full: {known: true}
       invest: {known: true}
       rxp: {known: true}
       srt: {known: true}
       us-gaap: {known: true}
+      us-gaap-ebp: {known: true}
       vip: {known: true}
   tables:
     taxonomies:
@@ -108,6 +129,14 @@ read:
     # some files and as digit text (zero-padded) in others; `integer` reads both exactly.
     # Every figure stays exact: an integer beyond 64-bit and every decimal
     # as its filed digits, a big decimal, never a float.
+    concepts_cef:
+      each: {entries: {path: facts.cef, key_field: concept, value_field: body, on_invalid: empty}}
+      columns:
+        cik: {integer: {path: cik, from: document}}
+        concept: {text: {path: concept, trim: false}}
+        label: {value: {path: body.label, type: text}}
+        description: {value: {path: body.description, type: text}}
+        units: {value: {path: body.units, type: object, nullable: false, big_numbers: text, decimals: text}}
     concepts_dei:
       each: {entries: {path: facts.dei, key_field: concept, value_field: body, on_invalid: empty}}
       columns:
@@ -126,6 +155,14 @@ read:
         units: {value: {path: body.units, type: object, nullable: false, big_numbers: text, decimals: text}}
     concepts_ffd:
       each: {entries: {path: facts.ffd, key_field: concept, value_field: body, on_invalid: empty}}
+      columns:
+        cik: {integer: {path: cik, from: document}}
+        concept: {text: {path: concept, trim: false}}
+        label: {value: {path: body.label, type: text}}
+        description: {value: {path: body.description, type: text}}
+        units: {value: {path: body.units, type: object, nullable: false, big_numbers: text, decimals: text}}
+    concepts_fnd:
+      each: {entries: {path: facts.fnd, key_field: concept, value_field: body, on_invalid: empty}}
       columns:
         cik: {integer: {path: cik, from: document}}
         concept: {text: {path: concept, trim: false}}
@@ -166,6 +203,14 @@ read:
         units: {value: {path: body.units, type: object, nullable: false, big_numbers: text, decimals: text}}
     concepts_us_gaap:
       each: {entries: {path: facts.us-gaap, key_field: concept, value_field: body, on_invalid: empty}}
+      columns:
+        cik: {integer: {path: cik, from: document}}
+        concept: {text: {path: concept, trim: false}}
+        label: {value: {path: body.label, type: text}}
+        description: {value: {path: body.description, type: text}}
+        units: {value: {path: body.units, type: object, nullable: false, big_numbers: text, decimals: text}}
+    concepts_us_gaap_ebp:
+      each: {entries: {path: facts.us-gaap-ebp, key_field: concept, value_field: body, on_invalid: empty}}
       columns:
         cik: {integer: {path: cik, from: document}}
         concept: {text: {path: concept, trim: false}}

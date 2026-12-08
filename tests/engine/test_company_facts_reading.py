@@ -15,7 +15,7 @@ from edgar_warehouse.rules import files
 from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
 
 CONTRACT = files.load(files.sources_root() / "sec.company-facts" / "facts.yaml")
-TAXONOMIES = ["dei", "ecd", "ffd", "ifrs-full", "invest", "rxp", "srt", "us-gaap", "vip"]
+TAXONOMIES = ["cef", "dei", "ecd", "ffd", "fnd", "ifrs-full", "invest", "rxp", "srt", "us-gaap", "us-gaap-ebp", "vip"]
 
 
 def document(cik=123, taxonomy="us-gaap", units=None) -> bytes:
@@ -79,6 +79,13 @@ def test_a_fact_lands_whole_with_every_field_silver_needs():
 def test_a_file_of_another_shape_is_refused_never_dropped(raw):
     with pytest.raises(SourceRejected):
         read(raw)
+
+
+@pytest.mark.parametrize("taxonomy", TAXONOMIES)
+def test_each_listed_taxonomy_is_read_into_its_table_and_gives_its_facts(taxonomy):
+    tables = read(document(taxonomy=taxonomy))
+    assert [row["concept"] for row in tables["concepts_" + taxonomy.replace("-", "_")]] == ["Revenues"]
+    assert [(row["taxonomy"], row["value"]) for row in tables["company_fact"]] == [(taxonomy, 1500)]
 
 
 def test_a_taxonomy_with_no_table_refuses_the_file():
