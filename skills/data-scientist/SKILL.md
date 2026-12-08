@@ -20,6 +20,7 @@ Start every task by stating the question being answered in one sentence. If the 
 ## 1. Collection & Storage
 
 **Identify the source**
+- **Gold only, when the platform holds the data.** An analysis of platform data reads Gold alone (the Snowflake Gold schema, through the analysis reader). It never fetches from an outside provider, and it never reads the mirror, silver or MDM directly. If Gold does not hold what the question needs, say which fields are missing and stop; do not fill the gap from a provider. An outside source needs the operator's word first, given for that request.
 - Company data: web events (event name, timestamp, user ID), surveys (interviews, questionnaires, focus groups, NPS), customer records, logistics, financial transactions.
 - Open data: public APIs (e.g. Wikipedia, finance, maps) and public records (international bodies, national statistics offices, government agencies; data.gov, data.europa.eu).
 - Note the source, collection date, and any access limits for every dataset used.
