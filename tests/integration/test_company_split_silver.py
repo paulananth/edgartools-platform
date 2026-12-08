@@ -17,7 +17,7 @@ from edgar_warehouse.silver_writer.writer import land
 from tests.integration.test_company_line_item_silver import FOLDER, fact
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database
 
-TWICE, REVERSE, TAG_ONLY = "0000000011", "0000000012", "0000000013"
+TWICE, REVERSE, TAG_ONLY, THIRDS = "0000000011", "0000000012", "0000000013", "0000000014"
 
 
 def year(company, n, concept, value, unit, accession, filed):
@@ -49,6 +49,10 @@ FACTS = [
     *report(REVERSE, "0000000012-21-000001", "2021-02-01", {2020: (100, "1.00"), 2019: (100, "1.00")}, ratio="0.1"),
     # A filed ratio no share count bears out changes nothing.
     *report(TAG_ONLY, "0000000013-20-000001", "2020-02-01", {2019: (300, "2.00"), 2018: (300, "1.00")}, ratio="3"),
+    # A 3-for-1 split: a per-share figure divided by 3 does not end.
+    *report(THIRDS, "0000000014-20-000001", "2020-02-01", {2019: (100, "1.30"), 2018: (100, "1.20"), 2017: (100, "1.25")}),
+    *report(THIRDS, "0000000014-21-000001", "2021-02-01", {2020: (300, "0.50"), 2019: (300, "0.4333333333"),
+                                                            2018: (300, "0.40")}),
 ]
 
 
@@ -77,7 +81,8 @@ def test_a_split_is_a_filing_that_restates_share_counts_by_a_whole_ratio(built):
     assert found == [
         (TWICE, "0000000011-21-000001", "2021-02-01", 4, 1, 4, False),
         (TWICE, "0000000011-23-000001", "2023-02-01", 2, 1, 4, False),
-        (REVERSE, "0000000012-21-000001", "2021-02-01", 1, 10, 2, True)]
+        (REVERSE, "0000000012-21-000001", "2021-02-01", 1, 10, 2, True),
+        (THIRDS, "0000000014-21-000001", "2021-02-01", 3, 1, 2 * 2, False)]
 
 
 @pytest.mark.parametrize("fiscal_year, shares, eps, as_filed, new, old", [
@@ -106,3 +111,9 @@ def test_a_filed_ratio_with_no_restated_share_count_changes_nothing(built):
     _, rows = built
     assert (rows[(TAG_ONLY, 2018, "diluted_shares")]["value"], rows[(TAG_ONLY, 2018, "eps_diluted")]["value"]) == (
         Decimal(300), Decimal(1))
+
+
+def test_a_ratio_that_does_not_divide_evenly_is_rounded_to_the_column_s_ten_places(built):
+    _, rows = built
+    eps = rows[(THIRDS, 2017, "eps_diluted")]
+    assert (eps["value"], eps["value_as_filed"]) == (Decimal("0.4166666667"), Decimal("1.25"))

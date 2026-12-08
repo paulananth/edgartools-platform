@@ -41,7 +41,7 @@ columns:
 - name: value
   type: DECIMAL(38,10)
   nullable: true
-  definition: "The figure, exact; empty when no concept was filed. A share count or per-share figure is on the share basis of the latest filing."
+  definition: "The figure, exact; empty when no concept was filed. A share count or per-share figure is on the share basis of the latest filing, rounded to 10 places where a split ratio does not divide evenly."
   source: "company_fact.value, or a computed sum or difference of them, adjusted by company_split"
   sensitivity: none
 - name: value_as_filed

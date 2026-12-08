@@ -52,6 +52,7 @@ SPLIT_TOLERANCE = "0.02"
 SPLIT_FACTS = 3
 SPLIT_TAGS = ("StockholdersEquityNoteStockSplitConversionRatio1", "StockholdersEquityNoteStockSplitConversionRatio")
 SPLIT_TAG_DAYS = 400
+SPLIT_PLACES = 10  # the decimal places of company_line_item.value: a ratio such as 3 does not divide evenly
 _CONCEPT = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,199}")
 _WORDS = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.()-]{0,99}")
 
@@ -234,7 +235,10 @@ def split_steps(source: str) -> list[tuple[str, str]]:
     and is no split of its own."""
     tolerance, tags = SPLIT_TOLERANCE, ", ".join(map(_lit, SPLIT_TAGS))
     ratios = [(f"{new}::bigint", f"{old}::bigint") for new, old in SPLIT_RATIOS]
-    agreed = "(restated_facts >= {facts} OR (restated_facts >= {facts} - 1 AND tagged))".format(facts=SPLIT_FACTS)
+
+    def agreed(alias: str) -> str:
+        return f"({alias}.restated_facts >= {SPLIT_FACTS} OR ({alias}.restated_facts >= {SPLIT_FACTS - 1} AND {alias}.tagged))"
+
     return [
         ("split_ratio", _values("new_shares, old_shares", ratios, "0::bigint, 0::bigint")),
         # Each share count with the copy of the same period filed before it.
@@ -244,7 +248,7 @@ def split_steps(source: str) -> list[tuple[str, str]]:
            lag(value) OVER w AS prior_value, lag(filed) OVER w AS prior_filed
     FROM {source} WHERE unit = 'shares' AND value > 0
     WINDOW w AS (PARTITION BY company_key, taxonomy, concept, period ORDER BY filed, accession_number)) x
-  WHERE prior_value IS NOT NULL AND filed > prior_filed"""),
+  WHERE prior_value IS NOT NULL AND filed > prior_filed AND value <> prior_value"""),
         ("split_candidate", f"""
   SELECT r.company_key, r.accession_number, min(r.filed) AS filed, s.new_shares, s.old_shares,
          count(*) AS restated_facts, max(r.prior_filed) AS last_old_filed
@@ -261,11 +265,11 @@ def split_steps(source: str) -> list[tuple[str, str]]:
   FROM split_candidate c"""),
         ("split", f"""
   SELECT c.* FROM split_tagged c
-  WHERE {agreed.replace('restated_facts', 'c.restated_facts').replace('tagged', 'c.tagged')}
+  WHERE {agreed('c')}
     AND NOT EXISTS (SELECT 1 FROM split_tagged e
                     WHERE e.company_key = c.company_key AND e.new_shares = c.new_shares AND e.old_shares = c.old_shares
                       AND e.filed < c.filed AND e.filed > c.last_old_filed
-                      AND {agreed.replace('restated_facts', 'e.restated_facts').replace('tagged', 'e.tagged')})"""),
+                      AND {agreed('e')})"""),
         # Each split with the product of its ratio and those of every later split: the factor of a copy filed before it.
         ("split_ranked", """
   SELECT company_key, filed, new_shares, old_shares,
@@ -289,17 +293,18 @@ def split_query(source: str = "silver.company_fact") -> str:
 
 def _adjusted(raw: str) -> str:
     """The copies of `raw` on today's share basis: a share count times, and a per-share figure divided by, the
-    cumulative ratio of the nearest split filed after the copy; with what was filed and the ratio used."""
+    cumulative ratio of the nearest split filed after the copy (of two filed that day, the one whose ratio includes
+    both), rounded to the figure column's SPLIT_PLACES; with what was filed and the ratio used."""
     return f"""
   SELECT DISTINCT ON (r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.kind) r.*,
          CASE WHEN s.cumulative_new IS NULL THEN r.value_as_filed
-              WHEN r.unit = 'shares' THEN r.value_as_filed * s.cumulative_new / s.cumulative_old
-              ELSE r.value_as_filed * s.cumulative_old / s.cumulative_new END AS value,
+              WHEN r.unit = 'shares' THEN round(r.value_as_filed * s.cumulative_new / s.cumulative_old, {SPLIT_PLACES})
+              ELSE round(r.value_as_filed * s.cumulative_old / s.cumulative_new, {SPLIT_PLACES}) END AS value,
          CAST(s.cumulative_new AS bigint) AS split_new_shares, CAST(s.cumulative_old AS bigint) AS split_old_shares
   FROM {raw} r
   LEFT JOIN split_cumulative s ON s.company_key = r.company_key AND s.filed > r.filed
         AND (r.unit = 'shares' OR r.unit LIKE '%/shares')
-  ORDER BY r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.kind, s.filed"""
+  ORDER BY r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.kind, s.filed, s.rank DESC"""
 
 
 def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:

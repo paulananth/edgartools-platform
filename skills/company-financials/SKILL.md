@@ -39,8 +39,13 @@ proof is live only once its own change is proved
 
 - **Every filed copy is kept; the latest is the default**. Silver keeps each filed figure, as of its
   period (start, end) and as at its filing (filed date, accession number). Measures use
-  the latest-filed copy, which keeps per-share series consistent across a stock
-  split; the first-reported figure can be read back from the kept copies.
+  the latest-filed copy; the first-reported figure can be read back from the kept copies.
+- **Share counts and per-share figures are on the latest share basis.** A filing restates only the years it
+  shows, so a latest copy filed before a stock split is on the old basis. A split is the first filing that restates
+  a company's share counts by one whole ratio (`company_split`); the filed ratio tag alone is not trusted, since
+  it is often missing, wrong or inverted. A copy filed before a split is multiplied (a count) or divided (a
+  per-share figure) by the ratios of every split filed after it, by the copy's filing date, never the period's;
+  currency totals are never adjusted. The filed figure and the ratio stay beside the adjusted one.
 - **A year is keyed on the period's end date**, by Compustat's FYEAR: a year ending June to December is that calendar year's,
   one ending January to May the previous year's, so a 52/53-week year ending on
   1-3 January stays in its year. A period is annual when it is 364–371 days long, counting
