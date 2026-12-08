@@ -45,6 +45,10 @@ def _handle(args):
                                        runtime_role=args.runtime_role)
         elif args.silver_command == "created":
             result = database.created(engine("silver"), spec_file(args.spec, args.part))
+        elif args.silver_command == "derive":
+            from edgar_warehouse.workers import silver_derive
+
+            result = silver_derive.rebuild(engine("silver"), engine("mdm"))
         elif args.silver_command == "line-items":
             from edgar_warehouse.financials import line_items
 
@@ -120,6 +124,8 @@ def _commands(parser):
     landed.set_defaults(handler=_handle)
     built = commands.add_parser("line-items", help="Build company_line_item from company_fact by line-items.yaml")
     built.set_defaults(handler=_handle)
+    derived = commands.add_parser("derive", help="Build every derived table once, after loads that deferred their builds")
+    derived.set_defaults(handler=_handle)
     linked = commands.add_parser("links", help="Build the links table whole from the records MDM holds now")
     linked.set_defaults(handler=_handle)
     measured = commands.add_parser("measures", help="Build company_measure from company_line_item by measures.yaml")

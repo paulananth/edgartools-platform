@@ -712,9 +712,17 @@ def test_a_load_that_mastered_records_builds_the_links_table_once_after_its_last
 
 def test_one_load_of_several_leaves_the_links_table_to_the_last_step(tmp_path, monkeypatch):
     commands = Recorded()
-    result = loaded(mastering_loader(tmp_path, monkeypatch, commands), tmp_path, links=False)
+    result = loaded(mastering_loader(tmp_path, monkeypatch, commands), tmp_path, builds=False)
 
     assert result["links"] is None and ("silver", "links") not in commands.calls
+    assert commands.prepared and all("--defer-builds" in args for args in commands.prepared)  # its derived tables too
+
+
+def test_a_load_on_its_own_defers_no_build(tmp_path, monkeypatch):
+    commands = Recorded()
+    loaded(mastering_loader(tmp_path, monkeypatch, commands), tmp_path)
+
+    assert commands.prepared and not any("--defer-builds" in args for args in commands.prepared)
 
 
 def test_a_load_that_loaded_nothing_new_builds_no_links(tmp_path, monkeypatch):

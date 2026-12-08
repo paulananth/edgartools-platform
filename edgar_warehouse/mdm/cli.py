@@ -35,6 +35,8 @@ def register_mdm_subparser(subparsers: argparse._SubParsersAction) -> None:
     capture.add_argument("--file", action="append", help="A run file the target declares: name=path (repeat)")
     capture.add_argument("--all", action="store_true", help="Name every document, processed or not (a forced run); "
                      "by default only documents the Change Journal does not record as processed under these rules")
+    capture.add_argument("--defer-builds", action="store_true",
+                         help="Leave derived tables for `silver derive`, run once after the loads")
     capture.set_defaults(handler=_logged_handler("prepare-capture", _command("prepare_capture")))
 
     lookups = mdm_sub.add_parser("build-lookups", help="Bring the name, detail and cross-reference lookups "

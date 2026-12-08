@@ -12,6 +12,8 @@ The unit's input names the build (`input.keys.build`):
 Each build rebuilds its whole table: both tables are snapshots, and the writer
 removes any row a delivery lacks, so a delivery of some companies would remove
 the rest. The step runs only when the Change Journal names a changed file.
+A load that is one of several defers its builds (`deferred` in the unit's keys): the worker builds nothing, its receipt
+says so, and `rebuild` builds every derived table once after the loads (`silver derive`).
 The loader file's data database: its silver schema lands the rows and its MDM schema finds the master ids
 (both tables link to the Company masters, so it is required). The output is a receipt naming the table's
 rows and a digest of its keys; the check reads the table back and compares.
@@ -79,25 +81,54 @@ def _receipt(silver, sink, build: str) -> bytes:
                        "keys_sha256": digest}, sort_keys=True, separators=(",", ":")).encode()
 
 
-def execute(envelope: dict, artifacts) -> dict:
+def _deferred(build: str) -> bytes:
+    """The receipt of a build left for after the loads."""
+    return json.dumps({"version": 1, "build": build, "table": BUILDS[build], "deferred": True},
+                      sort_keys=True, separators=(",", ":")).encode()
+
+
+def _make(silver, mdm, sink, build: str) -> bytes:
+    """One build, checked against what it read: the receipt of the table as it stands."""
     from edgar_warehouse.financials import line_items, measures
+
+    if build in ("line_items", "line_item_inputs"):
+        line_items.build(silver, sink, table=BUILDS[build])
+    else:
+        measures.build(silver, sink, lambda keys: measures.from_company(mdm, keys), table=BUILDS[build])
+    receipt = _receipt(silver, sink, build)
+    _floor(silver, build, json.loads(receipt)["rows"])
+    return receipt
+
+
+def rebuild(silver, mdm) -> dict:
+    """Build once each derived table whose source holds rows, in `BUILDS` order, since a later build reads an earlier
+    one's table. Returns each built table's row count by name."""
+    from sqlalchemy import text
+
+    from edgar_warehouse.silver_writer.relational import DatabaseSink
+
+    sink, built = DatabaseSink(silver), {}
+    for build, table in BUILDS.items():
+        with silver.connect() as conn:
+            if conn.execute(text(f'select 1 from silver."{SOURCES[build]}" limit 1')).first() is None:
+                continue
+        built[table] = json.loads(_make(silver, mdm, sink, build))["rows"]
+    return built
+
+
+def execute(envelope: dict, artifacts) -> dict:
     from edgar_warehouse.silver_writer.relational import DatabaseSink
 
     if set(envelope["checks"]) != {CHECK}:
         raise ValueError(f"silver.derive verifies {CHECK} only")
     build = _build(envelope)
+    if envelope["keys"].get("deferred"):
+        return artifacts.put_bytes(envelope["output"], _deferred(build))
     silver, mdm = engines()
     try:
         if mdm is None:  # a measure reads each company's statement format from its Company master
             raise ValueError("silver.derive reads each company's master: source the loader file")
-        sink = DatabaseSink(silver)
-        if build in ("line_items", "line_item_inputs"):
-            line_items.build(silver, sink, table=BUILDS[build])
-        else:
-            measures.build(silver, sink, lambda keys: measures.from_company(mdm, keys), table=BUILDS[build])
-        receipt = _receipt(silver, sink, build)
-        _floor(silver, build, json.loads(receipt)["rows"])
-        return artifacts.put_bytes(envelope["output"], receipt)
+        return artifacts.put_bytes(envelope["output"], _make(silver, mdm, DatabaseSink(silver), build))
     finally:
         silver.dispose()
         if mdm is not None:
@@ -110,6 +141,10 @@ def check(envelope: dict, artifacts) -> tuple[dict, list]:
     if envelope["candidate"]["uri"] != envelope["output"]:
         raise ValueError("Candidate URI differs from the intended output")
     build = _build(envelope)
+    if envelope["keys"].get("deferred"):
+        if artifacts.verified(envelope["candidate"]) != _deferred(build):
+            raise ValueError("The receipt differs from a deferred build's")
+        return {CHECK: True}, []
     silver, _ = engines()
     try:
         held = _receipt(silver, DatabaseSink(silver), build)

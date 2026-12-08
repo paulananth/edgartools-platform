@@ -172,15 +172,19 @@ for it, and the log of a subpipeline with one document stays silent. That is a w
 Masters come first and each source's silver target last, so silver rows find their masters as they land; a silver subpipeline
 needs none before it (a row lands with its link key and finds its master by a join on `master_binding`, which `--finish` builds). A source's later
 delivery is a new publication and carries the next `--revision`. The load stops at the first subpipeline that does not finish
-in its attempts and names why in that subpipeline's log. After the last subpipeline it brings the lookups up to date (they read only the masters that changed since the last build), then builds the links tables and `master_binding` once (`--finish` runs only those). Check a running load every 30 minutes; a subpipeline that stops reports at its
+in its attempts and names why in that subpipeline's log. After the last subpipeline it brings the lookups up to date (they read only the masters that changed since the last build), then builds the derived tables, the links tables and `master_binding` once (`--finish` runs only those). Check a running load every 30 minutes; a subpipeline that stops reports at its
 check, never on a tighter loop.
 
-### The links tables and `master_binding` are built once
+### The derived tables, the links tables and `master_binding` are built once
 
 The links tables and `master_binding` (each source key's master) are built whole from every stored record
 (`edgar-warehouse silver links`), so no target carries a step for them. No master id is written on a silver row. A `load` run alone builds it after its last bundle when it mastered anything; a load that is one of several
-passes `--no-links` and the last subpipeline builds it (the load's `--finish`). A newly mastered record can be the end a
+passes `--defer-builds` and the load's `--finish` builds them. A newly mastered record can be the end a
 stored link waited for, so any load that masters builds, whatever its source states.
+
+A derived table (a company's line items and measures) is rebuilt whole from every stored row, so a load that is one of
+several defers it the same way (`edgar-warehouse silver derive` builds all of them). Until the finish runs, the derived
+tables hold what the last finish built: a load that fails, or runs named steps without a finish, leaves them so.
 
 ### Dependencies between loads
 

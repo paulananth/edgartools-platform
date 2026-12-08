@@ -1488,7 +1488,7 @@ def arguments(subpipeline: dict) -> list[str]:
     args = ["--source", subpipeline["source"], "--target", subpipeline["target"], "--capture", capture_of(subpipeline),
             "--capture-run", subpipeline["capture_run"], "--stores", str(STORES),
             "--workers", str(subpipeline["workers"]), "--bundles", str(subpipeline["bundles"]), "--minutes", str(subpipeline["minutes"]),
-            "--no-links"]  # the links table is built once, in `finish`
+            "--defer-builds"]  # the derived and links tables are built once, in `finish`
     if "revision" in subpipeline and not os.environ.get(FORCE):
         args += ["--revision", str(subpipeline["revision"])]
     for name, value in (subpipeline.get("facts") or {}).items():
@@ -2397,7 +2397,7 @@ def run_only(subpipeline: dict, env: dict, state: Path) -> bool:
 
 
 def finish(env: dict, state: Path) -> bool:
-    """After the loads: the links tables and master_binding are built once (a silver row finds its master by a join on master_binding, so no id is filled). The lookups are brought up to date first: the build reads
+    """After the loads: the derived tables (line items and measures), the links tables and master_binding are built once (a silver row finds its master by a join on master_binding, so no id is filled). The lookups are brought up to date first: the build reads
     only the masters that changed since the last one, and a reader refuses until it has run.
     The load is done (`chain done`) only when every build exits 0; otherwise a `finish stopped:` line names the build that failed."""
     began = time.monotonic()
@@ -2405,6 +2405,9 @@ def finish(env: dict, state: Path) -> bool:
     note("lookups start", state)
     codes["lookups"] = run(['mdm', 'build-lookups'], env, LOGS / f'chain-{RUN}-lookups.log')
     note(f"lookups rc={codes['lookups']}", state)
+    note("derived start", state)
+    codes["derived"] = run(['silver', 'derive'], env, LOGS / f'chain-{RUN}-derived.log')
+    note(f"derived rc={codes['derived']}", state)
     note("links start", state)
     codes["links"] = run(['silver', 'links'], env, LOGS / f'chain-{RUN}-links.log')
     note(f"links rc={codes['links']}", state)

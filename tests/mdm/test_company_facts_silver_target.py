@@ -144,3 +144,13 @@ def test_a_landing_may_wait_for_a_merge_and_still_takes_its_rows_from_the_read_s
 def test_a_landing_that_reads_no_step_or_two_or_waits_for_another_kind_is_refused(requires):
     with pytest.raises(ValueError, match="a landing follows one read step"):
         _landing(requires)()
+
+
+def test_a_load_that_defers_its_builds_marks_every_derived_unit_and_lands_as_before(tmp_path):
+    steps = Artifacts().json(write_manifest(**capture(tmp_path, [42]), defer_builds=True)["manifest"])["steps"]
+
+    for name in ("line_items", "line_item_inputs", "measures", "measure_inputs"):
+        (derive,) = steps[name]
+        assert derive["keys"]["deferred"] == "true" and Artifacts().json(derive["input"])["deferred"] == "true"
+    (land,) = steps["land"]
+    assert "deferred" not in land["keys"]

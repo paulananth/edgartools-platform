@@ -71,6 +71,7 @@ class _Run:
     inputs: str
     facts: dict
     run_files: dict
+    defer_builds: bool = False  # its derived tables are built once after the loads (`silver derive`)
 
 
 
@@ -214,6 +215,8 @@ def _derive(step: dict, run: _Run, units: dict) -> list[dict]:
     if len(step["requires"]) != 1 or set(shape) != {"build", "silver", "reads"}:
         raise ValueError(f"Step {step['name']}: a derivation follows one step and names its keys: "
                          "build, silver (the table it writes) and reads (the table it reads)")
+    if run.defer_builds:  # the unit says so: its worker builds nothing and records that
+        shape = {**shape, "deferred": "true"}
     return [read_units.unit(f"{run.root}/{step['name']}.json", {"unit": step["name"], **shape},
                             run.store.put(run.inputs, {"version": 1, **shape}))]
 
@@ -268,6 +271,7 @@ def write_manifest(
     journal=None,
     facts: dict | None = None,
     run_files: dict | None = None,
+    defer_builds: bool = False,
 ) -> dict:
     """The input manifest of `target` for one bundle of captured documents.
 
@@ -396,7 +400,7 @@ def write_manifest(
     root = Path(output).resolve().as_uri()
     run = _Run(source=source, reading=reading, folder=folder, receipts=receipts, rows=rows, companions=paired, keys=keys, always=frozenset(always), sized=sized, limit=limit,
                keys_of=keys_of, policy=policy, processing=processing, force=force, publication=publication, contracts=contracts, by_name=by_name, store=Artifacts(), root=root,
-               inputs=root + "/inputs", facts=facts, run_files=loaded)
+               inputs=root + "/inputs", facts=facts, run_files=loaded, defer_builds=defer_builds)
     units: dict[str, list[dict]] = {}
     for step in steps:
         units[step["name"]] = FORMS[step["operation"]](step, run, units)
