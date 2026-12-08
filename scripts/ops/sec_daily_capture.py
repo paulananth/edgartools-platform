@@ -23,6 +23,7 @@ A filing list is a company's submissions file already captured (`CIK##########.j
 it lists of the capture file's forms, filed between `--since` and `--until`, into one folder `company-<cik>-<yyyymmdd>`
 that keeps the list; it asks for the filings alone. The list's older pages are not read.
 
+A date whose only folders the source's inputs leave out (`except`) is due again, into daily-<yyyymmdd>-2.
 The window runs from the first captured date (or `--since`) to the latest date whose index is due:
 06:00 New York time the next day. Saturdays, Sundays and US federal holidays are excluded.
 
@@ -53,7 +54,7 @@ import capture_folders  # noqa: E402
 from capture_progress import CaptureProgress  # noqa: E402
 
 DEFAULT_SOURCE = "sec.company"
-DATED = re.compile(r"daily-(\d{8})")
+DATED = re.compile(r"daily-(\d{8})(?:-\d+)?")  # a day captured again takes the next number
 ARCHIVES = "https://www.sec.gov/Archives/"
 INDEX_PREFIX = f"{ARCHIVES}edgar/daily-index/"
 INDEX = INDEX_PREFIX + "{day:%Y}/QTR{quarter}/form.{day:%Y%m%d}.idx"
@@ -144,12 +145,13 @@ def latest_due(now: datetime) -> date:
     return (now.astimezone(NEW_YORK) - timedelta(hours=DUE_HOUR)).date() - timedelta(days=1)
 
 
-def window(held: set[date], since: date | None, until: date | None, most: int | None, now: datetime) -> list[date]:
-    """The business dates to capture, oldest first: those with no folder from `since` (else the first captured date) to the
-    latest date due, or `until`, at most `most` of them."""
-    if not held and since is None:
+def window(held: set[date], since: date | None, until: date | None, most: int | None, now: datetime,
+           left_out: set[date] = frozenset()) -> list[date]:
+    """The business dates to capture, oldest first: those not held from `since` (else the first captured date, a date only
+    `left_out` of the load included) to the latest date due, or `until`, at most `most` of them."""
+    if not held | left_out and since is None:
         raise ValueError("No daily folder exists yet: name the first date with --since")
-    start = since or min(held)
+    start = since or min(held | left_out)
     end = min(until, latest_due(now)) if until else latest_due(now)
     dates = [start + timedelta(days=n) for n in range((end - start).days + 1)]
     return [day for day in dates if business_day(day) and day not in held][:most]
@@ -179,13 +181,41 @@ def load_capture(source: str, root: Path | None = None) -> dict:
     return body
 
 
-def captured(captures: str, *, source: str = DEFAULT_SOURCE) -> set[date]:
-    """The dates that have a complete daily folder."""
-    found = capture_folders.complete(captures, f"{load_capture(source)['folder']}/daily-*")
-    for folder in found:
-        if not DATED.fullmatch(Path(folder).name):
+def dated_folders(captures: str, source: str) -> dict[str, date]:
+    """The complete daily folders of a source, by name, with their date."""
+    found = {}
+    for folder in capture_folders.complete(captures, f"{load_capture(source)['folder']}/daily-*"):
+        named = DATED.fullmatch(Path(folder).name)
+        if not named:
             raise ValueError(f"{folder} is not a daily folder (daily-<yyyymmdd>): every folder the pattern names is loaded")
-    return {datetime.strptime(Path(folder).name[len("daily-"):], "%Y%m%d").date() for folder in found}
+        found[Path(folder).name] = datetime.strptime(named[1], "%Y%m%d").date()
+    return found
+
+
+def excepted(source: str) -> set[str]:
+    """The folder names the source's inputs leave out of its load (`except`): what they hold is not loaded."""
+    from edgar_warehouse.rules import files
+
+    path = files.sources_root() / source / "inputs.yaml"
+    inputs = (files.load(path).get("inputs") or {}) if path.is_file() else {}
+    return {name for entry in inputs.values() for name in entry.get("except", ())}
+
+
+def captured(captures: str, *, source: str = DEFAULT_SOURCE) -> set[date]:
+    """The dates that have a complete daily folder the load reads."""
+    left = excepted(source)
+    return {day for name, day in dated_folders(captures, source).items() if name not in left}
+
+
+def next_folder(captures: str, source: str, day: date) -> str:
+    """The folder a date is captured into: daily-<yyyymmdd>, or the next number whose folder is neither complete nor left
+    out of the load."""
+    taken = set(dated_folders(captures, source)) | excepted(source)
+    name, number = f"daily-{day:%Y%m%d}", 1
+    while name in taken:
+        number += 1
+        name = f"daily-{day:%Y%m%d}-{number}"
+    return f"{load_capture(source)['folder']}/{name}"
 
 
 def delivery_prefix(spec: dict) -> str:
@@ -372,7 +402,7 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
 
         stated = stamped(started, place)
         index_file = (f"index/form.{day:%Y%m%d}.idx", index)
-        folder = f"{spec['folder']}/daily-{day:%Y%m%d}"
+        folder = next_folder(captures, source, day)
         if spec.get("index", "receipted") == "receipted":
             rows = capture_folders.write(captures, folder, chain((index_file,), files), stated)
             written = len(rows) - 1
@@ -504,7 +534,8 @@ def run(args, progress: CaptureProgress | None = None) -> int:
         if "listing" in spec:
             return main_listing(args, spec, progress)
         held = captured(args.captures, source=args.source)
-        dates = window(held, args.since, args.until, args.max_dates, now())
+        every = set(dated_folders(args.captures, args.source).values())
+        dates = window(held, args.since, args.until, args.max_dates, now(), every - held)
     except ValueError as refused:
         print(refused, file=sys.stderr)
         return 2
