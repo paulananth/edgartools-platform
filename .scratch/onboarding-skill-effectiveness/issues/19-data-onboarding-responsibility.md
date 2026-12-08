@@ -1,7 +1,7 @@
 # data-onboarding: Define one responsibility
 
 Type: task
-Status: open
+Status: resolved
 Priority: P0
 Blocked by: 01, 13, 25
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] List decisions, inputs and outputs owned here using current repository evidence; recorded in [Decisions, artifacts and handoffs](../../../skills/data-onboarding/SKILL.md#decisions-artifacts-and-handoffs), checked against Data Platform, Data Modeling, Data Quality, Bookkeeping, Data Operations, Refining Rules and Data Catalog ownership sections. The Data Platform row was missing from the table and was added on this pass; re-verified by reading the table and running the link and anchor check on `skills/data-onboarding/` (no broken links). (2026-12-03 21:57 ET)
 - [x] Assign each overlapping responsibility one authoritative owner and a named handoff; verified by reviewing the owner and handoff columns against each named skill's current instructions. This is a document review, not behavioral proof. Re-verified on this pass with the Data Platform row added. (2026-12-03 21:57 ET)
 - [x] Demonstrate the boundary on a multi-part source and an interrupted configuration build: reviewed the retained SEC Ownership and N-CEN onboarding records linked in the answer below. (2026-12-03 21:57 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. Published as [PR #2395](https://github.com/paulananth/edgartools-platform/pull/2395) (`codex/hatchet-onboarding-responsibility`), merged on green CI. (2026-12-08 06:19 ET)
 - [x] Learning → skill: each onboarding artifact has one decision owner and an explicit handoff to its producer or next phase; recorded in [Decisions, artifacts and handoffs](../../../skills/data-onboarding/SKILL.md#decisions-artifacts-and-handoffs). (2026-11-20 20:03 ET)
 
 ## Answer

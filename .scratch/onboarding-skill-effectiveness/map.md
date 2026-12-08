@@ -99,6 +99,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-quality: Specify generic verification](issues/29-data-quality-generic-verification.md): One configured check accounts for valid, flagged and identity-deferred rows and preserves the admitted evidence on replay.
 - [data-quality: Measure effectiveness](issues/30-data-quality-effectiveness.md): Both pinned workflows account for all records and preserve admitted evidence; both re-evaluate the check on lost-report replay.
 - [Decide when a lost-report replay can reuse MDM quality evidence](issues/gap-mdm-quality-replay-repeats-evaluation.md): Keep recomputing without authenticated evidence of the whole original unit; any future reuse still needs fresh MDM readback and admission under the live attempt.
+- [data-onboarding: Define one responsibility](issues/19-data-onboarding-responsibility.md): Data Onboarding owns source configuration (readers, Dataset Contracts, quality mappings, target declarations, Silver specs, steward artifacts); every neighbouring decision has one named owner and handoff in the skill's owner table. PR #2395.
 
 ## Not yet specified
 
