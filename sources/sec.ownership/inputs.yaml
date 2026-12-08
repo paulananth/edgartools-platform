@@ -11,3 +11,7 @@ inputs:
     folders: "sec.ownership/daily-*"
     except: [daily-20261130]  # holds a copy of each filing per CIK it names; the capture now writes one
     revision: 2026120201265300001  # above the last the store holds for a delivery under other rules
+  # One company's filings: sec_daily_capture.py --source sec.ownership --filing-list; each folder states its own revision.
+  company:
+    folders: "sec.ownership/company-*"
+    revision: 2026120201265300001

@@ -594,3 +594,68 @@ def test_an_html_listing_configuration_is_loaded_without_a_source_specific_branc
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(quarterly_capture()))
     assert capture.load_capture("invented", tmp_path / "rules")["listing"]["format"] == "html"
+
+
+def filing_list(tmp_path, *rows, cik="0000000042"):
+    """A company's filing list as the SEC publishes it: parallel columns, newest first."""
+    columns = {name: [row[n] for row in rows] for n, name in enumerate(("accessionNumber", "form", "filingDate"))}
+    path = tmp_path / "list.json"
+    path.write_text(json.dumps({"cik": cik, "filings": {"recent": columns, "files": []}}))
+    return path
+
+
+LISTED = (("0000000077-26-000003", "4", "2026-11-20"), ("0000000042-26-000002", "10-K", "2026-02-01"),
+          ("0000000042-25-000001", "3/A", "2025-03-04"), ("0000000042-19-000001", "4", "2019-05-06"))
+
+
+def test_a_company_s_listed_filings_are_captured_into_one_folder_that_every_target_loads(tmp_path, monkeypatch, capsys):
+    urls = [f"https://www.sec.gov/Archives/edgar/data/42/{accession}.txt"
+            for accession in ("0000000042-25-000001", "0000000077-26-000003")]
+    asked = Provider({url: f"invented SGML {url[-10:]}".encode() for url in urls})
+    monkeypatch.setattr(capture, "sec_get", lambda *args, **kwargs: asked)
+    monkeypatch.setattr(capture, "now", lambda: datetime(2026, 12, 8, 12, tzinfo=timezone.utc))
+    monkeypatch.setenv("EDGAR_IDENTITY", "Invented Name invented@example.com")
+    captures, listed_in = tmp_path / "captures", filing_list(tmp_path, *LISTED)
+    command = ["--source", "sec.ownership", "--captures", str(captures), "--filing-list", str(listed_in), "--since", "2020-01-01"]
+
+    assert capture.main(command) == 0
+    assert asked.asked == urls  # the forms the capture file names, filed since the date; not the 10-K, not 2019
+    total = json.loads(capsys.readouterr().out.splitlines()[-1])["total"]
+    assert (total["selected"], total["files"], total["requests"]) == (2, 2, 2)
+    folder = captures / "sec.ownership/company-0000000042-20261208"
+    _, receipts = raw_capture.receipts(raw_capture.located(folder))
+    assert sorted(receipts) == [f"warehouse/bronze/filing_artifact/sec/cik=42/{Path(url).stem}/{Path(url).name}" for url in urls]
+    assert (folder / "index/list.json").read_bytes() == listed_in.read_bytes()
+
+    spec = importlib.util.spec_from_file_location("load_jobs_for_company", ROOT / "skills/data-operations/scripts/load_jobs.py")
+    jobs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(jobs)
+    jobs.CAPTURES = str(captures)
+    steps = [step for step in jobs.load_jobs() if step["source"] == "sec.ownership"]
+    assert len(steps) == 3
+    for step in steps:
+        assert jobs.loads(step)[-1]["capture"] == "sec.ownership/company-0000000042-20261208"
+        assert jobs.loads(step)[-1]["revision"] == 2026120812000000000
+
+
+def test_a_plan_of_a_filing_list_counts_its_filings_and_sends_no_request(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(capture, "sec_get", lambda *args, **kwargs: pytest.fail("a plan asked the provider"))
+    assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path / "captures"), "--plan",
+                         "--filing-list", str(filing_list(tmp_path, *LISTED)), "--until", "2025-12-31"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"selected": 2, "from": "2019-05-06", "to": "2025-03-04"}
+    assert not (tmp_path / "captures").exists()
+
+
+@pytest.mark.parametrize("source, body, why", [
+    ("sec.ownership", '{"data": []}', "Not a filing list"),
+    ("sec.ownership", '{"cik": "42", "filings": {"recent": {"accessionNumber": [], "form": [], "filingDate": []}}}',
+     "names no filing"),
+    ("iapd.adv", None, "a capture file with forms")])
+def test_a_filing_list_that_cannot_be_captured_is_refused_before_any_request(tmp_path, monkeypatch, capsys, source, body, why):
+    monkeypatch.setattr(capture, "sec_get", lambda *args, **kwargs: pytest.fail("a refused list asked the provider"))
+    path = filing_list(tmp_path, *LISTED)
+    if body:
+        path.write_text(body)
+    assert capture.main(["--source", source, "--captures", str(tmp_path / "captures"), "--plan",
+                         "--filing-list", str(path)]) == 2
+    assert why in capsys.readouterr().err

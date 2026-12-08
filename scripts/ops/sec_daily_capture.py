@@ -4,6 +4,8 @@
     sec_daily_capture.py --source S --plan                       the dates it would capture; sends no request
     sec_daily_capture.py --source S [--until D] [--max-dates N]  capture them, oldest first
     sec_daily_capture.py --source S --since D ...                the first capture, when no daily folder exists yet
+    sec_daily_capture.py --source S --filing-list F [--since D] [--until D] [--plan]
+                                                                 one company's filings, as its captured list names them
 
 A source adds a capture with a file, `sources/<source>/capture.yaml`, and no code (the file's keys are listed in
 `CAPTURE_KEYS` below). The index rows it selects (by form) become units; each document rule turns a unit into one URL
@@ -17,6 +19,10 @@ An HTML listing sets `format: html`: `items` is an XPath selecting publication e
 (such as `href`). Select publication candidates broadly enough that a changed filename is refused, not hidden.
 Named `year` and `quarter` pattern groups supply the calendar quarter's end date when there is no `end` group.
 Each source uses its own daily-<yyyymmdd> folders under `CAPTURES` or `--captures` (local or S3).
+A filing list is a company's submissions file already captured (`CIK##########.json`). `--filing-list` takes the filings
+it lists of the capture file's forms, filed between `--since` and `--until`, into one folder `company-<cik>-<yyyymmdd>`
+that keeps the list; it asks for the filings alone. The list's older pages are not read.
+
 The window runs from the first captured date (or `--since`) to the latest date whose index is due:
 06:00 New York time the next day. Saturdays, Sundays and US federal holidays are excluded.
 
@@ -290,6 +296,63 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
         yield (rule["into"].format(**values), body) if body else None  # no answer and an empty answer are both missing
 
 
+def fetched(spec: dict, rows: list[Filing], counted: Get, clock: Callable[[], datetime], once: dict, counts: dict, left: str):
+    """The (key, bytes) of every document the capture file's rules give for the selected rows; counts units and missing.
+    `left` names what stays incomplete when a document that must exist is missing."""
+    for number, rule in enumerate(spec["documents"]):
+        if rule.get("once"):
+            if number not in once:
+                once[number] = []
+                for found in documents(rule, {}, counted, clock()):
+                    if found is None:
+                        raise ValueError(f"The SEC answered 404 for {rule['url']}")
+                    once[number].append(found)
+            yield from once[number]
+            continue
+        found_units = units(rule, rows)
+        counts["units"] += len(found_units)
+        for fields in found_units:
+            for found in documents(rule, fields, counted, clock()):
+                if found is not None:
+                    yield found
+                elif rule.get("on_missing", "stop") == "stop":
+                    raise ValueError(f"A named document has no response body; the {left} remains incomplete")
+                else:
+                    counts["missing"] += 1
+
+
+def listed_filings(path: Path, spec: dict, since: date | None, until: date | None) -> tuple[int, list[tuple[str, Filing]]]:
+    """The company of a captured filing list, and the filings it names of the capture's forms, filed in the window, each
+    with its filing date, oldest first."""
+    if "forms" not in spec:
+        raise ValueError("A filing list is read with a capture file with forms")
+    try:
+        body = json.loads(path.read_bytes())
+        cik, recent = int(body["cik"]), body["filings"]["recent"]
+        rows = list(zip(recent["accessionNumber"], recent["form"], recent["filingDate"], strict=True))
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("Not a filing list: a company's submissions file holds cik and filings.recent") from None
+    chosen = sorted((filed, Filing(form, cik, f"edgar/data/{cik}/{accession}.txt")) for accession, form, filed in rows
+                    if form in spec["forms"] and (since is None or filed >= since.isoformat())
+                    and (until is None or filed <= until.isoformat()))
+    if not chosen:
+        raise ValueError("The list names no filing of this capture's forms in the window")
+    return cik, chosen
+
+
+def capture_filing_list(captures: str, path: Path, cik: int, rows: list[Filing], get: Get, clock: Callable[[], datetime], *,
+                        source: str) -> dict:
+    """Capture the listed filings into the company's folder of today, keeping the list; its counts."""
+    spec, counted, started = load_capture(source), Asking(get), clock()
+    counts = {"units": 0, "missing": 0}
+    folder = f"{spec['folder']}/company-{cik:010d}-{started.astimezone(NEW_YORK):%Y%m%d}"
+    written = capture_folders.write(captures, folder, fetched(spec, rows, counted, clock, {}, counts, "company folder"), stamped(started, 0),
+                                    kept=[(f"index/{path.name}", path.read_bytes())])
+    done = {"selected": len(rows), **counts, "files": len(written), "requests": counted.asked}
+    print(json.dumps({"total": done}), flush=True)
+    return done
+
+
 def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE) -> list[dict]:
     """Capture each date into its folder, oldest first, and print its counts; the counts of every date."""
     spec = load_capture(source)
@@ -304,42 +367,20 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
             continue
         named = filings(index)
         selected = [row for row in named if row.form in spec["forms"]] if "forms" in spec else named
-        missing = unit_count = 0
-
-        def files():
-            nonlocal missing, unit_count
-            for number, rule in enumerate(spec["documents"]):
-                if rule.get("once"):
-                    if number not in once:
-                        once[number] = []
-                        for found in documents(rule, {}, counted, clock()):
-                            if found is None:
-                                raise ValueError(f"The SEC answered 404 for {rule['url']}")
-                            once[number].append(found)
-                    yield from once[number]
-                    continue
-                found_units = units(rule, selected)
-                unit_count += len(found_units)
-                for fields in found_units:
-                    for found in documents(rule, fields, counted, clock()):
-                        if found is not None:
-                            yield found
-                        elif rule.get("on_missing", "stop") == "stop":
-                            raise ValueError("A document the index names has no response body; the date remains incomplete")
-                        else:
-                            missing += 1
+        counts = {"units": 0, "missing": 0}
+        files = fetched(spec, selected, counted, clock, once, counts, "date")
 
         stated = stamped(started, place)
         index_file = (f"index/form.{day:%Y%m%d}.idx", index)
         folder = f"{spec['folder']}/daily-{day:%Y%m%d}"
         if spec.get("index", "receipted") == "receipted":
-            rows = capture_folders.write(captures, folder, chain((index_file,), files()), stated)
+            rows = capture_folders.write(captures, folder, chain((index_file,), files), stated)
             written = len(rows) - 1
         else:
-            rows = capture_folders.write(captures, folder, files(), stated, kept=[index_file])
+            rows = capture_folders.write(captures, folder, files, stated, kept=[index_file])
             written = len(rows)
-        done.append({"date": day.isoformat(), "index_lines": len(named), "selected": len(selected), "units": unit_count, "files": written,
-                     "missing": missing, "requests": counted.asked})
+        done.append({"date": day.isoformat(), "index_lines": len(named), "selected": len(selected), "units": counts["units"], "files": written,
+                     "missing": counts["missing"], "requests": counted.asked})
         print(json.dumps(done[-1]), flush=True)
     return done
 
@@ -420,6 +461,23 @@ def main_listing(args, spec: dict, progress: CaptureProgress | None) -> int:
     return 0
 
 
+def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
+    """One company's filings, from its captured list."""
+    cik, chosen = listed_filings(args.filing_list, spec, args.since, args.until)
+    if args.max_dates:
+        raise ValueError("--max-dates bounds dates, not a filing list: bound it with --since and --until")
+    if args.plan:
+        print(json.dumps({"selected": len(chosen), "from": chosen[0][0], "to": chosen[-1][0]}))
+        return 0
+    identity = os.environ.get("EDGAR_IDENTITY")
+    if not identity:
+        print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
+        return 2
+    get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
+    capture_filing_list(args.captures, args.filing_list, cik, [row for _, row in chosen], get, now, source=args.source)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", default=DEFAULT_SOURCE, help="the source whose capture file to run (default: sec.company)")
@@ -428,6 +486,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--since", type=date.fromisoformat,
                         help="the first date (default: the first captured; required when no daily folder exists)")
     parser.add_argument("--until", type=date.fromisoformat, help="the last date (default: the latest due)")
+    parser.add_argument("--filing-list", type=Path, help="capture one company's filings that this submissions file lists")
     parser.add_argument("--max-dates", type=at_least_one, help="capture at most this many dates")
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
@@ -437,6 +496,8 @@ def main(argv: list[str] | None = None) -> int:
 def run(args, progress: CaptureProgress | None = None) -> int:
     try:
         spec = load_capture(args.source)
+        if args.filing_list:
+            return main_filing_list(args, spec, progress)
         if "listing" in spec:
             return main_listing(args, spec, progress)
         held = captured(args.captures, source=args.source)
