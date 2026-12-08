@@ -45,7 +45,8 @@ proof is live only once its own change is proved
   a company's share counts by one whole ratio (`company_split`); the filed ratio tag alone is not trusted, since
   it is often missing, wrong or inverted. A copy filed before a split is multiplied (a count) or divided (a
   per-share figure) by the ratios of every split filed after it, by the copy's filing date, never the period's;
-  currency totals are never adjusted. The filed figure and the ratio stay beside the adjusted one.
+  currency totals are never adjusted. The filed figure stays in `company_fact`, found by the line item's filing and
+  concept; the ratio is `company_split`'s.
 - **A year is keyed on the period's end date**, by Compustat's FYEAR: a year ending June to December is that calendar year's,
   one ending January to May the previous year's, so a 52/53-week year ending on
   1-3 January stays in its year. A period is annual when it is 364–371 days long, counting

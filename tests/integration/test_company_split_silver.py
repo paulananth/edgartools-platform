@@ -85,17 +85,16 @@ def test_a_split_is_a_filing_that_restates_share_counts_by_a_whole_ratio(built):
         (THIRDS, "0000000014-21-000001", "2021-02-01", 3, 1, 2 * 2, False)]
 
 
-@pytest.mark.parametrize("fiscal_year, shares, eps, as_filed, new, old", [
-    (2017, Decimal(800), Decimal("0.25"), Decimal(100), 8, 1),  # filed before both splits
-    (2018, Decimal(800), Decimal("0.375"), Decimal(400), 2, 1),  # restated once, before the second
-    (2019, Decimal(800), Decimal("0.5"), Decimal(400), 2, 1),
-    (2020, Decimal(800), Decimal("0.625"), Decimal(800), None, None),  # already on today's basis
-    (2022, Decimal(800), Decimal("1"), Decimal(800), None, None)])
-def test_each_year_is_put_on_today_s_share_basis_from_the_copy_it_reads(built, fiscal_year, shares, eps, as_filed, new, old):
+@pytest.mark.parametrize("fiscal_year, shares, eps, copy", [
+    (2017, Decimal(800), Decimal("0.25"), "0000000011-20-000001"),  # filed before both splits: times 8
+    (2018, Decimal(800), Decimal("0.375"), "0000000011-21-000001"),  # restated once, before the second: times 2
+    (2019, Decimal(800), Decimal("0.5"), "0000000011-22-000001"),
+    (2020, Decimal(800), Decimal("0.625"), "0000000011-23-000001"),  # already on today's basis
+    (2022, Decimal(800), Decimal("1"), "0000000011-23-000001")])
+def test_each_year_is_put_on_today_s_share_basis_from_the_copy_it_reads(built, fiscal_year, shares, eps, copy):
     _, rows = built
     diluted, per_share = rows[(TWICE, fiscal_year, "diluted_shares")], rows[(TWICE, fiscal_year, "eps_diluted")]
-    assert (diluted["value"], diluted["value_as_filed"], diluted["split_new_shares"], diluted["split_old_shares"]) == (
-        shares, as_filed, new, old)
+    assert (diluted["value"], diluted["accession_number"]) == (shares, copy)  # the filed figure is company_fact's
     assert per_share["value"] == eps
     assert rows[(TWICE, fiscal_year, "net_income")]["value"] == Decimal(1000)  # a currency total is never adjusted
 
@@ -104,7 +103,7 @@ def test_a_reverse_split_divides_share_counts_and_multiplies_per_share_figures(b
     _, rows = built
     assert (rows[(REVERSE, 2018, "diluted_shares")]["value"], rows[(REVERSE, 2018, "eps_diluted")]["value"]) == (
         Decimal(100), Decimal("0.5"))
-    assert rows[(REVERSE, 2019, "diluted_shares")]["split_new_shares"] is None
+    assert rows[(REVERSE, 2019, "diluted_shares")]["value"] == Decimal(100)  # restated: not divided again
 
 
 def test_a_filed_ratio_with_no_restated_share_count_changes_nothing(built):
@@ -116,4 +115,4 @@ def test_a_filed_ratio_with_no_restated_share_count_changes_nothing(built):
 def test_a_ratio_that_does_not_divide_evenly_is_rounded_to_the_column_s_ten_places(built):
     _, rows = built
     eps = rows[(THIRDS, 2017, "eps_diluted")]
-    assert (eps["value"], eps["value_as_filed"]) == (Decimal("0.4166666667"), Decimal("1.25"))
+    assert eps["value"] == Decimal("0.4166666667")

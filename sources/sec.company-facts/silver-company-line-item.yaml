@@ -44,24 +44,6 @@ columns:
   definition: "The figure, exact; empty when no concept was filed. A share count or per-share figure is on the share basis of the latest filing, rounded to 10 places where a split ratio does not divide evenly."
   source: "company_fact.value, or a computed sum or difference of them, adjusted by company_split"
   sensitivity: none
-- name: value_as_filed
-  type: DECIMAL(38,10)
-  nullable: true
-  definition: "The figure as its copy was filed; empty for a computed figure."
-  source: "company_fact.value"
-  sensitivity: none
-- name: split_new_shares
-  type: BIGINT
-  nullable: true
-  definition: "With split_old_shares, the ratio of the splits filed after the copy: a share count is multiplied by split_new_shares / split_old_shares, a per-share figure divided; empty when none."
-  source: "company_split"
-  sensitivity: none
-- name: split_old_shares
-  type: BIGINT
-  nullable: true
-  definition: "See split_new_shares."
-  source: "company_split"
-  sensitivity: none
 - name: unit
   type: VARCHAR
   nullable: true

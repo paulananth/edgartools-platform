@@ -294,13 +294,13 @@ def split_query(source: str = "silver.company_fact") -> str:
 def _adjusted(raw: str) -> str:
     """The copies of `raw` on today's share basis: a share count times, and a per-share figure divided by, the
     cumulative ratio of the nearest split filed after the copy (of two filed that day, the one whose ratio includes
-    both), rounded to the figure column's SPLIT_PLACES; with what was filed and the ratio used."""
+    both), rounded to the figure column's SPLIT_PLACES. The filed figure stays in `company_fact`, found by the copy's
+    filing and concept; the ratio is `company_split`'s."""
     return f"""
   SELECT DISTINCT ON (r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.kind) r.*,
          CASE WHEN s.cumulative_new IS NULL THEN r.value_as_filed
               WHEN r.unit = 'shares' THEN round(r.value_as_filed * s.cumulative_new / s.cumulative_old, {SPLIT_PLACES})
-              ELSE round(r.value_as_filed * s.cumulative_old / s.cumulative_new, {SPLIT_PLACES}) END AS value,
-         CAST(s.cumulative_new AS bigint) AS split_new_shares, CAST(s.cumulative_old AS bigint) AS split_old_shares
+              ELSE round(r.value_as_filed * s.cumulative_old / s.cumulative_new, {SPLIT_PLACES}) END AS value
   FROM {raw} r
   LEFT JOIN split_cumulative s ON s.company_key = r.company_key AND s.filed > r.filed
         AND (r.unit = 'shares' OR r.unit LIKE '%/shares')
@@ -402,8 +402,7 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
   SELECT y.company_key, y.fiscal_year, e.line_item, e.position, c.value, c.unit, c.currency, c.period_start,
          -- a concept of another taxonomy than the year's names it, as the map does (dei:...)
          CASE WHEN c.taxonomy = y.taxonomy THEN c.concept ELSE c.taxonomy || ':' || c.concept END AS concept,
-         c.accession_number, c.filed, e.flags, NULL::jsonb AS inputs,
-         c.value_as_filed, c.split_new_shares, c.split_old_shares
+         c.accession_number, c.filed, e.flags, NULL::jsonb AS inputs
   FROM fiscal y JOIN entry e ON e.taxonomy = y.taxonomy AND e.as_of = 'period'
   JOIN latest_copy c ON c.company_key = y.company_key AND c.fiscal_year = y.fiscal_year
              AND c.taxonomy = e.concept_taxonomy AND c.concept = e.concept AND c.kind = e.kind
@@ -413,8 +412,7 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
          CASE WHEN c.taxonomy = y.taxonomy THEN c.concept ELSE c.taxonomy || ':' || c.concept END,
          c.accession_number, c.filed, e.flags,
          jsonb_build_array(jsonb_build_object('concept', c.taxonomy || ':' || c.concept, 'accession_number', c.accession_number,
-                                              'filed', c.filed::text, 'value', c.value::text, 'date', c.period_end::text)),
-         c.value_as_filed, c.split_new_shares, c.split_old_shares
+                                              'filed', c.filed::text, 'value', c.value::text, 'date', c.period_end::text))
   FROM fiscal y JOIN entry e ON e.taxonomy = y.taxonomy AND e.as_of = 'report'
   JOIN report_copy c ON c.company_key = y.company_key AND c.fiscal_year = y.fiscal_year
              AND c.taxonomy = e.concept_taxonomy AND c.concept = e.concept AND c.kind = e.kind"""),
@@ -454,8 +452,7 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
          e.flags,
          jsonb_agg(jsonb_strip_nulls(jsonb_build_object('concept', v.concept, 'line_item', v.line_item_ref,
              'accession_number', v.accession_number, 'filed', v.filed::text, 'value', v.value::text, 'term', v.term)) ORDER BY v.term)
-             FILTER (WHERE v.value IS NOT NULL) AS inputs,
-         NULL::numeric AS value_as_filed, NULL::bigint AS split_new_shares, NULL::bigint AS split_old_shares
+             FILTER (WHERE v.value IS NOT NULL) AS inputs
   FROM term_{stage} v JOIN computed_entry e
     ON e.line_item = v.line_item AND e.taxonomy = v.taxonomy AND e.position = v.position
   GROUP BY v.company_key, v.fiscal_year, v.line_item, v.position, e.flags
@@ -479,8 +476,7 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
     codes = ", ".join(f"({_lit(c)}, {_lit(kind[c])})" for c in items.lists)
     return ctes, f"""SELECT y.company_key, i.line_item, y.fiscal_year,
        CASE WHEN i.kind = 'annual' THEN c.period_start END AS period_start, y.period_end,
-       c.value, c.value_as_filed, c.split_new_shares, c.split_old_shares,
-       c.unit, c.currency, y.taxonomy, c.concept, c.inputs, c.accession_number, c.filed,
+       c.value, c.unit, c.currency, y.taxonomy, c.concept, c.inputs, c.accession_number, c.filed,
        to_jsonb(COALESCE(c.flags, ARRAY[]::text[]) || CASE WHEN g.flag IS NULL THEN ARRAY[]::text[]
                                                          ELSE ARRAY[g.flag] END) AS flags,
        CASE WHEN c.value IS NULL THEN {_lit(NO_CONCEPT)} END AS null_reason,

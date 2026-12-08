@@ -1,6 +1,6 @@
 # The silver table of stock splits found in the filed company facts (edgar_warehouse/financials/line_items.py,
 # `split_steps`): a filing that restates a company's share counts by one whole ratio. The line items use it to put
-# share counts and per-share figures on the share basis of the latest filing.
+# share counts and per-share figures on the share basis of the latest filing, and it is the ratio each adjustment used.
 table: company_split
 definition: "A stock split, as the first filing that restates a company's share counts by one ratio shows it."
 grain: "one row per company, filing and ratio"
