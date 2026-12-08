@@ -81,18 +81,19 @@ configuration stays apart from both, so a reset of the data or the control datab
 
 | Duty | File | Login | Used by |
 |---|---|---|---|
-| Owner | `owner.env` | the instance's administrator | each store's `init`, silver `register`, `bookkeeping grant-profile`, resetting databases, role guards |
+| Owner | `owner.env` | the instance's administrator | roles and databases: provisioning, `bookkeeping grant-profile`, resetting databases (and the `init` of the stores a reset empties), role guards |
 | Loader | `worker.env` | `edgar_loader`, a member of every store's runtime role | `load` and the workers; it can create nothing |
 | Governance | `governance.env` | `governance`, a member of the MDM and Rules governance roles | registering and activating rules |
 | Rules deployer | `rules-deployer.env` | `rules_deployer`, a member of `rules_policy_deployer` on the config database alone: `SELECT` and `INSERT` on `rules.policy`, nothing else | `rules deploy`, the one way a merge rule reaches a run |
 | Deployer | `deployer.env` | `deployer`, which acts as `store_owner`, the owner of every store schema and object; it makes no role and no database. The same identity in Snowflake is the deployer service user, with its own key-pair settings (aws-snowflake-operations) | every database deployment: `init` of a store, `silver register`, `deploy-silver.sh` |
 | Reader | `reader.env` | `ops_reader` (`pg_monitor` and `SELECT` on every table of every store, never a write) | production support, monitoring, profiling, the access audit |
 
-No login creates anything in the stores: `provision_hosted_store.py` takes CREATE on every schema the administrator owns from PUBLIC (PUBLIC's right is what gives every login the right) and checks the loader against those schemas. The platform's own schemas (another owner) are never changed and never checked.
+A store's schemas and objects belong to the group `store_owner`: only the deployer (and the administrator) creates in them. `provision_hosted_store.py` takes CREATE on every schema of the administrator or the group from PUBLIC (PUBLIC's right is what gives every login the right) and checks the loader against those schemas. The platform's own schemas (another owner) are never changed and never checked.
 
 The selected stores folder is authoritative (a hosted store's is `~/.config/edgartools/hosted/`, the only copy of its files).
-Every load uses the one loader login, which `provision_hosted_store.py --loader` makes and checks; only a store's owner
-login changes a schema. No agent, reviewer or subagent opens the stores folder or prints a connection URL: a reviewer that
+Every load uses the one loader login, which `provision_hosted_store.py --loader` makes and checks; only the deployment login
+changes a schema of a store the group owns, and a setup there by the administrator is refused: it would run the
+group's triggers and functions with the administrator's rights. The administrator never runs a function of a store. No agent, reviewer or subagent opens the stores folder or prints a connection URL: a reviewer that
 needs to know what a login can do asks for the login's name and reads the database's own grants, since a review that
 reads the folder puts every password in its transcript.
 Source the duty's file in a command-scoped subshell with `set -a` and disable tracing; a command that needs a second duty reads

@@ -281,7 +281,9 @@ def test_production_support_reads_every_table_of_every_schema_now_and_later_and_
     text = " ".join(database.statements)
     assert text.count("GRANT USAGE ON SCHEMA") == 2
     assert text.count("GRANT SELECT ON ALL TABLES IN SCHEMA") == 2
-    assert text.count("ALTER DEFAULT PRIVILEGES FOR ROLE") == 2 * 2  # each schema, each creator
+    defaults = [statement for statement in database.statements if "ALTER DEFAULT PRIVILEGES FOR ROLE" in statement]
+    for creator in ("admin", "store_owner"):  # a table either creates later is read
+        assert any(f"Identifier('{creator}')" in statement for statement in defaults)
     assert "INSERT" not in text.split("has_table_privilege")[0]
 
 

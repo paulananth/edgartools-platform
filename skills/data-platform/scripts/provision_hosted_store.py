@@ -284,10 +284,8 @@ def owner_group(conn, admin: str, login: str, group: str, confirm: bool) -> list
     done = []
     with conn.cursor() as cur:
         cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (group,))
-        if cur.fetchone() is None:
-            done.append(f"create group {group}")
-            if confirm:
-                cur.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(sql.Identifier(group)))
+        if cur.fetchone() is None and confirm:  # a listing names the group where its duty file's logins are listed
+            cur.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(sql.Identifier(group)))
         done.append(f"{login} acts as {group}, with {admin} in it too")
         if confirm:
             for member in (admin, login):
@@ -315,13 +313,8 @@ _OBJECTS = (
        WHERE n.nspname = ANY(%(schemas)s) AND t.typowner = %(admin)s::regrole AND t.typtype IN ('d', 'e', 'c')
          AND (t.typrelid = 0 OR EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = t.typrelid AND c.relkind = 'c'))
        ORDER BY 2""")
-_DEFAULT_KINDS = {"r": "TABLES", "S": "SEQUENCES", "f": "FUNCTIONS", "T": "TYPES"}
-
-
-def _group_exists(conn, group: str) -> bool:
-    with conn.cursor() as cur:
-        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (group,))
-        return cur.fetchone() is not None
+_DEFAULT_KINDS = {"r": "TABLES", "S": "SEQUENCES", "f": "FUNCTIONS", "T": "TYPES", "n": "SCHEMAS"}
+LOCK_WAIT = "10s"  # a change of owner locks its object; one that waits longer stops, and holds back no reader
 
 
 def hand_over(conn, admin: str, group: str, database: str, confirm: bool) -> list[str]:
@@ -332,11 +325,12 @@ def hand_over(conn, admin: str, group: str, database: str, confirm: bool) -> lis
 
     done = []
     with conn.cursor() as cur:
+        cur.execute("SELECT set_config('lock_timeout', %s, false)", (LOCK_WAIT,))
         cur.execute("""SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
                        AND nspname <> 'public' AND pg_get_userbyid(nspowner) = ANY(%s) ORDER BY 1""", (owners(admin, group),))
         schemas = [row[0] for row in cur.fetchall()]
-        cur.execute("""SELECT EXISTS (SELECT 1 FROM pg_database d, aclexplode(d.datacl) a
-                       WHERE d.datname = current_database() AND a.privilege_type = 'CREATE' AND a.grantee = %s::regrole)""", (group,))
+        cur.execute("""SELECT EXISTS (SELECT 1 FROM pg_database d, aclexplode(d.datacl) a JOIN pg_roles r ON r.oid = a.grantee
+                       WHERE d.datname = current_database() AND a.privilege_type = 'CREATE' AND r.rolname = %s)""", (group,))
         if not cur.fetchone()[0]:
             done.append(f"{database}: {group} may create a schema")
             if confirm:
@@ -356,21 +350,23 @@ def hand_over(conn, admin: str, group: str, database: str, confirm: bool) -> lis
                     cur.execute(f"ALTER {kind} {name} OWNER TO " + sql.Identifier(group).as_string(cur))
             if found:
                 done.append(f"{database}: {len(found)} objects to {group}")
+        # What the administrator grants by default on what it creates, in a schema or (no schema) in the whole database.
         cur.execute("""SELECT n.nspname, d.defaclobjtype, a.privilege_type, pg_get_userbyid(a.grantee)
-                       FROM pg_default_acl d JOIN pg_namespace n ON n.oid = d.defaclnamespace, aclexplode(d.defaclacl) a
+                       FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace, aclexplode(d.defaclacl) a
                        WHERE d.defaclrole = %(admin)s::regrole AND a.grantee <> 0 AND a.grantee <> d.defaclrole
                          AND pg_get_userbyid(a.grantee) <> %(group)s
-                         AND NOT EXISTS (SELECT 1 FROM pg_default_acl o, aclexplode(o.defaclacl) b
-                                         WHERE o.defaclrole = %(group)s::regrole AND o.defaclnamespace = d.defaclnamespace
+                         AND NOT EXISTS (SELECT 1 FROM pg_default_acl o JOIN pg_roles g ON g.oid = o.defaclrole,
+                                         aclexplode(o.defaclacl) b
+                                         WHERE g.rolname = %(group)s AND o.defaclnamespace = d.defaclnamespace
                                            AND o.defaclobjtype = d.defaclobjtype AND b.grantee = a.grantee
                                            AND b.privilege_type = a.privilege_type)
                        ORDER BY 1, 2, 3, 4""", {"admin": admin, "group": group})
         defaults = [row for row in cur.fetchall() if row[1] in _DEFAULT_KINDS]
         for schema, kind, privilege, grantee in defaults:
             if confirm:
-                cur.execute(sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA {} GRANT {} ON {} TO {}").format(
-                    sql.Identifier(group), sql.Identifier(schema), sql.SQL(privilege), sql.SQL(_DEFAULT_KINDS[kind]),
-                    sql.Identifier(grantee)))
+                where = sql.SQL("IN SCHEMA {}").format(sql.Identifier(schema)) if schema else sql.SQL("")
+                cur.execute(sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} {} GRANT {} ON {} TO {}").format(
+                    sql.Identifier(group), where, sql.SQL(privilege), sql.SQL(_DEFAULT_KINDS[kind]), sql.Identifier(grantee)))
         if defaults:
             done.append(f"{database}: {len(defaults)} default privileges for what {group} creates")
     return done
@@ -500,24 +496,19 @@ def main(argv: list[str] | None = None) -> int:
         try:
             for step in provision(conn, held, admin["user"], args.confirm):
                 print(step)
+            handing_over = DEPLOYER in held or not args.confirm  # a listing names the hand over before the duty file exists
+            if handing_over:
+                for step in owner_group(conn, admin["user"], DEPLOYER, OWNER_GROUP, args.confirm):
+                    print(step)
             present = existing_databases(conn)  # a listing of a fresh instance has no database to look inside yet
         finally:
             conn.close()
-        if DEPLOYER in held:
+        for database in present if handing_over else []:
             with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
-                                  dbname="postgres", sslmode="require", connect_timeout=10) as grouping:
-                grouping.autocommit = True
-                for step in owner_group(grouping, admin["user"], DEPLOYER, OWNER_GROUP, args.confirm):
+                                  dbname=database, sslmode="require", connect_timeout=10) as handing:
+                handing.autocommit = True
+                for step in hand_over(handing, admin["user"], OWNER_GROUP, database, args.confirm):
                     print(step)
-            for database in present:
-                with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
-                                      dbname=database, sslmode="require", connect_timeout=10) as handing:
-                    handing.autocommit = True
-                    if args.confirm or _group_exists(handing, OWNER_GROUP):
-                        for step in hand_over(handing, admin["user"], OWNER_GROUP, database, args.confirm):
-                            print(step)
-                    else:
-                        print(f"{database}: would hand its store schemas to {OWNER_GROUP}")
         for database in present:  # before any login is checked: PUBLIC's CREATE is what every login would hold
             with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
                                   dbname=database, sslmode="require", connect_timeout=10) as closing:

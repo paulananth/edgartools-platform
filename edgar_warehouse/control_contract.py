@@ -12,6 +12,22 @@ class Blocked(ValueError):
     """Execution cannot safely reconstruct or verify its frozen scope."""
 
 
+def sets_up(engine, schema: str) -> None:
+    """Refuse a setup of a store a group owns by a login that can make roles (the administrator). What it created there
+    would not be the group's, so the deployment login could not change it; and it would run the group's triggers and
+    functions with the administrator's rights. PostgreSQL only: the other engines have no such group. The engine is
+    the caller's, so this module imports no database library."""
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.connect() as conn:
+        refused = conn.exec_driver_sql(
+            "SELECT NOT o.rolcanlogin AND o.rolname <> current_user AND (me.rolcreaterole OR me.rolsuper) "
+            "FROM pg_namespace n JOIN pg_roles o ON o.oid = n.nspowner JOIN pg_roles me ON me.rolname = current_user "
+            "WHERE n.nspname = %(schema)s", {"schema": schema}).scalar()
+    if refused:
+        raise Blocked(f"the {schema} store is a group's to change: set it up with the deployment login (deployer.env)")
+
+
 def canonical(value) -> str:
     import edgar_control
     encoded = json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)

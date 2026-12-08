@@ -15,6 +15,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
+from edgar_warehouse.control_contract import sets_up
+
+
 
 class Conflict(ValueError):
     """Evidence or a checkpoint disagrees with retained history."""
@@ -59,6 +62,7 @@ MIGRATIONS: tuple[str, ...] = ()
 
 def migrate(engine: Engine, *, application_role: str) -> dict:
     """The init stamp (PostgreSQL's `mdm` schema), then the mastering tables every merge writes."""
+    sets_up(engine, "mdm")
     result = _stamp(engine, application_role=application_role) if engine.dialect.name == "postgresql" else {}
     from edgar_warehouse.mastering import store as mastering
 

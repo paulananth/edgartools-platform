@@ -4,12 +4,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-from edgar_warehouse.control_contract import DRIVERS
+from edgar_warehouse.control_contract import DRIVERS, sets_up
 
 from .config import Blocked, canonical
 
@@ -38,6 +39,7 @@ def get_engine(url: str | None = None):
 
 
 def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_name: str = "bookkeeping") -> dict:
+    sets_up(engine, "bookkeeping")
     if engine.dialect.name == "mysql":
         from .mysql import migrate as migrate_selected
         return migrate_selected(engine, runtime_role=runtime_role, existing_only=existing_only, database_name=database_name)
@@ -98,18 +100,25 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
     return checksums
 
 
+def profile_role(profile: str, duty: str) -> str:
+    """The group role of a profile's duty, as `bookkeeping.profile_role` spells it for the checks inside the store. It is
+    spelled here because this grant is the administrator's, and the administrator runs no function of a store: the store's
+    functions are its owner group's to change."""
+    name = re.sub("[^a-z0-9]", "_", profile)[:32]
+    return f"bk_{duty}_{name}_{hashlib.md5(profile.encode(), usedforsecurity=False).hexdigest()[:8]}"
+
+
 def grant_profile(engine, *, profile: str, worker: str) -> dict:
     """Let a login work a profile's steps. The profile's group role is created
     on first use; grants are added, never removed."""
-    import re
     if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,99}", profile):
         raise Blocked("A profile needs a name")
     if engine.dialect.name == "mysql":
         from .mysql import grant_profile as grant_selected
         return grant_selected(engine, profile=profile, worker=worker)
     quote = engine.dialect.identifier_preparer.quote
+    role = profile_role(profile, "worker")
     with engine.begin() as conn:
-        role = conn.scalar(text("SELECT bookkeeping.profile_role(:p,'worker')"), {"p": profile})
         if not conn.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=:r)"), {"r": role}):
             conn.exec_driver_sql(f"CREATE ROLE {quote(role)} NOLOGIN")
         if not conn.scalar(text("SELECT pg_has_role(:l,:r,'MEMBER')"), {"l": worker, "r": role}):

@@ -17,6 +17,8 @@ from sqlalchemy.dialects.mysql import LONGTEXT, VARCHAR
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
+from edgar_warehouse.control_contract import sets_up
+
 from edgar_warehouse.bookkeeping.clean.config import Blocked, canonical, digest
 from edgar_warehouse.database_types import UTCDateTime
 
@@ -77,6 +79,7 @@ def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None
     role, when named, may add to `rules_used` and to a draft, and read the registry, which the workers read; the
     registrar role, when named, may add to the registry; the deployer role, when named, may add to the policy table and read it, and
     nothing else. Nothing may change or delete a row."""
+    sets_up(engine, "rules")
     made = tables(engine.dialect.name)
     roles = [role for role in (agent_role, registrar_role, deployer_role) if role]
     if any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", role) for role in roles):

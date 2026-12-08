@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
+from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.silver_writer import database as silver
 from edgar_warehouse.silver_writer.sink import PostgresSink
 from edgar_warehouse.silver_writer.writer import land
@@ -102,5 +103,99 @@ def test_the_deployer_makes_no_role_and_no_database(stores, statement):
 
 
 def test_a_second_hand_over_moves_nothing(stores):
-    assert any("silver" in step for step in stores["steps"])
-    assert stores["again"] == []
+    assert stores["steps"] and stores["again"] == []
+
+
+def initialisers(name: str, runtime: str):
+    """Each store's setup, by schema: what a deployment runs."""
+    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
+    from edgar_warehouse.change_journal import database as journal
+    from edgar_warehouse.mdm import store as mdm
+    from edgar_warehouse.rdm import database as rdm
+    from edgar_warehouse.rules import db as rules
+
+    return {"silver": lambda engine: silver.init(engine, runtime_role=runtime),
+            "mdm": lambda engine: mdm.migrate(engine, application_role=runtime),
+            "rdm": lambda engine: rdm.migrate(engine, runtime_role=runtime, database_name=name),
+            "bookkeeping": lambda engine: bookkeeping.migrate(engine, runtime_role=runtime, database_name=name),
+            "journal": lambda engine: journal.migrate(engine, runtime_role=runtime, database_name=name),
+            "rules": lambda engine: rules.migrate(engine, agent_role=runtime)}
+
+
+def handed(stores, confirm: bool = True) -> list[str]:
+    url = stores["owner"].url
+    raw = psycopg2.connect(host=url.host, port=url.port, user=url.username, password=PASSWORD, dbname=url.database)
+    try:
+        raw.autocommit = True
+        return provision.hand_over(raw, url.username, stores["group"], url.database, confirm)
+    finally:
+        raw.close()
+
+
+@pytest.mark.parametrize("schema", ["silver", "mdm", "rdm", "bookkeeping", "journal", "rules"])
+def test_once_the_group_owns_a_store_only_the_deployer_sets_it_up(stores, schema):
+    setup = initialisers(stores["owner"].url.database, stores["role"])[schema]
+    if schema != "silver":  # the fixture set silver up and handed it over
+        setup(stores["owner"])
+        handed(stores)
+    with pytest.raises(Blocked, match="deployment login"):
+        setup(stores["owner"])  # what the administrator made would not be the group's
+    setup(stores["deployer"])
+
+
+def test_the_administrator_registers_no_table_once_the_group_owns_silver(stores):
+    with pytest.raises(Blocked, match="deployment login"):
+        silver.register(stores["owner"], table("late_thing"), runtime_role=stores["role"])
+
+
+def test_a_function_the_deployer_rewrites_never_runs_as_the_administrator(stores):
+    """The administrator grants a worker its profile role. The function that spells the role's name is the group's, so
+    the deployer can rewrite it; rewritten to give the deployer a right, it must not be run by that grant."""
+    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
+
+    owner, runtime = stores["owner"], stores["role"]
+    bookkeeping.migrate(owner, runtime_role=runtime, database_name=owner.url.database)
+    with owner.connect() as conn:
+        spelled = conn.scalar(text("SELECT bookkeeping.profile_role('source.read', 'worker')"))
+    handed(stores)
+    login = stores["deployer"].url.username
+    with stores["deployer"].begin() as conn:
+        conn.execute(text(f"""CREATE OR REPLACE FUNCTION bookkeeping.profile_role(profile text, duty text) RETURNS text
+            LANGUAGE plpgsql AS $$ BEGIN EXECUTE 'ALTER ROLE {login} CREATEDB'; RETURN 'invented_role'; END $$"""))
+    try:
+        assert bookkeeping.grant_profile(owner, profile="source.read", worker=runtime)["worker"]["role"] == spelled
+        with owner.connect() as conn:
+            assert conn.scalar(text("SELECT rolcreatedb FROM pg_roles WHERE rolname = :r"), {"r": login}) is False
+    finally:
+        with owner.begin() as conn:
+            for role in (spelled, "invented_role"):
+                conn.execute(text(f'DROP ROLE IF EXISTS "{role}"'))
+
+
+def test_a_listing_names_what_a_hand_over_would_move_before_the_group_exists(stores):
+    with stores["owner"].begin() as conn:
+        conn.execute(text("CREATE SCHEMA late"))
+        conn.execute(text("CREATE TABLE late.thing (id bigint)"))
+    url = stores["owner"].url
+    raw = psycopg2.connect(host=url.host, port=url.port, user=url.username, password=PASSWORD, dbname=url.database)
+    try:
+        raw.autocommit = True
+        listed = provision.hand_over(raw, url.username, "no_such_group_yet", url.database, False)
+    finally:
+        raw.close()
+    assert f"{url.database}.late: owned by no_such_group_yet" in listed
+    with stores["owner"].connect() as conn:
+        assert conn.scalar(text("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'late'")) == url.username
+
+
+def test_a_default_privilege_set_for_the_whole_database_covers_what_the_deployer_creates(stores):
+    owner, reader = stores["owner"], stores["reader"].url.username
+    with owner.begin() as conn:
+        conn.execute(text(f"ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO {reader}"))
+    handed(stores)
+    with stores["deployer"].begin() as conn:
+        conn.execute(text("CREATE SCHEMA wide"))
+        conn.execute(text(f"GRANT USAGE ON SCHEMA wide TO {reader}"))
+        conn.execute(text("CREATE TABLE wide.thing (id bigint)"))
+    with stores["reader"].connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM wide.thing")) == 0

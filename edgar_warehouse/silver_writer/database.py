@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from edgar_warehouse.control_contract import Blocked, canonical, digest as spec_digest
+from edgar_warehouse.control_contract import Blocked, canonical, digest as spec_digest, sets_up
 
 from . import spec as specs
 
@@ -20,6 +20,7 @@ LOCK = 730706  # the advisory lock that serialises init and registering
 def init(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
     """Bring the silver schema to the current schema file (every statement is repeatable), then let the runtime role
     read the registry and nothing else; each registered table grants its own rows."""
+    sets_up(engine, "silver")
     if engine.dialect.name == "mysql":
         from .mysql import init as selected_init
         return selected_init(engine, runtime_role=runtime_role, existing_only=existing_only)
@@ -66,6 +67,7 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
     shape (`specs.shape`: only its links, words or load mode differ) is recorded over the held
     one with its comments; any other changed spec for a registered table is
     refused: register it as a new table."""
+    sets_up(engine, "silver")
     if engine.dialect.name == "mysql":
         from .mysql import register as selected_register
         return selected_register(engine, spec, runtime_role=runtime_role)

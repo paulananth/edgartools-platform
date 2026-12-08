@@ -28,7 +28,7 @@ operator, so a worker file or logins secret naming a former account's instance s
 policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed tables. A fact that
 cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
 - **`REFERENCE` fails (silver holds fewer tables than specs):** a spec merged to `main` is registered in the hosted store by
-  `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/owner.env` (it prints table names only; an unchanged spec prints
+  `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/deployer.env` (it prints table names only; an unchanged spec prints
   `unchanged`). Run it from a worktree synced with `uv sync --extra mdm --extra s3`.
 - **`MIRRORED` fails with `missing:` tables:** the record lists tables the mirror lacks. Register their specs first (they must exist
   in `data`), then add them by [Add a table to the existing mirror](../data-platform/HOSTED-MIRRORING.md#add-a-table-to-the-existing-mirror).

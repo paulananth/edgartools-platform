@@ -73,8 +73,8 @@ made from it, never edited by hand. Read the table's columns there, or in the Da
 | Silver, fixed part | `edgar_warehouse/silver_writer/schema/schema.sql`, with `mysql-v1.sql` |
 | Silver, one table per source | `sources/<source>/silver-<table>.yaml` (and `rules/silver/`): a spec stewards review, registered as DDL by `deploy-silver.sh` for every dialect |
 
-Then every committed silver table, with the silver owner's login:
-`bash infra/scripts/deploy-silver.sh <local environment name | path to owner.env>`. It registers each
+Then every committed silver table, with the login that owns silver (a hosted store's `deployer.env`):
+`bash infra/scripts/deploy-silver.sh <local environment name | path to deployer.env>`. It registers each
 `sources/*/silver-*.yaml` and `rules/silver/silver-*.yaml`; an unchanged spec changes nothing, a spec changed only
 in its links or words is recorded over the held one, and any other changed one is refused (register it as a new table).
 

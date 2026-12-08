@@ -79,7 +79,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    A half-restored RDM cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and run `rdm init` again.
    Run it once: a second run is refused at its first insert, since every version exists, and changes nothing; to check, count `rdm.code_set_version` (one per pin) and `rdm.published_code`. Done when every pin reads `pin ok` and
    `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
-5. **Registration login.** With `owner.env` sourced, `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to
+5. **Registration login.** With `owner.env` sourced on a fresh store (`deployer.env` once the group owns it), `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to
    the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role rules_policy_deployer` (named where provisioning made the group) may add to
    `rules.policy` and read it, and nothing else; the loader's role reads it).
 6. **Source configurations.** `edgar-warehouse rules check` (every source, offline), then, with `governance.env`
