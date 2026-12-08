@@ -79,7 +79,7 @@ This skill supplies the evidence, from the one profile:
 
 ## Every date, number and identifier has one written shape
 
-Standing rule, worked adaptively and lean against
+Standing rule, worked [adaptively](../adaptive-profiling/SKILL.md) and lean against
 [the seven wastes](../data-platform/SKILL.md#the-seven-wastes).
 
 - **A stand-in for "none" in an identifier column (the filers' own text, all zeros, all nines) is nulled in every source rule that reads
