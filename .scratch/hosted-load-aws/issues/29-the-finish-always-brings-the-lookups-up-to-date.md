@@ -18,8 +18,8 @@ build is incremental (it reads the masters that changed since the last file and 
 ## Checklist
 
 - [ ] The first full build finishes on the hosted store (running from the Mac since 2026-12-07; resumable); read back the row count.
-- [ ] Measure the delta cost: the lookups build after the next real load, with its time and the masters it processed (counts only).
-- [ ] The finish builds the lookups every time; the `--lookups` flag, its parameter in `finish()` and its refusal are removed, with the
+- [ ] Measure the delta cost (this reverses `mastering-lookups/01`'s over-processing call, so the figure decides whether it stays): the lookups build after the next real load, with its time and the masters it processed (counts only).
+- [x] The finish builds the lookups every time (2026-12-07 20:55 ET: `tests/unit/test_load_jobs.py`, 455 pass; before the change `test_the_finish_brings_the_lookups_up_to_date_before_the_links` failed because the finish ran only `silver links`, and the failing-build and chain tests failed the same way); the `--lookups` flag, its parameter in `finish()` and its refusal are removed, with the
   skills and runbook lines that name it (`load_jobs.py`, `docs/runbooks/edgar-intelligence/init.md`, `daily-run.md`, `HOSTED-LOADS.md`).
   Test: a finish with no flag builds the lookups; the test fails before the change because the finish does not build them.
 - [ ] Ticket `gold-readiness/16` part "Build the venue lookup" reads back through the built lookup.

@@ -172,8 +172,7 @@ for it, and the log of a subpipeline with one document stays silent. That is a w
 Masters come first and each source's silver target last, so silver rows find their masters as they land; a silver subpipeline
 needs none before it (a row lands with its link key and finds its master by a join on `master_binding`, which `--finish` builds). A source's later
 delivery is a new publication and carries the next `--revision`. The load stops at the first subpipeline that does not finish
-in its attempts and names why in that subpipeline's log. After the last subpipeline it builds the links tables and `master_binding` once (`--finish` runs only those; the
-name-search lookups are built only on `--finish --lookups`, since a load reads none of them and only the context search does). Check a running load every 30 minutes; a subpipeline that stops reports at its
+in its attempts and names why in that subpipeline's log. After the last subpipeline it brings the lookups up to date (they read only the masters that changed since the last build), then builds the links tables and `master_binding` once (`--finish` runs only those). Check a running load every 30 minutes; a subpipeline that stops reports at its
 check, never on a tighter loop.
 
 ### The links tables and `master_binding` are built once
@@ -283,7 +282,7 @@ One Snowflake mirror of the data database carries the final tables: the tables n
 `destination/authorised_data_sharing.yaml` lets leave the stores, in the schemas `MDM`, `RDM` and `SILVER`, with the target database `mirror.database` of
 `rules/snowflake.yaml`. It is made at init (step 8b), on the empty tables, and keeps them current while the loads and `--finish` write. The
 procedure, its read-only checks and its approval are [the data-platform skill's hosted mirroring guide](../../../skills/data-platform/HOSTED-MIRRORING.md#at-init-mirror-only-what-gold-reads).
-`--finish` writes `finish took <n> min` to the run's state file (the bound is six minutes without lookups): record that figure on the ticket.
+`--finish` writes `finish took <n> min` to the run's state file (the first finish after a reset also builds every lookup; later ones only what changed): record that figure on the ticket.
 
 The Snowflake database names are in `rules/snowflake.yaml`, nowhere else. A target database cannot be renamed, and while its mirror replicates the Snowflake application owns it (the owner role can own it only after `DROP_MIRROR(<mirror>, FALSE)`, [HOSTED-MIRRORING](../../../skills/data-platform/HOSTED-MIRRORING.md)), so a new
 name means a new mirror: create it beside the old one, wait until every table reads `REPLICATING` with equal counts, change the name in
