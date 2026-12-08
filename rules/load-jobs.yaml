@@ -690,10 +690,20 @@ subpipelines:
     priority: 2
     source: sec.company-facts
     target: silver
+    input: [cohort-json, daily]
     workers: 4
     bundles: 1
     minutes: 240
     attempts: 4
+  # A few companies' files on their own (a backfill, or a measured trial): a `picked-*` folder holds them.
+  - name: company-facts-picked
+    source: sec.company-facts
+    target: silver
+    input: picked
+    workers: 4
+    bundles: 1
+    minutes: 60
+    attempts: 3
   - name: registration
     priority: 1
     source: sec.registration

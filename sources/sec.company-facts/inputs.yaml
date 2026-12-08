@@ -8,3 +8,6 @@ inputs:
   # Written by sec_daily_capture.py --source sec.company-facts; each folder states its own revision.
   daily:
     folders: "company-facts/daily-*"
+  # A few chosen companies' files, each folder written once with its own delivery.json.
+  picked:
+    folders: "company-facts/picked-*"

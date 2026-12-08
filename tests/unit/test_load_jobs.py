@@ -3200,3 +3200,14 @@ def test_a_plan_line_says_when_the_revision_could_not_be_compared(monkeypatch):
     checked(monkeypatch, chain, "held_at", lambda env, codes, revision: None)
     checked(monkeypatch, chain, "dataset_codes", lambda source: ["example.v1"])
     assert chain.plan(BY_NAME["company"], {}).endswith("| revision not compared: the store could not be read")
+
+
+def test_picked_company_facts_load_on_their_own_and_the_whole_job_never_takes_them(tmp_path, monkeypatch):
+    """A few companies' files in a `picked-*` folder load through their own job: the whole company-facts job leaves it out."""
+    captures = tmp_path / "captures"
+    for name in ("daily-20260102", "picked-1"):
+        dated(captures, f"company-facts/{name}", {"revision": 7, "facts": {"observed_at": "2026-01-02T00:00:00+00:00"}})
+    monkeypatch.setattr(chain, "CAPTURES", str(captures))
+    jobs = {one["name"]: [delivery["delivery"] for delivery in one["deliveries"]]
+            for one in chain.load_jobs() if one.get("source") == "sec.company-facts"}
+    assert jobs == {"company-facts": ["cohort-json", "daily-20260102"], "company-facts-picked": ["picked-1"]}
