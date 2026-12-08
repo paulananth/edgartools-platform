@@ -1,5 +1,5 @@
 {
-  "Comment": "A hosted load, whole, on AWS: nothing outside AWS takes part. It refuses a second load, starts the load task, waits until its worker runs, runs the load state machine, and stops the task however the load ended. Input, all optional: {\"run\": <label, default the execution's name>, \"steps\": [<name>, ...], \"inlanes\": true, \"plan\": false, \"force\": false, \"finish\": <default true for every lane, false with steps or a plan>}.",
+  "Comment": "A hosted load, whole, on AWS: nothing outside AWS takes part. It refuses a second load, starts the load task, waits until its worker runs, runs the load state machine, and stops the task however the load ended. Input, all optional: {\"run\": <label, default the execution's name>, \"steps\": [<name>, ...], \"inlanes\": <default true: the steps run in the lanes at once; false runs them in order>, \"plan\": false, \"force\": false, \"finish\": <default true for every lane, false with steps or a plan>}.",
   "StartAt": "Running loads",
   "States": {
     "Running loads": {
