@@ -98,6 +98,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-quality: Make progress resumable](issues/28-data-quality-resume.md): Shared source logs resume draft TestGen checks and reuse measurements only when the rule and corpus evidence matches.
 - [data-quality: Specify generic verification](issues/29-data-quality-generic-verification.md): One configured check accounts for valid, flagged and identity-deferred rows and preserves the admitted evidence on replay.
 - [data-quality: Measure effectiveness](issues/30-data-quality-effectiveness.md): Both pinned workflows account for all records and preserve admitted evidence; both re-evaluate the check on lost-report replay.
+- [Decide when a lost-report replay can reuse MDM quality evidence](issues/gap-mdm-quality-replay-repeats-evaluation.md): Keep recomputing without authenticated evidence of the whole original unit; any future reuse still needs fresh MDM readback and admission under the live attempt.
 
 ## Not yet specified
 
