@@ -7,7 +7,9 @@
 A duty is one login and one file in the stores folder (default ~/.config/edgartools/hosted/), each holding one URL of that login a
 database: the data database (mdm, rdm, silver), the control database (bookkeeping, change_journal) and the config database (rules), as
 `edgar_warehouse.database_connections` names them. The files: `owner.env` (the instance's administrator), `worker.env` (the loader, `edgar_loader`), `governance.env` (the governance
-login) and `reader.env` (the diagnostic login, `ops_reader`). A missing duty file is made with a new password, and a file missing a
+login), `reader.env` (the diagnostic login, `ops_reader`) and `deployer.env` (the deployment login, `deployer`, which
+changes any store's schema: every store schema and object belongs to the group `store_owner`, which the administrator and the
+deployer are both in). A missing duty file is made with a new password, and a file missing a
 database's URL is given it, for the same login; a login is created with
 the password its file already holds, so none is rotated. The administrator comes from the PostgreSQL service the instance's creation
 saved (~/.pg_service.conf and ~/.pgpass); every file then takes the new instance's address, and the owner file the administrator's
@@ -40,12 +42,15 @@ CONFIG_ONLY = ("config",)  # the Rules Database alone
 LOADER = "edgar_loader"
 GOVERNANCE = "governance"
 RULES_DEPLOYER = "rules_deployer"  # the agent that deploys a merge rule: adds a policy to the Rules Database's policy table, nothing else
+DEPLOYER = "deployer"  # the one login for database deployment: it acts as OWNER_GROUP, and makes no role and no database
+OWNER_GROUP = "store_owner"  # owns every store schema and object, so any member deploys any of them
 READER = "ops_reader"  # production support: sessions, locks and statistics (pg_monitor) and SELECT on every table, never a write
 DUTIES = {
     "worker.env": (LOADER, DATABASES, RUNTIME_ROLES),
     "governance.env": (GOVERNANCE, DATABASES, ("mdm_governance", "rules_governance")),
     "reader.env": (READER, DATABASES, ("pg_monitor",)),
     "rules-deployer.env": (RULES_DEPLOYER, CONFIG_ONLY, ("rules_policy_deployer",)),
+    "deployer.env": (DEPLOYER, DATABASES, (OWNER_GROUP,)),
 }
 # Groups put into other groups: the Bookkeeping worker duty, and the Rules agent's access for Rules governance.
 GROUPS = {"bookkeeping_control": ("bookkeeping_runtime",), "rules_agent": ("rules_governance",)}
@@ -192,13 +197,18 @@ def ensure_files(folder: Path, host: str, port: int, admin: dict[str, str] | Non
     return made
 
 
-def ddl_free(conn, role: str, database: str) -> None:
+def owners(admin: str, group: str) -> list[str]:
+    """The roles that own the stores' schemas: the administrator, and the owner group it hands them to."""
+    return [admin, group]
+
+
+def ddl_free(conn, role: str, database: str, group: str = OWNER_GROUP) -> None:
     """Refuse a login that could change a schema: a CREATE on any schema of the database, an object it owns, or the
     superuser, create-database or create-role flag."""
     with conn.cursor() as cur:
         cur.execute("""SELECT coalesce(string_agg(nspname, ','), '') FROM pg_namespace WHERE nspname !~ '^pg_'
-                       AND nspname <> 'information_schema' AND pg_get_userbyid(nspowner) = current_user
-                       AND has_schema_privilege(%s, oid, 'CREATE')""", (role,))  # the stores' schemas; the platform's own are left alone
+                       AND nspname <> 'information_schema' AND pg_get_userbyid(nspowner) IN (current_user, %s)
+                       AND has_schema_privilege(%s, oid, 'CREATE')""", (group, role))  # the stores' schemas; the platform's own are left alone
         creates = cur.fetchone()[0]
         cur.execute("SELECT count(*) FROM pg_class WHERE relowner = (SELECT oid FROM pg_roles WHERE rolname = %s)", (role,))
         owned = cur.fetchone()[0]
@@ -213,7 +223,7 @@ def ddl_free(conn, role: str, database: str) -> None:
         raise Refused(f"{role} is a superuser, or can create databases or roles")
 
 
-def close_public_create(conn, database: str, confirm: bool) -> list[str]:
+def close_public_create(conn, database: str, confirm: bool, group: str = OWNER_GROUP) -> list[str]:
     """No login creates anything in the stores: CREATE on every schema the administrator owns is taken from PUBLIC, since PUBLIC's right
     is what gives every login the right. The platform's own schemas (another owner) are never changed and never checked."""
     from psycopg2 import sql
@@ -221,8 +231,8 @@ def close_public_create(conn, database: str, confirm: bool) -> list[str]:
     done = []
     with conn.cursor() as cur:
         cur.execute("""SELECT n.nspname FROM pg_namespace n WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
-                       AND pg_get_userbyid(n.nspowner) = current_user
-                       AND has_schema_privilege('public', n.oid, 'CREATE') ORDER BY 1""")
+                       AND pg_get_userbyid(n.nspowner) IN (current_user, %s)
+                       AND has_schema_privilege('public', n.oid, 'CREATE') ORDER BY 1""", (group,))
         schemas = [row[0] for row in cur.fetchall()]
         for schema in schemas:
             done.append(f"{database}.{schema}: CREATE taken from PUBLIC")
@@ -237,7 +247,7 @@ def close_public_create(conn, database: str, confirm: bool) -> list[str]:
     return done
 
 
-def read_everything(conn, reader: str, owner: str, database: str, confirm: bool) -> list[str]:
+def read_everything(conn, reader: str, owner: str, database: str, confirm: bool, group: str = OWNER_GROUP) -> list[str]:
     """Production support reads every table: USAGE on each schema of the database, SELECT on its tables and views now and on those
     the owner creates later, and a refusal when the login could write one."""
     from psycopg2 import sql
@@ -245,22 +255,124 @@ def read_everything(conn, reader: str, owner: str, database: str, confirm: bool)
     done = []
     with conn.cursor() as cur:
         cur.execute("""SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
-                       AND pg_get_userbyid(nspowner) = %s ORDER BY 1""", (owner,))  # the stores' schemas; the platform's own are not ours to grant
+                       AND pg_get_userbyid(nspowner) = ANY(%s) ORDER BY 1""", (owners(owner, group),))  # the stores' schemas; the platform's own are not ours to grant
         schemas = [row[0] for row in cur.fetchall()]
         for schema in schemas:
             done.append(f"{database}.{schema}: {reader} reads every table, writes none")
             if confirm:
-                name, who, owned = sql.Identifier(schema), sql.Identifier(reader), sql.Identifier(owner)
+                name, who = sql.Identifier(schema), sql.Identifier(reader)
                 cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(name, who))
                 cur.execute(sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO {}").format(name, who))
-                cur.execute(sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA {} GRANT SELECT ON TABLES TO {}")
-                            .format(owned, name, who))
+                cur.execute("SELECT rolname FROM pg_roles WHERE rolname = ANY(%s)", (owners(owner, group),))
+                for (creator,) in cur.fetchall():  # a table either of them creates later is read too
+                    cur.execute(sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA {} GRANT SELECT ON TABLES TO {}")
+                                .format(sql.Identifier(creator), name, who))
         if confirm:
             cur.execute("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                            WHERE c.relkind IN ('r', 'p', 'v', 'm') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
                            AND has_table_privilege(%s, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')""", (reader,))
             if cur.fetchone()[0]:
                 raise Refused(f"{reader} can write a table in {database}")
+    return done
+
+
+def owner_group(conn, admin: str, login: str, group: str, confirm: bool) -> list[str]:
+    """The group that owns the stores, with the administrator and the deployment login in it; every session of the login
+    acts as the group, so what it creates is the group's."""
+    from psycopg2 import sql
+
+    done = []
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (group,))
+        if cur.fetchone() is None:
+            done.append(f"create group {group}")
+            if confirm:
+                cur.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(sql.Identifier(group)))
+        done.append(f"{login} acts as {group}, with {admin} in it too")
+        if confirm:
+            for member in (admin, login):
+                cur.execute(sql.SQL("GRANT {} TO {}").format(sql.Identifier(group), sql.Identifier(member)))
+            cur.execute(sql.SQL("ALTER ROLE {} SET role = {}").format(sql.Identifier(login), sql.Literal(group)))
+    return done
+
+
+# Each kind of object a schema holds, with its owner: what ALTER names it, and the catalog rows to read. A sequence a table
+# column owns, an index and a table's row type follow their table; an extension's objects are the extension's.
+_OBJECTS = (
+    """SELECT CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,
+              format('%%I.%%I', n.nspname, c.relname)
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = ANY(%(schemas)s) AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f') AND c.relowner = %(admin)s::regrole
+         AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype IN ('a', 'i', 'e')
+                         AND (c.relkind = 'S' OR d.deptype = 'e'))
+       ORDER BY 1, 2""",
+    """SELECT 'ROUTINE', p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = ANY(%(schemas)s) AND p.proowner = %(admin)s::regrole
+         AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+       ORDER BY 2""",
+    """SELECT CASE t.typtype WHEN 'd' THEN 'DOMAIN' ELSE 'TYPE' END, format('%%I.%%I', n.nspname, t.typname)
+       FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+       WHERE n.nspname = ANY(%(schemas)s) AND t.typowner = %(admin)s::regrole AND t.typtype IN ('d', 'e', 'c')
+         AND (t.typrelid = 0 OR EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = t.typrelid AND c.relkind = 'c'))
+       ORDER BY 2""")
+_DEFAULT_KINDS = {"r": "TABLES", "S": "SEQUENCES", "f": "FUNCTIONS", "T": "TYPES"}
+
+
+def _group_exists(conn, group: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (group,))
+        return cur.fetchone() is not None
+
+
+def hand_over(conn, admin: str, group: str, database: str, confirm: bool) -> list[str]:
+    """Give the owner group every schema the administrator owns in the database, with its objects, the right to create a
+    schema there, and the default privileges the administrator set. The database itself stays the administrator's. Only
+    what the group does not hold yet, so a second run changes nothing."""
+    from psycopg2 import sql
+
+    done = []
+    with conn.cursor() as cur:
+        cur.execute("""SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
+                       AND nspname <> 'public' AND pg_get_userbyid(nspowner) = ANY(%s) ORDER BY 1""", (owners(admin, group),))
+        schemas = [row[0] for row in cur.fetchall()]
+        cur.execute("""SELECT EXISTS (SELECT 1 FROM pg_database d, aclexplode(d.datacl) a
+                       WHERE d.datname = current_database() AND a.privilege_type = 'CREATE' AND a.grantee = %s::regrole)""", (group,))
+        if not cur.fetchone()[0]:
+            done.append(f"{database}: {group} may create a schema")
+            if confirm:
+                cur.execute(sql.SQL("GRANT CREATE ON DATABASE {} TO {}").format(
+                    sql.Identifier(database), sql.Identifier(group)))
+        cur.execute("SELECT nspname FROM pg_namespace WHERE nspname = ANY(%s) AND pg_get_userbyid(nspowner) = %s ORDER BY 1",
+                    (schemas, admin))
+        for (schema,) in cur.fetchall():
+            done.append(f"{database}.{schema}: owned by {group}")
+            if confirm:
+                cur.execute(sql.SQL("ALTER SCHEMA {} OWNER TO {}").format(sql.Identifier(schema), sql.Identifier(group)))
+        for query in _OBJECTS:
+            cur.execute(query, {"schemas": schemas, "admin": admin})
+            found = cur.fetchall()
+            for kind, name in found:  # `name` is quoted by the server (%I, regprocedure)
+                if confirm:
+                    cur.execute(f"ALTER {kind} {name} OWNER TO " + sql.Identifier(group).as_string(cur))
+            if found:
+                done.append(f"{database}: {len(found)} objects to {group}")
+        cur.execute("""SELECT n.nspname, d.defaclobjtype, a.privilege_type, pg_get_userbyid(a.grantee)
+                       FROM pg_default_acl d JOIN pg_namespace n ON n.oid = d.defaclnamespace, aclexplode(d.defaclacl) a
+                       WHERE d.defaclrole = %(admin)s::regrole AND a.grantee <> 0 AND a.grantee <> d.defaclrole
+                         AND pg_get_userbyid(a.grantee) <> %(group)s
+                         AND NOT EXISTS (SELECT 1 FROM pg_default_acl o, aclexplode(o.defaclacl) b
+                                         WHERE o.defaclrole = %(group)s::regrole AND o.defaclnamespace = d.defaclnamespace
+                                           AND o.defaclobjtype = d.defaclobjtype AND b.grantee = a.grantee
+                                           AND b.privilege_type = a.privilege_type)
+                       ORDER BY 1, 2, 3, 4""", {"admin": admin, "group": group})
+        defaults = [row for row in cur.fetchall() if row[1] in _DEFAULT_KINDS]
+        for schema, kind, privilege, grantee in defaults:
+            if confirm:
+                cur.execute(sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA {} GRANT {} ON {} TO {}").format(
+                    sql.Identifier(group), sql.Identifier(schema), sql.SQL(privilege), sql.SQL(_DEFAULT_KINDS[kind]),
+                    sql.Identifier(grantee)))
+        if defaults:
+            done.append(f"{database}: {len(defaults)} default privileges for what {group} creates")
     return done
 
 
@@ -391,6 +503,21 @@ def main(argv: list[str] | None = None) -> int:
             present = existing_databases(conn)  # a listing of a fresh instance has no database to look inside yet
         finally:
             conn.close()
+        if DEPLOYER in held:
+            with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
+                                  dbname="postgres", sslmode="require", connect_timeout=10) as grouping:
+                grouping.autocommit = True
+                for step in owner_group(grouping, admin["user"], DEPLOYER, OWNER_GROUP, args.confirm):
+                    print(step)
+            for database in present:
+                with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
+                                      dbname=database, sslmode="require", connect_timeout=10) as handing:
+                    handing.autocommit = True
+                    if args.confirm or _group_exists(handing, OWNER_GROUP):
+                        for step in hand_over(handing, admin["user"], OWNER_GROUP, database, args.confirm):
+                            print(step)
+                    else:
+                        print(f"{database}: would hand its store schemas to {OWNER_GROUP}")
         for database in present:  # before any login is checked: PUBLIC's CREATE is what every login would hold
             with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
                                   dbname=database, sslmode="require", connect_timeout=10) as closing:

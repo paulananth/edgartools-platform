@@ -55,6 +55,9 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    under them ends.
    The service is the one the instance's creation saved (snowflake-postgres skill, `pg_connect.py --create`). Wait for
    its hostname to resolve first. Done when the second run prints that every URL names the new instance.
+2a. **One deployment login.** The provision above also makes `deployer` and the group `store_owner`, and hands the group
+   every store schema that exists. After step 3 on a fresh store, run the provision again with `--confirm` so the new schemas
+   are the group's too. From then on a schema change is deployed with `deployer.env`, never `owner.env`.
 2b. **Role guards.** With `owner.env` sourced, `python infra/scripts/harden-hosted-roles.py` lists what each login lacks, and `--confirm` applies it:
    a connection limit per login, statement and idle-transaction timeouts, a `work_mem` ceiling for the loader and the audit classes
    for the logins that change schemas, policy or approvals. Done when it prints that every login role holds its guards. The guards belong to
@@ -85,7 +88,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    may add to `rules.policy` and read it, and nothing else), `edgar-warehouse rules deploy` adds the rules files' policy under its digest
    (`rules deploy --check` says whether it is deployed, and writes nothing). A run whose files' policy is not deployed stops.
    Then apply the approved Silver specs with Data Platform's generic deployment:
-   `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/owner.env`.
+   `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/deployer.env`.
    For a new source, Data Onboarding owns its Silver spec and first-time table
    registration ([TARGETS.md](../../../skills/data-onboarding/TARGETS.md)).
    If a table holds another spec, stop and hand the change to Data Onboarding;

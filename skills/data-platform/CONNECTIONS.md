@@ -85,6 +85,7 @@ configuration stays apart from both, so a reset of the data or the control datab
 | Loader | `worker.env` | `edgar_loader`, a member of every store's runtime role | `load` and the workers; it can create nothing |
 | Governance | `governance.env` | `governance`, a member of the MDM and Rules governance roles | registering and activating rules |
 | Rules deployer | `rules-deployer.env` | `rules_deployer`, a member of `rules_policy_deployer` on the config database alone: `SELECT` and `INSERT` on `rules.policy`, nothing else | `rules deploy`, the one way a merge rule reaches a run |
+| Deployer | `deployer.env` | `deployer`, which acts as `store_owner`, the owner of every store schema and object; it makes no role and no database. The same identity in Snowflake is the deployer service user, with its own key-pair settings (aws-snowflake-operations) | every database deployment: `init` of a store, `silver register`, `deploy-silver.sh` |
 | Reader | `reader.env` | `ops_reader` (`pg_monitor` and `SELECT` on every table of every store, never a write) | production support, monitoring, profiling, the access audit |
 
 No login creates anything in the stores: `provision_hosted_store.py` takes CREATE on every schema the administrator owns from PUBLIC (PUBLIC's right is what gives every login the right) and checks the loader against those schemas. The platform's own schemas (another owner) are never changed and never checked.
