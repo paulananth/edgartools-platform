@@ -16,8 +16,9 @@ after its initial proof. Record in the onboarding log:
   Data Operations records the cadence, freshness expectations, monitoring and
   recovery procedure during operationalization. Unknown cadence stays explicit.
 
-After the initial proof and source-specific tables are ready, Data Operations
-runs the first AWS load and records its readback through
-[HOSTED-LOAD-ONETIME.md](../data-operations/HOSTED-LOAD-ONETIME.md). Onboarding
-completes when that evidence, full-tree CI and this handoff are complete.
+Onboarding is complete when this handoff and full-tree CI are complete, as the
+[skill](SKILL.md#the-files-are-the-rules) says. The first AWS load needs its own authorization: once it is given, Data
+Operations runs it and records its readback through
+[HOSTED-LOAD-ONETIME.md](../data-operations/HOSTED-LOAD-ONETIME.md). Until that
+readback exists, report the source as onboarded locally, never as run on AWS.
 Data Operations then owns recurring deliveries; changed mappings use Refining Rules.
