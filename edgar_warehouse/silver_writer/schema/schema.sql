@@ -3,7 +3,9 @@
 -- approved silver table spec (docs/specs/profiling/findings.md section 6) when
 -- the schema owner registers it; the registry keeps the spec it was made from.
 
-CREATE SCHEMA IF NOT EXISTS silver;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = 'silver') THEN CREATE SCHEMA silver; END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS silver.table_spec (
     table_name text PRIMARY KEY,

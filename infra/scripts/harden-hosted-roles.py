@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         url = instance_url()
     except KeyError as missing:
         sys.exit(f"{missing.args[0]} (source the stores folder's owner.env)")
-    engine = sa.create_engine(url, isolation_level="AUTOCOMMIT")
+    engine = sa.create_engine(url, isolation_level="AUTOCOMMIT", connect_args={"options": "-c search_path="})  # the catalog alone
     failed = 0
     with engine.connect() as conn:
         steps = plan(*read(conn))

@@ -835,7 +835,8 @@ def install(engine, *, runtime_role: str) -> None:
     used = {f"mastering_{name}" for name in (*WRITTEN, "decision", *(("number",) if engine.dialect.name == "mysql" else ()))}
     with engine.begin() as conn:
         if engine.dialect.name == "postgresql":
-            conn.exec_driver_sql(f"create schema if not exists {SCHEMA}")
+            if not conn.exec_driver_sql("select 1 from pg_namespace where nspname = %(s)s", {"s": SCHEMA}).first():
+                conn.exec_driver_sql(f"create schema {SCHEMA}")
             conn.exec_driver_sql(f"set local search_path to {SCHEMA}")
             conn.exec_driver_sql(f'grant usage on schema {SCHEMA} to {grantee}')
         for statement in source.split(";"):

@@ -86,8 +86,8 @@ def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None
         raise Blocked("A role is a plain role name")
     postgres = engine.dialect.name == "postgresql"
     with engine.begin() as conn:
-        if postgres:
-            conn.exec_driver_sql("CREATE SCHEMA IF NOT EXISTS rules")
+        if postgres and not conn.exec_driver_sql("SELECT 1 FROM pg_namespace WHERE nspname = 'rules'").first():
+            conn.exec_driver_sql("CREATE SCHEMA rules")
         for target in made.values():
             target.create(conn, checkfirst=True)
         grants = [(agent_role, "SELECT, INSERT", [TABLE, DRAFT]),

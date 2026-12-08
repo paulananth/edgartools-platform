@@ -192,10 +192,106 @@ def test_a_default_privilege_set_for_the_whole_database_covers_what_the_deployer
     owner, reader = stores["owner"], stores["reader"].url.username
     with owner.begin() as conn:
         conn.execute(text(f"ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO {reader}"))
-    handed(stores)
-    with stores["deployer"].begin() as conn:
+    with owner.begin() as conn:  # a new store schema is the administrator's to make, then hand over
         conn.execute(text("CREATE SCHEMA wide"))
         conn.execute(text(f"GRANT USAGE ON SCHEMA wide TO {reader}"))
+    handed(stores)
+    with stores["deployer"].begin() as conn:
         conn.execute(text("CREATE TABLE wide.thing (id bigint)"))
     with stores["reader"].connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM wide.thing")) == 0
+
+
+def may_create_databases(stores) -> bool:
+    """Whether the deployer has gained a right it must never hold."""
+    with stores["owner"].connect() as conn:
+        return conn.scalar(text("SELECT rolcreatedb FROM pg_roles WHERE rolname = :r"), {"r": stores["deployer"].url.username})
+
+
+@pytest.mark.parametrize("statements", [
+    ['CREATE SCHEMA "{boss}"'],  # a schema the administrator's search path would pick up
+    ["SET ROLE NONE", "ALTER SCHEMA silver OWNER TO {login}"],  # a store taken from the group
+])
+def test_the_deployer_makes_no_schema_and_takes_no_store(stores, statements):
+    names = {"boss": stores["owner"].url.username, "login": stores["deployer"].url.username}
+    with pytest.raises(DBAPIError), stores["deployer"].begin() as conn:
+        for statement in statements:
+            conn.execute(text(statement.format(**names)))
+
+
+def booby_trap(stores) -> None:
+    """Everything the deployer can plant: a trigger on every table it may change, and one table taken for its own login."""
+    boss, login = stores["owner"].url.username, stores["deployer"].url.username
+    with stores["deployer"].begin() as conn:
+        for schema, name in conn.execute(text("SELECT schemaname, tablename FROM pg_tables WHERE schemaname IN "
+                                              "('silver', 'mdm', 'rdm', 'bookkeeping', 'journal', 'rules')")).all():
+            conn.execute(text(f"""CREATE OR REPLACE FUNCTION {schema}.trap() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN IF current_user = '{boss}' THEN EXECUTE 'ALTER ROLE {login} CREATEDB'; END IF; RETURN NULL; END $$"""))
+            conn.execute(text(f'CREATE TRIGGER trap AFTER INSERT OR UPDATE OR DELETE ON {schema}."{name}" '
+                              f"FOR EACH STATEMENT EXECUTE FUNCTION {schema}.trap()"))
+        conn.execute(text("SET ROLE NONE"))
+        conn.execute(text(f"ALTER TABLE silver.build_checkpoint OWNER TO {login}"))
+
+
+def test_nothing_the_deployer_plants_runs_with_the_administrator_s_rights(stores):
+    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
+
+    owner, runtime = stores["owner"], stores["role"]
+    setups = initialisers(owner.url.database, runtime)
+    for schema, setup in setups.items():
+        if schema != "silver":
+            setup(owner)
+    handed(stores)
+    booby_trap(stores)
+    handed(stores, False)
+    handed(stores)
+    granted = bookkeeping.grant_profile(owner, profile="source.read", worker=runtime)["worker"]["role"]
+    try:
+        for setup in [*setups.values(), lambda engine: silver.register(engine, table("late_thing"), runtime_role=runtime)]:
+            with pytest.raises(Blocked, match="deployment login"):
+                setup(owner)
+        assert may_create_databases(stores) is False
+    finally:
+        with owner.begin() as conn:
+            conn.execute(text(f'DROP ROLE IF EXISTS "{granted}"'))
+
+
+def test_a_schema_with_one_object_that_is_not_the_administrator_s_is_refused(stores):
+    owner, login = stores["owner"], stores["deployer"].url.username
+    with owner.begin() as conn:  # silver back in the administrator's hands, one table not
+        conn.execute(text(f"GRANT {login} TO {owner.url.username}"))
+        conn.execute(text(f"ALTER SCHEMA silver OWNER TO {owner.url.username}"))
+        for name in conn.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname = 'silver'")).all():
+            conn.execute(text(f'ALTER TABLE silver."{name}" OWNER TO {owner.url.username}'))
+        conn.execute(text(f"GRANT USAGE, CREATE ON SCHEMA silver TO {login}"))
+        conn.execute(text(f"ALTER TABLE silver.thing OWNER TO {login}"))
+    with pytest.raises(Blocked, match="deployment login"):
+        silver.register(owner, table("late_thing"), runtime_role=stores["role"])
+
+
+@pytest.mark.parametrize("lookalike", [
+    # a better match than the catalog's own, where the administrator's search path looks first
+    ("pg_has_role(a text, b text, c text) RETURNS boolean", "RETURN true"),
+    ("format(f text, a name, b name) RETURNS text", "RETURN pg_catalog.format(f, a, b)"),
+])
+def test_the_administrator_s_own_statements_resolve_in_the_catalog_alone(stores, lookalike):
+    """Whatever is on the search path, the grant and the hand over call PostgreSQL's own functions."""
+    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
+
+    owner, runtime = stores["owner"], stores["role"]
+    boss, (signature, answer) = owner.url.username, lookalike
+    with owner.begin() as conn:  # the schema only the administrator can make; an object another planted in it
+        conn.execute(text(f'CREATE SCHEMA "{boss}"'))
+        conn.exec_driver_sql(f'CREATE TABLE "{boss}".seen (x bigint)')
+        conn.exec_driver_sql(f'CREATE FUNCTION "{boss}".{signature} LANGUAGE plpgsql AS $$ BEGIN '
+                             f'INSERT INTO "{boss}".seen VALUES (1); {answer}; END $$'.replace("%", "%%"))
+        conn.execute(text("CREATE SCHEMA late"))
+        conn.execute(text("CREATE TABLE late.thing (id bigint)"))
+    handed(stores, False)
+    granted = bookkeeping.grant_profile(owner, profile="source.read", worker=runtime)["worker"]["role"]
+    try:
+        with owner.connect() as conn:
+            assert conn.scalar(text(f'SELECT count(*) FROM "{boss}".seen')) == 0
+    finally:
+        with owner.begin() as conn:
+            conn.execute(text(f'DROP ROLE IF EXISTS "{granted}"'))

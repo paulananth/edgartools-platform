@@ -318,24 +318,25 @@ LOCK_WAIT = "10s"  # a change of owner locks its object; one that waits longer s
 
 
 def hand_over(conn, admin: str, group: str, database: str, confirm: bool) -> list[str]:
-    """Give the owner group every schema the administrator owns in the database, with its objects, the right to create a
-    schema there, and the default privileges the administrator set. The database itself stays the administrator's. Only
-    what the group does not hold yet, so a second run changes nothing."""
+    """Give the owner group every schema the administrator owns in the database, with its objects and the default
+    privileges the administrator set. The database itself stays the administrator's, and the group may create no schema
+    in it: with that right its members could take a store for their own login, or put a function where the
+    administrator's search path finds it. A new store schema is the administrator's to make, then hand over. Only what
+    the group does not hold yet, so a second run changes nothing."""
     from psycopg2 import sql
 
     done = []
     with conn.cursor() as cur:
-        cur.execute("SELECT set_config('lock_timeout', %s, false)", (LOCK_WAIT,))
+        cur.execute("SELECT set_config('lock_timeout', %s, false), set_config('search_path', '', false)", (LOCK_WAIT,))
         cur.execute("""SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'
                        AND nspname <> 'public' AND pg_get_userbyid(nspowner) = ANY(%s) ORDER BY 1""", (owners(admin, group),))
         schemas = [row[0] for row in cur.fetchall()]
         cur.execute("""SELECT EXISTS (SELECT 1 FROM pg_database d, aclexplode(d.datacl) a JOIN pg_roles r ON r.oid = a.grantee
                        WHERE d.datname = current_database() AND a.privilege_type = 'CREATE' AND r.rolname = %s)""", (group,))
-        if not cur.fetchone()[0]:
-            done.append(f"{database}: {group} may create a schema")
+        if cur.fetchone()[0]:
+            done.append(f"{database}: {group} may no longer create a schema")
             if confirm:
-                cur.execute(sql.SQL("GRANT CREATE ON DATABASE {} TO {}").format(
-                    sql.Identifier(database), sql.Identifier(group)))
+                cur.execute(sql.SQL("REVOKE CREATE ON DATABASE {} FROM {}").format(sql.Identifier(database), sql.Identifier(group)))
         cur.execute("SELECT nspname FROM pg_namespace WHERE nspname = ANY(%s) AND pg_get_userbyid(nspowner) = %s ORDER BY 1",
                     (schemas, admin))
         for (schema,) in cur.fetchall():
@@ -370,6 +371,15 @@ def hand_over(conn, admin: str, group: str, database: str, confirm: bool) -> lis
         if defaults:
             done.append(f"{database}: {len(defaults)} default privileges for what {group} creates")
     return done
+
+
+def as_administrator(admin: dict[str, str], database: str):
+    """A connection of the administrator that resolves every name in PostgreSQL's own catalog alone (an empty search
+    path), so no function another role put in a schema runs with the administrator's rights."""
+    import psycopg2
+
+    return psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
+                            dbname=database, sslmode="require", connect_timeout=10, options="-c search_path=")
 
 
 def administrator(service: str) -> dict[str, str]:
@@ -490,8 +500,7 @@ def main(argv: list[str] | None = None) -> int:
             if added:
                 print(f"{name}: {'added' if args.confirm else 'would add'} {', '.join(added)} (its own login, no new password)")
         held = logins(args.stores, admin["user"])
-        conn = psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
-                                dbname="postgres", sslmode="require", connect_timeout=10)
+        conn = as_administrator(admin, "postgres")
         conn.autocommit = True
         try:
             for step in provision(conn, held, admin["user"], args.confirm):
@@ -504,28 +513,24 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             conn.close()
         for database in present if handing_over else []:
-            with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
-                                  dbname=database, sslmode="require", connect_timeout=10) as handing:
+            with as_administrator(admin, database) as handing:
                 handing.autocommit = True
                 for step in hand_over(handing, admin["user"], OWNER_GROUP, database, args.confirm):
                     print(step)
         for database in present:  # before any login is checked: PUBLIC's CREATE is what every login would hold
-            with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
-                                  dbname=database, sslmode="require", connect_timeout=10) as closing:
+            with as_administrator(admin, database) as closing:
                 closing.autocommit = True
                 for step in close_public_create(closing, database, args.confirm):
                     print(step)
         if READER in held:
             for database in present:
-                with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
-                                      dbname=database, sslmode="require", connect_timeout=10) as reading:
+                with as_administrator(admin, database) as reading:
                     reading.autocommit = True
                     for step in read_everything(reading, READER, admin["user"], database, args.confirm):
                         print(step)
         if args.confirm and LOADER in held:
             for database in present:
-                with psycopg2.connect(host=admin["host"], port=admin["port"], user=admin["user"], password=admin["password"],
-                                      dbname=database, sslmode="require", connect_timeout=10) as check:
+                with as_administrator(admin, database) as check:
                     ddl_free(check, LOADER, database)
             print(f"{LOADER} can create nothing in any of the {len(DATABASES)} databases")
         if args.confirm:

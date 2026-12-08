@@ -13,17 +13,25 @@ class Blocked(ValueError):
 
 
 def sets_up(engine, schema: str) -> None:
-    """Refuse a setup of a store a group owns by a login that can make roles (the administrator). What it created there
-    would not be the group's, so the deployment login could not change it; and it would run the group's triggers and
-    functions with the administrator's rights. PostgreSQL only: the other engines have no such group. The engine is
-    the caller's, so this module imports no database library."""
+    """Refuse a login that can make roles (the administrator) a setup of a store schema unless the schema and everything
+    in it is that login's own: another owner's trigger, function or table default would run with the administrator's
+    rights, and what the administrator created there would not be the owner group's to change. A schema that does not
+    exist yet is the login's to make. PostgreSQL only. The engine is the caller's, so this module imports no database
+    library."""
     if engine.dialect.name != "postgresql":
         return
     with engine.connect() as conn:
         refused = conn.exec_driver_sql(
-            "SELECT NOT o.rolcanlogin AND o.rolname <> current_user AND (me.rolcreaterole OR me.rolsuper) "
-            "FROM pg_namespace n JOIN pg_roles o ON o.oid = n.nspowner JOIN pg_roles me ON me.rolname = current_user "
-            "WHERE n.nspname = %(schema)s", {"schema": schema}).scalar()
+            "SELECT (me.rolcreaterole OR me.rolsuper) AND EXISTS ("
+            "  SELECT 1 FROM pg_catalog.pg_namespace n CROSS JOIN LATERAL ("
+            "    SELECT n.nspowner AS owner"
+            "    UNION ALL SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.relnamespace = n.oid"
+            "    UNION ALL SELECT p.proowner FROM pg_catalog.pg_proc p WHERE p.pronamespace = n.oid"
+            "    UNION ALL SELECT t.typowner FROM pg_catalog.pg_type t WHERE t.typnamespace = n.oid"
+            "    UNION ALL SELECT f.proowner FROM pg_catalog.pg_trigger g JOIN pg_catalog.pg_class c ON c.oid = g.tgrelid"
+            "              JOIN pg_catalog.pg_proc f ON f.oid = g.tgfoid WHERE c.relnamespace = n.oid AND NOT g.tgisinternal"
+            "  ) x WHERE n.nspname = %(schema)s AND x.owner <> me.oid) "
+            "FROM pg_catalog.pg_roles me WHERE me.rolname = current_user", {"schema": schema}).scalar()
     if refused:
         raise Blocked(f"the {schema} store is a group's to change: set it up with the deployment login (deployer.env)")
 

@@ -119,6 +119,7 @@ def grant_profile(engine, *, profile: str, worker: str) -> dict:
     quote = engine.dialect.identifier_preparer.quote
     role = profile_role(profile, "worker")
     with engine.begin() as conn:
+        conn.exec_driver_sql("SET LOCAL search_path = ''")  # the administrator's statements: the catalog's names alone
         if not conn.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=:r)"), {"r": role}):
             conn.exec_driver_sql(f"CREATE ROLE {quote(role)} NOLOGIN")
         if not conn.scalar(text("SELECT pg_has_role(:l,:r,'MEMBER')"), {"l": worker, "r": role}):
