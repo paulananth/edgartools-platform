@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/skills/load-monitoring/scripts/monitor_on_load_start.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
