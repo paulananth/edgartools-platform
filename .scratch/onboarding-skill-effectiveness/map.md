@@ -100,6 +100,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-quality: Measure effectiveness](issues/30-data-quality-effectiveness.md): Both pinned workflows account for all records and preserve admitted evidence; both re-evaluate the check on lost-report replay.
 - [Decide when a lost-report replay can reuse MDM quality evidence](issues/gap-mdm-quality-replay-repeats-evaluation.md): Keep recomputing without authenticated evidence of the whole original unit; any future reuse still needs fresh MDM readback and admission under the live attempt.
 - [data-onboarding: Define one responsibility](issues/19-data-onboarding-responsibility.md): Data Onboarding owns source configuration (readers, Dataset Contracts, quality mappings, target declarations, Silver specs, steward artifacts); every neighbouring decision has one named owner and handoff in the skill's owner table. PR #2395.
+- [data-onboarding: Reconcile shared rules](issues/20-data-onboarding-consistent-rules.md): Provider requests need permission per request, secrets are read from configuration and never shown, listing a matching rule is the operator's switch-on, and onboarding is reported complete on its handoff, with "run on AWS" only after Data Operations records the readback. Mapping-agreement approval (decision B) and whether "onboarded" requires the first hosted load (decision C) stay with the operator. PR #2507.
 
 ## Not yet specified
 

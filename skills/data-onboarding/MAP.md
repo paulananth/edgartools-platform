@@ -39,11 +39,11 @@ missing, go on and log it.
   Qualify types, rows, refusals, assertion identities and provenance on the
   retained capture; a raw projection does not qualify a full pipeline.
 - The source's public documentation on the web: field definitions,
-  identifiers, how often it publishes, full files or changes only.
-  Third-party pages are hints, not authority. When the provider is ruled out
-  (Examples), use the repo instead: the existing contract and its comments,
-  `docs/specs/`, the published code sets in `rules/reference/published/` and
-  the parsers.
+  identifiers, how often it publishes, full files or changes only. Read it
+  only with the operator's permission for that request. Third-party pages are
+  hints, not authority. Without that permission, use the repo instead: the
+  existing contract and its comments, `docs/specs/`, the published code sets in
+  `rules/reference/published/` and the parsers.
 
 **Infer, for each record type:**
 - **Kind:** from `KINDS`, or the field or rule that decides it.
