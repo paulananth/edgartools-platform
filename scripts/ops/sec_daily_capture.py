@@ -474,7 +474,10 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
         print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
         return 2
     get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
-    capture_filing_list(args.captures, args.filing_list, cik, [row for _, row in chosen], get, now, source=args.source)
+    try:
+        capture_filing_list(args.captures, args.filing_list, cik, [row for _, row in chosen], get, now, source=args.source)
+    except FileExistsError as complete:  # the company's folder of today
+        raise ValueError(str(complete)) from None
     return 0
 
 
