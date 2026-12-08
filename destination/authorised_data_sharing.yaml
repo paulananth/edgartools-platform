@@ -182,6 +182,12 @@ tables:
   requirement: sources/sec.company-facts/silver-company-fact.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
+  table: company_split
+  scope: current
+  grain: one row per company, filing and ratio
+  requirement: sources/sec.company-facts/silver-company-split.yaml
+  lineage: [mdm.mastering_master]
+- layer: silver
   table: company_line_item
   scope: current
   grain: one row per company, line item and fiscal year

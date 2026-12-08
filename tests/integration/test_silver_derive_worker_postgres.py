@@ -26,7 +26,7 @@ from tests.integration.test_silver_writer_postgres import RUNTIME, silver_databa
 from tests.support.patching import checked
 
 FOLDER = files.sources_root() / "sec.company-facts"
-TABLES = ("silver-company-fact.yaml", "silver-company-line-item.yaml", "silver-company-line-item-input.yaml",
+TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml", "silver-company-line-item-input.yaml",
           "silver-company-measure.yaml", "silver-company-measure-input.yaml")
 
 
@@ -299,14 +299,14 @@ def bare_tables(admin, facts: tuple, lines: tuple):
 def test_the_floor_is_answered_in_seconds_over_a_source_larger_than_memory(postgres):
     admin, _ = postgres
     with bare_tables(admin, ("n % 20000", 400000), ("n % 20000", 20000)) as small:
-        silver_derive._floor(small, "line_items", 20000)
+        silver_derive._floor(small, PostgresSink(small), "line_items", 20000)
 
 
 def test_the_floor_refuses_a_company_the_source_does_not_hold(postgres):
     admin, _ = postgres
     with bare_tables(admin, ("n", 3), ("n", 5)) as small:
         with pytest.raises(ValueError, match="holds 2 companies that silver.company_fact does not"):
-            silver_derive._floor(small, "line_items", 5)
+            silver_derive._floor(small, PostgresSink(small), "line_items", 5)
 
 
 class Rules:
@@ -361,7 +361,7 @@ def test_one_rebuild_after_the_loads_builds_every_derived_table(silver_store):
 
     built = silver_derive.rebuild(silver_store, Master())
 
-    assert list(built) == ["company_line_item", "company_line_item_input", "company_measure", "company_measure_input"]
+    assert list(built) == ["company_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input"]
     with silver_store.connect() as conn:
         for table, rows in built.items():
             assert conn.execute(text(f"select count(*) from silver.{table}")).scalar() == rows

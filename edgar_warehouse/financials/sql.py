@@ -3,6 +3,8 @@ a query run as counted steps."""
 
 from __future__ import annotations
 
+import re
+
 
 def lit(text: str | None) -> str:
     return "NULL" if text is None else "'" + text.replace("'", "''") + "'"
@@ -26,8 +28,9 @@ def values(columns: str, rows: list[tuple], empty: str) -> str:
 
 
 def query(steps: list[tuple[str, str]], final: str) -> str:
-    """The steps as one statement (PostgreSQL), for dbt."""
-    return "WITH " + ",\n".join(f"{name} AS ({body})" for name, body in steps) + "\n" + final
+    """The steps as one statement (PostgreSQL), for dbt; `WITH RECURSIVE` when a step reads its own rows."""
+    recursive = any(re.search(rf"\b{re.escape(name.split('(')[0])}\b", body) for name, body in steps)
+    return ("WITH RECURSIVE " if recursive else "WITH ") + ",\n".join(f"{name} AS ({body})" for name, body in steps) + "\n" + final
 
 
 def steered(steps: list[tuple[str, str]], final: str) -> list[str]:

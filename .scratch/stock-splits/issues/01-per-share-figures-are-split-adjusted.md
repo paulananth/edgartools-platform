@@ -17,11 +17,12 @@ copy used; share units are multiplied, per-share units divided; as-filed value a
 
 - [x] Research note restored (it was missing from `main`) with a section on splits (2026-12-08 14:06 ET)
 - [x] Profile the split ratios over the captured files (`research/02-split-profile.md`): 1,286 of 2,551 tagged events confirmed; 154 stated the other way round; 1,244 restatements with no tag (2026-12-08 14:06 ET)
-- [ ] The operator approves the findings, and whether restated share counts, not the tag, define an event
-- [ ] Model the split event (data-modeling)
-- [ ] Silver table spec, mirror entry, Gold view
-- [ ] Adjustment in the line items and measures, tests first (a split before the restated window fails today)
-- [ ] Real check on a disposable store: shares move smoothly, EPS x diluted shares is close to net income
+- [x] Operator, 2026-12-08: "Yes" to restated share counts defining a split, the filed ratio as support (2026-12-08 14:48 ET)
+- [x] Model: a split is the first filing restating a company's share counts by one whole ratio (at least 3 counts, or 2 with an agreeing filed ratio); later sightings of the same split are dropped. Key company, filing, ratio. Company facts carry no share class, so a company is one series (2026-12-08 14:48 ET)
+- [x] `silver-company-split.yaml` (may be empty), its derive build `splits` first, mirror list and Gold exposure; three new columns on the line items (`value_as_filed`, `split_new_shares`, `split_old_shares`); MAPPING.xlsx regenerated, `rules mapdoc check` passes (2026-12-08 14:48 ET)
+- [x] Adjustment in the line item query (so its inputs and checks see the same figures; GoF consult): a copy filed before a split is multiplied, or divided, by the cumulative ratio of the splits filed after it; measures follow. `test_company_split_silver.py` failed first (no split table, no `build_splits`), 13 cases now pass; 40 database tests and 171 architecture and unit tests pass (2026-12-08 14:48 ET)
+- [x] Real check, two captured filers on a disposable store (facts read by a throwaway script, not the production reader): both splits of the first and the reverse split of the second found; adjusted diluted shares smooth across 17 years; EPS x shares / net income between 0.97 and 1.01 in every year but those the filer tagged in thousands (2026-12-08 14:48 ET)
 - [ ] Compare with FactSet or Bloomberg figures the operator supplies (kept out of the repository)
 - [ ] Hosted: register specs, deploy, rebuild, read back from Gold
+- [ ] Some filers tag a share count in thousands for some years (shares 1,000 times too small against EPS and net income): a quality check, its own ticket
 - [ ] Learning → skill: `company-financials` on the latest copy and splits

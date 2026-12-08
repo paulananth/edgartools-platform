@@ -5,7 +5,10 @@ facts in silver's `company_fact` (operator, 2026-10-28: "SQL over silver").
 For each company and fiscal year (Compustat FYEAR of the annual period's end), each
 line item takes the first entry of its list, in the year's taxonomy, that has a
 value; an entry reads a concept's latest-filed copy for exactly that period. A
-missing line item is a row with an empty value and its reason. The rulings are
+missing line item is a row with an empty value and its reason. A share count or a
+per-share figure is put on the share basis of the latest filing: a stock split is a
+filing that restates share counts by a whole ratio (`split_steps`), and a copy filed
+before it is multiplied, or divided, by the ratios of the splits filed after it. The rulings are
 `skills/company-financials/SKILL.md`; the answer key (ticket 44) checks the result.
 """
 
@@ -41,6 +44,14 @@ FLAG_MATCH = {
 }
 # The latest-filed copy first; within one filing, its most-used unit (its reporting currency), then the unit's text.
 _LATEST = 'f.filed DESC, f.accession_number DESC, u.uses DESC, f.unit COLLATE "C"'
+# A split restates share counts by one of these ratios, new shares to old, within SPLIT_TOLERANCE.
+SPLIT_RATIOS = (*((n, 1) for n in (*range(2, 11), 12, 15, 20, 25, 30, 40, 50, 100)), (3, 2), (5, 4), (5, 2), (4, 3))
+SPLIT_RATIOS += tuple((old, new) for new, old in SPLIT_RATIOS)
+SPLIT_TOLERANCE = "0.02"
+# A filing restating this many share counts by one ratio is a split; one fewer when the filer also states the ratio.
+SPLIT_FACTS = 3
+SPLIT_TAGS = ("StockholdersEquityNoteStockSplitConversionRatio1", "StockholdersEquityNoteStockSplitConversionRatio")
+SPLIT_TAG_DAYS = 400
 _CONCEPT = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,199}")
 _WORDS = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.()-]{0,99}")
 
@@ -210,9 +221,89 @@ def statements(items: LineItems, source: str = "silver.company_fact") -> list[st
     return sql.steered(*_steps(items, source))
 
 
-def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
+def _source(source: str) -> str:
     if not re.fullmatch(r"[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?", source):
         raise Blocked(f"the facts are read from a table name: {source!r}")
+    return source
+
+
+def split_steps(source: str) -> list[tuple[str, str]]:
+    """The steps finding each stock split (`split`): a filing that restates at least SPLIT_FACTS of a company's share
+    counts by one ratio of SPLIT_RATIOS, or one fewer when a ratio the filer states (SPLIT_TAGS) agrees, filed within
+    SPLIT_TAG_DAYS. A later filing restating a copy filed before an earlier split of that ratio sees that split again,
+    and is no split of its own."""
+    tolerance, tags = SPLIT_TOLERANCE, ", ".join(map(_lit, SPLIT_TAGS))
+    ratios = [(f"{new}::bigint", f"{old}::bigint") for new, old in SPLIT_RATIOS]
+    agreed = "(restated_facts >= {facts} OR (restated_facts >= {facts} - 1 AND tagged))".format(facts=SPLIT_FACTS)
+    return [
+        ("split_ratio", _values("new_shares, old_shares", ratios, "0::bigint, 0::bigint")),
+        # Each share count with the copy of the same period filed before it.
+        ("restated", f"""
+  SELECT * FROM (
+    SELECT company_key, accession_number, filed, value,
+           lag(value) OVER w AS prior_value, lag(filed) OVER w AS prior_filed
+    FROM {source} WHERE unit = 'shares' AND value > 0
+    WINDOW w AS (PARTITION BY company_key, taxonomy, concept, period ORDER BY filed, accession_number)) x
+  WHERE prior_value IS NOT NULL AND filed > prior_filed"""),
+        ("split_candidate", f"""
+  SELECT r.company_key, r.accession_number, min(r.filed) AS filed, s.new_shares, s.old_shares,
+         count(*) AS restated_facts, max(r.prior_filed) AS last_old_filed
+  FROM restated r JOIN split_ratio s
+    ON abs(r.value * s.old_shares - r.prior_value * s.new_shares) <= {tolerance} * r.prior_value * s.new_shares
+  GROUP BY r.company_key, r.accession_number, s.new_shares, s.old_shares"""),
+        ("split_tagged", f"""
+  SELECT c.*, EXISTS (
+    SELECT 1 FROM {source} t
+    WHERE t.company_key = c.company_key AND t.concept IN ({tags}) AND t.value > 0
+      AND t.filed BETWEEN c.last_old_filed AND c.filed + {SPLIT_TAG_DAYS}
+      AND (abs(t.value * c.old_shares - c.new_shares) <= {tolerance} * c.new_shares
+           OR abs(t.value * c.new_shares - c.old_shares) <= {tolerance} * c.old_shares)) AS tagged
+  FROM split_candidate c"""),
+        ("split", f"""
+  SELECT c.* FROM split_tagged c
+  WHERE {agreed.replace('restated_facts', 'c.restated_facts').replace('tagged', 'c.tagged')}
+    AND NOT EXISTS (SELECT 1 FROM split_tagged e
+                    WHERE e.company_key = c.company_key AND e.new_shares = c.new_shares AND e.old_shares = c.old_shares
+                      AND e.filed < c.filed AND e.filed > c.last_old_filed
+                      AND {agreed.replace('restated_facts', 'e.restated_facts').replace('tagged', 'e.tagged')})"""),
+        # Each split with the product of its ratio and those of every later split: the factor of a copy filed before it.
+        ("split_ranked", """
+  SELECT company_key, filed, new_shares, old_shares,
+         row_number() OVER (PARTITION BY company_key ORDER BY filed DESC, accession_number DESC) AS rank
+  FROM split"""),
+        ("split_cumulative", """
+  SELECT company_key, filed, new_shares::numeric AS cumulative_new, old_shares::numeric AS cumulative_old, rank
+  FROM split_ranked WHERE rank = 1
+  UNION ALL
+  SELECT s.company_key, s.filed, c.cumulative_new * s.new_shares, c.cumulative_old * s.old_shares, s.rank
+  FROM split_cumulative c JOIN split_ranked s ON s.company_key = c.company_key AND s.rank = c.rank + 1"""),
+    ]
+
+
+def split_query(source: str = "silver.company_fact") -> str:
+    """Every row of `company_split`."""
+    steps = [step for step in split_steps(_source(source)) if step[0] not in ("split_ranked", "split_cumulative")]
+    return sql.query(steps, """SELECT company_key, accession_number, filed, new_shares, old_shares, restated_facts,
+       last_old_filed, tagged FROM split ORDER BY company_key, filed""")
+
+
+def _adjusted(raw: str) -> str:
+    """The copies of `raw` on today's share basis: a share count times, and a per-share figure divided by, the
+    cumulative ratio of the nearest split filed after the copy; with what was filed and the ratio used."""
+    return f"""
+  SELECT DISTINCT ON (r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.kind) r.*,
+         CASE WHEN s.cumulative_new IS NULL THEN r.value_as_filed
+              WHEN r.unit = 'shares' THEN r.value_as_filed * s.cumulative_new / s.cumulative_old
+              ELSE r.value_as_filed * s.cumulative_old / s.cumulative_new END AS value,
+         CAST(s.cumulative_new AS bigint) AS split_new_shares, CAST(s.cumulative_old AS bigint) AS split_old_shares
+  FROM {raw} r
+  LEFT JOIN split_cumulative s ON s.company_key = r.company_key AND s.filed > r.filed
+        AND (r.unit = 'shares' OR r.unit LIKE '%/shares')
+  ORDER BY r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.kind, s.filed"""
+
+
+def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
+    source = _source(source)
     kind = {code: "instant" if p == "instant" else "annual" for code, p in items.period.items()}
     direct, terms, computed = [], [], []
     for code, lists in items.lists.items():
@@ -276,22 +367,24 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
         # Each filing's units, by how many facts use them: a copy filed in two units keeps the one its
         # filing uses most (its reporting currency; ticket 42 never converts), then the unit's text.
         ("filing_unit", """SELECT company_key, accession_number, unit, count(*) AS uses FROM typed_fact GROUP BY 1, 2, 3"""),
+        *split_steps(source),
         # Each named concept's latest-filed copy for a year's exact period.
-        ("latest_copy", f"""
+        ("latest_filed", f"""
   SELECT DISTINCT ON (f.company_key, y.fiscal_year, f.taxonomy, f.concept, f.kind)
          y.fiscal_year, f.company_key, f.taxonomy, f.concept, f.kind, f.unit, f.currency, f.period_start,
-         f.value, f.accession_number, f.filed
+         f.value AS value_as_filed, f.accession_number, f.filed
   FROM typed_fact f
   JOIN named n ON n.taxonomy = f.taxonomy AND n.concept = f.concept
   JOIN year_end y ON y.company_key = f.company_key AND y.period_end = f.period_end
   JOIN filing_unit u ON u.company_key = f.company_key AND u.accession_number = f.accession_number AND u.unit = f.unit
   WHERE f.kind IS NOT NULL
   ORDER BY f.company_key, y.fiscal_year, f.taxonomy, f.concept, f.kind, {_LATEST}, f.period_start DESC"""),
+        ("latest_copy", _adjusted("latest_filed")),
         # Each named concept's copy filed in the annual report covering a year as its own, at its own date.
-        ("report_copy", f"""
+        ("report_filed", f"""
   SELECT DISTINCT ON (f.company_key, y.fiscal_year, f.taxonomy, f.concept, f.kind)
          y.fiscal_year, f.company_key, f.taxonomy, f.concept, f.kind, f.unit, f.currency, f.period_end,
-         f.value, f.accession_number, f.filed
+         f.value AS value_as_filed, f.accession_number, f.filed
   FROM typed_fact f
   JOIN named n ON n.taxonomy = f.taxonomy AND n.concept = f.concept
   JOIN report_end r ON r.company_key = f.company_key AND r.accession_number = f.accession_number
@@ -299,11 +392,13 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
   JOIN filing_unit u ON u.company_key = f.company_key AND u.accession_number = f.accession_number AND u.unit = f.unit
   WHERE f.kind IS NOT NULL
   ORDER BY f.company_key, y.fiscal_year, f.taxonomy, f.concept, f.kind, {_LATEST}, f.period_end DESC"""),
+        ("report_copy", _adjusted("report_filed")),
         ("direct", """
   SELECT y.company_key, y.fiscal_year, e.line_item, e.position, c.value, c.unit, c.currency, c.period_start,
          -- a concept of another taxonomy than the year's names it, as the map does (dei:...)
          CASE WHEN c.taxonomy = y.taxonomy THEN c.concept ELSE c.taxonomy || ':' || c.concept END AS concept,
-         c.accession_number, c.filed, e.flags, NULL::jsonb AS inputs
+         c.accession_number, c.filed, e.flags, NULL::jsonb AS inputs,
+         c.value_as_filed, c.split_new_shares, c.split_old_shares
   FROM fiscal y JOIN entry e ON e.taxonomy = y.taxonomy AND e.as_of = 'period'
   JOIN latest_copy c ON c.company_key = y.company_key AND c.fiscal_year = y.fiscal_year
              AND c.taxonomy = e.concept_taxonomy AND c.concept = e.concept AND c.kind = e.kind
@@ -313,7 +408,8 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
          CASE WHEN c.taxonomy = y.taxonomy THEN c.concept ELSE c.taxonomy || ':' || c.concept END,
          c.accession_number, c.filed, e.flags,
          jsonb_build_array(jsonb_build_object('concept', c.taxonomy || ':' || c.concept, 'accession_number', c.accession_number,
-                                              'filed', c.filed::text, 'value', c.value::text, 'date', c.period_end::text))
+                                              'filed', c.filed::text, 'value', c.value::text, 'date', c.period_end::text)),
+         c.value_as_filed, c.split_new_shares, c.split_old_shares
   FROM fiscal y JOIN entry e ON e.taxonomy = y.taxonomy AND e.as_of = 'report'
   JOIN report_copy c ON c.company_key = y.company_key AND c.fiscal_year = y.fiscal_year
              AND c.taxonomy = e.concept_taxonomy AND c.concept = e.concept AND c.kind = e.kind"""),
@@ -353,7 +449,8 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
          e.flags,
          jsonb_agg(jsonb_strip_nulls(jsonb_build_object('concept', v.concept, 'line_item', v.line_item_ref,
              'accession_number', v.accession_number, 'filed', v.filed::text, 'value', v.value::text, 'term', v.term)) ORDER BY v.term)
-             FILTER (WHERE v.value IS NOT NULL) AS inputs
+             FILTER (WHERE v.value IS NOT NULL) AS inputs,
+         NULL::numeric AS value_as_filed, NULL::bigint AS split_new_shares, NULL::bigint AS split_old_shares
   FROM term_{stage} v JOIN computed_entry e
     ON e.line_item = v.line_item AND e.taxonomy = v.taxonomy AND e.position = v.position
   GROUP BY v.company_key, v.fiscal_year, v.line_item, v.position, e.flags
@@ -377,7 +474,8 @@ def _steps(items: LineItems, source: str) -> tuple[list[tuple[str, str]], str]:
     codes = ", ".join(f"({_lit(c)}, {_lit(kind[c])})" for c in items.lists)
     return ctes, f"""SELECT y.company_key, i.line_item, y.fiscal_year,
        CASE WHEN i.kind = 'annual' THEN c.period_start END AS period_start, y.period_end,
-       c.value, c.unit, c.currency, y.taxonomy, c.concept, c.inputs, c.accession_number, c.filed,
+       c.value, c.value_as_filed, c.split_new_shares, c.split_old_shares,
+       c.unit, c.currency, y.taxonomy, c.concept, c.inputs, c.accession_number, c.filed,
        to_jsonb(COALESCE(c.flags, ARRAY[]::text[]) || CASE WHEN g.flag IS NULL THEN ARRAY[]::text[]
                                                          ELSE ARRAY[g.flag] END) AS flags,
        CASE WHEN c.value IS NULL THEN {_lit(NO_CONCEPT)} END AS null_reason,
@@ -389,6 +487,17 @@ ORDER BY y.company_key, i.line_item, y.fiscal_year"""
 
 
 TABLES = ("company_line_item", "company_line_item_input")
+
+
+def build_splits(silver_engine, sink) -> dict:
+    """Land `company_split`: every stock split found in `company_fact`."""
+    from sqlalchemy import text
+
+    from edgar_warehouse.silver_writer.writer import land
+
+    with silver_engine.connect() as conn, conn.begin():
+        rows = [dict(r._mapping) for r in conn.execute(text(split_query()))]
+    return land(sink, "company_split", rows)
 
 
 def straight(rows: list[dict], checks: frozenset = frozenset({"revenue quality check"})) -> dict[str, list[dict]]:
