@@ -1,0 +1,79 @@
+# The silver table of stock splits found in the filed company facts (edgar_warehouse/financials/line_items.py,
+# `split_steps`): a filing that restates a company's share counts by one whole ratio. The line items use it to put
+# share counts and per-share figures on the share basis of the latest filing, and it is the ratio each adjustment used.
+table: company_split
+definition: "A stock split, as the first filing that restates a company's share counts by one ratio shows it."
+grain: "one row per company, filing and ratio"
+columns:
+- name: company_key
+  type: VARCHAR
+  nullable: false
+  definition: "The filer's CIK as ten digits, by which its Company is found."
+  source: "company_fact.company_key"
+  sensitivity: none
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: "The first filing whose share counts are restated by the ratio."
+  source: "company_fact.accession_number"
+  sensitivity: none
+- name: filed
+  type: DATE
+  nullable: false
+  definition: "When that filing was filed: a copy filed before it is on the old share basis."
+  source: "company_fact.filed"
+  sensitivity: none
+- name: new_shares
+  type: BIGINT
+  nullable: false
+  definition: "Shares after the split for old_shares before it (4 and 1 for a 4-for-1; 1 and 10 for a 1-for-10)."
+  source: "the restated share counts' ratio, one of line_items.SPLIT_RATIOS"
+  sensitivity: none
+- name: old_shares
+  type: BIGINT
+  nullable: false
+  definition: "Shares before the split that became new_shares."
+  source: "the restated share counts' ratio, one of line_items.SPLIT_RATIOS"
+  sensitivity: none
+- name: restated_facts
+  type: BIGINT
+  nullable: false
+  definition: "How many share counts the filing restates by the ratio."
+  source: "company_fact, share counts of one period filed twice"
+  sensitivity: none
+- name: last_old_filed
+  type: DATE
+  nullable: false
+  definition: "The latest filing date of a copy the filing restates: the split lies after it."
+  source: "company_fact.filed"
+  sensitivity: none
+- name: tagged
+  type: BOOLEAN
+  nullable: false
+  definition: "Whether the filer also states a split ratio that agrees, near that date."
+  source: "company_fact, StockholdersEquityNoteStockSplitConversionRatio concepts"
+  sensitivity: none
+key:
+- company_key
+- accession_number
+- new_shares
+- old_shares
+links:
+- columns:
+  - company_key
+  kinds: [company]
+  identifier: cik
+  to_part: company
+  source_key: company_key
+  inclusion: 1.0
+time:
+  as_of: filed
+  as_at: filed
+  event_time: null
+partition:
+- company_key
+load_mode: snapshot
+may_be_empty: true
+why: >-
+  Rebuilt whole from company_fact each run, as the line items are, so a split a new filing shows is found without
+  editing rows. Empty when no company's share counts show a split.

@@ -2,7 +2,8 @@
 
 The unit's input names the build (`input.keys.build`):
 
-- `line_items`: `company_line_item` from `company_fact` (`financials.line_items`);
+- `splits`: `company_split`, the stock splits the share counts in `company_fact` show (`financials.line_items`);
+- `line_items`: `company_line_item` from `company_fact` (`financials.line_items`), share figures split-adjusted;
 - `line_item_inputs`: `company_line_item_input`, the terms each figure was computed from, from the same query;
 - `measures`: `company_measure` from `company_line_item` (`financials.measures`),
   each company's statement format read from its Company master;
@@ -34,9 +35,9 @@ def engines():
 
 CHECK = "silver.derived"
 # build -> the table it writes; each build runs its query once and lands that one table
-BUILDS = {"line_items": "company_line_item", "line_item_inputs": "company_line_item_input",
+BUILDS = {"splits": "company_split", "line_items": "company_line_item", "line_item_inputs": "company_line_item_input",
           "measures": "company_measure", "measure_inputs": "company_measure_input"}
-SOURCES = {"line_items": "company_fact", "line_item_inputs": "company_fact",  # build -> what it reads
+SOURCES = {"splits": "company_fact", "line_items": "company_fact", "line_item_inputs": "company_fact",  # build -> what it reads
            "measures": "company_line_item", "measure_inputs": "company_line_item"}
 
 
@@ -52,8 +53,9 @@ def _build(envelope: dict) -> str:
     return build
 
 
-def _floor(silver, build: str, rows: int) -> None:
-    """A build over a source that holds rows gives rows, and only for companies the source holds."""
+def _floor(silver, sink, build: str, rows: int) -> None:
+    """A build over a source that holds rows gives rows, unless its table may be empty, and only for companies the
+    source holds."""
     from sqlalchemy import text
 
     source, table = SOURCES[build], BUILDS[build]
@@ -62,7 +64,7 @@ def _floor(silver, build: str, rows: int) -> None:
         strangers = conn.execute(text(  # not exists: `not in` scans the whole source once for every row
             f'select count(distinct t.company_key) from silver."{table}" t where not exists '
             f'(select 1 from silver."{source}" s where s.company_key = t.company_key)')).scalar()
-    if read and not rows:
+    if read and not rows and not sink.spec(table).get("may_be_empty"):
         raise ValueError(f"silver.{table} is empty although silver.{source} holds {read} rows")
     if strangers:
         raise ValueError(f"silver.{table} holds {strangers} companies that silver.{source} does not")
@@ -91,12 +93,14 @@ def _make(silver, mdm, sink, build: str) -> bytes:
     """One build, checked against what it read: the receipt of the table as it stands."""
     from edgar_warehouse.financials import line_items, measures
 
-    if build in ("line_items", "line_item_inputs"):
+    if build == "splits":
+        line_items.build_splits(silver, sink)
+    elif build in ("line_items", "line_item_inputs"):
         line_items.build(silver, sink, table=BUILDS[build])
     else:
         measures.build(silver, sink, lambda keys: measures.from_company(mdm, keys), table=BUILDS[build])
     receipt = _receipt(silver, sink, build)
-    _floor(silver, build, json.loads(receipt)["rows"])
+    _floor(silver, sink, build, json.loads(receipt)["rows"])
     return receipt
 
 
@@ -147,10 +151,11 @@ def check(envelope: dict, artifacts) -> tuple[dict, list]:
         return {CHECK: True}, []
     silver, _ = engines()
     try:
-        held = _receipt(silver, DatabaseSink(silver), build)
+        sink = DatabaseSink(silver)
+        held = _receipt(silver, sink, build)
         if artifacts.verified(envelope["candidate"]) != held:
             raise ValueError("The receipt differs from the table silver holds")
-        _floor(silver, build, json.loads(held)["rows"])
+        _floor(silver, sink, build, json.loads(held)["rows"])
     finally:
         silver.dispose()
     return {CHECK: True}, []

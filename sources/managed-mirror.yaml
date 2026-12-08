@@ -74,6 +74,8 @@ tables:
 - layer: silver
   table: company_fact
 - layer: silver
+  table: company_split
+- layer: silver
   table: company_line_item
 - layer: silver
   table: company_line_item_input

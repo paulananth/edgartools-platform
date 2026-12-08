@@ -41,14 +41,14 @@ def test_the_silver_target_reads_lands_derives_and_records_each_file(tmp_path):
     steps = Artifacts().json(report["manifest"])["steps"]
 
     assert {name: len(units) for name, units in steps.items()} == {
-        "facts": 1, "land": 1, "line_items": 1, "line_item_inputs": 1, "measures": 1, "measure_inputs": 1,
+        "facts": 1, "land": 1, "splits": 1, "line_items": 1, "line_item_inputs": 1, "measures": 1, "measure_inputs": 1,
         "processed": 1}
     (read,) = steps["facts"]
     (land,) = steps["land"]
     assert land["keys"]["table"] == "company_fact" and land["keys"]["silver"] == "company_fact"
     assert land["input"] == {"from": {"step": "facts", "key": read["keys"]["unit"]}}
     assert land["output"].endswith(f"/land/{read['keys']['unit']}.json")
-    for name in ("line_items", "line_item_inputs", "measures", "measure_inputs"):  # each derived table is one unit, named by its build
+    for name in ("splits", "line_items", "line_item_inputs", "measures", "measure_inputs"):  # each derived table is one unit, named by its build
         (derive,) = steps[name]
         assert derive["keys"]["build"] == name
         assert Artifacts().json(derive["input"]) == {"version": 1, "build": name, "silver": derive["keys"]["silver"],
@@ -149,7 +149,7 @@ def test_a_landing_that_reads_no_step_or_two_or_waits_for_another_kind_is_refuse
 def test_a_load_that_defers_its_builds_marks_every_derived_unit_and_lands_as_before(tmp_path):
     steps = Artifacts().json(write_manifest(**capture(tmp_path, [42]), defer_builds=True)["manifest"])["steps"]
 
-    for name in ("line_items", "line_item_inputs", "measures", "measure_inputs"):
+    for name in ("splits", "line_items", "line_item_inputs", "measures", "measure_inputs"):
         (derive,) = steps[name]
         assert derive["keys"]["deferred"] == "true" and Artifacts().json(derive["input"])["deferred"] == "true"
     (land,) = steps["land"]
