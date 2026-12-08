@@ -1,5 +1,5 @@
 {
-  "Comment": "A load. Before any step, the loader refuses a load in which a step would wait for what cannot come. With `steps`, readiness then those steps in order, the first failure ending it. Without, readiness then every lane at once, each lane taking the next step whose waits are done until none is left; a failed step stops the steps that wait on it, the lanes go on with the others, and the load fails at the end if any lane failed. Then, when asked, the load's finish. Last, unless a plan, the mirror is refreshed so Gold reads the load now; a refresh that fails leaves the load done, and the mirror applies it at its interval. The loader names the lanes and steps; this file names none. With `steps` and `inlanes`, only those steps run, taken by the lanes at once (a forced load restarts what is left without repeating what is done). Input: {\"steps\": [<name>, ...] (optional), \"inlanes\": true (optional, with steps), \"plan\": false, \"finish\": false}.",
+  "Comment": "A load. Before any step, the loader refuses a load in which a step would wait for what cannot come. With `steps`, readiness then those steps taken by the lanes at once (`\"inlanes\": false` runs them one after another instead, the first failure ending it). Without, readiness then every lane at once, each lane taking the next step whose waits are done until none is left; a failed step stops the steps that wait on it, the lanes go on with the others, and the load fails at the end if any lane failed. Then, when asked, the load's finish. Last, unless a plan, the mirror is refreshed so Gold reads the load now; a refresh that fails leaves the load done, and the mirror applies it at its interval. The loader names the lanes and steps; this file names none. With `steps`, only those steps run (a forced load restarts what is left without repeating what is done). Input: {\"steps\": [<name>, ...] (optional), \"inlanes\": true (optional, with steps; false runs them in order), \"plan\": false, \"finish\": false}.",
   "StartAt": "Readiness",
   "States": {
     "Readiness": {
@@ -25,14 +25,18 @@
             {
               "Variable": "$.inlanes",
               "IsPresent": true
+            },
+            {
+              "Variable": "$.inlanes",
+              "BooleanEquals": false
             }
           ],
-          "Next": "Lanes named"
+          "Next": "Begin"
         },
         {
           "Variable": "$.steps",
           "IsPresent": true,
-          "Next": "Begin"
+          "Next": "Lanes named"
         }
       ],
       "Default": "Lanes"
@@ -258,7 +262,9 @@
       "ResultPath": null,
       "Catch": [
         {
-          "ErrorEquals": ["States.ALL"],
+          "ErrorEquals": [
+            "States.ALL"
+          ],
           "ResultPath": null,
           "Next": "Done"
         }
