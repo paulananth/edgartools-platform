@@ -1,7 +1,7 @@
 # data-quality: Specify generic verification
 
 Type: task
-Status: open
+Status: resolved
 Priority: P0
 Blocked by: 05, 11, 17, 28
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Operator approved scenarios S1–S4 and reuse of the existing PostgreSQL integration test before proof. (2026-12-03 22:22 ET)
 - [x] Ran valid, flagged and identity-deferred records through the configured mastering worker and Bookkeeping. The PostgreSQL integration test passed. (2026-12-03 22:22 ET)
 - [x] Recorded stored outcomes, complete accounting and proof limitations below. (2026-12-03 22:22 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped evidence in [Resolve generic Data Quality verification](https://github.com/paulananth/edgartools-platform/pull/2498); the affected PostgreSQL proof passed on the rebased branch. (2026-12-07 19:52 ET)
 - [x] Learning → skill: none; the existing generic harness covers the required boundary. (2026-12-03 22:22 ET)
 
 ## Completion evidence
@@ -65,5 +65,7 @@ All records are invented. The source differences are the registered contract and
 ### Observed proof
 
 `uv run --extra mdm-runtime --group dev pytest -q -p no:cacheprovider tests/integration/test_mdm_quality_evidence_postgres.py` — **1 passed in 4.92 s** on disposable PostgreSQL 16. The test staged two rows, set one aside for missing identity, and admitted one failure and one unknown into Bookkeeping. Synthetic names did not leak into the receipt or admitted evidence. Replaying the lost report left stored counts unchanged.
+
+Rebased proof at `0923abe92`: [the existing PostgreSQL integration test](../../../tests/integration/test_mdm_quality_evidence_postgres.py) passed in **5.52 s** on disposable PostgreSQL 16. The proof used the rebased repository code, not the installed skill copy, which differs. No test code or source configuration changed.
 
 This proves all four outcomes for one invented source and one configured check. It does not qualify other adapters, additional checks, or hosted publication.
