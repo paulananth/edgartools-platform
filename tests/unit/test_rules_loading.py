@@ -410,7 +410,7 @@ def test_the_plan_flag_prints_the_plan_and_the_capture_run_is_only_needed_to_loa
             pass
 
     monkeypatch.setattr(loading, "Loader", Stub)
-    base = dict(source="example", target="by_letter", capture=tmp_path, stores=tmp_path, workers=1, bundles=1,
+    base = dict(document=None, source="example", target="by_letter", capture=tmp_path, stores=tmp_path, workers=1, bundles=1,
                 minutes=1, as_of=None, fact=None, file=None, revision=None)
 
     assert loading._handle(type("Args", (), {**base, "plan": True, "capture_run": None})()) == 0
@@ -753,3 +753,20 @@ def test_a_plan_states_the_revision_the_load_would_give_so_it_can_be_compared_wi
     folder = capture(tmp_path / "c", "letters/a.json")
     assert loader(tmp_path, monkeypatch, Recorded()).plan(capture=folder, revision=7)["revision"] == 7
     assert loader(tmp_path, monkeypatch, Recorded()).plan(capture=folder)["revision"] == 0  # a capture that states no date, no revision given
+
+
+def test_a_load_given_document_names_takes_only_those_and_none_of_them_means_no_bundle(tmp_path):
+    folder = capture(tmp_path / "c", "letters/a.json", "letters/b.json", "numbers/1.json")
+
+    assert loading.cut_bundles(READING, "by_letter", folder, only={"b.json"}) == [["letters/b.json"]]
+    assert loading.cut_bundles(READING, "by_letter", folder, only={"letters/a.json"}) == [["letters/a.json"]]
+    assert loading.cut_bundles(READING, "by_letter", folder, only={"z.json"}) == []
+
+
+def test_a_named_document_the_target_does_not_read_stops_the_load_and_is_named(tmp_path, monkeypatch):
+    commands = Recorded()
+    found = loader(tmp_path, monkeypatch, commands)
+    found.only = {"a.json", "1.json"}  # the target reads letters, never numbers
+
+    with pytest.raises(loading.RunStopped, match="1.json"):
+        found.cut(capture(tmp_path / "c", "letters/a.json", "numbers/1.json"))

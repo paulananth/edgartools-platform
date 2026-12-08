@@ -60,6 +60,7 @@ STORES = Path(os.environ.get("STORES") or HOME / ".config/edgartools/hosted")
 CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
+DOCUMENTS = "LOAD_DOCUMENTS"  # set by `--documents`: the file names this load takes, comma-separated, and no other
 FORCE = "LOAD_FORCE"  # set by `--force` to the load's time (UTC) for this process and the subpipelines it starts: a load is forced as a whole
 def engine_command(environ: dict) -> list[str]:
     """The command that runs `edgar-warehouse`: the executable `EDGAR_WAREHOUSE` names (a checkout whose environment is
@@ -167,8 +168,27 @@ def taken(facts: dict, subpipeline: dict, sources: Path) -> dict:
 
 
 def loads(subpipeline: dict) -> list[dict]:
-    """One load a delivery, in order: the subpipeline as `arguments` takes it, with the delivery's folder, capture run and position."""
-    return [{**subpipeline, **delivery} for delivery in subpipeline["deliveries"]]
+    """One load a delivery, in order: the subpipeline as `arguments` takes it, with the delivery's folder, capture run and position.
+    When documents are named (`DOCUMENTS`), only the deliveries that hold them (`holding`)."""
+    found = [{**subpipeline, **delivery} for delivery in subpipeline["deliveries"]]
+    named = [name for name in os.environ.get(DOCUMENTS, "").split(",") if name]
+    return holding(subpipeline["name"], found, named) if named else found
+
+
+def holding(name: str, found: list[dict], documents: list[str]) -> list[dict]:
+    """The loads that hold the named documents, each document from the last delivery whose receipts list it, with the names it
+    takes there. The receipts are read from the last delivery back, only until every name is found. A name none lists stops."""
+    wanted, taken_from = set(documents), {}
+    for at in reversed(range(len(found))):
+        if not wanted:
+            break
+        held = capture_folders.listed(str(CAPTURES), found[at]["capture"])
+        here = sorted(one for one in wanted if one in held)
+        if here:
+            taken_from[at], wanted = here, wanted - set(here)
+    if wanted:
+        raise ValueError(f"{name}: no captured folder lists {', '.join(sorted(wanted))}")
+    return [{**found[at], "documents": taken_from[at]} for at in sorted(taken_from)]
 
 
 def load_jobs(path: Path = ROOT / "rules/load-jobs.yaml", sources: Path = ROOT / "sources") -> list[dict]:
@@ -1489,6 +1509,8 @@ def arguments(subpipeline: dict) -> list[str]:
             "--capture-run", subpipeline["capture_run"], "--stores", str(STORES),
             "--workers", str(subpipeline["workers"]), "--bundles", str(subpipeline["bundles"]), "--minutes", str(subpipeline["minutes"]),
             "--defer-builds"]  # the derived and links tables are built once, in `finish`
+    for document in subpipeline.get("documents") or ():
+        args += ["--document", document]
     if "revision" in subpipeline and not os.environ.get(FORCE):
         args += ["--revision", str(subpipeline["revision"])]
     for name, value in (subpipeline.get("facts") or {}).items():
@@ -1522,7 +1544,11 @@ NO_DELIVERY = "no complete folder matches its inputs"
 
 def plan(subpipeline: dict, env: dict) -> str:
     """What each delivery of the subpipeline would load."""
-    return "; ".join(plan_one(one, env) for one in loads(subpipeline)) or f"no delivery: {NO_DELIVERY}"
+    try:
+        parts = loads(subpipeline)
+    except ValueError as refused:  # a named document no folder lists
+        return f"Load stopped: {refused}"
+    return "; ".join(plan_one(one, env) for one in parts) or f"no delivery: {NO_DELIVERY}"
 
 
 def dataset_codes(source: str) -> list[str]:
@@ -2224,7 +2250,12 @@ def catch_up(subpipelines: list[dict], state: Path) -> dict[str, str | None]:
 def run_deliveries(subpipeline: dict, env: dict, log: Path) -> tuple[int, str]:
     """Load every delivery of the subpipeline in order into one log, up to the first that does not finish; its exit code and the log's
     text. One an earlier attempt loaded is a short call that finds it done."""
-    code, parts = 0, loads(subpipeline)
+    code = 0
+    try:
+        parts = loads(subpipeline)
+    except ValueError as refused:  # a named document no folder lists
+        log.write_text(f"Load stopped: {refused}\n")
+        return 1, log.read_text()
     log.write_text("" if parts else f"Done: 0 documents loaded, 0 already loaded before: {NO_DELIVERY}\n")
     for number, one in enumerate(parts, 1):
         if len(parts) > 1:
@@ -2431,6 +2462,7 @@ def main() -> int:
     parser.add_argument("--force", action="store_true",
                         help="force publish: every load of this run ignores the Change Journal and processes every document of its source again")
     parser.add_argument("--lane")
+    parser.add_argument("--documents", help="with --only or --lane: load only these files (names, comma-separated), each from the newest folder that lists it")
     parser.add_argument("--adopt-state", action="store_true",
                         help="keep a run state file that has done lines and no store marker, as this store's (otherwise it is set aside)")
     parser.add_argument("--catalog-status", action="store_true",
@@ -2459,6 +2491,8 @@ def main() -> int:
         os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2**30 // 2))), help="loads running at once")
     args = parser.parse_args()
     RUN = args.run
+    if args.documents:
+        os.environ[DOCUMENTS] = args.documents
     if args.force:
         if args.finish or args.list or args.status or args.begin or args.plan:
             print("--force goes with loads (the whole run, --lane, --only or --auto): the rest has no document to force", file=sys.stderr)

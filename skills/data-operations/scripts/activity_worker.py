@@ -36,9 +36,20 @@ def forced(task: dict) -> list[str]:
     return ["--force"] if task.get("force") and not task.get("plan") else []
 
 
+def named_files(task: dict) -> list[str]:
+    """`--documents`: the task's load takes only these files. A name is text with no comma; any other shape is refused."""
+    files = task.get("files") or []
+    if not isinstance(files, list) or not all(isinstance(one, str) and one and "," not in one and one[0] != "-" for one in files):
+        raise ValueError("files is a list of file names")
+    return ["--documents", ",".join(files)] if files else []
+
+
 def begin_command(task: dict) -> list[str]:
-    """Before a load's first subpipeline: every wait must be able to end (named subpipelines in their order), then the start is marked."""
+    """Before a load's first subpipeline: every wait must be able to end (named subpipelines in their order), then the start is marked.
+    Files are asked of one subpipeline: a load that names them names exactly that step, and is no plan."""
     named = task.get("steps")
+    if named_files(task) and (not isinstance(named, list) or len(named) != 1 or task.get("plan")):
+        raise ValueError("files go with exactly one step, and not with a plan")
     return [sys.executable, str(HERE / "load_jobs.py"), "--begin",
             *(["--steps", ",".join(named)] if named else []), *(["--plan"] if task.get("plan") else [])]
 
@@ -51,13 +62,13 @@ def command(task: dict) -> list[str]:
     if task.get("action") == "readiness":
         return [sys.executable, str(HERE / "readiness.py")]
     if task.get("action") == "lane" and isinstance(task.get("lane"), str) and task["lane"]:
-        return [sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], *(["--plan"] if task.get("plan") else []), *forced(task)]
+        return [sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], *(["--plan"] if task.get("plan") else []), *forced(task), *named_files(task)]
     if task.get("action") == "finish":
         return [sys.executable, str(HERE / "load_jobs.py"), "--finish"]
     if task.get("action") == "refresh":
         return [sys.executable, str(MIRROR_REFRESH)]
     if task.get("action") == "step" and isinstance(task.get("step"), str) and task["step"]:
-        return [sys.executable, str(HERE / "load_jobs.py"), "--only", task["step"], *(["--plan"] if task.get("plan") else []), *forced(task)]
+        return [sys.executable, str(HERE / "load_jobs.py"), "--only", task["step"], *(["--plan"] if task.get("plan") else []), *forced(task), *named_files(task)]
     raise ValueError(f"a task is readiness, begin with its subpipelines, lanes, a lane or a subpipeline with its name, finish or refresh, not {sorted(task)}")
 
 
@@ -70,7 +81,12 @@ def mark_stopped(task: dict, code: int, start) -> None:
 def run_task(client, token: str, task: dict, start=subprocess.Popen, every: float = HEARTBEAT_SECONDS) -> int:
     """Run one task to its end and report it. Returns the exit code (-1 when the input was refused)."""
     if task.get("action") == "lanes":  # read from the load jobs file in this image: the state machine names no lane
-        code = start(begin_command(task)).wait()
+        try:
+            argv = begin_command(task)
+        except ValueError as refused:
+            client.send_task_failure(taskToken=token, error="BadInput", cause=str(refused))
+            return -1
+        code = start(argv).wait()
         if code:
             client.send_task_failure(taskToken=token, error=f"Exit{code}", cause="load_jobs.py --begin refused or failed: read the worker's log")
         else:

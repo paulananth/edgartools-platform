@@ -50,7 +50,8 @@
         "action": "begin",
         "steps.$": "$.steps",
         "plan.$": "$.plan",
-        "force.$": "$.force"
+        "force.$": "$.force",
+        "files.$": "$.files"
       },
       "ResultPath": null,
       "Next": "Start"
@@ -62,7 +63,8 @@
       "Parameters": {
         "action": "lanes",
         "plan.$": "$.plan",
-        "force.$": "$.force"
+        "force.$": "$.force",
+        "files.$": "$.files"
       },
       "TimeoutSeconds": 600,
       "ResultSelector": {
@@ -79,6 +81,7 @@
         "action": "lanes",
         "plan.$": "$.plan",
         "force.$": "$.force",
+        "files.$": "$.files",
         "steps.$": "$.steps"
       },
       "TimeoutSeconds": 600,
@@ -95,7 +98,8 @@
       "Parameters": {
         "lane.$": "$$.Map.Item.Value",
         "plan.$": "$.plan",
-        "force.$": "$.force"
+        "force.$": "$.force",
+        "files.$": "$.files"
       },
       "Iterator": {
         "StartAt": "Lane",
@@ -108,7 +112,8 @@
               "action": "lane",
               "lane.$": "$.lane",
               "plan.$": "$.plan",
-              "force.$": "$.force"
+              "force.$": "$.force",
+              "files.$": "$.files"
             },
             "TimeoutSeconds": 604800,
             "Catch": [
@@ -149,6 +154,7 @@
         "failed.$": "States.ArrayContains($.results[*].failed, true)",
         "plan.$": "$.plan",
         "force.$": "$.force",
+        "files.$": "$.files",
         "finish.$": "$.finish"
       },
       "Next": "Lanes ended"
@@ -175,6 +181,7 @@
         "steps.$": "$.steps",
         "plan.$": "$.plan",
         "force.$": "$.force",
+        "files.$": "$.files",
         "count.$": "States.ArrayLength($.steps)",
         "next": 0,
         "finish.$": "$.finish"
@@ -199,7 +206,8 @@
         "action": "step",
         "step.$": "States.ArrayGetItem($.steps, $.next)",
         "plan.$": "$.plan",
-        "force.$": "$.force"
+        "force.$": "$.force",
+        "files.$": "$.files"
       },
       "HeartbeatSeconds": 300,
       "TimeoutSeconds": 172800,
@@ -212,6 +220,7 @@
         "steps.$": "$.steps",
         "plan.$": "$.plan",
         "force.$": "$.force",
+        "files.$": "$.files",
         "count.$": "$.count",
         "next.$": "States.MathAdd($.next, 1)",
         "finish.$": "$.finish"

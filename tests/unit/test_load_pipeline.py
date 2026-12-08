@@ -104,7 +104,7 @@ def test_the_state_machine_runs_readiness_then_the_given_steps_in_order_and_stop
     assert states["Start"]["Parameters"]["next"] == 0 and states["Start"]["Next"] == "More"
     assert states["More"]["Choices"] == [{"Variable": "$.next", "NumericLessThanPath": "$.count", "Next": "Step"}]
     step = states["Step"]
-    assert step["Parameters"] == {"action": "step", "step.$": "States.ArrayGetItem($.steps, $.next)", "plan.$": "$.plan", "force.$": "$.force"}
+    assert step["Parameters"] == {"action": "step", "step.$": "States.ArrayGetItem($.steps, $.next)", "plan.$": "$.plan", "force.$": "$.force", "files.$": "$.files"}
     assert step["Next"] == "Advance" and "Catch" not in step and "Retry" not in step
     assert states["Advance"]["Parameters"]["next.$"] == "States.MathAdd($.next, 1)" and states["Advance"]["Next"] == "More"
     assert states["More"]["Default"] == "Finish?" and states["Finish?"]["Default"] == "Mirror?"
@@ -171,11 +171,11 @@ def test_without_steps_the_state_machine_runs_every_lane_at_once_and_a_failed_la
     to their end, then the execution failed and the finish did not run."""
     states = json.loads(MACHINE.read_text())["States"]
     assert next_state(states["Mode"], {"plan": False}) == "Lanes"
-    assert states["Mode"]["Default"] == "Lanes" and states["Lanes"]["Parameters"] == {"action": "lanes", "plan.$": "$.plan", "force.$": "$.force"}
+    assert states["Mode"]["Default"] == "Lanes" and states["Lanes"]["Parameters"] == {"action": "lanes", "plan.$": "$.plan", "force.$": "$.force", "files.$": "$.files"}
     run = states["Run lanes"]
     assert run["Type"] == "Map" and run["ItemsPath"] == "$.lanes.names" and run["MaxConcurrency"] == 1
     lane = run["Iterator"]["States"]["Lane"]
-    assert lane["Parameters"] == {"action": "lane", "lane.$": "$.lane", "plan.$": "$.plan", "force.$": "$.force"} and "Retry" not in lane
+    assert lane["Parameters"] == {"action": "lane", "lane.$": "$.lane", "plan.$": "$.plan", "force.$": "$.force", "files.$": "$.files"} and "Retry" not in lane
     assert lane["Catch"] == [{"ErrorEquals": ["States.ALL"], "ResultPath": None, "Next": "Lane failed"}]
     assert run["Iterator"]["States"]["Lane failed"]["Parameters"]["failed"] is True
     assert states["Count"]["Parameters"]["failed.$"] == "States.ArrayContains($.results[*].failed, true)"
@@ -234,7 +234,7 @@ def test_named_steps_are_checked_in_their_order_before_the_first_runs_and_a_refu
     assert [r[0] for r in client.reports] == ["failure", "failure"]
     states = json.loads(MACHINE.read_text())["States"]
     begin = states["Begin"]
-    assert begin["Parameters"] == {"action": "begin", "steps.$": "$.steps", "plan.$": "$.plan", "force.$": "$.force"} and begin["Next"] == "Start"
+    assert begin["Parameters"] == {"action": "begin", "steps.$": "$.steps", "plan.$": "$.plan", "force.$": "$.force", "files.$": "$.files"} and begin["Next"] == "Start"
     assert "Catch" not in begin and "Retry" not in begin  # a refusal ends the execution before any step
 
 
@@ -290,6 +290,31 @@ def test_every_task_that_carries_the_plan_carries_the_force_the_execution_starte
                 yield from walk(value)
     carriers = list(walk(machine))
     assert len(carriers) >= 6 and all(c.get("force.$") == "$.force" for c in carriers)
+    assert all(c.get("files.$") == "$.files" for c in carriers)  # and the named files, if any
+
+
+@pytest.mark.parametrize("task", [{"action": "step", "step": "a", "plan": False}, {"action": "lane", "lane": "1", "plan": False}])
+def test_a_task_given_files_loads_only_those_and_one_given_none_names_none(task):
+    command = activity_worker.command({**task, "files": ["1.json", "2.json"]})
+    assert command[command.index("--documents") + 1] == "1.json,2.json"
+    assert "--documents" not in activity_worker.command({**task, "files": []}) and "--documents" not in activity_worker.command(task)
+
+
+@pytest.mark.parametrize("files", [["a,b"], [""], "1.json", [1]])
+def test_a_task_with_files_of_another_shape_is_refused(files):
+    with pytest.raises(ValueError):
+        activity_worker.command({"action": "lane", "lane": "1", "files": files})
+
+
+@pytest.mark.parametrize("task", [
+    {"action": "lanes", "files": ["1.json"]}, {"action": "lanes", "steps": ["a", "b"], "files": ["1.json"]},
+    {"action": "lanes", "steps": ["a"], "plan": True, "files": ["1.json"]}, {"action": "lanes", "steps": ["a"], "files": ["-x"]}])
+def test_files_go_with_exactly_one_step_and_no_plan_or_the_load_starts_nothing(task):
+    """The load's first task: files with no step would be asked of every subpipeline."""
+    client, started = Client([]), []
+    assert activity_worker.run_task(client, "token", task, start=started.append) == -1
+    assert started == [] and client.reports == [("failure", "token", "BadInput")]
+
 
 
 def test_a_load_that_outlasts_its_window_reports_the_miss_and_goes_on():
@@ -338,7 +363,7 @@ def test_named_steps_run_in_their_lanes_at_once_unless_told_to_run_in_order_and_
     assert next_state(states["Mode"], named) == "Lanes named"
     assert next_state(states["Mode"], {**named, "inlanes": True}) == "Lanes named"
     assert next_state(states["Mode"], {**named, "inlanes": False}) == "Begin"
-    assert states["Lanes named"]["Parameters"] == {"action": "lanes", "steps.$": "$.steps", "plan.$": "$.plan", "force.$": "$.force"}
+    assert states["Lanes named"]["Parameters"] == {"action": "lanes", "steps.$": "$.steps", "plan.$": "$.plan", "force.$": "$.force", "files.$": "$.files"}
     assert states["Lanes named"]["Next"] == "Run lanes" and states["Lanes named"]["ResultPath"] == states["Lanes"]["ResultPath"]
     assert "--in-lanes" not in (MACHINE.parent / "load.sh").read_text()
     client = Client([{"action": "lanes", "steps": ["a1", "b1"], "plan": False}])
@@ -430,6 +455,7 @@ def test_a_whole_aws_load_finishes_and_a_plan_or_named_steps_do_not(given, defau
     assert goes_to("What is loaded?", {"Execution": {"Input": given}}) == defaults
     states = json.loads(RUN_MACHINE.read_text())["States"]
     assert states[defaults]["Parameters"]["finish"] is (defaults == "Defaults of a whole load")
+    assert states[defaults]["Parameters"]["files"] == []  # every task reads `$.files`, so each load states it
 
 
 def test_the_aws_run_refuses_a_plan_with_a_finish_before_it_starts_a_task():

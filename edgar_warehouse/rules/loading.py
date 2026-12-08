@@ -63,15 +63,16 @@ def shared_documents(reading: dict, target: str, capture: Path) -> list[str]:
     return sorted(key for key in receipts if any(fnmatch.fnmatchcase(key, p) for p in patterns))
 
 
-def cut_bundles(reading: dict, target: str, capture: Path) -> list[list[str]]:
+def cut_bundles(reading: dict, target: str, capture: Path, only: set[str] | None = None) -> list[list[str]]:
     """The target's documents in bundles of the source's limit; each bundle also holds the shared documents,
-    which count in its size."""
+    which count in its size. With `only`, a document is taken when it names its key or its file name."""
     shared = shared_documents(reading, target, capture)
     size = reading["execution"]["max_artifacts"] - len(shared)
     if shared and size < 1:
         raise RunStopped(f"A bundle of {reading['execution']['max_artifacts']} cannot hold the {len(shared)} shared "
                          "documents every bundle reads and one more")
-    mine = [key for key in documents(reading, target, capture) if key not in shared]
+    mine = [key for key in documents(reading, target, capture)
+            if key not in shared and (only is None or key in only or key.rsplit("/", 1)[-1] in only)]
     return [sorted([*part, *shared]) for part in bundles(mine, size)]
 
 
@@ -120,10 +121,12 @@ class Loader:
     """One source's target over one capture, on the stores one environment folder names."""
 
     def __init__(self, *, source: str, target: str, stores: Path, workers: int, minutes: float, at_a_time: int = 1,
-                 say=lambda line: print(line, file=sys.stderr, flush=True)):
+                 say=lambda line: print(line, file=sys.stderr, flush=True),
+                 only: set[str] | None = None):
         if at_a_time < 1:
             raise RunStopped("At least one bundle at a time")
         self.source, self.target, self.say, self.at_a_time = source, target, say, at_a_time
+        self.only = only
         self.reading = target_of(source, target)
         self.runtimes: dict[str, str] = {}
         env = self.env = duties(stores)
@@ -282,8 +285,13 @@ class Loader:
         return done
 
     def cut(self, capture: Path) -> list[list[str]]:
-        """The capture's documents this target reads, in bundles of the source's limit."""
-        return cut_bundles(self.reading, self.target, capture)
+        """The capture's documents this target reads, in bundles of the source's limit: the named ones, if any are."""
+        cut = cut_bundles(self.reading, self.target, capture, self.only)
+        if self.only is not None:
+            read = {name for part in cut for key in part for name in (key, key.rsplit("/", 1)[-1])}
+            if unread := sorted(self.only - read):
+                raise RunStopped(f"{self.source} {self.target} reads no document of this capture named {', '.join(unread)}")
+        return cut
 
     def plan(self, *, capture: Path, facts: list[str] | None = None, revision: int | None = None) -> dict:
         """What `load` would do, read-only: no bundle is prepared, no run submitted or driven. The runs it
@@ -413,7 +421,8 @@ def _handle(args) -> int:
     loader = None
     try:
         loader = Loader(source=args.source, target=args.target, stores=args.stores.expanduser(),
-                        workers=args.workers, minutes=args.minutes, at_a_time=args.bundles)
+                        workers=args.workers, minutes=args.minutes, at_a_time=args.bundles,
+                        only=set(args.document) if args.document else None)
         if args.plan:
             print(json.dumps(loader.plan(capture=args.capture, facts=args.fact or [], revision=args.revision), indent=1, sort_keys=True))
             return 0
@@ -464,6 +473,8 @@ def register(subparsers) -> None:
     parser.add_argument("--defer-builds", action="store_true",
                         help="Leave the derived and links tables as they are: for a load that is one of several, whose "
                              "last step builds them once (`silver derive`, `silver links`)")
+    parser.add_argument("--document", action="append",
+                        help="Load only this document of the capture, by receipt key or file name (repeat)")
     parser.add_argument("--fact", action="append", help="A run fact the target declares: name=value (repeat)")
     parser.add_argument("--file", action="append", help="A run file the target declares: name=path (repeat)")
     parser.set_defaults(handler=_handle)
