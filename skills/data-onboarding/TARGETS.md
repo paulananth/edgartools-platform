@@ -31,7 +31,7 @@ source with several kinds of part is several parts.
   reader needs its members; then it becomes a child table, never JSON in a column.
 
 - **A silver spec's `load_mode` is `upsert`.** Landing inserts a new key, updates a changed row and leaves an equal row
-  alone, so the same rows landed again change nothing. `append` is retired: it refuses a changed row, and a provider
+  alone, so the same rows landed again change nothing. `append` is not used: it refuses a changed row, and a provider
   restates fields between captures (an acceptance time changed on about one in eight shared rows, a document name on a
   few), so every later capture folder, daily or initial, can deliver a key seen before. `snapshot` is for a table a
   builder command rebuilds whole. A table already registered as `append` moves to `upsert` when its source is next

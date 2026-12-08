@@ -95,12 +95,12 @@ edgar-warehouse load --source <name> --target <target> --capture <capture folder
 
 1. It registers the source's Dataset Contracts from the files, in the config database's `rules` schema
    (`rules register --no-policy`; registering what is registered changes nothing). It registers no merge rule: the rules files'
-   policy must already be deployed (`rules deploy`, below), or the load stops before it reads a document.
+   policy must already be deployed (`rules deploy`, [Master](../data-platform/SKILL.md#3-master)), or the load stops before it reads a document.
 2. It cuts the capture into bundles and leaves out every document the Change Journal holds as processed
    under these rules.
 3. It submits each bundle (`rules run`) and drives it to `complete`.
 
-Load a new source into a disposable store first, read the counts, then load it into the shared store. A
+Load a new source into a disposable store first and read the counts; Data Operations loads it into the shared store after the handoff. A
 second `load` of the same capture must find nothing to do: that is the whole repeat check, and it costs
 seconds.
 
@@ -132,7 +132,8 @@ A matching rule declared in a kind's file fires and sends its result to a Stewar
   verdict: <a verdict it emits>
 ```
 
-Listed is on. An edited rule gets a new version, and the entry names it. An identifier matching rule also
+Listed is on, and listing it is the operator's switch-on, given only when asked
+(`CONTEXT.md`, "Rule Activation Approval"): never list a rule for them. An edited rule gets a new version, and the entry names it. An identifier matching rule also
 needs its namespace's Identifier Contract in the kind's file (authority, sources, normalizer, claim,
 compatibility). `rules check` refuses an entry that does not hold, with the reason.
 
@@ -141,5 +142,5 @@ A new domain's order: the classification rule, then the identifier matching rule
 ## Live acquisition
 
 A run that names a feed (`rules run --feed <feed>`) makes requests to a provider. No request to a data
-provider is made without the operator's permission for that request; a load over files already captured
-needs none.
+provider is made without the operator's permission for that request (`CLAUDE.md`, "Commits, PRs and secrets"); a load over
+files already captured needs none.

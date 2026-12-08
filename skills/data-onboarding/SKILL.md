@@ -21,13 +21,14 @@ For a live feed, use **refining-rules**. Other handoffs are in
 
 ## Hard stops
 
-Read these before anything else. Breaking one is never the right call.
+Read these before anything else. Rows 1 to 3 restate `CLAUDE.md`'s public-repository, provider and secret rules, which
+govern; the rest are this skill's own. The list grants no permission: switching a rule on stays the operator's.
 
 | Never | Instead |
 |---|---|
 | Write a value from the data (a name, an identifier, a record) into a public repository | Counts, and invented examples; real values stay on the machine |
-| Request anything from a provider the operator has ruled out, including its documentation (see Examples) | Use the captured files and this repo |
-| Read, print or paste a secret, password or token | Follow [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment) for private credential handling. |
+| Request anything from a provider (its site, API or documentation) without the operator's permission for that request | Use the captured files and this repo; ask for that one request, with your recommendation |
+| Print or paste a secret, password or token | Read it from configuration; the operator sets a missing one in their own terminal ([Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment)) |
 | Guess an identifier (any key or issued id) | Take it from the files |
 | Edit code while onboarding, even for a code ticket the operator approved | Configuration only: write the ticket for the code, and ask before coding |
 | Invent a command this skill does not name | Follow "When a command is missing" |
@@ -240,8 +241,8 @@ files). Profile each source once, into its own folder, and reuse its findings
 while its inputs and the profiler are unchanged (data-profiling, "Profile
 once"). It says what each part is (master, reference, relationship,
 transaction or metadata), its record key, its links, code lists, hierarchies,
-time roles and personal columns, with evidence. Its questions and its
-approval are the operator's, one at a time. Do not go on without approved
+time roles and personal columns, with evidence. Its questions go to the operator one at a time; approval of the
+findings and of any designed key is their exact words ([data-profiling hard stops](../data-profiling/SKILL.md#hard-stops)). Do not go on without approved
 findings.
 
 **Output:** the path of the approved `findings.yaml`, in the log.
@@ -439,9 +440,8 @@ to its owning skill. Keep the unfinished step in the onboarding log.
 
 These name today's sources only as examples; nothing above depends on them.
 
-- **A provider ruled out:** SEC (`sec.gov`): never request it, nor its
-  documentation. For an SEC feed, use the existing SEC contract and its
-  comments, `docs/specs/`, and the published code sets.
+- **Provider requests:** none without the operator's permission for that request. For an SEC feed, use its
+  existing contract and comments, `docs/specs/`, and the published code sets.
 - **Names:** GLEIF is one folder, `gleif`, for three files, with codes
   `gleif.level1.v1` and `gleif.relationships.v1`. SEC submissions feed
   Company (`sec.company`); Person from the same files is
