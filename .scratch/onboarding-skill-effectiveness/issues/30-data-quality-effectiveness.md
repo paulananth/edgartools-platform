@@ -1,8 +1,7 @@
 # data-quality: Measure effectiveness
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P0
 Blocked by: 06, 12, 18, 29
 Labels: wayfinder:task
@@ -37,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record the pinned baseline and acceptance targets in [Comparison protocol](#comparison-protocol) before running either arm. (2026-12-07 20:06 ET)
 - [x] Run matching scenarios; both commands passed, with separate wall, fixture and worker-call timings and explicit proof limits in [Answer](#answer). (2026-12-07 20:08 ET)
 - [x] Score the predeclared outcomes: both accounted for every record with no missed defect or false refusal; both missed the zero-repeat target. (2026-12-07 20:08 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the measured comparison and its scoped follow-up in [Measure configured quality workflow effectiveness](https://github.com/paulananth/edgartools-platform/pull/2499); both disposable PostgreSQL proofs passed. (2026-12-07 20:10 ET)
 - [x] Learning → skill: no new skill rule. [Data Quality resume](../../../skills/data-quality/RESUME.md) governs reuse of measured evidence; stable admitted results do not prove the worker skipped evaluation. The measured runtime gap has its own ticket. (2026-12-07 20:08 ET)
 
 ## Completion evidence
