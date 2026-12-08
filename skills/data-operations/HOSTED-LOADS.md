@@ -70,7 +70,7 @@ without waiting for it, and publishes it to both registries; a load only reads i
   and no Mac:
   `aws stepfunctions start-execution --region us-east-1 --state-machine-arn arn:aws:states:us-east-1:690839588395:stateMachine:edgartools-prod-load-run --name aws-<date ET>`.
   The execution's name is the run's label (lowercase letters, digits and hyphens; never one used before). Optional `--input` JSON: `steps` (taken by the lanes at once; `"inlanes": false` runs them in order), `inlanes`,
-  `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every subpipeline, read only, and
+  `plan`, `force`, `files` (a list of captured file names, with exactly one step in `steps` and no `plan`: it loads just those, each from the newest folder whose receipts list it, and stops on a name no folder lists or its target does not read; such a run is not that step's load, so publish no catalog status for it), `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every subpipeline, read only, and
   `{"steps": ["<subpipeline>"], "plan": true}` one subpipeline. Each AWS task starts with an empty state file, so named `steps` start only with every subpipeline they
   wait for named before them (`waits_for` in `rules/load-jobs.yaml`): build the input with
   `load_jobs.py --closure --subpipelines <subpipeline>,<subpipeline>` (read only; run as "In a checkout" below says), which prints the `--input` JSON naming

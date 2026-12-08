@@ -169,6 +169,19 @@ def split(pattern: str) -> tuple[str, str]:
     return ("" if parent == "." else parent), path.name
 
 
+LISTED_BYTES = 64 * 1024**2  # the receipts file a load reads (`raw_capture.RECEIPTS_BYTES`)
+
+
+def listed(captures: str | Path, folder: str) -> set[str]:
+    """The file names a complete folder's receipts list: each receipt's key, and its last part."""
+    keys = set()
+    for line in located(captures).read(f"{folder}/{RECEIPTS}", LISTED_BYTES).decode("utf-8").splitlines():
+        row = json.loads(line)
+        key = row["key"] if "key" in row else row.get("file", "")
+        keys |= {key, key.rsplit("/", 1)[-1]}
+    return keys - {""}
+
+
 def complete(captures: str | Path, pattern: str) -> list[str]:
     """Each complete folder `pattern` names (`<parent>/<glob of the last part>`), sorted by name, as `<parent>/<name>`."""
     parent, glob = split(pattern)

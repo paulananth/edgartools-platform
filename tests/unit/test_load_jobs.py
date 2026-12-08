@@ -3200,3 +3200,55 @@ def test_a_plan_line_says_when_the_revision_could_not_be_compared(monkeypatch):
     checked(monkeypatch, chain, "held_at", lambda env, codes, revision: None)
     checked(monkeypatch, chain, "dataset_codes", lambda source: ["example.v1"])
     assert chain.plan(BY_NAME["company"], {}).endswith("| revision not compared: the store could not be read")
+
+
+def _named(tmp_path, monkeypatch, folders: dict) -> dict:
+    """An invented source with a whole folder then daily folders, each listing the files given."""
+    path, sources = _chain_with_sources(tmp_path, [{"name": "a", "source": "s", "target": "t", "minutes": 2, "workers": 1, "bundles": 1}], {"s": {"inputs": {
+        "all": {"folder": "s/all", "capture_name": ""}, "daily": {"folders": "s/daily-*"}}}})
+    (sources / "s" / "source.yaml").write_text(yaml.safe_dump({"bookkeeping": {"targets": {"t": {}}}}))
+    captures = tmp_path / "captures"
+    for name, files in folders.items():
+        dated(captures, f"s/{name}", None if name == "all" else {"revision": 1})
+        (captures / "s" / name / "receipts.jsonl").write_text("".join(json.dumps({"file": f, "sha256": "0"}) + "\n" for f in files))
+    monkeypatch.setattr(chain, "CAPTURES", str(captures))
+    (subpipeline,) = chain.load_jobs(path, sources)
+    return subpipeline
+
+
+def test_named_documents_load_from_the_newest_folder_that_lists_each_and_from_no_other(tmp_path, monkeypatch):
+    subpipeline = _named(tmp_path, monkeypatch, {"all": ["1.json", "2.json", "3.json"], "daily-1": ["1.json"],
+                                                 "daily-2": ["1.json"], "daily-3": ["4.json"]})
+    monkeypatch.setenv(chain.DOCUMENTS, "1.json,2.json")
+
+    found = chain.loads(subpipeline)
+
+    assert [(one["delivery"], one["documents"]) for one in found] == [("all", ["2.json"]), ("daily-2", ["1.json"])]
+    arguments = chain.arguments(found[1])
+    assert arguments[arguments.index("--document") + 1] == "1.json" and arguments.count("--document") == 1
+
+
+def test_a_named_document_no_folder_lists_stops_the_load_and_is_named(tmp_path, monkeypatch):
+    subpipeline = _named(tmp_path, monkeypatch, {"all": ["1.json"]})
+    monkeypatch.setenv(chain.DOCUMENTS, "1.json,9.json")
+
+    with pytest.raises(ValueError, match="9.json"):
+        chain.loads(subpipeline)
+    code, text = chain.run_deliveries(subpipeline, {}, tmp_path / "log")
+    assert code != 0 and "Load stopped" in text and "9.json" in text
+
+
+def test_a_load_that_names_no_document_takes_every_delivery_whole(tmp_path, monkeypatch):
+    subpipeline = _named(tmp_path, monkeypatch, {"all": ["1.json"], "daily-1": ["1.json"]})
+    monkeypatch.delenv(chain.DOCUMENTS, raising=False)
+
+    found = chain.loads(subpipeline)
+
+    assert [one["delivery"] for one in found] == ["all", "daily-1"] and not any("--document" in chain.arguments(one) for one in found)
+
+
+def test_a_plan_of_a_document_no_folder_lists_says_so_instead_of_failing(tmp_path, monkeypatch):
+    subpipeline = _named(tmp_path, monkeypatch, {"all": ["1.json"]})
+    monkeypatch.setenv(chain.DOCUMENTS, "9.json")
+
+    assert chain.plan(subpipeline, {}) == "Load stopped: a: no captured folder lists 9.json"

@@ -74,10 +74,10 @@ fi
 
 if [ "$#" -gt 0 ]; then
   subpipelines="$(printf '%s\n' "$@" | jq -R 'select(length > 0)' | jq -sc .)"
-  input="{\"steps\": ${subpipelines}, \"plan\": ${plan}, \"force\": ${force}, \"finish\": ${finish}}"
+  input="{\"steps\": ${subpipelines}, \"plan\": ${plan}, \"force\": ${force}, \"files\": [], \"finish\": ${finish}}"
 else
   subpipelines="every lane"
-  input="{\"plan\": ${plan}, \"force\": ${force}, \"finish\": ${finish}}"
+  input="{\"plan\": ${plan}, \"force\": ${force}, \"files\": [], \"finish\": ${finish}}"
 fi
 input="$(jq -c --arg run "$RUN" '. + {run: $run}' <<< "$input")"
 execution="$(sfn start-execution --state-machine-arn "$machine" --input "$input" | jq -r .executionArn)"
