@@ -101,6 +101,9 @@ without waiting for it, and publishes it to both registries; a load only reads i
 
 ## Deploying the machine (`aws-deploy.sh`)
 - **Run it from a checkout of the merged commit it names**, never from a stale checkout: Terraform plans the files in front of it, and a stale tree plans the old machine.
+- **A new image can change a silver spec the store holds.** Before pointing the machine at it, list the specs changed
+  since the deployed commit (`git diff --name-only <deployed> <new> -- 'sources/*/silver-*.yaml' 'rules/silver/silver-*.yaml'`)
+  and register each as the silver owner; a load stops a subpipeline whose spec differs.
 - **The image is in ECR first** (`image-status.sh`); when only GHCR holds it, `publish_image.py <full commit>` puts it in ECR.
 - **An image update copies the current task definition**: a setting a revision lost stays lost in every later image update.
   Only a Terraform deploy of the load machine puts it back; check the revision's setting after the deploy.
