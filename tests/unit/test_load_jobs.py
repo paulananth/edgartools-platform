@@ -110,7 +110,7 @@ def test_the_chain_builds_the_links_table_once_after_the_loads_and_no_target_bui
         chain.finish({}, Path("/dev/null"))
     finally:
         chain.run = original
-    assert calls == [["silver", "links"]]  # a silver row finds its master by a join: no master id is filled afterwards
+    assert calls == [["mdm", "build-lookups"], ["silver", "links"]]  # a silver row finds its master by a join: no master id is filled afterwards
 
 
 @pytest.mark.parametrize("later, earlier", [
@@ -1145,23 +1145,20 @@ def test_a_missing_worker_env_means_no_bookkeeping_login_not_a_crash(monkeypatch
     assert chain.bookkeeping_runs() == []  # reads nothing, asks nothing it cannot, never raises
 
 
-def test_a_load_does_not_build_the_name_search_lookups_and_they_are_built_only_when_asked(monkeypatch):
-    """Nothing a load does reads them: only the context search does, and it refuses until they are built."""
+def test_the_finish_brings_the_lookups_up_to_date_before_the_links(monkeypatch):
+    """Every finish builds them (the build reads only what changed since the last one), so a reader never meets an empty lookup."""
     calls = []
     monkeypatch.setattr(chain, "run", lambda args, env, log=None: calls.append(args) or 0)
     monkeypatch.setattr(chain, "note", lambda message, state: None)
-    chain.finish({}, Path("/dev/null"))
-    assert ["mdm", "build-lookups"] not in calls and ["silver", "links"] in calls
-    calls.clear()
-    chain.finish({}, Path("/dev/null"), lookups=True)
-    assert calls[0] == ["mdm", "build-lookups"]  # asked for: built first, then the links and master_binding
-    assert ["silver", "links"] in calls
+    assert chain.finish({}, Path("/dev/null")) is True
+    assert calls == [["mdm", "build-lookups"], ["silver", "links"]]
 
 
-def test_lookups_are_refused_beside_a_partial_run_that_would_never_reach_them(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--lookups", "--lane", "1"])
-    assert chain.main() == 2
-    assert "--lookups" in capsys.readouterr().err
+def test_no_flag_asks_for_the_lookups(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--lookups", "--finish"])
+    with pytest.raises(SystemExit) as refused:
+        chain.main()
+    assert refused.value.code == 2 and "--lookups" in capsys.readouterr().err
 
 
 def test_a_file_made_while_the_generation_was_unreadable_learns_it_later_so_a_reset_is_still_caught(tmp_path):
@@ -1394,7 +1391,7 @@ def test_a_failed_finish_build_fails_the_finish_and_the_load_is_not_complete(fai
 
     monkeypatch.setattr(chain, "note", note)
 
-    assert chain.finish({}, state, lookups=True) is False
+    assert chain.finish({}, state) is False
     text = state.read_text()
     assert not chain.load_complete(text)
     assert "finish stopped:" in text and "rc=1" in text

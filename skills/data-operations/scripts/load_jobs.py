@@ -8,9 +8,8 @@
     python load_jobs.py --only <subpipeline>        one subpipeline
     python load_jobs.py --lane <number>      one lane: takes ready subpipeline after ready subpipeline; run `--lane-count` of them at once
     python load_jobs.py --begin              mark a load's start in the load jobs state, before its lanes start
-    python load_jobs.py --finish             only what follows the loads, once every lane is done
+    python load_jobs.py --finish             only what follows the loads, once every lane is done: the lookups, then the links tables
     python load_jobs.py --catalog-status     publish the catalog quality results and status of every subpipeline already done
-    python load_jobs.py --finish --lookups   the same, with the name-search lookups built first (only the context search needs them)
     python load_jobs.py --status --run <label>  what the named load is doing: progress, rate, processes, a verdict
     python load_jobs.py --status --json --run <label>  the named load's state and the running subpipelines, stores and machine
     python load_jobs.py --auto [--slots N] [--hours H | --deadline HH:MM]
@@ -2397,16 +2396,15 @@ def run_only(subpipeline: dict, env: dict, state: Path) -> bool:
         raise
 
 
-def finish(env: dict, state: Path, lookups: bool = False) -> bool:
-    """After the loads: the links tables and master_binding are built once (a silver row finds its master by a join on master_binding, so no id is filled). The name-search lookups are built only when asked
-    (`lookups`): a load reads none of them, only the context search does, and building them re-derives every master.
+def finish(env: dict, state: Path) -> bool:
+    """After the loads: the links tables and master_binding are built once (a silver row finds its master by a join on master_binding, so no id is filled). The lookups are brought up to date first: the build reads
+    only the masters that changed since the last one, and a reader refuses until it has run.
     The load is done (`chain done`) only when every build exits 0; otherwise a `finish stopped:` line names the build that failed."""
     began = time.monotonic()
     codes = {}
-    if lookups:
-        note("lookups start", state)
-        codes["lookups"] = run(['mdm', 'build-lookups'], env, LOGS / f'chain-{RUN}-lookups.log')
-        note(f"lookups rc={codes['lookups']}", state)
+    note("lookups start", state)
+    codes["lookups"] = run(['mdm', 'build-lookups'], env, LOGS / f'chain-{RUN}-lookups.log')
+    note(f"lookups rc={codes['lookups']}", state)
     note("links start", state)
     codes["links"] = run(['silver', 'links'], env, LOGS / f'chain-{RUN}-links.log')
     note(f"links rc={codes['links']}", state)
@@ -2422,7 +2420,7 @@ def finish(env: dict, state: Path, lookups: bool = False) -> bool:
 def main() -> int:
     global RUN
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for flag in ("list", "plan", "finish", "lookups"):
+    for flag in ("list", "plan", "finish"):
         parser.add_argument(f"--{flag}", action="store_true")
     parser.add_argument("--from", dest="start")
     parser.add_argument("--only")
@@ -2472,9 +2470,6 @@ def main() -> int:
     lanes = lane_names(load_lanes(subpipelines, args.capacity))
     if args.lane and not (args.lane.isdigit() and int(args.lane) >= 1):  # the count follows limits a running load may change
         print(f"No lane named {args.lane}", file=sys.stderr)
-        return 2
-    if args.lookups and (args.only or args.lane or not args.finish and (args.list or args.plan)):
-        print("--lookups goes with --finish (or all the load jobs), never a partial run that does not reach the finish", file=sys.stderr)
         return 2
         return 0
     if args.lane_count:
@@ -2562,7 +2557,7 @@ def main() -> int:
         if auto(subpipelines, state, args.slots, deadline=deadline, connections=args.connections, capacity=args.capacity,
                 reader_url=data_url(load_env(STORES / "reader.env")) if (STORES / "reader.env").exists() else None):
             return 1
-        return 0 if finish(env, state, args.lookups) else 1
+        return 0 if finish(env, state) else 1
     if not args.finish:
         if args.only:
             return 0 if run_only(next(subpipeline for subpipeline in subpipelines if subpipeline["name"] == args.only), env, state) else 1
@@ -2574,7 +2569,7 @@ def main() -> int:
             return 2
         if not run_lane(subpipelines, env, state, "1", beside=False):
             return 1
-    return 0 if finish(env, state, args.lookups) else 1
+    return 0 if finish(env, state) else 1
 
 
 if __name__ == "__main__":
