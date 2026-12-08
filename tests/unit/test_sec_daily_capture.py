@@ -163,7 +163,7 @@ def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets
     assert (events[-1]["event"], events[-1]["requests"], events[-1]["exit_code"]) == ("finished", len(asked.asked), 0)
     assert "invented@example.com" not in output.err
 
-    folder = tmp_path / "sec.ownership/daily-20261130"
+    folder = tmp_path / "sec.ownership/daily-20261130-2"
     _, receipts = raw_capture.receipts(raw_capture.located(folder))
     assert sorted(receipts) == ["index/form.20261130.idx", *[
         f"warehouse/bronze/filing_artifact/sec/cik=42/{Path(path).stem}/{Path(path).name}" for path in paths]]
@@ -178,8 +178,8 @@ def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets
     steps = {step["target"]: step for step in jobs.load_jobs() if step["source"] == "sec.ownership"}
     assert steps.keys() == {"mastering", "security_symbols", "silver"}
     for step in steps.values():
-        # `daily-20261130` is left out by name in the source's inputs: it holds a copy of each filing per CIK.
-        assert [(one["capture"], one.get("revision")) for one in jobs.loads(step)] == [("sec.ownership/p07-cohort", 2)]
+        # `daily-20261130` is left out by name in the source's inputs, so a capture of that date takes the next number.
+        assert [one["capture"] for one in jobs.loads(step)] == ["sec.ownership/p07-cohort", "sec.ownership/daily-20261130-2"]
     assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--plan"]) == 0
     assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-30", "dates": []}
 
@@ -199,7 +199,7 @@ def test_a_filing_the_index_names_under_two_ciks_is_captured_once(tmp_path, monk
     monkeypatch.setenv("EDGAR_IDENTITY", "Invented Name invented@example.com")
     monkeypatch.setattr(capture, "now", lambda: NOON)
     assert capture.main(["--source", "sec.ownership", "--captures", str(tmp_path), "--since", "2026-11-30"]) == 0
-    _, receipts = raw_capture.receipts(raw_capture.located(tmp_path / "sec.ownership/daily-20261130"))
+    _, receipts = raw_capture.receipts(raw_capture.located(tmp_path / "sec.ownership/daily-20261130-2"))
     assert [key for key in receipts if key.endswith(".txt")] == [
         "warehouse/bronze/filing_artifact/sec/cik=42/0000000042-26-000001/0000000042-26-000001.txt"]
     assert len([url for url in asked.asked if url.endswith(".txt")]) == 1
@@ -222,7 +222,7 @@ def test_a_valid_index_with_no_ownership_filings_completes_without_work_for_any_
     counts = capture.capture(str(tmp_path), [day], asked, lambda: NOON, source="sec.ownership")
     assert counts[0]["files"] == 0 and asked.asked == [capture.index_url(day)]
     assert capture.captured(str(tmp_path), source="sec.ownership") == {day}
-    folder = tmp_path / "sec.ownership/daily-20261130"
+    folder = tmp_path / "sec.ownership/daily-20261130-2"
     reading = files.source("sec.ownership")
     for target in ("mastering", "security_symbols", "silver"):
         assert loading.cut_bundles(reading, target, folder) == []
@@ -672,3 +672,29 @@ def test_a_second_capture_of_a_company_on_one_day_is_refused_without_a_request(t
     assert capture.main(command) == 2
     assert "is complete" in capsys.readouterr().err
     assert len(asked.asked) == 1
+
+
+def test_a_day_the_load_leaves_out_is_captured_again_into_a_folder_the_load_reads(tmp_path, monkeypatch, capsys):
+    """`daily-20261130` is left out in the ownership inputs, so that day's filings are not held: it is the first captured
+    day too, and the window still starts there."""
+    day, captures = date(2026, 11, 30), str(tmp_path)
+    capture_folders.write(captures, "sec.ownership/daily-20261130", [("index/form.20261130.idx", b"invented")],
+                          capture.stamped(NOON, 0))
+    monkeypatch.setattr(capture, "now", lambda: NOON)
+    assert capture.main(["--source", "sec.ownership", "--captures", captures, "--plan"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"newest": None, "dates": ["2026-11-30"]}
+
+    url = "https://www.sec.gov/Archives/edgar/data/2000001/0002000001-26-000003.txt"
+    other = "https://www.sec.gov/Archives/edgar/data/2000002/0002000002-26-000002.txt"
+    asked = Provider({capture.index_url(day): INDEX.encode(), url: b"invented", other: b"invented too"})
+    capture.capture(captures, [day], asked, lambda: NOON, source="sec.ownership")
+    capsys.readouterr()
+
+    spec = importlib.util.spec_from_file_location("load_jobs_for_left_out", ROOT / "skills/data-operations/scripts/load_jobs.py")
+    jobs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(jobs)
+    jobs.CAPTURES = captures
+    silver = next(step for step in jobs.load_jobs() if step["name"] == "ownership-silver")
+    assert [one["capture"] for one in jobs.loads(silver)][1:] == ["sec.ownership/daily-20261130-2"]
+    assert capture.main(["--source", "sec.ownership", "--captures", captures, "--plan"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"newest": "2026-11-30", "dates": []}
