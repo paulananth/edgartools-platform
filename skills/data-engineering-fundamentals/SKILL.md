@@ -7,6 +7,9 @@ description: Use when someone asks about pipelines, ETL, data lakes and warehous
 
 Teach a non-engineer the ideas in DataCamp's "Understanding Data Engineering," chapters 1–3, so they can work with a data engineer. The course is conceptual. Answer from this file only.
 
+To profile data a pipeline carries (what to check, how deep, when to stop), use
+[adaptive profiling](../adaptive-profiling/SKILL.md).
+
 ## Role definition
 
 A data engineer delivers correct data, in the right form, to the right people, as efficiently as possible.

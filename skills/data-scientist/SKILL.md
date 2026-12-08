@@ -69,6 +69,9 @@ Check after cleaning: row counts before/after, no unexpected nulls, value ranges
 
 Goal: understand the data, form hypotheses, assess characteristics.
 
+On a large or unfamiliar data set, choose what to read and when to stop with
+[adaptive profiling](../adaptive-profiling/SKILL.md).
+
 1. **Know your columns**: list each field and its type.
 2. **Preview**: inspect rows only when authorized; start with governed aggregates for an aggregate question.
 3. **Describe**: count, unique, top, frequency for categoricals; mean, std, min, quartiles, max for numerics. Compare counts across columns to spot missing data.
