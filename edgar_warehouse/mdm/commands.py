@@ -26,6 +26,7 @@ def prepare_capture(args) -> int:
         as_of=args.as_of,
         revision=args.revision,
         force=args.all,
+        defer_builds=args.defer_builds,
     )
     print(json.dumps(report, sort_keys=True))
     return 0

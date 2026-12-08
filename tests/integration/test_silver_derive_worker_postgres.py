@@ -339,3 +339,34 @@ class Master2:
 
     def held_back(self, paths):
         return iter(())
+
+
+def test_a_deferred_build_leaves_the_table_as_it_is_and_its_receipt_says_so(silver_store):
+    land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
+    unit = envelope("line_items")
+    unit["keys"]["deferred"] = "true"
+    store = Artifacts()
+
+    written = silver_derive.execute(unit, store)
+
+    assert json.loads(store.verified(written)) == {"version": 1, "build": "line_items", "table": "company_line_item",
+                                                   "deferred": True}
+    with silver_store.connect() as conn:
+        assert conn.execute(text("select count(*) from silver.company_line_item")).scalar() == 0
+    assert silver_derive.check({**unit, "candidate": written}, store)[0] == {"silver.derived": True}
+
+
+def test_one_rebuild_after_the_loads_builds_every_derived_table(silver_store):
+    land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
+
+    built = silver_derive.rebuild(silver_store, Master())
+
+    assert list(built) == ["company_line_item", "company_line_item_input", "company_measure", "company_measure_input"]
+    with silver_store.connect() as conn:
+        for table, rows in built.items():
+            assert conn.execute(text(f"select count(*) from silver.{table}")).scalar() == rows
+    assert built["company_line_item"] > 0 and built["company_measure"] > 0
+
+
+def test_a_rebuild_of_a_store_with_no_facts_builds_nothing(silver_store):
+    assert silver_derive.rebuild(silver_store, Master()) == {}

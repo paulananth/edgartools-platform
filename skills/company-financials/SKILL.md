@@ -247,7 +247,8 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 filers' files in slices of at most 8 MiB), `land` (`silver.land`: the reading's
 `company_fact` table into silver, once per filer file), `line_items` and
 `measures` (`silver.derive`: each derived table rebuilt whole), and `processed`
-(`journal.record`). The Change Journal skips a file recorded under the same
+(`journal.record`). A load that is one of several defers the derived builds, and the finish
+builds them once (`silver derive`). The Change Journal skips a file recorded under the same
 rules and content, and a changed facts, line-item or measure rule is a new
 processing identity. A run with no changed file does not start. A run that has
 one rebuilds both derived tables for every company: both are snapshots, and the

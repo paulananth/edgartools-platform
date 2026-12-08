@@ -98,11 +98,11 @@ def test_every_subpipeline_of_the_load_jobs_can_finish_with_none_waiting_on_itse
     """A subpipeline runs once what it waits for is done: no two subpipelines wait on each other."""
     assert chain.wait_problems(SUBPIPELINES) == []
 
-def test_the_chain_builds_the_links_table_once_after_the_loads_and_no_target_builds_it():
+def test_the_chain_builds_the_derived_and_links_tables_once_after_the_loads():
     builds = sorted(f"{s}/{t}" for (s, t), body in targets().items()
                     if any((x.get("input") or {}).get("keys", {}).get("build") == "links" for x in body["steps"]))
     assert builds == []
-    assert all("--no-links" in chain.arguments(one) for subpipeline in SUBPIPELINES for one in chain.loads(subpipeline))
+    assert all("--defer-builds" in chain.arguments(one) for subpipeline in SUBPIPELINES for one in chain.loads(subpipeline))
     calls = []
     original = chain.run
     chain.run = lambda args, env, log=None: calls.append(args) or 0
@@ -110,7 +110,7 @@ def test_the_chain_builds_the_links_table_once_after_the_loads_and_no_target_bui
         chain.finish({}, Path("/dev/null"))
     finally:
         chain.run = original
-    assert calls == [["mdm", "build-lookups"], ["silver", "links"]]  # a silver row finds its master by a join: no master id is filled afterwards
+    assert calls == [["mdm", "build-lookups"], ["silver", "derive"], ["silver", "links"]]  # a silver row finds its master by a join: no master id is filled afterwards
 
 
 @pytest.mark.parametrize("later, earlier", [
@@ -1151,7 +1151,7 @@ def test_the_finish_brings_the_lookups_up_to_date_before_the_links(monkeypatch):
     monkeypatch.setattr(chain, "run", lambda args, env, log=None: calls.append(args) or 0)
     monkeypatch.setattr(chain, "note", lambda message, state: None)
     assert chain.finish({}, Path("/dev/null")) is True
-    assert calls == [["mdm", "build-lookups"], ["silver", "links"]]
+    assert calls == [["mdm", "build-lookups"], ["silver", "derive"], ["silver", "links"]]
 
 
 def test_the_lookups_flag_is_refused_because_the_finish_always_builds_them(monkeypatch, capsys):
