@@ -318,6 +318,11 @@ Work it out from counts before starting:
 
    **Rule:** a merge that saved every batch can still die writing the receipt if that step reads every payload at once; count applied batches before blaming the saves, and measure a merge that has never run (a rerun that only writes the receipt measures nothing about saving).
 
+### Estimate first
+
+Before a load of many deliveries, a long capture or a backfill, estimate it with
+[performance-tuning](../performance-tuning/SKILL.md#estimate-before-starting) and say the estimate.
+
 ### While a load runs
 
 - **A long run shows its progress.** Sample any run over ten minutes in its first two minutes with
