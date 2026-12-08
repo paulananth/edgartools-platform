@@ -318,17 +318,10 @@ Work it out from counts before starting:
 
    **Rule:** a merge that saved every batch can still die writing the receipt if that step reads every payload at once; count applied batches before blaming the saves, and measure a merge that has never run (a rerun that only writes the receipt measures nothing about saving).
 
-### Estimate before a load of many deliveries or a long capture
+### Estimate first
 
-- **Find the work each run repeats whatever its size**: a table rebuilt whole, a build over every master. When each
-  delivery is a run, that cost is multiplied by the deliveries and grows with the store. Read the target's steps and its
-  domain skill for it, and move it to run once after the loads before loading.
-- **Time an early delivery and a late one** on a disposable store, at least one after the store holds much of what it
-  will. Multiply by the delivery count, compare with the load's window and the machine's hour limit, and say the estimate
-  before starting. A test that proves the files are read says nothing about how long the load takes.
-- **Know what one captured file holds before capturing a date range.** A file that is an entity's whole history as of
-  now is fetched once an entity, not once for each day it filed. Estimate requests, bytes and free disk from the first
-  days, and stop when they do not fit.
+Before a load of many deliveries, a long capture or a backfill, estimate it with
+[performance-tuning](../performance-tuning/SKILL.md#estimate-before-starting) and say the estimate.
 
 ### While a load runs
 

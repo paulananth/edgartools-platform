@@ -254,7 +254,7 @@ one rebuilds both derived tables for every company: both are snapshots, and the
 writer removes any row a delivery lacks, so a delivery of some companies would
 remove the rest. Rebuilding only the changed companies needs a writer that
 replaces by partition (`company_key`); that is not built. The rebuild costs the whole store each run, so
-many deliveries loaded one run each repeat it every time ([estimate before the load](../data-operations/SKILL.md#estimate-before-a-load-of-many-deliveries-or-a-long-capture)).
+many deliveries loaded one run each repeat it every time ([estimate before the load](../performance-tuning/SKILL.md#estimate-before-starting)).
 
 ## RDM code sets and their sources
 
