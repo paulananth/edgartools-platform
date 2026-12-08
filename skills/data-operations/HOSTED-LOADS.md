@@ -69,7 +69,7 @@ without waiting for it, and publishes it to both registries; a load only reads i
 - **On AWS (a whole load, and any large write):** one execution of the `edgartools-prod-load-run` state machine, started from anywhere, with no checkout
   and no Mac:
   `aws stepfunctions start-execution --region us-east-1 --state-machine-arn arn:aws:states:us-east-1:690839588395:stateMachine:edgartools-prod-load-run --name aws-<date ET>`.
-  The execution's name is the run's label (lowercase letters, digits and hyphens; never one used before). Optional `--input` JSON: `steps`, `inlanes`,
+  The execution's name is the run's label (lowercase letters, digits and hyphens; never one used before). Optional `--input` JSON: `steps` (taken by the lanes at once; `"inlanes": false` runs them in order), `inlanes`,
   `plan`, `force`, `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every subpipeline, read only, and
   `{"steps": ["<subpipeline>"], "plan": true}` one subpipeline. Each AWS task starts with an empty state file, so named `steps` start only with every subpipeline they
   wait for named before them (`waits_for` in `rules/load-jobs.yaml`): build the input with
@@ -91,8 +91,7 @@ without waiting for it, and publishes it to both registries; a load only reads i
   worker, runs readiness, then every lane and the finish. Stop OpenMetadata first: its stack (about 1.3 GB of heap) and the lanes share the container runtime's memory.
 - **Both:** no subpipeline names means every lane at once, then the finish. A load runs no plan: its first state is readiness. `--force` (never with
   `--plan`) is force publish for every job of the run, with one time and one revision per job; it gets its own fresh label; run it only when the operator names
-  it, and say the estimate against the 2-hour window first. On the Mac, restart a forced load with `--force --in-lanes <the subpipelines left>`: without
-  `--in-lanes` a forced load repeats every job in full (on AWS the named subpipelines include those they wait for, which are forced again). `LOAD_DEADLINE_HOURS` (default 2) is the operator's window: a miss is reported once, never a stop.
+  it, and say the estimate against the 2-hour window first. Restart a forced load with `--force <the subpipelines left>`: it runs only those, and a forced load that names none repeats every job in full (on AWS the named subpipelines include those they wait for, which are forced again). `LOAD_DEADLINE_HOURS` (default 2) is the operator's window: a miss is reported once, never a stop.
 - **Last, unless a plan, the load refreshes the mirror** so Gold reads it at once; a refresh that fails leaves the load done.
 - **The catalog and Grafana are on the Mac, and no load depends on them.** After a load, `infra/load-pipeline/aws-catalog.sh <run>` publishes each
   done subpipeline's status (it reads the run's log from CloudWatch into a folder it removes). An AWS run's documents are on its task's disk while it runs; the

@@ -170,7 +170,7 @@ def test_without_steps_the_state_machine_runs_every_lane_at_once_and_a_failed_la
     """Measured on Step Functions Local: the three lanes started in the same second; with one failing, the other two ran
     to their end, then the execution failed and the finish did not run."""
     states = json.loads(MACHINE.read_text())["States"]
-    assert states["Mode"]["Choices"][1:] == [{"Variable": "$.steps", "IsPresent": True, "Next": "Begin"}]
+    assert next_state(states["Mode"], {"plan": False}) == "Lanes"
     assert states["Mode"]["Default"] == "Lanes" and states["Lanes"]["Parameters"] == {"action": "lanes", "plan.$": "$.plan", "force.$": "$.force"}
     run = states["Run lanes"]
     assert run["Type"] == "Map" and run["ItemsPath"] == "$.lanes.names" and run["MaxConcurrency"] == 1
@@ -317,16 +317,30 @@ def test_one_load_at_a_time_is_the_state_machines_own_record_and_load_sh_keeps_n
     assert "--status-filter RUNNING" in script and "one load at a time" in script
 
 
-def test_named_steps_with_in_lanes_run_in_their_lanes_at_once_and_a_restart_repeats_nothing_done():
+def next_state(choice_state, given):
+    """The state a Choice picks for `given`, evaluating the rules Step Functions supports here (And, IsPresent, BooleanEquals)."""
+    def holds(rule):
+        if "And" in rule:
+            return all(holds(one) for one in rule["And"])
+        name = rule["Variable"].removeprefix("$.")
+        if "IsPresent" in rule:
+            return (name in given) == rule["IsPresent"]
+        return name in given and given[name] == rule["BooleanEquals"]
+    return next((rule["Next"] for rule in choice_state["Choices"] if holds(rule)), choice_state["Default"])
+
+
+def test_named_steps_run_in_their_lanes_at_once_unless_told_to_run_in_order_and_a_restart_repeats_nothing_done():
     """A forced load ignores the Change Journal, so a restart that runs every step repeats them all (it did: 13 minutes for one job).
-    `--in-lanes` names what is left, and the lanes run those steps at once, as a load does."""
+    Named steps are taken by the lanes at once, as a load does; a run that named them with no `inlanes` ran them one after another
+    for the hour it took (2026-12-07)."""
     states = json.loads(MACHINE.read_text())["States"]
-    assert states["Mode"]["Choices"][0] == {"And": [{"Variable": "$.steps", "IsPresent": True}, {"Variable": "$.inlanes", "IsPresent": True}],
-                                            "Next": "Lanes named"}
+    named = {"steps": ["a1", "b1"], "plan": False}
+    assert next_state(states["Mode"], named) == "Lanes named"
+    assert next_state(states["Mode"], {**named, "inlanes": True}) == "Lanes named"
+    assert next_state(states["Mode"], {**named, "inlanes": False}) == "Begin"
     assert states["Lanes named"]["Parameters"] == {"action": "lanes", "steps.$": "$.steps", "plan.$": "$.plan", "force.$": "$.force"}
     assert states["Lanes named"]["Next"] == "Run lanes" and states["Lanes named"]["ResultPath"] == states["Lanes"]["ResultPath"]
-    script = (MACHINE.parent / "load.sh").read_text()
-    assert "--in-lanes" in script and "inlanes" in script.split("input=", 1)[1]
+    assert "--in-lanes" not in (MACHINE.parent / "load.sh").read_text()
     client = Client([{"action": "lanes", "steps": ["a1", "b1"], "plan": False}])
     started = []
     activity_worker.work(client, "arn", lambda argv: started.append(argv[2:]) or Process(0), tasks=1)
