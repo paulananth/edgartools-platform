@@ -1,7 +1,7 @@
 # data-onboarding: Reconcile shared rules
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P0
 Blocked by: 02, 14, 19, 26
 Labels: wayfinder:task
@@ -39,7 +39,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Align the local phase with the shared rule decision while preserving explicit operator boundaries; verified by document review of the diff to `SKILL.md`, `MAP.md`, `LOAD.md`, `TARGETS.md` and `HANDOFF.md` against the inventory, and by the skill checks under [Validation](#validation). (2026-12-08 06:58 ET)
 - [x] Trace a routine path and a blocked path; confirm no new approval, provider access or switch-on authority was inferred; document traces under [Traces](#traces). No source operation was run. (2026-12-08 06:58 ET)
 - [x] Open decisions B and C below are carried to the operator; decision A is already ruled (tickets 08 and 14) and the text follows it. (2026-12-08 06:58 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. Published as [PR #2507](https://github.com/paulananth/edgartools-platform/pull/2507) (`codex/onboarding-consistent-rules`), with the skill checks under [Validation](#validation) run before the push; its merge waits on all CI checks. (2026-12-08 06:59 ET)
 - [x] Learning → skill: a skill that restates a shared rule says where the rule lives and what it does not authorize, and states completion only as far as the evidence reaches; recorded in [Data Onboarding hard stops](../../../skills/data-onboarding/SKILL.md#hard-stops) and [Operational handoff](../../../skills/data-onboarding/HANDOFF.md). (2026-12-08 06:58 ET)
 
 ## Answer
