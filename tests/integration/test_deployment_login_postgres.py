@@ -358,3 +358,11 @@ def test_a_group_with_a_member_is_never_the_administrator_s_to_set_up(stores, ch
     finally:
         with owner.begin() as conn:
             conn.execute(text(f"DROP ROLE IF EXISTS {middle}"))
+
+
+def test_a_group_whose_deployer_was_removed_is_still_not_the_administrator_s_to_set_up(stores):
+    owner = stores["owner"]
+    with owner.begin() as conn:  # a login retired from the group leaves what it planted
+        conn.execute(text(f"REVOKE {stores['group']} FROM {stores['deployer'].url.username}"))
+    with pytest.raises(Blocked, match="deployment login"):
+        silver.register(owner, table("late_thing"), runtime_role=stores["role"])
