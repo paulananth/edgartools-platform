@@ -1,0 +1,30 @@
+# company_line_item and company_line_item_input are built from their specs and line-items.yaml
+
+Type: task
+Status: open
+Blocked by: 01, 02
+
+## Question
+
+Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the split adjustment into configuration.
+
+## Design to implement
+
+- `silver-company-line-item.yaml` and `silver-company-line-item-input.yaml` carry `build.steps`: the direct, term and
+  computed entries (joined from `values` tables rendered from `line-items.yaml` lists, as `_steps` renders them now),
+  the latest-copy order (`filed DESC, accession_number DESC, uses DESC, unit`), fiscal year of the period end
+  (January to May belongs to the previous year), `split_ranked`, `split_cumulative` and the `_adjusted` step
+  (share counts times, per-share figures divided by, the cumulative ratio; rounded to `split_places`).
+- `line-items.yaml` keeps its meaning; the parts the Python parses (`Entry`, `Term`) become the `values` tables the
+  spec names. `split_places` (10) and the flag matches (`FLAG_MATCH`) move to the file.
+- Both tables come from one query as today: one step list, two final selects.
+- Delete `line_items.py` (`query`, `statements`, `_steps`, `build`, `straight`, `parse`) once proven.
+
+## Parts
+
+- [ ] Parity on the disposable store: both tables equal today's rows (count, keys and every value), answers written once
+- [ ] The existing line-item and split-adjustment tests pass against the configured build
+- [ ] A changed list in `line-items.yaml` changes the chosen concept, shown by a test
+- [ ] The RDM crosswalk test (`line-items.yaml` equals `financial-line-items`) still holds
+- [ ] Python line-item code deleted; `rules check` passes
+- [ ] Learning → skill: company-financials "standard line items" names the spec as the place; or "none"
