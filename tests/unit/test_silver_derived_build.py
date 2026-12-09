@@ -1,6 +1,6 @@
-"""A silver table built from other silver tables is declared in its spec (`build`): the spec checker refuses a build
-that could read anything but its declared tables and values, and a spec file's values are read from the rules file it
-names. Every name and number here is invented."""
+"""A silver table built from other silver tables is declared in its spec (`build`), as data that names no database:
+the spec checker refuses a build that reads anything it does not declare, the declaration compiles for every store
+silver runs on, and a spec file's values are read from the rules file it names. Every name and number is invented."""
 
 from __future__ import annotations
 
@@ -9,12 +9,28 @@ import copy
 import pytest
 
 from edgar_warehouse.control_contract import Blocked
+from edgar_warehouse.silver_writer import derived
 from edgar_warehouse.silver_writer import spec as specs
 from edgar_warehouse.silver_writer.cli import spec_file
 
+PART = {
+    "table": "pair_part",
+    "grain": "one row per pair and line",
+    "why": "The invented rows a derived table reads.",
+    "columns": [{"name": "pair_key", "type": "VARCHAR", "nullable": False},
+                {"name": "line", "type": "BIGINT", "nullable": False},
+                {"name": "amount", "type": "DECIMAL(20,4)", "nullable": False}],
+    "key": ["pair_key", "line"],
+    "links": [],
+    "holds_no_master": True,
+    "time": {"as_of": None, "as_at": "loaded_at", "event_time": None},
+    "partition": [],
+    "load_mode": "append",
+}
+
 SPEC = {
     "table": "pair_total",
-    "definition": "Each pair's total, scaled.",
+    "definition": "Each kept pair's total, scaled.",
     "grain": "one row per pair",
     "why": "An invented derived table.",
     "columns": [{"name": "pair_key", "type": "VARCHAR", "nullable": False},
@@ -31,38 +47,68 @@ SPEC = {
             "scale": {"type": "DECIMAL(10,4)", "value": "1.5"},
             "kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}], "rows": [["a"], ["b"]]},
         },
-        "steps": [{"name": "summed", "sql": "SELECT pair_key, sum(amount) AS amount FROM {pair_part} GROUP BY pair_key"}],
-        "select": "SELECT s.pair_key, s.amount * {scale} AS total FROM summed s JOIN {kept} k USING (pair_key)",
+        "steps": [{"name": "summed", "query": {
+            "from": {"source": "pair_part", "as": "p"},
+            "group_by": ["p.pair_key"],
+            "columns": [{"pair_key": "p.pair_key"}, {"amount": {"sum": "p.amount"}}]}}],
+        "select": {
+            "from": {"source": "summed", "as": "s"},
+            "join": [{"source": "kept", "as": "k", "on": {"eq": ["s.pair_key", "k.pair_key"]}}],
+            "columns": [{"pair_key": "s.pair_key"}, {"total": {"mul": ["s.amount", "scale"]}}]},
     },
 }
 
 
 def changed(**build) -> dict:
     spec = copy.deepcopy(SPEC)
-    spec["build"].update(build)
+    spec["build"].update(copy.deepcopy(build))
     return spec
+
+
+def select(**query) -> dict:
+    return changed(select={**copy.deepcopy(SPEC["build"]["select"]), **query})
 
 
 def test_a_spec_with_a_build_is_a_spec():
     assert specs.check(copy.deepcopy(SPEC))["build"]["reads"] == ["pair_part"]
 
 
-@pytest.mark.parametrize("build, refusal", [
-    ({"select": "SELECT * FROM {other}"}, "names {other}"),
-    ({"select": "SELECT * FROM silver.pair_part"}, "names a table only as {"),
-    ({"select": 'SELECT * FROM "silver"."pair_part"'}, "names a table only as {"),
-    ({"steps": [{"name": "summed", "sql": "SELECT 1"}, {"name": "summed", "sql": "SELECT 2"}]}, "once"),
-    ({"steps": [{"name": "summed", "sql": "SELECT 1; DROP TABLE x"}]}, "one statement"),
-    ({"reads": ["pair_part", "unused"]}, "reads unused"),
-    ({"reads": []}, "reads one or more"),
-    ({"values": {"scale": {"type": "NOT A TYPE", "value": "1"}}}, "No silver type"),
-    ({"values": {"kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}], "rows": [["a", "extra"]]}}}, "one cell a column"),
-    ({"values": {"kept": {"from": {"file": "kept.yaml", "at": "kept"}, "columns": []}}}, "read from its file"),
-    ({"values": {"scale": {"type": "DECIMAL(10,4)", "value": 1.5}}}, "exact decimal"),
+@pytest.mark.parametrize("spec, refusal", [
+    (select(**{"from": {"source": "elsewhere", "as": "s"}}), "'elsewhere', which is none"),
+    (select(**{"from": {"source": "pg_roles", "as": "s"}}), "'pg_roles', which is none"),
+    (changed(steps=[{"name": "summed", "query": {"from": {"source": "later", "as": "l"}, "columns": [{"x": 1}]}},
+                    {"name": "later", "query": SPEC["build"]["steps"][0]["query"]}]), "'later', which is none"),
+    (select(where={"exists": {"from": {"source": "nowhere", "as": "n"}, "columns": [{"x": 1}]}}), "'nowhere', which is none"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": "x.amount"}]), "alias 'x'"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": "s.missing"}]), "s holds"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": {"sql": "1"}}]), "no operation"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": 1.5}]), "a column, a value, or one operation"),
+    (select(columns=[{"pair_key": "s.pair_key"}]), "the table's columns are"),
+    (changed(steps=[SPEC["build"]["steps"][0], SPEC["build"]["steps"][0]]), "once"),
+    (changed(reads=["pair_part", "unused"]), "never reads"),
+    (changed(reads=[]), "reads one or more"),
+    (changed(values={**SPEC["build"]["values"], "scale": {"type": "NOT A TYPE", "value": "1"}}), "No silver type"),
+    (changed(values={**SPEC["build"]["values"], "scale": {"type": "DECIMAL(10,4)", "value": 1.5}}), "exact decimal"),
+    (changed(values={**SPEC["build"]["values"], "kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}],
+                                                          "rows": [["a", "extra"]]}}), "one cell a column"),
+    (changed(values={**SPEC["build"]["values"], "kept": {"from": {"file": "kept.yaml", "at": "kept"}, "columns": []}}),
+     "read from its file"),
 ])
-def test_a_build_that_could_read_beyond_its_declaration_is_refused(build, refusal):
+def test_a_build_that_reads_beyond_its_declaration_or_its_grammar_is_refused(spec, refusal):
     with pytest.raises(Blocked, match=refusal):
-        specs.check(changed(**build))
+        specs.check(spec)
+
+
+def test_a_recursive_step_reads_itself_and_gives_the_columns_its_start_gives():
+    step = {"name": "counted", "recursive": {
+        "start": {"from": {"source": "summed", "as": "s"}, "columns": [{"pair_key": "s.pair_key"}, {"n": 1}]},
+        "then": {"from": {"source": "counted", "as": "c"}, "where": {"lt": ["c.n", 3]},
+                 "columns": [{"pair_key": "c.pair_key"}, {"n": {"add": ["c.n", 1]}}]}}}
+    spec = changed(steps=[*SPEC["build"]["steps"], step])
+    specs.check(spec)
+    spec["build"]["steps"][1]["recursive"]["then"]["columns"] = [{"pair_key": "c.pair_key"}]
+    with pytest.raises(Blocked, match="then gives the columns start gives"):
+        specs.check(spec)
 
 
 def test_a_lookup_takes_its_keys_from_a_table_the_build_reads():
@@ -72,14 +118,24 @@ def test_a_lookup_takes_its_keys_from_a_table_the_build_reads():
         specs.check(spec)
 
 
+@pytest.mark.parametrize("dialect", ["postgresql", "mysql"])
+def test_the_declaration_compiles_for_every_store_silver_runs_on(dialect):
+    from sqlalchemy.dialects import mysql, postgresql
+
+    built = derived.statement(copy.deepcopy(SPEC), {"pair_part": PART}, dialect)
+    text = str(built.compile(dialect={"postgresql": postgresql, "mysql": mysql}[dialect].dialect()))
+    assert [c.key for c in built.selected_columns] == ["pair_key", "total"]
+    assert ("silver.pair_part" in text) == (dialect == "postgresql")  # MySQL's silver is its own database
+
+
 def test_a_spec_file_reads_its_values_from_the_rules_file_it_names(tmp_path):
+    from edgar_warehouse.rules import files
+
     (tmp_path / "kept.yaml").write_text("kept:\n- [a]\n- [c]\nscale: '2.5'\n")
     spec = changed(values={"scale": {"type": "DECIMAL(10,4)", "from": {"file": "kept.yaml", "at": "scale"}},
                            "kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}],
                                     "from": {"file": "kept.yaml", "at": "kept"}}})
     path = tmp_path / "silver-pair-total.yaml"
-    from edgar_warehouse.rules import files
-
     path.write_text(files.dumps(spec))
     values = spec_file(path, None)["build"]["values"]
     assert values == {"scale": {"type": "DECIMAL(10,4)", "value": "2.5"},

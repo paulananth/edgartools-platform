@@ -11,6 +11,7 @@ filled using only configuration").
 
 ## Notes
 
+- The platform is database neutral (operator, 2026-12-09): no rules file or engine path names a database.
 - Domain: silver tables built from other silver tables (`silver.derive`, `workers/silver_derive.py`); skills
   `company-financials`, `data-onboarding`, `refining-rules`, `data-operations`, `bookkeeping`.
 - Onboarding rule: configuration only, ticket first, ask before coding. Approving these tickets is the go-ahead.
@@ -21,7 +22,7 @@ filled using only configuration").
 
 ## Decisions so far
 
-- [A silver table built from other silver tables is declared in its spec](issues/01-derived-table-declared-in-its-spec.md): a `build` section (reads, steps, select, values, lookups) run by `silver_writer/derived.py`; a unit with no `build` runs it
+- [A silver table built from other silver tables is declared in its spec](issues/01-derived-table-declared-in-its-spec.md): a `build` written as data (no SQL text), compiled for PostgreSQL or MySQL; a unit with no `build` runs it
 
 ## Not yet specified
 

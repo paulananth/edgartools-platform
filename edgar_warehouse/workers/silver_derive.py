@@ -68,35 +68,45 @@ def _declared(sink, table: str, reads: str) -> dict:
     return spec
 
 
-def _floor(silver, sink, table: str, source: str, rows: int) -> None:
-    """A build over a source that holds rows gives rows, unless its table may be empty, and only for companies the
-    source holds."""
-    from sqlalchemy import text
+def _silver(dialect: str, name: str, *columns: str):
+    """A silver table by name, for a statement any store compiles: in the `silver` schema, or the silver database."""
+    from sqlalchemy import column, table
 
+    return table(name, *[column(c) for c in columns], schema="silver" if dialect == "postgresql" else None)
+
+
+def _floor(silver, sink, table: str, source: str, rows: int, *, keyed: bool) -> None:
+    """A build over a source that holds rows gives rows, unless its table may be empty; and when both tables hold
+    companies (`keyed`), only for companies the source holds."""
+    from sqlalchemy import exists, func, select
+
+    dialect = silver.dialect.name
+    held, read = _silver(dialect, table, "company_key"), _silver(dialect, source, "company_key")
     with silver.connect() as conn:
-        read = conn.execute(text(f'select count(*) from silver."{source}"')).scalar()
-        strangers = 0
-        keyed = conn.execute(text("select count(*) from information_schema.columns where table_schema = 'silver' "
-                                  "and table_name in (:t, :s) and column_name = 'company_key'"),
-                             {"t": table, "s": source}).scalar()
-        if keyed == 2:  # both tables hold companies
-            strangers = conn.execute(text(  # not exists: `not in` scans the whole source once for every row
-                f'select count(distinct t.company_key) from silver."{table}" t where not exists '
-                f'(select 1 from silver."{source}" s where s.company_key = t.company_key)')).scalar()
-    if read and not rows and not sink.spec(table).get("may_be_empty"):
-        raise ValueError(f"silver.{table} is empty although silver.{source} holds {read} rows")
+        count = conn.execute(select(func.count()).select_from(read)).scalar()
+        strangers = conn.execute(  # not exists: `not in` scans the whole source once for every row
+            select(func.count(held.c.company_key.distinct())).where(
+                ~exists().where(read.c.company_key == held.c.company_key))).scalar() if keyed else 0
+    if count and not rows and not sink.spec(table).get("may_be_empty"):
+        raise ValueError(f"silver.{table} is empty although silver.{source} holds {count} rows")
     if strangers:
         raise ValueError(f"silver.{table} holds {strangers} companies that silver.{source} does not")
 
 
+def _keyed(sink, table: str, source: str) -> bool:
+    """Whether a table and the table it reads both hold companies (`company_key`)."""
+    return all("company_key" in [c["name"] for c in sink.spec(name)["columns"]] for name in (table, source))
+
+
 def _receipt(silver, sink, build: str | None, table: str) -> bytes:
-    """The table as it stands: its rows and a digest of its keys."""
-    from sqlalchemy import text
+    """The table as it stands: its rows and a digest of its keys (each as text)."""
+    from sqlalchemy import select
 
     spec = sink.spec(table)
-    columns = ", ".join(f'"{name}"::text' for name in spec["key"])
+    held = _silver(silver.dialect.name, spec["table"], *spec["key"])
     with silver.connect() as conn:
-        keys = sorted(tuple(row) for row in conn.execute(text(f'select {columns} from silver."{spec["table"]}"')))
+        keys = sorted(tuple(None if v is None else str(v) for v in row)
+                      for row in conn.execute(select(*[held.c[k] for k in spec["key"]])))
     digest = hashlib.sha256(json.dumps(keys, separators=(",", ":")).encode()).hexdigest()
     return json.dumps({"version": 1, "build": build or table, "table": spec["table"], "rows": len(keys),
                        "keys_sha256": digest}, sort_keys=True, separators=(",", ":")).encode()
@@ -125,7 +135,7 @@ def _make(silver, mdm, sink, build: str | None, table: str, reads: str) -> bytes
     else:
         measures.build(silver, sink, lambda keys: measures.from_company(mdm, keys), table=table)
     receipt = _receipt(silver, sink, build, table)
-    _floor(silver, sink, table, reads, json.loads(receipt)["rows"])
+    _floor(silver, sink, table, reads, json.loads(receipt)["rows"], keyed=build is not None or _keyed(sink, table, reads))
     return receipt
 
 
@@ -153,14 +163,15 @@ def builds(sink) -> list[tuple[str | None, str, list[str]]]:
 def rebuild(silver, mdm) -> dict:
     """Build once each derived table that reads a table holding rows, each after the derived tables it reads.
     Returns each built table's row count by name."""
-    from sqlalchemy import text
+    from sqlalchemy import select
 
     from edgar_warehouse.silver_writer.relational import DatabaseSink
 
     sink, built = DatabaseSink(silver), {}
     for build, table, reads in builds(sink):
         with silver.connect() as conn:
-            if all(conn.execute(text(f'select 1 from silver."{read}" limit 1')).first() is None for read in reads):
+            if all(conn.execute(select(1).select_from(_silver(silver.dialect.name, read)).limit(1)).first() is None
+                   for read in reads):
                 continue
         built[table] = json.loads(_make(silver, mdm, sink, build, table, reads[0]))["rows"]
     return built
@@ -199,7 +210,7 @@ def check(envelope: dict, artifacts) -> tuple[dict, list]:
         held = _receipt(silver, sink, build, table)
         if artifacts.verified(envelope["candidate"]) != held:
             raise ValueError("The receipt differs from the table silver holds")
-        _floor(silver, sink, table, reads, json.loads(held)["rows"])
+        _floor(silver, sink, table, reads, json.loads(held)["rows"], keyed=build is not None or _keyed(sink, table, reads))
     finally:
         silver.dispose()
     return {CHECK: True}, []

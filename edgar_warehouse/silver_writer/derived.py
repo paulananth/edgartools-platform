@@ -1,133 +1,247 @@
-"""A silver table built from other silver tables by the SQL its spec declares (`build`).
+"""A silver table built from other silver tables by the query its spec declares (`build`), as data.
 
-A spec's `build` names the silver tables it reads (`reads`), its named steps (`steps`, each one `WITH` step) and the
-statement that gives the table's rows (`select`). A step writes a table it reads, a value or a lookup as `{name}`, and an
-earlier step by its bare name. The statement runs with no schema on its search path, and before it runs, PostgreSQL's
-plan of it is read: a build that would read any table it does not declare is refused.
+The declaration names no database: it is compiled for the store it runs on (SQLAlchemy), and holds no SQL text, so a
+build reads only what it declares. `build` holds:
 
-- `values`: named small tables (`columns` and `rows`) and single values (`type` and `value`), each typed by a logical
-  type. A spec file may take one from a rules file beside it (`from: {file, at}`); the file is read when the spec file
-  is, so the registered spec holds the values themselves.
-- `lookups`: named fields of each key's master, read from MDM by the key's Dataset Contract (`source_code`), for the keys
-  a column of a read table holds (`keys: {table, column}`). Its rows are `key` and each field, as text; a key with no
-  master has no row.
+- `reads`: the silver tables it reads;
+- `values`: named single values (`type`, `value`) and small tables (`columns`, `rows`), each typed by a logical type; a
+  spec file may take one from a rules file beside it (`from: {file, at}`), read when the spec file is, so the registered
+  spec holds the values themselves;
+- `lookups`: named fields of each key's master, read from MDM by the key's Dataset Contract (`source_code`), for the
+  keys a column of a read table holds (`keys: {table, column}`); its rows are `key` and each field, as text;
+- `steps`: named queries, each reading the reads, values, lookups and earlier steps; a step that builds on its own rows
+  is `recursive: {start, then}`, `then` reading the step itself;
+- `select`: the query that gives the table's rows, one output column for each of the table's columns, in order.
 
-The statement is PostgreSQL. The whole table is rebuilt from it: its rows land through the writer.
+A query is `from` (`{source, as}`), `join` (a list of `{source, as, on, left}`), `where`, `group_by`, `having`,
+`distinct` and `columns`: a list of one-entry mappings, each output column's name and its expression, in order (a list,
+since a store's registry may keep a mapping's keys in any order). An expression is:
+
+- `alias.column`; a bare name is a single value; a whole number, true, false or null as written; `{decimal: "0.02"}`
+  and `{text: "x"}` (a binary float is refused: numbers are exact);
+- `{add|sub|mul|div: [a, b, ...]}`, `{eq|ne|lt|le|gt|ge: [a, b]}`, `{and|or: [...]}`, `{not: a}`, `{is_null: a}`;
+- `{case: {when: [[condition, value], ...], else: value}}`, `{cast: [a, logical type]}`;
+- `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`;
+- aggregates `{sum|min|max|count|count_distinct: a}` (`count: "*"` counts rows);
+- `{window: {function, args, partition_by, order_by}}`, `function` one of `WINDOWS`, `order_by` a list of
+  `{asc: a}` or `{desc: a}`;
+- `{exists: query}` and `{in: [a, query]}`, a query that may read the outer query's aliases.
 """
 
 from __future__ import annotations
 
-import re
+import copy
 from decimal import Decimal
 from pathlib import Path
 
 from edgar_warehouse.control_contract import Blocked
 
-from .spec import postgres_type, quote
+from . import spec as specs
 
 BUILD = {"reads", "steps", "select"}
 BUILD_OPTIONAL = {"values", "lookups"}
 LOOKUP = {"source_code", "fields", "keys"}
-_PLACE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
-_NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
-_QUALIFIED = re.compile(r'(?<![\w"])"?silver"?\s*\.', re.IGNORECASE)
+QUERY = {"from", "columns"}
+QUERY_OPTIONAL = {"join", "where", "group_by", "having", "distinct"}
+ARITHMETIC = ("add", "sub", "mul", "div")
+COMPARE = ("eq", "ne", "lt", "le", "gt", "ge")
+AGGREGATES = ("sum", "min", "max", "count", "count_distinct")
+WINDOWS = ("row_number", "rank", "lag", "lead", "sum", "min", "max", "count")
 
 
-# --- SQL text --------------------------------------------------------------------------------------------------------
-
-def lit(text: str | None) -> str:
-    return "NULL" if text is None else "'" + text.replace("'", "''") + "'"
+def _name(value) -> bool:
+    return isinstance(value, str) and value.isidentifier() and value.islower() and len(value.encode()) <= specs.NAME_BYTES
 
 
-def values(columns: str, rows: list[tuple], empty: str) -> str:
-    if not rows:
-        return f"SELECT * FROM (SELECT {empty}) AS v({columns}) WHERE false"
-    return f"SELECT * FROM (VALUES {', '.join('(' + ', '.join(r) + ')' for r in rows)}) AS v({columns})"
-
-
-def query(steps: list[tuple[str, str]], final: str) -> str:
-    """The steps as one statement (PostgreSQL); `WITH RECURSIVE` when a step reads its own rows."""
-    recursive = any(re.search(rf"\b{re.escape(name.split('(')[0])}\b", body) for name, body in steps)
-    return ("WITH RECURSIVE " if recursive else "WITH ") + ",\n".join(f"{name} AS ({body})" for name, body in steps) + "\n" + final
-
-
-def steered(steps: list[tuple[str, str]], final: str) -> list[str]:
-    """The query as one statement, with the planner kept off nested loops for its transaction: left to guess each
-    step's rows, PostgreSQL picks nested loops over millions of rows and never finishes. A session setting, not a
-    temporary table: run-time code issues no DDL. Both statements run in one transaction, or `SET LOCAL` is lost."""
-    return ["SET LOCAL enable_nestloop = off", query(steps, final)]
-
-
-# --- the spec's build ------------------------------------------------------------------------------------------------
+# --- checking the declaration (no store needed) ------------------------------------------------------------------------
 
 def check(spec: dict) -> None:
-    """Refuse a build that could read anything but its declared tables, values and lookups. Raises Blocked."""
+    """Refuse a build that reads anything it does not declare, or that is not one of the expressions above."""
     build = spec["build"]
     if not isinstance(build, dict) or not BUILD <= set(build) or set(build) - BUILD - BUILD_OPTIONAL:
         raise Blocked(f"A build holds {sorted(BUILD)} (and optionally {sorted(BUILD_OPTIONAL)})")
     reads = build["reads"]
-    if not isinstance(reads, list) or not reads or not all(isinstance(r, str) and _NAME.fullmatch(r) for r in reads) \
-            or len(set(reads)) != len(reads):
+    if not isinstance(reads, list) or not reads or not all(_name(r) for r in reads) or len(set(reads)) != len(reads):
         raise Blocked("A build reads one or more silver tables, each named once")
-    named = set(reads)
+    tables: dict = {r: None for r in reads}  # source -> its columns (None: a read, whose own spec names them)
+    scalars: set = set()
     for name, value in (build.get("values") or {}).items():
-        _value(name, value)
-        named.add(_unique(name, named))
+        _unique(name, tables, scalars)
+        if _value(name, value):
+            tables[name] = [c["name"] for c in value["columns"]]
+        else:
+            scalars.add(name)
     for name, lookup in (build.get("lookups") or {}).items():
+        _unique(name, tables, scalars)
         _lookup(name, lookup, reads)
-        named.add(_unique(name, named))
+        tables[name] = ["key", *lookup["fields"]]
     steps = build["steps"]
-    if not isinstance(steps, list) or not all(isinstance(s, dict) and set(s) == {"name", "sql"} for s in steps):
-        raise Blocked("A build's steps are a list of {name, sql}")
-    texts = [s["sql"] for s in steps] + [build["select"]]
+    if not isinstance(steps, list):
+        raise Blocked("A build's steps are a list of {name, query} or {name, recursive: {start, then}}")
+    used: set = set()
     for step in steps:
-        if not isinstance(step["name"], str) or not _NAME.fullmatch(step["name"]):
-            raise Blocked(f"A step's name is lower-case letters, digits and _: {step['name']!r}")
-        named.add(_unique(step["name"], named))
-    used = set()
-    for sql in texts:
-        if not isinstance(sql, str) or not sql.strip():
-            raise Blocked("A step's sql and the build's select are SQL text")
-        if ";" in sql:
-            raise Blocked("A step's sql and the build's select are one statement each, with no ;")
-        if _QUALIFIED.search(sql):
-            raise Blocked("A build names a table only as {table}, one it reads: never by its schema")
-        for place in _PLACE.findall(sql):
-            if place not in set(reads) | set(build.get("values") or {}) | set(build.get("lookups") or {}):
-                raise Blocked(f"A build names {{{place}}}, which is none of its reads, values or lookups")
-            used.add(place)
-    unused = set(reads) - used
+        if not isinstance(step, dict) or set(step) not in ({"name", "query"}, {"name", "recursive"}):
+            raise Blocked(f"A step holds its name and a query, or its name and recursive: {step!r}")
+        name = step["name"]
+        _unique(name, tables, scalars)
+        if "query" in step:
+            tables[name] = _query(step["query"], tables, scalars, {}, used)
+            continue
+        recursive = step["recursive"]
+        if not isinstance(recursive, dict) or set(recursive) != {"start", "then"}:
+            raise Blocked(f"Step {name}: recursive holds start and then")
+        tables[name] = _query(recursive["start"], tables, scalars, {}, used)
+        if _query(recursive["then"], tables, scalars, {}, used) != tables[name]:
+            raise Blocked(f"Step {name}: then gives the columns start gives, in order")
+    columns = _query(build["select"], tables, scalars, {}, used)
+    if columns != [c["name"] for c in spec["columns"]]:
+        raise Blocked(f"The build's select gives {columns}; the table's columns are {[c['name'] for c in spec['columns']]}")
+    unused = (set(reads) | set(build.get("values") or {}) | set(build.get("lookups") or {})) - used
     if unused:
-        raise Blocked(f"A build reads unused tables: {sorted(unused)}")
+        raise Blocked(f"A build declares what it never reads: {sorted(unused)}")
 
 
-def _unique(name: str, named: set) -> str:
-    if name in named:
-        raise Blocked(f"A build names {name} once: a read, a value, a lookup and a step each have their own name")
-    return name
+def _unique(name, tables: dict, scalars: set) -> None:
+    if not _name(name) or name in tables or name in scalars:
+        raise Blocked(f"A build names {name!r} once: a read, a value, a lookup and a step each have their own lower-case name")
 
 
-def _value(name: str, value) -> None:
-    if not _NAME.fullmatch(str(name)) or not isinstance(value, dict):
-        raise Blocked(f"A value is named in lower-case and holds its type and value, or its columns and rows: {name!r}")
+def _query(query, tables: dict, scalars: set, outer: dict, used: set) -> list[str]:
+    """The query's output columns; refuses a source, alias or column it does not know."""
+    if not isinstance(query, dict) or not QUERY <= set(query) or set(query) - QUERY - QUERY_OPTIONAL:
+        raise Blocked(f"A query holds {sorted(QUERY)} (and optionally {sorted(QUERY_OPTIONAL)}): {query!r}")
+    aliases = dict(outer)
+    for item in [query["from"], *(query.get("join") or [])]:
+        keys = {"source", "as"} if item is query["from"] else {"source", "as", "on"}
+        if not isinstance(item, dict) or not keys <= set(item) or set(item) - keys - {"left"}:
+            raise Blocked(f"A source holds {sorted(keys)}: {item!r}")
+        if item["source"] not in tables:
+            raise Blocked(f"A query reads {item['source']!r}, which is none of the build's reads, values, lookups or "
+                          "earlier steps")
+        if not _name(item["as"]) or (item["as"] in aliases and item["as"] not in outer):
+            raise Blocked(f"A query names each alias once: {item['as']!r}")
+        used.add(item["source"])
+        aliases[item["as"]] = tables[item["source"]]
+    for item in query.get("join") or []:
+        _expression(item["on"], aliases, scalars, tables, used)
+    for part in ("where", "having"):
+        if part in query:
+            _expression(query[part], aliases, scalars, tables, used)
+    for expression in query.get("group_by") or []:
+        _expression(expression, aliases, scalars, tables, used)
+    if "distinct" in query and query["distinct"] is not True:
+        raise Blocked("distinct is true, or left out")
+    columns = _columns(query)
+    for expression in columns.values():
+        _expression(expression, aliases, scalars, tables, used)
+    return list(columns)
+
+
+def _columns(query: dict) -> dict:
+    """A query's output columns, name -> expression, in order: `columns` is a list of one-entry mappings."""
+    columns = query["columns"]
+    if not isinstance(columns, list) or not columns or not all(isinstance(c, dict) and len(c) == 1 for c in columns):
+        raise Blocked("A query's columns are a list, each entry one output column's name and its expression")
+    found = {name: expression for column in columns for name, expression in column.items()}
+    if len(found) != len(columns) or not all(_name(c) for c in found):
+        raise Blocked(f"A query names each output column once, in lower-case: {list(found)}")
+    return found
+
+
+def _expression(node, aliases: dict, scalars: set, tables: dict, used: set) -> None:
+    def each(items):
+        for item in items:
+            _expression(item, aliases, scalars, tables, used)
+
+    if node is None or isinstance(node, bool) or type(node) is int:
+        return
+    if isinstance(node, str):
+        if "." in node:
+            alias, column = node.split(".", 1)
+            if alias not in aliases:
+                raise Blocked(f"{node!r} names alias {alias!r}, which the query does not read")
+            if aliases[alias] is not None and column not in aliases[alias]:
+                raise Blocked(f"{node!r}: {alias} holds {aliases[alias]}")
+            return
+        if node not in scalars:
+            raise Blocked(f"{node!r} is no single value of the build: a column is written alias.column")
+        used.add(node)
+        return
+    if not isinstance(node, dict) or len(node) != 1:
+        raise Blocked(f"An expression is a column, a value, or one operation: {node!r}")
+    (op, arg), = node.items()
+    if op == "decimal":
+        if not isinstance(arg, str):
+            raise Blocked("decimal is written as text: {decimal: '0.02'}")
+        Decimal(arg)
+    elif op == "text":
+        if not isinstance(arg, str):
+            raise Blocked("text is written as text")
+    elif op in ARITHMETIC or op in ("and", "or", "coalesce"):
+        if not isinstance(arg, list) or len(arg) < 2:
+            raise Blocked(f"{op} takes two or more expressions")
+        each(arg)
+    elif op in COMPARE or op == "round":
+        if not isinstance(arg, list) or len(arg) != 2:
+            raise Blocked(f"{op} takes two expressions")
+        each(arg)
+    elif op in ("not", "is_null", "abs") or op in AGGREGATES:
+        if not (op == "count" and arg == "*"):
+            _expression(arg, aliases, scalars, tables, used)
+    elif op == "cast":
+        if not isinstance(arg, list) or len(arg) != 2 or not isinstance(arg[1], str):
+            raise Blocked("cast takes an expression and a logical type")
+        specs.postgres_type(arg[1])  # refuses an unknown logical type
+        _expression(arg[0], aliases, scalars, tables, used)
+    elif op == "case":
+        if not isinstance(arg, dict) or set(arg) - {"when", "else"} or not arg.get("when") \
+                or not all(isinstance(w, list) and len(w) == 2 for w in arg["when"]):
+            raise Blocked("case holds when (a list of [condition, value]) and optionally else")
+        each([part for pair in arg["when"] for part in pair])
+        _expression(arg.get("else"), aliases, scalars, tables, used)
+    elif op == "window":
+        if not isinstance(arg, dict) or arg.get("function") not in WINDOWS \
+                or set(arg) - {"function", "args", "partition_by", "order_by"}:
+            raise Blocked(f"window holds function (one of {WINDOWS}), args, partition_by and order_by")
+        each(arg.get("args") or [])
+        each(arg.get("partition_by") or [])
+        for order in arg.get("order_by") or []:
+            if not isinstance(order, dict) or len(order) != 1 or next(iter(order)) not in ("asc", "desc"):
+                raise Blocked("An order is {asc: expression} or {desc: expression}")
+            _expression(next(iter(order.values())), aliases, scalars, tables, used)
+    elif op == "exists":
+        _query(arg, tables, scalars, aliases, used)
+    elif op == "in":
+        if not isinstance(arg, list) or len(arg) != 2 or len(_query(arg[1], tables, scalars, aliases, used)) != 1:
+            raise Blocked("in takes an expression and a query of one column")
+        _expression(arg[0], aliases, scalars, tables, used)
+    else:
+        raise Blocked(f"{op!r} is no operation a build knows")
+
+
+def _value(name: str, value) -> bool:
+    """Check a declared value; True when it is a table."""
+    if not isinstance(value, dict):
+        raise Blocked(f"Value {name} holds its type and value, or its columns and rows")
     if "from" in value:
         raise Blocked(f"Value {name} is read from its file when the spec file is read: register the spec from its file")
     if set(value) == {"type", "value"}:
-        postgres_type(value["type"])
+        specs.postgres_type(value["type"])
         _cell(value["value"], name)
-        return
+        return False
     if set(value) != {"columns", "rows"} or not isinstance(value["columns"], list) or not value["columns"] \
             or not isinstance(value["rows"], list):
         raise Blocked(f"Value {name} holds type and value, or columns and rows")
     for column in value["columns"]:
-        if not isinstance(column, dict) or set(column) != {"name", "type"} or not _NAME.fullmatch(str(column["name"])):
+        if not isinstance(column, dict) or set(column) != {"name", "type"} or not _name(column["name"]):
             raise Blocked(f"Value {name}: a column holds its name and type")
-        postgres_type(column["type"])
+        specs.postgres_type(column["type"])
     for row in value["rows"]:
         if not isinstance(row, list) or len(row) != len(value["columns"]):
             raise Blocked(f"Value {name}: a row holds one cell a column")
         for cell in row:
             _cell(cell, name)
+    return True
 
 
 def _cell(cell, name: str) -> None:
@@ -137,13 +251,12 @@ def _cell(cell, name: str) -> None:
 
 
 def _lookup(name: str, lookup, reads: list) -> None:
-    if not _NAME.fullmatch(str(name)) or not isinstance(lookup, dict) or set(lookup) != LOOKUP:
+    if not isinstance(lookup, dict) or set(lookup) != LOOKUP:
         raise Blocked(f"A lookup holds {sorted(LOOKUP)}: {name!r}")
     if not isinstance(lookup["source_code"], str) or not lookup["source_code"]:
         raise Blocked(f"Lookup {name}: source_code names the Dataset Contract whose record key the column holds")
     fields = lookup["fields"]
-    if not isinstance(fields, list) or not fields or not all(isinstance(f, str) and _NAME.fullmatch(f) for f in fields) \
-            or "key" in fields:
+    if not isinstance(fields, list) or not fields or not all(_name(f) for f in fields) or "key" in fields:
         raise Blocked(f"Lookup {name}: fields names the master's fields, other than key")
     keys = lookup["keys"]
     if not isinstance(keys, dict) or set(keys) != {"table", "column"} or keys["table"] not in reads:
@@ -175,44 +288,143 @@ def resolve(spec: dict, folder: Path) -> dict:
     return spec
 
 
-# --- running it ------------------------------------------------------------------------------------------------------
+# --- compiling it for a store ---------------------------------------------------------------------------------------
 
-def _literal(cell, logical: str) -> str:
-    if cell is None:
-        text = "NULL"
-    elif isinstance(cell, bool):
-        text = "true" if cell else "false"
-    else:
-        text = lit(str(cell))
-    return f"CAST({text} AS {postgres_type(logical)})"
+def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str, dict[str, dict]] | None = None):
+    """The build as one SQLAlchemy statement for `dialect`. `reads` holds each read table's registered spec; `found`
+    each lookup's rows (key -> {field: value})."""
+    from sqlalchemy import String, and_, case, cast, exists, false, func, literal, not_, null, or_, select, true, union_all
 
+    from .tables import data_table, logical_type
 
-def _table(columns: list[dict], rows: list[list]) -> str:
-    names = ", ".join(quote(c["name"]) for c in columns)
-    typed = [tuple(_literal(cell, c["type"]) for cell, c in zip(row, columns)) for row in rows]
-    return f"({values(names, typed, ', '.join(_literal(None, c['type']) for c in columns))})"
-
-
-def statements(spec: dict, found: dict[str, dict[str, dict]] | None = None) -> list[str]:
-    """The build as the statements one transaction runs. `found` holds each lookup's rows: key -> {field: value}."""
     build, found = spec["build"], found or {}
-    places = {table: f"silver.{quote(table)}" for table in build["reads"]}
+    tables, scalars = {}, {}
+    for name in build["reads"]:
+        tables[name] = data_table(reads[name], dialect)
+
+    def cast_type(logical):
+        """The type a cast names: a text cast is a plain string, since a store refuses a column's collation in a cast."""
+        return String() if specs.postgres_type(logical) == "text" else logical_type(logical, dialect)
+
+    def typed(cell, logical):
+        kind = cast_type(logical)
+        if cell is None:
+            return cast(null(), kind)
+        return cast(literal(cell if isinstance(cell, (bool, int)) else str(cell)), kind)
+
+    def rows_of(name, columns, rows):
+        if not rows:
+            return select(*[typed(None, c["type"]).label(c["name"]) for c in columns]).where(false()).subquery(name)
+        selects = [select(*[typed(cell, c["type"]).label(c["name"]) for cell, c in zip(row, columns)]) for row in rows]
+        return (selects[0] if len(selects) == 1 else union_all(*selects)).subquery(name)
+
     for name, value in (build.get("values") or {}).items():
-        places[name] = _literal(value["value"], value["type"]) if "type" in value else _table(value["columns"], value["rows"])
+        if "type" in value:
+            scalars[name] = typed(value["value"], value["type"])
+        else:
+            tables[name] = rows_of(name, value["columns"], value["rows"])
     for name, lookup in (build.get("lookups") or {}).items():
         columns = [{"name": "key", "type": "VARCHAR"}] + [{"name": f, "type": "VARCHAR"} for f in lookup["fields"]]
         rows = [[key, *[None if body.get(f) is None else str(body[f]) for f in lookup["fields"]]]
                 for key, body in sorted(found.get(name, {}).items())]
-        places[name] = _table(columns, rows)
+        tables[name] = rows_of(name, columns, rows)
 
-    def placed(sql: str) -> str:
-        return _PLACE.sub(lambda m: places[m.group(1)], sql)
+    named = iter(range(1, 1 << 62))
 
-    steering, statement = steered([(s["name"], placed(s["sql"])) for s in build["steps"]], placed(build["select"]))
-    # No schema on the path: a bare name is found only among the steps and pg_catalog; `run` refuses any table the plan
-    # reads beyond the declared ones, however it is named.
-    return [steering, "SET LOCAL search_path = pg_catalog", statement]
+    def aliased(item):
+        """A use of a source under its declared alias; its SQL name is made unique, since one step read twice (its
+        recursive part and a later query) must not share a name."""
+        return tables[item["source"]].alias(f"{item['as']}_{next(named)}")
 
+    def query(q, outer):
+        aliases = dict(outer)
+        first = q["from"]
+        joined = aliases[first["as"]] = aliased(first)
+        for item in q.get("join") or []:
+            aliases[item["as"]] = aliased(item)
+        for item in q.get("join") or []:
+            joined = joined.join(aliases[item["as"]], expression(item["on"], aliases), isouter=bool(item.get("left")))
+        sel = select(*[expression(e, aliases).label(name) for name, e in _columns(q).items()]).select_from(joined)
+        if "where" in q:
+            sel = sel.where(expression(q["where"], aliases))
+        if q.get("group_by"):
+            sel = sel.group_by(*[expression(e, aliases) for e in q["group_by"]])
+        if "having" in q:
+            sel = sel.having(expression(q["having"], aliases))
+        return sel.distinct() if q.get("distinct") else sel
+
+    def expression(node, aliases):
+        if node is None:
+            return null()
+        if isinstance(node, bool):
+            return true() if node else false()
+        if type(node) is int:
+            return literal(node)
+        if isinstance(node, str):
+            if "." in node:
+                alias, column = node.split(".", 1)
+                return aliases[alias].c[column]
+            return scalars[node]
+        (op, arg), = node.items()
+        if op == "decimal":
+            return literal(Decimal(arg))
+        if op == "text":
+            return literal(arg)
+        if op in ARITHMETIC:
+            values = [expression(a, aliases) for a in arg]
+            out = values[0]
+            for v in values[1:]:
+                out = {"add": out + v, "sub": out - v, "mul": out * v, "div": out / v}[op]
+            return out
+        if op in COMPARE:
+            a, b = (expression(x, aliases) for x in arg)
+            return {"eq": a == b, "ne": a != b, "lt": a < b, "le": a <= b, "gt": a > b, "ge": a >= b}[op]
+        if op in ("and", "or"):
+            return (and_ if op == "and" else or_)(*[expression(a, aliases) for a in arg])
+        if op == "not":
+            return not_(expression(arg, aliases))
+        if op == "is_null":
+            return expression(arg, aliases).is_(None)
+        if op == "abs":
+            return func.abs(expression(arg, aliases))
+        if op == "round":
+            return func.round(expression(arg[0], aliases), expression(arg[1], aliases))
+        if op == "coalesce":
+            return func.coalesce(*[expression(a, aliases) for a in arg])
+        if op == "cast":
+            return cast(expression(arg[0], aliases), cast_type(arg[1]))
+        if op == "case":
+            whens = [(expression(c, aliases), expression(v, aliases)) for c, v in arg["when"]]
+            return case(*whens, else_=expression(arg.get("else"), aliases))
+        if op == "count" and arg == "*":
+            return func.count()
+        if op == "count_distinct":
+            return func.count(expression(arg, aliases).distinct())
+        if op in AGGREGATES:
+            return getattr(func, op)(expression(arg, aliases))
+        if op == "window":
+            call = getattr(func, arg["function"])(*[expression(a, aliases) for a in arg.get("args") or []])
+            order = [expression(o["desc"], aliases).desc() if "desc" in o else expression(o["asc"], aliases)
+                     for o in arg.get("order_by") or []]
+            return call.over(partition_by=[expression(p, aliases) for p in arg.get("partition_by") or []] or None,
+                             order_by=order or None)
+        if op == "exists":
+            return exists(query(arg, aliases))
+        if op == "in":
+            return expression(arg[0], aliases).in_(query(arg[1], aliases))
+        raise Blocked(f"{op!r} is no operation a build knows")
+
+    for step in build["steps"]:
+        if "query" in step:
+            tables[step["name"]] = query(step["query"], {}).cte(step["name"])
+            continue
+        start = query(step["recursive"]["start"], {}).cte(step["name"], recursive=True)
+        tables[step["name"]] = start  # `then` reads the step itself
+        tables[step["name"]] = start.union_all(query(step["recursive"]["then"], {}))
+    return query(build["select"], {})
+
+
+# --- running it ------------------------------------------------------------------------------------------------------
 
 def masters(mdm, source_code: str, keys: set[str], fields: list[str]) -> dict[str, dict]:
     """Each key's master's `fields`, read from MDM by the key's Dataset Contract; a key with no master is left out."""
@@ -232,44 +444,25 @@ def masters(mdm, source_code: str, keys: set[str], fields: list[str]) -> dict[st
 
 def run(silver_engine, mdm_engine, sink, table: str) -> dict:
     """Build `table` from its registered spec's `build` and land its rows through the writer."""
-    from sqlalchemy import text
+    from sqlalchemy import select
 
+    from .tables import data_table
     from .writer import land
 
     spec = sink.spec(table)
     if not spec.get("build"):
         raise Blocked(f"silver.{table} declares no build")
+    dialect = silver_engine.dialect.name
+    reads = {name: sink.spec(name) for name in spec["build"]["reads"]}
     found = {}
     for name, lookup in (spec["build"].get("lookups") or {}).items():
         if mdm_engine is None:
             raise Blocked(f"silver.{table} reads its keys' masters ({name}): source the loader file, which names MDM")
-        keys = lookup["keys"]
+        column = data_table(reads[lookup["keys"]["table"]], dialect).c[lookup["keys"]["column"]]
         with silver_engine.connect() as conn:
-            held = set(conn.scalars(text(f"SELECT DISTINCT {quote(keys['column'])} FROM silver.{quote(keys['table'])}")))
+            held = set(conn.scalars(select(column).distinct()))
         found[name] = masters(mdm_engine, lookup["source_code"], held, lookup["fields"])
-    with silver_engine.connect() as conn, conn.begin():
-        *steps, final = statements(spec, found)
-        for step in steps:  # sent as written: a value's text may hold a colon, which `text` would read as a parameter
-            conn.exec_driver_sql(step)
-        plan = conn.exec_driver_sql("EXPLAIN (VERBOSE, FORMAT JSON) " + final).scalar()
-        outside = relations(plan) - {("silver", t) for t in spec["build"]["reads"]}
-        if outside:
-            raise Blocked(f"silver.{table} reads {['.'.join(r) for r in sorted(outside)]}, which its build does not declare")
-        rows = [dict(r._mapping) for r in conn.exec_driver_sql(final)]
+    built = statement(copy.deepcopy(spec), reads, dialect, found)
+    with silver_engine.connect() as conn:
+        rows = [dict(r._mapping) for r in conn.execute(built)]
     return land(sink, table, rows)
-
-
-def relations(plan) -> set[tuple[str, str]]:
-    """Every table PostgreSQL's plan reads, as (schema, table), from a verbose plan (which names each scan's schema):
-    the planner's own list, so a name the text hides (a quoted or escaped schema, a catalog table) is found too."""
-    import json
-
-    found, nodes = set(), json.loads(plan) if isinstance(plan, str) else plan
-    stack = list(nodes)
-    while stack:
-        node = stack.pop()
-        node = node.get("Plan", node)
-        if "Relation Name" in node:
-            found.add((node.get("Schema", ""), node["Relation Name"]))
-        stack.extend(node.get("Plans", []))  # every child: joins, subqueries and init plans alike
-    return found

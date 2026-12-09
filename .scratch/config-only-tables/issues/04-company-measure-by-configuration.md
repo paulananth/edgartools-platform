@@ -10,6 +10,7 @@ Move `measures._steps`, the windows and growth rules, and the company statement-
 
 ## Design to implement
 
+- Written in ticket 01's structured form, never SQL text (the platform is database neutral).
 - The two specs carry `build.steps` over `company_line_item`: ratios, returns (average and beginning forms), growth
   rates, `fcf`, `operating_income_after_tax`, `invested_capital`, the null reasons in their stated order (not meaningful
   for financial services, missing input, mixed currencies, denominator zero or negative). The ratio, return and growth

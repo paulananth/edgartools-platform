@@ -9,33 +9,43 @@ Blocked by: none
 Today `workers/silver_derive.py` holds `BUILDS` and `SOURCES` dictionaries and calls Python per table. Make the build
 a declaration in the table's silver spec, read by one generic path, so tickets 02 to 04 only move content.
 
-## Design to implement
+## Rulings
 
-- The spec gets a `build` section: `reads` (silver tables), `steps` (ordered named SQL steps, each a `WITH` step), a final
-  `select`, and `values` (named small tables and numbers read from a rules file, rendered as typed `VALUES`).
-  A step names only the declared reads and earlier steps. The rules checker refuses any other table.
-- `silver.derive` takes the table name; it reads the spec, runs the query once, lands the table (rebuilds whole, as
-  today), writes the receipt and runs the empty-source floor, as `_floor` and `_receipt` do now.
-- A `build.lookups` entry reads named fields of each key's master from MDM by the key's Dataset Contract
-  (`source_code`, `fields`, `keys: {table, column}`). Used by ticket 04.
-- A unit that names no `build` (only `silver` and `reads`) runs its table's declared build. `BUILDS`, `SOURCES` and the
-  `if build ==` chain keep only the tables not yet moved: tickets 02 to 04 each remove their own entry, and ticket 04
-  removes what is left.
+- The platform is database neutral (operator, 2026-12-09: "We should not be putting any pg related information in rules
+  or I'm the system. Platform must be database neutral"). A first version held PostgreSQL SQL and settings in the spec;
+  it was stopped before merging.
+- The build is a structured declaration, not SQL text (operator, 2026-12-09, asked "standard SQL or structured
+  declaration": "Structured declaration"): the query is data, which the code compiles for the store it runs on.
+
+## Design as built
+
+- The spec's `build` holds `reads`, `values` (single values and small tables, typed by logical types; a rules file
+  beside the spec may hold them, `from: {file, at}`, read when the spec file is), `lookups` (each key's master fields,
+  read from MDM by its Dataset Contract), `steps` (named queries; `recursive: {start, then}` for one that reads itself)
+  and `select`. A query is `from`, `join`, `where`, `group_by`, `having`, `distinct` and `columns` (a list, in order); an
+  expression is a column, a value, or one named operation (arithmetic, comparison, logic, case, cast, abs, round,
+  coalesce, aggregates, windows, exists, in). `silver_writer/derived.py` documents the grammar.
+- The spec checker refuses, with no store: a source that is no read, value, lookup or earlier step (so an undeclared
+  table, a catalog table, a later step and any cycle), an unknown alias or column, an unknown operation, a binary float,
+  output columns that are not the table's, and anything declared but never read.
+- SQLAlchemy compiles the declaration for the silver store (PostgreSQL or MySQL); there is no SQL text in a rules file.
+- A `silver.derive` unit that names no `build` (only `silver` and `reads`) runs its table's declaration; `rebuild`
+  builds declared tables after the derived tables they read. The worker's receipt and floor are written in SQLAlchemy.
+- `BUILDS`, `SOURCES` and the `if build ==` chain keep only the tables not yet moved: tickets 02 to 04 each remove their
+  own entry, and ticket 04 removes what is left, with the PostgreSQL-only SQL of `edgar_warehouse/financials/`.
 
 ## Parts
 
-- [x] Failing test first: a spec with a two-step build over invented rows lands the expected rows; failed before the change (the spec checker refused the unknown key `build`; `silver_writer.derived` did not exist), passes after (`tests/integration/test_silver_derived_build_postgres.py`) (2026-12-09 16:34 ET)
-- [x] Spec `build` section and its checker: refuses a `{name}` that is no read, value or lookup, a table named by its schema, a name used twice, more than one statement, an unused read, an unknown type and a row of the wrong width (`tests/unit/test_silver_derived_build.py`, 13 tests); a table named bare is found nowhere at run time, since the build runs with no schema on its search path (integration test) (2026-12-09 16:34 ET)
-- [x] Generic derive path: the worker runs a declared build from the unit's `silver` and `reads`, refuses a read the build does not declare and a table with no build; receipt and floor unchanged for the Python builds (`test_silver_derive_worker_postgres.py`, split, line-item and measure tests: 75 passed) (2026-12-09 16:34 ET)
-- [x] `build.lookups` across stores: keys read from a declared table, each key's master fields joined, a key with no master left out, refused with no MDM store; tested with the master read replaced by an invented answer (the MDM read itself is `mastering.reads`, already tested) (2026-12-09 16:34 ET)
-- [x] `rules check --source sec.company-facts` ok; target-manifest, silver-writer and land tests pass; the two storage-adapter files pass on PostgreSQL (13); no table moved (2026-12-09 16:34 ET)
-- [x] Values from a rules file: `from: {file, at}` beside the spec is read when the spec file is, so the registered spec holds the values (unit test) (2026-12-09 16:34 ET)
-- [x] Review fixes: a build that reads any table it does not declare is refused at run time from PostgreSQL's own plan (`EXPLAIN (VERBOSE)`), whatever the name's spelling (another schema, a catalog table bare or named, an escaped schema: 4 cases, each failing with the guard switched off); a binary float is refused as a value; an empty master field is no value, as `from_company` reads it; `rebuild` builds the declared tables too, each after the derived tables it reads (2026-12-09 16:37 ET)
-- [ ] ~~`rules check` refuses a bare undeclared table, a step cycle and a forward step reference~~ deferred: `rules check` has no database to plan the SQL against; these are refused at run time (the plan guard, and PostgreSQL itself for an unknown step), before any row lands
-- [x] Learning → skill: data-onboarding TARGETS says a derived table declares its `build` in its spec (2026-12-09 16:34 ET)
+- [x] Failing test first: a declared build over invented rows lands the expected rows; failed before the change (the spec checker refused the key `build`; `silver_writer.derived` did not exist), passes after on PostgreSQL and MySQL (`tests/silver_storage/test_derived_build.py`, 10 tests on each store through `adapter_test.sh`) (2026-12-09 16:57 ET)
+- [x] The spec checker refuses an undeclared or catalog table, a later step, an unknown alias, column or operation, a float, a wrong column list, a duplicate name and an unused declaration; a recursive step must give its start's columns (`tests/unit/test_silver_derived_build.py`, 22 tests, no store) (2026-12-09 16:57 ET)
+- [x] The declaration compiles for both stores silver supports (unit test per dialect) and runs on both: steps, values, a window, a case, a recursive step, a left-joined lookup (both-store tests) (2026-12-09 16:57 ET)
+- [x] Generic derive path: the worker runs a declared build from the unit's `silver` and `reads`, refuses a read the build does not declare and a table with no build; `rebuild` builds a declared table; receipt and floor in SQLAlchemy; the Python builds' tests pass (derive worker, split, target manifest, silver writer, land: 138 passed) (2026-12-09 16:57 ET)
+- [x] `build.lookups` across stores: keys read from a declared table, each key's master fields joined, an empty field is no value, a key with no master left out, refused with no MDM store; the master read replaced by an invented answer in the test (the MDM read is `mastering.reads`, already tested) (2026-12-09 16:57 ET)
+- [x] Values from a rules file: `from: {file, at}` beside the spec is read when the spec file is, so the registered spec holds the values (unit test) (2026-12-09 16:57 ET)
+- [x] Learning → skill: data-onboarding TARGETS says a derived table declares its build in its spec as data, never SQL text (2026-12-09 16:57 ET)
 
 ## Answer
 
-A silver spec may hold `build`; `edgar_warehouse/silver_writer/derived.py` checks it, renders it and runs it, and a
-`silver.derive` unit that names no `build` runs its table's declaration. The Python builds stay until tickets 02 to 04
-move each table. The derive steps were already declared in the company-facts target; ticket 05 now says so.
+A silver spec may hold `build`, a query written as data; `silver_writer/derived.py` checks it with no store and compiles
+it for PostgreSQL or MySQL through SQLAlchemy. Nothing in a rules file names a database. The Python builds stay until
+tickets 02 to 04 move each table; the derive steps were already declared in the company-facts target (ticket 05 says so).
