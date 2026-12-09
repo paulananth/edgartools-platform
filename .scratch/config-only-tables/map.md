@@ -19,6 +19,8 @@ filled using only configuration").
   gives today, answers written into the test once while the two agree; then the Python is deleted.
 - The build grammar grows with each table ticket: 02 to 04 each add the operations their build needs, store-neutral and
   tested on PostgreSQL and MySQL (ticket 01's every-operation test).
+- Master-side tickets (operator, 2026-12-09: ticket the code that is not a table): 06, 07 and 09 start at once; 08 after 07.
+  Stored ids and pinned versions must come out byte-identical, so each ticket proves its output equal on real values.
 - Order of work: 01 first; 02 to 04 each after 01, in any order (04 after 03 because measures read line items); 05 last.
 - The Python builds stay in place until the table's ticket proves its configured build; each ticket deletes its own code.
 
@@ -31,10 +33,6 @@ filled using only configuration").
 - The silver spec's logical types are validated and mapped by `spec.postgres_type` and its `POSTGRES` table, a
   PostgreSQL name for a store-neutral job (found under the database-neutral rule); a store-neutral name and one mapping
   per store, without changing any table.
-
-- Master-side code that is not a table: SEC-to-GLEIF name-matching passes (`mdm/waterfall.py`,
-  `waterfall_passes.py`), named identifier normalizers (`mdm/adapters.py`), GLEIF publication formats and attestation
-  version (`mdm/gleif_publication.py`). Whether these are in scope is the operator's call.
 
 ## Out of scope
 
