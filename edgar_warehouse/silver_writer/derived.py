@@ -2,7 +2,8 @@
 
 A spec's `build` names the silver tables it reads (`reads`), its named steps (`steps`, each one `WITH` step) and the
 statement that gives the table's rows (`select`). A step writes a table it reads, a value or a lookup as `{name}`, and an
-earlier step by its bare name; nothing else is a table to it: the statement runs with no schema on its search path.
+earlier step by its bare name. The statement runs with no schema on its search path, and before it runs, PostgreSQL's
+plan of it is read: a build that would read any table it does not declare is refused.
 
 - `values`: named small tables (`columns` and `rows`) and single values (`type` and `value`), each typed by a logical
   type. A spec file may take one from a rules file beside it (`from: {file, at}`); the file is read when the spec file
@@ -130,8 +131,9 @@ def _value(name: str, value) -> None:
 
 
 def _cell(cell, name: str) -> None:
-    if not (cell is None or isinstance(cell, (str, int, bool, Decimal)) or type(cell) is float):
-        raise Blocked(f"Value {name}: a cell is text, a number, true or false, or empty")
+    """A cell is exact: a binary float is refused (write a decimal as text, `'0.02'`)."""
+    if not (cell is None or isinstance(cell, (str, int, bool, Decimal))):
+        raise Blocked(f"Value {name}: a cell is text, a whole number, an exact decimal, true or false, or empty")
 
 
 def _lookup(name: str, lookup, reads: list) -> None:
@@ -207,7 +209,8 @@ def statements(spec: dict, found: dict[str, dict[str, dict]] | None = None) -> l
         return _PLACE.sub(lambda m: places[m.group(1)], sql)
 
     steering, statement = steered([(s["name"], placed(s["sql"])) for s in build["steps"]], placed(build["select"]))
-    # No schema on the path: a table the build does not declare is found nowhere (pg_catalog stays searched).
+    # No schema on the path: a bare name is found only among the steps and pg_catalog; `run` refuses any table the plan
+    # reads beyond the declared ones, however it is named.
     return [steering, "SET LOCAL search_path = pg_catalog", statement]
 
 
@@ -223,7 +226,8 @@ def masters(mdm, source_code: str, keys: set[str], fields: list[str]) -> dict[st
     finally:
         store.rollback()
         store.close()
-    return {key: {f: (bodies[master]["fields"].get(f) or {}).get("value") for f in fields} for key, master in bound.items()}
+    return {key: {f: (bodies[master]["fields"].get(f) or {}).get("value") or None for f in fields}  # empty: no value
+            for key, master in bound.items()}
 
 
 def run(silver_engine, mdm_engine, sink, table: str) -> dict:
@@ -247,5 +251,25 @@ def run(silver_engine, mdm_engine, sink, table: str) -> dict:
         *steps, final = statements(spec, found)
         for step in steps:  # sent as written: a value's text may hold a colon, which `text` would read as a parameter
             conn.exec_driver_sql(step)
+        plan = conn.exec_driver_sql("EXPLAIN (VERBOSE, FORMAT JSON) " + final).scalar()
+        outside = relations(plan) - {("silver", t) for t in spec["build"]["reads"]}
+        if outside:
+            raise Blocked(f"silver.{table} reads {['.'.join(r) for r in sorted(outside)]}, which its build does not declare")
         rows = [dict(r._mapping) for r in conn.exec_driver_sql(final)]
     return land(sink, table, rows)
+
+
+def relations(plan) -> set[tuple[str, str]]:
+    """Every table PostgreSQL's plan reads, as (schema, table), from a verbose plan (which names each scan's schema):
+    the planner's own list, so a name the text hides (a quoted or escaped schema, a catalog table) is found too."""
+    import json
+
+    found, nodes = set(), json.loads(plan) if isinstance(plan, str) else plan
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
+        node = node.get("Plan", node)
+        if "Relation Name" in node:
+            found.add((node.get("Schema", ""), node["Relation Name"]))
+        stack.extend(node.get("Plans", []))  # every child: joins, subqueries and init plans alike
+    return found

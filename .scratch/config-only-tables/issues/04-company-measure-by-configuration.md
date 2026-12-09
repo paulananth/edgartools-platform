@@ -21,6 +21,7 @@ Move `measures._steps`, the windows and growth rules, and the company statement-
 
 ## Parts
 
+- [ ] A `values` entry read from a published RDM code set (`corporate-tax-rates`, `sec-place-codes`): ticket 01's `from` reads only a rules file beside the spec (found by ticket 01's review)
 - [ ] Parity on the disposable store: both tables equal today's rows, including every null reason, answers written once
 - [ ] The existing measure tests pass against the configured build
 - [ ] A changed ratio in `measures.yaml` changes the measure, shown by a test

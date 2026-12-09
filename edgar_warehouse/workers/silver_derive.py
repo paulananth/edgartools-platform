@@ -129,19 +129,40 @@ def _make(silver, mdm, sink, build: str | None, table: str, reads: str) -> bytes
     return receipt
 
 
+def builds(sink) -> list[tuple[str | None, str, list[str]]]:
+    """Every derived table the store registered, as (its Python build, or None when its spec declares it; the table;
+    the tables it reads), each after every derived table it reads, in the order found otherwise."""
+    from edgar_warehouse.silver_writer.storage import registered
+
+    held = {row["spec"]["table"]: row["spec"] for row in registered(sink.engine)}
+    pending = [(build, table, [SOURCES[build]]) for build, table in BUILDS.items()]
+    pending += [(None, table, spec["build"]["reads"]) for table, spec in held.items()
+                if spec.get("build") and table not in BUILDS.values()]
+    pending = [item for item in pending if {item[1], *item[2]} <= set(held)]  # a store builds only the tables it registered
+    ordered = []
+    while pending:
+        waiting = {table for _, table, _ in pending}
+        ready = [item for item in pending if not set(item[2]) & (waiting - {item[1]})]
+        if not ready:
+            raise ValueError(f"Derived tables read each other in a cycle: {sorted(waiting)}")
+        ordered += ready
+        pending = [item for item in pending if item not in ready]
+    return ordered
+
+
 def rebuild(silver, mdm) -> dict:
-    """Build once each derived table whose source holds rows, in `BUILDS` order, since a later build reads an earlier
-    one's table. Returns each built table's row count by name."""
+    """Build once each derived table that reads a table holding rows, each after the derived tables it reads.
+    Returns each built table's row count by name."""
     from sqlalchemy import text
 
     from edgar_warehouse.silver_writer.relational import DatabaseSink
 
     sink, built = DatabaseSink(silver), {}
-    for build, table in BUILDS.items():
+    for build, table, reads in builds(sink):
         with silver.connect() as conn:
-            if conn.execute(text(f'select 1 from silver."{SOURCES[build]}" limit 1')).first() is None:
+            if all(conn.execute(text(f'select 1 from silver."{read}" limit 1')).first() is None for read in reads):
                 continue
-        built[table] = json.loads(_make(silver, mdm, sink, build, table, SOURCES[build]))["rows"]
+        built[table] = json.loads(_make(silver, mdm, sink, build, table, reads[0]))["rows"]
     return built
 
 

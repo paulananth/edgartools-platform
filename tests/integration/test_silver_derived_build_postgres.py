@@ -91,6 +91,26 @@ def test_a_step_reads_no_table_but_its_declared_ones(stores):
         derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
 
 
+@pytest.mark.parametrize("outside", [
+    "SELECT 1 FROM public.elsewhere",  # another schema, named
+    "SELECT 1 FROM pg_catalog.pg_roles",  # a catalog table, named
+    "SELECT 1 FROM pg_roles",  # a catalog table, bare: pg_catalog is on the path
+    'SELECT 1 FROM U&"\\0070ublic".elsewhere',  # a schema spelled so no text check finds it
+])
+def test_a_build_that_reads_a_table_it_does_not_declare_is_refused_whatever_its_name(stores, outside):
+    owner, _ = stores
+    with owner.begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS public.elsewhere (pair_key text)"))
+        conn.execute(text(f"GRANT SELECT ON public.elsewhere TO {RUNTIME}"))
+    spec = copy.deepcopy(SPEC)
+    spec["build"]["select"] = (f"SELECT s.pair_key, s.amount * {{scale}} AS total FROM summed s JOIN {{kept}} k "
+                               f"USING (pair_key) WHERE EXISTS ({outside})")
+    runtime = registered(stores, spec)
+    with pytest.raises(Blocked, match="which its build does not declare"):
+        derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
+    assert held(runtime) == {}  # nothing landed
+
+
 def test_a_lookup_joins_each_key_to_its_master_s_fields(stores, monkeypatch):
     spec = copy.deepcopy(SPEC)
     spec["build"]["lookups"] = {"owner": {"source_code": "invented.v1", "fields": ["region"],
@@ -151,3 +171,27 @@ def test_the_worker_refuses_a_table_whose_spec_declares_no_build(stores, monkeyp
     monkeypatch.setattr(runtime, "dispose", lambda: None)
     with pytest.raises(ValueError, match="declares no build"):
         silver_derive.execute(unit(silver="pair_part", unit="pair_part"), Artifacts())
+
+
+def test_one_rebuild_builds_a_declared_table_after_the_tables_it_reads(stores):
+    runtime = registered(stores, copy.deepcopy(SPEC))
+    assert silver_derive.rebuild(runtime, None) == {"pair_total": 2}
+    assert held(runtime) == {"a": Decimal("9.0000"), "b": Decimal("15.0000")}
+
+
+def test_an_empty_master_field_is_no_value(monkeypatch):
+    class Store:
+        def master_bodies(self, entities):
+            return {"m1": {"fields": {"region": {"value": ""}}}, "m2": {"fields": {"region": {"value": "north"}}}}
+
+        def rollback(self):
+            pass
+
+        def close(self):
+            pass
+
+    from edgar_warehouse.mastering import reads, store
+
+    monkeypatch.setattr(store, "open_store", lambda mdm: Store())
+    monkeypatch.setattr(reads, "master_ids", lambda s, code, keys: {"a": "m1", "b": "m2"})
+    assert derived.masters(None, "invented.v1", {"a", "b"}, ["region"]) == {"a": {"region": None}, "b": {"region": "north"}}

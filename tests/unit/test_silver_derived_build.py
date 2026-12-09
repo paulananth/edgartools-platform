@@ -58,6 +58,7 @@ def test_a_spec_with_a_build_is_a_spec():
     ({"values": {"scale": {"type": "NOT A TYPE", "value": "1"}}}, "No silver type"),
     ({"values": {"kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}], "rows": [["a", "extra"]]}}}, "one cell a column"),
     ({"values": {"kept": {"from": {"file": "kept.yaml", "at": "kept"}, "columns": []}}}, "read from its file"),
+    ({"values": {"scale": {"type": "DECIMAL(10,4)", "value": 1.5}}}, "exact decimal"),
 ])
 def test_a_build_that_could_read_beyond_its_declaration_is_refused(build, refusal):
     with pytest.raises(Blocked, match=refusal):

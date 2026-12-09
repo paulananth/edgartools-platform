@@ -30,6 +30,8 @@ a declaration in the table's silver spec, read by one generic path, so tickets 0
 - [x] `build.lookups` across stores: keys read from a declared table, each key's master fields joined, a key with no master left out, refused with no MDM store; tested with the master read replaced by an invented answer (the MDM read itself is `mastering.reads`, already tested) (2026-12-09 16:34 ET)
 - [x] `rules check --source sec.company-facts` ok; target-manifest, silver-writer and land tests pass; the two storage-adapter files pass on PostgreSQL (13); no table moved (2026-12-09 16:34 ET)
 - [x] Values from a rules file: `from: {file, at}` beside the spec is read when the spec file is, so the registered spec holds the values (unit test) (2026-12-09 16:34 ET)
+- [x] Review fixes: a build that reads any table it does not declare is refused at run time from PostgreSQL's own plan (`EXPLAIN (VERBOSE)`), whatever the name's spelling (another schema, a catalog table bare or named, an escaped schema: 4 cases, each failing with the guard switched off); a binary float is refused as a value; an empty master field is no value, as `from_company` reads it; `rebuild` builds the declared tables too, each after the derived tables it reads (2026-12-09 16:37 ET)
+- [ ] ~~`rules check` refuses a bare undeclared table, a step cycle and a forward step reference~~ deferred: `rules check` has no database to plan the SQL against; these are refused at run time (the plan guard, and PostgreSQL itself for an unknown step), before any row lands
 - [x] Learning → skill: data-onboarding TARGETS says a derived table declares its `build` in its spec (2026-12-09 16:34 ET)
 
 ## Answer
