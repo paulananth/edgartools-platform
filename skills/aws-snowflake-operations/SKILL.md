@@ -229,6 +229,8 @@ front of it silently orders by the wrong one, so order by the alias instead.
 - The server log quotes the data a failed statement held: read it only through the monitoring script, which drops those lines.
 - The Snowflake deployer is the key-pair service user for explicitly requested agent deployments. Its connection settings live in
   `~/.config/edgartools/deployer/deployer.env`. The access administrator provisions and revokes the deployer through the access root.
+  The hosted PostgreSQL deployer is another login with its own file, `~/.config/edgartools/hosted/deployer.env`
+  ([connection setup](../data-platform/CONNECTIONS.md)); `deploy-silver.sh` takes that one, never this file.
   GitHub Actions validates repository changes.
 - The deployer uses the platform owner role for DDL and the Gold role to build views from the approved mirror.
   See the [Snowflake deployment runbook](https://github.com/paulananth/edgartools-platform/blob/main/infra/terraform/access/snowflake/README.md#run-snowflake-deployments).
