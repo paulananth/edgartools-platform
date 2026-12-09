@@ -55,11 +55,14 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    under them ends.
    The service is the one the instance's creation saved (snowflake-postgres skill, `pg_connect.py --create`). Wait for
    its hostname to resolve first. Done when the second run prints that every URL names the new instance.
+2a. **One deployment login.** The provision above also makes `deployer` and the group `store_owner`, and hands the group
+   every store schema that exists. After step 3 on a fresh store, run the provision again with `--confirm` so the new schemas
+   are the group's too. From then on a schema change is deployed with `deployer.env`, never `owner.env`.
 2b. **Role guards.** With `owner.env` sourced, `python infra/scripts/harden-hosted-roles.py` lists what each login lacks, and `--confirm` applies it:
    a connection limit per login, statement and idle-transaction timeouts, a `work_mem` ceiling for the loader and the audit classes
    for the logins that change schemas, policy or approvals. Done when it prints that every login role holds its guards. The guards belong to
    the roles, which a reset of the databases keeps, so the step is safe to run again. Read [HOSTED-LOAD-ONETIME.md](../../../skills/data-operations/HOSTED-LOAD-ONETIME.md) before the first load.
-3. **Schemas** (data-platform's step, [STORES.md](../../../skills/data-platform/STORES.md)), each by the owner login, in one shell that holds `owner.env`. Each command finds its store's database by its group: `DATA_URL` for mdm, rdm and silver, `CONTROL_URL` for bookkeeping and the change journal, `CONFIG_URL` for rules:
+3. **Schemas** (data-platform's step, [STORES.md](../../../skills/data-platform/STORES.md)), each by the owner login, in one shell that holds `owner.env`, on a store the deployment group does not own yet (a fresh or reset store; later changes use `deployer.env`). Each command finds its store's database by its group: `DATA_URL` for mdm, rdm and silver, `CONTROL_URL` for bookkeeping and the change journal, `CONFIG_URL` for rules:
    ```bash
    edgar-warehouse mdm init --application-role mdm_runtime
    edgar-warehouse rdm init --runtime-role rdm_runtime
@@ -73,10 +76,10 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    for the mirror; `rdm.published_code` is filled each time a version is published (step 4 publishes them), never edited.
 4. **RDM codes.** With `worker.env` sourced, `python <data-operations skill>/scripts/rdm_restore_published.py`
    (no approval is asked: the operator's standing approval is in the approval record, under an approver other than the drafter, since the store refuses a self-approval).
-   A half-restored RDM cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and run `rdm init` again.
+   A half-restored RDM cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and, with `owner.env`, run `rdm init` again. Once the group owns the stores, drop it with `deployer.env` (the group creates no schema, so `init` stays the owner login's), then hand the new schema over: `provision_hosted_store.py --service <pg service> --confirm`.
    Run it once: a second run is refused at its first insert, since every version exists, and changes nothing; to check, count `rdm.code_set_version` (one per pin) and `rdm.published_code`. Done when every pin reads `pin ok` and
    `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
-5. **Registration login.** With `owner.env` sourced, `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to
+5. **Registration login.** With `owner.env` sourced on a fresh store (`deployer.env` once the group owns it), `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to
    the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role rules_policy_deployer` (named where provisioning made the group) may add to
    `rules.policy` and read it, and nothing else; the loader's role reads it).
 6. **Source configurations.** `edgar-warehouse rules check` (every source, offline), then, with `governance.env`
@@ -85,7 +88,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    may add to `rules.policy` and read it, and nothing else), `edgar-warehouse rules deploy` adds the rules files' policy under its digest
    (`rules deploy --check` says whether it is deployed, and writes nothing). A run whose files' policy is not deployed stops.
    Then apply the approved Silver specs with Data Platform's generic deployment:
-   `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/owner.env`.
+   `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/deployer.env`.
    For a new source, Data Onboarding owns its Silver spec and first-time table
    registration ([TARGETS.md](../../../skills/data-onboarding/TARGETS.md)).
    If a table holds another spec, stop and hand the change to Data Onboarding;

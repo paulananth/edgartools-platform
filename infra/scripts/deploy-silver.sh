@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Deploy silver to a store: migrate the silver database and register every committed
-# silver table spec (sources/*/silver-*.yaml, rules/silver/silver-*.yaml) with the silver owner's connection.
+# silver table spec (sources/*/silver-*.yaml, rules/silver/silver-*.yaml) with a connection that owns silver.
 # Safe to repeat: an unchanged spec changes nothing; a changed one is refused.
 #
 #   bash infra/scripts/deploy-silver.sh <environment-name>      a local test environment
-#   bash infra/scripts/deploy-silver.sh <path to owner.env>  any store, hosted included
+#   bash infra/scripts/deploy-silver.sh <path to deployer.env>  any store, hosted included
 #
 # A local environment must hold silver (create it with `local-test-stores.py up <name>`).
 # Prints table names only, never a connection value.
 set -euo pipefail
 
-name="${1:?usage: deploy-silver.sh <environment-name | path to owner.env>}"
+name="${1:?usage: deploy-silver.sh <environment-name | path to deployer.env>}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 if [[ "$name" == */* ]]; then
   env_file="$name"

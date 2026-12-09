@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from edgar_warehouse.control_contract import Blocked, canonical
+from edgar_warehouse.control_contract import Blocked, canonical, sets_up
 
 
 def _execute_sql(conn, sql):
@@ -16,6 +16,7 @@ def _execute_sql(conn, sql):
 
 
 def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_name: str = "change_journal") -> dict:
+    sets_up(engine, "journal")
     if engine.dialect.name != "postgresql":
         from .storage_migrations import migrate_storage
         return migrate_storage(engine, runtime_role=runtime_role, existing_only=existing_only, database_name=database_name)

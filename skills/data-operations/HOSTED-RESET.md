@@ -97,7 +97,7 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
 4. **Reset.** One reviewed plan at a time:
    `uv run --no-sync python infra/scripts/reset-hosted-tables.py --store <store> --drop-schema --apply --with-suspended-mirror --progress-run-id "$RUN_ID" --plan-sha256 <that store's digest> --words "<exact approval>"`.
    Stop each blocking client at its source.
-5. **Initialize from source.** `bash infra/scripts/reinitialize-hosted-stores.sh "$STORES_DIR" "$RUN_ID"`.
+5. **Initialize from source.** `bash infra/scripts/reinitialize-hosted-stores.sh "$STORES_DIR" "$RUN_ID"`. Then hand the new schemas to the deployment group, with no load running: the data-platform skill's `provision_hosted_store.py --service <pg service>` (lists), then `--confirm`.
    It requires five verified drops, recreates the schemas and tables, reapplies
    Bookkeeping worker grants, deploys Silver, and restores and verifies the
    published RDM codes. It leaves Rules and the mirror unchanged.

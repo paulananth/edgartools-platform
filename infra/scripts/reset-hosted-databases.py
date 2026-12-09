@@ -126,7 +126,7 @@ def main() -> int:
     except KeyError as missing:
         print(f"{missing.args[0]} (source the stores folder's owner.env first).", file=sys.stderr)
         return 2
-    engine = sa.create_engine(url, isolation_level="AUTOCOMMIT")
+    engine = sa.create_engine(url, isolation_level="AUTOCOMMIT", connect_args={"options": "-c search_path="})  # the catalog alone
     quote = engine.dialect.identifier_preparer.quote
     try:
         with engine.connect() as conn:

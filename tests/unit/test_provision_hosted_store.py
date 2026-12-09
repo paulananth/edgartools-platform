@@ -61,7 +61,7 @@ def test_every_file_moves_to_the_new_instance_and_only_the_administrator_takes_a
 def test_missing_duty_files_are_made_private_with_a_new_password_and_none_is_replaced(tmp_path):
     (tmp_path / "worker.env").write_text(duty_file("postgresql://edgar_loader:keep-invented@h:5432"))
     made = ensure_files(tmp_path, "new.invalid", 5432, {"user": "admin", "password": "a-new"})
-    assert made == ["owner.env", "governance.env", "reader.env", "rules-deployer.env"]
+    assert made == ["owner.env", "governance.env", "reader.env", "rules-deployer.env", "deployer.env"]
     assert read_url(tmp_path, "worker.env").endswith("keep-invented@h:5432/data")  # an existing file is left as it is
     reader = read_url(tmp_path, "reader.env")
     assert reader.startswith("postgresql://ops_reader:") and reader.endswith("@new.invalid:5432/data") and "a-new" not in reader
@@ -266,6 +266,8 @@ class _Database:
         self.statements.append(self.last)
 
     def fetchall(self):
+        if "FROM pg_roles" in self.last:  # who creates tables there: the administrator and the owner group
+            return [("admin",), ("store_owner",)]
         return [("mdm",), ("silver",)]
 
     def fetchone(self):
@@ -279,7 +281,9 @@ def test_production_support_reads_every_table_of_every_schema_now_and_later_and_
     text = " ".join(database.statements)
     assert text.count("GRANT USAGE ON SCHEMA") == 2
     assert text.count("GRANT SELECT ON ALL TABLES IN SCHEMA") == 2
-    assert text.count("ALTER DEFAULT PRIVILEGES FOR ROLE") == 2
+    defaults = [statement for statement in database.statements if "ALTER DEFAULT PRIVILEGES FOR ROLE" in statement]
+    for creator in ("admin", "store_owner"):  # a table either creates later is read
+        assert any(f"Identifier('{creator}')" in statement for statement in defaults)
     assert "INSERT" not in text.split("has_table_privilege")[0]
 
 

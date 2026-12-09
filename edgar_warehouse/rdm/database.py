@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from edgar_warehouse.control_contract import Blocked, canonical
+from edgar_warehouse.control_contract import Blocked, canonical, sets_up
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 CONTENT = ("code", "code_label", "level", "crosswalk_row", "code_set_usage", "code_set_hint")
@@ -17,6 +17,7 @@ CONTENT = ("code", "code_label", "level", "crosswalk_row", "code_set_usage", "co
 def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_name: str | None = None) -> dict:
     """Create the schema, or apply the numbered changes not yet installed, then grant the runtime
     role what drafting, recording an approval and publishing need, and no more."""
+    sets_up(engine, "rdm")
     if engine.dialect.name == "mysql":
         from .mysql_migration import migrate as migrate_mysql
 

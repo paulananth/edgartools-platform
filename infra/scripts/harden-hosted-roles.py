@@ -29,6 +29,9 @@ GUARDS = {
                                                  "pgaudit.log": "ddl,role"}},
     "governance": {"limit": 10, "settings": {"statement_timeout": "5min", "idle_in_transaction_session_timeout": "5min",
                                               "pgaudit.log": "write,ddl,role"}},
+    # The deployment login: changes any store's schema, so every statement that writes is audited.
+    "deployer": {"limit": 10, "settings": {"statement_timeout": "30min", "idle_in_transaction_session_timeout": "5min",
+                                            "pgaudit.log": "write,ddl,role"}},
     "ops_reader": {"limit": 10, "settings": {"statement_timeout": "60s", "idle_in_transaction_session_timeout": "60s"}},
     # The catalog reader (auto-ontology's catalog-readers.py): SELECT on the exposed tables, nothing else.
     "discovery_reader": {"limit": 10, "settings": {"statement_timeout": "60s", "idle_in_transaction_session_timeout": "60s"}},
@@ -91,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         url = instance_url()
     except KeyError as missing:
         sys.exit(f"{missing.args[0]} (source the stores folder's owner.env)")
-    engine = sa.create_engine(url, isolation_level="AUTOCOMMIT")
+    engine = sa.create_engine(url, isolation_level="AUTOCOMMIT", connect_args={"options": "-c search_path="})  # the catalog alone
     failed = 0
     with engine.connect() as conn:
         steps = plan(*read(conn))

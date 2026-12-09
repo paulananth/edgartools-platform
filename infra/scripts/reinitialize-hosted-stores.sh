@@ -55,5 +55,8 @@ store_step bookkeeping bookkeeping_init
 store_step change_journal run change-journal init --runtime-role change_journal_runtime
 store_step silver bash infra/scripts/deploy-silver.sh "$stores/owner.env"
 
+# The schemas just made are the administrator's: the deployment login changes them only once the group owns them.
+echo "Next, hand the stores to the deployment group: provision_hosted_store.py --service <pg service> --confirm"
+
 set -a; . "$stores/worker.env"; set +a
 uv run --no-sync python skills/data-operations/scripts/rdm_restore_published.py --progress-run-id "$run_id"
