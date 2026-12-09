@@ -1,8 +1,7 @@
 # data-onboarding: Make progress resumable
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P0
 Blocked by: 04, 16, 21, 28
 Labels: wayfinder:task
@@ -39,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify reuse, invalidation, blocking and owner handoffs per part and target in [Resume an onboarding part](../../../skills/data-onboarding/HANDOFF.md#resume-an-onboarding-part); verified the guide against the shared record and checked its links. (2026-12-09 06:04 ET)
 - [x] Resume the staged interruption at the first unchecked action; the scoped Ownership workbook check exited 0. (2026-12-09 06:04 ET)
 - [x] Compare the staged artifact SHA-256 values: all five current files matched, but the prior workbook did not. The walkthrough shows the resulting reuse and invalidation, without a new load. (2026-12-09 06:04 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change in [PR #2524](https://github.com/paulananth/edgartools-platform/pull/2524), backed by the focused checks under [Validation](#validation). (2026-12-09 06:05 ET)
 - [x] Learning → skill: [Resume an onboarding part](../../../skills/data-onboarding/HANDOFF.md#resume-an-onboarding-part) keeps ordered actions with their inputs and evidence; reopen only the dependent work and send it to the owner. Verified by the staged walkthrough. (2026-12-09 06:04 ET)
 
 ## Answer
