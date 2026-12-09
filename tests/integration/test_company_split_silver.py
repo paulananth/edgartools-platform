@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from edgar_warehouse.financials import line_items
 from edgar_warehouse.silver_writer import database as silver
+from edgar_warehouse.silver_writer import derived
 from edgar_warehouse.silver_writer.cli import spec_file
 from edgar_warehouse.silver_writer.sink import PostgresSink
 from edgar_warehouse.silver_writer.writer import land
@@ -65,7 +66,7 @@ def built(postgres):
         for name in ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
-        line_items.build_splits(runtime, sink)
+        derived.run(runtime, None, sink, "company_split")
         line_items.build(runtime, sink)
         with runtime.connect() as conn:
             splits = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_split"))]

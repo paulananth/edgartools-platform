@@ -22,6 +22,7 @@ since a store's registry may keep a mapping's keys in any order). An expression 
 - `{add|sub|mul|div: [a, b, ...]}`, `{eq|ne|lt|le|gt|ge: [a, b]}`, `{and|or: [...]}`, `{not: a}`, `{is_null: a}`;
 - `{case: {when: [[condition, value], ...], else: value}}`, `{cast: [a, logical type]}`;
 - `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`;
+- `{add_days: [date, days]}`, the date that many days later, and `{between: [a, low, high]}`, both ends included;
 - aggregates `{sum|min|max|count|count_distinct: a}` (`count: "*"` counts rows);
 - `{window: {function, args, partition_by, order_by}}`, `function` one of `WINDOWS`, `order_by` a list of
   `{asc: a}` or `{desc: a}`;
@@ -180,6 +181,14 @@ def _expression(node, aliases: dict, scalars: set, tables: dict, used: set) -> N
     elif op in ARITHMETIC or op in ("and", "or", "coalesce"):
         if not isinstance(arg, list) or len(arg) < 2:
             raise Blocked(f"{op} takes two or more expressions")
+        each(arg)
+    elif op == "add_days":
+        if not isinstance(arg, list) or len(arg) != 2:
+            raise Blocked("add_days takes a date and a number of days")
+        each(arg)
+    elif op == "between":
+        if not isinstance(arg, list) or len(arg) != 3:
+            raise Blocked("between takes a value, a low and a high")
         each(arg)
     elif op in COMPARE or op == "round":
         if not isinstance(arg, list) or len(arg) != 2:
@@ -403,6 +412,10 @@ def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str,
             return func.abs(expression(arg, aliases))
         if op == "round":
             return func.round(expression(arg[0], aliases), expression(arg[1], aliases))
+        if op == "add_days":
+            return _AddDays(expression(arg[0], aliases), expression(arg[1], aliases))
+        if op == "between":
+            return expression(arg[0], aliases).between(expression(arg[1], aliases), expression(arg[2], aliases))
         if op == "coalesce":
             return func.coalesce(*[expression(a, aliases) for a in arg])
         if op == "cast":
@@ -436,6 +449,33 @@ def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str,
         tables[step["name"]] = start  # `then` reads the step itself
         tables[step["name"]] = start.union_all(query(step["recursive"]["then"], {}))
     return query(build["select"], {})
+
+
+def _add_days_construct():
+    """`add_days` as SQLAlchemy builds it: each store spells a date plus a number of days its own way (standard SQL
+    multiplies a day's interval; a MySQL date plus a number is a number, not a date)."""
+    from sqlalchemy import Date
+    from sqlalchemy.ext.compiler import compiles
+    from sqlalchemy.sql.expression import FunctionElement
+
+    class AddDays(FunctionElement):
+        type = Date()
+        inherit_cache = True
+
+    @compiles(AddDays)
+    def _standard(element, compiler, **kw):
+        day, days = list(element.clauses)
+        return f"CAST({compiler.process(day, **kw)} + {compiler.process(days, **kw)} * INTERVAL '1' DAY AS DATE)"
+
+    @compiles(AddDays, "mysql")
+    def _mysql(element, compiler, **kw):
+        day, days = list(element.clauses)
+        return f"DATE_ADD({compiler.process(day, **kw)}, INTERVAL {compiler.process(days, **kw)} DAY)"
+
+    return AddDays
+
+
+_AddDays = _add_days_construct()
 
 
 # --- running it ------------------------------------------------------------------------------------------------------

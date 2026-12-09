@@ -4,8 +4,8 @@ The unit's input names the table it writes (`silver`) and the table it reads (`r
 `build` is built from that declaration (`silver_writer.derived`), and the unit names no `build`. The others name their
 build (`input.keys.build`), written in Python:
 
-- `splits`: `company_split`, the stock splits the share counts in `company_fact` show (`financials.line_items`);
-- `line_items`: `company_line_item` from `company_fact` (`financials.line_items`), share figures split-adjusted;
+- `line_items`: `company_line_item` from `company_fact` (`financials.line_items`), share figures adjusted by the
+  stock splits in `company_split`, so it is built after that table;
 - `line_item_inputs`: `company_line_item_input`, the terms each figure was computed from, from the same query;
 - `measures`: `company_measure` from `company_line_item` (`financials.measures`),
   each company's statement format read from its Company master;
@@ -36,10 +36,11 @@ def engines():
 
 CHECK = "silver.derived"
 # build -> the table it writes; each build runs its query once and lands that one table
-BUILDS = {"splits": "company_split", "line_items": "company_line_item", "line_item_inputs": "company_line_item_input",
+BUILDS = {"line_items": "company_line_item", "line_item_inputs": "company_line_item_input",
           "measures": "company_measure", "measure_inputs": "company_measure_input"}
-SOURCES = {"splits": "company_fact", "line_items": "company_fact", "line_item_inputs": "company_fact",  # build -> what it reads
-           "measures": "company_line_item", "measure_inputs": "company_line_item"}
+# build -> the tables it reads; the first is the one its unit names (`reads`)
+SOURCES = {"line_items": ("company_fact", "company_split"), "line_item_inputs": ("company_fact", "company_split"),
+           "measures": ("company_line_item",), "measure_inputs": ("company_line_item",)}
 
 
 def _unit(envelope: dict) -> tuple[str | None, str, str]:
@@ -53,9 +54,9 @@ def _unit(envelope: dict) -> tuple[str | None, str, str]:
         return None, keys["silver"], keys["reads"]
     if build not in BUILDS:
         raise ValueError(f"silver.derive builds one of {sorted(BUILDS)}")
-    if (keys.get("silver"), keys.get("reads")) != (BUILDS[build], SOURCES[build]):
-        raise ValueError(f"silver.derive {build} writes {BUILDS[build]} and reads {SOURCES[build]}")
-    return build, BUILDS[build], SOURCES[build]
+    if (keys.get("silver"), keys.get("reads")) != (BUILDS[build], SOURCES[build][0]):
+        raise ValueError(f"silver.derive {build} writes {BUILDS[build]} and reads {SOURCES[build][0]}")
+    return build, BUILDS[build], SOURCES[build][0]
 
 
 def _declared(sink, table: str, reads: str) -> dict:
@@ -130,8 +131,6 @@ def _make(silver, mdm, sink, build: str | None, table: str, reads: str) -> bytes
         derived.run(silver, mdm, sink, table)
     elif mdm is None:  # a measure reads each company's statement format from its Company master
         raise ValueError("silver.derive reads each company's master: source the loader file")
-    elif build == "splits":
-        line_items.build_splits(silver, sink)
     elif build in ("line_items", "line_item_inputs"):
         line_items.build(silver, sink, table=table)
     else:
@@ -147,7 +146,7 @@ def builds(sink) -> list[tuple[str | None, str, list[str]]]:
     from edgar_warehouse.silver_writer.storage import registered
 
     held = {row["spec"]["table"]: row["spec"] for row in registered(sink.engine)}
-    pending = [(build, table, [SOURCES[build]]) for build, table in BUILDS.items()]
+    pending = [(build, table, list(SOURCES[build])) for build, table in BUILDS.items()]
     pending += [(None, table, spec["build"]["reads"]) for table, spec in held.items()
                 if spec.get("build") and table not in BUILDS.values()]
     pending = [item for item in pending if {item[1], *item[2]} <= set(held)]  # a store builds only the tables it registered

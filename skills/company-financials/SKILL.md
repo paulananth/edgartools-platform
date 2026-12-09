@@ -43,7 +43,8 @@ proof is live only once its own change is proved
 - **Share counts and per-share figures are on the latest share basis.** A filing restates only the years it
   shows, so a latest copy filed before a stock split is on the old basis. A split is the first filing that restates
   a company's share counts by one whole ratio (`company_split`); the filed ratio tag alone is not trusted, since
-  it is often missing, wrong or inverted. A copy filed before a split is multiplied (a count) or divided (a
+  it is often missing, wrong or inverted. The ratios, the tolerance, the least restated counts and the days a filed
+  ratio may follow are `sources/sec.company-facts/splits.yaml`; change them there, never in code. A copy filed before a split is multiplied (a count) or divided (a
   per-share figure) by the ratios of every split filed after it, by the copy's filing date, never the period's;
   currency totals are never adjusted. The filed figure stays in `company_fact`, found by the line item's filing and
   concept; the ratio is `company_split`'s.

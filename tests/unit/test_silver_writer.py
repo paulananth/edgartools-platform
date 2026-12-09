@@ -11,6 +11,7 @@ import pytest
 
 from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.silver_writer import rows, spec as specs, writer
+from edgar_warehouse.silver_writer.cli import spec_file
 from edgar_warehouse.silver_writer.tables import bound_row
 
 
@@ -189,7 +190,7 @@ def test_every_silver_spec_of_the_repository_finds_its_master():
     paths = [*files.sources_root().glob("*/silver-*.yaml"), *(files.ROOT / "silver").glob("silver-*.yaml")]
     assert len(paths) >= 20
     for path in paths:
-        specs.check(files.load(path))
+        specs.check(spec_file(path, None))
 
 
 def test_only_the_set_aside_table_holds_no_master():

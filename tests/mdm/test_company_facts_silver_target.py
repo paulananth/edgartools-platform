@@ -48,11 +48,14 @@ def test_the_silver_target_reads_lands_derives_and_records_each_file(tmp_path):
     assert land["keys"]["table"] == "company_fact" and land["keys"]["silver"] == "company_fact"
     assert land["input"] == {"from": {"step": "facts", "key": read["keys"]["unit"]}}
     assert land["output"].endswith(f"/land/{read['keys']['unit']}.json")
-    for name in ("splits", "line_items", "line_item_inputs", "measures", "measure_inputs"):  # each derived table is one unit, named by its build
+    for name in ("line_items", "line_item_inputs", "measures", "measure_inputs"):  # a Python build: its unit names it
         (derive,) = steps[name]
         assert derive["keys"]["build"] == name
         assert Artifacts().json(derive["input"]) == {"version": 1, "build": name, "silver": derive["keys"]["silver"],
                                                      "reads": derive["keys"]["reads"]}
+    (split,) = steps["splits"]  # declared in its spec: the unit names the table it writes and the table it reads
+    assert "build" not in split["keys"]
+    assert Artifacts().json(split["input"]) == {"version": 1, "silver": "company_split", "reads": "company_fact"}
     recorded = Artifacts().json(steps["processed"][0]["input"])["files"]
     assert [f["key"] for f in recorded] == [key(42), key(43)]
 

@@ -1,6 +1,6 @@
-# The silver table of stock splits found in the filed company facts (edgar_warehouse/financials/line_items.py,
-# `split_steps`): a filing that restates a company's share counts by one whole ratio. The line items use it to put
-# share counts and per-share figures on the share basis of the latest filing, and it is the ratio each adjustment used.
+# The silver table of stock splits found in the filed company facts: a filing that restates a company's share counts
+# by one whole ratio. Its build is below, its values in splits.yaml. The line items use it to put share counts and
+# per-share figures on the share basis of the latest filing, and it is the ratio each adjustment used.
 table: company_split
 definition: "A stock split, as the first filing that restates a company's share counts by one ratio shows it."
 grain: "one row per company, filing and ratio"
@@ -27,13 +27,13 @@ columns:
   type: BIGINT
   nullable: false
   definition: "Shares after the split for old_shares before it (4 and 1 for a 4-for-1; 1 and 10 for a 1-for-10)."
-  source: "the restated share counts' ratio, one of line_items.SPLIT_RATIOS"
+  source: "the restated share counts' ratio, one of splits.yaml's ratios or its reverse"
   sensitivity: none
 - name: old_shares
   type: BIGINT
   nullable: false
   definition: "Shares before the split that became new_shares."
-  source: "the restated share counts' ratio, one of line_items.SPLIT_RATIOS"
+  source: "the restated share counts' ratio, one of splits.yaml's ratios or its reverse"
   sensitivity: none
 - name: restated_facts
   type: BIGINT
@@ -77,3 +77,122 @@ may_be_empty: true
 why: >-
   Rebuilt whole from company_fact each run, as the line items are, so a split a new filing shows is found without
   editing rows. Empty when no company's share counts show a split.
+build:
+  reads: [company_fact]
+  values:
+    ratio:
+      columns: [{name: new_shares, type: BIGINT}, {name: old_shares, type: BIGINT}]
+      from: {file: splits.yaml, at: ratios}
+    direction:  # each ratio as listed, and its reverse
+      columns: [{name: reverse, type: BOOLEAN}]
+      rows: [[false], [true]]
+    tolerance: {type: 'DECIMAL(10,4)', from: {file: splits.yaml, at: tolerance}}
+    least_facts: {type: BIGINT, from: {file: splits.yaml, at: least_facts}}
+    tag:
+      columns: [{name: concept, type: VARCHAR}]
+      from: {file: splits.yaml, at: tags}
+    tag_days: {type: BIGINT, from: {file: splits.yaml, at: tag_days}}
+  steps:
+  - name: split_ratio
+    query:
+      from: {source: ratio, as: r}
+      join: [{source: direction, as: d, 'on': true}]
+      columns:
+      - new_shares: {case: {when: [[d.reverse, r.old_shares]], else: r.new_shares}}
+      - old_shares: {case: {when: [[d.reverse, r.new_shares]], else: r.old_shares}}
+  # Each share count with the copy of the same period filed before it.
+  - name: share_copy
+    query:
+      from: {source: company_fact, as: f}
+      where: {and: [{eq: [f.unit, {text: shares}]}, {gt: [f.value, 0]}]}
+      columns:
+      - company_key: f.company_key
+      - accession_number: f.accession_number
+      - filed: f.filed
+      - value: f.value
+      - prior_value: {window: {function: lag, args: [f.value], partition_by: [f.company_key, f.taxonomy, f.concept, f.period],
+                               order_by: [{asc: f.filed}, {asc: f.accession_number}]}}
+      - prior_filed: {window: {function: lag, args: [f.filed], partition_by: [f.company_key, f.taxonomy, f.concept, f.period],
+                               order_by: [{asc: f.filed}, {asc: f.accession_number}]}}
+  - name: restated
+    query:
+      from: {source: share_copy, as: c}
+      where: {and: [{not: {is_null: c.prior_value}}, {gt: [c.filed, c.prior_filed]}, {ne: [c.value, c.prior_value]}]}
+      columns:
+      - company_key: c.company_key
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - value: c.value
+      - prior_value: c.prior_value
+      - prior_filed: c.prior_filed
+  # Each filing's restated share counts that agree with one ratio.
+  - name: split_candidate
+    query:
+      from: {source: restated, as: r}
+      join:
+      - source: split_ratio
+        as: s
+        'on': {le: [{abs: {sub: [{mul: [r.value, s.old_shares]}, {mul: [r.prior_value, s.new_shares]}]}},
+                    {mul: [tolerance, r.prior_value, s.new_shares]}]}
+      group_by: [r.company_key, r.accession_number, s.new_shares, s.old_shares]
+      columns:
+      - company_key: r.company_key
+      - accession_number: r.accession_number
+      - filed: {min: r.filed}
+      - new_shares: s.new_shares
+      - old_shares: s.old_shares
+      - restated_facts: {count: '*'}
+      - last_old_filed: {max: r.prior_filed}
+  # Whether the filer states that ratio (either way round) between the last copy restated and tag_days after.
+  - name: split_tagged
+    query:
+      from: {source: split_candidate, as: c}
+      columns:
+      - company_key: c.company_key
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - new_shares: c.new_shares
+      - old_shares: c.old_shares
+      - restated_facts: c.restated_facts
+      - last_old_filed: c.last_old_filed
+      - tagged:
+          exists:
+            from: {source: company_fact, as: t}
+            where:
+              and:
+              - {eq: [t.company_key, c.company_key]}
+              - {in: [t.concept, {from: {source: tag, as: g}, columns: [{concept: g.concept}]}]}
+              - {gt: [t.value, 0]}
+              - {between: [t.filed, c.last_old_filed, {add_days: [c.filed, tag_days]}]}
+              - or:
+                - {le: [{abs: {sub: [{mul: [t.value, c.old_shares]}, c.new_shares]}}, {mul: [tolerance, c.new_shares]}]}
+                - {le: [{abs: {sub: [{mul: [t.value, c.new_shares]}, c.old_shares]}}, {mul: [tolerance, c.old_shares]}]}
+            columns: [{found: 1}]
+  # A split: least_facts share counts restated by its ratio, or one fewer and the ratio stated; a later filing restating
+  # a copy filed before an earlier split of that ratio sees that split again, and is no split of its own.
+  select:
+    from: {source: split_tagged, as: c}
+    where:
+      and:
+      - or: [{ge: [c.restated_facts, least_facts]}, {and: [{ge: [c.restated_facts, {sub: [least_facts, 1]}]}, c.tagged]}]
+      - not:
+          exists:
+            from: {source: split_tagged, as: e}
+            where:
+              and:
+              - {eq: [e.company_key, c.company_key]}
+              - {eq: [e.new_shares, c.new_shares]}
+              - {eq: [e.old_shares, c.old_shares]}
+              - {lt: [e.filed, c.filed]}
+              - {gt: [e.filed, c.last_old_filed]}
+              - or: [{ge: [e.restated_facts, least_facts]}, {and: [{ge: [e.restated_facts, {sub: [least_facts, 1]}]}, e.tagged]}]
+            columns: [{found: 1}]
+    columns:
+    - company_key: c.company_key
+    - accession_number: c.accession_number
+    - filed: c.filed
+    - new_shares: c.new_shares
+    - old_shares: c.old_shares
+    - restated_facts: c.restated_facts
+    - last_old_filed: c.last_old_filed
+    - tagged: c.tagged
