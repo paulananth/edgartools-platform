@@ -1526,3 +1526,18 @@ def test_check_reports_a_link_between_the_database_service_and_a_pipeline_servic
     server.indexed.add((ours["id"], "db"))  # no longer stored, still on the page
     assert [d for d in catalog.verify(plan, server)["differences"] if "service link" in d] == [
         f"{ours['name']} -> edgartools-rules: service link remains, publish again"]
+
+
+def test_publish_stops_when_the_lineage_page_keeps_showing_a_removed_link(monkeypatch):
+    monkeypatch.setattr(catalog.time, "sleep", lambda seconds: None)
+    plan = catalog.plan()
+
+    class Stuck(_RollingUp):  # the page's index never takes a delete
+        def __call__(self, method, path, body=None, params=None):
+            answer = super().__call__(method, path, body, params)
+            if method == "DELETE":
+                self.pending = None
+            return answer
+
+    with pytest.raises(catalog.CatalogError, match="still shows .* publish again"):
+        catalog.publish(plan, Stuck(plan))

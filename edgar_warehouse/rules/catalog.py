@@ -1542,6 +1542,8 @@ def _remove_service_links(plan: dict, call: Call) -> int:
             if (source["id"], target["id"]) not in {(a["id"], b["id"]) for a, b in _shown_service_links(plan, call)}:
                 break
             time.sleep(0.5)
+        else:
+            raise CatalogError(f"The lineage page still shows {source['name']} -> {target['name']}: publish again")
     return len(links)
 
 
