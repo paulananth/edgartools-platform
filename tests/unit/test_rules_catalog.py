@@ -869,7 +869,8 @@ def test_publish_deletes_only_what_the_rules_no_longer_name():
     # a renamed source's old table still holds test cases: the server refuses a delete that is not recursive
     assert server.table_delete_params == [{"hardDelete": "true", "recursive": "true"}]
     assert result["removed"] == {"tables": 1, "schemas": 1, "databases": 0, "lineage": 1,
-                                 "pipeline_lineage": 0, "pipelines": 0, "pipeline_services": 0}
+                                 "pipeline_lineage": 0, "pipelines": 0, "pipeline_services": 0,
+                                 "service_lineage": 0}
     inbound = sum(1 for edge in plan["service_lineage"] if edge.get("inbound") or "next" in edge)
     assert sum(1 for method, path in server.calls if (method, path) == ("PUT", "/lineage")) == len(plan["lineage"]) + inbound
 
@@ -1458,3 +1459,70 @@ def test_no_catalog_description_holds_text_the_server_reads_as_a_tag():
 
     tagged = [text for text in _descriptions(catalog.plan()) if re.search(r"<[^>\s][^>]*>", text)]
     assert tagged == []
+
+
+class _RollingUp(_Server):
+    """A server that adds, on every lineage write, a service link from each pipeline service to the database
+    service and back, and holds one such link from a pipeline service that is not ours."""
+
+    def __init__(self, plan: dict):
+        super().__init__(plan)
+        self.rollups = {("foreign", "db")}
+        self.indexed, self.pending = set(self.rollups), None  # the page reads an index that is updated late
+
+    def __call__(self, method, path, body=None, params=None):
+        if method == "GET" and path in ("/lineage/databaseService/name/edgartools-rules",
+                                        "/lineage/getPlatformLineage"):
+            page = path == "/lineage/getPlatformLineage"
+            types = {"db": "databaseService", "foreign": "pipelineService",
+                     **{entity["id"]: "pipelineService" for entity in self.pipeline_services.values()}}
+            names = {"db": "edgartools-rules", "foreign": "someone-else",
+                     **{entity["id"]: name for name, entity in self.pipeline_services.items()}}
+            edges = [{"fromEntity": a, "toEntity": b, "lineageDetails": {"source": "ChildAssets"}}
+                     for a, b in sorted(self.indexed if page else self.rollups)]
+            if page:
+                answer = {"nodes": {i: {"entity": {"id": i, "name": names[i]}} for i in types},
+                          "upstreamEdges": {str(n): edge for n, edge in enumerate(edges)}, "downstreamEdges": {}}
+                self.indexed.discard(self.pending)  # the late update lands after this read
+                self.pending = None
+                return answer
+            return {"entity": {"id": "db", "type": "databaseService", "name": "edgartools-rules"},
+                    "nodes": [{"id": i, "type": types[i], "name": names[i]} for i in types if i != "db"],
+                    "upstreamEdges": [e for e in edges if e["toEntity"] == "db"],
+                    "downstreamEdges": [e for e in edges if e["fromEntity"] == "db"]}
+        if method == "DELETE" and path.startswith(("/lineage/pipelineService/", "/lineage/databaseService/")):
+            _, _, _, from_id, _, to_id = path.split("/")
+            self.rollups.discard((from_id, to_id))
+            self.pending = (from_id, to_id)  # a delete before the update lands loses that update
+        answer = super().__call__(method, path, body, params)
+        if method == "PUT" and path.startswith("/lineage"):
+            for entity in self.pipeline_services.values():
+                self.rollups |= {(entity["id"], "db"), ("db", entity["id"])}
+                self.indexed |= self.rollups
+        return answer
+
+
+def test_publish_leaves_no_link_between_the_database_service_and_our_pipeline_services(monkeypatch):
+    monkeypatch.setattr(catalog.time, "sleep", lambda seconds: None)
+    plan = catalog.plan()
+    server = _RollingUp(plan)
+    result = catalog.publish(plan, server)
+    assert server.rollups == {("foreign", "db")}  # a link of a service that is not ours stays
+    assert server.indexed == {("foreign", "db")}  # and the lineage page shows none of ours
+    assert result["removed"]["service_lineage"] == 2 * len(plan["pipeline_services"])
+
+
+def test_check_reports_a_link_between_the_database_service_and_a_pipeline_service(monkeypatch):
+    monkeypatch.setattr(catalog.time, "sleep", lambda seconds: None)
+    plan = catalog.plan()
+    server = _RollingUp(plan)
+    catalog.publish(plan, server)
+    assert not [d for d in catalog.verify(plan, server)["differences"] if "service link" in d]
+    ours = server.pipeline_services[plan["pipeline_services"][0]["name"]]
+    server.rollups.add((ours["id"], "db"))
+    assert [d for d in catalog.verify(plan, server)["differences"] if "service link" in d] == [
+        f"{ours['name']} -> edgartools-rules: service link remains, publish again"]
+    server.rollups.discard((ours["id"], "db"))
+    server.indexed.add((ours["id"], "db"))  # no longer stored, still on the page
+    assert [d for d in catalog.verify(plan, server)["differences"] if "service link" in d] == [
+        f"{ours['name']} -> edgartools-rules: service link remains, publish again"]

@@ -13,10 +13,11 @@ repair of unsupported metadata relationships follows the procedure below.
 
 The `/lineage` page is the service view. It is not the platform architecture
 diagram: that page names Capture, Bookkeeping, workers, MDM, Silver and Gold.
-This canvas shows one PipelineService per source or standalone pipeline, plus
-the database service. Each service and pipeline has a short `displayName`; the
-technical name stays the identity. Do not delete a service by hand; the
-DatabaseService stays.
+Each service and pipeline has a short `displayName`; the technical name stays
+the identity. Do not delete a service by hand; the DatabaseService stays.
+
+The service view draws no link to the database service: `rules catalog publish`
+removes the ones the server derives ([READBACK.md](READBACK.md), "Service links").
 
 What belongs on a target's graph is the
 [data-governance lineage skill](../data-governance/LINEAGE.md). This skill
