@@ -1,0 +1,28 @@
+# company_measure and company_measure_input are built from their specs and measures.yaml
+
+Type: task
+Status: open
+Blocked by: 01, 03
+
+## Question
+
+Move `measures._steps`, the windows and growth rules, and the company statement-format read into configuration.
+
+## Design to implement
+
+- The two specs carry `build.steps` over `company_line_item`: ratios, returns (average and beginning forms), growth
+  rates, `fcf`, `operating_income_after_tax`, `invested_capital`, the null reasons in their stated order (not meaningful
+  for financial services, missing input, mixed currencies, denominator zero or negative). The ratio, return and growth
+  lists come from `measures.yaml` as `values`.
+- The financial-services test (SIC 6000-6199, 6300-6411) and the tax-rate-by-country table (`_countries`, `_rates`)
+  become `values` in `measures.yaml` or a rules reference; the company's SIC and country come from a `build.lookup` on the
+  Company master (ticket 01), replacing `from_company`.
+- Delete `measures.py` once proven; `financials/` is removed (also `sql.py`, `__init__.py`).
+
+## Parts
+
+- [ ] Parity on the disposable store: both tables equal today's rows, including every null reason, answers written once
+- [ ] The existing measure tests pass against the configured build
+- [ ] A changed ratio in `measures.yaml` changes the measure, shown by a test
+- [ ] Python measure code and `edgar_warehouse/financials/` deleted; `rules check` passes
+- [ ] Learning → skill: company-financials "measures" names the spec; or "none"
