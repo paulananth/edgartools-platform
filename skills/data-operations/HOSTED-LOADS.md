@@ -30,6 +30,8 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 - **`REFERENCE` fails (silver holds fewer tables than specs):** a spec merged to `main` is registered in the hosted store by
   `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/deployer.env` (it prints table names only; an unchanged spec prints
   `unchanged`). Run it from a worktree synced with `uv sync --extra mdm --extra s3`.
+- **A load stops with `silver.<table> holds another spec`:** a changed silver spec (a column or a definition) is registered before the
+  load by the same `deploy-silver.sh ~/.config/edgartools/hosted/deployer.env`; a load creates and changes no table.
 - **`MIRRORED` fails with `missing:` tables:** the record lists tables the mirror lacks. Register their specs first (they must exist
   in `data`), then add them by [Add a table to the existing mirror](../data-platform/HOSTED-MIRRORING.md#add-a-table-to-the-existing-mirror).
   A source that adds specs therefore ends with both steps before its hosted load.

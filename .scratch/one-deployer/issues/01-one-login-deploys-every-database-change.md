@@ -28,8 +28,8 @@ table: that is what deploying means here.
 - [ ] After the hosted hand over, check read-only on each database: the deployer has CREATE on no schema it does not own, `public` included (the table reset and `init` rest on that)
 - [ ] A new store schema is now the administrator's to make, then hand over
 - [ ] ~~Sign in with a Snowflake token~~ deferred: operator, 2026-12-08: "fix the safety findings without introducing token"
-- [ ] Hosted bootstrap: the operator runs the provision once with the administrator service, with no load running (ownership changes lock the tables)
+- [x] Hosted bootstrap: the provision ran once with the administrator service (operator, 2026-12-09: "I am not doing anything you do it"), no load running; its own check said the loader can create nothing in any of the 3 databases; `deploy-silver.sh` then registered `company_split` as the deployer (2026-12-09 14:59 ET)
 - [ ] After it, checked on hosted: the mirror still reads every table and takes a new one (not provable locally), the loader can create nothing, the access audit
 - [ ] Retire `rules-deployer.env` once `rules deploy` has run with the deployment login
 - [ ] Worker grants (`bookkeeping` profile roles) still need the administrator: they make roles
-- [ ] Learning → skill
+- [ ] Learning → skill: `aws-snowflake-operations` says which deployer file is the PostgreSQL one; `data-operations/HOSTED-LOADS.md` says a changed silver spec is registered before the load
