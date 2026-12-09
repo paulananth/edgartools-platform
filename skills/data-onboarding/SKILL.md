@@ -57,6 +57,24 @@ file, so these counts are explored, not yet read by the contract."
 At a question, give the evidence and your recommendation. Record findings and open questions in the
 onboarding log as well.
 
+## Modes, in order
+
+1. **Start with a new feed or kind.** Use [identify](#identify-name-the-feed-and-find-out-whether-it-is-new) if its status is unclear; route changes to existing mappings to Refining Rules. Run `edgar-warehouse doctor` to confirm the working Rules tree.
+   Continue offline if a store is unavailable, but stop before an affected write or proof. Use [init](#init-create-the-rules-database-schema) or [migrate](#migrate-upgrade-the-rules-database-schema) only for the corresponding schema need.
+2. **Discover and plan.** Start from retained captures and declared publication facts: delivery coverage, timing and restatements. Reuse approved `findings.yaml` for the same inputs and profiler; use [discover](#discover-profile-the-whole-data-set-first) if missing or stale.
+   Stop before mapping without approved findings and an accepted model decision for the part. Use [plan-parts](#plan-parts-one-onboarding-per-part-in-dependency-order) and the [target table](TARGETS.md#which-target-a-source-goes-to) to record destinations and dependencies in [the log](#the-log).
+3. **Configure one part at a time.** Read [the part's findings](#profile-read-the-parts-findings). Use [MAP.md](MAP.md) for the reader and Dataset Contract, [REFERENCE.md](REFERENCE.md) for syntax as needed, and [TARGETS.md](TARGETS.md#two-targets-mdm-and-silver) for the destination declaration and any Silver specs.
+   Hand execution configuration to Bookkeeping. If a reader, rule or worker is unsupported, record the refusal and route the gap; do not substitute code or claim equivalence. Apply the approved [quality configuration](#quality-the-first-data-quality-checks-and-fixes) for the mapped fields.
+4. **Check and register.** Run `edgar-warehouse rules check --source <source>` to validate configuration.
+   Generate `MAPPING.xlsx` with `edgar-warehouse rules mapdoc write --only <source>`; follow [metadata](#metadata-the-mapping-document-and-the-data-catalog) for review and consistency checking. Resolve refusals before proof.
+   Verify declared worker profiles (`edgar-warehouse workers describe <profile>`) and [create and verify source-specific Silver tables](TARGETS.md#two-targets-mdm-and-silver) where required. A declaration or offline check does not prove registration, loading or activation.
+5. **Prove and hand off.** Use [LOAD.md](LOAD.md#prepare-a-new-source-for-handoff) to hand Data Operations the checked configuration, verified registrations, reviewed Mapping Documents and retained capture.
+   Record its local load, reconciliation, repeat check and blockers per [Operational handoff](HANDOFF.md). Report completion only with [the required evidence](#the-files-are-the-rules); hosted loading and activation have separate gates.
+
+[Command setup](#how-to-run-commands) selects the installed bundle or the checkout.
+
+Cite each artifact at its handoff. Open a reference when its phase or target applies, not just because it is listed.
+
 ## Decisions, artifacts and handoffs
 
 Data Onboarding turns captured files and approved decisions into source
@@ -89,14 +107,9 @@ document whole (`grep -l "format: json" sources/*/source.yaml`, then
 its `read:` block) and read [data-platform READING](../data-platform/READING.md). A declared target is
 not evidence that its workers exist; check every profile before submitting.
 
-## Two targets: MDM and silver
-
-Every step says what differs for each target. Read [TARGETS.md](TARGETS.md) before **plan-parts**: its first table says which target each kind of part goes to, and again at any step when the part's target is silver or both.
-
 ## How to run commands
 
-- `edgar-warehouse rules <command> …`. `edgar-warehouse` is the installed data skill bundle (see the **data-platform** skill, Setup). In a checkout of the repository, put `uv run --extra mdm --extra s3` in front of it instead. Run `edgar-warehouse doctor`
-  first. The CLI takes from half a minute to three minutes to start; that is not a hang. The read-only guide is `edgar-warehouse source-onboarding-guide --source <source>`; it shows the workflow evidence and order, not live progress.
+- Use the installed `edgar-warehouse` command (see [Data Platform setup](../data-platform/SKILL.md#0-setup)); in a repository checkout, prefix it with `uv run --extra mdm --extra s3`. The optional `edgar-warehouse source-onboarding-guide --source <source>` opens a read-only local workflow guide, not live progress.
 - Run the `edgar-warehouse` command, never the `edgar_warehouse.cli` module
   through Python. The module prints nothing and exits 0,
   so a missing command looks like success.
@@ -127,12 +140,6 @@ operator reads it later, so never put it in a temporary folder. Record:
 - every guess, and each test input you built by hand.
 
 The operator reads it, and it is how this skill gets fixed.
-
-## Modes, in order
-
-A new data set runs **discover → plan-parts**, then each part runs
-**identify → profile → map → quality → metadata → check → load**. Set up the Rules Database first if it is
-not there (**init**).
 
 ### The files are the rules
 
@@ -249,7 +256,7 @@ findings.
 
 ### plan-parts: one onboarding per part, in dependency order
 
-From the approved findings, list one onboarding per part, in this order:
+From the approved findings and accepted model decisions, list one onboarding per part in this order:
 1. master parts (MDM), each with the relationships marked `onboard: together`;
 2. reference parts: the findings' `code_sets` become RDM code sets, needed
    where a value's meaning comes from a code (a master keeps its values as
@@ -289,10 +296,10 @@ edgar-warehouse rules init
 ### migrate: upgrade the Rules Database schema
 
 ```bash
-edgar-warehouse rules init
+edgar-warehouse rules migrate
 ```
 
-This is the same as **init**, run again after a schema change. Rerunning it changes nothing.
+This runs the same schema setup as **init** after a schema change; it does not activate rules.
 
 ### identify: name the feed, and find out whether it is new
 
@@ -379,14 +386,7 @@ loads `quality` into each contract), and the data-quality skill's `QUALITY.md`.
 
 ### metadata: the Mapping Document and the Data Catalog
 
-For a platform-wide request, restoration, business naming, entity domains,
-glossaries or quality-case publication, follow [Business catalog](CATALOG.md). Discover all entities, relationships
-and source/standalone pipeline targets from configuration; omit `--only` when
-regenerating the entire catalog's workbooks. Require native entity domains,
-glossaries, meaningful business definitions/associations and named quality cases;
-technical tables alone are incomplete. Apply one evidence-driven method to all
-entities and fields, with no source-specific renaming code. Publishing metadata
-does not run or activate a pipeline.
+Use [Business catalog](CATALOG.md) for platform-wide regeneration, restoration, business domains, glossaries or quality-case publication. It is not required for a source workbook.
 
 1. Generate the Mapping Document:
    ```bash
@@ -398,18 +398,14 @@ does not run or activate a pipeline.
    ("change-mapping"), and repeat until the review is done. Record the reviewers' agreement as given; ask again
    only for a new kind or a matching-rule switch-on. Only a reviewed mapping goes on to **load**.
 3. Check that it matches the rules:
-   `edgar-warehouse rules mapdoc check`. It succeeds
-   silently, with exit 0. A difference fails it, and CI too. Commit the
-   workbook with the rules. The installed `edgartools-data` bundle includes
+   `edgar-warehouse rules mapdoc check --only <source>` exits 0 on a match.
+   Check the new kind with `--only <kind>` if you generated its workbook.
+   Commit the workbook with the rules. The installed `edgartools-data` bundle includes
    these workbooks; for changes to catalog identities or merge rules, verify
    the installed bundle sees the committed Mapping Documents as well.
-4. Before the PR, see what would be published:
-   `edgar-warehouse rules catalog plan`. This runs
-   offline.
-5. After the PR is merged, publish to the catalog:
-   `edgar-warehouse rules catalog publish`, with the catalog connection from
-   [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
-   If no catalog server is reachable, say so; do not skip it silently.
+4. If catalog publication is in scope, run `edgar-warehouse rules catalog plan`
+   offline and hand the plan to Data Catalog. Follow its publication procedure
+   after merge; publication does not run or activate a pipeline.
 
 ### check and load
 
