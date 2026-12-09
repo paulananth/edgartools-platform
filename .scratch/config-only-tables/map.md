@@ -27,6 +27,7 @@ filled using only configuration").
 ## Decisions so far
 
 - [A silver table built from other silver tables is declared in its spec](issues/01-derived-table-declared-in-its-spec.md): a `build` written as data (no SQL text), compiled for PostgreSQL or MySQL; a unit with no `build` runs it
+- [company_split is built from its spec and a rules file](issues/02-company-split-by-configuration.md): its values in `splits.yaml`, the grammar gains `add_days` and `between`; the line items read the landed `company_split`, built after it
 
 ## Not yet specified
 
