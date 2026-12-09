@@ -394,9 +394,9 @@ does not run or activate a pipeline.
    ```
    For a new kind, run it again with `--only <kind>`. It writes
    `MAPPING.xlsx`, and its Notes sheet starts with your comments.
-2. Give the workbook to the stewards and the operator. Apply their changes
-   through **refining-rules** ("change-mapping"), and repeat until they
-   agree it. Only an agreed mapping goes on to **load**.
+2. Give the workbook to the stewards and the operator. Apply their changes through **refining-rules**
+   ("change-mapping"), and repeat until the review is done. Record the reviewers' agreement as given; ask again
+   only for a new kind or a matching-rule switch-on. Only a reviewed mapping goes on to **load**.
 3. Check that it matches the rules:
    `edgar-warehouse rules mapdoc check`. It succeeds
    silently, with exit 0. A difference fails it, and CI too. Commit the
