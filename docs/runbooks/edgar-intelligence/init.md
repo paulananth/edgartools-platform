@@ -76,7 +76,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    for the mirror; `rdm.published_code` is filled each time a version is published (step 4 publishes them), never edited.
 4. **RDM codes.** With `worker.env` sourced, `python <data-operations skill>/scripts/rdm_restore_published.py`
    (no approval is asked: the operator's standing approval is in the approval record, under an approver other than the drafter, since the store refuses a self-approval).
-   A half-restored RDM cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and run `rdm init` again.
+   A half-restored RDM cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and, with `owner.env`, run `rdm init` again. Once the group owns the stores, drop it with `deployer.env` (the group creates no schema, so `init` stays the owner login's), then hand the new schema over: `provision_hosted_store.py --service <pg service> --confirm`.
    Run it once: a second run is refused at its first insert, since every version exists, and changes nothing; to check, count `rdm.code_set_version` (one per pin) and `rdm.published_code`. Done when every pin reads `pin ok` and
    `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
 5. **Registration login.** With `owner.env` sourced on a fresh store (`deployer.env` once the group owns it), `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to

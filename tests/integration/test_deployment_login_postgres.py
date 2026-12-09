@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import psycopg2
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.exc import DBAPIError
 
 from edgar_warehouse.control_contract import Blocked
@@ -295,3 +295,66 @@ def test_the_administrator_s_own_statements_resolve_in_the_catalog_alone(stores,
     finally:
         with owner.begin() as conn:
             conn.execute(text(f'DROP ROLE IF EXISTS "{granted}"'))
+
+
+@pytest.fixture
+def one_owner_a_store(postgres):
+    """A superuser's database where each store's objects belong to a role that cannot log in and has no member."""
+    server = postgres[0].execution_options(isolation_level="AUTOCOMMIT")
+    n = uuid4().hex[:8]
+    owner_role, runtime, name = (f"{w}_{n}" for w in ("store", "runtime", "local"))
+    with server.connect() as conn:
+        conn.execute(text(f"CREATE ROLE {owner_role} NOLOGIN"))
+        conn.execute(text(f"CREATE ROLE {runtime} LOGIN PASSWORD '{PASSWORD}'"))
+        conn.execute(text(f"CREATE DATABASE {name} OWNER {owner_role}"))
+    superuser = create_engine(server.url.set(database=name))
+    as_owner = create_engine(server.url.set(database=name))
+
+    @event.listens_for(as_owner, "connect")
+    def set_role(connection, _):
+        with connection.cursor() as cursor:
+            cursor.execute(f"SET ROLE {owner_role}")
+        connection.commit()
+
+    try:
+        with superuser.begin() as conn:
+            conn.execute(text(f"GRANT CONNECT ON DATABASE {name} TO {runtime}"))
+        yield {"superuser": superuser, "as_owner": as_owner, "runtime": runtime, "name": name}
+    finally:
+        superuser.dispose()
+        as_owner.dispose()
+        with server.connect() as conn:
+            conn.execute(text(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+            for role in (runtime, owner_role):
+                conn.execute(text(f"DROP OWNED BY {role}"))
+                conn.execute(text(f"DROP ROLE {role}"))
+
+
+def test_a_superuser_sets_up_stores_whose_owner_nobody_can_act_as(one_owner_a_store):
+    superuser, runtime = one_owner_a_store["superuser"], one_owner_a_store["runtime"]
+    setups = initialisers(one_owner_a_store["name"], runtime)
+    for setup in setups.values():
+        setup(one_owner_a_store["as_owner"])
+    for setup in setups.values():
+        setup(superuser)
+    assert silver.register(superuser, table("late_thing"), runtime_role=runtime)["created"] is True
+
+
+@pytest.mark.parametrize("change", ["ALTER ROLE {login} NOLOGIN", "through a role in between"])
+def test_a_group_with_a_member_is_never_the_administrator_s_to_set_up(stores, change):
+    owner, login, group = stores["owner"], stores["deployer"].url.username, stores["group"]
+    middle = f"middle_{uuid4().hex[:8]}"
+    with owner.begin() as conn:
+        if change.startswith("ALTER"):  # a login switched off leaves what it planted
+            conn.execute(text(change.format(login=login)))
+        else:
+            conn.execute(text(f"CREATE ROLE {middle} NOLOGIN"))
+            conn.execute(text(f"GRANT {group} TO {middle}"))
+            conn.execute(text(f"REVOKE {group} FROM {login}"))
+            conn.execute(text(f"GRANT {middle} TO {login}"))
+    try:
+        with pytest.raises(Blocked, match="deployment login"):
+            silver.init(owner, runtime_role=stores["role"])
+    finally:
+        with owner.begin() as conn:
+            conn.execute(text(f"DROP ROLE IF EXISTS {middle}"))

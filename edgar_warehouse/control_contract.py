@@ -13,11 +13,12 @@ class Blocked(ValueError):
 
 
 def sets_up(engine, schema: str) -> None:
-    """Refuse a login that can make roles (the administrator) a setup of a store schema unless the schema and everything
-    in it is that login's own: another owner's trigger, function or table default would run with the administrator's
-    rights, and what the administrator created there would not be the owner group's to change. A schema that does not
-    exist yet is the login's to make. PostgreSQL only. The engine is the caller's, so this module imports no database
-    library."""
+    """Refuse a login that can make roles (the administrator) a setup of a store schema where someone else can act as the
+    owner of the schema or of anything in it: their trigger, function or table default would run with the
+    administrator's rights, and what the administrator created there would not be their group's to change. Someone else
+    is a role that is no superuser and either logs in as that owner or is its member; an owner that cannot log in and
+    has no member is nobody's to act as. A schema that does not exist yet is the login's to make. PostgreSQL only. The
+    engine is the caller's, so this module imports no database library."""
     if engine.dialect.name != "postgresql":
         return
     with engine.connect() as conn:
@@ -30,7 +31,9 @@ def sets_up(engine, schema: str) -> None:
             "    UNION ALL SELECT t.typowner FROM pg_catalog.pg_type t WHERE t.typnamespace = n.oid"
             "    UNION ALL SELECT f.proowner FROM pg_catalog.pg_trigger g JOIN pg_catalog.pg_class c ON c.oid = g.tgrelid"
             "              JOIN pg_catalog.pg_proc f ON f.oid = g.tgfoid WHERE c.relnamespace = n.oid AND NOT g.tgisinternal"
-            "  ) x WHERE n.nspname = %(schema)s AND x.owner <> me.oid) "
+            "  ) x WHERE n.nspname = %(schema)s AND x.owner <> me.oid AND EXISTS ("
+            "    SELECT 1 FROM pg_catalog.pg_roles r WHERE r.oid <> me.oid AND NOT r.rolsuper"
+            "      AND pg_catalog.pg_has_role(r.oid, x.owner, 'MEMBER') AND (r.rolcanlogin OR r.oid <> x.owner))) "
             "FROM pg_catalog.pg_roles me WHERE me.rolname = current_user", {"schema": schema}).scalar()
     if refused:
         raise Blocked(f"the {schema} store is a group's to change: set it up with the deployment login (deployer.env)")
