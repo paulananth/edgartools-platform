@@ -1,8 +1,7 @@
 # data-onboarding: Make the entrypoint executable
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P0
 Blocked by: 03, 15, 20, 27
 Labels: wayfinder:task
@@ -39,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce the staged entrypoint; its [route](../../../skills/data-onboarding/SKILL.md#modes-in-order) names required evidence, configuration artifacts, registration, quality, the Mapping Document and the handoff. (2026-12-08 21:17 ET)
 - [x] Verify paths, supported commands and stop conditions; link and heading validation, 198 genericity and skill-text checks, 16 CLI/guide/ownership/portability checks, and the scoped Ownership `rules check` and `rules mapdoc check` passed. (2026-12-08 21:17 ET)
 - [x] Walk the [retained Ownership example](#retained-evidence-walkthrough) to the Data Operations handoff; distinguish its retained load evidence and gaps from the current offline checks. (2026-12-08 21:17 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change in [PR #2521](https://github.com/paulananth/edgartools-platform/pull/2521), backed by the focused checks above. (2026-12-08 21:18 ET)
 - [x] Learning → skill: [Modes, in order](../../../skills/data-onboarding/SKILL.md#modes-in-order) links detail at the corresponding phase or target; cite each artifact at the handoff and do not use offline checks as load evidence. Verified by the retained walkthrough. (2026-12-08 21:17 ET)
 
 ## Answer
