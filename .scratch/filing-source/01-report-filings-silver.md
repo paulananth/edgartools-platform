@@ -21,7 +21,11 @@ submissions folders already captured (the all-filers folder and each daily folde
 - [ ] ~~Items as a child table~~ deferred: 8-K items stay text as filed until a reader needs their members.
 - [ ] ~~Document content (the text of a filing)~~ deferred: needs the operator's permission for each request.
 - [x] Forms 3, 4 and 5 (with /A) join the table as report kind `ownership`, so each insider trade has its filing header: the local all-filers capture holds 3,225,379 such rows from 42,009 filers (the table holds 946,861 now); one test fails without the change on the form list and passes with it; `rules check --source sec.filing` ok; Mapping Document regenerated (2026-12-09 11:03 ET)
-- [ ] Hosted: deploy, load the all-filers folder again, read back from Gold that every insider accession has a filing row (today 0 of 8,231)
+- [x] Hosted: deployed and loaded the all-filers folder again from the Mac (no AWS): 149 bundles, 76,230 documents, 30,662 new; the carry-on run took 83 min after the first stopped at its 120-min deadline; mirror refreshed (`mirror_refresh.py`: applied) (2026-12-09 18:26 ET)
+- [ ] Read back from Gold that every insider accession has a filing row: 1,534 of 8,638 do (was 0 of 8,231). Of the 7,104 without one, measured in Gold:
+  - 3,177 were filed in December 2026, after the all-filers capture (2026-09-30): a newer submissions capture adds them.
+  - 3,720 are older than every insider form the issuer's captured file lists: they are in its additional pages, the deferred "Older filing pages" part, which needs the operator's permission for the requests.
+  - 33 are of issuers whose file lists no insider form, 7 of issuers with no filing row: not yet explained.
 - [ ] Other forms (13F, D, 13D/13G) are other parts of the same table or their own sources: not decided.
 - [x] Learning → skill: `skills/data-onboarding/TARGETS.md`, a family of kinds is one pattern and a list a row owns stays text until read (2026-12-01 19:20 ET).
 
