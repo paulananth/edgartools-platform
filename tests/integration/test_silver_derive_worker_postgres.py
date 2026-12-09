@@ -275,7 +275,7 @@ def test_a_links_build_whose_inputs_and_tables_are_unchanged_does_nothing_and_an
 
 def test_the_worker_no_longer_builds_links():
     with pytest.raises(ValueError, match="silver.derive builds one of"):
-        silver_derive._build({"keys": {"build": "links", "silver": "relationship", "reads": "mastering_record"}})
+        silver_derive._unit({"keys": {"build": "links", "silver": "relationship", "reads": "mastering_record"}})
 
 
 @contextlib.contextmanager
@@ -299,14 +299,14 @@ def bare_tables(admin, facts: tuple, lines: tuple):
 def test_the_floor_is_answered_in_seconds_over_a_source_larger_than_memory(postgres):
     admin, _ = postgres
     with bare_tables(admin, ("n % 20000", 400000), ("n % 20000", 20000)) as small:
-        silver_derive._floor(small, PostgresSink(small), "line_items", 20000)
+        silver_derive._floor(small, PostgresSink(small), "company_line_item", "company_fact", 20000, keyed=True)
 
 
 def test_the_floor_refuses_a_company_the_source_does_not_hold(postgres):
     admin, _ = postgres
     with bare_tables(admin, ("n", 3), ("n", 5)) as small:
         with pytest.raises(ValueError, match="holds 2 companies that silver.company_fact does not"):
-            silver_derive._floor(small, PostgresSink(small), "line_items", 5)
+            silver_derive._floor(small, PostgresSink(small), "company_line_item", "company_fact", 5, keyed=True)
 
 
 class Rules:

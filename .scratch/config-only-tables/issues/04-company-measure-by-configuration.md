@@ -10,6 +10,7 @@ Move `measures._steps`, the windows and growth rules, and the company statement-
 
 ## Design to implement
 
+- Written in ticket 01's structured form, never SQL text (the platform is database neutral).
 - The two specs carry `build.steps` over `company_line_item`: ratios, returns (average and beginning forms), growth
   rates, `fcf`, `operating_income_after_tax`, `invested_capital`, the null reasons in their stated order (not meaningful
   for financial services, missing input, mixed currencies, denominator zero or negative). The ratio, return and growth
@@ -21,6 +22,8 @@ Move `measures._steps`, the windows and growth rules, and the company statement-
 
 ## Parts
 
+- [ ] The grammar gains what this build needs and lacks (found by ticket 01's review): `exp` and `ln` (compound growth), a join with no condition (the growth windows), the month of a date; the JSON trace becomes the input table's own rows; each operation neutral, run on PostgreSQL and MySQL, and added to the every-operation test
+- [ ] A `values` entry read from a published RDM code set (`corporate-tax-rates`, `sec-place-codes`): ticket 01's `from` reads only a rules file beside the spec (found by ticket 01's review)
 - [ ] Parity on the disposable store: both tables equal today's rows, including every null reason, answers written once
 - [ ] The existing measure tests pass against the configured build
 - [ ] A changed ratio in `measures.yaml` changes the measure, shown by a test

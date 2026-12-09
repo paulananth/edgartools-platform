@@ -212,9 +212,9 @@ def _land(step: dict, run: _Run, units: dict) -> list[dict]:
 def _derive(step: dict, run: _Run, units: dict) -> list[dict]:
     """One unit: a silver table built from other silver tables, after the one step it follows."""
     shape = step.get("input", {}).get("keys", {})
-    if len(step["requires"]) != 1 or set(shape) != {"build", "silver", "reads"}:
-        raise ValueError(f"Step {step['name']}: a derivation follows one step and names its keys: "
-                         "build, silver (the table it writes) and reads (the table it reads)")
+    if len(step["requires"]) != 1 or set(shape) - {"build"} != {"silver", "reads"}:
+        raise ValueError(f"Step {step['name']}: a derivation follows one step and names its keys: silver (the table "
+                         "it writes), reads (the table it reads) and, for a table whose spec declares no build, build")
     if run.defer_builds:  # the unit says so: its worker builds nothing and records that
         shape = {**shape, "deferred": "true"}
     return [read_units.unit(f"{run.root}/{step['name']}.json", {"unit": step["name"], **shape},

@@ -140,6 +140,14 @@ Every step says what differs for each target.
     that is registered.
   - **Its checks are in the spec.** The data-quality skill writes them into
     the spec's `checks`; a failing row lands flagged in its `quality` column.
+  - **A table built from other silver tables declares its build in the spec**
+    (`build`), as data, never SQL text: the platform is database neutral. It
+    names the tables it `reads`, its `steps` and final `select` as queries
+    (`from`, `join`, `where`, `group_by`, `columns` and named operations),
+    typed `values` (a rules file beside the spec may hold them, `from: {file,
+    at}`) and `lookups` of each key's master fields; the grammar is in
+    `silver_writer/derived.py`. Its `derive` step names only `silver` and
+    `reads`.
   - **Prove the link.** A test lands invented rows beside the master's
     records, keyed apart from the identifier, and asserts each MDM id; a link
     pointed at another Dataset Contract must fail it.

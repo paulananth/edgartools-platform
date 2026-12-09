@@ -10,6 +10,8 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
 
 ## Design to implement
 
+- Written in ticket 01's structured form, never SQL text (the platform is database neutral): `DISTINCT ON` becomes a
+  `row_number` window, the trace's JSON list becomes the input table's own query.
 - `silver-company-line-item.yaml` and `silver-company-line-item-input.yaml` carry `build.steps`: the direct, term and
   computed entries (joined from `values` tables rendered from `line-items.yaml` lists, as `_steps` renders them now),
   the latest-copy order (`filed DESC, accession_number DESC, uses DESC, unit`), fiscal year of the period end
@@ -22,6 +24,7 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
 
 ## Parts
 
+- [ ] The grammar gains what this build needs and lacks (found by ticket 01's review): `like` (`unit LIKE '%/shares'`), the days between two dates (an annual period is 364 to 371 days), the month of a date (the fiscal year), a union step; the JSON trace and the flag arrays become the input table's own rows and columns; each operation neutral, run on PostgreSQL and MySQL, and added to the every-operation test
 - [ ] Parity on the disposable store: both tables equal today's rows (count, keys and every value), answers written once
 - [ ] The existing line-item and split-adjustment tests pass against the configured build
 - [ ] A changed list in `line-items.yaml` changes the chosen concept, shown by a test
