@@ -33,7 +33,7 @@ TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-compa
 def envelope(build, checks=("silver.derived",)):
     wrote = silver_derive.BUILDS.get(build)
     return {"checks": list(checks), "output": f"memory://{build}.json",
-            "keys": {"unit": build, "build": build, "silver": wrote, "reads": silver_derive.SOURCES.get(build)},
+            "keys": {"unit": build, "build": build, "silver": wrote, "reads": (silver_derive.SOURCES.get(build) or [None])[0]},
             "input": {"uri": "memory://in.json", "sha256": "invented"}}
 
 

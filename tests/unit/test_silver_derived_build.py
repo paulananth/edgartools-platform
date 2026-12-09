@@ -87,6 +87,8 @@ def test_a_spec_with_a_build_is_a_spec():
     (select(columns=[{"pair_key": "s.pair_key"}, {"total": {"decimal": "two"}}]), "finite number"),
     (select(join=[{"source": "kept", "as": "k", "on": {"eq": ["s.pair_key", "k.pair_key"]}, "left": "yes"}]),
      "left: true"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": {"add_days": ["s.amount"]}}]), "add_days takes"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": {"between": ["s.amount", 1]}}]), "between takes"),
     (changed(steps=[SPEC["build"]["steps"][0], SPEC["build"]["steps"][0]]), "once"),
     (changed(reads=["pair_part", "unused"]), "never reads"),
     (changed(reads=[]), "reads one or more"),
@@ -173,6 +175,9 @@ OPERATIONS = {
                         "else": 0}},
     "in": {"case": {"when": [[{"in": ["s.pair_key", {"from": {"source": "kept", "as": "e"},
                                                        "columns": [{"pair_key": "e.pair_key"}]}]}, 1]], "else": 0}},
+    "add_days and between": {"case": {"when": [[{"between": [
+        {"add_days": [{"cast": [{"text": "2020-01-01"}, "DATE"]}, 400]},
+        {"cast": [{"text": "2020-01-01"}, "DATE"]}, {"cast": [{"text": "2022-01-01"}, "DATE"]}]}, 1]], "else": 0}},
     **{f"window {fn}": {"window": {"function": fn, "args": [] if fn in ("row_number", "rank") else ["s.amount"],
                                    "partition_by": ["s.pair_key"], "order_by": [{"desc": "s.amount"}]}}
        for fn in derived.WINDOWS},

@@ -246,8 +246,8 @@ def _profiles(root: Path) -> tuple[list[dict], list[dict], list[dict]]:
     tables, lineage = [], []
     silver_schemas, code_sets, used_by = [], {}, defaultdict(set)
     registered = {}
-    for path in sorted(files.sources_root(root).glob("*/silver-*.yaml")):
-        table = _registered(path.parent.name, files.load(path))
+    for path, spec in _silver_specs(root):
+        table = _registered(path.parent.name, spec)
         registered[(table["databaseSchema"], table["name"])] = table
     for path in sorted(files.sources_root(root).glob("*/profile.yaml")):
         profile, source = files.load(path), path.parent.name
@@ -331,8 +331,14 @@ def _profile_marks(profiles: dict[str, dict]) -> list[dict]:
 
 def _registered_names(root: Path) -> set[str]:
     """Full names of the silver tables a `silver-*.yaml` registers."""
-    return {_table_name(_registered(path.parent.name, files.load(path)))
-            for path in sorted(files.sources_root(root).glob("*/silver-*.yaml"))}
+    return {_table_name(_registered(path.parent.name, spec)) for path, spec in _silver_specs(root)}
+
+
+def _silver_specs(root: Path) -> list[tuple[Path, dict]]:
+    """Each source's silver spec file and the spec it registers, its values read from the rules files it names."""
+    from edgar_warehouse.silver_writer.cli import spec_file
+
+    return [(path, spec_file(path, None)) for path in sorted(files.sources_root(root).glob("*/silver-*.yaml"))]
 
 
 def _feeds(body: dict) -> list[tuple[str, dict]]:
@@ -983,8 +989,7 @@ def _quality(root: Path, tables: list[dict], kinds: dict, sources: dict[Path, di
             for kind, key in (("check", "checks"), ("fix", "fixes")):
                 for rule in quality.get(key) or []:
                     cases.append(_quality_case(table_name, columns, code, kind, rule, version, rules_path))
-    for path in sorted(files.sources_root(root).glob("*/silver-*.yaml")):
-        spec = files.load(path)
+    for path, spec in _silver_specs(root):
         table_name = fqn(SERVICE, SILVER, path.parent.name, spec["table"])
         table = by_name.get(table_name)
         if not table:

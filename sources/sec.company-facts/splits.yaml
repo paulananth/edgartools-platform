@@ -1,0 +1,34 @@
+# The values that decide which filings are stock splits (`company_split`, its build in silver-company-split.yaml).
+# A split restates a company's share counts by one of these ratios, new shares for old; its reverse (1-for-n) follows
+# from each, so each ratio is listed once.
+ratios:
+- [2, 1]
+- [3, 1]
+- [4, 1]
+- [5, 1]
+- [6, 1]
+- [7, 1]
+- [8, 1]
+- [9, 1]
+- [10, 1]
+- [12, 1]
+- [15, 1]
+- [20, 1]
+- [25, 1]
+- [30, 1]
+- [40, 1]
+- [50, 1]
+- [100, 1]
+- [3, 2]
+- [5, 4]
+- [5, 2]
+- [4, 3]
+# How far a restated share count may fall from the ratio, as a share of the earlier count.
+tolerance: '0.02'
+# A filing restating this many share counts by one ratio is a split; one fewer when the filer also states the ratio.
+least_facts: 3
+# The concepts in which a filer states a split's ratio, and how many days after the split's filing it may state it.
+tags:
+- {concept: StockholdersEquityNoteStockSplitConversionRatio1}
+- {concept: StockholdersEquityNoteStockSplitConversionRatio}
+tag_days: 400
