@@ -19,22 +19,22 @@ repository, hashes and counts, never an address, a login or a data value.
 
 | Field | Record | Reused when | Reopened when | Blocked when |
 |---|---|---|---|---|
-| Source | Its name; the rules folder in use (`EDGAR_RULES_ROOT`, or the bundle's copy); its rules files' identity (in a checkout with no uncommitted change there, `git rev-parse HEAD:rules/sources/<source>`; elsewhere each file's sha256; `none` before they exist); the capture location and its manifest's sha256 | The name, rules identity and capture hash all match | The rules identity differs, or another delivery is the selected capture: every phase whose evidence used it reopens | The recorded capture or its manifest is missing, or no longer hashes as recorded (captured files never change, so report it as a defect) |
-| Phase | The current mode and part (data-onboarding's or refining-rules' modes, or a data-operations run); each completed phase with each artifact's path and sha256 (profiling's `REPORT.md` and `findings.yaml`, a run id) | Every artifact is present with its recorded hash | An artifact's hash differs, or an input it was made from reopened: that phase and every later one reopen | A recorded artifact is missing |
-| Owning skill | One of data-profiling, data-onboarding, refining-rules, data-operations | The [Decisions table](SKILL.md#decisions-artifacts-and-handoffs) gives the same owner for the current state | The state moved (a new source's version became active, so its rule changes go to refining-rules): the new owner starts from the recorded artifacts | The state fits no owner or two |
+| Source | Its name; the rules folder in use (`EDGAR_RULES_ROOT`, or the bundle's copy); paths and SHA-256 of source configuration (`sources/<source>` beside the rules folder) and rule dependencies used by the phase, or `none` before configuration; selected capture reference and manifest SHA-256 | The identities each completed step consumed match | A rules identity differs or a different delivery is selected: reopen the steps that consumed it | A recorded capture or manifest is missing or no longer hashes as recorded; report it as a defect |
+| Phase | Current mode and part or target; completed steps with input identities and artifact paths and SHA-256, or a run ID for execution evidence | The inputs and artifacts used by the step match | An artifact or input differs: reopen the affected step and steps that depend on it | A required artifact recorded as complete is missing |
+| Owning skill | The owner of the pending phase or handoff, from the [Decisions table](SKILL.md#decisions-artifacts-and-handoffs) and the phase's owning guide | The same owner owns the current step | The pending action moved to another owner: carry the recorded artifacts to that owner | No owner can be identified for the action |
 | Installed bundle revision | For data-platform's and the owning skill's folders: a copy made by `edgar-warehouse skill install` gives the first word of its `.installed-by-edgar-warehouse` (the installed tree's digest); a linked copy gives the commit of the checkout it links to (`git -C <checkout> rev-parse HEAD`, with no uncommitted change under its `skills/`). The engine's ref is the `REF` chosen at [Setup](SKILL.md#0-setup), step 1, written into the record then | The revision matches | The revision differs: re-read the owner's entrypoint, run `edgar-warehouse doctor`, and re-prove what an engine command made outside a run by the owner's cheapest proof ([carry a proof forward](../mdm-engineering/SKILL.md#choose-the-cheapest-proof) when its rules alone moved). A Bookkeeping run keeps the runtime it was frozen with, so a changed ref does not reopen it | A revision cannot be read, or the ref was never recorded: treat it as changed, never as matching |
 | Configured connection names | The duty; the env file's name; the variable names it must set (`DATA_URL`, `CONTROL_URL`, `CONFIG_URL`); each store's `doctor` state (`answers`, `not set`) | Same duty, the file exists and sets each variable, and each store's state matches | The duty differs, or a store's state changed: run [Start here](SKILL.md#start-here-route-the-work) steps 3 and 4 again | The file or a variable is missing (the operator sets it in their own terminal), or a store `does not answer` |
-| Next action | The owner's step by name and link, and within it what is done and what is not, as a checklist | Every field above is reused | Any field above reopened: the next action is the earliest reopened phase's first step | Any field above is blocked |
+| Next action | The owner's step by name and link, with checked and unchecked items | The evidence needed by the step matches | Resume at the earliest reopened step in the affected dependency path | Required evidence for the next step is blocked; name the owner who can unblock it |
 
 ## Resume
 
 1. **Read the record** in the source's log. With no `## Resume` section, there is nothing to resume: route from
    [Start here](SKILL.md#start-here-route-the-work).
-2. **Check each field** in table order against what is there now: hash each recorded artifact, read the rules identity
-   and the bundle revision, check the duty file's variables without printing a value. The first field that is
-   blocked stops the resume; name the blocker to its owner.
-3. **Pick the next action.** All reused: the recorded next action, at its first unchecked item. Some reopened: the
-   earliest reopened phase's first step, its owner the owner of that phase.
+2. **Check each applicable field** in table order: hash recorded artifacts and configuration, check the bundle
+   revision, and check the duty file's variables without printing values. A blocked prerequisite stops the action
+   that needs it; name the blocker and its owner.
+3. **Pick the next action.** If the evidence matches, take the recorded first unchecked action. If it differs,
+   take the earliest reopened step and route it to its owner.
 4. **Run `edgar-warehouse doctor`** as [Start here](SKILL.md#start-here-route-the-work), step 4, says.
 5. **Hand off** the recorded artifacts and the next action to the owner. The owner updates the record.
 

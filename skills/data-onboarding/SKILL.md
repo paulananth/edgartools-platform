@@ -59,6 +59,8 @@ onboarding log as well.
 
 ## Modes, in order
 
+Returning to a stopped source? [Resume from its log](#the-log) before starting step 1.
+
 1. **Start with a new feed or kind.** Use [identify](#identify-name-the-feed-and-find-out-whether-it-is-new) if its status is unclear; route changes to existing mappings to Refining Rules. Run `edgar-warehouse doctor` to confirm the working Rules tree.
    Continue offline if a store is unavailable, but stop before an affected write or proof. Use [init](#init-create-the-rules-database-schema) or [migrate](#migrate-upgrade-the-rules-database-schema) only for the corresponding schema need.
 2. **Discover and plan.** Start from retained captures and declared publication facts: delivery coverage, timing and restatements. Reuse approved `findings.yaml` for the same inputs and profiler; use [discover](#discover-profile-the-whole-data-set-first) if missing or stale.
@@ -133,13 +135,11 @@ not evidence that its workers exist; check every profile before submitting.
 
 ## The log
 
-Keep `.scratch/onboarding/<source>/onboarding-log.md` on your branch. The
-operator reads it later, so never put it in a temporary folder. Record:
-- every question and its answer;
-- every command this skill names that did not exist;
-- every guess, and each test input you built by hand.
-
-The operator reads it, and it is how this skill gets fixed.
+Keep `.scratch/onboarding/<source>/onboarding-log.md` on your branch. At a
+stop or handoff, update its [shared `## Resume` record](../data-platform/RESUME.md#the-record)
+using [Resume an onboarding part](HANDOFF.md#resume-an-onboarding-part).
+Keep questions and answers, missing commands, guesses and invented test inputs
+in the same log. On return, compare evidence before choosing the first unfinished action.
 
 ### The files are the rules
 
