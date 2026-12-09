@@ -20,7 +20,9 @@ submissions folders already captured (the all-filers folder and each daily folde
 - [ ] ~~Older filing pages~~ deferred: 2,887 filers list older filings in additional pages the capture does not hold; a source of them needs the operator's permission for the requests.
 - [ ] ~~Items as a child table~~ deferred: 8-K items stay text as filed until a reader needs their members.
 - [ ] ~~Document content (the text of a filing)~~ deferred: needs the operator's permission for each request.
-- [ ] Other forms (3, 4, 5, 13F, D, 13D/13G) are other parts of the same table or their own sources: not decided.
+- [x] Forms 3, 4 and 5 (with /A) join the table as report kind `ownership`, so each insider trade has its filing header: the local all-filers capture holds 3,225,379 such rows from 42,009 filers (the table holds 946,861 now); one test fails without the change on the form list and passes with it; `rules check --source sec.filing` ok; Mapping Document regenerated (2026-12-09 11:03 ET)
+- [ ] Hosted: deploy, load the all-filers folder again, read back from Gold that every insider accession has a filing row (today 0 of 8,231)
+- [ ] Other forms (13F, D, 13D/13G) are other parts of the same table or their own sources: not decided.
 - [x] Learning → skill: `skills/data-onboarding/TARGETS.md`, a family of kinds is one pattern and a list a row owns stays text until read (2026-12-01 19:20 ET).
 
 ## Findings (explored, then checked on real files)

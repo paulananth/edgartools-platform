@@ -39,12 +39,12 @@ read:
           on_empty_anchor: ignore_fields
           objects: indexed
           validation: selected
-      # A form of the three families: 10-K, 10-Q or 8-K, with its /A amendment and the SEC's own variants (10-KT, 10-K405,
-      # 10-QT, 8-K12B, 8-K12G3, 8-K15D5).
+      # A form of the four families: 10-K, 10-Q, 8-K or the ownership forms 3, 4 and 5, with the /A amendment and the SEC's
+      # own variants (10-KT, 10-K405, 10-QT, 8-K12B, 8-K12G3, 8-K15D5).
       select:
         found:
           path: form
-          transforms: [{regex_extract: {pattern: '^(?:10-K|10-Q|8-K)[0-9A-Z]*(?:/A)?$', group: 0}}]
+          transforms: [{regex_extract: {pattern: '^(?:(?:10-K|10-Q|8-K)[0-9A-Z]*|[345])(?:/A)?$', group: 0}}]
       columns:
         accession_number:
           text: {path: accession_number}
@@ -60,6 +60,7 @@ read:
             - {choose: {condition: {found: {path: form, transforms: [{regex_extract: {pattern: '^10-K', group: 0}}]}}, then: {const: {value: annual}}, else: {const: {value: null}}}}
             - {choose: {condition: {found: {path: form, transforms: [{regex_extract: {pattern: '^10-Q', group: 0}}]}}, then: {const: {value: quarterly}}, else: {const: {value: null}}}}
             - {choose: {condition: {found: {path: form, transforms: [{regex_extract: {pattern: '^8-K', group: 0}}]}}, then: {const: {value: current}}, else: {const: {value: null}}}}
+            - {choose: {condition: {found: {path: form, transforms: [{regex_extract: {pattern: '^[345](?:/A)?$', group: 0}}]}}, then: {const: {value: ownership}}, else: {const: {value: null}}}}
         amendment:
           choose:
             condition: {found: {path: form, transforms: [{regex_extract: {pattern: '/A$', group: 0}}]}}

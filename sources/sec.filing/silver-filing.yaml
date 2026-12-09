@@ -1,9 +1,9 @@
-# The silver table of the periodic and current reports: one row per annual (10-K), quarterly (10-Q) or current (8-K)
-# report filing, with its amendments and the SEC's variants of these forms, for each company that filed one. Rows are the
+# The silver table of the periodic, current and ownership reports: one row per annual (10-K), quarterly (10-Q), current (8-K)
+# or ownership (Form 3, 4 or 5) report filing, with its amendments and the SEC's variants of these forms, for each company that filed one. Rows are the
 # `filing` table of filings.yaml. Nothing goes to MDM: the Company is found by its CIK, and its name and facts are the
 # Company's. The filing's text is not read here, so an 8-K's items are the item numbers the SEC lists, as filed.
 table: report_filing
-definition: One annual, quarterly or current report an SEC filer filed (a 10-K, 10-Q or 8-K, an amendment or a variant), dated, linked to the Company by CIK.
+definition: One annual, quarterly, current or ownership report an SEC filer filed (a 10-K, 10-Q, 8-K, Form 3, 4 or 5, an amendment or a variant), dated, linked to the Company by CIK.
 grain: one row per accession number and CIK
 columns:
 - name: accession_number
@@ -21,13 +21,13 @@ columns:
 - name: form
   type: VARCHAR
   nullable: false
-  definition: The SEC form, as filed (10-K, 10-Q, 8-K, their /A amendments and the SEC's variants such as 10-KT or 8-K12B).
+  definition: The SEC form, as filed (10-K, 10-Q, 8-K, 3, 4, 5, their /A amendments and the SEC's variants such as 10-KT or 8-K12B).
   source: filings.recent.form
   sensitivity: none
 - name: report_kind
   type: VARCHAR
   nullable: false
-  definition: "What the form reports: annual (10-K family), quarterly (10-Q family) or current (8-K family)."
+  definition: "What the form reports: annual (10-K family), quarterly (10-Q family), current (8-K family) or ownership (Forms 3, 4 and 5)."
   source: form
   sensitivity: none
 - name: amendment
