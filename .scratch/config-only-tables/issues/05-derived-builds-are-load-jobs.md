@@ -6,8 +6,10 @@ Blocked by: 02, 03, 04
 
 ## Question
 
-The five builds run by `rebuild` (`silver derive`) after the loads and are not jobs, so a configuration-only load never
-produces them. Declare each as a subpipeline.
+The five builds are already steps of the company-facts `silver` target (`sources/sec.company-facts/source.yaml`,
+`derive:`), found while working ticket 01; a load of several sources defers them, and `rebuild` (`silver derive`)
+builds them once after the loads from the Python list `BUILDS`. Make that rebuild read the declared derive steps, so a
+configuration-only load produces every table; declare a subpipeline only if the target step cannot carry it.
 
 ## Design to implement
 

@@ -100,7 +100,9 @@ def spec_file(path: Path, part: str | None) -> dict:
         return found[0]["silver"]
     if part:
         raise Blocked("--part reads a findings file; this file is one spec")
-    return body
+    from .derived import resolve
+
+    return resolve(body, Path(path).parent)
 
 
 def _commands(parser):

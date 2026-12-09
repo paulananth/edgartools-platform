@@ -112,10 +112,10 @@ def test_a_landing_that_names_no_table_is_refused():
                                 None, {"facts": []})
 
 
-def test_a_derivation_that_names_no_build_is_refused():
+def test_a_derivation_that_names_no_table_it_writes_or_reads_is_refused():
     from edgar_warehouse.mdm import target_manifest as tm
 
-    with pytest.raises(ValueError, match="build, silver"):
+    with pytest.raises(ValueError, match="names its keys: silver"):
         tm.FORMS["silver.derive"]({"name": "line_items", "requires": ["land"], "input": {"keys": {"build": "x"}}}, None, {"land": []})
 
 

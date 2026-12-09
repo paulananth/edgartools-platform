@@ -21,6 +21,8 @@ filled using only configuration").
 
 ## Decisions so far
 
+- [A silver table built from other silver tables is declared in its spec](issues/01-derived-table-declared-in-its-spec.md): a `build` section (reads, steps, select, values, lookups) run by `silver_writer/derived.py`; a unit with no `build` runs it
+
 ## Not yet specified
 
 - Master-side code that is not a table: SEC-to-GLEIF name-matching passes (`mdm/waterfall.py`,

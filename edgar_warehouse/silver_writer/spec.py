@@ -15,7 +15,7 @@ from .checks import QUALITY
 from .checks import check as check_quality
 
 KEYS = {"table", "grain", "columns", "key", "links", "time", "partition", "load_mode", "why"}
-OPTIONAL = {"definition", "checks", "may_be_empty", "master_columns", "master_through", "holds_no_master"}
+OPTIONAL = {"definition", "checks", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build"}
 COLUMN_KEYS = {"name", "type", "nullable", "definition", "source", "sensitivity"}
 LINK_KEYS = {"columns", "kinds", "source_code", "identifier", "venue", "to_part", "source_key", "inclusion"}
 # What builds the table: a spec that differs from the registered one only outside these (its links, its words) is
@@ -140,6 +140,10 @@ def check(spec: dict) -> dict:
         raise Blocked(f"Two columns of the table share a name: {sorted(n for n in every if every.count(n) > 1)}")
     if not isinstance(spec["partition"], list) or not set(spec["partition"]) <= set(names):
         raise Blocked("partition names columns of the spec")
+    if "build" in spec:  # a table built from other silver tables (`derived`)
+        from .derived import check as check_build
+
+        check_build(spec)
     return spec
 
 
