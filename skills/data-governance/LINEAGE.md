@@ -49,9 +49,8 @@ flowchart LR
 ## What the catalog draws
 
 The catalog has three layers and no layer shows the whole path. The service
-layer shows the services that own the entities: every source's pipeline
-service beside the one database service, so it mixes them and is not the
-picture. The domain layer shows domains and the data product layer shows
+layer shows the services that own the entities and is not the picture: it draws
+no link to the one database service, which holds every table. The domain layer shows domains and the data product layer shows
 products. The path is the entity graph: open a step's lineage tab to see its
 sources, the steps before and after it, and its outputs; read the domain and
 data product layers for the rest. Draw the whole path as the diagram above,
@@ -85,8 +84,8 @@ SEC Company mastering:
 - Records writes the prepared company dataset, which merge reads. Merge
   publishes the Company master and the last step records the Change Journal.
 - Domain: Company. Data product: Company master, made of the company domain.
-- On the three layers: the service layer is that source's pipeline service
-  and the database service; the domain layer is the subject of the master;
+- On the three layers: the service layer is that source's pipeline service,
+  unlinked to the database service; the domain layer is the subject of the master;
   the data product layer is the legal-entity package. Name Matching, the ticker
   reference, and the journal are not that product.
 - Capture is its own target: the submissions feed into the capture step.
