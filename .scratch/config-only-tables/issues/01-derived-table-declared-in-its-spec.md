@@ -42,6 +42,7 @@ a declaration in the table's silver spec, read by one generic path, so tickets 0
 - [x] Generic derive path: the worker runs a declared build from the unit's `silver` and `reads`, refuses a read the build does not declare and a table with no build; `rebuild` builds a declared table; receipt and floor in SQLAlchemy; the Python builds' tests pass (derive worker, split, target manifest, silver writer, land: 138 passed) (2026-12-09 16:57 ET)
 - [x] `build.lookups` across stores: keys read from a declared table, each key's master fields joined, an empty field is no value, a key with no master left out, refused with no MDM store; the master read replaced by an invented answer in the test (the MDM read is `mastering.reads`, already tested) (2026-12-09 16:57 ET)
 - [x] Values from a rules file: `from: {file, at}` beside the spec is read when the spec file is, so the registered spec holds the values (unit test) (2026-12-09 16:57 ET)
+- [x] Review fixes: a read column its spec does not hold is refused when the build compiles; a non-finite or unreadable decimal and a non-boolean `left` are refused; one test builds every operation for both stores, so the checker and the compiler cannot drift; the rows stream to the writer; where a store keeps silver is decided once (`tables.silver_schema`) (2026-12-09 17:01 ET)
 - [x] Learning → skill: data-onboarding TARGETS says a derived table declares its build in its spec as data, never SQL text (2026-12-09 16:57 ET)
 
 ## Answer

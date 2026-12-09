@@ -75,7 +75,6 @@ def test_a_spec_with_a_build_is_a_spec():
 
 @pytest.mark.parametrize("spec, refusal", [
     (select(**{"from": {"source": "elsewhere", "as": "s"}}), "'elsewhere', which is none"),
-    (select(**{"from": {"source": "pg_roles", "as": "s"}}), "'pg_roles', which is none"),
     (changed(steps=[{"name": "summed", "query": {"from": {"source": "later", "as": "l"}, "columns": [{"x": 1}]}},
                     {"name": "later", "query": SPEC["build"]["steps"][0]["query"]}]), "'later', which is none"),
     (select(where={"exists": {"from": {"source": "nowhere", "as": "n"}, "columns": [{"x": 1}]}}), "'nowhere', which is none"),
@@ -84,6 +83,10 @@ def test_a_spec_with_a_build_is_a_spec():
     (select(columns=[{"pair_key": "s.pair_key"}, {"total": {"sql": "1"}}]), "no operation"),
     (select(columns=[{"pair_key": "s.pair_key"}, {"total": 1.5}]), "a column, a value, or one operation"),
     (select(columns=[{"pair_key": "s.pair_key"}]), "the table's columns are"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": {"decimal": "NaN"}}]), "finite number"),
+    (select(columns=[{"pair_key": "s.pair_key"}, {"total": {"decimal": "two"}}]), "finite number"),
+    (select(join=[{"source": "kept", "as": "k", "on": {"eq": ["s.pair_key", "k.pair_key"]}, "left": "yes"}]),
+     "left: true"),
     (changed(steps=[SPEC["build"]["steps"][0], SPEC["build"]["steps"][0]]), "once"),
     (changed(reads=["pair_part", "unused"]), "never reads"),
     (changed(reads=[]), "reads one or more"),
@@ -141,3 +144,60 @@ def test_a_spec_file_reads_its_values_from_the_rules_file_it_names(tmp_path):
     assert values == {"scale": {"type": "DECIMAL(10,4)", "value": "2.5"},
                       "kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}], "rows": [["a"], ["c"]]}}
     specs.check(spec_file(path, None))
+
+
+def test_a_read_column_the_read_s_spec_does_not_hold_is_refused_when_the_build_compiles():
+    spec = select(columns=[{"pair_key": "s.pair_key"}, {"total": "s.amount"}])
+    del spec["build"]["values"]["scale"]  # no longer read
+    spec["build"]["steps"][0]["query"]["columns"][1] = {"amount": {"sum": "p.amonut"}}
+    specs.check(spec)  # a read's columns are in its own spec, which the checker does not hold
+    with pytest.raises(Blocked, match="'p.amonut': p holds"):
+        derived.statement(spec, {"pair_part": PART}, "postgresql")
+
+
+# One minimal expression for each operation the grammar names: the checker accepts it and the compiler builds it for
+# every store, so neither side can learn or forget an operation alone.
+OPERATIONS = {
+    **{op: {op: ["s.amount", 2]} for op in derived.ARITHMETIC},
+    **{op: {"case": {"when": [[{op: ["s.amount", 2]}, 1]], "else": 0}} for op in derived.COMPARE},
+    "and": {"case": {"when": [[{"and": [True, {"gt": ["s.amount", 0]}]}, 1]], "else": 0}},
+    "or": {"case": {"when": [[{"or": [False, {"gt": ["s.amount", 0]}]}, 1]], "else": 0}},
+    "not": {"case": {"when": [[{"not": {"is_null": "s.amount"}}, 1]], "else": 0}},
+    "decimal": {"decimal": "0.25"},
+    "text": {"cast": [{"text": "7"}, "DECIMAL(20,4)"]},
+    "abs": {"abs": "s.amount"},
+    "round": {"round": ["s.amount", 2]},
+    "coalesce": {"coalesce": ["s.amount", 0]},
+    "exists": {"case": {"when": [[{"exists": {"from": {"source": "kept", "as": "e"},
+                                             "where": {"eq": ["e.pair_key", "s.pair_key"]}, "columns": [{"x": 1}]}}, 1]],
+                        "else": 0}},
+    "in": {"case": {"when": [[{"in": ["s.pair_key", {"from": {"source": "kept", "as": "e"},
+                                                       "columns": [{"pair_key": "e.pair_key"}]}]}, 1]], "else": 0}},
+    **{f"window {fn}": {"window": {"function": fn, "args": [] if fn in ("row_number", "rank") else ["s.amount"],
+                                   "partition_by": ["s.pair_key"], "order_by": [{"desc": "s.amount"}]}}
+       for fn in derived.WINDOWS},
+}
+
+
+@pytest.mark.parametrize("dialect", ["postgresql", "mysql"])
+@pytest.mark.parametrize("name", sorted(OPERATIONS))
+def test_every_operation_is_both_checked_and_compiled(name, dialect):
+    from sqlalchemy.dialects import mysql, postgresql
+
+    spec = select(columns=[{"pair_key": "s.pair_key"}, {"total": OPERATIONS[name]}])
+    del spec["build"]["values"]["scale"]  # no longer read
+    specs.check(spec)
+    built = derived.statement(spec, {"pair_part": PART}, dialect)
+    built.compile(dialect={"postgresql": postgresql, "mysql": mysql}[dialect].dialect())
+
+
+@pytest.mark.parametrize("dialect", ["postgresql", "mysql"])
+@pytest.mark.parametrize("aggregate", derived.AGGREGATES)
+def test_every_aggregate_is_both_checked_and_compiled(aggregate, dialect):
+    from sqlalchemy.dialects import mysql, postgresql
+
+    spec = changed()
+    spec["build"]["steps"][0]["query"]["columns"][1] = {"amount": {aggregate: "p.amount"}}
+    specs.check(spec)
+    derived.statement(spec, {"pair_part": PART}, dialect).compile(
+        dialect={"postgresql": postgresql, "mysql": mysql}[dialect].dialect())

@@ -113,8 +113,9 @@ def _query(query, tables: dict, scalars: set, outer: dict, used: set) -> list[st
     aliases = dict(outer)
     for item in [query["from"], *(query.get("join") or [])]:
         keys = {"source", "as"} if item is query["from"] else {"source", "as", "on"}
-        if not isinstance(item, dict) or not keys <= set(item) or set(item) - keys - {"left"}:
-            raise Blocked(f"A source holds {sorted(keys)}: {item!r}")
+        if not isinstance(item, dict) or not keys <= set(item) or set(item) - keys - {"left"} \
+                or not isinstance(item.get("left", False), bool):
+            raise Blocked(f"A source holds {sorted(keys)}, and a join may say left: true: {item!r}")
         if item["source"] not in tables:
             raise Blocked(f"A query reads {item['source']!r}, which is none of the build's reads, values, lookups or "
                           "earlier steps")
@@ -171,9 +172,8 @@ def _expression(node, aliases: dict, scalars: set, tables: dict, used: set) -> N
         raise Blocked(f"An expression is a column, a value, or one operation: {node!r}")
     (op, arg), = node.items()
     if op == "decimal":
-        if not isinstance(arg, str):
-            raise Blocked("decimal is written as text: {decimal: '0.02'}")
-        Decimal(arg)
+        if not isinstance(arg, str) or not _exact(arg):
+            raise Blocked(f"decimal is a finite number written as text, {{decimal: '0.02'}}: {arg!r}")
     elif op == "text":
         if not isinstance(arg, str):
             raise Blocked("text is written as text")
@@ -244,9 +244,19 @@ def _value(name: str, value) -> bool:
     return True
 
 
+def _exact(text) -> bool:
+    """Whether text is a finite decimal number (never NaN or an infinity)."""
+    from decimal import InvalidOperation
+
+    try:
+        return Decimal(text).is_finite()
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+
+
 def _cell(cell, name: str) -> None:
-    """A cell is exact: a binary float is refused (write a decimal as text, `'0.02'`)."""
-    if not (cell is None or isinstance(cell, (str, int, bool, Decimal))):
+    """A cell is exact: a binary float or a non-finite decimal is refused (write a decimal as text, `'0.02'`)."""
+    if not (cell is None or isinstance(cell, (str, int, bool)) or (isinstance(cell, Decimal) and cell.is_finite())):
         raise Blocked(f"Value {name}: a cell is text, a whole number, an exact decimal, true or false, or empty")
 
 
@@ -293,7 +303,8 @@ def resolve(spec: dict, folder: Path) -> dict:
 def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str, dict[str, dict]] | None = None):
     """The build as one SQLAlchemy statement for `dialect`. `reads` holds each read table's registered spec; `found`
     each lookup's rows (key -> {field: value})."""
-    from sqlalchemy import String, and_, case, cast, exists, false, func, literal, not_, null, or_, select, true, union_all
+    from sqlalchemy import (String, Text, and_, case, cast, exists, false, func, literal, not_, null, or_, select, true,
+                            union_all)
 
     from .tables import data_table, logical_type
 
@@ -304,7 +315,8 @@ def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str,
 
     def cast_type(logical):
         """The type a cast names: a text cast is a plain string, since a store refuses a column's collation in a cast."""
-        return String() if specs.postgres_type(logical) == "text" else logical_type(logical, dialect)
+        kind = logical_type(logical, dialect)
+        return String() if isinstance(kind, Text) else kind
 
     def typed(cell, logical):
         kind = cast_type(logical)
@@ -363,6 +375,8 @@ def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str,
         if isinstance(node, str):
             if "." in node:
                 alias, column = node.split(".", 1)
+                if column not in aliases[alias].c:  # a read's columns are its registered spec's, known only here
+                    raise Blocked(f"{node!r}: {alias} holds {list(aliases[alias].c.keys())}")
                 return aliases[alias].c[column]
             return scalars[node]
         (op, arg), = node.items()
@@ -463,6 +477,5 @@ def run(silver_engine, mdm_engine, sink, table: str) -> dict:
             held = set(conn.scalars(select(column).distinct()))
         found[name] = masters(mdm_engine, lookup["source_code"], held, lookup["fields"])
     built = statement(copy.deepcopy(spec), reads, dialect, found)
-    with silver_engine.connect() as conn:
-        rows = [dict(r._mapping) for r in conn.execute(built)]
-    return land(sink, table, rows)
+    with silver_engine.connect() as conn:  # the rows stream to the writer: a build's output may outgrow memory
+        return land(sink, table, (dict(r._mapping) for r in conn.execution_options(stream_results=True).execute(built)))

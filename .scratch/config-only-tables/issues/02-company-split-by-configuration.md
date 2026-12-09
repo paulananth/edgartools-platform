@@ -20,6 +20,7 @@ Move `line_items.split_steps` and its constants into configuration.
 
 ## Parts
 
+- [ ] The grammar gains what this build needs and lacks (found by ticket 01's review): a date plus a number of days (`filed + SPLIT_TAG_DAYS`) and `between`; each operation neutral, run on PostgreSQL and MySQL, and added to the every-operation test
 - [ ] Parity: on a disposable store loaded from the all-filers `company_fact`, the configured rows equal today's rows (count and every key), answers written into the test once
 - [ ] Existing split tests (`tests/integration/test_company_split_silver.py`) pass unchanged against the configured build
 - [ ] A changed value in `splits.yaml` (a ratio added, tolerance changed) changes the rows, shown by a test

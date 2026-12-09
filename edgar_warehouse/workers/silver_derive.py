@@ -72,7 +72,9 @@ def _silver(dialect: str, name: str, *columns: str):
     """A silver table by name, for a statement any store compiles: in the `silver` schema, or the silver database."""
     from sqlalchemy import column, table
 
-    return table(name, *[column(c) for c in columns], schema="silver" if dialect == "postgresql" else None)
+    from edgar_warehouse.silver_writer.tables import silver_schema
+
+    return table(name, *[column(c) for c in columns], schema=silver_schema(dialect))
 
 
 def _floor(silver, sink, table: str, source: str, rows: int, *, keyed: bool) -> None:
@@ -93,9 +95,9 @@ def _floor(silver, sink, table: str, source: str, rows: int, *, keyed: bool) -> 
         raise ValueError(f"silver.{table} holds {strangers} companies that silver.{source} does not")
 
 
-def _keyed(sink, table: str, source: str) -> bool:
-    """Whether a table and the table it reads both hold companies (`company_key`)."""
-    return all("company_key" in [c["name"] for c in sink.spec(name)["columns"]] for name in (table, source))
+def _keyed(sink, build: str | None, table: str, source: str) -> bool:
+    """Whether a table and the table it reads both hold companies (`company_key`): every Python build's tables do."""
+    return build is not None or all("company_key" in [c["name"] for c in sink.spec(name)["columns"]] for name in (table, source))
 
 
 def _receipt(silver, sink, build: str | None, table: str) -> bytes:
@@ -135,7 +137,7 @@ def _make(silver, mdm, sink, build: str | None, table: str, reads: str) -> bytes
     else:
         measures.build(silver, sink, lambda keys: measures.from_company(mdm, keys), table=table)
     receipt = _receipt(silver, sink, build, table)
-    _floor(silver, sink, table, reads, json.loads(receipt)["rows"], keyed=build is not None or _keyed(sink, table, reads))
+    _floor(silver, sink, table, reads, json.loads(receipt)["rows"], keyed=_keyed(sink, build, table, reads))
     return receipt
 
 
@@ -210,7 +212,7 @@ def check(envelope: dict, artifacts) -> tuple[dict, list]:
         held = _receipt(silver, sink, build, table)
         if artifacts.verified(envelope["candidate"]) != held:
             raise ValueError("The receipt differs from the table silver holds")
-        _floor(silver, sink, table, reads, json.loads(held)["rows"], keyed=build is not None or _keyed(sink, table, reads))
+        _floor(silver, sink, table, reads, json.loads(held)["rows"], keyed=_keyed(sink, build, table, reads))
     finally:
         silver.dispose()
     return {CHECK: True}, []

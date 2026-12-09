@@ -132,11 +132,16 @@ def logical_type(logical, dialect):
         "jsonb": SilverJSON()}[physical]
 
 
+def silver_schema(dialect):
+    """Where a store keeps silver's tables: the `silver` schema, or (MySQL) the silver database itself."""
+    return "silver" if dialect == "postgresql" else None
+
+
 def data_table(spec, dialect, *, temporary=None):
     specs.check(spec)
     if dialect not in {"postgresql", "mysql"}:
         raise Blocked("Silver currently supports PostgreSQL and MySQL")
-    metadata = MetaData(schema="silver" if dialect == "postgresql" and not temporary else None)
+    metadata = MetaData(schema=None if temporary else silver_schema(dialect))
     columns = [Column(c["name"], logical_type(c["type"], dialect), nullable=c["nullable"])
                for c in spec["columns"]]
     columns += [Column(c, SilverJSON()) for c in specs.quality_columns(spec)]
