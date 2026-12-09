@@ -3,7 +3,8 @@
 **Read [CLAUDE.md](CLAUDE.md) first: it holds every rule shared by all runtimes**
 (what the platform is, parallel work and branches, path ownership and the
 overlap guard, task checklists, tests, merging, long runs, secrets, talking
-with the operator, code and stores, code review, shared local data). No rule
+with the operator, code and stores (the platform is database neutral), code
+review, shared local data). No rule
 is copied here, because copies drift (tickets 63 and 213). Where this file and
 CLAUDE.md differ, CLAUDE.md rules. The sections below add only what Codex and
 Grok need beyond it.
