@@ -1,7 +1,7 @@
 # company_split is built from its spec and a rules file
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -27,6 +27,6 @@ Move `line_items.split_steps` and its constants into configuration.
 - [x] The line items read `company_split` (the landed table) for their split adjustment, and every build of them runs after it: `rebuild` orders them after `company_split` (`test_one_rebuild_after_the_loads_builds_every_derived_table`), and a target's derived steps run in their listed order (2026-12-09 18:13 ET)
 - [x] Parity of the line items: on the hosted store (read-only), main's line items query and this one, which reads the declared splits, give the same 33,373 rows for the 96 companies with a split: same keys and every value equal (129 s and 133 s, steered as the build runs) (2026-12-09 18:13 ET)
 - [x] Python split code deleted (`SPLIT_RATIOS`, `SPLIT_TOLERANCE`, `SPLIT_FACTS`, `SPLIT_TAGS`, `SPLIT_TAG_DAYS`, `split_query`, `build_splits`; the line items keep only the factor steps over `company_split`); `rules check --source sec.company-facts` ok (2026-12-09 18:13 ET)
-- [ ] Hosted: the changed `company_split` spec registered as the deployer (`deploy-silver.sh`, no AWS) before the next hosted company-facts load, since its unit no longer names a build
+- [x] Hosted: the changed `company_split` spec registered as the deployer (`deploy-silver.sh` with `deployer.env`, from main at the merge, no AWS); the hosted registry's spec holds the build (reads `company_fact`, 21 ratios, five steps); a repeat registers all 96 specs unchanged (2026-12-09 18:31 ET)
 - [x] Catalog and the repository spec test read each spec file as registration does (`spec_file`), so a spec's values from a rules file are read in: `tests/unit` silver, spec, catalog set 674 passed (2026-12-09 18:13 ET)
 - [x] Learning → skill: company-financials "Share counts and per-share figures are on the latest share basis" points at `splits.yaml` (2026-12-09 18:13 ET)
