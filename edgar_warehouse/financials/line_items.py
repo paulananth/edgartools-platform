@@ -223,7 +223,8 @@ def parse(body: dict) -> LineItems:
     if not isinstance(places, int) or isinstance(places, bool) or not 0 <= places <= 30:
         raise Blocked(f"split_places is a whole number of decimal places: {places!r}")
     items = LineItems(words(body["version"]), pin, period, lists, checks, places)
-    items.stages()
+    if len(items.stages()) > 2:
+        raise Blocked("a term names only a line item that names none: company_line_item's build reads them in two passes")
     return items
 
 

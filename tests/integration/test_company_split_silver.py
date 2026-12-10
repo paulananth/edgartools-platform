@@ -57,8 +57,9 @@ FACTS = [
 ]
 
 
-@pytest.fixture
-def built(postgres):
+@pytest.fixture(params=["query", "configured"])
+def built(postgres, request):
+    """The line items built by their SQL query, or by the build their spec declares (`derived.run`)."""
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
@@ -67,7 +68,10 @@ def built(postgres):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
         derived.run(runtime, None, sink, "company_split")
-        line_items.build(runtime, sink)
+        if request.param == "query":
+            line_items.build(runtime, sink)
+        else:
+            derived.run(runtime, None, sink, "company_line_item")
         with runtime.connect() as conn:
             splits = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_split"))]
             rows = {(r.company_key, r.fiscal_year, r.line_item): dict(r._mapping)
