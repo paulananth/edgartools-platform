@@ -3253,3 +3253,15 @@ def test_a_plan_of_a_document_no_folder_lists_says_so_instead_of_failing(tmp_pat
     monkeypatch.setenv(chain.DOCUMENTS, "9.json")
 
     assert chain.plan(subpipeline, {}) == "Load stopped: a: no captured folder lists 9.json"
+
+
+def test_a_load_naming_one_of_two_subpipelines_of_one_source_and_target_takes_the_one_it_names(tmp_path, monkeypatch):
+    """A subpipeline the load does not name claims no source and target: before it could, a priority 1 subpipeline of the
+    same pair, outside the load, left the named one never ready and every lane waiting."""
+    state = tmp_path / "state.log"
+    state.write_text("12-10 16:38:53 ET load begins: named\n")
+    checked(monkeypatch, chain, "external_loads", set)
+    whole = {**_subpipeline("whole", source="one"), "priority": 1}
+    named = _subpipeline("named", source="one")
+    taken, more = chain.take([whole, named], state, "1")
+    assert taken is not None and taken["name"] == "named"
