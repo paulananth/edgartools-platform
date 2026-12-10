@@ -119,9 +119,9 @@ def main(argv: list[str] | None = None) -> int:
                 held.setdefault(namespace, set()).add(value)
         report["links"] = {}
         for link in links(config):
-            shown = columns.get(link["view"], {})
-            column = link["column"] if link["column"] in shown and link["column"] != link["key"] else link["renamed"]
-            if link["key"] not in shown or column not in shown:
+            view_columns = columns.get(link["view"], {})
+            column = link["column"] if link["column"] in view_columns and link["column"] != link["key"] else link["renamed"]
+            if link["key"] not in view_columns or column not in view_columns:
                 continue
             given = cur.execute(f"select count(*) from {schema}.{link['view']} where {column} is not null").fetchone()[0]
             unresolved = dict(cur.execute(

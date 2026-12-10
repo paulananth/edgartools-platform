@@ -32,3 +32,68 @@ def test_identifiers_are_shown_when_most_shaped_tokens_pass_and_not_at_the_chanc
     assert check.shown(shaped=100, valid=97)
     assert not check.shown(shaped=100, valid=11)  # file names and words pass one time in ten
     assert not check.shown(shaped=0, valid=0)
+
+
+class _Gold:
+    """A Gold that answers the check's statements: every expected view, one text column of invented identifiers."""
+
+    def __init__(self, views: set[str], view: str):
+        self.views, self.view, self.rows = views, view, []
+
+    def cursor(self):
+        return self
+
+    def close(self):
+        pass
+
+    def execute(self, statement: str):
+        if statement.startswith("SHOW VIEWS"):
+            self.rows = [(None, name) for name in self.views]
+        elif "information_schema.columns" in statement:
+            self.rows = [(self.view, "TITLE", "TEXT")]
+        elif " sample (" in statement:
+            self.rows = [("99X12A349",)] * 3
+        else:
+            self.rows = [(0,)]
+        return self
+
+    def fetchall(self):
+        return self.rows
+
+    def fetchone(self):
+        return self.rows[0]
+
+
+class _Store:
+    def connect(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, statement):
+        return []
+
+
+def test_the_check_reports_a_shown_identifier_after_measuring_the_links(monkeypatch, capsys):
+    import json
+
+    import load_jobs
+    import snowflake.connector
+
+    from edgar_warehouse import database_connections
+    from edgar_warehouse.gold import views
+
+    expected = {name.removesuffix(".sql").upper() for name in views.render_models(views.load())}
+    view = sorted(expected)[0]
+    monkeypatch.setattr(load_jobs, "load_env", lambda path: {key: "" for key in (
+        "SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER", "SNOWFLAKE_PRIVATE_KEY_FILE", "SNOWFLAKE_ROLE", "SNOWFLAKE_WAREHOUSE")})
+    monkeypatch.setattr(snowflake.connector, "connect", lambda **_: _Gold(expected, view))
+    monkeypatch.setattr(database_connections, "store_engine", lambda store: _Store())
+
+    assert check.main([]) == 1
+    assert json.loads(capsys.readouterr().out)["findings"] == [
+        f"{view}.TITLE: 3 of 3 cusip-shaped tokens in a sample pass its check digit"]
