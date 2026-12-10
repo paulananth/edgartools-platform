@@ -107,6 +107,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-onboarding: Measure effectiveness](issues/24-data-onboarding-effectiveness.md): The revised guidance corrected the interrupted workbook handoff; both arms completed the multi-part handoff. Time to verified configuration was not measured.
 - [bookkeeping: Define one responsibility](issues/43-bookkeeping-responsibility.md): Bookkeeping owns execution configuration and control evidence; workers verify effects, Change Journal owns durable receipts, and Data Operations drives and recovers loads at the configured grain.
 - [bookkeeping: Reconcile shared rules](issues/44-bookkeeping-consistent-rules.md): Execution evidence does not grant permission to run, acquire, deploy or switch on rules. Completion and recovery evidence follow the configured grain.
+- [change-journal: Define one responsibility](issues/49-change-journal-responsibility.md): The Journal verifies exact receipts and processed-file matches; loaders compute processing identity, producers recover committed intent, and Operations reports run completion separately.
 
 ## Not yet specified
 

@@ -1,8 +1,7 @@
 # change-journal: Define one responsibility
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P1
 Blocked by: 01, 43
 Labels: wayfinder:task
@@ -37,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] List canonical event, receipt and processed-file decisions and artifacts in the [Journal owner table](../../../skills/change-journal/SKILL.md#decisions-artifacts-and-handoffs); compare the standalone CLI, producer recovery and loader implementation. (2026-12-09 21:41 ET)
 - [x] Assign processing identity, intent, destination proof and operational completion to their owners; reconcile the [shared index](../../../skills/data-platform/OWNERSHIP.md#the-contract) with the existing Bookkeeping and Operations handoffs. (2026-12-09 21:41 ET)
 - [x] Trace identical event delivery, changed processing identity and failed delivery after control commits in [Retained evidence](#retained-evidence), without repeating the disposable work. (2026-12-09 21:41 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped guidance in [PR #2541](https://github.com/paulananth/edgartools-platform/pull/2541). Link validation and 207 focused skill, ownership, bundle and independence checks passed. (2026-12-10 06:45 ET)
 - [x] Learning → skill: the [Journal owner table](../../../skills/change-journal/SKILL.md#decisions-artifacts-and-handoffs) separates existence of a matching receipt from producer completion and treats changed work identity and delivery retry as different decisions. (2026-12-09 21:41 ET)
 
 ## Answer
