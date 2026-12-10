@@ -17,11 +17,14 @@ filled using only configuration").
 - Onboarding rule: configuration only, ticket first, ask before coding. Approving these tickets is the go-ahead.
 - Proof per table: one run on a disposable store (`local-test-stores.py up`) whose rows equal the rows the Python build
   gives today, answers written into the test once while the two agree; then the Python is deleted.
-- The build grammar grows with each table ticket: 02 to 04 each add the operations their build needs, store-neutral and
-  tested on PostgreSQL and MySQL (ticket 01's every-operation test).
+- The build grammar is evaluated by the Rust engine; Python reads the declared tables, feeds the engine and lands its
+  rows, as for extract and merge (operator, 2026-12-09: "still called by python but not using SQL by SQLAlchemy rules
+  using the same way as extract and merge"; ticket 10). Tables 03 and 04 add their operations to the engine; reading
+  and landing are tested on each store.
 - Master-side tickets (operator, 2026-12-09: ticket the code that is not a table): 06, 07 and 09 start at once; 08 after 07.
   Stored ids and pinned versions must come out byte-identical, so each ticket proves its output equal on real values.
-- Order of work: 01 first; 02 to 04 each after 01, in any order (04 after 03 because measures read line items); 05 last.
+- Order of work: 01, 02, then 10 (the engine evaluates the build); 03 and 04 after 10 (04 after 03 because measures read
+  line items); 05 last.
 - The Python builds stay in place until the table's ticket proves its configured build; each ticket deletes its own code.
 
 ## Decisions so far
