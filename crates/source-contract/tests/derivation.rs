@@ -153,6 +153,57 @@ fn a_choice_between_a_decimal_and_a_whole_number_is_a_decimal() {
     assert_eq!(each(json!({"div": [{"coalesce": ["p.line", 1]}, 3]}), "BIGINT")[0], json!(0));
 }
 
+#[test]
+fn text_patterns_joined_text_and_the_parts_of_a_date() {
+    let text = |t: &str| json!({"text": t});
+    let like = |a: Value, b: Value| one(json!({"like": [a, b]}), "BOOLEAN");
+    assert_eq!(like(text("10-K/A"), text("10-K/%")), json!(true));
+    assert_eq!(like(text("10-K"), text("10-K/%")), json!(false));
+    assert_eq!(like(text("10-K"), text("10-K")), json!(true)); // no wildcard: the same text
+    assert_eq!(like(text("USD/shares"), text("%/shares")), json!(true));
+    assert_eq!(like(text("abc"), text("a_c")), json!(true)); // _ is one character
+    assert_eq!(like(text("ac"), text("a_c")), json!(false));
+    assert_eq!(like(text("ABC"), text("abc")), json!(false)); // case counts
+    assert_eq!(like(Value::Null, text("%")), Value::Null);
+    assert_eq!(like(text("50%"), text(r"50\%")), json!(true)); // a backslash makes the next character itself
+    assert_eq!(like(text("500"), text(r"50\%")), json!(false));
+    assert_eq!(like(text(""), text("")), json!(true));
+    assert_eq!(one(json!({"concat": [text("dei"), text(":"), text("Shares")]}), "VARCHAR"), json!("dei:Shares"));
+    assert_eq!(one(json!({"concat": [text("dei"), Value::Null, text(":")]}), "VARCHAR"), json!("dei:")); // as SQL's concat(), an empty value is skipped
+    // days: 2020 is a leap year, so January 1 to March 1 is 31 + 29 days.
+    let since_new_year = each(json!({"days_between": [{"cast": [text("2020-01-01"), "DATE"]}, "p.day"]}), "BIGINT");
+    assert_eq!(since_new_year, vec![json!(0), json!(60), json!(31), Value::Null]);
+    assert_eq!(each(json!({"month": "p.day"}), "BIGINT"), vec![json!(1), json!(3), json!(2), Value::Null]);
+    assert_eq!(each(json!({"year": "p.day"}), "BIGINT"), vec![json!(2020), json!(2020), json!(2020), Value::Null]);
+}
+
+#[test]
+fn a_union_step_keeps_every_row_of_each_query() {
+    let union = |branches: Value| json!({"reads": ["part"], "steps": [{"name": "both", "union": branches}],
+        "select": {"from": {"source": "both", "as": "b"}, "columns": [{"pair_key": "b.pair_key"}, {"n": {"div": ["b.n", 2]}}]}});
+    let early = json!({"from": {"source": "part", "as": "p"}, "where": {"le": ["p.line", 2]}, "columns": [{"pair_key": "p.pair_key"}, {"n": "p.line"}]});
+    let half = json!({"from": {"source": "part", "as": "p"}, "where": {"eq": ["p.line", 4]},
+                      "columns": [{"pair_key": "p.pair_key"}, {"n": {"decimal": "0.5"}}]});
+    let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "DECIMAL(10,2)"}]);
+    // A whole number beside a decimal is a decimal: 1 / 2 is 0.50, not 0.
+    let derivation = Derivation::new(&plan(union(json!([early, half])), columns.clone())).unwrap();
+    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.25"],["a","0.50"],["a","1.00"]]"#);
+    // Every row of each query, a repeated one too.
+    let twice = Derivation::new(&plan(union(json!([early, early])), columns.clone())).unwrap();
+    let out: Value = serde_json::from_str(&twice.evaluate(&rows(part()).to_string()).unwrap()).unwrap();
+    assert_eq!(out.as_array().unwrap().len(), 4);
+    let other = json!({"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}, {"m": "p.line"}]});
+    assert!(refused(union(json!([early, other])), columns.clone()).contains("each query of a union gives the same columns"));
+    assert!(refused(union(json!([early])), columns.clone()).contains("a union joins two or more queries"));
+    let named = json!({"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}, {"n": "p.pair_key"}]});
+    assert!(refused(union(json!([early, named])), columns.clone()).contains("n is a number in one query of the union and not in another"));
+    let build = json!({"reads": ["part"], "values": {"kept": {"columns": [{"name": "line", "type": "BIGINT"}], "rows": [[1]]}},
+        "steps": [{"name": "both", "union": [early,
+            {"from": {"source": "kept", "as": "k"}, "columns": [{"pair_key": {"text": "a"}}, {"n": "k.line"}]}]}],
+        "select": {"from": {"source": "both", "as": "b"}, "columns": [{"pair_key": "b.pair_key"}, {"n": "b.n"}]}});
+    assert!(refused(build, columns).contains("every query of a union reads a partitioned source, or none does"));
+}
+
 fn grouped(columns: Value, kinds: Value, part_rows: Value) -> Value {
     let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "group_by": ["p.pair_key"], "columns": columns}});

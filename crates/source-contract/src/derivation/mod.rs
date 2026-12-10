@@ -28,7 +28,7 @@ const COMPARE: [&str; 6] = ["eq", "ne", "lt", "le", "gt", "ge"];
 const AGGREGATES: [&str; 5] = ["sum", "min", "max", "count", "count_distinct"];
 const WINDOWS: [&str; 8] = ["row_number", "rank", "lag", "lead", "sum", "min", "max", "count"];
 /// The operations that take one expression.
-const UNARY: [&str; 5] = ["not", "is_null", "abs", "ln", "exp"];
+const UNARY: [&str; 7] = ["not", "is_null", "abs", "ln", "exp", "month", "year"];
 const QUERY_KEYS: [&str; 7] = ["from", "columns", "join", "where", "group_by", "having", "distinct"];
 /// A recursive step that has not stopped after this many rounds is refused, not run on.
 const MAX_ROUNDS: usize = 10_000;
@@ -424,6 +424,15 @@ impl<'a> Checker<'a> {
                 }
             }
             "add_days" => { count(2, "add_days takes a date and a number of days")?; for a in args { self.expression(a, aliases)?; } Kind::Other }
+            "days_between" => { count(2, "days_between takes two dates")?; for a in args { self.expression(a, aliases)?; } Kind::Whole }
+            "like" => { count(2, "like takes a text and a pattern")?; for a in args { self.expression(a, aliases)?; } Kind::Other }
+            "concat" => {
+                if args.len() < 2 {
+                    return Err("concat takes two or more expressions".into());
+                }
+                for a in args { self.expression(a, aliases)?; }
+                Kind::Other
+            }
             "between" => { count(3, "between takes a value, a low and a high")?; for a in args { self.expression(a, aliases)?; } Kind::Other }
             n if COMPARE.contains(&n) || n == "round" => {
                 count(2, &format!("{n} takes two expressions"))?;
@@ -435,7 +444,7 @@ impl<'a> Checker<'a> {
                 match n {
                     "abs" | "min" | "max" => inner,
                     "ln" | "exp" | "sum" => Kind::Decimal,
-                    "count" | "count_distinct" => Kind::Whole,
+                    "count" | "count_distinct" | "month" | "year" => Kind::Whole,
                     _ => Kind::Other,
                 }
             }
@@ -916,6 +925,34 @@ impl<'a> Run<'a> {
                 }
                 self.expression(arg.get("else").unwrap_or(&J::Null), ctx)?
             }
+            "like" => match (at(0)?, at(1)?) {
+                (V::Null, _) | (_, V::Null) => V::Null,
+                (V::Text(text), V::Text(pattern)) => V::Bool(like(&text.chars().collect::<Vec<_>>(), &pattern.chars().collect::<Vec<_>>())),
+                _ => return Err("like takes a text and a text pattern".into()),
+            },
+            "concat" => {
+                // As SQL's concat(): an empty value adds nothing.
+                let mut out = String::new();
+                for i in 0..args.len() {
+                    if let V::Text(text) = at(i)?.cast(&T::Text)? { out.push_str(&text); }
+                }
+                V::Text(out)
+            }
+            "days_between" => match (at(0)?, at(1)?) {
+                (V::Null, _) | (_, V::Null) => V::Null,
+                (V::Date(start), V::Date(end)) => V::Int((end - start).num_days()),
+                _ => return Err("days_between takes two dates".into()),
+            },
+            "month" | "year" => {
+                use chrono::Datelike;
+                let day = match self.expression(arg, ctx)? {
+                    V::Null => return Ok(V::Null),
+                    V::Date(d) => d,
+                    V::Timestamp(t) => t.date(),
+                    _ => return Err(format!("{name} takes a date or a timestamp")),
+                };
+                V::Int(if name == "month" { i64::from(day.month()) } else { i64::from(day.year()) })
+            }
             "add_days" => match (at(0)?, at(1)?) {
                 (V::Null, _) | (_, V::Null) => V::Null,
                 (day, days) => {
@@ -968,6 +1005,38 @@ impl<'a> Run<'a> {
             other => return Err(format!("{other:?} is no operation a build knows")),
         })
     }
+}
+
+/// SQL's LIKE: `%` matches any run of characters, `_` one character, a backslash makes the next character itself, and
+/// everything else matches itself (case counts).
+fn like(text: &[char], pattern: &[char]) -> bool {
+    // Each pattern position: None for `%`, Some(None) for `_`, Some(Some(c)) for the character c.
+    let mut parts: Vec<Option<Option<char>>> = Vec::with_capacity(pattern.len());
+    let mut chars = pattern.iter();
+    while let Some(c) = chars.next() {
+        parts.push(match c {
+            '%' => None,
+            '_' => Some(None),
+            '\\' => Some(Some(*chars.next().unwrap_or(&'\\'))),
+            other => Some(Some(*other)),
+        });
+    }
+    // can[j]: the text read so far matches the first j parts of the pattern.
+    let mut can = vec![false; parts.len() + 1];
+    can[0] = true;
+    for j in 1..=parts.len() { can[j] = can[j - 1] && parts[j - 1].is_none(); }
+    for c in text {
+        let mut next = vec![false; parts.len() + 1];
+        for j in 1..=parts.len() {
+            next[j] = match parts[j - 1] {
+                None => next[j - 1] || can[j],
+                Some(None) => can[j - 1],
+                Some(Some(p)) => can[j - 1] && p == *c,
+            };
+        }
+        can = next;
+    }
+    can[parts.len()]
 }
 
 /// An aggregate over values (empty values are skipped; `counted` counts rows instead).
@@ -1119,8 +1188,33 @@ impl Derivation {
                     }
                 }
                 Checked { partitioned: start.partitioned || then.partitioned, ..start }
+            } else if let Some(union) = step.get("union") {
+                let queries = list(union);
+                if queries.len() < 2 {
+                    return Err(format!("Step {name}: a union joins two or more queries"));
+                }
+                let checked = queries.iter().map(|q| checker.query(q, &[], false)).collect::<Result<Vec<Checked>>>()?;
+                let first = &checked[0];
+                if checked.iter().any(|c| c.columns != first.columns) {
+                    return Err(format!("Step {name}: each query of a union gives the same columns, {:?}", first.columns));
+                }
+                if checked.iter().any(|c| c.partitioned != first.partitioned) {
+                    return Err(format!("Step {name}: every query of a union reads a partitioned source, or none does (its constant rows would repeat in every partition)"));
+                }
+                // A union's column has its queries' common type, as a choice has its branches'.
+                let mut kinds = Vec::with_capacity(first.columns.len());
+                for at in 0..first.columns.len() {
+                    let nodes = queries.iter().map(|q| columns(q).map(|c| c[at].1)).collect::<Result<Vec<&J>>>()?;
+                    let branches: Vec<(&J, Kind)> = nodes.into_iter().zip(checked.iter().map(|c| c.kinds[at])).collect();
+                    let numbers = branches.iter().any(|(_, k)| matches!(k, Kind::Whole | Kind::Decimal));
+                    if numbers && branches.iter().any(|(_, k)| *k == Kind::Other) {
+                        return Err(format!("Step {name}: {} is a number in one query of the union and not in another", first.columns[at]));
+                    }
+                    kinds.push(checker.choose(&branches));
+                }
+                Checked { columns: first.columns.clone(), kinds, partitioned: first.partitioned }
             } else {
-                return Err(format!("Step {name} holds a query, or recursive (start and then)"));
+                return Err(format!("Step {name} holds a query, a union, or recursive (start and then)"));
             };
             let partitioned = found.partitioned;
             checker.sources.insert(name.to_string(), Source { columns: found.columns, kinds: found.kinds, partitioned });
@@ -1165,6 +1259,12 @@ impl Derivation {
         let name = step["name"].as_str().unwrap_or_default().to_string();
         let relation = if let Some(query) = step.get("query") {
             Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(query, None)?
+        } else if let Some(union) = step.get("union") {
+            let run = Run { sources, scalars: &self.scalars, promoted: &self.promoted };
+            let mut parts = list(union).iter().map(|q| run.query(q, None));
+            let mut all = parts.next().ok_or("A union joins two or more queries")??;
+            for part in parts { all.rows.extend(part?.rows); }
+            all
         } else {
             let recursive = &step["recursive"];
             let start = Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(&recursive["start"], None)?;

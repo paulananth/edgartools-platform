@@ -1,7 +1,7 @@
 # company_line_item and company_line_item_input are built from their specs and line-items.yaml
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 02, 10
 
 ## Question
@@ -22,9 +22,27 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
 - Both tables come from one query as today: one step list, two final selects.
 - Delete `line_items.py` (`query`, `statements`, `_steps`, `build`, `straight`, `parse`) once proven.
 
+## Decisions
+
+- **`line-items.yaml` is flat tables** (operator, 2026-12-10: "Flat tables in the file"): one list of entries (line item,
+  taxonomy, position, concept, flag or kind, as_of), one of computed entries and one of terms, read by the build as
+  they are (`from: {file, at}`); no Python between the file and the engine. The RDM crosswalk test reads the entry rows.
+- **The two tables share one step list** (operator, 2026-12-10: "Share the steps"): `company_line_item`'s spec holds
+  the steps; `company_line_item_input`'s spec names them (`steps_of: company_line_item`) and holds only its select.
+  Shared in the configuration (operator, 2026-12-10: "Share in configuration"): reading the spec file copies the named
+  spec's steps in, as `from: {file, at}` reads values; registration and `rules check` verify the named spec exists and
+  reads the same tables. The engine and the worker keep one table a unit; the steps run once a table, as they do now.
+- **The grammar** (follows from the ticket's list and the code it replaces): `like`, the days between two dates, the
+  month of a date and a `union` step are added; `DISTINCT ON` is a `row_number` window step; `array_agg(...)[1]` is a
+  ranked step joined on its first rank; `bool_and` is a count of missing terms equal to 0; the flag arrays and the
+  JSON trace are the tables' own columns and rows.
+
 ## Parts
 
-- [ ] The grammar gains what this build needs and lacks (found by ticket 01's review): `like` (`unit LIKE '%/shares'`), the days between two dates (an annual period is 364 to 371 days), the month of a date (the fiscal year), a union step; the JSON trace and the flag arrays become the input table's own rows and columns; each operation evaluated by the engine (ticket 10) and added to its every-operation test
+- [x] The grammar gains what this build needs: `like`, `concat` (the cross-taxonomy name), `days_between` (an annual period is 364 to 371 days), `month` and `year` (the fiscal year) and a `union` step, each evaluated by the engine with its answer written in `crates/source-contract/tests/derivation.rs` and landed on each store by the every-operation test. Both new Rust tests failed first (the engine refused the unknown operations and step); two changed storage answers failed (`concat`, `days_between`). Crate 262; derived unit 80; storage 53 and 53 (2026-12-10 07:34 ET)
+- [ ] The flag arrays and the JSON trace become the tables' own columns and the input table's rows
+- [ ] A spec takes another spec's steps (`steps_of`), copied in when the spec file is read; registration and `rules check` refuse a named spec that is missing or reads other tables
+- [ ] `line-items.yaml` rewritten as flat tables (entries, computed entries, terms), its meaning unchanged: the rows equal what `line_items.parse` reads today, shown once
 - [ ] Parity on the disposable store: both tables equal today's rows (count, keys and every value), answers written once
 - [ ] The existing line-item and split-adjustment tests pass against the configured build
 - [ ] A changed list in `line-items.yaml` changes the chosen concept, shown by a test

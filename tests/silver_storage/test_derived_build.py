@@ -219,6 +219,9 @@ OPERATION_ANSWERS = {
     "exp": ("403.4288", "22026.4658"),  # e^6 = 403.42879, e^10 = 22026.46579
     "exists": ("1", "1"), "in": ("1", "1"),
     "add_days and between": ("1", "1"),  # 2020-01-01 plus 400 days is 2021-02-04, inside 2020 to 2022
+    "like": ("1", "0"),  # 6.0000 begins with 6; 10.0000 does not
+    "concat": ("16", "110"),  # "1" joined to the whole amount
+    "days_between": ("60", "60"), "month": ("3", "3"), "year": ("2020", "2020"),  # to 2020-03-01: 31 + 29 days
     # one summed row a pair: it is first, ranks first and has no row before or after it
     "window row_number": ("1", "1"), "window rank": ("1", "1"), "window lag": (None, None), "window lead": (None, None),
     "window sum": ("6", "10"), "window min": ("6", "10"), "window max": ("6", "10"), "window count": ("1", "1"),

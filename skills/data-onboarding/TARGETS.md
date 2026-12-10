@@ -162,7 +162,9 @@ Every step says what differs for each target.
     - a window that is not partitioned by it, or a `group_by` that does not hold it;
     - an `exists` or `in` over a partitioned read that is not correlated on it;
     - `on: true`, or a left join from `values`, onto a partitioned read;
-    - a recursive step whose `start` reads no partitioned table.
+    - a recursive step whose `start` reads no partitioned table;
+    - a `union` step whose queries do not all read a partitioned table, or all
+      read none.
     It also refuses what SQL refuses: a column outside the groups, `having`
     with no grouping, an aggregate inside another expression's argument.
   - **A build answers as PostgreSQL numeric does, on every store.** Whole
