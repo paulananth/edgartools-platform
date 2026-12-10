@@ -6,13 +6,12 @@ holds back are left out, and no masked identifier is shown.
     uv run --extra mirror python skills/production-support/scripts/check_gold.py [--sample N]
 
 Gold is read as the Gold analysis reader (`gold-analysis-reader.env`), the Set Aside table as the stores' reader
-(`reader.env`, `DATA_URL`). No value from the data is printed. Exit 0 when no finding, 1 when any.
+(`reader.env`). No value from the data is printed. Exit 0 when no finding, 1 when any.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 from decimal import Decimal
@@ -78,7 +77,9 @@ def main(argv: list[str] | None = None) -> int:
     import load_jobs
     import readiness
     import snowflake.connector
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import text
+
+    from edgar_warehouse.database_connections import store_engine
 
     from edgar_warehouse.gold import views
     from edgar_warehouse.mdm import identifier_types
@@ -112,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
                 findings.append(f"{view}: {repeated} repeated entity ids")
 
         # Each link resolves its declared share of the keys given, the held-back keys left out.
-        with create_engine(os.environ["DATA_URL"]).connect() as store:
+        with store_engine("silver").connect() as store:
             held = {}
             for namespace, value in store.execute(text("select namespace, value from silver.set_aside")):
                 held.setdefault(namespace, set()).add(value)
