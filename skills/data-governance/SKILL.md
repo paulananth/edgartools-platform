@@ -53,6 +53,9 @@ from `sources/<source>/source.yaml` beside the active rules folder; read the
 target under `bookkeeping.targets`, its source reads, and the checks declared
 for its steps (including `sources/<source>/quality.yaml` when present).
 
+If the source log's `## Resume` record covers this governed target,
+[resume that graph](LINEAGE.md#resume-the-governed-graph) before tracing it again.
+
 1. If the source contract needs validation, run
    `edgar-warehouse rules check --source <source>` (add `--root <rules-folder>`
    only for a non-default rules folder). Its JSON should give
@@ -68,11 +71,12 @@ for its steps (including `sources/<source>/quality.yaml` when present).
    where verified run evidence supports it. Name uncovered targets, inputs,
    checks, run evidence or destination readback as gaps; leave unsupported
    edges unclaimed.
-4. Hand off the neutral contract and its gaps: [Data Catalog](../data-catalog/SKILL.md)
-   owns business meaning and presentation; the selected destination skill, such
-   as [OpenMetadata](../openmetadata/SKILL.md), owns publication and native
-   readback; [Data Operations](../data-operations/SKILL.md) owns execution and
-   recovery. Stop at the applicable owner instead of repeating its procedure.
+4. [Record the graph version, evidence and first unfinished action](LINEAGE.md#resume-the-governed-graph).
+   Hand the neutral graph and gaps to [Data Catalog](../data-catalog/SKILL.md)
+   for business meaning and presentation. Route native publication and readback
+   to the selected destination skill, such as [OpenMetadata](../openmetadata/SKILL.md),
+   and execution evidence gaps to [Data Operations](../data-operations/SKILL.md).
+   Stop at the applicable owner instead of repeating its procedure.
 
 The output is a scoped graph from sources and controls through failable steps
 with declared checks to trusted outputs and supported domains/products, plus
