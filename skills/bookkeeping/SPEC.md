@@ -65,33 +65,19 @@ configuration table is created. The implementation lives in the existing
 `edgar_warehouse.rules` package; the parse engine, proof runner and skill
 commands reuse it rather than implement another store.
 
-Files remain the authoring surface. `Rules.save` stores canonical JSON and
-its SHA-256 as an immutable draft. Proof pins the body digest and input batch
-hash, and says whether the run passed; a failing run stays a draft with its
-evidence. Versions feeding MDM need a person's approval, which the agent
-records in that person's name with their exact words, the evidence it rests
-on and the recording login: never without a recorded
-test run, and for a failing one only with the person's overrule reason.
-Status only moves draft → proven → active → retired. One active version per
-kind and name is enforced by a partial unique index.
+Files are the authoring surface. `Rules.save` stores a draft and its case by
+digest; saving a draft is not proof, approval or activation. Rule activation
+belongs to the operator under [Data Platform's activation gate](../data-platform/SKILL.md#hard-stops).
+Dataset Contract registration and merge-policy deployment are distinct
+operations. Execution configuration and evidence admission do not approve or
+switch on a source or matching rule.
 
-Activation of source mappings and merge policies requires explicit MDM
-governance connections and approval. The idempotent MDM handoff commits
-first, followed by Rules activation in a separate transaction. Registration
-receipts pin dataset source extracts. A Bookkeeping-only edit does not create a new
-MDM mapping. Export retains these receipts along with proof and approval.
-
-`Rules.resolve` exports an active version into content-addressed control
-storage during submission. Workers use that frozen export and input manifest,
-never YAML or the live Rules database. Retiring a version does not change an
-existing run's export. Changing the input reference or operation version
-requires a new run. Resume rechecks retained completion evidence; it never
-imports a legacy run or invents a missing worklist.
-
-Submission requires the frozen rules: the document as `rules check` accepts it, under the digest of its body.
-`rules run` freezes the files it is given and records that digest in the Rules Database.
-File → DB → file round trips preserve the JSON digest, not comments or YAML
-ordering. Approval metadata is not copied into a mutable authoring file.
+`rules run` freezes the supplied Rules document and bounded input references
+and records the digest. Workers receive the frozen specification and their
+resolved input, not mutable authoring files. Resume keeps those references
+and rechecks retained evidence as required by the run's grain. Replacing a
+frozen input or operation version requires a new, authorized run rather than
+an edit to the original. The digest records what was run, not consent to run it.
 
 ## Authoring and input manifests
 
@@ -426,4 +412,3 @@ No AWS rollout, legacy database reset or retirement is performed here.
 - Workers: the keys of `PROFILES`; the SEC Company and acquisition workers
   belong to mastering to-do 20c, Person to 20d.
 - A manifest consumer key: `"consumer": "mastering/company"`.
-- The live sources qualified end to end: SEC and GLEIF.

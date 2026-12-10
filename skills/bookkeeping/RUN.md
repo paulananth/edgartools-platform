@@ -1,15 +1,11 @@
 # Run the validated source and feed
 
-First read [INDEPENDENCE.md](INDEPENDENCE.md). `rules run` only submits; the
-work is done by workers in their own processes, each checking its own result,
-and finished by `bookkeeping finalize`. A step whose worker profile has no
-worker yet (no key in `PROFILES`, `edgar_warehouse/workers/__init__.py`) is a
-blocker to report, never a reason to run it some other way.
-
-For one source's target over a captured delivery, `edgar-warehouse load` does
-every step below in one command and is safe to rerun
-([data-operations, Load a capture](../data-operations/SKILL.md#load-a-capture)).
-The steps here are what it runs, for diagnosing a run by hand.
+First read [INDEPENDENCE.md](INDEPENDENCE.md) and the [shared rules](SKILL.md#shared-rules).
+Use Data Operations' [load procedure](../data-operations/SKILL.md#load-a-capture)
+for a configured target over a retained delivery. It chooses the approved
+environment and the target's declared grain. The unit-grain commands below
+are for diagnosing the fixed protocol in an authorized scope. A missing
+worker profile is a blocker, not a reason to substitute another execution path.
 
 Load the source/feed plan and validation evidence. Check their hashes against
 the intended Rules body, processing versions and frozen manifest; resolve every
@@ -30,22 +26,23 @@ documents use the local changed-document guard. Changed Source Extracts use
 their owner-specific tests. The run then freezes and validates its own inputs
 ([check and load](../data-onboarding/LOAD.md)).
 
-Submit the selected source/feed's manifest, then run each step's worker,
-in step order, and finish the run:
+For **unit grain**, submit the selected manifest, then work each step in order
+and finalize. For **run grain**, use the [configured loader path](SKILL.md#grain-how-much-bookkeeping-a-target-uses),
+which drives workers from the frozen run without claims or unit leases.
 
 ```bash
 edgar-warehouse rules run \
   --source "$RULES_SOURCE_NAME" --target "$BOOKKEEPING_TARGET" \
   --input-manifest "$INPUT_MANIFEST_URI" --input-sha256 "$INPUT_MANIFEST_SHA256"
-# A live acquisition run adds --feed "$SOURCE_FEED" (it makes provider requests: the operator's permission first).
+# Add --feed "$SOURCE_FEED" only for acquisition with permission for each provider request.
 edgar-warehouse workers work <profile> "$RUN_ID" \
   --reports "$REPORT_ROOT_URI" --limit 100
 edgar-warehouse bookkeeping finalize "$RUN_ID"
 ```
 
-`finalize` delivers every one of the run's Change Journal events, `--limit`
-a batch (default 100, at most 1000), then records the run's checks. A crash
-part-way is picked up by running it again.
+`finalize` delivers the run's control outbox events, then records the run's
+checks; `--limit` bounds a delivery batch (default 100, at most 1000).
+Completing a producer's other Journal intents remains its owner's work.
 
 A live acquisition run's feed is bound by the validated frozen worklist,
 source-input dataset/publication identities and the Rules runner's `--feed`;
@@ -58,26 +55,25 @@ Empty success needs explicit configuration and verified manifest evidence.
 
 ## Verify or continue
 
-Inspect bounded `bookkeeping status <run-id> --limit 100` and
-`bookkeeping leases <run-id> --limit 100`. After a lost submission acknowledgement
+Inspect bounded `bookkeeping status <run-id> --limit 100`; use
+`bookkeeping leases <run-id> --limit 100` only at unit grain. After a lost submission acknowledgement
 use `bookkeeping runs --limit 100`, optionally with `--state`; prove its retained
 manifest belongs to the same source/feed before selecting a run. Use
 `bookkeeping checks <run-id>` for verification; corrupt frozen scope can make
 it mark the run blocked. Listings are bounded; state counts cover all work.
 
-Read [RECOVERY.md](RECOVERY.md) for incomplete runs. Authorized continuation uses
-`bookkeeping resume <run-id>`, or the original Rules selection with
-`--resume-run-id <run-id>` and no replacement input options, then the workers
-again. Keep the run id, original Rules reading, pinned worker
-runtimes and business idempotency keys.
-Verified effects reconcile before execution. A fresh Rules version or a changed
-authoring file is not a substitute for missing original evidence.
+Read [RECOVERY.md](RECOVERY.md) for incomplete runs. At unit grain, use
+`bookkeeping resume <run-id>` or the original Rules selection with
+`--resume-run-id <run-id>` and no replacement input options, then the workers.
+At run grain, Data Operations continues the same frozen run through the
+loader, not through unit reclaim. Preserve its run ID, frozen scope, pinned
+runtime where applicable and business idempotency keys. The worker
+reconciles prior effects; changed authoring Rules do not replace lost evidence.
 
-The requested run completes only when `run.state` is `complete`,
-expected work and required checks passed, and pending journal delivery is zero.
-A status command's exit code 0 is not that proof. A bounded Rules run or
-Bookkeeping resume can return 3 while more work remains; inspect the returned
-state before deciding the recovery action. Exceptions also require inspection.
-Report partial progress and the exact recovery action instead of claiming the run
-succeeded. AWS cutover, history retirement or schema provisioning occur only
-when included in the authorized run scope and qualified separately.
+At unit grain, require `run.state: complete`, admitted work and required checks,
+and no pending control delivery. At run grain, verify the completed run and
+its required worker and destination evidence; there are no admitted unit
+reports. A status command's exit code 0 proves neither. Exit 3 can mean more
+work remains; inspect the returned state. Report partial progress and the
+next authorized recovery action. Deployment, provisioning and history
+retirement are separately scoped operations.
