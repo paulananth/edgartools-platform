@@ -55,6 +55,19 @@ subpipelines:
     bundles: 4
     minutes: 300
     attempts: 4
+  # Companies captured by their CIKs (`named` deliveries, `sec_daily_capture.py --ciks`): loaded alone, so a company no
+  # captured day names is mastered without loading every delivery again.
+  - name: company-named
+    priority: 1
+    source: sec.company
+    target: mastering
+    input: named
+    facts:
+      capture_run: fresh-v1-company
+      catalog_run: fresh-v1-catalog
+      load_mode: "default"
+    minutes: 60
+    attempts: 3
   - name: nport-registrant
     source: sec.nport.registrant
     target: mastering
@@ -261,7 +274,7 @@ subpipelines:
     minutes: 30
     attempts: 3
   - name: adv-mastering
-    waits_for: [nport-registrant, company, ncen-registrant]
+    waits_for: [nport-registrant, company, company-named, ncen-registrant]
     source: iapd.adv
     target: mastering
     minutes: 60
@@ -644,7 +657,7 @@ subpipelines:
     attempts: 3
   - name: gleif
     priority: 1
-    waits_for: [company, gleif-pairs]
+    waits_for: [company, company-named, gleif-pairs]
     source: gleif
     target: mastering
     input: [publisher, daily]
