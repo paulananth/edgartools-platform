@@ -93,6 +93,21 @@ def resolve(spec: dict, folder: Path) -> dict:
     return spec
 
 
+def build_order(specs: dict) -> list:
+    """The specs' names (each spec's own) in the order to register them: a spec after every spec among them whose table
+    its build reads, else in the order given. A read no spec among them holds is the store's already."""
+    tables = {spec["table"]: name for name, spec in specs.items()}
+    waits = {name: {tables[r] for r in (spec.get("build") or {}).get("reads") or [] if r in tables}
+             for name, spec in specs.items()}
+    done: list = []
+    while len(done) < len(specs):
+        ready = next((name for name in specs if name not in done and waits[name] <= set(done)), None)
+        if ready is None:
+            raise Blocked(f"The builds of {sorted(set(specs) - set(done))} read each other: none can be registered first")
+        done.append(ready)
+    return done
+
+
 def _take_steps(spec: dict, folder: Path) -> None:
     """A build naming `steps_of: <table>` takes that table's build from its spec file beside this one (its reads,
     partition, values, lookups and steps) and keeps its own select: the steps are written once."""

@@ -43,6 +43,11 @@ def _handle(args):
         elif args.silver_command == "register":
             result = database.register(owned("silver"), spec_file(args.spec, args.part),
                                        runtime_role=args.runtime_role)
+        elif args.silver_command == "order":
+            from .derived import build_order
+
+            print("\n".join(map(str, build_order({path: spec_file(path, None) for path in args.specs}))))
+            return 0
         elif args.silver_command == "created":
             result = database.created(engine("silver"), spec_file(args.spec, args.part))
         elif args.silver_command == "derive":
@@ -116,6 +121,9 @@ def _commands(parser):
     registered.add_argument("--part", help="The part whose silver spec to use, when the file is a findings.yaml")
     registered.add_argument("--runtime-role", required=True)
     registered.set_defaults(handler=_handle)
+    ordered = commands.add_parser("order", help="The spec files in the order to register them: each after those its build reads")
+    ordered.add_argument("specs", type=Path, nargs="+", help="Spec files (JSON or YAML)")
+    ordered.set_defaults(handler=_handle)
     created = commands.add_parser("created", help="Whether a spec's silver table is in the store, with that spec")
     created.add_argument("spec", type=Path, help="A spec file (JSON or YAML), or a findings.yaml with --part")
     created.add_argument("--part", help="The part whose silver spec to use, when the file is a findings.yaml")
