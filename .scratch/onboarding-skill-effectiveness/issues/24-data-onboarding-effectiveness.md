@@ -1,8 +1,7 @@
 # data-onboarding: Measure effectiveness
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P0
 Blocked by: 06, 18, 23, 30
 Labels: wayfinder:task
@@ -39,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record both pinned revisions, identical inputs and predeclared scoring and timing bars in [Comparison protocol](#comparison-protocol) before the first model call. (2026-12-09 20:45 ET)
 - [x] Run one matched pair per scenario in fresh tool-free sessions through local Hatchet; four CLI exits were zero. Report response, service and worker-start time separately. (2026-12-09 20:45 ET)
 - [x] Score both pairs and report the corrected workbook handoff, the tied outcomes and the unmeasured live timing bar in [Answer](#answer). (2026-12-09 20:45 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the comparison in [PR #2538](https://github.com/paulananth/edgartools-platform/pull/2538); 198 genericity and skill-text checks passed and the ticket and map links resolved. (2026-12-09 20:46 ET)
 - [x] Learning → skill: none. The existing [resume guidance](../../../skills/data-onboarding/HANDOFF.md#resume-an-onboarding-part) already states the dependent-work rule that the revised response followed; no new procedure or capability gap was demonstrated. (2026-12-09 20:45 ET)
 
 ## Comparison protocol
