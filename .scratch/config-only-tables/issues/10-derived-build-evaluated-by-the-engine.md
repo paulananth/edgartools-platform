@@ -31,7 +31,7 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
   stricter than today: it also checks that columns exist, infers types and applies the partition rule. `resolve`
   (`from: {file, at}`) stays in Python, which reads the files.
 - **Limits.**
-  - Equality joins and correlated subqueries are hash-based.
+  - Equality joins are hash-based; a correlated subquery scans its one partition.
   - `on: true` is allowed only against a values table.
   - A recursive step has an iteration cap.
 
@@ -40,7 +40,7 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
 - [x] Rust `derivation/` (exact decimal `value.rs`, check and evaluator `mod.rs`), `Derivation` and `check_build` in `python.rs`, `DerivationEngine` in `rules/source_engine.py`; `tests/derivation.rs` holds every grammar operation with written answers (nulls, ties, decimals, overflow, division, recursion, the partition refusals), 12 tests; the crate's 37 test binaries pass under `--locked` (2026-12-09 21:19 ET)
 - [x] Exact decimal chosen: `dashu-float` (arbitrary precision, `ln` and `exp`; `bigdecimal` 0.4 has `exp` but no `ln`). The growth rate `exp(ln(end/start)/years) - 1` at 60 digits equals PostgreSQL numeric's `round(exp(ln(round(end,40)/start)/years)-1, 10)` on 2,000 invented cases (0 differ) and Python's correctly rounded decimal on 2,003 (0 differ) (2026-12-09 20:38 ET)
 - [x] `Cargo.lock` under `--locked` with `dashu-int` and `dashu-float`; the wheel builds and imports (`uv sync --extra engine`) (2026-12-09 21:19 ET)
-- [ ] The loader image builds with the engine and imports `Derivation`
+- [x] The loader image builds with the engine and imports `Derivation`: `loader-image.yml`'s step "Smoke the derived-table engine" checks every silver build in the image with the engine and evaluates each through `Derivation`; in #2545's image it printed `derived builds checked and evaluated: silver:company_split`, and on rules whose build names a missing partition column the same script fails with the engine's refusal (2026-12-10 06:00 ET)
 - [x] Parity on disposable PostgreSQL and MySQL stores: the SQLAlchemy compiler's statement and the engine gave equal rows, compared at the column's 4 places, for all 32 operations and 5 aggregates (37 of 37 on each store) and for `company_split` (6 rows on each); no MySQL difference. Run once on the adapter test stores, never committed, since it compares with the compiler this PR deletes; the answers are written by hand into `tests/silver_storage/test_derived_build.py` (`OPERATION_ANSWERS`, `AGGREGATE_ANSWERS`), 54 tests on each store, and three answers changed by one digit each failed (`ln`, `window lag`, `count`) (2026-12-09 22:11 ET)
 - [x] `derived.run` reads each declared table for a batch of partitions (only the columns the build names), the engine evaluates, the writer lands; `company_split` declares `partition: company_key`; the split and derived-build storage tests pass on PostgreSQL and MySQL (16 each), the split, line-item and derive-worker integration tests on PostgreSQL (77) (2026-12-09 21:19 ET)
 - [x] Hosted, read-only: the engine's `company_split` equals the compiled SQL's, 147 rows, same digest, from 6,025,291 facts of 395 companies (2026-12-09 21:19 ET)
@@ -74,7 +74,7 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
   - The 5 new tests each failed on the reviewed commit with the wrong answer: `[]` for the date join, `2.0000000000` for 10 / 4, and 0 for `not in` over no rows; the refusal test (the left join was accepted); and `[(1, 'a')]` with no empty-partition rows.
   - Results: crate 259 tests; storage 17 on PostgreSQL and 17 on MySQL; integration 32 and 32 (2026-12-09 21:43 ET)
 - [ ] Type inference in the check: `case`, `coalesce`, `lag` and `min` give the type of the branch taken. In SQL, `coalesce(decimal, 1) / 3` divides as a decimal, but here it divides as whole numbers when the 1 is taken.
-- [ ] Hash-based correlated subqueries: `exists` and `in` run their subquery once per outer row.
+- [ ] ~~Hash-based correlated subqueries: `exists` and `in` run their subquery once per outer row.~~ dropped (operator, 2026-12-10: "this will be a big waste", then "go ahead"): no build uses `exists` or `in`, and the partition rule keeps each subquery to one company's rows; the ticket whose build measures slow adds it
 - [ ] Known differences, kept by design and listed in the parity part:
   - text orders by code point, not by a database collation;
   - a quotient keeps 40 places where PostgreSQL keeps about 16 significant digits, compared at the column's scale;
