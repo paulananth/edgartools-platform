@@ -1,0 +1,54 @@
+# The partitions each derived table has yet to rebuild: when a delivery lands a table a registered build reads, the
+# writer adds a row for each partition it delivered or removed, in the same transaction; the build rebuilds those
+# partitions and removes the rows it read once its own rows have landed. A control table: no reader outside the builds.
+table: changed_partition
+definition: "A partition of a derived table that a delivery to a table its build reads has changed, not yet rebuilt."
+grain: "one row per derived table, partition and delivery"
+columns:
+- name: build
+  type: VARCHAR
+  nullable: false
+  definition: "The derived table whose build reads the delivered table."
+  source: "the registered spec's build"
+  sensitivity: none
+- name: partition_value
+  type: VARCHAR
+  nullable: false
+  definition: "The value of that build's partition column, as text, that the delivery changed."
+  source: "the delivered or removed rows"
+  sensitivity: none
+- name: change_id
+  type: VARCHAR
+  nullable: false
+  definition: "The delivery that recorded it: a change recorded while a build runs is a row of its own."
+  source: "the writer"
+  sensitivity: none
+- name: read_table
+  type: VARCHAR
+  nullable: false
+  definition: "The delivered table the build reads."
+  source: "the writer"
+  sensitivity: none
+- name: recorded_at
+  type: TIMESTAMP WITH TIME ZONE
+  nullable: false
+  definition: "When the delivery committed the change."
+  source: "the writer"
+  sensitivity: none
+key:
+- build
+- partition_value
+- change_id
+links: []
+holds_no_master: true
+time:
+  as_of: null
+  as_at: recorded_at
+  event_time: null
+partition:
+- build
+load_mode: append
+why: >-
+  Each load rebuilds only the companies it changed (operator, 2026-12-10: "Rebuild changed companies (Recommended)"),
+  and the change list is a registered silver table, so it lands on every store silver supports (operator, 2026-12-10:
+  "A registered silver table (Recommended)").

@@ -117,7 +117,7 @@ def check(spec: dict) -> dict:
     if sum(ways) != 1:
         raise Blocked("A table finds its master exactly one way: links (a key found in master_binding), master_columns "
                       "(columns that hold master ids) or master_through (the table whose key it carries), or says it "
-                      "holds_no_master (a table of records no master holds)")
+                      "holds_no_master (a table of records no master holds, or a control table such as the change list)")
     for column in spec.get("master_columns") or []:
         if column not in names:
             raise Blocked(f"master_columns names a column of the spec: {column!r}")

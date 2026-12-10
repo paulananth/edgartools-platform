@@ -170,6 +170,17 @@ def test_a_read_with_no_registered_spec_is_refused():
         derived.check(copy.deepcopy(SPEC), lambda name: None)
 
 
+@pytest.mark.parametrize("change", [
+    lambda part: part.update(key=["line"]),  # a row could move between partitions without leaving one
+    lambda part: part["columns"][0].update(nullable=True),  # a row with no partition is in no partition's changes
+])
+def test_a_read_whose_partition_is_not_a_never_empty_key_column_is_refused(change):
+    part = copy.deepcopy(PART)
+    change(part)
+    with pytest.raises(Blocked, match="part of its key, never empty"):
+        derived.check(copy.deepcopy(SPEC), lambda name: part if name == "pair_part" else None)
+
+
 # One minimal expression for each operation the grammar names; the storage tests land each one's written answer.
 OPERATIONS = {
     **{op: {op: ["s.amount", 2]} for op in ARITHMETIC},

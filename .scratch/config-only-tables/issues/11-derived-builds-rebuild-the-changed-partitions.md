@@ -28,6 +28,11 @@ whose facts it changed, and evaluate a build's steps once for every table that s
   rebuilds only the partitions whose read rows it changed, and a build's steps run once for every table that shares
   them, so only the first full build of a store reads every company (about 1.2 h at the size above). The Python
   line-item SQL is still deleted (ticket 03), once this ticket's parts hold.
+- **The change list is a registered silver table** (operator, 2026-12-10: "A registered silver table (Recommended)"):
+  `changed_partition` (`rules/silver/`), registered like any table, so it lands on PostgreSQL and MySQL with no schema
+  change (MySQL's silver schema is frozen). The writer adds a row a partition and delivery, in the delivery's own
+  transaction; each build removes the rows it read once its own rows have landed, so a change recorded while it runs
+  is kept. It holds no master (operator, 2026-12-10: "Yes, a control table"), the second exception beside Set Aside.
 
 ## Parts
 
@@ -45,7 +50,16 @@ whose facts it changed, and evaluate a build's steps once for every table that s
   mode, on a column outside the key (a delivered row could move another partition's row), or with no partition or
   an empty one (review). The two storage tests failed first on both engines (`land()` took no `within`); storage 28 and 28,
   unit 158 (2026-12-10 11:22 ET)
-- [ ] A load names the partitions it changed in the tables a build reads, and the derived builds evaluate and land
-  only those; a store's first build, or a changed build, rebuilds every partition
+- [x] A delivery records the partitions it changes for each registered build that reads its table: every delivered
+  and removed row's value of the build's partition column, as a `changed_partition` row of its own (build, value,
+  delivery), in the delivery's transaction; PostgreSQL takes the removed rows' values from the delete, MySQL reads them
+  first; a store with no change list records none; the registry is read for each delivery. A build's partition is
+  part of each read's key, never empty (checked when it is registered): a row can neither move between partitions nor
+  sit in none (review), so the empty-partition path and its test are gone. The two storage tests failed first on both
+  engines (`assert ([], 0) == ([('pair_total', 'a', 'pair_part'), ...], 1)`), as did the two refusal cases (no
+  refusal); storage 82 and 82, unit 155 (2026-12-10 11:50 ET)
+- [ ] The derived builds evaluate and land only the partitions their change rows name (`within`), the tables taking
+  their steps too, and remove those rows once landed; a store's first build, a changed build, or a store with no
+  change list rebuilds every partition. Proof: on a disposable store an incremental rebuild equals a full one
 - [ ] Measured: the first full build and a daily rebuild against the load window, with the store size
 - [ ] Learning → skill: performance-tuning or data-operations names the per-partition rebuild; or "none"

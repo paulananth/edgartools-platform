@@ -6,8 +6,9 @@ partitions through the store's own code, sends the engine each partition's rows,
 `build` holds:
 
 - `reads`: the silver tables it reads;
-- `partition`: the column every read holds, whose values the engine evaluates one at a time (a build that would compare
-  two partitions is refused when it is checked);
+- `partition`: a column every read holds in its key, never empty, whose values the engine evaluates one at a time (a
+  build that would compare two partitions is refused when it is checked); a delivery to a read records the partitions
+  it changed by it (`changed_partition`);
 - `values`: named single values (`type`, `value`) and small tables (`columns`, `rows`), each typed by a logical type; a
   spec file may take one from a rules file beside it (`from: {file, at}`), read when the spec file is, so the registered
   spec holds the values themselves;
@@ -63,6 +64,14 @@ def check(spec: dict, read) -> str:
     missing = [name for name, held in reads.items() if held is None]
     if missing:
         raise Blocked(f"The build reads {', '.join(missing)}, which is not registered: register what it reads first")
+    # A delivery records the partitions it changes by this column (the change list): a row outside the key could move
+    # between partitions, and an empty one is in none.
+    partition = build.get("partition")
+    for name, held in reads.items():
+        column = next((c for c in held["columns"] if c["name"] == partition), None)
+        if column is not None and (partition not in held["key"] or column.get("nullable", True)):
+            raise Blocked(f"The build's partition {partition} is part of its key, never empty, in each table it reads: "
+                          f"not in {name}")
     return check_build(plan(spec, reads, {}))
 
 
@@ -206,10 +215,8 @@ def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str,
     names = [[c["name"] for c in s["columns"]] for s in (spec, *takers)]
     with silver_engine.connect() as conn:
         found = {k for t in tables.values() for k in conn.scalars(select(t.c[partition]).distinct())}
-    keys = sorted(found - {None})
+    keys = sorted(found)  # a key column, never empty (check)
     batches = [keys[start:start + PARTITIONS] for start in range(0, len(keys), PARTITIONS)]
-    if None in found:
-        batches.append([None])  # the rows with no partition value are one partition, as SQL reads them
     for batch in batches:
         held: dict = {key: {name: [] for name in tables} for key in batch}
         with silver_engine.connect() as conn:
@@ -217,7 +224,7 @@ def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str,
                 order = [t.c[k] for k in reads[name]["key"]]
                 at = sent[name].index(partition)
                 send = senders[name]
-                within = t.c[partition].is_(None) if batch == [None] else t.c[partition].in_(batch)
+                within = t.c[partition].in_(batch)
                 query = select(*[t.c[c] for c in sent[name]]).where(within).order_by(t.c[partition], *order)
                 for row in conn.execute(query):
                     held[row[at]][name].append([v if f is None else f(v) for f, v in zip(send, row)])
