@@ -1,7 +1,7 @@
 # bookkeeping: Make the entrypoint executable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 03, 21, 44
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce an entrypoint from declared target/grain, verified profiles and immutable inputs to run evidence and recovery handoff: [Start here](../../../skills/bookkeeping/SKILL.md#start-here-plan-verify-or-continue-a-declared-target), checked against the existing run and recovery procedures. (2026-12-10 06:49 ET)
 - [x] Verify commands against their CLI registrations and handoff links against the existing skill sections; retain the shared stops, mode headings and the run/recovery split. (2026-12-10 06:49 ET)
 - [x] Walk the retained configured Ownership example to its handoff; see [Answer](#answer). (2026-12-10 06:49 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the entrypoint in [PR #2548](https://github.com/paulananth/edgartools-platform/pull/2548). Link validation, 282 focused checks and the scoped Ownership Rules check passed. (2026-12-10 07:05 ET)
 - [x] Learning → skill: [Use the configured grain](../../../skills/bookkeeping/SKILL.md#start-here-plan-verify-or-continue-a-declared-target) routes execution, continuation and completion evidence by the same declared grain; run-grain proof cannot stand in for admitted unit reports. (2026-12-10 06:49 ET)
 
 ## Answer

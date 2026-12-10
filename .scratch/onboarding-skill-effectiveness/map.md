@@ -108,6 +108,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [bookkeeping: Define one responsibility](issues/43-bookkeeping-responsibility.md): Bookkeeping owns execution configuration and control evidence; workers verify effects, Change Journal owns durable receipts, and Data Operations drives and recovers loads at the configured grain.
 - [bookkeeping: Reconcile shared rules](issues/44-bookkeeping-consistent-rules.md): Execution evidence does not grant permission to run, acquire, deploy or switch on rules. Completion and recovery evidence follow the configured grain.
 - [change-journal: Define one responsibility](issues/49-change-journal-responsibility.md): The Journal verifies exact receipts and processed-file matches; loaders compute processing identity, producers recover committed intent, and Operations reports run completion separately.
+- [bookkeeping: Make the entrypoint executable](issues/45-bookkeeping-entrypoint.md): Resolve the declared target, worker profiles and frozen inputs first; verify and recover at its grain, then hand the run evidence to Data Operations.
 
 ## Not yet specified
 
