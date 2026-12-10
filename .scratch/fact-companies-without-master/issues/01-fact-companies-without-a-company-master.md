@@ -1,6 +1,6 @@
 # Companies with filed facts but no Company master
 
-Status: open
+Status: claimed
 Type: task
 
 ## Question
@@ -21,9 +21,20 @@ resolve?
 
 ## Parts
 
-- [ ] Find where each of the 37 stops: no captured submission, a submission whose source extract refuses it, a record
+- [x] Find where each of the 37 stops: no captured submission, a submission whose source extract refuses it, a record
   withheld or deferred in mastering, or a key in another form. Count by cause, from the stores and the captures on the
-  machine; no request to SEC without the operator's permission.
+  machine; no request to SEC without the operator's permission. Read on the hosted stores as the reader, 2026-12-10: 1 of
+  the 37 is set aside; the other 36 have no record from any source in MDM and no identifier holding their CIK, and none of
+  the 93,701 captured submissions files is theirs (they file 10-K and 10-Q; the daily capture takes the companies each
+  captured day names, and these filed outside those days, and the full capture held only the companies then listed). One
+  cause for all 36: no captured submission (2026-12-10 14:21 ET)
+- [x] Capture the 36 submissions (operator, 2026-12-10: "Yes, capture the 36 (Recommended)"): the daily capture gains
+  `--ciks <file>`, the capture file's documents for each named company into a `named-<yyyymmdd>` folder, no captured date,
+  and `sources/sec.company/inputs.yaml` reads those folders (`named`). Test first: the named capture's folder, receipts and
+  load reading failed (no `capture_named`); capture tests 69. Captured into `sec.submissions.company/named-20261210`: 36
+  companies, 37 files (the ticker catalog too), none missing, 37 requests in 14 s (2026-12-10 14:21 ET)
+- [ ] Load the SEC company source on the hosted stores from the image with the `named` input, then read back: each of the
+  36 CIKs held by a Company
 - [ ] Fix the cause by configuration or the existing load (a capture, a reload, a rule), with the operator's word for
   any provider request or hosted write.
 - [ ] Gold's two link tests pass on the hosted store after the fix.
