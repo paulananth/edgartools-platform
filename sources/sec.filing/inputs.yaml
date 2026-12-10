@@ -10,3 +10,13 @@ inputs:
   # One folder a day, written by `sec_daily_capture.py`: each states its `observed_at` and revision in its `delivery.json`.
   daily:
     folders: "sec.submissions.company/daily-*"
+  # The insider filings sec.ownership captured, for the `insider` target: the same folders its inputs name.
+  insider-p07-cohort:
+    folder: sec.ownership/p07-cohort
+    # The folder records no capture time: its last file was written then, so every file was captured by it.
+    facts: {observed_at: "2026-10-09T13:43:06+00:00"}
+  insider-daily:
+    folders: "sec.ownership/daily-*"
+    except: [daily-20261130]  # holds a copy of each filing per CIK it names
+  insider-company:
+    folders: "sec.ownership/company-*"

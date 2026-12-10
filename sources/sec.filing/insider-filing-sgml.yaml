@@ -1,0 +1,48 @@
+# The filing row of a Form 3, 4 or 5 (silver report_filing, kind `ownership`), from the SEC header of its SGML submission
+# file and the issuer its document names, read from sec.ownership's captured folders (the files its insider lines are
+# read from, so every insider filing loaded has its filing row); no request of its own. An issuer's own submissions file
+# does not list the insider forms filed about it. The header writes the
+# acceptance time as a tag line, not a NAME: value line, so it is not read; the file number is one per reporting owner.
+# The root, the accession number and the limits are sec.ownership's ownership-sgml.yaml's (a test holds them equal).
+source: sec.filing
+pass:
+  name: read_filing
+  files: '*.txt'
+  units: {slices: {bytes: 8388608}}
+  context:
+    observed_at: {fact: observed_at}
+execution: {profile: source.read, workers: 1, max_artifacts: 512}
+read:
+  format: xml
+  container: sgml
+  root: ownershipDocument
+  context:
+    accession_number: {type: text, sgml_header: ACCESSION NUMBER}
+    # The form as filed (4, 4/A), and the filing date, YYYYMMDD as the header writes it.
+    form: {type: text, sgml_header: CONFORMED SUBMISSION TYPE}
+    filed: {type: text, sgml_header: FILED AS OF DATE}
+    observed_at: {type: text}
+  limits: {max_bytes: 33554432, max_member_bytes: 33554432, max_records: 100000}
+  tables:
+    filing:
+      key: [accession_number, cik]
+      each: .
+      columns:
+        accession_number: {context: {name: accession_number}}
+        # The issuer's CIK as ten digits, its zeros kept: the Company the filing is about.
+        cik:
+          text: {path: issuer.issuerCik.$, null_if: [''], transforms: [{pad: {left: '0000000000', right: ''}}, {keep_last: 10}]}
+        form: {context: {name: form}}
+        report_kind: {const: {value: ownership}}
+        amendment:
+          transform:
+            value: {context: {name: form}}
+            transforms: [{regex_replace: {pattern: '^[0-9]+$', with: 'false'}}, {regex_replace: {pattern: '^[0-9]+/A$', with: 'true'}}]
+        # YYYYMMDD, the ISO 8601 basic form of the date, as the header writes it.
+        filing_date: {context: {name: filed}}
+        report_date: {date: {path: periodOfReport.$, kind: calendar, prefix_length: 10}}
+        acceptance_datetime: {const: {value: null}}
+        file_number: {const: {value: null}}
+        items: {const: {value: null}}
+        primary_document: {const: {value: null}}
+        observed_at: {context: {name: observed_at}}

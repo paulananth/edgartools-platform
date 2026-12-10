@@ -198,3 +198,41 @@ def test_a_security_record_is_one_filing_so_later_filings_of_a_symbol_can_load_a
     second publication of one revision, and the merge refuses it."""
     contract = files.mdm_contract("sec.ownership", "sec.ownership.security.v2")
     assert contract["adapter"]["record_key"] == ["accession_number", "issuer_cik", "symbol"]
+
+
+FILING = files.load(files.sources_root() / "sec.filing" / "insider-filing-sgml.yaml")
+OBSERVED = "2026-01-08T00:00:00+00:00"
+
+
+def filing_row(form: str, *, cik="0000000001", period="2026-01-05") -> dict:
+    body = filing(date=period).replace(b"<issuerCik>0000000001</issuerCik>", f"<issuerCik>{cik}</issuerCik>".encode())
+    sgml = submission(document(b"form4.xml", b"<XML>\n" + body + b"</XML>"),
+                      header=(f"ACCESSION NUMBER:\t{ACCESSION}\nCONFORMED SUBMISSION TYPE:\t{form}\n"
+                              f"FILED AS OF DATE:\t{FILED}\n").encode())
+    (row,) = SourceEngine(FILING).read(sgml, context={"observed_at": OBSERVED}).tables["filing"]
+    return row
+
+
+@pytest.mark.parametrize("form, amendment", [("4", False), ("4/A", True), ("3", False), ("5/A", True)])
+def test_an_insider_filing_gives_its_filing_row_from_its_header_and_issuer(form, amendment):
+    """Every insider filing has a filing row, keyed by the issuer's CIK: the issuer's own file does not list it."""
+    row = filing_row(form)
+    assert {**row, "amendment": row["amendment"] == "true"} == {
+        "accession_number": ACCESSION, "cik": "0000000001", "form": form, "report_kind": "ownership",
+        "amendment": amendment, "filing_date": FILED, "report_date": "2026-01-05", "acceptance_datetime": None,
+        "file_number": None, "items": None, "primary_document": None, "observed_at": OBSERVED}
+
+
+def test_an_issuer_cik_filed_without_its_zeros_keeps_ten_digits():
+    assert filing_row("4", cik="1")["cik"] == "0000000001"
+
+
+def test_the_filing_reading_shares_the_ownership_readings_root_and_limits():
+    for part in ("format", "container", "root", "limits"):
+        assert FILING["read"][part] == SGML["read"][part], part
+    assert FILING["read"]["context"]["accession_number"] == SGML["read"]["context"]["accession_number"]
+
+
+def test_the_filing_rows_have_every_column_of_the_report_filing_table():
+    spec = files.load(files.sources_root() / "sec.filing" / "silver-filing.yaml")
+    assert set(FILING["read"]["tables"]["filing"]["columns"]) == {column["name"] for column in spec["columns"]}

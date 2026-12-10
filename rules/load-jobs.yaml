@@ -712,9 +712,17 @@ subpipelines:
   - name: filing
     source: sec.filing
     target: silver
+    input: [all-76230, daily]
     bundles: 4
     minutes: 240
     attempts: 4
+  # Each insider filing's row, from the SEC header of the files sec.ownership captured.
+  - name: insider-filing
+    source: sec.filing
+    target: insider
+    input: [insider-p07-cohort, insider-daily, insider-company]
+    minutes: 60
+    attempts: 3
   - name: prospectus
     source: sec.prospectus
     target: silver

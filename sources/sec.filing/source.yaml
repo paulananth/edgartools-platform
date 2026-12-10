@@ -16,3 +16,12 @@ bookkeeping:
       extract: filings.yaml
       silver:
         - {name: land_filing, land: {silver: report_filing, table: filing}}
+    # Each insider filing (Form 3, 4 or 5) from its own SEC header in sec.ownership's captured folders
+    # (insider-filing-sgml.yaml): an issuer's submissions file does not list the insider forms filed about it.
+    # Facts: observed_at, the moment the folder was captured.
+    insider:
+      grain: run
+      run: {facts: [observed_at]}
+      extract: insider-filing-sgml.yaml
+      silver:
+        - {name: land_insider_filing, land: {silver: report_filing, table: filing}}
