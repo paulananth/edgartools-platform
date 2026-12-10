@@ -76,6 +76,52 @@ have run. Existing CLI syntax is not proof of loader independence.
 `edgar-warehouse` is the installed data skill bundle (see the **data-platform** skill, Setup). In a checkout of the repository, put `uv run --extra mdm --extra s3` in front of it instead.
 Run `edgar-warehouse doctor` first; it checks that every command here exists.
 
+## Start here: plan, verify or continue a declared target
+
+1. **Resolve the work.** Read the source's [registered target and step graph](#source-registration-and-pipeline-discovery).
+   Record the source, target, declared grain, environment and input bounds.
+   Use `edgar-warehouse rules check --source <source>` to check the declaration,
+   and `edgar-warehouse workers describe <profile>` for every step's profile.
+   A missing or inventory-only target goes back to Data Onboarding (Refining
+   Rules for a live-rule change). An unsupported profile or a worker runtime
+   that cannot match the frozen run goes to the worker owner; stop execution.
+2. **Bind the inputs.** For new work, tie the Rules digest and processing
+   versions to the required run facts and retained capture receipts/files,
+   or to the bounded worklist manifest URI and SHA-256. For continuation, use
+   `edgar-warehouse bookkeeping status <run-id> --limit 100` and match the
+   retained run's frozen Rules, manifest, scope and grain. Stop if those facts
+   are missing or disagree; do not substitute inputs or reopen a closed run.
+   A captured-file load has no `--feed`. For acquisition only, use
+   `edgar-warehouse plan resolve-feed --source <source> --feed <feed>` to
+   resolve the binding; stop before capture without permission for each request.
+3. **Choose the permitted action.** [Plan](#plan-mode) produces the bounded
+   execution bundle; a plan alone proves no effects. [Validate](#validate-mode)
+   on a disposable store for changed execution behavior, or reuse matching
+   verified evidence. Stop before submitting or resuming if validation,
+   destination readiness or authority for the exact environment, target and
+   bounds is missing. Neither planning nor validation switches Rules on.
+4. **Use the configured grain.**
+   - **Run:** use Data Operations' [configured load path](../data-operations/SKILL.md#load-a-capture).
+     The job calls `edgar-warehouse load --source <source> --target <target> --capture <capture> --capture-run <capture-run-id> --stores <stores>`
+     with any declared run inputs. Use the configured pipeline for operational
+     loads. The loader continues the same frozen run from its first step;
+     there are no unit claims or leases.
+   - **Unit:** for authorized work, follow [RUN.md](RUN.md):
+     `edgar-warehouse rules run --source <source> --target <target> --input-manifest <uri> --input-sha256 <hash>`
+     returns a run ID; add `--feed <feed>` only for approved acquisition.
+     Work each profile in step order with `edgar-warehouse workers work <profile> <run-id> --reports <uri>`,
+     then `edgar-warehouse bookkeeping finalize <run-id>`. For interrupted work,
+     follow [Recovery decisions](RECOVERY.md) before `edgar-warehouse bookkeeping resume <run-id>`.
+5. **Verify and hand off.** Read bounded status. At run grain require a
+   completed run plus worker readback and required destination/Journal receipts;
+   at unit grain also require admitted reports and checks (`edgar-warehouse bookkeeping checks <run-id>`)
+   and no pending control delivery. A successful status command is not completion.
+   Record the plan, frozen run ID, grain, verified outcomes and any pending work.
+   Hand the run evidence and next authorized action to Data Operations; for
+   committed receipt delivery only, hand off to Change Journal. For store
+   initialization rather than a target, use [Init mode](#init-mode).
+
+
 ## Invocation and required inputs
 
 ```text
