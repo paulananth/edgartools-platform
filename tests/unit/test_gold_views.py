@@ -4,6 +4,7 @@ The fixture has four companies (one merged into another), two securities, a join
 security was never mastered. Each test is one of the skill's proofs; the rendered Snowflake text is checked apart.
 """
 import json
+import re
 import sqlite3
 from datetime import date
 from decimal import Decimal
@@ -22,9 +23,17 @@ def body(entity, kind, name, canonical=None, status="active", listings=()):
                        "fields": {"name": {"value": name}}, "details": {"listings": [dict(l) for l in listings]}})
 
 
+def redact(text, pattern, mask):
+    """SQLite's stand-in for the warehouse's regular-expression replace: each whole token the pattern matches is masked."""
+    if text is None:
+        return None
+    return re.sub(rf"(?<![0-9A-Za-z])(?:{pattern})(?![0-9A-Za-z])", mask, text)
+
+
 @pytest.fixture()
 def db():
     conn = sqlite3.connect(":memory:")
+    conn.create_function("redact", 3, redact)
     conn.executescript("""
         create table mastering_master (entity_id text, canonical_id text, kind text, status text, body text);
         create table mastering_identifier (namespace text, value text, entity_id text);
@@ -237,6 +246,7 @@ def test_a_generated_fact_resolves_its_links_and_dates_on_rows():
     config = views.load()
     item = next(i for i in config["objects"] if i["name"] == "fact_ipo_filing")
     conn = sqlite3.connect(":memory:")
+    conn.create_function("redact", 3, redact)
     conn.executescript("""
         create table mastering_master (entity_id text, canonical_id text, kind text, status text, body text);
         create table mastering_identifier (namespace text, value text, entity_id text);
@@ -347,6 +357,7 @@ def test_a_code_set_view_selects_its_one_version_by_name():
     config = views.load()
     item = next(i for i in config["objects"] if i["name"] == "ref_sec_place_types")
     conn = sqlite3.connect(":memory:")
+    conn.create_function("redact", 3, redact)
     conn.execute(f"create table published_code (code_set text, {', '.join(item['columns'])})")
     rest = [c for c in item["columns"] if c not in ("code", "label", "version")]
     conn.executemany(f"insert into published_code (code_set, code, label, version, {', '.join(rest)}) "
@@ -384,6 +395,7 @@ def test_a_silver_column_named_like_its_dimension_key_is_carried_under_the_sourc
     column, dimension_key = link["column"], rule["dimension_key"].format(role=link["role"])
     columns = list(dict.fromkeys([*item["key"], *[c for c in item["times"].values() if c], *item["carry"]]))
     conn = sqlite3.connect(":memory:")
+    conn.create_function("redact", 3, redact)
     conn.executescript("""
         create table mastering_master (entity_id text, canonical_id text, kind text, status text, body text);
         create table mastering_identifier (namespace text, value text, entity_id text);
@@ -574,6 +586,7 @@ def test_every_fact_shows_the_mask_for_a_cusip_its_silver_table_holds():
         if not held:
             continue
         conn = sqlite3.connect(":memory:")
+        conn.create_function("redact", 3, redact)
         conn.executescript("create table mastering_master (entity_id text, canonical_id text, kind text, status text, body text);"
                            "create table mastering_identifier (namespace text, value text, entity_id text);"
                            "create table master_binding (source_code text, source_key text, kind text, master_id text);"
@@ -602,3 +615,14 @@ def test_a_set_aside_cusip_and_a_binding_with_no_kind_show_the_mask(db):
     db.execute("alter table master_binding add column loaded_at text")
     db.execute("insert into master_binding values (?,?,?,?,?)", ("invented.v1", "AAA111AA1", None, None, None))
     assert rows(db, "select source_key from fact_master_binding where source_code = 'invented.v1'") == [(mask,)]
+
+
+def test_a_masked_identifier_written_into_a_security_s_name_shows_the_mask_there(db):
+    """A source's security name may carry the security's own identifier: the name keeps every other word (operator,
+    2026-12-10: "Fix any pending data issues")."""
+    mask = views.load()["mask"]
+    db.executemany("insert into mastering_master values (?, ?, ?, ?, ?)", [
+        ("s9", "s9", "security", "active", json.dumps({"fields": {"name": {"value": "INVENTED NOTE 99X12A349 2030"}}})),
+        ("c9", "c9", "company", "active", json.dumps({"fields": {"name": {"value": "INVENTED HOLDINGS 99X12A349"}}}))])
+    assert rows(db, "select name from dim_security where entity_id = 's9'") == [(f"INVENTED NOTE {mask} 2030",)]
+    assert rows(db, "select name from dim_company where entity_id = 'c9'") == [("INVENTED HOLDINGS 99X12A349",)]

@@ -415,6 +415,27 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
     return done
 
 
+def capture_named(captures: str, ciks: list[int], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE) -> dict:
+    """Capture the capture file's documents for each named company, once, into a `named-<yyyymmdd>` folder: a delivery the
+    load reads and no captured date, for companies no captured day names. A company the SEC has no file for is counted."""
+    spec = load_capture(source)
+    counted, started = Asking(get), clock()
+    rows = [Filing(form="", cik=cik, path="") for cik in sorted(set(ciks))]
+    counts = {"units": 0, "missing": 0}
+    taken = set(capture_folders.located(captures).folders(spec["folder"])) | excepted(source)  # a local or s3 captures folder
+    name, number = f"named-{started:%Y%m%d}", 1
+    while name in taken:
+        number += 1
+        name = f"named-{started:%Y%m%d}-{number}"
+    folder = f"{spec['folder']}/{name}"
+    written = capture_folders.write(captures, folder, fetched(spec, rows, counted, clock, {}, counts, "named delivery"),
+                                    stamped(started, 0))
+    done = {"folder": folder, "companies": len(rows), "files": len(written), "missing": counts["missing"],
+            "requests": counted.asked}
+    print(json.dumps(done), flush=True)
+    return done
+
+
 def capture_listing(captures: str, deliveries: list[dict], get: Get, clock: Callable[[], datetime], *, source: str) -> list[dict]:
     """Capture each delivery of a listing capture into its folder, oldest first, and print its counts."""
     spec = load_capture(source)
@@ -511,6 +532,20 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
     return 0
 
 
+def main_named(args, progress: CaptureProgress | None) -> int:
+    ciks = [int(line) for line in args.ciks.read_text().split() if line.strip()]
+    if args.plan:
+        print(json.dumps({"companies": len(set(ciks)), "requests_at_most": len(set(ciks)) + 1}))
+        return 0
+    identity = os.environ.get("EDGAR_IDENTITY")
+    if not identity:
+        print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
+        return 2
+    get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
+    capture_named(args.captures, ciks, get, now, source=args.source)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", default=DEFAULT_SOURCE, help="the source whose capture file to run (default: sec.company)")
@@ -520,6 +555,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="the first date (default: the first captured; required when no daily folder exists)")
     parser.add_argument("--until", type=date.fromisoformat, help="the last date (default: the latest due)")
     parser.add_argument("--filing-list", type=Path, help="capture one company's filings that this submissions file lists")
+    parser.add_argument("--ciks", type=Path,
+                        help="capture these companies (a file, one CIK a line) into a named folder, not a date's")
     parser.add_argument("--max-dates", type=at_least_one, help="capture at most this many dates")
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
@@ -531,6 +568,8 @@ def run(args, progress: CaptureProgress | None = None) -> int:
         spec = load_capture(args.source)
         if args.filing_list:
             return main_filing_list(args, spec, progress)
+        if args.ciks:
+            return main_named(args, progress)
         if "listing" in spec:
             return main_listing(args, spec, progress)
         held = captured(args.captures, source=args.source)
