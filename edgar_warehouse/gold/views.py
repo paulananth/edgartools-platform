@@ -52,7 +52,8 @@ def load(path: Path = CONFIG) -> dict:
 
 
 def mark_masked(config: dict) -> None:
-    """Name on each fact the carried columns its silver spec marks personal or sensitive personal: no view shows them."""
+    """Name on each fact the carried columns its silver spec marks personal or sensitive personal: no view shows them; and
+    the source key column of a fact that holds a row's kind, shown masked on a row of a kind `masked_source_keys` names."""
     rule = config.get("silver_facts")
     if not rule:
         return
@@ -63,6 +64,12 @@ def mark_masked(config: dict) -> None:
             columns = files.load(files.ROOT.parent / specs[item["source"]])["columns"]
             sensitive = {c["name"] for c in columns if c.get("sensitivity") in ("personal", "sensitive_personal")}
             item["masked"] = [c for c in item.get("measures", []) + item.get("carry", []) if c in sensitive]
+            keys, values, names = config.get("masked_source_keys"), config.get("masked_identifier_values"), {c["name"] for c in columns}
+            if keys and {keys["kind"], keys["key"]} <= names:
+                item["masked_by_kind"] = {"column": keys["key"], "kind": keys["kind"], "kinds": sorted(keys["kinds"])}
+            elif values and {values["namespace"], values["value"]} <= names:
+                item["masked_by_kind"] = {"column": values["value"], "kind": values["namespace"],
+                                          "kinds": sorted(config["masked_identifiers"])}
 
 
 def code_set_views(config: dict) -> list[dict]:
@@ -128,12 +135,19 @@ class Context:
         mirror = self.config["mirror"]
         return f"{mirror['database']}.{mirror['schemas'][layer]}.{table}" if self.qualify else table
 
-    def column(self, name: str, row: str = "s", renamed: dict | None = None, masked: bool = False) -> str:
-        """A row's column, quoted, under the name the fact gives it; a masked column shows the mask, never its value."""
+    def column(self, name: str, row: str = "s", renamed: dict | None = None, masked: bool = False,
+               by_kind: dict | None = None) -> str:
+        """A row's column, quoted, under the name the fact gives it; a masked column shows the mask, never its value, and
+        so does `by_kind`'s column on a row whose kind (or namespace) it names, or names none."""
         written = f"{row}.{self.dialect['column'](name)}"
         called = renamed[name] if renamed and name in renamed else None
         if masked:
             return f"{self.mask(written)} AS {called or self.dialect['column'](name)}"
+        if by_kind and by_kind["column"] == name:
+            kinds = ", ".join(literal(k) for k in by_kind["kinds"])
+            kind = f"{row}.{self.dialect['column'](by_kind['kind'])}"
+            shown = f"CASE WHEN {kind} IS NULL OR {kind} IN ({kinds}) THEN {self.mask(written)} ELSE {written} END"
+            return f"{shown} AS {called or self.dialect['column'](name)}"
         return f"{written} AS {called}" if called else written
 
     def mask(self, expression: str) -> str:
@@ -306,8 +320,8 @@ def in_scope(link: dict, ctx: Context, row: str, alias: str, master_id: str) -> 
 def render_fact(item: dict, ctx: Context) -> str:
     """One row per silver row. Each link finds its master by a join on the row's source key, then resolves through
     the master view, so a merged-away id finds its survivor."""
-    renamed = ctx.source_names(item)
-    select, joins = [ctx.column(c, renamed=renamed) for c in item["key"]], []
+    renamed, by_kind = ctx.source_names(item), item.get("masked_by_kind")
+    select, joins = [ctx.column(c, renamed=renamed, by_kind=by_kind) for c in item["key"]], []
     for n, link in enumerate(item.get("links", [])):
         alias = f"m{n}"
         found, master_id = master_join(link, ctx, "s", f"b{n}")
@@ -330,7 +344,7 @@ def render_fact(item: dict, ctx: Context) -> str:
                    f"WHEN p.managers > 1 THEN {literal(ctx.not_applicable)} ELSE {literal(ctx.unknown)} END AS {ctx.dimension_key(link)}"]
     elif item.get("times"):
         select += [f"{ctx.column(column)} AS {role}_date" for role, column in item["times"].items() if column]
-    select += [ctx.column(c, renamed=renamed, masked=c in item.get("masked", []))
+    select += [ctx.column(c, renamed=renamed, masked=c in item.get("masked", []), by_kind=by_kind)
                for c in item.get("measures", []) + item.get("carry", [])]
     return f"SELECT {', '.join(select)}\nFROM {ctx.mirror(item['source'])} s\n" + "\n".join(joins)
 
