@@ -1,7 +1,7 @@
 # data-governance: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 04, 16, 63
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions for governed graph version, source and output inventory, evidence references and missing or unverified edges. Verified by tracing each field to [the governance resume rules](../../../skills/data-governance/LINEAGE.md#resume-the-governed-graph) and the existing shared `Phase` and `Next action` fields. (2026-12-10 06:50 ET)
 - [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. Verified by the matching-ref case in [the document walkthrough](#document-walkthrough). (2026-12-10 06:50 ET)
 - [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. Verified by following the changed-ref and blocked cases in [the document walkthrough](#document-walkthrough) and identifying the unaffected evidence in each. (2026-12-10 06:50 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the resume guidance in [PR #2549](https://github.com/paulananth/edgartools-platform/pull/2549). Link and staged identity validation and 205 focused checks passed. (2026-12-10 07:15 ET)
 - [x] Learning → skill: [Resume the governed graph](../../../skills/data-governance/LINEAGE.md#resume-the-governed-graph) records configured intent, verified execution and native readback separately, so a changed reference reopens only claims that used it. Verified by the distinct `Phase` references and their scoped resume actions. (2026-12-10 06:50 ET)
 
 ## Answer
