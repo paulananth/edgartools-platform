@@ -220,6 +220,30 @@ class ReductionEngine:
         return self._engine.take(group, limit)
 
 
+class DerivationEngine:
+    """A derived table's build, evaluated one partition at a time; cells cross as JSON text, so a number stays exact."""
+
+    def __init__(self, plan: Mapping):
+        try:
+            self._engine = source_contract.Derivation(json.dumps(plan, ensure_ascii=False, allow_nan=False))
+        except ValueError as refused:
+            from edgar_warehouse.control_contract import Blocked
+            raise Blocked(str(refused)) from None
+
+    @property
+    def partition(self) -> str:
+        return self._engine.partition
+
+    @property
+    def read_columns(self) -> list[tuple[str, list[str]]]:
+        """Each read's columns a partition sends, in order: the ones the build names, and the partition."""
+        return self._engine.read_columns
+
+    def evaluate(self, partition: Mapping[str, list[list]]) -> list[list]:
+        """The table's rows for one partition: `partition` holds each read's rows, cells in the read's column order."""
+        return json.loads(self._engine.evaluate(json.dumps(partition, ensure_ascii=False, allow_nan=False)))
+
+
 def prepare_current_records(readings: list[dict] | str, as_of: str, retired: set[str]) -> dict:
     """Transport retained readings to Rust without interpreting their values; stored JSON text goes as it is."""
     text = readings if isinstance(readings, str) else json.dumps(

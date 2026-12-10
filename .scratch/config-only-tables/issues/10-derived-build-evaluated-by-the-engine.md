@@ -1,7 +1,7 @@
 # A derived table's build is evaluated by the Rust engine; Python reads, feeds and lands
 
 Type: task
-Status: open
+Status: in progress
 Blocked by: 01, 02
 
 ## Question
@@ -31,18 +31,51 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
   stricter than today: it also checks that columns exist, infers types and applies the partition rule. `resolve`
   (`from: {file, at}`) stays in Python, which reads the files.
 - **Limits.**
-  - A byte cap per partition refuses an oversized company instead of running out of memory.
   - Equality joins and correlated subqueries are hash-based.
   - `on: true` is allowed only against a values table.
   - A recursive step has an iteration cap.
 
 ## Parts
 
-- [ ] Rust `derivation.rs`, `Derivation` in `python.rs`, `DerivationEngine` in `rules/source_engine.py`; `cargo test` holds every grammar operation with written answers (nulls, ties, decimals, overflow, the partition refusals)
+- [x] Rust `derivation/` (exact decimal `value.rs`, check and evaluator `mod.rs`), `Derivation` and `check_build` in `python.rs`, `DerivationEngine` in `rules/source_engine.py`; `tests/derivation.rs` holds every grammar operation with written answers (nulls, ties, decimals, overflow, division, recursion, the partition refusals), 12 tests; the crate's 37 test binaries pass under `--locked` (2026-12-09 21:19 ET)
 - [x] Exact decimal chosen: `dashu-float` (arbitrary precision, `ln` and `exp`; `bigdecimal` 0.4 has `exp` but no `ln`). The growth rate `exp(ln(end/start)/years) - 1` at 60 digits equals PostgreSQL numeric's `round(exp(ln(round(end,40)/start)/years)-1, 10)` on 2,000 invented cases (0 differ) and Python's correctly rounded decimal on 2,003 (0 differ) (2026-12-09 20:38 ET)
-- [ ] `Cargo.lock` under `--locked` with `dashu-float`, the wheel and the loader image build
+- [x] `Cargo.lock` under `--locked` with `dashu-int` and `dashu-float`; the wheel builds and imports (`uv sync --extra engine`) (2026-12-09 21:19 ET)
+- [ ] The loader image builds with the engine and imports `Derivation`
 - [ ] Parity on disposable PostgreSQL and MySQL stores: the SQLAlchemy path and the engine give equal rows for every operation and for `company_split`; a known MySQL difference listed, never hidden
-- [ ] `derived.run` reads, pushes and lands; `company_split` proved again on the hosted store (147 rows, equal), read back from Gold
+- [x] `derived.run` reads each declared table for a batch of partitions (only the columns the build names), the engine evaluates, the writer lands; `company_split` declares `partition: company_key`; the split and derived-build storage tests pass on PostgreSQL and MySQL (16 each), the split, line-item and derive-worker integration tests on PostgreSQL (77) (2026-12-09 21:19 ET)
+- [x] Hosted, read-only: the engine's `company_split` equals the compiled SQL's, 147 rows, same digest, from 6,025,291 facts of 395 companies (2026-12-09 21:19 ET)
+- [ ] Register the spec with its partition (deployer login), rebuild `company_split` on the hosted store, read back from Gold
 - [ ] The SQLAlchemy compiler and its compile-only tests are deleted; one read and land round trip per store stays
-- [ ] Measured: the largest `company_fact` partition and a whole rebuild against today's SQL time, with the store size
+- [x] Measured on the hosted store from this Mac (6,025,291 facts, 395 companies, the largest 50,836): the compiled SQL 1.6 s inside the store; the engine 112 s, of which evaluating 26 s (slowest company 0.5 s), JSON 14 s, the rest reading the rows over the network (reading the 8 named columns alone takes 39 s, all 15 take 53 s). First run 246 s, before the engine named its columns and Python sent cells by column type (2026-12-09 21:19 ET)
+- [ ] ~~A byte cap per partition~~ deferred to no ticket: the operator's rule removes size bounds (2026-12-01); the largest partition is 50,836 facts
+- [x] Review (risky-reviewer, Standards, Spec and GoF) answered:
+  - SQL's answers where the engine differed:
+    - a sum of whole numbers is an exact decimal;
+    - `in` over no rows is false;
+    - a date joins the timestamp of its midnight;
+    - a cast over `DECIMAL(p,s)` is refused;
+    - `round` pads;
+    - a timestamp's text uses a space;
+    - an empty `lag` offset is empty;
+    - an order over two kinds is refused;
+    - `add_days` out of range is refused.
+  - Refusals:
+    - a column outside the groups;
+    - `having` with no grouping;
+    - an aggregate or window inside a one-expression operation;
+    - a left join from values onto a partitioned source;
+    - `on: true` onto a partitioned source;
+    - a recursive step whose `start` reads no partitioned source.
+  - `ln` and `exp` as operations.
+  - Rows with no partition value land as one partition.
+  - Decimal places are `i64`.
+  - Cells are sent by logical type.
+  - The 5 new tests each failed on the reviewed commit with the wrong answer: `[]` for the date join, `2.0000000000` for 10 / 4, and 0 for `not in` over no rows; the refusal test (the left join was accepted); and `[(1, 'a')]` with no empty-partition rows.
+  - Results: crate 259 tests; storage 17 on PostgreSQL and 17 on MySQL; integration 32 and 32 (2026-12-09 21:43 ET)
+- [ ] Type inference in the check: `case`, `coalesce`, `lag` and `min` give the type of the branch taken. In SQL, `coalesce(decimal, 1) / 3` divides as a decimal, but here it divides as whole numbers when the 1 is taken.
+- [ ] Hash-based correlated subqueries: `exists` and `in` run their subquery once per outer row.
+- [ ] Known differences, kept by design and listed in the parity part:
+  - text orders by code point, not by a database collation;
+  - a quotient keeps 40 places where PostgreSQL keeps about 16 significant digits, compared at the column's scale;
+  - an instant's text is RFC 3339.
 - [ ] Learning → skill

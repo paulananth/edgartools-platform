@@ -35,6 +35,7 @@ mod predicate;
 mod json_text;
 mod text_transform;
 pub mod reduction;
+pub mod derivation;
 pub mod survivorship;
 pub mod readings;
 mod record_values;

@@ -1,9 +1,13 @@
 """A silver table built from other silver tables by the query its spec declares (`build`), as data.
 
-The declaration names no database: it is compiled for the store it runs on (SQLAlchemy), and holds no SQL text, so a
-build reads only what it declares. `build` holds:
+The declaration names no database and holds no SQL text, so a build reads only what it declares. The engine evaluates
+it (`source_contract.Derivation`), one partition at a time: this module reads each declared table for a batch of
+partitions through the store's own code, sends the engine each partition's rows, and lands the rows it returns.
+`build` holds:
 
 - `reads`: the silver tables it reads;
+- `partition`: the column every read holds, whose values the engine evaluates one at a time (a build that would compare
+  two partitions is refused when it is checked);
 - `values`: named single values (`type`, `value`) and small tables (`columns`, `rows`), each typed by a logical type; a
   spec file may take one from a rules file beside it (`from: {file, at}`), read when the spec file is, so the registered
   spec holds the values themselves;
@@ -21,7 +25,7 @@ since a store's registry may keep a mapping's keys in any order). An expression 
   and `{text: "x"}` (a binary float is refused: numbers are exact);
 - `{add|sub|mul|div: [a, b, ...]}`, `{eq|ne|lt|le|gt|ge: [a, b]}`, `{and|or: [...]}`, `{not: a}`, `{is_null: a}`;
 - `{case: {when: [[condition, value], ...], else: value}}`, `{cast: [a, logical type]}`;
-- `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`;
+- `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`, `{ln: a}` and `{exp: a}` (to 40 places);
 - `{add_days: [date, days]}`, the date that many days later, and `{between: [a, low, high]}`, both ends included;
 - aggregates `{sum|min|max|count|count_distinct: a}` (`count: "*"` counts rows);
 - `{window: {function, args, partition_by, order_by}}`, `function` one of `WINDOWS`, `order_by` a list of
@@ -39,7 +43,7 @@ from edgar_warehouse.control_contract import Blocked
 
 from . import spec as specs
 
-BUILD = {"reads", "steps", "select"}
+BUILD = {"reads", "partition", "steps", "select"}
 BUILD_OPTIONAL = {"values", "lookups"}
 LOOKUP = {"source_code", "fields", "keys"}
 QUERY = {"from", "columns"}
@@ -47,6 +51,7 @@ QUERY_OPTIONAL = {"join", "where", "group_by", "having", "distinct"}
 ARITHMETIC = ("add", "sub", "mul", "div")
 COMPARE = ("eq", "ne", "lt", "le", "gt", "ge")
 AGGREGATES = ("sum", "min", "max", "count", "count_distinct")
+UNARY = ("not", "is_null", "abs", "ln", "exp")
 WINDOWS = ("row_number", "rank", "lag", "lead", "sum", "min", "max", "count")
 
 
@@ -61,6 +66,8 @@ def check(spec: dict) -> None:
     build = spec["build"]
     if not isinstance(build, dict) or not BUILD <= set(build) or set(build) - BUILD - BUILD_OPTIONAL:
         raise Blocked(f"A build holds {sorted(BUILD)} (and optionally {sorted(BUILD_OPTIONAL)})")
+    if not _name(build["partition"]):
+        raise Blocked("A build's partition is the lower-case name of the column every read holds")
     reads = build["reads"]
     if not isinstance(reads, list) or not reads or not all(_name(r) for r in reads) or len(set(reads)) != len(reads):
         raise Blocked("A build reads one or more silver tables, each named once")
@@ -194,7 +201,7 @@ def _expression(node, aliases: dict, scalars: set, tables: dict, used: set) -> N
         if not isinstance(arg, list) or len(arg) != 2:
             raise Blocked(f"{op} takes two expressions")
         each(arg)
-    elif op in ("not", "is_null", "abs") or op in AGGREGATES:
+    elif op in UNARY or op in AGGREGATES:
         if not (op == "count" and arg == "*"):
             _expression(arg, aliases, scalars, tables, used)
     elif op == "cast":
@@ -408,8 +415,8 @@ def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str,
             return not_(expression(arg, aliases))
         if op == "is_null":
             return expression(arg, aliases).is_(None)
-        if op == "abs":
-            return func.abs(expression(arg, aliases))
+        if op in ("abs", "ln", "exp"):
+            return getattr(func, op)(expression(arg, aliases))
         if op == "round":
             return func.round(expression(arg[0], aliases), expression(arg[1], aliases))
         if op == "add_days":
@@ -496,8 +503,78 @@ def masters(mdm, source_code: str, keys: set[str], fields: list[str]) -> dict[st
             for key, master in bound.items()}
 
 
+PARTITIONS = 500  # the partitions read in one round trip a read
+
+
+_EXACT = {"UBIGINT", "HUGEINT", "UHUGEINT"}  # whole numbers wider than 64 bits, read as exact decimals
+_DATED = {"DATE", "TIME", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE"}
+
+
+def _sending(logical: str):
+    """How a cell of a logical type is sent to the engine: an exact number or a date as text, never a binary float;
+    None where the cell is sent as read."""
+    from datetime import date, time
+
+    compact = " ".join(logical.split())
+    if compact in _EXACT or compact.replace(" ", "").startswith("DECIMAL("):
+        return lambda v: format(v, "f") if isinstance(v, Decimal) else v
+    if compact in _DATED:
+        return lambda v: v.isoformat() if isinstance(v, (date, time)) else v
+    if compact == "BLOB":
+        return lambda v: None if v is None else bytes(v).hex()
+    return None
+
+
+def plan(spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]]) -> dict:
+    """What the engine evaluates: the build (values read in), each read's columns, each lookup's rows and the table's
+    columns and key."""
+    columns = lambda s: [{"name": c["name"], "type": c["type"]} for c in s["columns"]]
+    lookups = {name: [[key, *[None if body.get(f) is None else str(body[f]) for f in lookup["fields"]]]
+                      for key, body in sorted(found.get(name, {}).items())]
+               for name, lookup in (spec["build"].get("lookups") or {}).items()}
+    return {"build": spec["build"], "reads": {name: columns(r) for name, r in reads.items()}, "lookups": lookups,
+            "columns": columns(spec), "key": spec["key"]}
+
+
+def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]] | None = None):
+    """The table's rows, partition by partition: each read is read for a batch of partitions, in its key's order."""
+    from sqlalchemy import select
+
+    from edgar_warehouse.rules.source_engine import DerivationEngine
+
+    from .tables import data_table
+
+    engine = DerivationEngine(plan(spec, reads, found or {}))
+    partition, dialect = engine.partition, silver_engine.dialect.name
+    tables = {name: data_table(r, dialect) for name, r in reads.items()}
+    sent = dict(engine.read_columns)  # the columns the build names, and the partition
+    types = {name: {c["name"]: c["type"] for c in r["columns"]} for name, r in reads.items()}
+    senders = {name: [_sending(types[name][c]) for c in sent[name]] for name in tables}
+    names = [c["name"] for c in spec["columns"]]
+    with silver_engine.connect() as conn:
+        found = {k for t in tables.values() for k in conn.scalars(select(t.c[partition]).distinct())}
+    keys = sorted(found - {None})
+    batches = [keys[start:start + PARTITIONS] for start in range(0, len(keys), PARTITIONS)]
+    if None in found:
+        batches.append([None])  # the rows with no partition value are one partition, as SQL reads them
+    for batch in batches:
+        held: dict = {key: {name: [] for name in tables} for key in batch}
+        with silver_engine.connect() as conn:
+            for name, t in tables.items():
+                order = [t.c[k] for k in reads[name]["key"]]
+                at = sent[name].index(partition)
+                send = senders[name]
+                within = t.c[partition].is_(None) if batch == [None] else t.c[partition].in_(batch)
+                query = select(*[t.c[c] for c in sent[name]]).where(within).order_by(t.c[partition], *order)
+                for row in conn.execute(query):
+                    held[row[at]][name].append([v if f is None else f(v) for f, v in zip(send, row)])
+        for key in batch:
+            for row in engine.evaluate(held[key]):
+                yield dict(zip(names, row))
+
+
 def run(silver_engine, mdm_engine, sink, table: str) -> dict:
-    """Build `table` from its registered spec's `build` and land its rows through the writer."""
+    """Build `table` from its registered spec's `build`, evaluated by the engine, and land its rows through the writer."""
     from sqlalchemy import select
 
     from .tables import data_table
@@ -516,6 +593,4 @@ def run(silver_engine, mdm_engine, sink, table: str) -> dict:
         with silver_engine.connect() as conn:
             held = set(conn.scalars(select(column).distinct()))
         found[name] = masters(mdm_engine, lookup["source_code"], held, lookup["fields"])
-    built = statement(copy.deepcopy(spec), reads, dialect, found)
-    with silver_engine.connect() as conn:  # the rows stream to the writer: a build's output may outgrow memory
-        return land(sink, table, (dict(r._mapping) for r in conn.execution_options(stream_results=True).execute(built)))
+    return land(sink, table, evaluate(silver_engine, spec, reads, found))

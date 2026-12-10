@@ -79,6 +79,7 @@ why: >-
   editing rows. Empty when no company's share counts show a split.
 build:
   reads: [company_fact]
+  partition: company_key
   values:
     ratio:
       columns: [{name: new_shares, type: BIGINT}, {name: old_shares, type: BIGINT}]

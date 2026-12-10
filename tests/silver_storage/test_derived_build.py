@@ -184,3 +184,25 @@ def test_an_empty_master_field_is_no_value(monkeypatch):
     monkeypatch.setattr(store, "open_store", lambda mdm: Store())
     monkeypatch.setattr(reads, "master_ids", lambda s, code, keys: {"a": "m1", "b": "m2"})
     assert derived.masters(None, "invented.v1", {"a", "b"}, ["region"]) == {"a": {"region": None}, "b": {"region": "north"}}
+
+
+def test_rows_with_no_partition_value_are_one_partition_and_land(silver):
+    owner, runtime, role = silver
+    loose = copy.deepcopy(PART)
+    loose.update(table="loose_part", key=["line"])
+    loose["columns"][0]["nullable"] = True
+    copied = copy.deepcopy(SPEC)
+    copied.update(table="loose_copy", key=["line"],
+                  columns=[{"name": "pair_key", "type": "VARCHAR", "nullable": True},
+                           {"name": "line", "type": "BIGINT", "nullable": False}])
+    copied["build"] = {"reads": ["loose_part"], "partition": "pair_key", "steps": [], "select": {
+        "from": {"source": "loose_part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]}}
+    register(owner, loose, runtime_role=role)
+    register(owner, copied, runtime_role=role)
+    land(DatabaseSink(runtime), "loose_part", [{"pair_key": "a", "line": 1, "amount": Decimal("2")},
+                                               {"pair_key": None, "line": 2, "amount": Decimal("4")},
+                                               {"pair_key": None, "line": 3, "amount": Decimal("6")}])
+    derived.run(runtime, None, DatabaseSink(runtime), "loose_copy")
+    table = data_table(copy.deepcopy(copied), runtime.dialect.name)
+    with runtime.connect() as conn:
+        assert conn.execute(select(table.c.line, table.c.pair_key).order_by(table.c.line)).all() == [(1, "a"), (2, None), (3, None)]
