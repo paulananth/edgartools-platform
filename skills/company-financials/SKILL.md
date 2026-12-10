@@ -93,8 +93,10 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   definition and period (duration or instant), crosswalked to the `us-gaap`,
   `ifrs-full` and `dei` concepts each tries (a computed value's terms stay in
   the map). The rules file `sources/sec.company-facts/line-items.yaml`
-  names those codes and holds the order, the flags and the fallbacks; a test
-  holds the two equal. The taxonomies are not loaded into RDM, and a
+  names those codes and holds the order, the flags and the fallbacks as flat
+  tables (`entries` in position order, `terms`, `flags` with their match type,
+  `periods`), each row a mapping naming only the columns it uses; a test holds
+  the codes, periods and crosswalk equal to the code set. The taxonomies are not loaded into RDM, and a
   concept's label and description stay out of silver: the same text on every
   fact of the concept is reference data, never a row field, and no analysis
   needs it. Analyses

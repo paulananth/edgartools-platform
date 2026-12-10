@@ -27,31 +27,74 @@ def test_the_map_names_the_code_set_s_codes_in_both_taxonomies():
     assert items.larger_total_check == {"revenue": "revenue quality check"}
 
 
-def _with(code: str, entries: list) -> dict:
+def _with(code: str, entries: list, terms: list = ()) -> dict:
+    """The map with `code`'s us-gaap list replaced: each entry in turn (position 1, 2, ...) and each computed entry's
+    terms (`position`, `term` and `choice` given)."""
     body = yaml.safe_load(MAP.read_text())
-    body["line_items"][code]["us-gaap"] = entries
+    place = {"line_item": code, "taxonomy": "us-gaap"}
+    mine = lambda r: (r["line_item"], r["taxonomy"]) == (code, "us-gaap")
+    body["entries"] = [r for r in body["entries"] if not mine(r)] + [
+        {**place, "position": n, **e} for n, e in enumerate(entries, 1)]
+    body["terms"] = [r for r in body["terms"] if not mine(r)] + [{**place, **x} for x in terms]
     return body
 
 
-@pytest.mark.parametrize("code, entries, refused", [
-    ("total_debt", [{"computed": "sum", "terms": [{"optional": "Debt"}, "LongTermDebt"]}], "first term"),
-    ("gross_profit", [{"computed": "sum", "terms": [{"line_item": "revenue"}]}], "reads at least one fact"),
-    ("revenue", [{"computed": "sum", "terms": ["Revenues", {"line_item": "gross_profit"}]}], "cycle"),
-    ("revenue", [{"computed": "sum", "terms": ["Revenues", {"line_item": "turnover"}]}], "unknown line item"),
-    ("revenue", [{"concept": "Revenues", "flag": "a new flag"}], "no match type"),
-    ("revenue", ["Revenues'; DROP TABLE x"], "not a concept name"),
-    ("revenue", [{"computed": "product", "terms": ["Revenues"]}], "sum or a difference"),
-    ("revenue", [{"concept": "Revenues", "flag": "cover-page date", "as_of": "filing"}], "period or report"),
-    ("revenue", [{"concept": "Revenues", "kind": "bank", "as_of": "report"}], "only an instant line item"),
+def _term(position: int, term: int, choice: int = 1, **row) -> dict:
+    return {"position": position, "term": term, "choice": choice, **row}
+
+
+@pytest.mark.parametrize("code, entries, terms, refused", [
+    ("total_debt", [{"computed": "sum"}],
+     [_term(1, 1, concept="Debt", optional=True), _term(1, 2, concept="LongTermDebt")], "first term"),
+    ("gross_profit", [{"computed": "sum"}], [_term(1, 1, line_item_ref="revenue")], "reads at least one fact"),
+    ("revenue", [{"computed": "sum"}],
+     [_term(1, 1, concept="Revenues"), _term(1, 2, line_item_ref="gross_profit")], "cycle"),
+    ("revenue", [{"computed": "sum"}],
+     [_term(1, 1, concept="Revenues"), _term(1, 2, line_item_ref="turnover")], "unknown line item"),
+    ("revenue", [{"concept": "Revenues", "flag": "a new flag"}], [], "no match type"),
+    ("revenue", [{"concept": "Revenues'; DROP TABLE x"}], [], "not a concept name"),
+    ("revenue", [{"computed": "product"}], [_term(1, 1, concept="Revenues")], "sum or a difference"),
+    ("revenue", [{"concept": "Revenues", "flag": "cover-page date", "as_of": "filing"}], [], "period or report"),
+    ("revenue", [{"concept": "Revenues", "kind": "bank", "as_of": "report"}], [], "only an instant line item"),
+    ("revenue", [{"concept": "Revenues", "flag": "includes NCI", "kind": "bank"}], [], "a flag or a kind, not both"),
+    ("revenue", [{"computed": "sum"}], [_term(1, 2, concept="Revenues")], "numbers its terms 1, 2"),
+    ("revenue", [{"concept": "Revenues"}], [_term(1, 1, concept="Revenues")], "belongs to a computed entry"),
+    ("revenue", [{"concept": "Revenues", "unit": "USD"}], [], "names only"),
 ])
-def test_the_map_is_refused_whole_when_an_entry_breaks_its_grammar(code, entries, refused):
+def test_the_map_is_refused_whole_when_an_entry_breaks_its_grammar(code, entries, terms, refused):
     with pytest.raises(Blocked, match=refused):
-        line_items.parse(_with(code, entries))
+        line_items.parse(_with(code, entries, terms))
+
+
+def test_positions_count_from_one_in_order():
+    body = _with("revenue", [{"concept": "Revenues"}])
+    next(r for r in body["entries"] if r["line_item"] == "revenue" and r["taxonomy"] == "us-gaap")["position"] = 2
+    with pytest.raises(Blocked, match="positions are 1, 2"):
+        line_items.parse(body)
+
+
+def test_the_periods_are_the_code_set_s():
+    body = yaml.safe_load(MAP.read_text())
+    body["periods"][0]["period"] = "instant" if body["periods"][0]["period"] == "duration" else "duration"
+    with pytest.raises(Blocked, match="each with its period"):
+        line_items.parse(body)
 
 
 def test_a_balance_may_be_read_from_the_year_s_own_report():
-    entries = line_items.parse(_with("assets", ["Assets", {"concept": "Liabilities", "kind": "bank", "as_of": "report"}]))
+    entries = line_items.parse(_with("assets", [{"concept": "Assets"},
+                                                {"concept": "Liabilities", "kind": "bank", "as_of": "report"}]))
     assert [e.as_of for e in entries.lists["assets"]["us-gaap"]] == ["period", "report"]
+
+
+def test_a_term_is_the_first_present_of_its_choices():
+    items = line_items.parse(_with("revenue", [{"computed": "difference"}], [
+        _term(1, 1, concept="Revenues"),
+        _term(1, 2, 1, concept="CostOfRevenue", optional=True), _term(1, 2, 2, concept="CostOfServices", optional=True)]))
+    entry = items.lists["revenue"]["us-gaap"][0]
+    assert entry.flags == ("computed",)
+    assert [(t.concepts, t.optional) for t in entry.terms] == [
+        ((("us-gaap", "Revenues"),), False),
+        ((("us-gaap", "CostOfRevenue"), ("us-gaap", "CostOfServices")), True)]
 
 
 def test_none_of_research_01_s_concept_hazards_is_in_the_map():

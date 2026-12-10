@@ -5,211 +5,222 @@
 # 04), skills/company-financials "Standard line items".
 #
 # The codes are RDM's `financial-line-items` (label, definition, period); its
-# crosswalk to the concepts below is held equal to this file by a test. This
-# file holds only what a crosswalk cannot say: the try-order, the flags and the
-# computed fallbacks.
+# crosswalk to the concepts below and its periods are held equal to this file
+# by a test. This file holds what a crosswalk cannot say: the try-order, the
+# flags and the computed fallbacks. Each list below is a table the build of
+# `company_line_item` reads as it is, one row a mapping naming only the
+# columns it uses.
 #
-# Each list is tried in order; the first entry with a value for that exact
-# period wins. An entry is
-# - a concept (`dei:` names a cover-page concept), or
-#   {concept, flag} (the value carries the flag), or {concept, kind} (an
-#   industry concept: bank, insurer, utility); `as_of: report` on either takes
+# `entries`: each line item's list, for each taxonomy, tried in `position`
+# order; the first entry with a value for that exact period wins. An entry is
+# - a `concept` (`concept_taxonomy: dei` names a cover-page concept; else the
+#   list's own taxonomy), with an optional `flag` (the value carries it) or
+#   `kind` (an industry concept: bank, insurer, utility); `as_of: report` takes
 #   the copy filed in the year's own annual report, at its own date (a
 #   cover-page figure), in place of a copy dated on the period;
-# - {computed: sum | difference, terms, flag}: the terms' values added, or
-#   the first less the rest, all in one unit, flagged "computed" (and with its
-#   own flag, when it names one), naming the accession number of its first term read
-#   from the facts. A term is a
-#   concept, {first_of: [concepts]} (the first present), {line_item: code}
-#   (that line item's value for the same period) or {optional: term} (counted
-#   as nothing when absent). A required term missing, or two units, and the
-#   entry gives nothing.
+# - or `computed: sum | difference` (with an optional `flag`): its terms'
+#   values added, or the first less the rest, all in one unit, flagged
+#   "computed", naming the accession number of its first term read from the
+#   facts. A required term missing, or two units, and the entry gives nothing.
+# `terms`: each computed entry's terms in `term` order. A term is a `concept`,
+# the first present of several (`choice` 1, 2, ... in order), or another
+# line item's value for the same period (`line_item_ref`); `optional: true`
+# counts it as nothing when absent. The first term is never optional.
+# `flags`: how a flagged concept relates to its line item, as SKOS mapping
+# relations: broad when it holds more than the line item, narrow when less,
+# close when it is the same figure read another way. A new flag needs its row.
+# `periods`: each line item's period, duration or instant (RDM's).
 version: line-items-2026-10-29.cover-shares
+code_set: {code_set: financial-line-items, version: "1"}
 # A line item whose chosen figure is smaller than another total of its list (an
 # unflagged concept: never an industry kind or a flagged figure) filed for the
 # same period, in the same unit, carries this flag for a steward;
 # the order is never switched silently (ticket 38: "Standard order + a quality
 # check (Recommended)").
 larger_total_check:
-  revenue: revenue quality check
-code_set: {code_set: financial-line-items, version: "1"}
-line_items:
-  revenue:
-    us-gaap:
-      - Revenues
-      - RevenueFromContractWithCustomerExcludingAssessedTax
-      - RevenueFromContractWithCustomerIncludingAssessedTax
-      - SalesRevenueNet
-      - {computed: sum, terms: [SalesRevenueGoodsNet, SalesRevenueServicesNet]}
-      - {concept: RevenuesNetOfInterestExpense, kind: bank}
-      - {concept: InterestAndDividendIncomeOperating, kind: bank}
-      - {concept: RegulatedAndUnregulatedOperatingRevenue, kind: utility}
-      - {concept: PremiumsEarnedNet, kind: insurer}
-    ifrs-full:
-      - Revenue
-      - RevenueFromContractsWithCustomers
-      - {concept: RevenueFromInterest, kind: bank}
-      - {concept: InterestRevenueCalculatedUsingEffectiveInterestMethod, kind: bank}
-      - {concept: InsuranceRevenue, kind: insurer}
-  net_income:
-    us-gaap:
-      - NetIncomeLoss
-      - {computed: difference, terms: [ProfitLoss, NetIncomeLossAttributableToNoncontrollingInterest]}
-      - {concept: ProfitLoss, flag: includes NCI}
-    ifrs-full:
-      - ProfitLossAttributableToOwnersOfParent
-      - {computed: difference, terms: [ProfitLoss, ProfitLossAttributableToNoncontrollingInterests]}
-      - {concept: ProfitLoss, flag: includes NCI}
-  eps_diluted:
-    us-gaap:
-      - EarningsPerShareDiluted
-      - EarningsPerShareBasicAndDiluted
-      - {concept: IncomeLossFromContinuingOperationsPerDilutedShare, flag: continuing operations}
-    ifrs-full:
-      - DilutedEarningsLossPerShare
-      - BasicAndDilutedEarningsLossPerShare
-      - {concept: DilutedEarningsLossPerShareFromContinuingOperations, flag: continuing operations}
-  ocf:
-    us-gaap:
-      - NetCashProvidedByUsedInOperatingActivities
-      - {concept: NetCashProvidedByUsedInOperatingActivitiesContinuingOperations, flag: continuing operations}
-    ifrs-full:
-      - CashFlowsFromUsedInOperatingActivities
-  capex:
-    us-gaap:
-      - PaymentsToAcquirePropertyPlantAndEquipment
-      - {concept: PaymentsToAcquireProductiveAssets, flag: includes software and intangibles}
-      - PaymentsToAcquireOtherPropertyPlantAndEquipment
-      - PaymentsForCapitalImprovements
-    ifrs-full:
-      - PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities
-      - {concept: PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets,
-         flag: includes intangibles and other assets}
-  book_value:
-    us-gaap:
-      - StockholdersEquity
-      - {computed: difference, terms: [StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest, MinorityInterest]}
-      - PartnersCapital
-      - MembersEquity
-    ifrs-full:
-      - EquityAttributableToOwnersOfParent
-      - {computed: difference, terms: [Equity, NoncontrollingInterests]}
-  assets:
-    us-gaap: [Assets]
-    ifrs-full: [Assets]
-  diluted_shares:
-    us-gaap:
-      - WeightedAverageNumberOfDilutedSharesOutstanding
-      - WeightedAverageNumberOfShareOutstandingBasicAndDiluted
-    ifrs-full:
-      - AdjustedWeightedAverageShares
-  shares_outstanding:
-    us-gaap:
-      - CommonStockSharesOutstanding
-      - {concept: "dei:EntityCommonStockSharesOutstanding", flag: cover-page date, as_of: report}
-    ifrs-full:
-      - NumberOfSharesOutstanding
-      - {concept: "dei:EntityCommonStockSharesOutstanding", flag: cover-page date, as_of: report}
-  gross_profit:
-    us-gaap:
-      - GrossProfit
-      - computed: difference
-        terms:
-          - {line_item: revenue}
-          - {first_of: [CostOfRevenue, CostOfGoodsAndServicesSold, CostOfServices, CostOfGoodsSold]}
-    ifrs-full:
-      - GrossProfit
-      - {computed: difference, terms: [{line_item: revenue}, CostOfSales]}
-  operating_income:
-    us-gaap: [OperatingIncomeLoss]
-    ifrs-full: [ProfitLossFromOperatingActivities]
-  total_debt:
-    # Never LongTermDebt + LongTermDebtCurrent; lease liabilities never added
-    # under IFRS (research 04). Every form is a computed total, `Borrowings`
-    # alone too, so each carries "computed" as the answer key's does.
-    us-gaap:
-      - computed: sum
-        terms: [LongTermDebt, {optional: {first_of: [ShortTermBorrowings, CommercialPaper, NotesPayableCurrent]}}]
-      - computed: sum
-        terms:
-          - LongTermDebtNoncurrent
-          - {optional: {first_of: [LongTermDebtCurrent, DebtCurrent]}}
-          - {optional: {first_of: [ShortTermBorrowings, CommercialPaper, NotesPayableCurrent]}}
-      - computed: sum
-        terms: [LongTermDebtAndCapitalLeaseObligations, {optional: LongTermDebtAndCapitalLeaseObligationsCurrent}]
-        flag: includes leases
-    ifrs-full:
-      - {computed: sum, terms: [Borrowings]}
-      - computed: sum
-        terms:
-          - LongtermBorrowings
-          - {optional: {first_of: [ShorttermBorrowings, CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings]}}
-  cash:
-    us-gaap:
-      - CashAndCashEquivalentsAtCarryingValue
-      - {concept: CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents, flag: includes restricted cash}
-      - Cash
-    ifrs-full:
-      - CashAndCashEquivalents
-      - {concept: Cash, flag: cash only}
-  liabilities:
-    us-gaap:
-      - Liabilities
-      - computed: difference
-        terms:
-          - LiabilitiesAndStockholdersEquity
-          - StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest
-          - {optional: TemporaryEquityCarryingAmountAttributableToParent}
-    ifrs-full:
-      - Liabilities
-      - {computed: difference, terms: [EquityAndLiabilities, Equity]}
-  current_assets:
-    us-gaap: [AssetsCurrent]
-    ifrs-full: [CurrentAssets]
-  current_liabilities:
-    us-gaap: [LiabilitiesCurrent]
-    ifrs-full: [CurrentLiabilities]
-  pretax_income:
-    us-gaap:
-      - IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest
-      - IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments
-    ifrs-full: [ProfitLossBeforeTax]
-  income_tax:
-    us-gaap: [IncomeTaxExpenseBenefit]
-    ifrs-full: [IncomeTaxExpenseContinuingOperations]
-  interest_expense:
-    # Never InterestIncomeExpenseNet.
-    us-gaap:
-      - InterestExpense
-      - InterestExpenseNonoperating
-      - InterestExpenseDebt
-      - InterestAndDebtExpense
-      - InterestExpenseOperating
-    ifrs-full:
-      - InterestExpense
-      - InterestExpenseOnBorrowings
-      - {concept: FinanceCosts, flag: includes other finance costs}
-  da:
-    us-gaap:
-      - DepreciationDepletionAndAmortization
-      - DepreciationAndAmortization
-      - DepreciationAmortizationAndAccretionNet
-      - {concept: Depreciation, flag: excludes amortization}
-    ifrs-full:
-      - DepreciationAndAmortisationExpense
-      - AdjustmentsForDepreciationAndAmortisationExpense
-      - {concept: DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss,
-         flag: includes impairment}
-      - {concept: DepreciationExpense, flag: excludes amortisation}
-  dividends_paid:
-    us-gaap: [PaymentsOfDividendsCommonStock, PaymentsOfDividends]
-    ifrs-full:
-      - DividendsPaidClassifiedAsFinancingActivities
-      - DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities
-      - DividendsPaid
-  buybacks:
-    us-gaap: [PaymentsForRepurchaseOfCommonStock]
-    ifrs-full: [PaymentsToAcquireOrRedeemEntitysShares]
-  dps:
-    us-gaap: [CommonStockDividendsPerShareDeclared, CommonStockDividendsPerShareCashPaid]
-    ifrs-full: [DividendsRecognisedAsDistributionsToOwnersPerShare]
+  - {line_item: revenue, flag: revenue quality check}
+flags:
+  - {flag: includes NCI, match: broad}
+  - {flag: includes software and intangibles, match: broad}
+  - {flag: includes intangibles and other assets, match: broad}
+  - {flag: includes restricted cash, match: broad}
+  - {flag: includes other finance costs, match: broad}
+  - {flag: includes impairment, match: broad}
+  - {flag: continuing operations, match: narrow}
+  - {flag: excludes amortization, match: narrow}
+  - {flag: excludes amortisation, match: narrow}
+  - {flag: cash only, match: narrow}
+  - {flag: cover-page date, match: close}
+periods:
+  - {line_item: assets, period: instant}
+  - {line_item: book_value, period: instant}
+  - {line_item: buybacks, period: duration}
+  - {line_item: capex, period: duration}
+  - {line_item: cash, period: instant}
+  - {line_item: current_assets, period: instant}
+  - {line_item: current_liabilities, period: instant}
+  - {line_item: da, period: duration}
+  - {line_item: diluted_shares, period: duration}
+  - {line_item: dividends_paid, period: duration}
+  - {line_item: dps, period: duration}
+  - {line_item: eps_diluted, period: duration}
+  - {line_item: gross_profit, period: duration}
+  - {line_item: income_tax, period: duration}
+  - {line_item: interest_expense, period: duration}
+  - {line_item: liabilities, period: instant}
+  - {line_item: net_income, period: duration}
+  - {line_item: ocf, period: duration}
+  - {line_item: operating_income, period: duration}
+  - {line_item: pretax_income, period: duration}
+  - {line_item: revenue, period: duration}
+  - {line_item: shares_outstanding, period: instant}
+  - {line_item: total_debt, period: instant}
+entries:
+  - {line_item: revenue, taxonomy: us-gaap, position: 1, concept: Revenues}
+  - {line_item: revenue, taxonomy: us-gaap, position: 2, concept: RevenueFromContractWithCustomerExcludingAssessedTax}
+  - {line_item: revenue, taxonomy: us-gaap, position: 3, concept: RevenueFromContractWithCustomerIncludingAssessedTax}
+  - {line_item: revenue, taxonomy: us-gaap, position: 4, concept: SalesRevenueNet}
+  - {line_item: revenue, taxonomy: us-gaap, position: 5, computed: sum}
+  - {line_item: revenue, taxonomy: us-gaap, position: 6, concept: RevenuesNetOfInterestExpense, kind: bank}
+  - {line_item: revenue, taxonomy: us-gaap, position: 7, concept: InterestAndDividendIncomeOperating, kind: bank}
+  - {line_item: revenue, taxonomy: us-gaap, position: 8, concept: RegulatedAndUnregulatedOperatingRevenue, kind: utility}
+  - {line_item: revenue, taxonomy: us-gaap, position: 9, concept: PremiumsEarnedNet, kind: insurer}
+  - {line_item: revenue, taxonomy: ifrs-full, position: 1, concept: Revenue}
+  - {line_item: revenue, taxonomy: ifrs-full, position: 2, concept: RevenueFromContractsWithCustomers}
+  - {line_item: revenue, taxonomy: ifrs-full, position: 3, concept: RevenueFromInterest, kind: bank}
+  - {line_item: revenue, taxonomy: ifrs-full, position: 4, concept: InterestRevenueCalculatedUsingEffectiveInterestMethod, kind: bank}
+  - {line_item: revenue, taxonomy: ifrs-full, position: 5, concept: InsuranceRevenue, kind: insurer}
+  - {line_item: net_income, taxonomy: us-gaap, position: 1, concept: NetIncomeLoss}
+  - {line_item: net_income, taxonomy: us-gaap, position: 2, computed: difference}
+  - {line_item: net_income, taxonomy: us-gaap, position: 3, concept: ProfitLoss, flag: includes NCI}
+  - {line_item: net_income, taxonomy: ifrs-full, position: 1, concept: ProfitLossAttributableToOwnersOfParent}
+  - {line_item: net_income, taxonomy: ifrs-full, position: 2, computed: difference}
+  - {line_item: net_income, taxonomy: ifrs-full, position: 3, concept: ProfitLoss, flag: includes NCI}
+  - {line_item: eps_diluted, taxonomy: us-gaap, position: 1, concept: EarningsPerShareDiluted}
+  - {line_item: eps_diluted, taxonomy: us-gaap, position: 2, concept: EarningsPerShareBasicAndDiluted}
+  - {line_item: eps_diluted, taxonomy: us-gaap, position: 3, concept: IncomeLossFromContinuingOperationsPerDilutedShare, flag: continuing operations}
+  - {line_item: eps_diluted, taxonomy: ifrs-full, position: 1, concept: DilutedEarningsLossPerShare}
+  - {line_item: eps_diluted, taxonomy: ifrs-full, position: 2, concept: BasicAndDilutedEarningsLossPerShare}
+  - {line_item: eps_diluted, taxonomy: ifrs-full, position: 3, concept: DilutedEarningsLossPerShareFromContinuingOperations, flag: continuing operations}
+  - {line_item: ocf, taxonomy: us-gaap, position: 1, concept: NetCashProvidedByUsedInOperatingActivities}
+  - {line_item: ocf, taxonomy: us-gaap, position: 2, concept: NetCashProvidedByUsedInOperatingActivitiesContinuingOperations, flag: continuing operations}
+  - {line_item: ocf, taxonomy: ifrs-full, position: 1, concept: CashFlowsFromUsedInOperatingActivities}
+  - {line_item: capex, taxonomy: us-gaap, position: 1, concept: PaymentsToAcquirePropertyPlantAndEquipment}
+  - {line_item: capex, taxonomy: us-gaap, position: 2, concept: PaymentsToAcquireProductiveAssets, flag: includes software and intangibles}
+  - {line_item: capex, taxonomy: us-gaap, position: 3, concept: PaymentsToAcquireOtherPropertyPlantAndEquipment}
+  - {line_item: capex, taxonomy: us-gaap, position: 4, concept: PaymentsForCapitalImprovements}
+  - {line_item: capex, taxonomy: ifrs-full, position: 1, concept: PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities}
+  - {line_item: capex, taxonomy: ifrs-full, position: 2, concept: PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets, flag: includes intangibles and other assets}
+  - {line_item: book_value, taxonomy: us-gaap, position: 1, concept: StockholdersEquity}
+  - {line_item: book_value, taxonomy: us-gaap, position: 2, computed: difference}
+  - {line_item: book_value, taxonomy: us-gaap, position: 3, concept: PartnersCapital}
+  - {line_item: book_value, taxonomy: us-gaap, position: 4, concept: MembersEquity}
+  - {line_item: book_value, taxonomy: ifrs-full, position: 1, concept: EquityAttributableToOwnersOfParent}
+  - {line_item: book_value, taxonomy: ifrs-full, position: 2, computed: difference}
+  - {line_item: assets, taxonomy: us-gaap, position: 1, concept: Assets}
+  - {line_item: assets, taxonomy: ifrs-full, position: 1, concept: Assets}
+  - {line_item: diluted_shares, taxonomy: us-gaap, position: 1, concept: WeightedAverageNumberOfDilutedSharesOutstanding}
+  - {line_item: diluted_shares, taxonomy: us-gaap, position: 2, concept: WeightedAverageNumberOfShareOutstandingBasicAndDiluted}
+  - {line_item: diluted_shares, taxonomy: ifrs-full, position: 1, concept: AdjustedWeightedAverageShares}
+  - {line_item: shares_outstanding, taxonomy: us-gaap, position: 1, concept: CommonStockSharesOutstanding}
+  - {line_item: shares_outstanding, taxonomy: us-gaap, position: 2, concept_taxonomy: dei, concept: EntityCommonStockSharesOutstanding, flag: cover-page date, as_of: report}
+  - {line_item: shares_outstanding, taxonomy: ifrs-full, position: 1, concept: NumberOfSharesOutstanding}
+  - {line_item: shares_outstanding, taxonomy: ifrs-full, position: 2, concept_taxonomy: dei, concept: EntityCommonStockSharesOutstanding, flag: cover-page date, as_of: report}
+  - {line_item: gross_profit, taxonomy: us-gaap, position: 1, concept: GrossProfit}
+  - {line_item: gross_profit, taxonomy: us-gaap, position: 2, computed: difference}
+  - {line_item: gross_profit, taxonomy: ifrs-full, position: 1, concept: GrossProfit}
+  - {line_item: gross_profit, taxonomy: ifrs-full, position: 2, computed: difference}
+  - {line_item: operating_income, taxonomy: us-gaap, position: 1, concept: OperatingIncomeLoss}
+  - {line_item: operating_income, taxonomy: ifrs-full, position: 1, concept: ProfitLossFromOperatingActivities}
+  # total_debt: never LongTermDebt + LongTermDebtCurrent; lease liabilities never added
+  # under IFRS (research 04). Every form is a computed total, `Borrowings`
+  # alone too, so each carries "computed" as the answer key's does.
+  - {line_item: total_debt, taxonomy: us-gaap, position: 1, computed: sum}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 2, computed: sum}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 3, computed: sum, flag: includes leases}
+  - {line_item: total_debt, taxonomy: ifrs-full, position: 1, computed: sum}
+  - {line_item: total_debt, taxonomy: ifrs-full, position: 2, computed: sum}
+  - {line_item: cash, taxonomy: us-gaap, position: 1, concept: CashAndCashEquivalentsAtCarryingValue}
+  - {line_item: cash, taxonomy: us-gaap, position: 2, concept: CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents, flag: includes restricted cash}
+  - {line_item: cash, taxonomy: us-gaap, position: 3, concept: Cash}
+  - {line_item: cash, taxonomy: ifrs-full, position: 1, concept: CashAndCashEquivalents}
+  - {line_item: cash, taxonomy: ifrs-full, position: 2, concept: Cash, flag: cash only}
+  - {line_item: liabilities, taxonomy: us-gaap, position: 1, concept: Liabilities}
+  - {line_item: liabilities, taxonomy: us-gaap, position: 2, computed: difference}
+  - {line_item: liabilities, taxonomy: ifrs-full, position: 1, concept: Liabilities}
+  - {line_item: liabilities, taxonomy: ifrs-full, position: 2, computed: difference}
+  - {line_item: current_assets, taxonomy: us-gaap, position: 1, concept: AssetsCurrent}
+  - {line_item: current_assets, taxonomy: ifrs-full, position: 1, concept: CurrentAssets}
+  - {line_item: current_liabilities, taxonomy: us-gaap, position: 1, concept: LiabilitiesCurrent}
+  - {line_item: current_liabilities, taxonomy: ifrs-full, position: 1, concept: CurrentLiabilities}
+  - {line_item: pretax_income, taxonomy: us-gaap, position: 1, concept: IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest}
+  - {line_item: pretax_income, taxonomy: us-gaap, position: 2, concept: IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments}
+  - {line_item: pretax_income, taxonomy: ifrs-full, position: 1, concept: ProfitLossBeforeTax}
+  - {line_item: income_tax, taxonomy: us-gaap, position: 1, concept: IncomeTaxExpenseBenefit}
+  - {line_item: income_tax, taxonomy: ifrs-full, position: 1, concept: IncomeTaxExpenseContinuingOperations}
+  # interest_expense: never InterestIncomeExpenseNet.
+  - {line_item: interest_expense, taxonomy: us-gaap, position: 1, concept: InterestExpense}
+  - {line_item: interest_expense, taxonomy: us-gaap, position: 2, concept: InterestExpenseNonoperating}
+  - {line_item: interest_expense, taxonomy: us-gaap, position: 3, concept: InterestExpenseDebt}
+  - {line_item: interest_expense, taxonomy: us-gaap, position: 4, concept: InterestAndDebtExpense}
+  - {line_item: interest_expense, taxonomy: us-gaap, position: 5, concept: InterestExpenseOperating}
+  - {line_item: interest_expense, taxonomy: ifrs-full, position: 1, concept: InterestExpense}
+  - {line_item: interest_expense, taxonomy: ifrs-full, position: 2, concept: InterestExpenseOnBorrowings}
+  - {line_item: interest_expense, taxonomy: ifrs-full, position: 3, concept: FinanceCosts, flag: includes other finance costs}
+  - {line_item: da, taxonomy: us-gaap, position: 1, concept: DepreciationDepletionAndAmortization}
+  - {line_item: da, taxonomy: us-gaap, position: 2, concept: DepreciationAndAmortization}
+  - {line_item: da, taxonomy: us-gaap, position: 3, concept: DepreciationAmortizationAndAccretionNet}
+  - {line_item: da, taxonomy: us-gaap, position: 4, concept: Depreciation, flag: excludes amortization}
+  - {line_item: da, taxonomy: ifrs-full, position: 1, concept: DepreciationAndAmortisationExpense}
+  - {line_item: da, taxonomy: ifrs-full, position: 2, concept: AdjustmentsForDepreciationAndAmortisationExpense}
+  - {line_item: da, taxonomy: ifrs-full, position: 3, concept: DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss, flag: includes impairment}
+  - {line_item: da, taxonomy: ifrs-full, position: 4, concept: DepreciationExpense, flag: excludes amortisation}
+  - {line_item: dividends_paid, taxonomy: us-gaap, position: 1, concept: PaymentsOfDividendsCommonStock}
+  - {line_item: dividends_paid, taxonomy: us-gaap, position: 2, concept: PaymentsOfDividends}
+  - {line_item: dividends_paid, taxonomy: ifrs-full, position: 1, concept: DividendsPaidClassifiedAsFinancingActivities}
+  - {line_item: dividends_paid, taxonomy: ifrs-full, position: 2, concept: DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities}
+  - {line_item: dividends_paid, taxonomy: ifrs-full, position: 3, concept: DividendsPaid}
+  - {line_item: buybacks, taxonomy: us-gaap, position: 1, concept: PaymentsForRepurchaseOfCommonStock}
+  - {line_item: buybacks, taxonomy: ifrs-full, position: 1, concept: PaymentsToAcquireOrRedeemEntitysShares}
+  - {line_item: dps, taxonomy: us-gaap, position: 1, concept: CommonStockDividendsPerShareDeclared}
+  - {line_item: dps, taxonomy: us-gaap, position: 2, concept: CommonStockDividendsPerShareCashPaid}
+  - {line_item: dps, taxonomy: ifrs-full, position: 1, concept: DividendsRecognisedAsDistributionsToOwnersPerShare}
+terms:
+  - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 1, choice: 1, concept: SalesRevenueGoodsNet}
+  - {line_item: revenue, taxonomy: us-gaap, position: 5, term: 2, choice: 1, concept: SalesRevenueServicesNet}
+  - {line_item: net_income, taxonomy: us-gaap, position: 2, term: 1, choice: 1, concept: ProfitLoss}
+  - {line_item: net_income, taxonomy: us-gaap, position: 2, term: 2, choice: 1, concept: NetIncomeLossAttributableToNoncontrollingInterest}
+  - {line_item: net_income, taxonomy: ifrs-full, position: 2, term: 1, choice: 1, concept: ProfitLoss}
+  - {line_item: net_income, taxonomy: ifrs-full, position: 2, term: 2, choice: 1, concept: ProfitLossAttributableToNoncontrollingInterests}
+  - {line_item: book_value, taxonomy: us-gaap, position: 2, term: 1, choice: 1, concept: StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest}
+  - {line_item: book_value, taxonomy: us-gaap, position: 2, term: 2, choice: 1, concept: MinorityInterest}
+  - {line_item: book_value, taxonomy: ifrs-full, position: 2, term: 1, choice: 1, concept: Equity}
+  - {line_item: book_value, taxonomy: ifrs-full, position: 2, term: 2, choice: 1, concept: NoncontrollingInterests}
+  - {line_item: gross_profit, taxonomy: us-gaap, position: 2, term: 1, choice: 1, line_item_ref: revenue}
+  - {line_item: gross_profit, taxonomy: us-gaap, position: 2, term: 2, choice: 1, concept: CostOfRevenue}
+  - {line_item: gross_profit, taxonomy: us-gaap, position: 2, term: 2, choice: 2, concept: CostOfGoodsAndServicesSold}
+  - {line_item: gross_profit, taxonomy: us-gaap, position: 2, term: 2, choice: 3, concept: CostOfServices}
+  - {line_item: gross_profit, taxonomy: us-gaap, position: 2, term: 2, choice: 4, concept: CostOfGoodsSold}
+  - {line_item: gross_profit, taxonomy: ifrs-full, position: 2, term: 1, choice: 1, line_item_ref: revenue}
+  - {line_item: gross_profit, taxonomy: ifrs-full, position: 2, term: 2, choice: 1, concept: CostOfSales}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 1, term: 1, choice: 1, concept: LongTermDebt}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 1, term: 2, choice: 1, concept: ShortTermBorrowings, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 1, term: 2, choice: 2, concept: CommercialPaper, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 1, term: 2, choice: 3, concept: NotesPayableCurrent, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 2, term: 1, choice: 1, concept: LongTermDebtNoncurrent}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 2, term: 2, choice: 1, concept: LongTermDebtCurrent, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 2, term: 2, choice: 2, concept: DebtCurrent, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 2, term: 3, choice: 1, concept: ShortTermBorrowings, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 2, term: 3, choice: 2, concept: CommercialPaper, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 2, term: 3, choice: 3, concept: NotesPayableCurrent, optional: true}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 3, term: 1, choice: 1, concept: LongTermDebtAndCapitalLeaseObligations}
+  - {line_item: total_debt, taxonomy: us-gaap, position: 3, term: 2, choice: 1, concept: LongTermDebtAndCapitalLeaseObligationsCurrent, optional: true}
+  - {line_item: total_debt, taxonomy: ifrs-full, position: 1, term: 1, choice: 1, concept: Borrowings}
+  - {line_item: total_debt, taxonomy: ifrs-full, position: 2, term: 1, choice: 1, concept: LongtermBorrowings}
+  - {line_item: total_debt, taxonomy: ifrs-full, position: 2, term: 2, choice: 1, concept: ShorttermBorrowings, optional: true}
+  - {line_item: total_debt, taxonomy: ifrs-full, position: 2, term: 2, choice: 2, concept: CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings, optional: true}
+  - {line_item: liabilities, taxonomy: us-gaap, position: 2, term: 1, choice: 1, concept: LiabilitiesAndStockholdersEquity}
+  - {line_item: liabilities, taxonomy: us-gaap, position: 2, term: 2, choice: 1, concept: StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest}
+  - {line_item: liabilities, taxonomy: us-gaap, position: 2, term: 3, choice: 1, concept: TemporaryEquityCarryingAmountAttributableToParent, optional: true}
+  - {line_item: liabilities, taxonomy: ifrs-full, position: 2, term: 1, choice: 1, concept: EquityAndLiabilities}
+  - {line_item: liabilities, taxonomy: ifrs-full, position: 2, term: 2, choice: 1, concept: Equity}
