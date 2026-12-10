@@ -2,8 +2,8 @@
 
 A steward follows one path: a data source, the steps that can fail with their
 data quality checks, the trusted outputs, then the domain and the data
-product the domain belongs to. Publish native edges for that path. Keep the
-mapping document in the rules repository.
+product the domain belongs to. The selected destination publishes native edges
+for that path. Keep the mapping document in the rules repository.
 
 ```mermaid
 flowchart LR
@@ -72,6 +72,42 @@ limits the claim. Configuration establishes intended paths; run evidence
 establishes observed completion, and native readback establishes what a
 destination stores. Leave unsupported edges and unobserved completion
 unclaimed.
+
+## Resume the governed graph
+
+Use [Data Platform's Resume record](../data-platform/RESUME.md#the-record) in
+the existing source log. When governance stops or hands off, write the
+following in that record's `Phase` and `Next action`; use `Source` for the
+configured input and capture identities.
+
+| In `Phase` | Record |
+|---|---|
+| Neutral graph | Source and target, graph artifact path and SHA-256 as its version, and the covered source, reference, control and output inventories. Tie each path to its configured steps and checks and the configuration paths and SHA-256 identities it uses, including rules dependencies and any selected input manifest. |
+| Execution evidence | The run ID and the steps or edges it supports, if verified. Use admitted checks for unit-grain work and worker or destination evidence for run-grain work; Change Journal receipts establish processed-file delivery. Do not copy run state into the log. An offline configuration check supports intent only. |
+| Destination evidence | The selected destination and scope, the graph version it consumed, and the publication and native readback artifact references and SHA-256 where available. Only readback supports a claim about the stored edges. Neither a successful publish nor run evidence substitutes for it, and it does not prove execution. |
+| Gaps | Each unresolved or unverified edge by endpoints (or the missing input, step or output), what kind of evidence is missing, and the owner and action needed. Keep unverified execution or storage claims unchecked even when the configured edge is known. |
+
+Follow the [shared resume decision](../data-platform/RESUME.md#resume):
+
+1. **Reuse** matching artifacts and evidence for the scope they covered. Take
+   the first unchecked `Next action`, with its owner and step link; do not
+   retrace, rerun or republish completed work to recreate evidence.
+2. **Reopen** the earliest changed dependency and only the edges and handoffs
+   that used it. A changed configured read, control, check or output reopens
+   the affected neutral path and dependent claims. A changed delivery or run
+   reopens the execution claims that used it, not unchanged configuration.
+   A changed destination-specific projection, mapping or destination state
+   reopens only the affected publication and readback claims. Preserve the
+   earlier refs and unaffected evidence; name the ref that changed and never
+   silently repin a run.
+3. **Block** the action that requires a missing completed artifact, invalid
+   pinned input or unavailable evidence. Name the exact blocker, keep the
+   action unchecked, and route it to the owner: Data Governance for the
+   neutral graph, Data Onboarding or Refining Rules for a configuration gap,
+   Data Operations for missing execution evidence, and the selected
+   destination skill for publication or native readback. A gap in one claim
+   does not block a separate claim whose evidence matches. Hand off the neutral
+   graph and its gaps to Data Catalog for business presentation.
 
 ## Examples
 
