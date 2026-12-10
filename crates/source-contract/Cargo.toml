@@ -13,6 +13,9 @@ python = ["dep:pyo3"]
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["alloc", "std"] }
+# Exact arbitrary-precision numbers for derived builds: whole-number significands, and `ln`/`exp` at fixed digits.
+dashu-int = "0.4"
+dashu-float = "0.4"
 csv = "1"
 # HTML5 parsing (Servo) builds a page's tree as a browser does.
 html5ever = "=0.27.0"

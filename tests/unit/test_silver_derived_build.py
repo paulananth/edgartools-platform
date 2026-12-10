@@ -43,6 +43,7 @@ SPEC = {
     "load_mode": "snapshot",
     "build": {
         "reads": ["pair_part"],
+        "partition": "pair_key",
         "values": {
             "scale": {"type": "DECIMAL(10,4)", "value": "1.5"},
             "kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}], "rows": [["a"], ["b"]]},
@@ -92,6 +93,7 @@ def test_a_spec_with_a_build_is_a_spec():
     (changed(steps=[SPEC["build"]["steps"][0], SPEC["build"]["steps"][0]]), "once"),
     (changed(reads=["pair_part", "unused"]), "never reads"),
     (changed(reads=[]), "reads one or more"),
+    (changed(partition="Pair Key"), "partition is the lower-case name"),
     (changed(values={**SPEC["build"]["values"], "scale": {"type": "NOT A TYPE", "value": "1"}}), "No silver type"),
     (changed(values={**SPEC["build"]["values"], "scale": {"type": "DECIMAL(10,4)", "value": 1.5}}), "exact decimal"),
     (changed(values={**SPEC["build"]["values"], "kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}],

@@ -1,0 +1,1087 @@
+//! A silver table built from other silver tables, evaluated from its spec's `build` (the grammar is described in
+//! `edgar_warehouse/silver_writer/derived.py`). The caller reads the tables the build declares, one partition at a time
+//! (`partition`, a column every read holds), and lands the rows this returns; no SQL is written from the declaration.
+//!
+//! A partition is evaluated alone, so a build may not compare rows of two partitions: joining two partitioned sources
+//! equates their partition column, a partitioned grouping and window keep it, a subquery over a partitioned source
+//! correlates on it, and every partitioned step gives it as a column of the same name. The steps that read only values
+//! and lookups are evaluated once.
+//!
+//! The semantics are SQL's (PostgreSQL's where stores differ): an empty value makes a comparison empty, `and` and `or`
+//! are three-valued, ascending order puts empty values last and descending first, ties keep the order rows arrive in
+//! (each read in its key's order), whole numbers are 64-bit and refuse to overflow, a whole number divided by a whole
+//! number drops its remainder, and a decimal is exact (a quotient keeps `QUOTIENT_PLACES`).
+
+pub mod value;
+
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use serde_json::{json, Value as J};
+
+pub use value::{Dec, T, V};
+
+const ARITHMETIC: [&str; 4] = ["add", "sub", "mul", "div"];
+const COMPARE: [&str; 6] = ["eq", "ne", "lt", "le", "gt", "ge"];
+const AGGREGATES: [&str; 5] = ["sum", "min", "max", "count", "count_distinct"];
+const WINDOWS: [&str; 8] = ["row_number", "rank", "lag", "lead", "sum", "min", "max", "count"];
+const QUERY_KEYS: [&str; 7] = ["from", "columns", "join", "where", "group_by", "having", "distinct"];
+/// A recursive step that has not stopped after this many rounds is refused, not run on.
+const MAX_ROUNDS: usize = 10_000;
+
+type Result<X> = std::result::Result<X, String>;
+
+#[derive(Clone, Debug)]
+pub struct Relation {
+    pub columns: Rc<Vec<String>>,
+    pub rows: Vec<Vec<V>>,
+}
+
+/// A build ready to evaluate one partition after another.
+pub struct Derivation {
+    build: J,
+    partition: String,
+    reads: Vec<(String, Vec<(String, T)>)>,
+    /// Each read's declared column count and the places of the columns it sends.
+    declared: Vec<(usize, Vec<usize>)>,
+    output: Vec<(String, T)>,
+    key: Vec<usize>,
+    constants: HashMap<String, Rc<Relation>>,
+    scalars: HashMap<String, V>,
+    partitioned_steps: Vec<usize>,
+}
+
+// --- checking the declaration ------------------------------------------------------------------------------------
+
+#[derive(Clone)]
+struct Source {
+    columns: Vec<String>,
+    partitioned: bool,
+}
+
+#[derive(Clone)]
+struct Alias {
+    name: String,
+    source: String,
+    columns: Vec<String>,
+    partitioned: bool,
+    outer: bool,
+}
+
+struct Checker<'a> {
+    sources: HashMap<String, Source>,
+    scalars: HashSet<String>,
+    used: HashSet<String>,
+    /// Each source's columns the build names, by source.
+    named: HashMap<String, HashSet<String>>,
+    partition: &'a str,
+}
+
+fn name_ok(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c == '_')
+        && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && name.len() <= 63
+}
+
+fn op(node: &J) -> Option<(&str, &J)> {
+    let map = node.as_object()?;
+    if map.len() != 1 {
+        return None;
+    }
+    map.iter().next().map(|(k, v)| (k.as_str(), v))
+}
+
+fn list(node: &J) -> &[J] {
+    node.as_array().map(|v| v.as_slice()).unwrap_or(&[])
+}
+
+/// The query's output columns, name and expression, in order.
+fn columns(query: &J) -> Result<Vec<(&str, &J)>> {
+    let found: Vec<(&str, &J)> = list(&query["columns"]).iter()
+        .filter_map(|c| c.as_object().filter(|m| m.len() == 1).and_then(|m| m.iter().next()))
+        .map(|(k, v)| (k.as_str(), v))
+        .collect();
+    let names: HashSet<&str> = found.iter().map(|(n, _)| *n).collect();
+    if found.is_empty() || found.len() != list(&query["columns"]).len() || names.len() != found.len()
+        || !found.iter().all(|(n, _)| name_ok(n))
+    {
+        return Err("A query's columns are a list, each entry one output column's lower-case name and its expression, each named once".into());
+    }
+    Ok(found)
+}
+
+/// The expressions `and` joins at the top of `node` (the node itself when it is no `and`).
+fn conjuncts(node: &J) -> Vec<&J> {
+    match op(node) {
+        Some(("and", args)) => list(args).iter().flat_map(conjuncts).collect(),
+        _ => vec![node],
+    }
+}
+
+/// `alias.column` split, for a column reference.
+fn reference(node: &J) -> Option<(&str, &str)> {
+    node.as_str().and_then(|s| s.split_once('.'))
+}
+
+fn has_aggregate(node: &J) -> bool {
+    match op(node) {
+        Some(("exists" | "in" | "window", _)) => false,
+        Some((name, arg)) if AGGREGATES.contains(&name) => { let _ = arg; true }
+        Some((_, arg)) => match arg {
+            J::Array(items) => items.iter().any(has_aggregate),
+            J::Object(map) => map.values().any(|v| match v {
+                J::Array(items) => items.iter().any(|i| match i {
+                    J::Array(pair) => pair.iter().any(has_aggregate),
+                    other => has_aggregate(other),
+                }),
+                other => has_aggregate(other),
+            }),
+            other => has_aggregate(other),
+        },
+        None => false,
+    }
+}
+
+fn windows_in<'j>(node: &'j J, out: &mut Vec<&'j J>) {
+    match op(node) {
+        Some(("window", _)) => out.push(node),
+        Some(("exists" | "in", _)) => {}
+        Some((_, arg)) => walk_children(arg, &mut |child| windows_in(child, out)),
+        None => {}
+    }
+}
+
+fn walk_children<'j>(arg: &'j J, visit: &mut dyn FnMut(&'j J)) {
+    match arg {
+        J::Array(items) => items.iter().for_each(|i| match i {
+            J::Array(pair) => pair.iter().for_each(&mut *visit),
+            other => visit(other),
+        }),
+        J::Object(map) => map.values().for_each(|v| match v {
+            J::Array(items) => items.iter().for_each(|i| match i {
+                J::Array(pair) => pair.iter().for_each(&mut *visit),
+                other => visit(other),
+            }),
+            other => visit(other),
+        }),
+        other => visit(other),
+    }
+}
+
+impl<'a> Checker<'a> {
+    fn partition_of(&self, node: &J, aliases: &[Alias], outer: bool) -> bool {
+        matches!(reference(node), Some((alias, column)) if column == self.partition
+            && aliases.iter().any(|a| a.name == alias && a.partitioned && a.outer == outer))
+    }
+
+    /// The query's output columns and whether it reads a partitioned source.
+    fn query(&mut self, query: &J, outer: &[Alias], subquery: bool) -> Result<(Vec<String>, bool)> {
+        let map = query.as_object().ok_or("A query is a mapping")?;
+        if !map.contains_key("from") || !map.contains_key("columns") || map.keys().any(|k| !QUERY_KEYS.contains(&k.as_str())) {
+            return Err(format!("A query holds from and columns (and optionally join, where, group_by, having, distinct): {query}"));
+        }
+        let mut aliases: Vec<Alias> = outer.iter().map(|a| Alias { outer: true, ..a.clone() }).collect();
+        let mut local: Vec<Alias> = Vec::new();
+        let mut items = vec![&query["from"]];
+        items.extend(list(&query["join"]));
+        for (index, item) in items.iter().enumerate() {
+            let source = item["source"].as_str().unwrap_or_default();
+            let alias = item["as"].as_str().unwrap_or_default();
+            let allowed: &[&str] = if index == 0 { &["source", "as"] } else { &["source", "as", "on", "left"] };
+            let keys_ok = item.as_object().is_some_and(|m| m.keys().all(|k| allowed.contains(&k.as_str())))
+                && (index == 0 || item.get("on").is_some())
+                && item.get("left").map_or(true, J::is_boolean);
+            if !keys_ok {
+                return Err(format!("A source holds source and as, and a join on (and may say left: true): {item}"));
+            }
+            let found = self.sources.get(source).cloned()
+                .ok_or_else(|| format!("A query reads {source:?}, which is none of the build's reads, values, lookups or earlier steps"))?;
+            if !name_ok(alias) || local.iter().any(|a| a.name == alias) {
+                return Err(format!("A query names each alias once: {alias:?}"));
+            }
+            self.used.insert(source.to_string());
+            let entry = Alias { name: alias.to_string(), source: source.to_string(), columns: found.columns, partitioned: found.partitioned, outer: false };
+            aliases.retain(|a| a.name != alias);
+            aliases.push(entry.clone());
+            local.push(entry);
+        }
+        let partitioned = local.iter().any(|a| a.partitioned);
+        // Joining a partitioned source to an earlier one equates their partition column.
+        for (index, item) in items.iter().enumerate().skip(1) {
+            let scope: Vec<Alias> = aliases.iter().filter(|a| a.outer || local[..=index].iter().any(|l| l.name == a.name)).cloned().collect();
+            self.expression(&item["on"], &scope)?;
+            let this = &local[index];
+            if this.partitioned && local[..index].iter().any(|a| a.partitioned) {
+                let tied = conjuncts(&item["on"]).iter().any(|c| match op(c) {
+                    Some(("eq", args)) if list(args).len() == 2 => {
+                        let (a, b) = (&list(args)[0], &list(args)[1]);
+                        let ends = |x: &J, y: &J| reference(x) == Some((this.name.as_str(), self.partition))
+                            && matches!(reference(y), Some((other, column)) if column == self.partition
+                                && local[..index].iter().any(|l| l.name == other && l.partitioned));
+                        ends(a, b) || ends(b, a)
+                    }
+                    _ => false,
+                });
+                if !tied {
+                    return Err(format!("Join {} reads a partitioned source: its on equates {}.{} with an earlier partitioned source's", this.name, this.name, self.partition));
+                }
+            }
+        }
+        for part in ["where", "having"] {
+            if let Some(node) = query.get(part) {
+                self.expression(node, &aliases)?;
+            }
+        }
+        if query.get("distinct").is_some_and(|d| d != &J::Bool(true)) {
+            return Err("distinct is true, or left out".into());
+        }
+        for node in list(&query["group_by"]) {
+            self.expression(node, &aliases)?;
+        }
+        let found = columns(query)?;
+        for (_, node) in &found {
+            self.expression(node, &aliases)?;
+        }
+        let grouped = !list(&query["group_by"]).is_empty()
+            || found.iter().any(|(_, n)| has_aggregate(n)) || query.get("having").is_some_and(has_aggregate);
+        let mut windows = Vec::new();
+        found.iter().for_each(|(_, n)| windows_in(n, &mut windows));
+        if grouped && !windows.is_empty() {
+            return Err("A query that groups computes no window: group in one step and window in the next".into());
+        }
+        if partitioned {
+            if grouped && !list(&query["group_by"]).iter().any(|g| self.partition_of(g, &aliases, false)) {
+                return Err(format!("A query over a partitioned source groups by its {}", self.partition));
+            }
+            for window in &windows {
+                let by = list(&window["window"]["partition_by"]);
+                if !by.iter().any(|p| self.partition_of(p, &aliases, false)) {
+                    return Err(format!("A window over a partitioned source is partitioned by its {}", self.partition));
+                }
+            }
+            if subquery {
+                let anchored = query.get("where").map_or(false, |w| conjuncts(w).iter().any(|c| match op(c) {
+                    Some(("eq", args)) if list(args).len() == 2 => {
+                        let (a, b) = (&list(args)[0], &list(args)[1]);
+                        (self.partition_of(a, &aliases, false) && self.partition_of(b, &aliases, true))
+                            || (self.partition_of(b, &aliases, false) && self.partition_of(a, &aliases, true))
+                    }
+                    _ => false,
+                }));
+                if !anchored {
+                    return Err(format!("A subquery over a partitioned source equates its {0} with the outer query's {0} in its where", self.partition));
+                }
+            } else if !found.iter().any(|(name, node)| *name == self.partition && self.partition_of(node, &aliases, false)) {
+                return Err(format!("A query over a partitioned source gives its {0} as the column {0}", self.partition));
+            }
+        }
+        Ok((found.iter().map(|(n, _)| n.to_string()).collect(), partitioned))
+    }
+
+    fn expression(&mut self, node: &J, aliases: &[Alias]) -> Result<()> {
+        match node {
+            J::Null | J::Bool(_) => return Ok(()),
+            J::Number(n) if n.is_i64() => return Ok(()),
+            J::String(text) => {
+                if let Some((alias, column)) = text.split_once('.') {
+                    let found = aliases.iter().rev().find(|a| a.name == alias)
+                        .ok_or_else(|| format!("{text:?} names alias {alias:?}, which the query does not read"))?;
+                    if !found.columns.iter().any(|c| c == column) {
+                        return Err(format!("{text:?}: {alias} holds {:?}", found.columns));
+                    }
+                    self.named.entry(found.source.clone()).or_default().insert(column.to_string());
+                    return Ok(());
+                }
+                if !self.scalars.contains(text) {
+                    return Err(format!("{text:?} is no single value of the build: a column is written alias.column"));
+                }
+                self.used.insert(text.clone());
+                return Ok(());
+            }
+            _ => {}
+        }
+        let (name, arg) = op(node).ok_or_else(|| format!("An expression is a column, a value, or one operation: {node}"))?;
+        let args = list(arg);
+        let count = |n: usize, what: &str| -> Result<()> {
+            if arg.as_array().is_some_and(|a| a.len() == n) { Ok(()) } else { Err(what.to_string()) }
+        };
+        match name {
+            "decimal" => {
+                if !arg.as_str().is_some_and(|t| Dec::parse(t).is_ok()) {
+                    return Err(format!("decimal is a finite number written as text, {{decimal: '0.02'}}: {arg}"));
+                }
+            }
+            "text" => {
+                if !arg.is_string() {
+                    return Err("text is written as text".into());
+                }
+            }
+            n if ARITHMETIC.contains(&n) || ["and", "or", "coalesce"].contains(&n) => {
+                if args.len() < 2 {
+                    return Err(format!("{n} takes two or more expressions"));
+                }
+                for a in args { self.expression(a, aliases)?; }
+            }
+            "add_days" => { count(2, "add_days takes a date and a number of days")?; for a in args { self.expression(a, aliases)?; } }
+            "between" => { count(3, "between takes a value, a low and a high")?; for a in args { self.expression(a, aliases)?; } }
+            n if COMPARE.contains(&n) || n == "round" => {
+                count(2, &format!("{n} takes two expressions"))?;
+                for a in args { self.expression(a, aliases)?; }
+            }
+            n if ["not", "is_null", "abs"].contains(&n) || AGGREGATES.contains(&n) => {
+                if !(n == "count" && arg == "*") {
+                    self.expression(arg, aliases)?;
+                }
+            }
+            "cast" => {
+                if args.len() != 2 || !args[1].is_string() {
+                    return Err("cast takes an expression and a logical type".into());
+                }
+                T::parse(args[1].as_str().unwrap())?;
+                self.expression(&args[0], aliases)?;
+            }
+            "case" => {
+                let map = arg.as_object().filter(|m| m.keys().all(|k| k == "when" || k == "else"));
+                let whens = map.map(|_| list(&arg["when"])).unwrap_or(&[]);
+                if whens.is_empty() || !whens.iter().all(|w| w.as_array().is_some_and(|p| p.len() == 2)) {
+                    return Err("case holds when (a list of [condition, value]) and optionally else".into());
+                }
+                for pair in whens { for part in list(pair) { self.expression(part, aliases)?; } }
+                self.expression(arg.get("else").unwrap_or(&J::Null), aliases)?;
+            }
+            "window" => {
+                let map = arg.as_object();
+                let function = arg["function"].as_str().unwrap_or_default();
+                if map.is_none() || !WINDOWS.contains(&function)
+                    || map.unwrap().keys().any(|k| !["function", "args", "partition_by", "order_by"].contains(&k.as_str()))
+                {
+                    return Err(format!("window holds function (one of {WINDOWS:?}), args, partition_by and order_by"));
+                }
+                for part in ["args", "partition_by"] { for a in list(&arg[part]) { self.expression(a, aliases)?; } }
+                for order in list(&arg["order_by"]) {
+                    match op(order) {
+                        Some(("asc" | "desc", by)) => self.expression(by, aliases)?,
+                        _ => return Err("An order is {asc: expression} or {desc: expression}".into()),
+                    }
+                }
+            }
+            "exists" => { self.query(arg, aliases, true)?; }
+            "in" => {
+                if args.len() != 2 || self.query(&args[1], aliases, true)?.0.len() != 1 {
+                    return Err("in takes an expression and a query of one column".into());
+                }
+                self.expression(&args[0], aliases)?;
+            }
+            other => return Err(format!("{other:?} is no operation a build knows")),
+        }
+        Ok(())
+    }
+}
+
+fn typed_columns(columns: &J, what: &str, read: bool) -> Result<Vec<(String, T)>> {
+    list(columns).iter().map(|c| {
+        let name = c["name"].as_str().filter(|n| name_ok(n)).ok_or_else(|| format!("{what}: a column holds its name and type"))?;
+        let logical = c["type"].as_str().unwrap_or_default();
+        Ok((name.to_string(), if read { T::parse_read(logical) } else { T::parse(logical)? }))
+    }).collect()
+}
+
+// --- evaluating ----------------------------------------------------------------------------------------------------
+
+struct Slot {
+    alias: String,
+    offset: usize,
+    columns: Rc<Vec<String>>,
+}
+
+struct Ctx<'a> {
+    slots: &'a [Slot],
+    row: &'a [V],
+    outer: Option<&'a Ctx<'a>>,
+    group: Option<&'a [Vec<V>]>,
+    windows: Option<&'a HashMap<usize, V>>,
+}
+
+impl<'a> Ctx<'a> {
+    fn column(&self, alias: &str, column: &str) -> Result<V> {
+        if let Some(slot) = self.slots.iter().rev().find(|s| s.alias == alias) {
+            let at = slot.columns.iter().position(|c| c == column)
+                .ok_or_else(|| format!("{alias}.{column}: {alias} holds {:?}", slot.columns))?;
+            return Ok(self.row.get(slot.offset + at).cloned().unwrap_or(V::Null));
+        }
+        match self.outer {
+            Some(outer) => outer.column(alias, column),
+            None => Err(format!("{alias}.{column} names an alias the query does not read")),
+        }
+    }
+}
+
+fn truth(value: &V) -> Result<Option<bool>> {
+    match value {
+        V::Null => Ok(None),
+        V::Bool(b) => Ok(Some(*b)),
+        _ => Err("A condition is true, false or empty".into()),
+    }
+}
+
+fn whole(value: &V, what: &str) -> Result<i64> {
+    match value {
+        V::Int(i) => Ok(*i),
+        V::Dec(d) if d.normal().places == 0 => d.whole().ok_or_else(|| format!("{what} overflows")),
+        _ => Err(format!("{what} is a whole number")),
+    }
+}
+
+fn arithmetic(name: &str, a: V, b: V) -> Result<V> {
+    if a.is_null() || b.is_null() {
+        return Ok(V::Null);
+    }
+    let overflow = || "a whole number overflows 64 bits".to_string();
+    if let (V::Int(x), V::Int(y)) = (&a, &b) {
+        return Ok(V::Int(match name {
+            "add" => x.checked_add(*y).ok_or_else(overflow)?,
+            "sub" => x.checked_sub(*y).ok_or_else(overflow)?,
+            "mul" => x.checked_mul(*y).ok_or_else(overflow)?,
+            _ => {
+                if *y == 0 { return Err("division by zero".into()); }
+                x.checked_div(*y).ok_or_else(overflow)?
+            }
+        }));
+    }
+    let (x, y) = match (a.as_dec(), b.as_dec()) {
+        (Some(x), Some(y)) => (x, y),
+        _ => return Err(format!("{name} takes numbers")),
+    };
+    Ok(V::Dec(match name {
+        "add" => x.add(&y),
+        "sub" => x.sub(&y),
+        "mul" => x.mul(&y),
+        _ => x.div(&y)?,
+    }))
+}
+
+fn compare(name: &str, a: &V, b: &V) -> Result<V> {
+    if a.is_null() || b.is_null() {
+        return Ok(V::Null);
+    }
+    let order = a.compare(b)?;
+    use std::cmp::Ordering::*;
+    Ok(V::Bool(match name {
+        "eq" => order == Equal,
+        "ne" => order != Equal,
+        "lt" => order == Less,
+        "le" => order != Greater,
+        "gt" => order == Greater,
+        _ => order != Less,
+    }))
+}
+
+/// SQL order of two values: empty values last when ascending, first when descending.
+fn order(a: &V, b: &V, descending: bool) -> std::cmp::Ordering {
+    use std::cmp::Ordering::*;
+    let found = match (a.is_null(), b.is_null()) {
+        (true, true) => Equal,
+        (true, false) => Greater,
+        (false, true) => Less,
+        _ => a.compare(b).unwrap_or(Equal),
+    };
+    if descending { found.reverse() } else { found }
+}
+
+fn key_of(values: &[V]) -> String {
+    let mut out = String::new();
+    values.iter().for_each(|v| v.key(&mut out));
+    out
+}
+
+struct Run<'a> {
+    sources: &'a HashMap<String, Rc<Relation>>,
+    scalars: &'a HashMap<String, V>,
+}
+
+impl<'a> Run<'a> {
+    fn source(&self, name: &str) -> Result<Rc<Relation>> {
+        self.sources.get(name).cloned().ok_or_else(|| format!("{name} is no source of the build"))
+    }
+
+    fn query(&self, query: &J, outer: Option<&Ctx>) -> Result<Relation> {
+        let first = self.source(query["from"]["source"].as_str().unwrap_or_default())?;
+        let mut slots = vec![Slot { alias: query["from"]["as"].as_str().unwrap_or_default().to_string(), offset: 0, columns: first.columns.clone() }];
+        let mut width = first.columns.len();
+        let mut rows: Vec<Vec<V>> = first.rows.clone();
+        for item in list(&query["join"]) {
+            let right = self.source(item["source"].as_str().unwrap_or_default())?;
+            let alias = item["as"].as_str().unwrap_or_default().to_string();
+            slots.push(Slot { alias: alias.clone(), offset: width, columns: right.columns.clone() });
+            let left_join = item["left"].as_bool().unwrap_or(false);
+            let on = &item["on"];
+            // Equalities between the new source's columns and earlier columns pick each row's candidates by hash.
+            let mut pairs: Vec<(usize, &J)> = Vec::new();
+            for c in conjuncts(on) {
+                if let Some(("eq", args)) = op(c) {
+                    let args = list(args);
+                    if args.len() != 2 { continue; }
+                    for (mine, theirs) in [(&args[0], &args[1]), (&args[1], &args[0])] {
+                        if let (Some((a, col)), Some((b, _))) = (reference(mine), reference(theirs)) {
+                            if a == alias && b != alias && slots[..slots.len() - 1].iter().any(|s| s.alias == b) {
+                                if let Some(at) = right.columns.iter().position(|x| x == col) {
+                                    pairs.push((at, theirs));
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let index: Option<HashMap<String, Vec<usize>>> = (!pairs.is_empty()).then(|| {
+                let mut found: HashMap<String, Vec<usize>> = HashMap::new();
+                for (i, row) in right.rows.iter().enumerate() {
+                    let values: Vec<V> = pairs.iter().map(|(at, _)| row[*at].clone()).collect();
+                    if values.iter().any(V::is_null) { continue; }
+                    found.entry(key_of(&values)).or_default().push(i);
+                }
+                found
+            });
+            let nulls = vec![V::Null; right.columns.len()];
+            let mut joined = Vec::new();
+            for left in rows {
+                let ctx = Ctx { slots: &slots[..slots.len() - 1], row: &left, outer, group: None, windows: None };
+                let candidates: Vec<usize> = match &index {
+                    Some(index) => {
+                        let values = pairs.iter().map(|(_, e)| self.expression(e, &ctx)).collect::<Result<Vec<V>>>()?;
+                        if values.iter().any(V::is_null) { Vec::new() } else { index.get(&key_of(&values)).cloned().unwrap_or_default() }
+                    }
+                    None => (0..right.rows.len()).collect(),
+                };
+                let mut matched = false;
+                for i in candidates {
+                    let mut row = left.clone();
+                    row.extend(right.rows[i].iter().cloned());
+                    let ctx = Ctx { slots: &slots, row: &row, outer, group: None, windows: None };
+                    if truth(&self.expression(on, &ctx)?)? == Some(true) {
+                        joined.push(row);
+                        matched = true;
+                    }
+                }
+                if !matched && left_join {
+                    let mut row = left;
+                    row.extend(nulls.iter().cloned());
+                    joined.push(row);
+                }
+            }
+            rows = joined;
+            width += right.columns.len();
+        }
+        if let Some(condition) = query.get("where") {
+            let mut kept = Vec::with_capacity(rows.len());
+            for row in rows {
+                let ctx = Ctx { slots: &slots, row: &row, outer, group: None, windows: None };
+                if truth(&self.expression(condition, &ctx)?)? == Some(true) {
+                    kept.push(row);
+                }
+            }
+            rows = kept;
+        }
+        let found = columns(query)?;
+        let names: Rc<Vec<String>> = Rc::new(found.iter().map(|(n, _)| n.to_string()).collect());
+        let grouped = !list(&query["group_by"]).is_empty()
+            || found.iter().any(|(_, n)| has_aggregate(n)) || query.get("having").is_some_and(has_aggregate);
+        let mut out = Vec::new();
+        if grouped {
+            let by = list(&query["group_by"]);
+            let mut order: Vec<String> = Vec::new();
+            let mut groups: HashMap<String, Vec<Vec<V>>> = HashMap::new();
+            for row in rows {
+                let ctx = Ctx { slots: &slots, row: &row, outer, group: None, windows: None };
+                let key = key_of(&by.iter().map(|e| self.expression(e, &ctx)).collect::<Result<Vec<V>>>()?);
+                if !groups.contains_key(&key) { order.push(key.clone()); }
+                groups.entry(key).or_default().push(row);
+            }
+            if by.is_empty() && order.is_empty() {
+                order.push(String::new());
+                groups.insert(String::new(), Vec::new());
+            }
+            let empty = vec![V::Null; width];
+            for key in order {
+                let members = &groups[&key];
+                let ctx = Ctx { slots: &slots, row: members.first().unwrap_or(&empty), outer, group: Some(members), windows: None };
+                if let Some(having) = query.get("having") {
+                    if truth(&self.expression(having, &ctx)?)? != Some(true) { continue; }
+                }
+                out.push(found.iter().map(|(_, e)| self.expression(e, &ctx)).collect::<Result<Vec<V>>>()?);
+            }
+        } else {
+            let mut nodes = Vec::new();
+            found.iter().for_each(|(_, n)| windows_in(n, &mut nodes));
+            let computed = self.windows(&nodes, &rows, &slots, outer)?;
+            for (i, row) in rows.iter().enumerate() {
+                let ctx = Ctx { slots: &slots, row, outer, group: None, windows: computed.get(i) };
+                out.push(found.iter().map(|(_, e)| self.expression(e, &ctx)).collect::<Result<Vec<V>>>()?);
+            }
+        }
+        if query.get("distinct") == Some(&J::Bool(true)) {
+            let mut seen = HashSet::new();
+            out.retain(|row| seen.insert(key_of(row)));
+        }
+        Ok(Relation { columns: names, rows: out })
+    }
+
+    /// Each window expression's value for each row, by the expression's address.
+    fn windows(&self, nodes: &[&J], rows: &[Vec<V>], slots: &[Slot], outer: Option<&Ctx>) -> Result<Vec<HashMap<usize, V>>> {
+        let mut found: Vec<HashMap<usize, V>> = vec![HashMap::new(); if nodes.is_empty() { 0 } else { rows.len() }];
+        for node in nodes {
+            let spec = &node["window"];
+            let function = spec["function"].as_str().unwrap_or_default();
+            let orders: Vec<(&J, bool)> = list(&spec["order_by"]).iter()
+                .filter_map(op).map(|(dir, by)| (by, dir == "desc")).collect();
+            let mut parts: HashMap<String, Vec<usize>> = HashMap::new();
+            let mut part_order = Vec::new();
+            let mut sort_keys: Vec<Vec<V>> = Vec::with_capacity(rows.len());
+            for (i, row) in rows.iter().enumerate() {
+                let ctx = Ctx { slots, row, outer, group: None, windows: None };
+                let part = key_of(&list(&spec["partition_by"]).iter().map(|e| self.expression(e, &ctx)).collect::<Result<Vec<V>>>()?);
+                if !parts.contains_key(&part) { part_order.push(part.clone()); }
+                parts.entry(part).or_default().push(i);
+                sort_keys.push(orders.iter().map(|(e, _)| self.expression(e, &ctx)).collect::<Result<Vec<V>>>()?);
+            }
+            let compare_rows = |a: usize, b: usize| {
+                for (k, (_, descending)) in orders.iter().enumerate() {
+                    let found = order(&sort_keys[a][k], &sort_keys[b][k], *descending);
+                    if found != std::cmp::Ordering::Equal { return found; }
+                }
+                std::cmp::Ordering::Equal
+            };
+            let key = *node as *const J as usize;
+            for part in part_order {
+                let mut members = parts.remove(&part).unwrap();
+                members.sort_by(|a, b| compare_rows(*a, *b)); // stable: ties keep their arriving order
+                let arg = |i: usize, n: usize| -> Result<V> {
+                    let ctx = Ctx { slots, row: &rows[i], outer, group: None, windows: None };
+                    list(&spec["args"]).get(n).map_or(Ok(V::Null), |e| self.expression(e, &ctx))
+                };
+                // The last position of each row's peers (rows its order cannot tell apart).
+                let mut peer_end = vec![0usize; members.len()];
+                let mut start = 0;
+                for p in 0..members.len() {
+                    if p + 1 == members.len() || compare_rows(members[p], members[p + 1]) != std::cmp::Ordering::Equal {
+                        for q in start..=p { peer_end[q] = p; }
+                        start = p + 1;
+                    }
+                }
+                let ordered = !orders.is_empty();
+                let mut rank = 1i64;
+                for (p, &i) in members.iter().enumerate() {
+                    if p > 0 && compare_rows(members[p - 1], i) != std::cmp::Ordering::Equal { rank = p as i64 + 1; }
+                    let value = match function {
+                        "row_number" => V::Int(p as i64 + 1),
+                        "rank" => V::Int(rank),
+                        "lag" | "lead" => {
+                            let offset = if list(&spec["args"]).len() > 1 { whole(&arg(i, 1)?, "A lag or lead offset")? } else { 1 };
+                            let at = if function == "lag" { p as i64 - offset } else { p as i64 + offset };
+                            if at >= 0 && (at as usize) < members.len() { arg(members[at as usize], 0)? } else { arg(i, 2)? }
+                        }
+                        aggregate => {
+                            let end = if ordered { peer_end[p] } else { members.len() - 1 };
+                            let values = members[..=end].iter().map(|&m| arg(m, 0)).collect::<Result<Vec<V>>>()?;
+                            let counted = list(&spec["args"]).is_empty();
+                            fold(aggregate, &values, counted)?
+                        }
+                    };
+                    found[i].insert(key, value);
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    fn expression(&self, node: &J, ctx: &Ctx) -> Result<V> {
+        match node {
+            J::Null => return Ok(V::Null),
+            J::Bool(b) => return Ok(V::Bool(*b)),
+            J::Number(n) => return n.as_i64().map(V::Int).ok_or_else(|| format!("{n} is no whole number")),
+            J::String(text) => {
+                return match text.split_once('.') {
+                    Some((alias, column)) => ctx.column(alias, column),
+                    None => self.scalars.get(text).cloned().ok_or_else(|| format!("{text:?} is no single value of the build")),
+                };
+            }
+            _ => {}
+        }
+        let (name, arg) = op(node).ok_or_else(|| format!("An expression is a column, a value, or one operation: {node}"))?;
+        let args = list(arg);
+        let at = |i: usize| self.expression(&args[i], ctx);
+        Ok(match name {
+            "decimal" => V::Dec(Dec::parse(arg.as_str().unwrap_or_default())?),
+            "text" => V::Text(arg.as_str().unwrap_or_default().to_string()),
+            n if ARITHMETIC.contains(&n) => {
+                let mut out = at(0)?;
+                for i in 1..args.len() { out = arithmetic(n, out, at(i)?)?; }
+                out
+            }
+            n if COMPARE.contains(&n) => compare(n, &at(0)?, &at(1)?)?,
+            "and" | "or" => {
+                let stop = name == "or";
+                let mut empty = false;
+                for a in args {
+                    match truth(&self.expression(a, ctx)?)? {
+                        Some(b) if b == stop => return Ok(V::Bool(stop)),
+                        None => empty = true,
+                        _ => {}
+                    }
+                }
+                if empty { V::Null } else { V::Bool(!stop) }
+            }
+            "not" => match truth(&self.expression(arg, ctx)?)? { Some(b) => V::Bool(!b), None => V::Null },
+            "is_null" => V::Bool(self.expression(arg, ctx)?.is_null()),
+            "abs" => match self.expression(arg, ctx)? {
+                V::Int(i) => V::Int(i.checked_abs().ok_or("a whole number overflows 64 bits")?),
+                V::Dec(d) => V::Dec(d.abs()),
+                V::Null => V::Null,
+                _ => return Err("abs takes a number".into()),
+            },
+            "round" => match (at(0)?, at(1)?) {
+                (V::Null, _) | (_, V::Null) => V::Null,
+                (value, places) => {
+                    let places = whole(&places, "round's places")?;
+                    V::Dec(value.as_dec().ok_or("round takes a number")?.round(places))
+                }
+            },
+            "coalesce" => {
+                for a in args {
+                    let v = self.expression(a, ctx)?;
+                    if !v.is_null() { return Ok(v); }
+                }
+                V::Null
+            }
+            "cast" => self.expression(&args[0], ctx)?.cast(&T::parse(args[1].as_str().unwrap_or_default())?)?,
+            "case" => {
+                for pair in list(&arg["when"]) {
+                    let pair = list(pair);
+                    if truth(&self.expression(&pair[0], ctx)?)? == Some(true) {
+                        return self.expression(&pair[1], ctx);
+                    }
+                }
+                self.expression(arg.get("else").unwrap_or(&J::Null), ctx)?
+            }
+            "add_days" => match (at(0)?, at(1)?) {
+                (V::Null, _) | (_, V::Null) => V::Null,
+                (day, days) => {
+                    let days = chrono::Duration::days(whole(&days, "add_days' days")?);
+                    match day {
+                        V::Date(d) => V::Date(d.checked_add_signed(days).ok_or("a date out of range")?),
+                        V::Timestamp(t) => V::Timestamp(t.checked_add_signed(days).ok_or("a timestamp out of range")?),
+                        _ => return Err("add_days takes a date".into()),
+                    }
+                }
+            },
+            "between" => {
+                let (value, low, high) = (at(0)?, at(1)?, at(2)?);
+                let parts = [compare("ge", &value, &low)?, compare("le", &value, &high)?];
+                match (truth(&parts[0])?, truth(&parts[1])?) {
+                    (Some(false), _) | (_, Some(false)) => V::Bool(false),
+                    (Some(true), Some(true)) => V::Bool(true),
+                    _ => V::Null,
+                }
+            }
+            n if AGGREGATES.contains(&n) => {
+                let group = ctx.group.ok_or_else(|| format!("{n} is an aggregate, used in a query that groups"))?;
+                if n == "count" && arg == "*" {
+                    return Ok(V::Int(group.len() as i64));
+                }
+                let values = group.iter().map(|row| {
+                    let inner = Ctx { slots: ctx.slots, row, outer: ctx.outer, group: None, windows: None };
+                    self.expression(arg, &inner)
+                }).collect::<Result<Vec<V>>>()?;
+                fold(n, &values, false)?
+            }
+            "window" => ctx.windows.and_then(|w| w.get(&(node as *const J as usize))).cloned()
+                .ok_or("A window is computed in the query that names it")?,
+            "exists" => V::Bool(!self.query(arg, Some(ctx))?.rows.is_empty()),
+            "in" => {
+                let value = at(0)?;
+                if value.is_null() { return Ok(V::Null); }
+                let mut empty = false;
+                for row in self.query(&args[1], Some(ctx))?.rows {
+                    match truth(&compare("eq", &value, &row[0])?)? {
+                        Some(true) => return Ok(V::Bool(true)),
+                        None => empty = true,
+                        _ => {}
+                    }
+                }
+                if empty { V::Null } else { V::Bool(false) }
+            }
+            other => return Err(format!("{other:?} is no operation a build knows")),
+        })
+    }
+}
+
+/// An aggregate over values (empty values are skipped; `counted` counts rows instead).
+fn fold(name: &str, values: &[V], counted: bool) -> Result<V> {
+    let present: Vec<&V> = values.iter().filter(|v| !v.is_null()).collect();
+    Ok(match name {
+        "count" => V::Int(if counted { values.len() } else { present.len() } as i64),
+        "count_distinct" => V::Int(present.iter().map(|v| key_of(std::slice::from_ref(*v))).collect::<HashSet<_>>().len() as i64),
+        "sum" => {
+            let mut total: Option<V> = None;
+            for v in present {
+                total = Some(match total {
+                    None => v.clone(),
+                    Some(sum) => match arithmetic("add", sum.clone(), v.clone()) {
+                        Ok(found) => found,
+                        Err(_) => V::Dec(sum.as_dec().ok_or("sum takes numbers")?.add(&v.as_dec().ok_or("sum takes numbers")?)),
+                    },
+                });
+            }
+            if let Some(V::Bool(_) | V::Text(_) | V::Date(_) | V::Timestamp(_)) = total { return Err("sum takes numbers".into()); }
+            total.unwrap_or(V::Null)
+        }
+        _ => {
+            let mut best: Option<&V> = None;
+            for v in present {
+                let better = match best {
+                    None => true,
+                    Some(b) => {
+                        let found = v.compare(b)?;
+                        if name == "min" { found == std::cmp::Ordering::Less } else { found == std::cmp::Ordering::Greater }
+                    }
+                };
+                if better { best = Some(v); }
+            }
+            best.cloned().unwrap_or(V::Null)
+        }
+    })
+}
+
+impl Derivation {
+    /// Check the plan and evaluate what does not depend on a partition. The plan holds `build` (its values read in),
+    /// `partition`, `reads` (each read's columns, name and type), `lookups` (each lookup's rows, key first), `columns`
+    /// (the table's, name and type) and `key` (the table's key columns).
+    pub fn new(plan: &str) -> Result<Self> {
+        let plan: J = serde_json::from_str(plan).map_err(|e| format!("A derivation plan is JSON: {e}"))?;
+        let build = plan["build"].clone();
+        let map = build.as_object().ok_or("A build is a mapping")?;
+        let allowed = ["reads", "steps", "select", "values", "lookups", "partition"];
+        if !["reads", "steps", "select"].iter().all(|k| map.contains_key(*k)) || map.keys().any(|k| !allowed.contains(&k.as_str())) {
+            return Err("A build holds reads, steps and select (and optionally values, lookups and partition)".into());
+        }
+        let partition = build["partition"].as_str().or(plan["partition"].as_str()).filter(|p| name_ok(p))
+            .ok_or("A build names its partition: the column every read holds, each partition evaluated alone")?.to_string();
+        let mut checker = Checker { sources: HashMap::new(), scalars: HashSet::new(), used: HashSet::new(), named: HashMap::new(), partition: &partition };
+        let mut taken = HashSet::new();
+        let mut claim = |name: &str| -> Result<()> {
+            if !name_ok(name) || !taken.insert(name.to_string()) {
+                return Err(format!("A build names {name:?} once: a read, a value, a lookup and a step each have their own lower-case name"));
+            }
+            Ok(())
+        };
+        let read_names: Vec<String> = list(&build["reads"]).iter().filter_map(|r| r.as_str().map(String::from)).collect();
+        if read_names.is_empty() || read_names.len() != list(&build["reads"]).len() {
+            return Err("A build reads one or more silver tables, each named once".into());
+        }
+        let mut reads = Vec::new();
+        for name in &read_names {
+            claim(name)?;
+            let columns = typed_columns(&plan["reads"][name], &format!("Read {name}"), true)?;
+            if columns.is_empty() {
+                return Err(format!("Read {name}: the plan names its columns"));
+            }
+            if !columns.iter().any(|(c, _)| *c == partition) {
+                return Err(format!("Read {name} holds no {partition}, the build's partition"));
+            }
+            checker.sources.insert(name.clone(), Source { columns: columns.iter().map(|(c, _)| c.clone()).collect(), partitioned: true });
+            reads.push((name.clone(), columns));
+        }
+        let mut constants: HashMap<String, Rc<Relation>> = HashMap::new();
+        let mut scalars: HashMap<String, V> = HashMap::new();
+        for (name, value) in build["values"].as_object().into_iter().flatten() {
+            claim(name)?;
+            if value.get("from").is_some() {
+                return Err(format!("Value {name} is read from its file when the spec file is read: register the spec from its file"));
+            }
+            if let Some(kind) = value.get("type") {
+                let kind = T::parse(kind.as_str().unwrap_or_default())?;
+                scalars.insert(name.clone(), V::from_json(&value["value"], &kind).map_err(|e| format!("Value {name}: {e}"))?);
+                checker.scalars.insert(name.clone());
+            } else {
+                let columns = typed_columns(&value["columns"], &format!("Value {name}"), false)?;
+                if columns.is_empty() || value.as_object().is_some_and(|m| m.keys().any(|k| k != "columns" && k != "rows")) {
+                    return Err(format!("Value {name} holds type and value, or columns and rows"));
+                }
+                let rows = list(&value["rows"]).iter().map(|row| {
+                    let cells = list(row);
+                    if cells.len() != columns.len() {
+                        return Err(format!("Value {name}: a row holds one cell a column"));
+                    }
+                    cells.iter().zip(&columns).map(|(c, (_, t))| V::from_json(c, t).map_err(|e| format!("Value {name}: {e}"))).collect()
+                }).collect::<Result<Vec<Vec<V>>>>()?;
+                let names: Vec<String> = columns.iter().map(|(c, _)| c.clone()).collect();
+                checker.sources.insert(name.clone(), Source { columns: names.clone(), partitioned: false });
+                constants.insert(name.clone(), Rc::new(Relation { columns: Rc::new(names), rows }));
+            }
+        }
+        for (name, lookup) in build["lookups"].as_object().into_iter().flatten() {
+            claim(name)?;
+            let fields: Vec<String> = list(&lookup["fields"]).iter().filter_map(|f| f.as_str().map(String::from)).collect();
+            if fields.is_empty() || fields.iter().any(|f| f == "key" || !name_ok(f)) || !read_names.iter().any(|r| Some(r.as_str()) == lookup["keys"]["table"].as_str()) {
+                return Err(format!("Lookup {name}: fields names the master's fields, and keys a table the build reads"));
+            }
+            let mut names = vec!["key".to_string()];
+            names.extend(fields.iter().cloned());
+            let rows = list(&plan["lookups"][name]).iter().map(|row| {
+                let cells = list(row);
+                if cells.len() != names.len() {
+                    return Err(format!("Lookup {name}: a row holds the key and each field"));
+                }
+                cells.iter().map(|c| V::from_json(c, &T::Text)).collect()
+            }).collect::<Result<Vec<Vec<V>>>>()?;
+            checker.sources.insert(name.clone(), Source { columns: names.clone(), partitioned: false });
+            constants.insert(name.clone(), Rc::new(Relation { columns: Rc::new(names), rows }));
+        }
+        let steps = build["steps"].as_array().ok_or("A build's steps are a list")?;
+        let mut partitioned_steps = Vec::new();
+        for (index, step) in steps.iter().enumerate() {
+            let name = step["name"].as_str().unwrap_or_default();
+            claim(name)?;
+            let (found, partitioned) = if let Some(query) = step.get("query") {
+                checker.query(query, &[], false)?
+            } else if let Some(recursive) = step.get("recursive") {
+                let start = checker.query(&recursive["start"], &[], false)?;
+                checker.sources.insert(name.to_string(), Source { columns: start.0.clone(), partitioned: start.1 });
+                let then = checker.query(&recursive["then"], &[], false)?;
+                if then.0 != start.0 {
+                    return Err(format!("Step {name}: then gives the columns start gives, {:?}", start.0));
+                }
+                (start.0, start.1 || then.1)
+            } else {
+                return Err(format!("Step {name} holds a query, or recursive (start and then)"));
+            };
+            checker.sources.insert(name.to_string(), Source { columns: found, partitioned });
+            if partitioned { partitioned_steps.push(index); }
+        }
+        let (selected, partitioned) = checker.query(&build["select"], &[], false)?;
+        if !partitioned {
+            return Err("The select reads a partitioned source: a table of values alone is no derived table".into());
+        }
+        let output = typed_columns(&plan["columns"], "The table", true)?;
+        if selected != output.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>() {
+            return Err(format!("The select gives the table's columns, in order: the table's columns are {:?}", output.iter().map(|(c, _)| c).collect::<Vec<_>>()));
+        }
+        let mut unused: Vec<String> = read_names.iter().cloned()
+            .chain(build["values"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
+            .chain(build["lookups"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
+            .filter(|n| !checker.used.contains(n)).collect();
+        if !unused.is_empty() {
+            unused.sort();
+            return Err(format!("A build declares what it never reads: {unused:?}"));
+        }
+        // A read sends only the columns the build names (and its partition), in the read's order; a row of every
+        // declared column is taken too.
+        let mut declared = Vec::new();
+        for (name, columns) in reads.iter_mut() {
+            let named = checker.named.get(name.as_str()).cloned().unwrap_or_default();
+            let kept: Vec<usize> = columns.iter().enumerate().filter(|(_, (c, _))| *c == partition || named.contains(c)).map(|(i, _)| i).collect();
+            declared.push((columns.len(), kept.clone()));
+            *columns = kept.iter().map(|&i| columns[i].clone()).collect();
+        }
+        let key = list(&plan["key"]).iter().map(|k| {
+            let k = k.as_str().unwrap_or_default();
+            output.iter().position(|(c, _)| c == k).ok_or_else(|| format!("The table's key column {k:?} is none of its columns"))
+        }).collect::<Result<Vec<usize>>>()?;
+        let mut derivation = Derivation { build, partition, reads, declared, output, key, constants, scalars, partitioned_steps };
+        derivation.evaluate_constants()?;
+        Ok(derivation)
+    }
+
+    fn evaluate_step(&self, step: &J, sources: &mut HashMap<String, Rc<Relation>>) -> Result<()> {
+        let name = step["name"].as_str().unwrap_or_default().to_string();
+        let relation = if let Some(query) = step.get("query") {
+            Run { sources, scalars: &self.scalars }.query(query, None)?
+        } else {
+            let recursive = &step["recursive"];
+            let start = Run { sources, scalars: &self.scalars }.query(&recursive["start"], None)?;
+            let mut all = start.rows.clone();
+            let mut working = start.rows;
+            let mut rounds = 0;
+            while !working.is_empty() {
+                rounds += 1;
+                if rounds > MAX_ROUNDS {
+                    return Err(format!("Step {name} has not stopped after {MAX_ROUNDS} rounds"));
+                }
+                sources.insert(name.clone(), Rc::new(Relation { columns: start.columns.clone(), rows: working }));
+                working = Run { sources, scalars: &self.scalars }.query(&recursive["then"], None)?.rows;
+                all.extend(working.iter().cloned());
+            }
+            Relation { columns: start.columns, rows: all }
+        };
+        sources.insert(name, Rc::new(relation));
+        Ok(())
+    }
+
+    fn evaluate_constants(&mut self) -> Result<()> {
+        let mut sources = self.constants.clone();
+        let steps = self.build["steps"].as_array().cloned().unwrap_or_default();
+        for (index, step) in steps.iter().enumerate() {
+            if !self.partitioned_steps.contains(&index) {
+                self.evaluate_step(step, &mut sources)?;
+            }
+        }
+        self.constants = sources;
+        Ok(())
+    }
+
+    /// The table's rows for one partition, sorted by the table's key. `partition` holds each read's rows, each row its
+    /// cells in the read's column order, in the read's key order.
+    pub fn evaluate(&self, partition: &str) -> Result<String> {
+        let given: J = serde_json::from_str(partition).map_err(|e| format!("A partition is JSON: {e}"))?;
+        let mut sources = self.constants.clone();
+        for ((name, columns), (all, kept)) in self.reads.iter().zip(&self.declared) {
+            let rows = list(&given[name]).iter().map(|row| {
+                let sent = list(row);
+                let picked: Vec<&J>;
+                let cells: &[J] = if sent.len() == columns.len() {
+                    sent
+                } else if sent.len() == *all {
+                    picked = kept.iter().map(|&i| &sent[i]).collect();
+                    return picked.into_iter().zip(columns).map(|(c, (column, t))| V::from_json(c, t).map_err(|e| format!("{name}.{column}: {e}"))).collect();
+                } else {
+                    return Err(format!("Read {name}: a row holds one cell a column sent"));
+                };
+                cells.iter().zip(columns).map(|(c, (column, t))| V::from_json(c, t).map_err(|e| format!("{name}.{column}: {e}"))).collect()
+            }).collect::<Result<Vec<Vec<V>>>>()?;
+            let names = Rc::new(columns.iter().map(|(c, _)| c.clone()).collect());
+            sources.insert(name.clone(), Rc::new(Relation { columns: names, rows }));
+        }
+        let steps = self.build["steps"].as_array().cloned().unwrap_or_default();
+        for index in &self.partitioned_steps {
+            self.evaluate_step(&steps[*index], &mut sources)?;
+        }
+        let selected = Run { sources: &sources, scalars: &self.scalars }.query(&self.build["select"], None)?;
+        let mut rows = selected.rows.into_iter().map(|row| {
+            row.iter().zip(&self.output).map(|(v, (column, t))| v.cast(t).map_err(|e| format!("Column {column}: {e}"))).collect()
+        }).collect::<Result<Vec<Vec<V>>>>()?;
+        rows.sort_by(|a, b| {
+            for &k in &self.key {
+                let found = order(&a[k], &b[k], false);
+                if found != std::cmp::Ordering::Equal { return found; }
+            }
+            std::cmp::Ordering::Equal
+        });
+        Ok(J::Array(rows.into_iter().map(|row| J::Array(row.iter().map(V::to_json).collect())).collect()).to_string())
+    }
+
+    /// The column every read is partitioned by.
+    pub fn partition(&self) -> &str {
+        &self.partition
+    }
+
+    /// Each read's columns a partition sends, in order: the ones the build names, and the partition.
+    pub fn read_columns(&self) -> Vec<(String, Vec<String>)> {
+        self.reads.iter().map(|(name, columns)| (name.clone(), columns.iter().map(|(c, _)| c.clone()).collect())).collect()
+    }
+}
+
+/// Check a plan without evaluating it.
+pub fn check_build(plan: &str) -> Result<String> {
+    Derivation::new(plan).map(|d| json!({"partition": d.partition}).to_string())
+}
