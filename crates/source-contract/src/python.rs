@@ -535,8 +535,9 @@ impl PyDerivation {
         Ok(Self { inner: crate::derivation::Derivation::new(plan).map_err(PyValueError::new_err)? })
     }
 
+    /// Every table's rows for one partition, from one evaluation of the steps: the build's own table, then `also`'s.
     fn evaluate(&self, partition: &str) -> PyResult<String> {
-        self.inner.evaluate(partition).map_err(PyValueError::new_err)
+        self.inner.evaluate_tables(partition).map_err(PyValueError::new_err)
     }
 
     #[getter]

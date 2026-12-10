@@ -48,8 +48,10 @@ pub struct Derivation {
     reads: Vec<(String, Vec<(String, T)>)>,
     /// Each read's declared column count and the places of the columns it sends.
     declared: Vec<(usize, Vec<usize>)>,
-    output: Vec<(String, T)>,
-    key: Vec<usize>,
+    /// The other tables built from the same steps (`also`): each its select, read in place like `build`'s.
+    also: J,
+    /// Each table's columns and key places: the build's own table first, then each of `also` in order.
+    tables: Vec<(Vec<(String, T)>, Vec<usize>)>,
     constants: HashMap<String, Rc<Relation>>,
     scalars: HashMap<String, V>,
     partitioned_steps: Vec<usize>,
@@ -1078,6 +1080,7 @@ impl Derivation {
     pub fn new(plan: &str) -> Result<Self> {
         let plan: J = serde_json::from_str(plan).map_err(|e| format!("A derivation plan is JSON: {e}"))?;
         let build = plan["build"].clone();
+        let also = plan.get("also").cloned().unwrap_or(J::Array(Vec::new()));
         let map = build.as_object().ok_or("A build is a mapping")?;
         let allowed = ["reads", "steps", "select", "values", "lookups", "partition", "steps_of"];
         if !["reads", "steps", "select"].iter().all(|k| map.contains_key(*k)) || map.keys().any(|k| !allowed.contains(&k.as_str()))
@@ -1227,9 +1230,20 @@ impl Derivation {
         if !partitioned {
             return Err("The select reads a partitioned source: a table of values alone is no derived table".into());
         }
-        let output = typed_columns(&plan["columns"], "The table", true)?;
-        if selected != output.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>() {
-            return Err(format!("The select gives the table's columns, in order: the table's columns are {:?}", output.iter().map(|(c, _)| c).collect::<Vec<_>>()));
+        let mut tables = vec![table_of(&plan["columns"], &plan["key"], selected, "The table")?];
+        // Each other table built from these steps (`also`): its select reads them as the build's own does.
+        let others = also.as_array().ok_or("also lists the other tables built from these steps")?;
+        for (index, other) in others.iter().enumerate() {
+            let what = format!("Table {} of also", index + 1);
+            if !other.as_object().is_some_and(|m| m.len() == 4 && ["table", "select", "columns", "key"].iter().all(|k| m.contains_key(*k)))
+                || !other["table"].as_str().is_some_and(name_ok) {
+                return Err(format!("{what} holds its table's name, select, columns and key"));
+            }
+            let Checked { columns: selected, partitioned, .. } = checker.query(&other["select"], &[], false)?;
+            if !partitioned {
+                return Err(format!("{what}: its select reads a partitioned source"));
+            }
+            tables.push(table_of(&other["columns"], &other["key"], selected, &what)?);
         }
         // A build that takes another table's steps (steps_of) carries that table's select, checked here: what only it
         // reads is no leftover of this build.
@@ -1253,12 +1267,8 @@ impl Derivation {
             declared.push((columns.len(), kept.clone()));
             *columns = kept.iter().map(|&i| columns[i].clone()).collect();
         }
-        let key = list(&plan["key"]).iter().map(|k| {
-            let k = k.as_str().unwrap_or_default();
-            output.iter().position(|(c, _)| c == k).ok_or_else(|| format!("The table's key column {k:?} is none of its columns"))
-        }).collect::<Result<Vec<usize>>>()?;
         let promoted = checker.promoted;
-        let mut derivation = Derivation { build, partition, reads, declared, output, key, constants, scalars, partitioned_steps, promoted };
+        let mut derivation = Derivation { build, partition, reads, declared, also, tables, constants, scalars, partitioned_steps, promoted };
         derivation.evaluate_constants()?;
         Ok(derivation)
     }
@@ -1306,9 +1316,14 @@ impl Derivation {
         Ok(())
     }
 
-    /// The table's rows for one partition, sorted by the table's key. `partition` holds each read's rows, each row its
-    /// cells in the read's column order, in the read's key order.
-    pub fn evaluate(&self, partition: &str) -> Result<String> {
+    /// Every table's rows for one partition, from one evaluation of the steps: the build's own table first, then each of
+    /// `also`, each sorted by its key. `partition` holds each read's rows, each row its cells in the read's column order,
+    /// in the read's key order.
+    pub fn evaluate_tables(&self, partition: &str) -> Result<String> {
+        Ok(J::Array(self.evaluate_rows(partition)?.into_iter().map(rows_json).collect()).to_string())
+    }
+
+    fn evaluate_rows(&self, partition: &str) -> Result<Vec<Vec<Vec<V>>>> {
         let given: J = serde_json::from_str(partition).map_err(|e| format!("A partition is JSON: {e}"))?;
         let mut sources = self.constants.clone();
         for ((name, columns), (all, kept)) in self.reads.iter().zip(&self.declared) {
@@ -1332,18 +1347,21 @@ impl Derivation {
         for index in &self.partitioned_steps {
             self.evaluate_step(&steps[*index], &mut sources)?;
         }
-        let selected = Run { sources: &sources, scalars: &self.scalars, promoted: &self.promoted }.query(&self.build["select"], None)?;
-        let mut rows = selected.rows.into_iter().map(|row| {
-            row.iter().zip(&self.output).map(|(v, (column, t))| v.cast(t).map_err(|e| format!("Column {column}: {e}"))).collect()
-        }).collect::<Result<Vec<Vec<V>>>>()?;
-        rows.sort_by(|a, b| {
-            for &k in &self.key {
-                let found = order(&a[k], &b[k], false);
-                if found != std::cmp::Ordering::Equal { return found; }
-            }
-            std::cmp::Ordering::Equal
-        });
-        Ok(J::Array(rows.into_iter().map(|row| J::Array(row.iter().map(V::to_json).collect())).collect()).to_string())
+        let run = Run { sources: &sources, scalars: &self.scalars, promoted: &self.promoted };
+        let selects = std::iter::once(&self.build["select"]).chain(list(&self.also).iter().map(|other| &other["select"]));
+        selects.zip(&self.tables).map(|(select, (output, key))| {
+            let mut rows = run.query(select, None)?.rows.into_iter().map(|row| {
+                row.iter().zip(output).map(|(v, (column, t))| v.cast(t).map_err(|e| format!("Column {column}: {e}"))).collect()
+            }).collect::<Result<Vec<Vec<V>>>>()?;
+            rows.sort_by(|a, b| {
+                for &k in key {
+                    let found = order(&a[k], &b[k], false);
+                    if found != std::cmp::Ordering::Equal { return found; }
+                }
+                std::cmp::Ordering::Equal
+            });
+            Ok(rows)
+        }).collect()
     }
 
     /// The column every read is partitioned by.
@@ -1355,6 +1373,23 @@ impl Derivation {
     pub fn read_columns(&self) -> Vec<(String, Vec<String>)> {
         self.reads.iter().map(|(name, columns)| (name.clone(), columns.iter().map(|(c, _)| c.clone()).collect())).collect()
     }
+}
+
+/// A table's columns and the places of its key columns, its select giving exactly those columns in order.
+fn table_of(columns: &J, key: &J, selected: Vec<String>, what: &str) -> Result<(Vec<(String, T)>, Vec<usize>)> {
+    let output = typed_columns(columns, what, true)?;
+    if selected != output.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>() {
+        return Err(format!("{what}: the select gives the table's columns, in order: the table's columns are {:?}", output.iter().map(|(c, _)| c).collect::<Vec<_>>()));
+    }
+    let key = list(key).iter().map(|k| {
+        let k = k.as_str().unwrap_or_default();
+        output.iter().position(|(c, _)| c == k).ok_or_else(|| format!("{what}: the key column {k:?} is none of its columns"))
+    }).collect::<Result<Vec<usize>>>()?;
+    Ok((output, key))
+}
+
+fn rows_json(rows: Vec<Vec<V>>) -> J {
+    J::Array(rows.into_iter().map(|row| J::Array(row.iter().map(V::to_json).collect())).collect())
 }
 
 /// Check a plan without evaluating it.

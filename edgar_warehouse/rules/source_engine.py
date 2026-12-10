@@ -249,8 +249,9 @@ class DerivationEngine:
         """Each read's columns a partition sends, in order: the ones the build names, and the partition."""
         return self._engine.read_columns
 
-    def evaluate(self, partition: Mapping[str, list[list]]) -> list[list]:
-        """The table's rows for one partition: `partition` holds each read's rows, cells in the read's column order."""
+    def evaluate(self, partition: Mapping[str, list[list]]) -> list[list[list]]:
+        """Each table's rows for one partition, from one evaluation of the steps: the build's own table, then each of
+        `also`; `partition` holds each read's rows, cells in the read's column order."""
         return json.loads(self._engine.evaluate(json.dumps(partition, ensure_ascii=False, allow_nan=False)))
 
 
