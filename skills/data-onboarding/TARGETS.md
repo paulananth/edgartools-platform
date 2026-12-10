@@ -151,7 +151,9 @@ Every step says what differs for each target.
     typed `values` (a rules file beside the spec may hold them, `from: {file,
     at}`) and `lookups` of each key's master fields; the grammar is in
     `silver_writer/derived.py`. Its `derive` step names only `silver` and
-    `reads`.
+    `reads`. Two tables made from the same steps write them once: the second
+    spec's build is `steps_of: <table>` and its own `select`, and reading its
+    spec file takes that table's build from the spec file beside it.
   - **The engine evaluates a build, one partition at a time.** Python reads
     each declared table for a batch of partition values (only the columns the
     build names), the engine (`source_contract.Derivation`) evaluates, and the

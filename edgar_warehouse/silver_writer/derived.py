@@ -18,6 +18,10 @@ partitions through the store's own code, sends the engine each partition's rows,
   (each gives the same columns);
 - `select`: the query that gives the table's rows, one output column for each of the table's columns, in order.
 
+A spec file's build may instead be `steps_of: <table>` and its own `select`: reading the spec file takes that table's
+build from its spec file beside it, so two tables made from the same steps write them once; the build keeps
+`steps_of`, and a declaration only the other table's select reads is no leftover.
+
 A query is `from` (`{source, as}`), `join` (a list of `{source, as, on, left}`), `where`, `group_by`, `having`,
 `distinct` and `columns`: a list of one-entry mappings, each output column's name and its expression, in order (a list,
 since a store's registry may keep a mapping's keys in any order). An expression is:
@@ -63,9 +67,11 @@ def check(spec: dict, read) -> str:
 
 
 def resolve(spec: dict, folder: Path) -> dict:
-    """The spec with each value it takes from a rules file (`from: {file, at}`, the file beside the spec) read in."""
+    """The spec with what it takes from beside it read in: another spec's build (`steps_of`) and each value from a
+    rules file (`from: {file, at}`)."""
     from edgar_warehouse.rules import files
 
+    _take_steps(spec, folder)
     for name, value in ((spec.get("build") or {}).get("values") or {}).items():
         if not isinstance(value, dict) or "from" not in value:
             continue
@@ -85,6 +91,30 @@ def resolve(spec: dict, folder: Path) -> dict:
         else:
             value["value"] = found
     return spec
+
+
+def _take_steps(spec: dict, folder: Path) -> None:
+    """A build naming `steps_of: <table>` takes that table's build from its spec file beside this one (its reads,
+    partition, values, lookups and steps) and keeps its own select: the steps are written once."""
+    from edgar_warehouse.rules import files
+
+    build = spec.get("build")
+    if not isinstance(build, dict) or "steps_of" not in build:
+        return
+    if set(build) != {"steps_of", "select"}:
+        raise Blocked(f"silver.{spec.get('table')}: a build that takes another's steps holds only steps_of and select")
+    named = build["steps_of"]
+    found = [body for path in sorted(folder.glob("silver-*.yaml"))
+             if (body := files.load(path)).get("table") == named]
+    if not found:
+        raise Blocked(f"silver.{spec.get('table')} takes the steps of {named}, but no spec file beside it holds {named}")
+    other = found[0].get("build")
+    if not isinstance(other, dict):
+        raise Blocked(f"silver.{spec.get('table')} takes the steps of {named}, but {named} has no build")
+    if "steps_of" in other:
+        raise Blocked(f"silver.{spec.get('table')}: {named} takes its steps from another; name the build that writes them")
+    # steps_of stays: what the other build declares for its own select is no leftover of this one.
+    spec["build"] = {**{k: v for k, v in other.items() if k != "select"}, "steps_of": named, "select": build["select"]}
 
 
 # --- running it ------------------------------------------------------------------------------------------------------

@@ -1079,9 +1079,11 @@ impl Derivation {
         let plan: J = serde_json::from_str(plan).map_err(|e| format!("A derivation plan is JSON: {e}"))?;
         let build = plan["build"].clone();
         let map = build.as_object().ok_or("A build is a mapping")?;
-        let allowed = ["reads", "steps", "select", "values", "lookups", "partition"];
-        if !["reads", "steps", "select"].iter().all(|k| map.contains_key(*k)) || map.keys().any(|k| !allowed.contains(&k.as_str())) {
-            return Err("A build holds reads, steps and select (and optionally values, lookups and partition)".into());
+        let allowed = ["reads", "steps", "select", "values", "lookups", "partition", "steps_of"];
+        if !["reads", "steps", "select"].iter().all(|k| map.contains_key(*k)) || map.keys().any(|k| !allowed.contains(&k.as_str()))
+            || map.get("steps_of").is_some_and(|s| !s.as_str().is_some_and(name_ok))
+        {
+            return Err("A build holds reads, steps and select (and optionally values, lookups, partition and steps_of, the table whose steps it takes)".into());
         }
         let partition = build["partition"].as_str().or(plan["partition"].as_str()).filter(|p| name_ok(p))
             .ok_or("A build names its partition: the column every read holds, each partition evaluated alone")?.to_string();
@@ -1232,7 +1234,8 @@ impl Derivation {
             .chain(build["values"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
             .chain(build["lookups"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
             .filter(|n| !checker.used.contains(n)).collect();
-        if !unused.is_empty() {
+        // A build that takes another table's steps (steps_of) may leave unread what that table's select reads.
+        if !unused.is_empty() && !map.contains_key("steps_of") {
             unused.sort();
             return Err(format!("A build declares what it never reads: {unused:?}"));
         }

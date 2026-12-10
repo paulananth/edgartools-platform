@@ -448,3 +448,21 @@ fn a_query_sql_would_refuse_or_that_would_repeat_rows_in_every_partition_is_refu
         "select": {"from": {"source": "grown", "as": "g"}, "columns": [{"pair_key": "g.pair_key"}]}});
     assert!(refused(recursive, kinds()).contains("start does too"));
 }
+
+
+#[test]
+fn a_build_that_takes_another_s_steps_may_leave_their_declarations_unread() {
+    // The steps declare `kept`, which only the other table's select reads.
+    let build = |taken: bool| {
+        let mut build = json!({"reads": ["part"], "values": {"kept": {"columns": [{"name": "line", "type": "BIGINT"}], "rows": [[1]]}},
+            "steps": [{"name": "lines", "query": {"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]}}],
+            "select": {"from": {"source": "lines", "as": "l"}, "group_by": ["l.pair_key"],
+                       "columns": [{"pair_key": "l.pair_key"}, {"n": {"count": "*"}}]}});
+        if taken { build["steps_of"] = json!("pair_lines"); }
+        build
+    };
+    let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "BIGINT"}]);
+    assert!(refused(build(false), columns.clone()).contains("A build declares what it never reads"));
+    let derivation = Derivation::new(&plan(build(true), columns)).unwrap();
+    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a",4]]"#);
+}
