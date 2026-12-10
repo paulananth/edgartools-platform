@@ -1,8 +1,7 @@
 # bookkeeping: Define one responsibility
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P1
 Blocked by: 01, 19
 Labels: wayfinder:task
@@ -37,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record owned decisions, inputs and outputs in [Bookkeeping's owner table](../../../skills/bookkeeping/SKILL.md#decisions-artifacts-and-handoffs), checked against the control specification. (2026-12-09 21:21 ET)
 - [x] Assign configuration, control, worker verification, delivery and operational recovery to their owners; record both ends of the handoffs in the [shared ownership index](../../../skills/data-platform/OWNERSHIP.md#the-contract). (2026-12-09 21:21 ET)
 - [x] Trace a verified step, worker failure, restart and configured run-grain target in [Retained evidence](#retained-evidence). Reuse the linked disposable coverage rather than running a new load. (2026-12-09 21:21 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the guidance in [PR #2539](https://github.com/paulananth/edgartools-platform/pull/2539). Link validation, 198 genericity/skill-text checks and 58 ownership/bundle/control-contract checks passed. (2026-12-09 21:22 ET)
 - [x] Learning → skill: [Decisions, artifacts and handoffs](../../../skills/bookkeeping/SKILL.md#decisions-artifacts-and-handoffs) distinguishes worker verification, Bookkeeping admission and durable Journal receipt; [Grain](../../../skills/bookkeeping/SKILL.md#grain-how-much-bookkeeping-a-target-uses) states what survives when there are no unit records. Verified against both retained execution paths. (2026-12-09 21:21 ET)
 
 ## Answer
