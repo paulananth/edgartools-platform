@@ -293,7 +293,7 @@ def test_a_build_takes_another_spec_s_steps_and_keeps_its_own_select(tmp_path):
     total = SPEC["build"]
     assert {k: taken[k] for k in ("reads", "partition", "values", "steps")} == {
         k: total[k] for k in ("reads", "partition", "values", "steps")}
-    assert taken["select"] == COUNTED and taken["steps_of"] == "pair_total"
+    assert taken["select"] == COUNTED and taken["steps_of"] == {"table": "pair_total", "select": total["select"]}
     assert files.check_builds(None, rules) == {"silver:pair_total": "ok", "silver:pair_count": "ok"}
 
 
@@ -312,6 +312,15 @@ def test_a_build_that_takes_steps_it_cannot_have_is_refused(tmp_path, named, ext
     path.write_text(files.dumps(body))
     with pytest.raises(Blocked, match=refused):
         spec_file(path, None)
+
+
+def test_two_spec_files_naming_the_table_whose_steps_are_taken_are_refused(tmp_path):
+    from edgar_warehouse.rules import files
+
+    folder, _ = _steps_of_folder(tmp_path, COUNTED)
+    (folder / "silver-pair-total-copy.yaml").write_text(files.dumps(SPEC))
+    with pytest.raises(Blocked, match="2 spec files beside it hold pair_total"):
+        spec_file(folder / "silver-pair-count.yaml", None)
 
 
 def test_a_build_takes_the_steps_of_a_build_that_writes_its_own(tmp_path):

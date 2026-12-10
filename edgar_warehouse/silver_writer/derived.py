@@ -20,7 +20,7 @@ partitions through the store's own code, sends the engine each partition's rows,
 
 A spec file's build may instead be `steps_of: <table>` and its own `select`: reading the spec file takes that table's
 build from its spec file beside it, so two tables made from the same steps write them once; the build keeps
-`steps_of`, and a declaration only the other table's select reads is no leftover.
+`steps_of: {table, select}`, that table's select, checked with the rest, so what only it reads is no leftover.
 
 A query is `from` (`{source, as}`), `join` (a list of `{source, as, on, left}`), `where`, `group_by`, `having`,
 `distinct` and `columns`: a list of one-entry mappings, each output column's name and its expression, in order (a list,
@@ -99,8 +99,8 @@ def _take_steps(spec: dict, folder: Path) -> None:
     from edgar_warehouse.rules import files
 
     build = spec.get("build")
-    if not isinstance(build, dict) or "steps_of" not in build:
-        return
+    if not isinstance(build, dict) or not isinstance(build.get("steps_of"), str):
+        return  # no steps taken, or taken already
     if set(build) != {"steps_of", "select"}:
         raise Blocked(f"silver.{spec.get('table')}: a build that takes another's steps holds only steps_of and select")
     named = build["steps_of"]
@@ -108,13 +108,16 @@ def _take_steps(spec: dict, folder: Path) -> None:
              if (body := files.load(path)).get("table") == named]
     if not found:
         raise Blocked(f"silver.{spec.get('table')} takes the steps of {named}, but no spec file beside it holds {named}")
+    if len(found) > 1:
+        raise Blocked(f"silver.{spec.get('table')} takes the steps of {named}, but {len(found)} spec files beside it hold {named}")
     other = found[0].get("build")
     if not isinstance(other, dict):
         raise Blocked(f"silver.{spec.get('table')} takes the steps of {named}, but {named} has no build")
     if "steps_of" in other:
         raise Blocked(f"silver.{spec.get('table')}: {named} takes its steps from another; name the build that writes them")
-    # steps_of stays: what the other build declares for its own select is no leftover of this one.
-    spec["build"] = {**{k: v for k, v in other.items() if k != "select"}, "steps_of": named, "select": build["select"]}
+    # steps_of carries the other table's select: what only it reads is no leftover of this build.
+    spec["build"] = {**{k: v for k, v in other.items() if k != "select"},
+                     "steps_of": {"table": named, "select": other.get("select")}, "select": build["select"]}
 
 
 # --- running it ------------------------------------------------------------------------------------------------------

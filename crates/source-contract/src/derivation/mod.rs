@@ -1081,9 +1081,10 @@ impl Derivation {
         let map = build.as_object().ok_or("A build is a mapping")?;
         let allowed = ["reads", "steps", "select", "values", "lookups", "partition", "steps_of"];
         if !["reads", "steps", "select"].iter().all(|k| map.contains_key(*k)) || map.keys().any(|k| !allowed.contains(&k.as_str()))
-            || map.get("steps_of").is_some_and(|s| !s.as_str().is_some_and(name_ok))
+            || map.get("steps_of").is_some_and(|s| !s["table"].as_str().is_some_and(name_ok) || !s["select"].is_object()
+                || s.as_object().is_some_and(|m| m.len() != 2))
         {
-            return Err("A build holds reads, steps and select (and optionally values, lookups, partition and steps_of, the table whose steps it takes)".into());
+            return Err("A build holds reads, steps and select (and optionally values, lookups, partition and steps_of, the table whose steps it takes and that table's select)".into());
         }
         let partition = build["partition"].as_str().or(plan["partition"].as_str()).filter(|p| name_ok(p))
             .ok_or("A build names its partition: the column every read holds, each partition evaluated alone")?.to_string();
@@ -1230,12 +1231,16 @@ impl Derivation {
         if selected != output.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>() {
             return Err(format!("The select gives the table's columns, in order: the table's columns are {:?}", output.iter().map(|(c, _)| c).collect::<Vec<_>>()));
         }
+        // A build that takes another table's steps (steps_of) carries that table's select, checked here: what only it
+        // reads is no leftover of this build.
+        if let Some(other) = map.get("steps_of") {
+            checker.query(&other["select"], &[], false)?;
+        }
         let mut unused: Vec<String> = read_names.iter().cloned()
             .chain(build["values"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
             .chain(build["lookups"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
             .filter(|n| !checker.used.contains(n)).collect();
-        // A build that takes another table's steps (steps_of) may leave unread what that table's select reads.
-        if !unused.is_empty() && !map.contains_key("steps_of") {
+        if !unused.is_empty() {
             unused.sort();
             return Err(format!("A build declares what it never reads: {unused:?}"));
         }
