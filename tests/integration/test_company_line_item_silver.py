@@ -4,6 +4,7 @@ line item and fiscal year. Every name and number here is invented."""
 from __future__ import annotations
 
 import copy
+import shutil
 from decimal import Decimal
 
 import pytest
@@ -97,10 +98,10 @@ FACTS = [
 ]
 
 
-@pytest.fixture(params=["query", "configured", "together"])
+@pytest.fixture(params=["each", "together"])
 def built(postgres, request):
-    """Both tables built by the line items' SQL query, by the builds their specs declare (`derived.run`), or by one
-    evaluation of the steps they share (`together`)."""
+    """Both tables built by the builds their specs declare (`derived.run`), each alone or from one evaluation of the
+    steps they share (`together`)."""
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
@@ -109,10 +110,7 @@ def built(postgres, request):
                      "silver-company-line-item-input.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
-        if request.param == "query":
-            result = line_items.build(runtime, sink)
-            line_items.build(runtime, sink, table="company_line_item_input")
-        elif request.param == "configured":
+        if request.param == "each":
             result = derived.run(runtime, None, sink, "company_line_item")["company_line_item"]
             derived.run(runtime, None, sink, "company_line_item_input")
         else:
@@ -233,3 +231,30 @@ def test_a_rebuild_of_the_changed_companies_equals_a_rebuild_of_every_company(po
         whole = _store(owner, runtime, FACTS + later, change_list=False)
     strip = lambda rows: [tuple(v for v in row if not hasattr(v, "tzinfo")) for row in rows]  # the landing time differs
     assert {k: strip(v) for k, v in changed["held"].items()} == {k: strip(v) for k, v in whole["held"].items()}
+
+
+def test_a_changed_list_changes_the_chosen_concept(postgres, tmp_path):
+    """The map is the build's configuration: put SalesRevenueNet before the contract revenue in revenue's list and the
+    year's revenue is SalesRevenueNet's 520, not the contract revenue's 500, with no code changed."""
+    folder = tmp_path / "sec.company-facts"
+    shutil.copytree(FOLDER, folder)
+    lists = folder / "line-items.yaml"
+    first = "{line_item: revenue, taxonomy: us-gaap, position: 2, concept: RevenueFromContractWithCustomerExcludingAssessedTax}"
+    later = "{line_item: revenue, taxonomy: us-gaap, position: 4, concept: SalesRevenueNet}"
+    text_ = lists.read_text()
+    assert first in text_ and later in text_
+    lists.write_text(text_.replace(first, first.replace("position: 2", "position: 4"))
+                     .replace(later, later.replace("position: 4", "position: 2")))
+    admin, _ = postgres
+    with silver_database(admin) as (owner, runtime):
+        silver.init(owner, runtime_role=RUNTIME)
+        for name in ("silver-company-fact.yaml", "silver-company-split.yaml"):
+            silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
+        silver.register(owner, spec_file(folder / "silver-company-line-item.yaml", None), runtime_role=RUNTIME)
+        sink = PostgresSink(runtime)
+        land(sink, "company_fact", copy.deepcopy(FACTS))
+        derived.run(runtime, None, sink, "company_line_item")
+        with runtime.connect() as conn:
+            chosen = conn.execute(text("SELECT concept, value FROM silver.company_line_item WHERE company_key = :c "
+                                       "AND fiscal_year = 2025 AND line_item = 'revenue'"), {"c": US}).one()
+    assert (chosen.concept, chosen.value) == ("SalesRevenueNet", Decimal("520"))

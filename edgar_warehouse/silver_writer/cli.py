@@ -54,11 +54,6 @@ def _handle(args):
             from edgar_warehouse.workers import silver_derive
 
             result = silver_derive.rebuild(engine("silver"), engine("mdm"), every=args.all)
-        elif args.silver_command == "line-items":
-            from edgar_warehouse.financials import line_items
-
-            silver_engine = engine("silver")
-            result = line_items.build(silver_engine, DatabaseSink(silver_engine))
         elif args.silver_command == "links":
             from datetime import datetime, timezone
 
@@ -132,8 +127,6 @@ def _commands(parser):
     landed.add_argument("table")
     landed.add_argument("rows", type=Path, help="Flat rows: a .jsonl, .csv or .parquet file")
     landed.set_defaults(handler=_handle)
-    built = commands.add_parser("line-items", help="Build company_line_item from company_fact by line-items.yaml")
-    built.set_defaults(handler=_handle)
     derived = commands.add_parser("derive", help="Build every derived table once, after loads that deferred their builds")
     derived.add_argument("--all", action="store_true",
                          help="Rebuild every partition, not only those the change list names (a damaged table)")

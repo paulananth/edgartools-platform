@@ -1759,8 +1759,9 @@ def test_a_deliverys_facts_and_revision_are_its_own_beside_the_subpipelines(tmp_
 def test_the_load_jobs_hold_nothing_of_one_file():
     """A file's date, count or revision is beside its folder in `inputs.yaml`; the load jobs hold only how a target is loaded."""
     body = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())
+    company = {"capture_run": "fresh-v1-company", "catalog_run": "fresh-v1-catalog", "load_mode": "default"}
     assert [(s["name"], s.get("facts")) for s in body["subpipelines"] if s.get("facts")] == [
-        ("company", {"capture_run": "fresh-v1-company", "catalog_run": "fresh-v1-catalog", "load_mode": "default"})]
+        ("company", company), ("company-named", company)]  # the same source's load, its named deliveries alone
     assert not [s["name"] for s in body["subpipelines"] if "revision" in s]
 
 
@@ -3252,3 +3253,15 @@ def test_a_plan_of_a_document_no_folder_lists_says_so_instead_of_failing(tmp_pat
     monkeypatch.setenv(chain.DOCUMENTS, "9.json")
 
     assert chain.plan(subpipeline, {}) == "Load stopped: a: no captured folder lists 9.json"
+
+
+def test_a_load_naming_one_of_two_subpipelines_of_one_source_and_target_takes_the_one_it_names(tmp_path, monkeypatch):
+    """A subpipeline the load does not name claims no source and target: before it could, a priority 1 subpipeline of the
+    same pair, outside the load, left the named one never ready and every lane waiting."""
+    state = tmp_path / "state.log"
+    state.write_text("12-10 16:38:53 ET load begins: named\n")
+    checked(monkeypatch, chain, "external_loads", set)
+    whole = {**_subpipeline("whole", source="one"), "priority": 1}
+    named = _subpipeline("named", source="one")
+    taken, more = chain.take([whole, named], state, "1")
+    assert taken is not None and taken["name"] == "named"

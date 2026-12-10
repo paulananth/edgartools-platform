@@ -138,6 +138,30 @@ def test_a_date_is_captured_into_the_folder_the_company_load_reads_with_its_obse
         ("sec.submissions.company/daily-20261130", "2026-12-01T12:00:00+00:00", 2026120112000000000)]
 
 
+def test_named_companies_are_captured_into_a_named_folder_the_company_load_reads(tmp_path):
+    """Companies no captured day names (their filings fall outside the days captured) are captured by their CIKs: the
+    capture file's documents for each, once, into a folder of its own that is no captured date."""
+    asked = provider()
+    counts = capture.capture_named(str(tmp_path), [2000001, 15, 2000002, 15], asked, clock=lambda: NOON)
+    assert counts == {"folder": "sec.submissions.company/named-20261201", "companies": 3, "files": 3, "missing": 1,
+                      "requests": 4}
+    folder = tmp_path / "sec.submissions.company/named-20261201"
+    _, receipts = raw_capture.receipts(raw_capture.located(folder))
+    assert sorted(receipts) == [
+        "warehouse/bronze/reference/sec/company_tickers_exchange/2026/12/01/company_tickers_exchange.json",
+        "warehouse/bronze/submissions/sec/cik=15/main/2026/12/01/CIK0000000015.json",
+        "warehouse/bronze/submissions/sec/cik=2000001/main/2026/12/01/CIK0002000001.json"]
+    assert capture.captured(str(tmp_path)) == set()  # the daily capture still asks for every date
+
+    spec = importlib.util.spec_from_file_location("load_jobs_for_named", ROOT / "skills/data-operations/scripts/load_jobs.py")
+    jobs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(jobs)
+    jobs.CAPTURES = str(tmp_path)
+    company = jobs.loads({step["name"]: step for step in jobs.load_jobs()}["company"])
+    assert [(one["capture"], one.get("revision")) for one in company][1:] == [
+        ("sec.submissions.company/named-20261201", 2026120112000000000)]
+
+
 def test_ownership_captures_every_named_form_and_amendment_for_all_three_targets(tmp_path, monkeypatch, capsys):
     forms = ("3", "3/A", "4", "4/A", "5", "5/A")
     paths = [f"edgar/data/42/0000000042-26-{n:06d}.txt" for n in range(1, 7)]

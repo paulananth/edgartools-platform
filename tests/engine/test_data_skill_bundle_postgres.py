@@ -287,8 +287,8 @@ print(json.dumps({{"shipped": shipped, "modules": modules, "absent": absent, "ru
     found = json.loads(result.stdout)
     twice = [path for path, count in Counter(found["shipped"]).items() if count > 1]
     assert twice == []
-    assert found["absent"] == {}  # `silver line-items` failed so: financials was not shipped (ticket 48)
-    assert all(found["rules_read"])  # `silver line-items` failed so: its line-items.yaml was looked for beside a checkout (ticket 48)
+    assert found["absent"] == {}  # the financials package ships in the bundle
+    assert all(found["rules_read"])  # line-items.yaml is read from the bundle, not beside a checkout
     assert {"edgar_warehouse.cli", "edgar_warehouse.workers.source_read", "edgar_warehouse.mastering.merge",
             "edgar_warehouse.rules.cli", "edgar_warehouse.database_connections", "edgar_warehouse.database_types",
             "edgar_warehouse.rdm.storage", "edgar_warehouse.rdm.mysql_migration"} <= set(found["modules"])

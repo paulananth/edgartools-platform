@@ -1,0 +1,39 @@
+# The platform ships with no source
+
+Status: open
+Labels: wayfinder:map
+
+## Destination
+
+The platform installs, initializes, checks and runs with no source configured: no code path, test fixture the product
+ships, command or default names a provider, a source, or a table of one. The SEC configuration (its sources, merge rules,
+Gold objects, mirror list and provider entry) is a source pack installed beside the platform, and a fresh install without it
+passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
+
+## Notes
+
+- Operator, 2026-12-10: "anthing else is pending before we productize the platform without data"; "Yes" to charting
+  this map, after the hosted Gold rebuild.
+- Skills: data-platform (install, init, readiness), data-onboarding (a source added as configuration), data-operations
+  (loads), aws-snowflake-operations (Gold), codebase-design and gof-refactor-reviewer for the code that moves out.
+- Standing rules that bind every ticket: configuration only for a source (no source's name in code); build generic; the
+  platform is database neutral; say what is.
+- Work already charted elsewhere is not repeated here: the config-only-tables map removes the SEC financials code
+  (`edgar_warehouse/financials/`, the derive worker's Python builds; its tickets 03, 04 and 05) and the master-side code
+  (its tickets 06 to 09); the onboarding-skill-effectiveness map (Codex) the skills' effectiveness. This map's last
+  ticket waits for both.
+
+## Decisions so far
+
+## Not yet specified
+
+- What else names a source once the tickets below land: the first ticket's empty install will show it; each finding
+  becomes a ticket.
+- The test fixtures that carry SEC shapes (invented values, real source names): which ship with the product's tests and
+  which move with the pack.
+- How a customer's own source pack is versioned and upgraded beside the platform's.
+
+## Out of scope
+
+- Loading any data: the SEC data the hosted stores hold stays as it is; its open tickets (fact-companies-without-master,
+  gold-readiness 18) are their own.

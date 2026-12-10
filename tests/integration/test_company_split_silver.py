@@ -9,7 +9,6 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.financials import line_items
 from edgar_warehouse.silver_writer import database as silver
 from edgar_warehouse.silver_writer import derived
 from edgar_warehouse.silver_writer.cli import spec_file
@@ -57,9 +56,9 @@ FACTS = [
 ]
 
 
-@pytest.fixture(params=["query", "configured"])
-def built(postgres, request):
-    """The line items built by their SQL query, or by the build their spec declares (`derived.run`)."""
+@pytest.fixture
+def built(postgres):
+    """The line items built by the build their spec declares (`derived.run`), after the splits."""
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
@@ -68,10 +67,7 @@ def built(postgres, request):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
         derived.run(runtime, None, sink, "company_split")
-        if request.param == "query":
-            line_items.build(runtime, sink)
-        else:
-            derived.run(runtime, None, sink, "company_line_item")
+        derived.run(runtime, None, sink, "company_line_item")
         with runtime.connect() as conn:
             splits = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_split"))]
             rows = {(r.company_key, r.fiscal_year, r.line_item): dict(r._mapping)

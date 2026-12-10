@@ -30,10 +30,17 @@ TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-compa
           "silver-company-measure.yaml", "silver-company-measure-input.yaml")
 
 
-def envelope(build, checks=("silver.derived",)):
-    wrote = silver_derive.BUILDS.get(build)
-    return {"checks": list(checks), "output": f"memory://{build}.json",
-            "keys": {"unit": build, "build": build, "silver": wrote, "reads": (silver_derive.SOURCES.get(build) or [None])[0]},
+# A table whose spec declares its build: the unit names the table and the table it reads, and no build.
+DECLARED = {"company_line_item": "company_fact", "company_line_item_input": "company_fact"}
+
+
+def envelope(unit, checks=("silver.derived",)):
+    if unit in DECLARED:
+        keys = {"unit": unit, "silver": unit, "reads": DECLARED[unit]}
+    else:
+        keys = {"unit": unit, "build": unit, "silver": silver_derive.BUILDS.get(unit),
+                "reads": (silver_derive.SOURCES.get(unit) or [None])[0]}
+    return {"checks": list(checks), "output": f"memory://{unit}.json", "keys": keys,
             "input": {"uri": "memory://in.json", "sha256": "invented"}}
 
 
@@ -61,27 +68,27 @@ def silver_store(postgres, monkeypatch):
 def test_line_items_are_rebuilt_from_the_facts_and_the_verifier_reads_them_back(silver_store):
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
     store = Artifacts()
-    out = silver_derive.execute(envelope("line_items"), store)
+    out = silver_derive.execute(envelope("company_line_item"), store)
     receipt = json.loads(store.written[out["uri"]])
     with silver_store.connect() as conn:
         held = conn.execute(text("SELECT count(*) FROM silver.company_line_item")).scalar()
     assert receipt["rows"] == held > 0 and receipt["table"] == "company_line_item"
     again = Artifacts()
-    silver_derive.execute(envelope("line_items"), again)  # a second run rebuilds the same table
+    silver_derive.execute(envelope("company_line_item"), again)  # a second run rebuilds the same table
     assert again.written == store.written
-    assert silver_derive.check({**envelope("line_items"), "candidate": {"uri": out["uri"], "sha256": "x"}}, store) == (
+    assert silver_derive.check({**envelope("company_line_item"), "candidate": {"uri": out["uri"], "sha256": "x"}}, store) == (
         {"silver.derived": True}, [])
 
 
 def test_the_verifier_refuses_a_table_that_no_longer_matches_its_receipt(silver_store):
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
     store = Artifacts()
-    out = silver_derive.execute(envelope("line_items"), store)
+    out = silver_derive.execute(envelope("company_line_item"), store)
     with silver_store.begin() as conn:
         conn.execute(text("DELETE FROM silver.company_line_item WHERE ctid IN "
                           "(SELECT ctid FROM silver.company_line_item LIMIT 1)"))
     with pytest.raises(ValueError, match="differs from the table"):
-        silver_derive.check({**envelope("line_items"), "candidate": {"uri": out["uri"], "sha256": "x"}}, store)
+        silver_derive.check({**envelope("company_line_item"), "candidate": {"uri": out["uri"], "sha256": "x"}}, store)
 
 
 def test_a_build_without_the_master_database_is_refused(silver_store, monkeypatch):
@@ -102,7 +109,7 @@ def test_measures_are_rebuilt_from_the_line_items(silver_store):
 def test_each_input_table_is_its_own_build_over_the_same_query(silver_store):
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
     land(PostgresSink(silver_store), "company_line_item", copy.deepcopy(measure_tests.LINES))
-    for build, table in (("line_item_inputs", "company_line_item_input"), ("measure_inputs", "company_measure_input")):
+    for build, table in (("company_line_item_input", "company_line_item_input"), ("measure_inputs", "company_measure_input")):
         store = Artifacts()
         out = silver_derive.execute(envelope(build), store)
         receipt = json.loads(store.written[out["uri"]])
@@ -115,23 +122,27 @@ def test_an_unknown_build_or_check_is_refused(silver_store):
     with pytest.raises(ValueError, match="builds one of"):
         silver_derive.execute(envelope("other"), Artifacts())
     with pytest.raises(ValueError, match="verifies silver.derived only"):
-        silver_derive.execute(envelope("line_items", checks=("x",)), Artifacts())
+        silver_derive.execute(envelope("company_line_item", checks=("x",)), Artifacts())
 
 
 def test_a_build_that_gives_no_rows_from_a_source_that_holds_rows_is_refused(silver_store, monkeypatch):
-    from edgar_warehouse.financials import line_items
+    from edgar_warehouse.silver_writer import derived
 
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
-    checked(monkeypatch, line_items, "build", lambda *a, **k: {})  # a build that wrote nothing
+    checked(monkeypatch, derived, "run", lambda *a, **k: {})  # a build that wrote nothing
     with pytest.raises(ValueError, match="is empty although"):
-        silver_derive.execute(envelope("line_items"), Artifacts())
+        silver_derive.execute(envelope("company_line_item"), Artifacts())
 
 
 def test_a_unit_that_names_other_tables_than_its_build_is_refused(silver_store):
-    wrong = envelope("line_items")
-    wrong["keys"]["reads"] = "company_line_item"
-    with pytest.raises(ValueError, match="writes company_line_item and reads company_fact"):
+    wrong = envelope("measures")
+    wrong["keys"]["reads"] = "company_fact"
+    with pytest.raises(ValueError, match="writes company_measure and reads company_line_item"):
         silver_derive.execute(wrong, Artifacts())
+    declared = envelope("company_line_item")
+    declared["keys"]["reads"] = "company_line_item"
+    with pytest.raises(ValueError, match="reads .*, not company_line_item"):
+        silver_derive.execute(declared, Artifacts())
 
 
 def test_a_snapshot_delivery_of_some_companies_removes_the_others(silver_store):
@@ -343,13 +354,13 @@ class Master2:
 
 def test_a_deferred_build_leaves_the_table_as_it_is_and_its_receipt_says_so(silver_store):
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
-    unit = envelope("line_items")
+    unit = envelope("company_line_item")
     unit["keys"]["deferred"] = "true"
     store = Artifacts()
 
     written = silver_derive.execute(unit, store)
 
-    assert json.loads(store.verified(written)) == {"version": 1, "build": "line_items", "table": "company_line_item",
+    assert json.loads(store.verified(written)) == {"version": 1, "build": "company_line_item", "table": "company_line_item",
                                                    "deferred": True}
     with silver_store.connect() as conn:
         assert conn.execute(text("select count(*) from silver.company_line_item")).scalar() == 0
@@ -370,3 +381,20 @@ def test_one_rebuild_after_the_loads_builds_every_derived_table(silver_store):
 
 def test_a_rebuild_of_a_store_with_no_facts_builds_nothing(silver_store):
     assert silver_derive.rebuild(silver_store, Master()) == {}
+
+
+def test_a_rebuild_builds_a_table_with_the_tables_taking_its_steps_from_one_evaluation(silver_store, monkeypatch):
+    from edgar_warehouse.silver_writer import derived
+
+    land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
+    evaluated, evaluate = [], derived.evaluate
+
+    def counted(silver, spec, *args, **kwargs):
+        evaluated.append(spec["table"])
+        return evaluate(silver, spec, *args, **kwargs)
+
+    monkeypatch.setattr(derived, "evaluate", counted)
+    built = silver_derive.rebuild(silver_store, Master())
+
+    assert evaluated.count("company_line_item") == 1 and "company_line_item_input" not in evaluated
+    assert built["company_line_item"] > 0 and built["company_line_item_input"] > 0

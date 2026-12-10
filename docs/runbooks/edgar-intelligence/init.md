@@ -276,7 +276,7 @@ table to that file):
 
 | Priority | Subpipelines | Why |
 |---|---|---|
-| 1 | `13f-filings`, `registration`, `ipo`, `company`, `nport-security`, `gleif-pairs`, `gleif`, `openfigi-answers` | The critical path: 100 minutes or more of chain behind each (measured: 242, 222, 214, 162, 147, 135, 134 and 111). `company` and `gleif-pairs` hold GLEIF behind them; `13f-filings`, `registration` and `ipo` are among the longest subpipelines and start first |
+| 1 | `13f-filings`, `registration`, `ipo`, `company`, `company-named`, `nport-security`, `gleif-pairs`, `gleif`, `openfigi-answers` | The critical path: 100 minutes or more of chain behind each (measured: 242, 222, 214, 162, 147, 135, 134 and 111). `company` and `gleif-pairs` hold GLEIF behind them, and `company-named` (the same source's named deliveries) holds what `company` holds; `13f-filings`, `registration` and `ipo` are among the longest subpipelines and start first |
 | 2 | `company-facts`, `nport-security-silver`, `person` | 30 to under 100 minutes of chain (measured: 90, 90 and 50): long, but nothing waits on them |
 | 3 | every other subpipeline | Under 30 minutes of chain (the longest measured: 28) |
 

@@ -15,6 +15,14 @@ mirror:
 # a silver column marked `personal` or `sensitive_personal`, and each identifier namespace named here.
 mask: "*********"
 masked_identifiers: [cusip]
+# A source key is never shown on a row whose master is one of these kinds: a Security's key is a CUSIP, or an ISIN that
+# embeds one (operator, 2026-12-10: "cusip can be stored but can't be exposed"; "Every Security source's key").
+masked_source_keys: {kinds: [security], kind: kind, key: source_key}
+# A masked identifier written into a name of these kinds (a source's security name that carries its own CUSIP) shows the
+# mask in its place; the name keeps every other word (operator, 2026-12-10: "Fix any pending data issues").
+masked_in_names: {kinds: [security]}
+# An identifier's value is never shown on a row whose namespace is one of `masked_identifiers` (a Set Aside CUSIP).
+masked_identifier_values: {namespace: namespace, value: value}
 
 # A fact's dimension key is never null: two reserved members, kept apart (GOLD.md).
 members:
