@@ -58,23 +58,31 @@ def lock(conn, spec):
         raise Blocked("Silver currently supports PostgreSQL and MySQL")
 
 
+def _inside(target, within) -> list:
+    """The condition that keeps a snapshot's removals inside the partitions delivered; none for a whole snapshot."""
+    if within is None:
+        return []
+    (column, values), = within.items()
+    return [target.c[column].in_(list(values))]
+
+
 class DatabaseSink:
     """The normal sink: PostgreSQL lands each batch straight into its table; MySQL stages in a permanent table."""
     def __init__(self, engine): self.engine = engine
 
     def spec(self, table): return registered_spec(self.engine, table)
 
-    def write(self, spec, rows):
+    def write(self, spec, rows, within=None):
         # Refuse a supplied spec that differs from the registered authority.
         if spec != self.spec(spec["table"]):
             raise Blocked("Silver delivery spec differs from its registration")
         if self.engine.dialect.name == "postgresql":
-            return self._write_postgres(spec, rows)
+            return self._write_postgres(spec, rows, within)
         if self.engine.dialect.name != "mysql":
             raise Blocked("Silver currently supports PostgreSQL and MySQL")
-        return self._write_mysql(spec, rows)
+        return self._write_mysql(spec, rows, within)
 
-    def _write_mysql(self, spec, rows):
+    def _write_mysql(self, spec, rows, within=None):
         """MySQL stages a delivery in the table's permanent staging table, made at registration (no DDL at run time).
         The staging table is shared, so the table's lock comes first."""
         from sqlalchemy import LargeBinary, cast, literal
@@ -102,7 +110,7 @@ class DatabaseSink:
                         if len(batch) == BATCH:
                             conn.execute(insert(stage), batch); batch = []
                     if batch: conn.execute(insert(stage), batch)
-                    if not count and spec["load_mode"] == "snapshot" and not spec.get("may_be_empty"):
+                    if not count and spec["load_mode"] == "snapshot" and not spec.get("may_be_empty") and within is None:
                         raise Blocked(f"silver.{spec['table']} is a snapshot: an empty delivery would empty it; refused")
                     duplicates = select(func.count()).select_from(stage).group_by(silver_key).having(func.count() > 1)
                     if conn.execute(duplicates.limit(1)).first():
@@ -124,7 +132,8 @@ class DatabaseSink:
                             {**{c: stage.c[c] for c in staged}, **{c: now for c in specs.added_time(spec)}}))
                     deleted = 0
                     if spec["load_mode"] == "snapshot":
-                        deleted = conn.execute(delete(target).where(~exists(select(1).select_from(stage).where(match)))).rowcount
+                        deleted = conn.execute(delete(target).where(~exists(select(1).select_from(stage).where(match)),
+                                                                    *_inside(target, within))).rowcount
                 finally:
                     conn.execute(delete(stage))
         except (DBAPIError, StatementError) as exc:
@@ -132,7 +141,7 @@ class DatabaseSink:
         return {"table": spec["table"], "rows": count, "inserted": inserted, "changed": changed,
                 "deleted": deleted, **updates}
 
-    def _write_postgres(self, spec, rows):
+    def _write_postgres(self, spec, rows, within=None):
         """Each batch straight into silver.<table>, with no staging table: the missing keys are inserted (a key another
         delivery inserted first is left to it), then one query finds the rows that differ, and only those are
         updated. An append table refuses a changed row, and the whole delivery rolls back. A snapshot locks its table,
@@ -214,7 +223,8 @@ class DatabaseSink:
             removed = 0
             with KeySet() as held:
                 held.add(tuple(r) for r in conn.execute(  # streamed: this statement only, never the deletes after it
-                    select(*(cast(target.c[k], Text) for k in keys)).execution_options(stream_results=True, yield_per=10_000)))
+                    select(*(cast(target.c[k], Text) for k in keys)).where(*_inside(target, within))
+                    .execution_options(stream_results=True, yield_per=10_000)))
                 absent, wanted = [], iter(delivered.sorted())
                 ahead = next(wanted, None)
                 for key in held.sorted():
@@ -247,7 +257,7 @@ class DatabaseSink:
                 if batch:
                     merge(conn, batch, delivered if snapshot else None)
                 if snapshot:
-                    if not counts["rows"] and not spec.get("may_be_empty"):
+                    if not counts["rows"] and not spec.get("may_be_empty") and within is None:
                         raise Blocked(f"silver.{spec['table']} is a snapshot: an empty delivery would empty it; refused")
                     counts["deleted"] = remove_absent(conn, delivered)
         except (DBAPIError, StatementError) as exc:

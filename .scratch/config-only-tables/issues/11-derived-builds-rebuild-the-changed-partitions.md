@@ -39,8 +39,12 @@ whose facts it changed, and evaluate a build's steps once for every table that s
   only: both tables in 155.0 s from one evaluation, against 166.2 s and 220.4 s alone (2026-12-10 11:16 ET)
 - [ ] The rebuild builds a table with the tables taking its steps, from one evaluation (with the switch from the SQL:
   a worker unit's lease holds one table, so a unit still builds its own)
-- [ ] The writer replaces a snapshot table's rows within named partitions only, on each store (PostgreSQL, MySQL,
-  SQL Server), with tests on each
+- [x] The writer replaces a snapshot table's rows within named partitions only, on each store silver supports
+  (PostgreSQL, MySQL): `land(..., within={column: values})` makes those partitions' rows the delivery's, keeps the
+  others, refuses a record outside them (a value compared as its text), and refuses `within` on any other load
+  mode, on a column outside the key (a delivered row could move another partition's row), or with no partition or
+  an empty one (review). The two storage tests failed first on both engines (`land()` took no `within`); storage 28 and 28,
+  unit 158 (2026-12-10 11:22 ET)
 - [ ] A load names the partitions it changed in the tables a build reads, and the derived builds evaluate and land
   only those; a store's first build, or a changed build, rebuilds every partition
 - [ ] Measured: the first full build and a daily rebuild against the load window, with the store size
