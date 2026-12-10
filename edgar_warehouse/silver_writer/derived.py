@@ -24,7 +24,8 @@ since a store's registry may keep a mapping's keys in any order). An expression 
 - `alias.column`; a bare name is a single value; a whole number, true, false or null as written; `{decimal: "0.02"}`
   and `{text: "x"}` (a binary float is refused: numbers are exact);
 - `{add|sub|mul|div: [a, b, ...]}`, `{eq|ne|lt|le|gt|ge: [a, b]}`, `{and|or: [...]}`, `{not: a}`, `{is_null: a}`;
-- `{case: {when: [[condition, value], ...], else: value}}`, `{cast: [a, logical type]}`;
+- `{case: {when: [[condition, value], ...], else: value}}`, `{cast: [a, logical type]}`; a choice (`case`,
+  `coalesce`, `lag`, `lead`) has its branches' common type, so a whole number beside a decimal is a decimal;
 - `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`, `{ln: a}` and `{exp: a}` (computed to 60 digits);
 - `{add_days: [date, days]}`, the date that many days later, and `{between: [a, low, high]}`, both ends included;
 - aggregates `{sum|min|max|count|count_distinct: a}` (`count: "*"` counts rows);

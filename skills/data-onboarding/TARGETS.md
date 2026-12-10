@@ -167,7 +167,11 @@ Every step says what differs for each target.
     with no grouping, an aggregate inside another expression's argument.
   - **A build answers as PostgreSQL numeric does, on every store.** Whole
     numbers are 64-bit and overflow is an error; decimals are exact, and a sum
-    of whole numbers is a decimal; logic is three-valued; nulls sort last when
+    of whole numbers is a decimal; `coalesce`, `case`, `lag` and `lead` give
+    their branches' common type, so a whole-number branch beside a decimal is a
+    decimal, and a recursive step's columns keep `start`'s types (the check
+    refuses `then` giving a decimal where `start` gives a whole number: cast
+    `start`'s); logic is three-valued; nulls sort last when
     ascending; a date equals the timestamp of its midnight; values cross into
     the engine as text, never as floats. Three differences are kept and
     listed: text orders by code point, not by a collation; a quotient keeps 40
