@@ -193,13 +193,15 @@ def test_every_silver_spec_of_the_repository_finds_its_master():
         specs.check(spec_file(path, None))
 
 
-def test_only_the_set_aside_table_holds_no_master():
-    """Operator, 2026-11-27: the Set Aside table, which lists records no master holds, is the one exception to "every
-    silver table should join to the appropriate master"."""
+def test_only_the_set_aside_table_and_the_change_list_hold_no_master():
+    """Operator, 2026-11-27: the Set Aside table, which lists records no master holds, is an exception to "every
+    silver table should join to the appropriate master"; operator, 2026-12-10: the change list (`changed_partition`),
+    a control table of partitions to rebuild, is the other ("Yes, a control table")."""
     from edgar_warehouse.rules import files
 
     paths = [*files.sources_root().glob("*/silver-*.yaml"), *(files.ROOT / "silver").glob("silver-*.yaml")]
-    assert [spec["table"] for spec in map(files.load, paths) if spec.get("holds_no_master")] == ["set_aside"]
+    assert sorted(spec["table"] for spec in map(files.load, paths) if spec.get("holds_no_master")) == [
+        "changed_partition", "set_aside"]
 
 
 CHECKS = [

@@ -1,12 +1,13 @@
 """One atomic delivery implementation over typed selected-database storage."""
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from sqlalchemy import and_, delete, exists, func, insert, or_, select, text, update
 from sqlalchemy.exc import DBAPIError, StatementError
 
 from edgar_warehouse.control_contract import Blocked
 from . import spec as specs
-from .storage import registered_spec
+from .storage import registered, registered_spec
 from .tables import bound_row, data_table, staging_name
 
 BATCH = 1000
@@ -58,6 +59,41 @@ def lock(conn, spec):
         raise Blocked("Silver currently supports PostgreSQL and MySQL")
 
 
+CHANGES = "changed_partition"
+
+
+class Changes:
+    """The partitions a delivery changes in a table that registered builds read, recorded in the change list
+    (`changed_partition`) in the delivery's own transaction: each build's partition column's value of every row
+    delivered or removed. A store that has not registered the change list records none, and its builds rebuild whole."""
+
+    def __init__(self, engine, spec, held: dict):
+        self.table = spec["table"]
+        held = held if spec["table"] != CHANGES and CHANGES in held else {}
+        self.watchers = sorted((name, other["build"]["partition"]) for name, other in held.items()
+                               if spec["table"] in ((other.get("build") or {}).get("reads") or []))
+        self.seen = {column: set() for _, column in self.watchers}
+        self.target = data_table(held[CHANGES], engine.dialect.name) if self.watchers else None
+
+    def __bool__(self):
+        return bool(self.watchers)
+
+    def columns(self) -> list[str]:
+        return list(self.seen)
+
+    def add(self, row) -> None:
+        for column, values in self.seen.items():
+            if row[column] is not None:
+                values.add(str(row[column]))
+
+    def record(self, conn) -> None:
+        change, now = uuid4().hex, datetime.now(UTC)
+        rows = [{"build": build, "partition_value": value, "change_id": change, "read_table": self.table,
+                 "recorded_at": now} for build, column in self.watchers for value in sorted(self.seen[column])]
+        for start in range(0, len(rows), BATCH):
+            conn.execute(insert(self.target), rows[start:start + BATCH])
+
+
 def _inside(target, within) -> list:
     """The condition that keeps a snapshot's removals inside the partitions delivered; none for a whole snapshot."""
     if within is None:
@@ -69,6 +105,10 @@ def _inside(target, within) -> list:
 class DatabaseSink:
     """The normal sink: PostgreSQL lands each batch straight into its table; MySQL stages in a permanent table."""
     def __init__(self, engine): self.engine = engine
+
+    def held(self) -> dict:
+        """Every registered spec by table, read for each delivery: which builds read the delivered table now."""
+        return {row["table_name"]: row["spec"] for row in registered(self.engine)}
 
     def spec(self, table): return registered_spec(self.engine, table)
 
@@ -97,6 +137,7 @@ class DatabaseSink:
         silver_key = func.sha2(cast(func.json_array(*key_values), LargeBinary), 256)
         match = and_(target.c._silver_key == silver_key, *(target.c[k] == stage.c[k] for k in spec["key"]))
         differs = lambda fields: or_(*(target.c[c].is_distinct_from(stage.c[c]) for c in fields))
+        changes = Changes(self.engine, spec, self.held())
         try:
             with self.engine.begin() as conn:
                 lock(conn, spec)
@@ -106,6 +147,8 @@ class DatabaseSink:
                     for row in rows:
                         prepared = bound_row(spec, row)
                         batch.append({c: prepared.get(c) for c in staged})
+                        if changes:
+                            changes.add(prepared)
                         count += 1
                         if len(batch) == BATCH:
                             conn.execute(insert(stage), batch); batch = []
@@ -132,8 +175,13 @@ class DatabaseSink:
                             {**{c: stage.c[c] for c in staged}, **{c: now for c in specs.added_time(spec)}}))
                     deleted = 0
                     if spec["load_mode"] == "snapshot":
-                        deleted = conn.execute(delete(target).where(~exists(select(1).select_from(stage).where(match)),
-                                                                    *_inside(target, within))).rowcount
+                        absent = [~exists(select(1).select_from(stage).where(match)), *_inside(target, within)]
+                        if changes:  # MySQL returns no rows from a delete: the removed rows' partitions are read first
+                            for row in conn.execute(select(*(target.c[c] for c in changes.columns())).distinct().where(*absent)):
+                                changes.add(row._mapping)
+                        deleted = conn.execute(delete(target).where(*absent)).rowcount
+                    if changes:
+                        changes.record(conn)
                 finally:
                     conn.execute(delete(stage))
         except (DBAPIError, StatementError) as exc:
@@ -238,10 +286,19 @@ class DatabaseSink:
                     removed += delete_keys(conn, absent)
             return removed
 
+        changes = Changes(self.engine, spec, self.held())
+
         def delete_keys(conn, absent):
             gone = values(*(column(k, Text) for k in keys), name="gone").data(absent)
-            return conn.execute(delete(target).where(exists(select(1).select_from(gone).where(
-                and_(*(target.c[k] == cast(gone.c[k], target.c[k].type) for k in keys)))))).rowcount
+            removing = delete(target).where(exists(select(1).select_from(gone).where(
+                and_(*(target.c[k] == cast(gone.c[k], target.c[k].type) for k in keys)))))
+            if not changes:
+                return conn.execute(removing).rowcount
+            count = 0
+            for row in conn.execute(removing.returning(*(target.c[c] for c in changes.columns()))):
+                changes.add(row._mapping)
+                count += 1
+            return count
 
         try:
             with self.engine.begin() as conn, KeySet() as delivered:
@@ -251,6 +308,8 @@ class DatabaseSink:
                 for row in rows:
                     prepared = bound_row(spec, row)
                     batch.append(tuple(prepared.get(c) for c in written))
+                    if changes:
+                        changes.add(prepared)
                     counts["rows"] += 1
                     if len(batch) == POSTGRES_BATCH:
                         merge(conn, batch, delivered if snapshot else None); batch = []
@@ -260,6 +319,8 @@ class DatabaseSink:
                     if not counts["rows"] and not spec.get("may_be_empty") and within is None:
                         raise Blocked(f"silver.{spec['table']} is a snapshot: an empty delivery would empty it; refused")
                     counts["deleted"] = remove_absent(conn, delivered)
+                if changes:
+                    changes.record(conn)
         except (DBAPIError, StatementError) as exc:
             raise Blocked(delivery_refusal(spec["table"], exc)) from None
         return {"table": spec["table"], **counts}

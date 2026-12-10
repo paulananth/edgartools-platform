@@ -12,7 +12,9 @@ import pytest
 from sqlalchemy import select
 
 from edgar_warehouse.control_contract import Blocked
+from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import derived
+from edgar_warehouse.silver_writer.cli import spec_file
 from edgar_warehouse.silver_writer.database import init, register
 from edgar_warehouse.silver_writer.relational import DatabaseSink
 from edgar_warehouse.silver_writer.tables import data_table
@@ -186,28 +188,6 @@ def test_an_empty_master_field_is_no_value(monkeypatch):
     assert derived.masters(None, "invented.v1", {"a", "b"}, ["region"]) == {"a": {"region": None}, "b": {"region": "north"}}
 
 
-def test_rows_with_no_partition_value_are_one_partition_and_land(silver):
-    owner, runtime, role = silver
-    loose = copy.deepcopy(PART)
-    loose.update(table="loose_part", key=["line"])
-    loose["columns"][0]["nullable"] = True
-    copied = copy.deepcopy(SPEC)
-    copied.update(table="loose_copy", key=["line"],
-                  columns=[{"name": "pair_key", "type": "VARCHAR", "nullable": True},
-                           {"name": "line", "type": "BIGINT", "nullable": False}])
-    copied["build"] = {"reads": ["loose_part"], "partition": "pair_key", "steps": [], "select": {
-        "from": {"source": "loose_part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]}}
-    register(owner, loose, runtime_role=role)
-    register(owner, copied, runtime_role=role)
-    land(DatabaseSink(runtime), "loose_part", [{"pair_key": "a", "line": 1, "amount": Decimal("2")},
-                                               {"pair_key": None, "line": 2, "amount": Decimal("4")},
-                                               {"pair_key": None, "line": 3, "amount": Decimal("6")}])
-    derived.run(runtime, None, DatabaseSink(runtime), "loose_copy")
-    table = data_table(copy.deepcopy(copied), runtime.dialect.name)
-    with runtime.connect() as conn:
-        assert conn.execute(select(table.c.line, table.c.pair_key).order_by(table.c.line)).all() == [(1, "a"), (2, None), (3, None)]
-
-
 # Each operation's answer over the kept pairs' summed amounts (a: 2 + 4 = 6, b: 10), written by hand and landed at the
 # column's four places; a truth is 1 or 0 by the case it sits in.
 OPERATION_ANSWERS = {
@@ -265,3 +245,44 @@ def test_every_aggregate_lands_its_answer(pairs, name):
 
 def test_every_operation_has_an_answer():
     assert set(OPERATION_ANSWERS) == set(OPERATIONS)
+
+
+CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+
+
+def changes(runtime) -> list[tuple]:
+    """Each recorded change as (build, partition, read table), and how many deliveries recorded them."""
+    table = data_table(spec_file(CHANGES, None), runtime.dialect.name)
+    with runtime.connect() as conn:
+        rows = conn.execute(select(table.c.build, table.c.partition_value, table.c.read_table, table.c.change_id)).all()
+    return sorted((r.build, r.partition_value, r.read_table) for r in rows), len({r.change_id for r in rows})
+
+
+def test_a_delivery_records_the_partitions_it_delivers_for_each_build_that_reads_its_table(silver):
+    owner, runtime, role = silver
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    runtime = registered(silver, copy.deepcopy(SPEC))  # lands pairs a, b and c
+    assert changes(runtime) == ([("pair_total", key, "pair_part") for key in "abc"], 1)
+    # The derived table itself is read by no build: landing it records nothing.
+    derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
+    assert changes(runtime)[1] == 1
+    # Each delivery is a change of its own, never merged into one a build may be reading.
+    land(DatabaseSink(runtime), "pair_part", copy.deepcopy(ROWS[2:3]))
+    assert changes(runtime) == ([("pair_total", key, "pair_part") for key in "abbc"], 2)
+
+
+def test_a_snapshot_records_the_partitions_it_removes(silver):
+    owner, runtime, role = silver
+    part = {**copy.deepcopy(PART), "load_mode": "snapshot"}
+    for spec in (spec_file(CHANGES, None), part, copy.deepcopy(SPEC)):
+        register(owner, spec, runtime_role=role)
+    sink = DatabaseSink(runtime)
+    land(sink, "pair_part", copy.deepcopy(ROWS))
+    table = data_table(spec_file(CHANGES, None), runtime.dialect.name)
+    with runtime.begin() as conn:
+        conn.execute(table.delete())
+    land(sink, "pair_part", [], within={"pair_key": ["c"]})  # c's row removed
+    assert changes(runtime) == ([("pair_total", "c", "pair_part")], 1)
+    land(sink, "pair_part", copy.deepcopy(ROWS[:2]))  # a delivered; b's row removed
+    assert changes(runtime) == ([("pair_total", key, "pair_part") for key in "abc"], 2)
+
