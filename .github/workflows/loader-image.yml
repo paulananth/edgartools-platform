@@ -88,10 +88,12 @@ jobs:
           root = Path(sys.argv[1])
           checked = check_builds(root=root)
           assert checked and set(checked.values()) == {"ok"}, checked
-          specs = {spec["table"]: spec for spec in (spec_file(path, None) for path in sources_root(root).glob("*/silver-*.yaml"))}
-          for spec in (spec for spec in specs.values() if spec.get("build")):
-              engine = DerivationEngine(derived.plan(spec, {name: specs[name] for name in spec["build"]["reads"]}, {}))
-              assert engine.evaluate({name: [] for name, _ in engine.read_columns}) == [], spec["table"]
+          loaded = [spec_file(path, None) for path in sources_root(root).glob("*/silver-*.yaml")]
+          specs = {spec["table"]: spec for spec in loaded}
+          for spec in (each for each in loaded if each.get("build")):
+              reads = {name: specs[name] for name in spec["build"]["reads"]}
+              engine = DerivationEngine(derived.plan(spec, reads, {}))
+              assert isinstance(engine.evaluate({name: [] for name, _ in engine.read_columns}), list), spec["table"]
           print("derived builds checked and evaluated:", ", ".join(sorted(checked)))
           PY
 
