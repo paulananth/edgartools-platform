@@ -104,6 +104,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-onboarding: Make the entrypoint executable](issues/21-data-onboarding-entrypoint.md): Five stages route approved inputs to checked source configuration, registration and the Data Operations handoff; optional guides open only for the applicable phase or target.
 - [data-onboarding: Make progress resumable](issues/22-data-onboarding-resume.md): Resume each part from its first unchecked or reopened action in the shared log. Reuse matching evidence, reopen only dependent work, and route execution setup to Bookkeeping and local proof to Data Operations.
 - [data-onboarding: Specify generic verification](issues/23-data-onboarding-generic-verification.md): Verify actual configured loads with exact stored keys and links, prove zero-work replay separately, and distinguish a staged resume from worker recovery.
+- [data-onboarding: Measure effectiveness](issues/24-data-onboarding-effectiveness.md): The revised guidance corrected the interrupted workbook handoff; both arms completed the multi-part handoff. Time to verified configuration was not measured.
 
 ## Not yet specified
 
