@@ -14,7 +14,8 @@ partitions through the store's own code, sends the engine each partition's rows,
 - `lookups`: named fields of each key's master, read from MDM by the key's Dataset Contract (`source_code`), for the
   keys a column of a read table holds (`keys: {table, column}`); its rows are `key` and each field, as text;
 - `steps`: named queries, each reading the reads, values, lookups and earlier steps; a step that builds on its own rows
-  is `recursive: {start, then}`, `then` reading the step itself;
+  is `recursive: {start, then}`, `then` reading the step itself; `union: [query, ...]` keeps every row of each query
+  (each gives the same columns);
 - `select`: the query that gives the table's rows, one output column for each of the table's columns, in order.
 
 A query is `from` (`{source, as}`), `join` (a list of `{source, as, on, left}`), `where`, `group_by`, `having`,
@@ -28,6 +29,9 @@ since a store's registry may keep a mapping's keys in any order). An expression 
   `coalesce`, `lag`, `lead`) has its branches' common type, so a whole number beside a decimal is a decimal;
 - `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`, `{ln: a}` and `{exp: a}` (computed to 60 digits);
 - `{add_days: [date, days]}`, the date that many days later, and `{between: [a, low, high]}`, both ends included;
+  `{days_between: [start, end]}`, the days from start to end; `{month: date}` and `{year: date}`;
+- `{like: [text, pattern]}` (`%` any run of characters, `_` one, a backslash makes the next character itself) and
+  `{concat: [...]}`, the texts joined (an empty value adds nothing, as SQL's `concat()`);
 - aggregates `{sum|min|max|count|count_distinct: a}` (`count: "*"` counts rows);
 - `{window: {function, args, partition_by, order_by}}`, `function` one of `row_number`, `rank`, `lag`, `lead`, `sum`,
   `min`, `max` and `count`, `order_by` a list of `{asc: a}` or `{desc: a}`;

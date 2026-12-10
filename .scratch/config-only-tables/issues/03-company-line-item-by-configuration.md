@@ -39,7 +39,8 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
 
 ## Parts
 
-- [ ] The grammar gains what this build needs and lacks (found by ticket 01's review): `like` (`unit LIKE '%/shares'`), the days between two dates (an annual period is 364 to 371 days), the month of a date (the fiscal year), a union step; the JSON trace and the flag arrays become the input table's own rows and columns; each operation evaluated by the engine (ticket 10) and added to its every-operation test
+- [x] The grammar gains what this build needs: `like`, `concat` (the cross-taxonomy name), `days_between` (an annual period is 364 to 371 days), `month` and `year` (the fiscal year) and a `union` step, each evaluated by the engine with its answer written in `crates/source-contract/tests/derivation.rs` and landed on each store by the every-operation test. Both new Rust tests failed first (the engine refused the unknown operations and step); two changed storage answers failed (`concat`, `days_between`). Crate 262; derived unit 80; storage 53 and 53 (2026-12-10 07:34 ET)
+- [ ] The flag arrays and the JSON trace become the tables' own columns and the input table's rows
 - [ ] A spec takes another spec's steps (`steps_of`), copied in when the spec file is read; registration and `rules check` refuse a named spec that is missing or reads other tables
 - [ ] `line-items.yaml` rewritten as flat tables (entries, computed entries, terms), its meaning unchanged: the rows equal what `line_items.parse` reads today, shown once
 - [ ] Parity on the disposable store: both tables equal today's rows (count, keys and every value), answers written once
