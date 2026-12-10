@@ -712,6 +712,7 @@ subpipelines:
   - name: filing
     source: sec.filing
     target: silver
+    # The submissions folders only: the insider folders are the `insider` target's.
     input: [all-76230, daily]
     bundles: 4
     minutes: 240

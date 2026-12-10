@@ -13,6 +13,7 @@ inputs:
   # The insider filings sec.ownership captured, for the `insider` target: the same folders its inputs name.
   insider-p07-cohort:
     folder: sec.ownership/p07-cohort
+    capture_name: ""
     # The folder records no capture time: its last file was written then, so every file was captured by it.
     facts: {observed_at: "2026-10-09T13:43:06+00:00"}
   insider-daily:

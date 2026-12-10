@@ -233,6 +233,14 @@ def test_the_filing_reading_shares_the_ownership_readings_root_and_limits():
     assert FILING["read"]["context"]["accession_number"] == SGML["read"]["context"]["accession_number"]
 
 
-def test_the_filing_rows_have_every_column_of_the_report_filing_table():
+def test_a_filing_row_has_every_column_of_the_report_filing_table():
     spec = files.load(files.sources_root() / "sec.filing" / "silver-filing.yaml")
-    assert set(FILING["read"]["tables"]["filing"]["columns"]) == {column["name"] for column in spec["columns"]}
+    assert set(filing_row("4")) == {column["name"] for column in spec["columns"]}
+
+
+def test_the_insider_filings_are_read_from_the_folders_sec_ownership_loads():
+    """sec.filing reads sec.ownership's captured folders: the same folders, with the same left out."""
+    ownership = files.load(FOLDER / "inputs.yaml")["inputs"]
+    filing = files.load(files.sources_root() / "sec.filing" / "inputs.yaml")["inputs"]
+    shown = lambda entry: (entry.get("folder") or entry.get("folders"), entry.get("except"))
+    assert sorted(shown(filing[f"insider-{name}"]) for name in ownership) == sorted(map(shown, ownership.values()))
