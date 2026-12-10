@@ -37,6 +37,10 @@ resolve?
   process all 86,742 documents again and be refused at its first delivery's old revision (ticket 02), so `company-named`
   (`input: named`, the same facts and priority as `company`, waited for wherever `company` is) loads only them. Load-job
   tests 516 (2026-12-10 16:26 ET)
+- [x] A lane takes a named subpipeline that shares its source and target with one the load does not name: the first
+  `company-named` load (run local-20261210, 16:38 ET) waited 50 minutes with every lane idle, since `ready()` chose
+  `company` (priority 1, not in the load), which held the pair (sec.company, mastering). `ready()` now chooses only among
+  the load's subpipelines. Test first: the lane took nothing (`assert (None is not None)`); load-job tests 517 (2026-12-10 17:36 ET)
 - [ ] Load `company-named` on the hosted stores from the image, then read back: each of the 36 CIKs held by a Company
 - [ ] Fix the cause by configuration or the existing load (a capture, a reload, a rule), with the operator's word for
   any provider request or hosted write.

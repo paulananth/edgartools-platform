@@ -296,10 +296,12 @@ def remaining(subpipelines: list[dict], done: set[str], running: dict[str, float
 
 
 def ready(subpipelines: list[dict], done: set[str], running: set[str], failed: set[str], free: int,
-          busy: frozenset | set = frozenset(), estimate: dict[str, float] | None = None) -> list[str]:
+          busy: frozenset | set = frozenset(), estimate: dict[str, float] | None = None,
+          among: set[str] | None = None) -> list[str]:
     """The subpipelines to start now: each follows only done subpipelines, is not blocked by a failure, and does not share its source
     and target with a load already running (two loads of one pair write the same outputs). The load jobs file's `priority` first
-    (1 before 2 before 3), then the longest chain (see `chain_length`); at most `free`."""
+    (1 before 2 before 3), then the longest chain (see `chain_length`); at most `free`. With `among` (the subpipelines a load may
+    take), only those are chosen, so one outside the load never holds its source and target from one inside it."""
     follows, stuck = needs(subpipelines), blocked(subpipelines, failed)
     length = chain_length(subpipelines, estimate)
     taken = set(busy) | {(s["source"], s["target"]) for s in subpipelines if s["name"] in running}
@@ -307,6 +309,7 @@ def ready(subpipelines: list[dict], done: set[str], running: set[str], failed: s
     for subpipeline in sorted(subpipelines, key=lambda s: (s.get("priority", 3), -length[s["name"]])):
         pair = (subpipeline["source"], subpipeline["target"])
         if (subpipeline["name"] in done or subpipeline["name"] in running or subpipeline["name"] in failed or subpipeline["name"] in stuck
+                or (among is not None and subpipeline["name"] not in among)
                 or not follows[subpipeline["name"]] <= done or pair in taken or len(chosen) >= free):
             continue
         chosen.append(subpipeline)
@@ -1870,7 +1873,7 @@ def queue(subpipelines: list[dict], state: Path) -> tuple[dict[str, dict], list[
     stuck = blocked(subpipelines, failed) & {subpipeline["name"] for subpipeline in mine}
     pending = {subpipeline["name"]: subpipeline for subpipeline in mine if subpipeline["name"] not in done | failed | held | stuck}
     running = held - done - failed
-    chosen = [name for name in ready(subpipelines, done, running, failed, len(subpipelines), external_loads()) if name in pending]
+    chosen = ready(subpipelines, done, running, failed, len(subpipelines), external_loads(), among=set(pending))
     return pending, chosen, running, stuck - done - failed - held
 
 
