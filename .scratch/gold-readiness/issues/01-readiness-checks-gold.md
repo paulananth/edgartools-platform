@@ -1,6 +1,6 @@
 # The readiness gate checks that Gold exists
 
-Status: claimed
+Status: resolved
 Priority: P1
 Type: task
 

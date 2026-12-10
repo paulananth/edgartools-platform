@@ -333,7 +333,8 @@ test leaves out a row whose identifier the Set Aside table holds and no master h
 link's row whose exchange maps to no MIC when several masters hold its value.
 The Gold generator writes the views and the dbt tests of every link (the data-quality skill, "Gold link rules"); run
 `dbt build`, never `dbt run` alone, so a failed test stops Gold. The build is an init step (the initialize runbook, step 8c), never a step of a
-load: the views read the mirror, which carries each load's writes.
+load: the views read the mirror, which carries each load's writes. Gold is proved by a read-back, not by the build's word:
+every view the render names exists and every link test passes, or a test still failing declares its measured share.
 
 | Silver grain | Fact on the bus | Why it is its own fact |
 |---|---|---|

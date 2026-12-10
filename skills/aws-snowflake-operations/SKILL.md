@@ -236,6 +236,9 @@ front of it silently orders by the wrong one, so order by the alias instead.
   See the [Snowflake deployment runbook](https://github.com/paulananth/edgartools-platform/blob/main/infra/terraform/access/snowflake/README.md#run-snowflake-deployments).
   After each mirror creation run
   `mirror_sql.py grant-reader --role EDGARTOOLS_GOLD_WRITER | mirror_run.py`.
+- Build Gold as the deployer: [snowflake_deploy.py](../data-platform/scripts/snowflake_deploy.py) `gold` (`uv run --extra mirror`). Say the
+  view and test counts the render gives before the run, then read it back: dbt exits 0 only when every view built and every
+  link test passed, and `readiness.py --gold` lists the views as the Gold reader (`PASS GOLD`).
 - For mirror lifecycle and membership changes, `mirror_run.py` connects as the deployer under the mirror operator role. That role holds
   `SNOWFLAKE.POSTGRES_MIRROR_ADMIN` and owns the Postgres instance for `CREATE_MIRROR`. The loader uses its mirror operator login
   from `~/.config/edgartools/mirror-operator/mirror-operator.env` for refresh and readiness.
