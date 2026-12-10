@@ -33,7 +33,11 @@ exposed"). Read on the hosted Gold as the Gold reader, counts only, 2026-12-10:
   (`snowflake_deploy.py gold`), counts said first
 - [ ] Read back as the Gold reader: no value outside the mask in a CUSIP column, a Security's binding key or a Set Aside
   CUSIP
-- [ ] Five Security names in `DIM_SECURITY` hold a token that passes the CUSIP check digit (a CUSIP written into the
-  name by its source): the operator decides whether a name's CUSIP is masked
+- [x] Five Security names in `DIM_SECURITY` hold a token that passes the CUSIP check digit (a CUSIP written into the
+  name by its source): masked (operator, 2026-12-10: "Fix any pending data issues"). The master view shows the mask for a
+  whole token shaped like a masked identifier (its rule's shape) in a name of a kind `masked_in_names` lists (security),
+  and keeps every other word. Test first: a Security name kept the CUSIP (failed: `'INVENTED NOTE 99X12A349 2030'`); a
+  Company's name is kept as it is; Gold tests 49. The Snowflake expression, run on literals as the Gold reader, masks a
+  token in a name and alone and leaves a longer word and a name with none as they are (2026-12-10 14:35 ET)
 - [x] Learning → skill: data-modeling `GOLD.md` names the masking of source keys by kind and identifier values by
   namespace (2026-12-10 14:08 ET)
