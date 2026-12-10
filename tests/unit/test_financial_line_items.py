@@ -32,9 +32,13 @@ def _with(code: str, entries: list, terms: list = ()) -> dict:
     terms (`position`, `term` and `choice` given)."""
     body = yaml.safe_load(MAP.read_text())
     place = {"line_item": code, "taxonomy": "us-gaap"}
-    mine = lambda r: (r["line_item"], r["taxonomy"]) == (code, "us-gaap")
-    body["entries"] = [r for r in body["entries"] if not mine(r)] + [
-        {**place, "position": n, **e} for n, e in enumerate(entries, 1)]
+
+    def mine(row: dict) -> bool:
+        return (row["line_item"], row["taxonomy"]) == (code, "us-gaap")
+
+    rows = [{**place, "position": n, **e} for n, e in enumerate(entries, 1)]
+    body["entries"] = [r for r in body["entries"] if not mine(r)] + [r for r in rows if "computed" not in r]
+    body["computed_entries"] = [r for r in body["computed_entries"] if not mine(r)] + [r for r in rows if "computed" in r]
     body["terms"] = [r for r in body["terms"] if not mine(r)] + [{**place, **x} for x in terms]
     return body
 
@@ -60,6 +64,14 @@ def _term(position: int, term: int, choice: int = 1, **row) -> dict:
     ("revenue", [{"computed": "sum"}], [_term(1, 2, concept="Revenues")], "numbers its terms 1, 2"),
     ("revenue", [{"concept": "Revenues"}], [_term(1, 1, concept="Revenues")], "belongs to a computed entry"),
     ("revenue", [{"concept": "Revenues", "unit": "USD"}], [], "names only"),
+    ("revenue", [{"computed": "sum", "concept": "Revenues"}], [_term(1, 1, concept="Revenues")], "names only"),
+    ("revenue", [{"computed": "sum"}], [_term(1, 1, 2, concept="Revenues")], "numbers its choices 1, 2"),
+    ("revenue", [{"computed": "sum"}], [_term(1, 1, concept="Revenues"), _term(1, 2, 1, concept="Costs", optional=True),
+                                        _term(1, 2, 2, concept="Expenses")], "optional on every choice or none"),
+    ("revenue", [{"computed": "sum"}], [_term(1, 1, concept="Revenues"),
+                                        _term(1, 2, line_item_ref="assets", concept="Assets")], "one line item, or concepts"),
+    ("revenue", [{"computed": "sum"}], [_term(1, 1, concept="Revenues", optional="false")], "optional is true or false"),
+    ("revenue", [{"concept": "Revenue", "concept_taxonomy": "ifrs-full"}], [], "the list's own taxonomy's, or dei's"),
 ])
 def test_the_map_is_refused_whole_when_an_entry_breaks_its_grammar(code, entries, terms, refused):
     with pytest.raises(Blocked, match=refused):
@@ -70,6 +82,24 @@ def test_positions_count_from_one_in_order():
     body = _with("revenue", [{"concept": "Revenues"}])
     next(r for r in body["entries"] if r["line_item"] == "revenue" and r["taxonomy"] == "us-gaap")["position"] = 2
     with pytest.raises(Blocked, match="positions are 1, 2"):
+        line_items.parse(body)
+
+
+@pytest.mark.parametrize("change, refused", [
+    (lambda b: b["flags"].append({"flag": "a new flag", "match": "middling"}), "broad, narrow or close"),
+    (lambda b: b["flags"].append(dict(b["flags"][0])), "flags names"),
+    (lambda b: b["periods"].append(dict(b["periods"][0])), "periods names"),
+    (lambda b: b["larger_total_check"].append({"line_item": "turnover", "flag": "x"}), "names line items"),
+    (lambda b: b["larger_total_check"].append(dict(b["larger_total_check"][0])), "larger_total_check names"),
+    (lambda b: b["entries"].append({"line_item": "turnover", "taxonomy": "us-gaap", "position": 1, "concept": "X"}),
+     "a line item of the code set"),
+    (lambda b: b["entries"].append({"line_item": "revenue", "taxonomy": "dei", "position": 9, "concept": "X"}),
+     "a line item of the code set"),
+])
+def test_the_map_s_other_tables_are_refused_when_they_break_theirs(change, refused):
+    body = yaml.safe_load(MAP.read_text())
+    change(body)
+    with pytest.raises(Blocked, match=refused):
         line_items.parse(body)
 
 
@@ -138,3 +168,11 @@ def test_the_crosswalk_states_how_each_kind_of_entry_relates():
     assert rows[("shares_outstanding", "dei", "EntityCommonStockSharesOutstanding")] == "close"
     assert ("book_value", "us-gaap", "MinorityInterest") not in rows  # a computed value's term
     assert not any(code == "total_debt" for code, _, _ in rows)  # every form is computed
+
+
+@pytest.mark.parametrize("places", [None, -1, "10", True])
+def test_split_places_is_a_whole_number_of_places(places):
+    body = yaml.safe_load(MAP.read_text())
+    body["split_places"] = places
+    with pytest.raises(Blocked, match="split_places"):
+        line_items.parse(body)
