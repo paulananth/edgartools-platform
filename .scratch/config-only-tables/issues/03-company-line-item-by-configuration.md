@@ -28,8 +28,10 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
   taxonomy, position, concept, flag or kind, as_of), one of computed entries and one of terms, read by the build as
   they are (`from: {file, at}`); no Python between the file and the engine. The RDM crosswalk test reads the entry rows.
 - **The two tables share one step list** (operator, 2026-12-10: "Share the steps"): `company_line_item`'s spec holds
-  the steps; `company_line_item_input`'s spec names them (`steps_of: company_line_item`) and holds only its select. The
-  engine evaluates the steps once a company and gives both tables' rows; the loader lands both.
+  the steps; `company_line_item_input`'s spec names them (`steps_of: company_line_item`) and holds only its select.
+  Shared in the configuration (operator, 2026-12-10: "Share in configuration"): reading the spec file copies the named
+  spec's steps in, as `from: {file, at}` reads values; registration and `rules check` verify the named spec exists and
+  reads the same tables. The engine and the worker keep one table a unit; the steps run once a table, as they do now.
 - **The grammar** (follows from the ticket's list and the code it replaces): `like`, the days between two dates, the
   month of a date and a `union` step are added; `DISTINCT ON` is a `row_number` window step; `array_agg(...)[1]` is a
   ranked step joined on its first rank; `bool_and` is a count of missing terms equal to 0; the flag arrays and the
@@ -38,7 +40,7 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
 ## Parts
 
 - [ ] The grammar gains what this build needs and lacks (found by ticket 01's review): `like` (`unit LIKE '%/shares'`), the days between two dates (an annual period is 364 to 371 days), the month of a date (the fiscal year), a union step; the JSON trace and the flag arrays become the input table's own rows and columns; each operation evaluated by the engine (ticket 10) and added to its every-operation test
-- [ ] A build with two selects: a spec names another spec's steps (`steps_of`), checked at registration and in `rules check`; the engine gives both tables a partition and the loader lands both
+- [ ] A spec takes another spec's steps (`steps_of`), copied in when the spec file is read; registration and `rules check` refuse a named spec that is missing or reads other tables
 - [ ] `line-items.yaml` rewritten as flat tables (entries, computed entries, terms), its meaning unchanged: the rows equal what `line_items.parse` reads today, shown once
 - [ ] Parity on the disposable store: both tables equal today's rows (count, keys and every value), answers written once
 - [ ] The existing line-item and split-adjustment tests pass against the configured build
