@@ -141,6 +141,14 @@ fn a_choice_between_a_decimal_and_a_whole_number_is_a_decimal() {
     assert!(refused(halves(json!(1)), columns.clone()).contains("then gives n a decimal where start gives a whole number"));
     let derivation = Derivation::new(&plan(halves(json!({"cast": [1, "DECIMAL(10,2)"]})), columns)).unwrap();
     assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.50"],["a","0.75"],["a","1.00"]]"#);
+    // then's whole number under start's decimal is a decimal: 2 / 3 is 0.6667, not 0.
+    let build = json!({"reads": ["part"], "steps": [{"name": "steps", "recursive": {
+        "start": {"from": {"source": "part", "as": "p"}, "where": {"eq": ["p.line", 1]},
+                  "columns": [{"pair_key": "p.pair_key"}, {"n": {"cast": [1, "DECIMAL(10,2)"]}}]},
+        "then": {"from": {"source": "steps", "as": "s"}, "where": {"lt": ["s.n", 2]}, "columns": [{"pair_key": "s.pair_key"}, {"n": 2}]}}}],
+        "select": {"from": {"source": "steps", "as": "s"}, "columns": [{"pair_key": "s.pair_key"}, {"n": {"div": ["s.n", 3]}}]}});
+    let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "DECIMAL(10,4)"}]))).unwrap();
+    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.3333"],["a","0.6667"]]"#);
     // Two whole numbers stay whole: their quotient drops its remainder.
     assert_eq!(each(json!({"div": [{"coalesce": ["p.line", 1]}, 3]}), "BIGINT")[0], json!(0));
 }

@@ -1107,10 +1107,15 @@ impl Derivation {
                 if then.partitioned && !start.partitioned {
                     return Err(format!("Step {name}: then reads a partitioned source, so start does too (its rows would repeat in every partition)"));
                 }
-                // As in SQL, a recursive step's columns have start's types.
-                for ((column, first), next) in start.columns.iter().zip(&start.kinds).zip(&then.kinds) {
+                // As in SQL, a recursive step's columns have start's types: then's whole number under start's decimal
+                // is a decimal, and then's decimal under start's whole number is refused.
+                let then_nodes = columns(&recursive["then"])?;
+                for (((column, first), next), (_, node)) in start.columns.iter().zip(&start.kinds).zip(&then.kinds).zip(then_nodes) {
                     if *first == Kind::Whole && *next == Kind::Decimal {
                         return Err(format!("Step {name}: then gives {column} a decimal where start gives a whole number: cast start's {column} to a DECIMAL(p,s)"));
+                    }
+                    if *first == Kind::Decimal && *next == Kind::Whole {
+                        checker.promoted.insert(address(node));
                     }
                 }
                 Checked { partitioned: start.partitioned || then.partitioned, ..start }
