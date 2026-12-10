@@ -101,16 +101,11 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   fact of the concept is reference data, never a row field, and no analysis
   needs it. Analyses
   read the line items (labelled by the code set) and the measures.
-- **The map is rules configuration**: a reviewed YAML file under `rules/` names each line item, its
-  concepts in order, any computed fallback and its flag. One SQL query,
-  generated from it, builds `company_line_item` from silver's `company_fact`,
-  and the silver writer lands the rows: `edgar_warehouse/financials/line_items.py`, run by
-  `edgar-warehouse silver line-items`. It runs as one statement with the
-  planner kept off nested loops for its transaction (`statements()`:
-  `SET LOCAL enable_nestloop = off`): left alone, the planner guesses hundreds
-  of rows for millions and never finishes. Never a temporary table: run-time
-  code issues no DDL. Never test its speed
-  under `count(*)`, which skips the select list.
+- **The map is rules configuration, and so is the build**: a reviewed YAML file beside the source names each line
+  item, its concepts in order, any computed fallback and its flag. `company_line_item`'s spec declares the build that
+  reads those tables as they are (`from: {file, at}`) and the facts and splits it reads; the engine evaluates it one
+  company at a time, and `company_line_item_input` takes the same steps (`steps_of`) with its own select. A change to
+  the map is a change to the build: registering it names every company, and the next build chooses again.
 - **A cover-page figure is read from the year's own annual report, at its own
   date**: the
   shares-outstanding fallback takes the cover-page count filed in the annual
@@ -254,17 +249,15 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 `sec.company-facts` has one Bookkeeping target, `silver`: `facts` (`source.read`,
 filers' files in slices of at most 8 MiB), `land` (`silver.land`: the reading's
-`company_fact` table into silver, once per filer file), `line_items` and
-`measures` (`silver.derive`: each derived table rebuilt whole), and `processed`
-(`journal.record`). A load that is one of several defers the derived builds, and the finish
-builds them once (`silver derive`). The Change Journal skips a file recorded under the same
-rules and content, and a changed facts, line-item or measure rule is a new
-processing identity. A run with no changed file does not start. A run that has
-one rebuilds both derived tables for every company: both are snapshots, and the
-writer removes any row a delivery lacks, so a delivery of some companies would
-remove the rest. Rebuilding only the changed companies needs a writer that
-replaces by partition (`company_key`); that is not built. The rebuild costs the whole store each run, so
-many deliveries loaded one run each repeat it every time ([estimate before the load](../performance-tuning/SKILL.md#estimate-before-starting)).
+`company_fact` table into silver, once per filer file), `splits`, `line_items` and
+`measures` (`silver.derive`), and `processed` (`journal.record`). A load that is one of several defers the derived
+builds, and the finish builds them once (`silver derive`). The Change Journal skips a file recorded under the same
+rules and content, and a changed facts, line-item or measure rule is a new processing identity. A run with no changed
+file does not start. The splits and the line items are declared builds: in a store that holds the change list they
+rebuild only the companies a delivery changed, landing them within those companies, and the line items' two tables
+come from one evaluation. The measures are still a Python build, rebuilt whole each run: a snapshot, so a delivery of
+some companies would remove the rest; its cost is the whole store each run ([estimate before the
+load](../performance-tuning/SKILL.md#estimate-before-starting)).
 
 ## RDM code sets and their sources
 
