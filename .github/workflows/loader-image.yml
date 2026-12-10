@@ -92,8 +92,10 @@ jobs:
           specs = {spec["table"]: spec for spec in loaded}
           for spec in (each for each in loaded if each.get("build")):
               reads = {name: specs[name] for name in spec["build"]["reads"]}
-              engine = DerivationEngine(derived.plan(spec, reads, {}))
-              assert isinstance(engine.evaluate({name: [] for name, _ in engine.read_columns}), list), spec["table"]
+              takers = [each for each in loaded if ((each.get("build") or {}).get("steps_of") or {}).get("table") == spec["table"]]
+              engine = DerivationEngine(derived.plan(spec, reads, {}, takers))
+              tables = engine.evaluate({name: [] for name, _ in engine.read_columns})
+              assert tables == [[]] * (1 + len(takers)), spec["table"]  # one empty row list a table
           print("derived builds checked and evaluated:", ", ".join(sorted(checked)))
           PY
 
