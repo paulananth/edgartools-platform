@@ -1,6 +1,6 @@
 # Companies with filed facts but no Company master
 
-Status: claimed
+Status: resolved
 Type: task
 
 ## Question
@@ -41,8 +41,14 @@ resolve?
   `company-named` load (run local-20261210, 16:38 ET) waited 50 minutes with every lane idle, since `ready()` chose
   `company` (priority 1, not in the load), which held the pair (sec.company, mastering). `ready()` now chooses only among
   the load's subpipelines. Test first: the lane took nothing (`assert (None is not None)`); load-job tests 517 (2026-12-10 17:36 ET)
-- [ ] Load `company-named` on the hosted stores from the image, then read back: each of the 36 CIKs held by a Company
-- [ ] Fix the cause by configuration or the existing load (a capture, a reload, a rule), with the operator's word for
-  any provider request or hosted write.
-- [ ] Gold's two link tests pass on the hosted store after the fix.
-- [ ] Learning → skill
+- [x] Load `company-named` on the hosted stores from the image, then read back: each of the 36 CIKs held by a Company:
+  run local-20261210-named, 37 documents in 256 s; read as the reader, 36 of 36 CIKs mastered and 0 companies with facts
+  lack a master (2026-12-10 18:44 ET)
+- [x] Fix the cause by configuration or the existing load (a capture, a reload, a rule), with the operator's word for
+  any provider request or hosted write: the named capture and the `company-named` load above, both on the operator's word
+  (2026-12-10 18:44 ET)
+- [x] Gold's two link tests pass on the hosted store after the fix: the Gold rebuild exited 0 with every test passing;
+  `check_gold.py` reads all 6,025,281 company-fact keys in scope resolved (10 held back by Set Aside) and all 147
+  company-split keys (2026-12-10 18:44 ET)
+- [x] Learning → skill: data-operations `PROVIDERS.md` (sec.company) says a company no captured day named is captured
+  by `--ciks` into `named-<yyyymmdd>` and loaded by its own subpipeline (2026-12-10 18:44 ET)

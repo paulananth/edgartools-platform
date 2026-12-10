@@ -1,6 +1,6 @@
 # CUSIPs are never shown in Gold
 
-Status: claimed
+Status: resolved
 Priority: P1
 Type: bug
 Blocked by: none
@@ -29,10 +29,14 @@ exposed"). Read on the hosted Gold as the Gold reader, counts only, 2026-12-10:
   Company's key as it is (failed first: `assert {'AAA111', 'BBB222'} == {'*********'}`); every fact over a silver table
   holding a CUSIP shows the mask for one landed there (failed first on the two N-CEN facts); a Set Aside CUSIP and a
   binding with no kind show the mask; Gold tests 48 (2026-12-10 14:08 ET)
-- [ ] The changed specs registered as the deployer (`deploy-silver.sh`), and Gold rebuilt as the deployer
-  (`snowflake_deploy.py gold`), counts said first
-- [ ] Read back as the Gold reader: no value outside the mask in a CUSIP column, a Security's binding key or a Set Aside
-  CUSIP
+- [x] The changed specs registered as the deployer (`deploy-silver.sh`), and Gold rebuilt as the deployer
+  (`snowflake_deploy.py gold`), counts said first: 116 views and 77 tests (193 nodes), "gold succeeded from 84b4eb43",
+  exit 0 after 42 s (2026-12-10 18:44 ET)
+- [x] Read back as the Gold reader: no value outside the mask in a CUSIP column, a Security's binding key or a Set Aside
+  CUSIP. `check_gold.py` on hosted Gold, 801 s: no finding; 116 of 116 views; no text column shows a CUSIP (three columns
+  pass the check digit at the chance rate, about one shaped token in ten). The check first stopped on a name clash and
+  then flagged the master names from a sample of 3 shaped tokens; read whole, 63 of 636 pass, the chance rate; both fixed
+  in #2570 (2026-12-10 18:44 ET)
 - [x] Five Security names in `DIM_SECURITY` hold a token that passes the CUSIP check digit (a CUSIP written into the
   name by its source): masked (operator, 2026-12-10: "Fix any pending data issues"). The master view shows the mask for a
   whole token shaped like a masked identifier (its rule's shape) in a name of a kind `masked_in_names` lists (security),
