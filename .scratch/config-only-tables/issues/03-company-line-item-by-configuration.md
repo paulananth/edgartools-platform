@@ -50,10 +50,15 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
   against the 2-hour window (estimated from the hosted measurements). Operator, 2026-12-10: "Rebuild changed companies
   (Recommended)"; the evaluate-once and per-partition parts are ticket 11's, and the Python code is deleted after it (2026-12-10 11:04 ET)
 - [x] The existing line-item and split-adjustment tests pass against the configured build: both fixtures build each table by the SQL query and by `derived.run`; line items 10 passed, splits 18 passed, the 3-for-1 rounding included (2026-12-10 10:26 ET)
-- [ ] A changed list in `line-items.yaml` changes the chosen concept, shown by a test
-- [ ] The RDM crosswalk test (`line-items.yaml` equals `financial-line-items`) still holds
+- [x] A changed list in `line-items.yaml` changes the chosen concept, shown by a test: revenue's list with SalesRevenueNet put before the contract revenue chooses SalesRevenueNet's 520, not the contract revenue's 500, with no code changed (`test_a_changed_list_changes_the_chosen_concept`) (2026-12-10 17:28 ET)
+- [x] The RDM crosswalk test (`line-items.yaml` equals `financial-line-items`) still holds: `line_items.parse` and `crosswalk_of` stay (the measures read them until ticket 04), and the unit tests pass (2026-12-10 17:28 ET)
 - [ ] line-items.yaml's refusals (unknown line items, positions 1, 2, ..., a flag with no match type, `as_of: report` on a duration, a term naming a line item that names another, the code set's periods) are checked when the rules are, before the Python line-item code goes: a misspelled key reaches the build as an empty value
-- [ ] The switch: the line items' worker units and `silver derive` build the declared tables, the rebuild building
-  `company_line_item` with `company_line_item_input` from one evaluation (`derived.run(..., together=True)`, ticket 11)
-- [ ] Python line-item code deleted, with the fixtures' `query` build and the constants it holds beside the spec (taxonomies, annual forms, the no-concept reason); `rules check` passes
-- [ ] Learning → skill: company-financials "standard line items" names the spec as the place; or "none"
+- [x] The switch: the source's line-item steps name no Python build, so its units build the declared tables; `rebuild`
+  builds `company_line_item` with `company_line_item_input` from one evaluation (`together`, the taking table skipped and
+  then checked); the Python builds, the `silver line-items` command and the SQL (`query`, `_steps`, `straight`, `build`,
+  the split SQL) are gone. Tests: the worker's units drive the declared tables; the rebuild evaluates the line items once
+  and never the input alone (failed first: `assert 0 == 1`, the line items' declared build never evaluated); line items
+  and splits 21, the worker 19, unit 729; `rules check` ok. The source file's change is a new processing identity: the
+  next company-facts load processes its files again (review) (2026-12-10 17:28 ET)
+- [ ] Python line-item code deleted: the SQL is gone; the map's reader (`parse`, `load`, `published`, `words`, `NO_CONCEPT`) stays while `measures.py` reads it, and goes with ticket 04 once its checks are the rules check's (the part above)
+- [x] Learning → skill: company-financials "The map is rules configuration, and so is the build" names the spec as the place, the engine as its evaluator and a changed map as a rebuild of every company (2026-12-10 17:28 ET)
