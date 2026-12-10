@@ -27,6 +27,9 @@ DIALECTS = {
         "next_day": lambda expr: f"DATEADD(day, 1, {expr})",
         "date": lambda text: f"DATE '{text}'",
         "column": lambda name: f'"{name.upper()}"',   # the mirror's columns are upper case; quoted, a reserved word is a column
+        # each whole token `pattern` matches shows `mask` (a backreference keeps the characters around it)
+        "redact": lambda expr, pattern, mask: (f"REGEXP_REPLACE({expr}, '(^|[^0-9A-Za-z])({pattern})([^0-9A-Za-z]|$)', "
+                                               f"'\\\\1{mask}\\\\3')"),
     },
     "sqlite": {
         "create": "CREATE VIEW",
@@ -37,6 +40,7 @@ DIALECTS = {
         "next_day": lambda expr: f"date({expr}, '+1 day')",
         "date": lambda text: f"'{text}'",
         "column": lambda name: f'"{name}"',
+        "redact": lambda expr, pattern, mask: f"redact({expr}, '{pattern}', '{mask}')",  # the tests register `redact`
     },
 }
 
@@ -187,8 +191,17 @@ def render_base(item: dict, ctx: Context) -> str:
     else; an alias row names the master it became."""
     master = ctx.config["master"]
     names = ", ".join(ctx.body(master["name_value_path"].format(field=f)) for f in master["name_fields"])
+    name = f"COALESCE({names})"
+    hidden = ctx.config.get("masked_in_names")
+    if hidden:  # a masked identifier written into a name of these kinds shows the mask there
+        from edgar_warehouse.mdm import identifier_types
+
+        kinds = identifier_types.load()
+        pattern = "|".join(kinds[n].shape.pattern for n in ctx.config["masked_identifiers"])
+        shown = ", ".join(literal(k) for k in hidden["kinds"])
+        name = f"CASE WHEN kind IN ({shown}) THEN {ctx.dialect['redact'](name, pattern, ctx.config['mask'])} ELSE {name} END"
     return (f"SELECT entity_id, canonical_id, kind, status,\n"
-            f"       COALESCE({names}) AS name\n"
+            f"       {name} AS name\n"
             f"FROM {ctx.mirror(master['source'])}")
 
 
