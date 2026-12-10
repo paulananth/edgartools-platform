@@ -39,11 +39,22 @@ path, validating its architecture, or running/recovering it under this contract.
 It defines the evidence required to claim independence and what is built so
 far. Never add a callback.
 
-**Use another skill when:**
-- a feed is new: use **data-onboarding**;
-- a live feed's mapping, quality or matching rules change: use
-  **refining-rules**;
-- recording or recovering journal delivery: use **change-journal**.
+## Decisions, artifacts and handoffs
+
+Bookkeeping owns the execution plan and the evidence that its required work
+completed. It does not interpret source data or perform destination checks.
+
+| Decision or artifact | Owner | Handoff |
+|---|---|---|
+| Reader, Dataset Contract and source target intent | [Data Onboarding](../data-onboarding/SKILL.md) for new work; [Refining Rules](../refining-rules/SKILL.md) for live-rule changes | Send the declared source, target and inputs to Bookkeeping. The configured reader interprets the bytes; the execution plan does not remap them. |
+| Domain check definitions and dispositions | [Data Quality](../data-quality/SKILL.md) | Source configuration applies approved checks; workers evaluate them and produce evidence. Bookkeeping checks the report's binding and coverage, not the business meaning of each check. |
+| Execution configuration and run control | Bookkeeping | Accept the declared target/grain, approved frozen Rules reference and bounded input manifest. Supply the `bookkeeping` execution section, load-job definitions and worklist requirements; the Rules runner freezes the submission. Return run status, pending work, checkpoints and admitted reports to Data Operations. |
+| Effects, reconciliation and destination proof | The declared worker profile | Take an immutable task reference. Return the output and readback/check evidence. For `grain: unit`, Bookkeeping checks live authority and admits the report before releasing dependent work; it does not call the destination to verify it. |
+| Verified-work delivery intent | Bookkeeping, for its own control outbox | Send the immutable control event to the Journal. Workload events and their outboxes stay with their producer. |
+| Durable events, processed-file evidence and delivery receipts | [Change Journal](../change-journal/SKILL.md) | Return the matching receipt to the producer. A Journal receipt is not a substitute for a worker's destination check. |
+| Start, monitor and recover a configured load | [Data Operations](../data-operations/SKILL.md) | Use the frozen run ID, grain, control status, worker readback and Journal receipts to continue the same work. Route a control-contract gap to Bookkeeping and delivery-only recovery to Change Journal. [Production Support](../production-support/SKILL.md) diagnoses from this evidence; it does not operate the run. |
+
+See the [ownership index](../data-platform/OWNERSHIP.md) for both sides of each handoff.
 
 Use the shared engine in `edgar_warehouse/bookkeeping/clean/`. It retains
 control references and evidence; source records stay in their owning stores.
@@ -208,13 +219,13 @@ merge lock, a table lock and key, a unique key) makes a lease on it a second cop
 | Grain | What Bookkeeping holds | Resumes at | Gives up |
 |---|---|---|---|
 | `unit` (when a target names none) | every unit of every step: claim, lease, heartbeat, check, report | the unit | nothing; the most cost |
-| `run` | the run's start and its completion only: one run row, no unit | the run: the same run is worked again from its first step | fencing, a per-unit record, parallel workers on a step |
+| `run` | the run's start and its completion only: one run row, no unit | the run: the same run is worked again from its first step | unit fencing, per-unit control records and control-managed parallel claims |
 
-**`grain: run` turns Bookkeeping off for a target's work and keeps the run on record.** Write it on the target in the source
-file (`grain: run`; a bare `off` is not a value, since YAML reads it as false). `rules run` starts the run as it does any
-other, so the run row says it is `running`; one command then does every step in its own process, in order, each unit checked
-by its worker module (`rules run --work-run-id <run>`, which `load` calls), and completes the run. The catalog reads a run's
-id, state, source and target, so it shows the run with no change. What differs from `unit`:
+**`grain: run` keeps run control without Bookkeeping unit control.** Set it on
+the source target (`off` is not a grain). `rules run` records the run and its
+frozen inputs. The loader drives the steps in order through
+`rules run --work-run-id <run>` and the worker modules check their own work.
+The run ID, state, source and target remain visible to the catalog.
 
 - Bookkeeping holds no unit, lease, checkpoint or per-unit journal event of the run; `bookkeeping status` shows the run and
   no items. MDM, silver and the Change Journal's file and batch records are the same.
@@ -328,8 +339,9 @@ worklist scope and input hashes with the implementation validators. A later
 configuration, input or processing-version change invalidates this validation.
 
 Validate loader independence separately from source output correctness using
-INDEPENDENCE.md. A unit is complete only when Bookkeeping accepts its
-worker's check report.
+INDEPENDENCE.md. At unit grain, require an admitted worker report for each
+unit. At run grain, verify the worker-produced evidence and the run outcome;
+there is no Bookkeeping unit report to admit.
 
 Use bounded captured inputs and isolated PostgreSQL 16 control/destination
 stores for actual execution. Verify the selected feed's stage outputs,
@@ -358,8 +370,9 @@ resume its bounded run in the selected environment. Verify that the plan,
 validation evidence and frozen inputs still match the requested source/feed.
 The run freezes the rules files it is given. Submit
 with `rules run`, then run each step's worker and finish with
-`bookkeeping finalize` (see RUN.md). A step whose profile has no worker yet is
-unsupported: report it, and do not invent a command.
+`bookkeeping finalize` for `grain: unit`; for `grain: run`, use the
+[configured loader path](#grain-how-much-bookkeeping-a-target-uses).
+A step whose profile has no worker yet is unsupported: report it, and do not invent a command.
 Infrastructure rollout belongs here only when explicitly included in the user's
 run request and independently qualified.
 
@@ -397,7 +410,3 @@ Report mode, source, feed, resolved target, bundle/run references, commands,
 verification and concrete remaining gaps. Record unsupported commands and
 operational assumptions in the current workstream's log. Never present a plan
 as validation, or isolated validation as a completed live run.
-
-## Handshake
-
-Owns the run-control contract. [data-operations](../data-operations/SKILL.md) runs and recovers through it; [production-support](../production-support/SKILL.md) reads its evidence. The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).

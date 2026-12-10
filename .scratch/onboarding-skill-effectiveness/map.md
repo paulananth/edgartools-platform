@@ -105,6 +105,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-onboarding: Make progress resumable](issues/22-data-onboarding-resume.md): Resume each part from its first unchecked or reopened action in the shared log. Reuse matching evidence, reopen only dependent work, and route execution setup to Bookkeeping and local proof to Data Operations.
 - [data-onboarding: Specify generic verification](issues/23-data-onboarding-generic-verification.md): Verify actual configured loads with exact stored keys and links, prove zero-work replay separately, and distinguish a staged resume from worker recovery.
 - [data-onboarding: Measure effectiveness](issues/24-data-onboarding-effectiveness.md): The revised guidance corrected the interrupted workbook handoff; both arms completed the multi-part handoff. Time to verified configuration was not measured.
+- [bookkeeping: Define one responsibility](issues/43-bookkeeping-responsibility.md): Bookkeeping owns execution configuration and control evidence; workers verify effects, Change Journal owns durable receipts, and Data Operations drives and recovers loads at the configured grain.
 
 ## Not yet specified
 
