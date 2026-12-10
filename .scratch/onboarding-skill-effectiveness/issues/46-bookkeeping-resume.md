@@ -1,7 +1,7 @@
 # bookkeeping: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 04, 22, 45
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions for run identity, pinned inputs, verified versus unfinished steps, checkpoints and failure reason. Verified against the shared Resume record and the Bookkeeping recovery procedure. (2026-12-10 18:44 ET)
 - [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. The outage fixture retained one pending delivery; replayed its delivery and finalized the same run in disposable PostgreSQL 16. (2026-12-10 18:44 ET)
 - [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. Verified the missing/corrupt manifest refusals, exact delivery replay, and retained run-grain skip evidence. (2026-12-10 18:44 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the guidance and evidence in [Resume Bookkeeping from the shared source log](https://github.com/paulananth/edgartools-platform/pull/2572). Focused Hatchet and documentation checks and local link validation passed. (2026-12-10 18:46 ET)
 - [x] Learning → skill: [Resume from the source log](../../../skills/bookkeeping/RECOVERY.md#resume-from-the-source-log) keeps the run's identity and next action in the log and its checkpoints with their owner. Verified by the staged delivery handoff and checkpoint comparison test. (2026-12-10 18:44 ET)
 
 ## Answer

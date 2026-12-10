@@ -110,6 +110,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [change-journal: Define one responsibility](issues/49-change-journal-responsibility.md): The Journal verifies exact receipts and processed-file matches; loaders compute processing identity, producers recover committed intent, and Operations reports run completion separately.
 - [bookkeeping: Make the entrypoint executable](issues/45-bookkeeping-entrypoint.md): Resolve the declared target, worker profiles and frozen inputs first; verify and recover at its grain, then hand the run evidence to Data Operations.
 - [data-governance: Make progress resumable](issues/64-data-governance-resume.md): Resume the governed graph from the shared source log. Compare configured lineage, verified execution and native readback separately; reopen only claims and handoffs that used changed evidence.
+- [bookkeeping: Make progress resumable](issues/46-bookkeeping-resume.md): Match the frozen run and keep its verified work; the source log records the next owning action, while checkpoints and receipts stay with their owners.
 
 ## Not yet specified
 
