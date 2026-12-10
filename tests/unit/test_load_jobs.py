@@ -1759,8 +1759,9 @@ def test_a_deliverys_facts_and_revision_are_its_own_beside_the_subpipelines(tmp_
 def test_the_load_jobs_hold_nothing_of_one_file():
     """A file's date, count or revision is beside its folder in `inputs.yaml`; the load jobs hold only how a target is loaded."""
     body = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())
+    company = {"capture_run": "fresh-v1-company", "catalog_run": "fresh-v1-catalog", "load_mode": "default"}
     assert [(s["name"], s.get("facts")) for s in body["subpipelines"] if s.get("facts")] == [
-        ("company", {"capture_run": "fresh-v1-company", "catalog_run": "fresh-v1-catalog", "load_mode": "default"})]
+        ("company", company), ("company-named", company)]  # the same source's load, its named deliveries alone
     assert not [s["name"] for s in body["subpipelines"] if "revision" in s]
 
 
