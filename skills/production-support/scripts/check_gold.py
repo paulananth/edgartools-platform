@@ -71,7 +71,7 @@ def shown(shaped: int, valid: int) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--sample", type=int, default=20000, help="rows read from each text column for the identifier scan")
+    parser.add_argument("--sample", type=int, default=20000, help="rows sampled from each text column for the identifier scan; a column the sample flags is read whole")
     args = parser.parse_args(argv)
 
     import load_jobs
@@ -141,16 +141,19 @@ def main(argv: list[str] | None = None) -> int:
             for column, kind in columns.get(view, {}).items():
                 if kind != "TEXT":
                     continue
-                values = [row[0] for row in cur.execute(
-                    f"select {column} from {schema}.{view} sample ({args.sample} rows) where {column} is not null").fetchall()]
-                for name, (shaped, valid) in shown_identifiers(values, kinds, mask).items():
+                read = f"select {column} from {schema}.{view} {{}}where {column} is not null"
+                found = shown_identifiers([row[0] for row in cur.execute(
+                    read.format(f"sample ({args.sample} rows) ")).fetchall()], kinds, mask)
+                if any(shown(*counts) for counts in found.values()):
+                    # A few shaped tokens in a sample can pass by chance: the whole column decides.
+                    found = shown_identifiers([row[0] for row in cur.execute(read.format("")).fetchall()], kinds, mask)
+                for name, (shaped, valid) in found.items():
                     if not valid:
                         continue
                     report["shown_identifiers"][f"{view}.{column}.{name}"] = {"shaped": shaped, "valid": valid,
                                                                                "shown": shown(shaped, valid)}
                     if shown(shaped, valid):
-                        findings.append(f"{view}.{column}: {valid} of {shaped} {name}-shaped tokens in a sample pass "
-                                        "its check digit")
+                        findings.append(f"{view}.{column}: {valid} of {shaped} {name}-shaped tokens pass its check digit")
     finally:
         connection.close()
     print(json.dumps({"findings": findings, **report}, indent=1, default=str))

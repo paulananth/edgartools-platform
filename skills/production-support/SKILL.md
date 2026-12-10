@@ -102,7 +102,8 @@ failed hosted load. Its reading is read-only, through three logins:
   table as the stores' reader, prints counts only, and exits 1 on a finding: every view the configuration renders exists; each
   dimension's entity id is one row; each fact link resolves its declared share of the keys given once the keys Set Aside holds
   back leave the count (an unknown member alone is no defect: a held-back key is unknown by decision); and no masked identifier is
-  shown, in a column or inside a text, found by its rule's shape and check digit. A finding goes to its owner: an unmastered key
+  shown, in a column or inside a text, found by its rule's shape and check digit (shown when most shaped tokens pass; one in ten
+  passes by chance, so a column a sample flags is judged on all its rows). A finding goes to its owner: an unmastered key
   to the source's capture or load, a shown identifier to the Gold configuration's masks.
 - **A table the reader cannot see is drift, not a design.** Count the tables a schema holds against the ones the login may select
   (`has_table_privilege`). Restore the grants with `<data-platform skill>/scripts/provision_hosted_store.py --service <the instance's service>

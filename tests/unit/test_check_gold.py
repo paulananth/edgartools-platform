@@ -35,10 +35,11 @@ def test_identifiers_are_shown_when_most_shaped_tokens_pass_and_not_at_the_chanc
 
 
 class _Gold:
-    """A Gold that answers the check's statements: every expected view, one text column of invented identifiers."""
+    """A Gold that answers the check's statements: every expected view, one text column of invented identifiers, its
+    sample and its whole column."""
 
-    def __init__(self, views: set[str], view: str):
-        self.views, self.view, self.rows = views, view, []
+    def __init__(self, views: set[str], view: str, sample: list[str], whole: list[str]):
+        self.views, self.view, self.sample, self.whole, self.rows = views, view, sample, whole, []
 
     def cursor(self):
         return self
@@ -52,7 +53,9 @@ class _Gold:
         elif "information_schema.columns" in statement:
             self.rows = [(self.view, "TITLE", "TEXT")]
         elif " sample (" in statement:
-            self.rows = [("99X12A349",)] * 3
+            self.rows = [(value,) for value in self.sample]
+        elif statement.startswith("select TITLE "):
+            self.rows = [(value,) for value in self.whole]
         else:
             self.rows = [(0,)]
         return self
@@ -78,7 +81,7 @@ class _Store:
         return []
 
 
-def test_the_check_reports_a_shown_identifier_after_measuring_the_links(monkeypatch, capsys):
+def _run(monkeypatch, capsys, sample: list[str], whole: list[str]) -> tuple[int, list[str], str]:
     import json
 
     import load_jobs
@@ -91,9 +94,19 @@ def test_the_check_reports_a_shown_identifier_after_measuring_the_links(monkeypa
     view = sorted(expected)[0]
     monkeypatch.setattr(load_jobs, "load_env", lambda path: {key: "" for key in (
         "SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER", "SNOWFLAKE_PRIVATE_KEY_FILE", "SNOWFLAKE_ROLE", "SNOWFLAKE_WAREHOUSE")})
-    monkeypatch.setattr(snowflake.connector, "connect", lambda **_: _Gold(expected, view))
+    monkeypatch.setattr(snowflake.connector, "connect", lambda **_: _Gold(expected, view, sample, whole))
     monkeypatch.setattr(database_connections, "store_engine", lambda store: _Store())
+    code = check.main([])
+    return code, json.loads(capsys.readouterr().out)["findings"], view
 
-    assert check.main([]) == 1
-    assert json.loads(capsys.readouterr().out)["findings"] == [
-        f"{view}.TITLE: 3 of 3 cusip-shaped tokens in a sample pass its check digit"]
+
+def test_the_check_reports_a_shown_identifier_after_measuring_the_links(monkeypatch, capsys):
+    code, findings, view = _run(monkeypatch, capsys, ["99X12A349"] * 3, ["99X12A349"] * 4)
+    assert code == 1
+    assert findings == [f"{view}.TITLE: 4 of 4 cusip-shaped tokens pass its check digit"]
+
+
+def test_a_sample_that_passes_by_chance_is_judged_on_the_whole_column(monkeypatch, capsys):
+    # The sample's two shaped tokens both pass; the whole column's ten pass one time in ten, the rate chance gives.
+    code, findings, _ = _run(monkeypatch, capsys, ["99X12A349"] * 2, ["99X12A349"] + ["99X12A340"] * 9)
+    assert (code, findings) == (0, [])
