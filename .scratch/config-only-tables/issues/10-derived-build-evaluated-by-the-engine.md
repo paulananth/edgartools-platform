@@ -79,4 +79,4 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
   - text orders by code point, not by a database collation;
   - a quotient keeps 40 places where PostgreSQL keeps about 16 significant digits, compared at the column's scale;
   - an instant's text is RFC 3339.
-- [ ] Learning → skill
+- [x] Learning → skill: data-onboarding `TARGETS.md` says a build declares `partition` and is evaluated by the engine one partition at a time, what the check refuses, that it answers as PostgreSQL numeric does on every store with the three kept differences, and where an operation's written-answer test goes; testing says `cargo test` runs from `crates/source-contract` (#2543) (2026-12-09 22:21 ET)
