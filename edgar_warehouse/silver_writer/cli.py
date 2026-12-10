@@ -53,7 +53,7 @@ def _handle(args):
         elif args.silver_command == "derive":
             from edgar_warehouse.workers import silver_derive
 
-            result = silver_derive.rebuild(engine("silver"), engine("mdm"))
+            result = silver_derive.rebuild(engine("silver"), engine("mdm"), every=args.all)
         elif args.silver_command == "line-items":
             from edgar_warehouse.financials import line_items
 
@@ -135,6 +135,8 @@ def _commands(parser):
     built = commands.add_parser("line-items", help="Build company_line_item from company_fact by line-items.yaml")
     built.set_defaults(handler=_handle)
     derived = commands.add_parser("derive", help="Build every derived table once, after loads that deferred their builds")
+    derived.add_argument("--all", action="store_true",
+                         help="Rebuild every partition, not only those the change list names (a damaged table)")
     derived.set_defaults(handler=_handle)
     linked = commands.add_parser("links", help="Build the links table whole from the records MDM holds now")
     linked.set_defaults(handler=_handle)

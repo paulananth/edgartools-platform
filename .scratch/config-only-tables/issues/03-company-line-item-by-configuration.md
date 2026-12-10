@@ -53,5 +53,7 @@ Move `line_items._steps`, the latest-copy rule, the fiscal-year rule and the spl
 - [ ] A changed list in `line-items.yaml` changes the chosen concept, shown by a test
 - [ ] The RDM crosswalk test (`line-items.yaml` equals `financial-line-items`) still holds
 - [ ] line-items.yaml's refusals (unknown line items, positions 1, 2, ..., a flag with no match type, `as_of: report` on a duration, a term naming a line item that names another, the code set's periods) are checked when the rules are, before the Python line-item code goes: a misspelled key reaches the build as an empty value
+- [ ] The switch: the line items' worker units and `silver derive` build the declared tables, the rebuild building
+  `company_line_item` with `company_line_item_input` from one evaluation (`derived.run(..., together=True)`, ticket 11)
 - [ ] Python line-item code deleted, with the fixtures' `query` build and the constants it holds beside the spec (taxonomies, annual forms, the no-concept reason); `rules check` passes
 - [ ] Learning → skill: company-financials "standard line items" names the spec as the place; or "none"

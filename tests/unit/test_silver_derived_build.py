@@ -353,6 +353,13 @@ def test_specs_are_registered_after_the_tables_their_builds_read():
     assert found == ["b-fact", "d-split", "a-figure", "c-input", "e-other"]
 
 
+def test_the_change_list_is_registered_before_every_build():
+    table = lambda name, *reads: {"table": name, **({"build": {"reads": list(reads)}} if reads else {})}
+    found = derived.build_order({"a-figure": table("figure", "fact"), "b-fact": table("fact"),
+                                 "z-changes": table("changed_partition")})
+    assert found == ["z-changes", "b-fact", "a-figure"]
+
+
 def test_specs_whose_builds_read_each_other_are_refused():
     table = lambda name, read: {"table": name, "build": {"reads": [read]}}
     with pytest.raises(Blocked, match="read each other"):

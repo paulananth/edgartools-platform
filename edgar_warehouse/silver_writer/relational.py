@@ -94,6 +94,24 @@ class Changes:
             conn.execute(insert(self.target), rows[start:start + BATCH])
 
 
+def every_partition(engine, spec: dict) -> int:
+    """Name in the change list every partition the build's reads hold, for its table: a new or changed build rebuilds
+    them all. A store without the change list names none. Returns how many it named."""
+    held = {row["table_name"]: row["spec"] for row in registered(engine)}
+    if CHANGES not in held:
+        return 0
+    target, column = data_table(held[CHANGES], engine.dialect.name), spec["build"]["partition"]
+    change, now = uuid4().hex, datetime.now(UTC)
+    with engine.begin() as conn:
+        values = {str(value) for read in spec["build"]["reads"] if read in held
+                  for value in conn.scalars(select(data_table(held[read], engine.dialect.name).c[column]).distinct())}
+        rows = [{"build": spec["table"], "partition_value": value, "change_id": change, "read_table": spec["table"],
+                 "recorded_at": now} for value in sorted(values)]
+        for start in range(0, len(rows), BATCH):
+            conn.execute(insert(target), rows[start:start + BATCH])
+    return len(rows)
+
+
 def _inside(target, within) -> list:
     """The condition that keeps a snapshot's removals inside the partitions delivered; none for a whole snapshot."""
     if within is None:

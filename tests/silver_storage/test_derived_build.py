@@ -263,12 +263,12 @@ def test_a_delivery_records_the_partitions_it_delivers_for_each_build_that_reads
     register(owner, spec_file(CHANGES, None), runtime_role=role)
     runtime = registered(silver, copy.deepcopy(SPEC))  # lands pairs a, b and c
     assert changes(runtime) == ([("pair_total", key, "pair_part") for key in "abc"], 1)
-    # The derived table itself is read by no build: landing it records nothing.
-    derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
-    assert changes(runtime)[1] == 1
     # Each delivery is a change of its own, never merged into one a build may be reading.
     land(DatabaseSink(runtime), "pair_part", copy.deepcopy(ROWS[2:3]))
     assert changes(runtime) == ([("pair_total", key, "pair_part") for key in "abbc"], 2)
+    # The derived table itself is read by no build: landing it records nothing, and its build consumes what it read.
+    derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
+    assert changes(runtime) == ([], 0)
 
 
 def test_a_snapshot_records_the_partitions_it_removes(silver):
@@ -286,3 +286,93 @@ def test_a_snapshot_records_the_partitions_it_removes(silver):
     land(sink, "pair_part", copy.deepcopy(ROWS[:2]))  # a delivered; b's row removed
     assert changes(runtime) == ([("pair_total", key, "pair_part") for key in "abc"], 2)
 
+
+
+def test_a_build_rebuilds_only_the_partitions_its_change_rows_name_and_consumes_them(silver):
+    owner, runtime, role = silver
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    runtime = registered(silver, copy.deepcopy(SPEC))  # pairs a, b and c land, and are named for pair_total
+    sink = DatabaseSink(runtime)
+    first = derived.run(runtime, None, sink, "pair_total")["pair_total"]
+    assert (first["inserted"], held(runtime)) == (2, {"a": Decimal("9"), "b": Decimal("15")})
+    assert changes(runtime) == ([], 0)  # each change row read is removed once the rows have landed
+    land(sink, "pair_part", [{"pair_key": "b", "line": 2, "amount": Decimal("2")}])
+    again = derived.run(runtime, None, sink, "pair_total")["pair_total"]
+    # Only b is rebuilt: (10 + 2) * 1.5; a's row is neither read nor written.
+    assert (again["rows"], again["inserted"], again["changed"], again["deleted"]) == (1, 0, 1, 0)
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("18")}
+    assert changes(runtime) == ([], 0)
+    assert derived.run(runtime, None, sink, "pair_total")["pair_total"]["partitions"] == 0  # nothing changed
+
+
+def test_a_new_or_changed_build_names_every_partition_it_reads(silver):
+    owner, runtime, role = silver
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    runtime = registered(silver, copy.deepcopy(SPEC))
+    table = data_table(spec_file(CHANGES, None), runtime.dialect.name)
+    with runtime.begin() as conn:
+        conn.execute(table.delete())
+    register(owner, copy.deepcopy(SPEC), runtime_role=role)  # the same spec: nothing to rebuild
+    assert changes(runtime) == ([], 0)
+    register(owner, {**copy.deepcopy(SPEC), "why": "An invented derived table, reworded."}, runtime_role=role)
+    assert changes(runtime) == ([("pair_total", key, "pair_total") for key in "abc"], 1)
+
+
+LINES = {**copy.deepcopy(SPEC), "table": "line_total", "definition": "Each line's summed amount.",
+         "grain": "one row per line", "key": ["line"],
+         "columns": [{"name": "line", "type": "BIGINT", "nullable": False},
+                     {"name": "total", "type": "DECIMAL(20,4)", "nullable": False}],
+         "build": {"reads": ["pair_part"], "partition": "line", "steps": [], "select": {
+             "from": {"source": "pair_part", "as": "p"}, "group_by": ["p.line"],
+             "columns": [{"line": "p.line"}, {"total": {"sum": "p.amount"}}]}}}
+
+
+def lines(runtime) -> dict:
+    table = data_table(copy.deepcopy(LINES), runtime.dialect.name)
+    with runtime.connect() as conn:
+        return dict(conn.execute(select(table.c.line, table.c.total).order_by(table.c.line)).all())
+
+
+def test_a_whole_number_partition_is_rebuilt_alone(silver):
+    owner, runtime, role = silver
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    runtime = registered(silver, copy.deepcopy(LINES))
+    sink = DatabaseSink(runtime)
+    derived.run(runtime, None, sink, "line_total")
+    assert lines(runtime) == {1: Decimal("19"), 2: Decimal("4")}  # 2 + 10 + 7, and 4
+    land(sink, "pair_part", [{"pair_key": "d", "line": 2, "amount": Decimal("1")}])
+    again = derived.run(runtime, None, sink, "line_total")["line_total"]
+    assert (again["rows"], again["changed"], lines(runtime)) == (1, 1, {1: Decimal("19"), 2: Decimal("5")})
+
+
+def test_a_change_recorded_while_a_build_runs_is_kept_for_the_next(silver, monkeypatch):
+    owner, runtime, role = silver
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    runtime = registered(silver, copy.deepcopy(SPEC))
+    sink, evaluate = DatabaseSink(runtime), derived.evaluate
+
+    def meanwhile(*args, **kwargs):
+        land(sink, "pair_part", [{"pair_key": "a", "line": 3, "amount": Decimal("1")}])  # read after the change rows
+        yield from evaluate(*args, **kwargs)
+
+    monkeypatch.setattr(derived, "evaluate", meanwhile)
+    derived.run(runtime, None, sink, "pair_total")
+    assert changes(runtime) == ([("pair_total", "a", "pair_part")], 1)
+    monkeypatch.setattr(derived, "evaluate", evaluate)
+    derived.run(runtime, None, sink, "pair_total")
+    assert (held(runtime), changes(runtime)) == ({"a": Decimal("10.5"), "b": Decimal("15")}, ([], 0))  # (2+4+1)*1.5
+
+
+def test_a_change_list_registered_after_its_builds_names_their_partitions_and_all_rebuilds_them(silver):
+    owner, runtime, role = silver
+    runtime = registered(silver, copy.deepcopy(SPEC))
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    assert changes(runtime) == ([("pair_total", key, "pair_total") for key in "abc"], 1)
+    derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
+    table = data_table(copy.deepcopy(SPEC), runtime.dialect.name)
+    with runtime.begin() as conn:  # a damaged table: a row lost
+        conn.execute(table.delete().where(table.c.pair_key == "a"))
+    assert derived.run(runtime, None, DatabaseSink(runtime), "pair_total")["pair_total"]["partitions"] == 0
+    derived.run(runtime, None, DatabaseSink(runtime), "pair_total", every=True)
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}

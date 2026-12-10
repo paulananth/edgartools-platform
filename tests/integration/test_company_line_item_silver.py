@@ -190,3 +190,46 @@ def test_a_cover_page_count_is_its_own_annual_report_s(built):
     (read,) = next_year["input_rows"]
     assert (next_year["value"], read["concept"], read["accession_number"], read["value"], read["as_of"].isoformat()) == (
         Decimal(51), "dei:EntityCommonStockSharesOutstanding", "0000000004-27-000001", Decimal(51), "2027-01-15")
+
+
+CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml",
+          "silver-company-line-item-input.yaml")
+
+
+def _store(owner, runtime, facts, *, change_list: bool) -> dict:
+    """Both line-item tables built from `facts` after the stock splits; with the change list, only what changed."""
+    silver.init(owner, runtime_role=RUNTIME)
+    if change_list:
+        silver.register(owner, spec_file(CHANGES, None), runtime_role=RUNTIME)
+    for name in TABLES:
+        silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
+    return _build(runtime, facts)
+
+
+def _build(runtime, facts) -> dict:
+    sink = PostgresSink(runtime)
+    land(sink, "company_fact", copy.deepcopy(facts))
+    derived.run(runtime, None, sink, "company_split")
+    landed = derived.run(runtime, None, sink, "company_line_item", together=True)
+    with runtime.connect() as conn:
+        held = {name: sorted(tuple(r) for r in conn.execute(text(f"SELECT * FROM silver.{name}")))
+                for name in ("company_split", "company_line_item", "company_line_item_input")}
+    return {"landed": landed, "held": held}
+
+
+def test_a_rebuild_of_the_changed_companies_equals_a_rebuild_of_every_company(postgres):
+    admin, _ = postgres
+    later = [year_2025(US, "NetIncomeLoss", 15, accession_number="0000000001-28-000001", filed="2028-02-01")]
+    with silver_database(admin) as (owner, runtime):
+        _store(owner, runtime, FACTS, change_list=True)
+        changed = _build(runtime, later)  # only US's facts change
+        figures = changed["landed"]["company_line_item"]
+        # Only US's figures are read and written: its 23 line items for its one year, one of them changed.
+        assert (figures["rows"], figures["inserted"], figures["changed"], figures["deleted"]) == (23, 0, 1, 0)
+        with runtime.connect() as conn:  # both tables' change rows read and removed
+            assert conn.execute(text("SELECT count(*) FROM silver.changed_partition")).scalar() == 0
+    with silver_database(admin) as (owner, runtime):
+        whole = _store(owner, runtime, FACTS + later, change_list=False)
+    strip = lambda rows: [tuple(v for v in row if not hasattr(v, "tzinfo")) for row in rows]  # the landing time differs
+    assert {k: strip(v) for k, v in changed["held"].items()} == {k: strip(v) for k, v in whole["held"].items()}
