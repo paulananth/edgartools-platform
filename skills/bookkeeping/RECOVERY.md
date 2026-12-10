@@ -24,9 +24,9 @@ set a maximum recovery time. Parsing receipts or passing unit tests does not pro
 
 ### The version-2 quality receipt: owner, procedure, measurement
 
-**Owner.** The platform operator owns recovery of a version-2 quality run. The
-operator decides whether to resume, and the resume itself is run through
-Bookkeeping's own commands by whoever holds the control and worker logins.
+**Owner.** The operator decides whether to resume a version-2 quality run.
+Data Operations performs the authorized recovery with the appropriate duties
+through Bookkeeping's control contract. Holding a login does not authorize a run.
 
 **Procedure.** A version-2 receipt names the work unit, not the attempt, and
 carries the observation time of that unit's first successful landing. A unit
