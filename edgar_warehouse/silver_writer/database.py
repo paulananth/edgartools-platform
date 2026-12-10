@@ -68,6 +68,11 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
     one with its comments; any other changed spec for a registered table is
     refused: register it as a new table."""
     sets_up(engine, "silver")
+    if spec.get("build"):  # a table built from other silver tables, checked against their registered specs
+        from .derived import check
+        from .storage import registered
+
+        check(spec, lambda name: next((row["spec"] for row in registered(engine, name)), None))
     if engine.dialect.name == "mysql":
         from .mysql import register as selected_register
         return selected_register(engine, spec, runtime_role=runtime_role)

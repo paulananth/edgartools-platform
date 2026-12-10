@@ -282,6 +282,8 @@ fn reading_to_py(py: Python<'_>, reading: &crate::Reading) -> PyResult<PyObject>
 fn source_contract(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyEngine>()?;
     m.add_class::<PyReduction>()?;
+    m.add_class::<PyDerivation>()?;
+    m.add_function(wrap_pyfunction!(check_build, m)?)?;
     m.add_function(wrap_pyfunction!(crate::combination::combine_tables, m)?)?;
     m.add_function(wrap_pyfunction!(replay_record_decisions, m)?)?;
     m.add_function(wrap_pyfunction!(prepare_master_records, m)?)?;
@@ -517,3 +519,39 @@ fn compare_record_pairs(py: Python<'_>, command: &str) -> PyResult<String> {
 
 
 
+
+
+/// A derived table's build, evaluated one partition at a time; plans and partitions cross as JSON text, so a number is
+/// never a binary float.
+#[pyclass(name = "Derivation", module = "source_contract", unsendable)]
+struct PyDerivation {
+    inner: crate::derivation::Derivation,
+}
+
+#[pymethods]
+impl PyDerivation {
+    #[new]
+    fn new(plan: &str) -> PyResult<Self> {
+        Ok(Self { inner: crate::derivation::Derivation::new(plan).map_err(PyValueError::new_err)? })
+    }
+
+    fn evaluate(&self, partition: &str) -> PyResult<String> {
+        self.inner.evaluate(partition).map_err(PyValueError::new_err)
+    }
+
+    #[getter]
+    fn partition(&self) -> String {
+        self.inner.partition().to_string()
+    }
+
+    /// Each read's columns a partition sends, in order: {read: [column, ...]}.
+    #[getter]
+    fn read_columns(&self) -> Vec<(String, Vec<String>)> {
+        self.inner.read_columns()
+    }
+}
+
+#[pyfunction]
+fn check_build(py: Python<'_>, plan: &str) -> PyResult<String> {
+    py.allow_threads(|| crate::derivation::check_build(plan)).map_err(PyValueError::new_err)
+}

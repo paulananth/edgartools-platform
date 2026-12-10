@@ -140,10 +140,6 @@ def check(spec: dict) -> dict:
         raise Blocked(f"Two columns of the table share a name: {sorted(n for n in every if every.count(n) > 1)}")
     if not isinstance(spec["partition"], list) or not set(spec["partition"]) <= set(names):
         raise Blocked("partition names columns of the spec")
-    if "build" in spec:  # a table built from other silver tables (`derived`)
-        from .derived import check as check_build
-
-        check_build(spec)
     return spec
 
 

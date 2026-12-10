@@ -513,4 +513,32 @@ def check(names: list[str] | None = None, root: Path | None = None) -> dict:
     missing = sorted(set(names or ()) - {key.split(":", 1)[1] for key in results if key.startswith("source:")})
     for name in missing:
         results[f"source:{name}"] = f"refused (missing): no {sources_root(root)}/{name}/source.yaml"
+    results.update(check_builds(names, root))
+    return results
+
+
+def check_builds(names: list[str] | None = None, root: Path | None = None) -> dict:
+    """Each silver spec file that declares a build, checked by the engine against the spec files of the tables it
+    reads, as registering it checks it against their registered specs: `silver:<table>` is `ok`, or the reason."""
+    from edgar_warehouse.control_contract import Blocked
+    from edgar_warehouse.silver_writer import derived
+    from edgar_warehouse.silver_writer.cli import spec_file
+
+    specs, results = {}, {}
+    for path in sorted(sources_root(root or ROOT).glob("*/silver-*.yaml")):
+        try:
+            spec = spec_file(path, None)
+        except (RulesFileError, Blocked) as error:  # the file's own words stay out: its kind and path only
+            if not names or path.parent.name in names:
+                results[f"silver:{path.name}"] = f"refused ({type(error).__name__}): {path}"
+            continue
+        specs[spec["table"]] = (path, spec)
+    for table, (path, spec) in specs.items():
+        if not spec.get("build") or (names and path.parent.name not in names):
+            continue
+        try:
+            derived.check(spec, lambda name: specs.get(name, (None, None))[1])
+            results[f"silver:{table}"] = "ok"
+        except Blocked as error:
+            results[f"silver:{table}"] = f"refused (Blocked): {error}: {path}"
     return results

@@ -74,6 +74,29 @@ jobs:
              cd /app/skills/data-operations/scripts; python readiness.py --list >/dev/null; python load_jobs.py --list >/dev/null
              ps -o pid= -p 1 >/dev/null; pgrep -f . >/dev/null'
 
+      # Every silver build the image carries is checked by its engine, and each is evaluated through `Derivation`.
+      - name: Smoke the derived-table engine
+        run: |
+          docker run --rm -i --entrypoint python "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}" - /app/rules <<'PY'
+          import sys
+          from pathlib import Path
+          from edgar_warehouse.rules.files import check_builds, sources_root
+          from edgar_warehouse.rules.source_engine import DerivationEngine
+          from edgar_warehouse.silver_writer import derived
+          from edgar_warehouse.silver_writer.cli import spec_file
+
+          root = Path(sys.argv[1])
+          checked = check_builds(root=root)
+          assert checked and set(checked.values()) == {"ok"}, checked
+          loaded = [spec_file(path, None) for path in sources_root(root).glob("*/silver-*.yaml")]
+          specs = {spec["table"]: spec for spec in loaded}
+          for spec in (each for each in loaded if each.get("build")):
+              reads = {name: specs[name] for name in spec["build"]["reads"]}
+              engine = DerivationEngine(derived.plan(spec, reads, {}))
+              assert isinstance(engine.evaluate({name: [] for name, _ in engine.read_columns}), list), spec["table"]
+          print("derived builds checked and evaluated:", ", ".join(sorted(checked)))
+          PY
+
       - name: Push to GHCR
         if: github.event_name != 'pull_request'
         run: docker push "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}"

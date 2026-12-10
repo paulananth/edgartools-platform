@@ -152,6 +152,28 @@ Every step says what differs for each target.
     at}`) and `lookups` of each key's master fields; the grammar is in
     `silver_writer/derived.py`. Its `derive` step names only `silver` and
     `reads`.
+  - **The engine evaluates a build, one partition at a time.** Python reads
+    each declared table for a batch of partition values (only the columns the
+    build names), the engine (`source_contract.Derivation`) evaluates, and the
+    writer lands the rows. The build declares `partition`, a column every read
+    holds (the master's key, `<kind>_key`). The check refuses a step
+    that would compare two partitions or repeat rows in each:
+    - a join between partitioned reads that does not equate the partition;
+    - a window that is not partitioned by it, or a `group_by` that does not hold it;
+    - an `exists` or `in` over a partitioned read that is not correlated on it;
+    - `on: true`, or a left join from `values`, onto a partitioned read;
+    - a recursive step whose `start` reads no partitioned table.
+    It also refuses what SQL refuses: a column outside the groups, `having`
+    with no grouping, an aggregate inside another expression's argument.
+  - **A build answers as PostgreSQL numeric does, on every store.** Whole
+    numbers are 64-bit and overflow is an error; decimals are exact, and a sum
+    of whole numbers is a decimal; logic is three-valued; nulls sort last when
+    ascending; a date equals the timestamp of its midnight; values cross into
+    the engine as text, never as floats. Three differences are kept and
+    listed: text orders by code point, not by a collation; a quotient keeps 40
+    places, compared at the column's scale; an instant's text is RFC 3339.
+    Write each operation's test with its answer by hand in
+    `crates/source-contract/tests/derivation.rs`.
   - **Prove the link.** A test lands invented rows beside the master's
     records, keyed apart from the identifier, and asserts each MDM id; a link
     pointed at another Dataset Contract must fail it.

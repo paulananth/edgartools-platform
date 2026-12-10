@@ -55,7 +55,8 @@ merging or closing. Stop test containers when a run ends, however it ends.
   AGENTS.md, `tests/unit/test_guides_name_existing_paths.py` the same way. CI runs the rest.
 - **A change to the Rust engine** (`crates/source-contract/`) reaches Python only after `uv sync --all-extras --group dev
   --reinstall-package source-contract`; until then Python tests run the old engine. testmon then reruns nearly every
-  test, so name the area's test files instead.
+  test, so name the area's test files instead. Run `cargo test --locked` from `crates/source-contract`, not the
+  repository root, which has no `Cargo.toml`.
 - **Storage-adapter scenarios** run locally on MySQL with `CI=true SKILL_ADAPTER_TEST_ENGINE=mysql uv run --no-sync
   pytest tests/storage_adapters/...` (the database clients are in the `dev` group); remove the `skill-adapter-proof-*`
   containers after.
