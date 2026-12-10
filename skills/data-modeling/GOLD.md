@@ -9,7 +9,7 @@ does not write a dbt model, deploy a database, or approve an exposure list.
 A silver column marked `personal` or `sensitive_personal`, and an identifier namespace listed in `masked_identifiers` of
 `destination/gold/gold.yaml`, are shown as the configured mask in every Gold view; marking the spec is all a new column needs. A
 column that holds a CUSIP is marked so, whatever its name. A row's source key is masked where its master's kind is listed
-in `masked_source_keys` (a Security's key is a CUSIP, or an ISIN that embeds one), and an identifier's value where its
+in `masked_source_keys` (a kind whose keys are masked identifiers, or embed one), and an identifier's value where its
 namespace is masked (`masked_identifier_values`); a row with no kind or namespace shows the mask.
 
 Approved mirror tables can be queried directly without dbt or a Gold build.
