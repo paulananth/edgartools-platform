@@ -26,6 +26,33 @@ For a mapping or a quality rule you want to see at work first, run the configure
 files with `tests/support/source_chain.py` (`read`, `combine`, `prepare`, then `records`). The test keeps
 only what is its own: the files, each artifact's context and lookups, and the preparation keys.
 
+## Prove the configured path
+
+Agree on observable Given–When–Then outcomes before adding scenario tests.
+Use receipted invented files in the source's actual format. Put source
+differences in the input, contracts, pins and registered table specs, not in
+test-specific readers, workers or matching rules.
+
+- **Load and reconcile.** With Data Operations, run the applicable targets
+  through [the normal load path](#load-one-command-safe-to-rerun) on a
+  disposable store. Seed only prerequisites. Read back exact record and
+  fact keys, master bindings and relationship endpoints, and any codes
+  interpreted through a published pin. Account for every expected row,
+  including refusals and unresolved links. An offline check, a writer-only
+  test or a run marked complete does not prove those stored outcomes.
+- **Replay unchanged.** Keep the capture, processing identity and
+  destination fixed. Require zero new documents and no new run; compare
+  stored identities, relationships, bindings and fact rows before and after.
+  A stable row count alone can hide replaced rows or links.
+- **Resume an interrupted build.** Use the [source log](HANDOFF.md#resume-an-onboarding-part).
+  With matching inputs, take the first unchecked action. Change one input
+  to show that its dependent evidence reopens while independent checks
+  remain reusable. State whether this is a staged walkthrough or a live
+  recovery test.
+
+Record the outcomes and their limits in the source log. Route an outcome
+the shared path cannot express to its owner; do not compensate in the fixture.
+
 ## capture: a daily capture is a file
 
 `sources/<source>/capture.yaml` names the capture folder, the index rows to
