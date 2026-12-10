@@ -25,6 +25,8 @@ const ARITHMETIC: [&str; 4] = ["add", "sub", "mul", "div"];
 const COMPARE: [&str; 6] = ["eq", "ne", "lt", "le", "gt", "ge"];
 const AGGREGATES: [&str; 5] = ["sum", "min", "max", "count", "count_distinct"];
 const WINDOWS: [&str; 8] = ["row_number", "rank", "lag", "lead", "sum", "min", "max", "count"];
+/// The operations that take one expression.
+const UNARY: [&str; 5] = ["not", "is_null", "abs", "ln", "exp"];
 const QUERY_KEYS: [&str; 7] = ["from", "columns", "join", "where", "group_by", "having", "distinct"];
 /// A recursive step that has not stopped after this many rounds is refused, not run on.
 const MAX_ROUNDS: usize = 10_000;
@@ -127,18 +129,12 @@ fn reference(node: &J) -> Option<(&str, &str)> {
 fn has_aggregate(node: &J) -> bool {
     match op(node) {
         Some(("exists" | "in" | "window", _)) => false,
-        Some((name, arg)) if AGGREGATES.contains(&name) => { let _ = arg; true }
-        Some((_, arg)) => match arg {
-            J::Array(items) => items.iter().any(has_aggregate),
-            J::Object(map) => map.values().any(|v| match v {
-                J::Array(items) => items.iter().any(|i| match i {
-                    J::Array(pair) => pair.iter().any(has_aggregate),
-                    other => has_aggregate(other),
-                }),
-                other => has_aggregate(other),
-            }),
-            other => has_aggregate(other),
-        },
+        Some((name, _)) if AGGREGATES.contains(&name) => true,
+        Some((name, arg)) => {
+            let mut found = false;
+            walk_children(name, arg, &mut |child| found |= has_aggregate(child));
+            found
+        }
         None => false,
     }
 }
@@ -147,25 +143,46 @@ fn windows_in<'j>(node: &'j J, out: &mut Vec<&'j J>) {
     match op(node) {
         Some(("window", _)) => out.push(node),
         Some(("exists" | "in", _)) => {}
-        Some((_, arg)) => walk_children(arg, &mut |child| windows_in(child, out)),
+        Some((name, arg)) => walk_children(name, arg, &mut |child| windows_in(child, out)),
         None => {}
     }
 }
 
-fn walk_children<'j>(arg: &'j J, visit: &mut dyn FnMut(&'j J)) {
-    match arg {
-        J::Array(items) => items.iter().for_each(|i| match i {
-            J::Array(pair) => pair.iter().for_each(&mut *visit),
-            other => visit(other),
-        }),
-        J::Object(map) => map.values().for_each(|v| match v {
-            J::Array(items) => items.iter().for_each(|i| match i {
-                J::Array(pair) => pair.iter().for_each(&mut *visit),
-                other => visit(other),
-            }),
-            other => visit(other),
-        }),
-        other => visit(other),
+/// The expressions operation `name` computes from (a subquery is none of them).
+fn walk_children<'j>(name: &str, arg: &'j J, visit: &mut dyn FnMut(&'j J)) {
+    match name {
+        "decimal" | "text" | "exists" => {}
+        "count" if arg == "*" => {}
+        n if UNARY.contains(&n) || AGGREGATES.contains(&n) => visit(arg),
+        "case" => {
+            list(&arg["when"]).iter().flat_map(list).for_each(&mut *visit);
+            visit(arg.get("else").unwrap_or(&J::Null));
+        }
+        "window" => {
+            list(&arg["args"]).iter().chain(list(&arg["partition_by"])).for_each(&mut *visit);
+            list(&arg["order_by"]).iter().filter_map(op).for_each(|(_, by)| visit(by));
+        }
+        "in" => list(arg).iter().take(1).for_each(visit),
+        _ => list(arg).iter().for_each(visit),
+    }
+}
+
+/// A column the grouped query reads outside its aggregates and its group_by expressions: SQL refuses it.
+fn ungrouped<'j>(node: &'j J, by: &[J]) -> Option<&'j str> {
+    if by.contains(node) {
+        return None;
+    }
+    if let Some(text) = node.as_str().filter(|t| t.contains('.')) {
+        return Some(text);
+    }
+    match op(node) {
+        Some((name, _)) if AGGREGATES.contains(&name) => None,
+        Some((name, arg)) => {
+            let mut found = None;
+            walk_children(name, arg, &mut |child| { if found.is_none() { found = ungrouped(child, by); } });
+            found
+        }
+        None => None,
     }
 }
 
@@ -212,6 +229,12 @@ impl<'a> Checker<'a> {
             let scope: Vec<Alias> = aliases.iter().filter(|a| a.outer || local[..=index].iter().any(|l| l.name == a.name)).cloned().collect();
             self.expression(&item["on"], &scope)?;
             let this = &local[index];
+            if this.partitioned && item["on"] == J::Bool(true) {
+                return Err(format!("Join {}: on: true joins a values table or lookup, never a partitioned source", this.name));
+            }
+            if this.partitioned && item["left"] == J::Bool(true) && !local[..index].iter().any(|a| a.partitioned) {
+                return Err(format!("Join {}: a left join keeps every row of what it joins, so the rows it joins are read from a partitioned source", this.name));
+            }
             if this.partitioned && local[..index].iter().any(|a| a.partitioned) {
                 let tied = conjuncts(&item["on"]).iter().any(|c| match op(c) {
                     Some(("eq", args)) if list(args).len() == 2 => {
@@ -249,6 +272,16 @@ impl<'a> Checker<'a> {
         found.iter().for_each(|(_, n)| windows_in(n, &mut windows));
         if grouped && !windows.is_empty() {
             return Err("A query that groups computes no window: group in one step and window in the next".into());
+        }
+        if query.get("having").is_some() && !grouped {
+            return Err("having keeps the groups of a query that groups: it names group_by or an aggregate".into());
+        }
+        if grouped {
+            let by = list(&query["group_by"]);
+            let outside = found.iter().map(|(_, n)| *n).chain(query.get("having")).find_map(|n| ungrouped(n, by));
+            if let Some(column) = outside {
+                return Err(format!("{column} is read outside an aggregate in a query that groups: group by it, or aggregate it"));
+            }
         }
         if partitioned {
             if grouped && !list(&query["group_by"]).iter().any(|g| self.partition_of(g, &aliases, false)) {
@@ -329,7 +362,7 @@ impl<'a> Checker<'a> {
                 count(2, &format!("{n} takes two expressions"))?;
                 for a in args { self.expression(a, aliases)?; }
             }
-            n if ["not", "is_null", "abs"].contains(&n) || AGGREGATES.contains(&n) => {
+            n if UNARY.contains(&n) || AGGREGATES.contains(&n) => {
                 if !(n == "count" && arg == "*") {
                     self.expression(arg, aliases)?;
                 }
@@ -645,6 +678,13 @@ impl<'a> Run<'a> {
                 parts.entry(part).or_default().push(i);
                 sort_keys.push(orders.iter().map(|(e, _)| self.expression(e, &ctx)).collect::<Result<Vec<V>>>()?);
             }
+            // Values an order cannot compare are refused here, so the sort below never meets one.
+            for k in 0..orders.len() {
+                let mut present = sort_keys.iter().map(|keys| &keys[k]).filter(|v| !v.is_null());
+                if let Some(first) = present.next() {
+                    for other in present { first.compare(other)?; }
+                }
+            }
             let compare_rows = |a: usize, b: usize| {
                 for (k, (_, descending)) in orders.iter().enumerate() {
                     let found = order(&sort_keys[a][k], &sort_keys[b][k], *descending);
@@ -677,7 +717,9 @@ impl<'a> Run<'a> {
                         "row_number" => V::Int(p as i64 + 1),
                         "rank" => V::Int(rank),
                         "lag" | "lead" => {
-                            let offset = if list(&spec["args"]).len() > 1 { whole(&arg(i, 1)?, "A lag or lead offset")? } else { 1 };
+                            let given = if list(&spec["args"]).len() > 1 { arg(i, 1)? } else { V::Int(1) };
+                            if given.is_null() { found[i].insert(key, V::Null); continue; }
+                            let offset = whole(&given, "A lag or lead offset")?;
                             let at = if function == "lag" { p as i64 - offset } else { p as i64 + offset };
                             if at >= 0 && (at as usize) < members.len() { arg(members[at as usize], 0)? } else { arg(i, 2)? }
                         }
@@ -734,6 +776,13 @@ impl<'a> Run<'a> {
             }
             "not" => match truth(&self.expression(arg, ctx)?)? { Some(b) => V::Bool(!b), None => V::Null },
             "is_null" => V::Bool(self.expression(arg, ctx)?.is_null()),
+            "ln" | "exp" => match self.expression(arg, ctx)? {
+                V::Null => V::Null,
+                value => {
+                    let number = value.as_dec().ok_or_else(|| format!("{name} takes a number"))?;
+                    V::Dec(if name == "ln" { number.ln()? } else { number.exp() })
+                }
+            },
             "abs" => match self.expression(arg, ctx)? {
                 V::Int(i) => V::Int(i.checked_abs().ok_or("a whole number overflows 64 bits")?),
                 V::Dec(d) => V::Dec(d.abs()),
@@ -767,7 +816,7 @@ impl<'a> Run<'a> {
             "add_days" => match (at(0)?, at(1)?) {
                 (V::Null, _) | (_, V::Null) => V::Null,
                 (day, days) => {
-                    let days = chrono::Duration::days(whole(&days, "add_days' days")?);
+                    let days = chrono::Duration::try_days(whole(&days, "add_days' days")?).ok_or("add_days' days out of range")?;
                     match day {
                         V::Date(d) => V::Date(d.checked_add_signed(days).ok_or("a date out of range")?),
                         V::Timestamp(t) => V::Timestamp(t.checked_add_signed(days).ok_or("a timestamp out of range")?),
@@ -800,9 +849,11 @@ impl<'a> Run<'a> {
             "exists" => V::Bool(!self.query(arg, Some(ctx))?.rows.is_empty()),
             "in" => {
                 let value = at(0)?;
+                let rows = self.query(&args[1], Some(ctx))?.rows;
+                if rows.is_empty() { return Ok(V::Bool(false)); }
                 if value.is_null() { return Ok(V::Null); }
                 let mut empty = false;
-                for row in self.query(&args[1], Some(ctx))?.rows {
+                for row in rows {
                     match truth(&compare("eq", &value, &row[0])?)? {
                         Some(true) => return Ok(V::Bool(true)),
                         None => empty = true,
@@ -823,18 +874,13 @@ fn fold(name: &str, values: &[V], counted: bool) -> Result<V> {
         "count" => V::Int(if counted { values.len() } else { present.len() } as i64),
         "count_distinct" => V::Int(present.iter().map(|v| key_of(std::slice::from_ref(*v))).collect::<HashSet<_>>().len() as i64),
         "sum" => {
-            let mut total: Option<V> = None;
+            // SQL's sum of whole numbers is an exact decimal: it neither overflows nor divides as a whole number.
+            let mut total: Option<Dec> = None;
             for v in present {
-                total = Some(match total {
-                    None => v.clone(),
-                    Some(sum) => match arithmetic("add", sum.clone(), v.clone()) {
-                        Ok(found) => found,
-                        Err(_) => V::Dec(sum.as_dec().ok_or("sum takes numbers")?.add(&v.as_dec().ok_or("sum takes numbers")?)),
-                    },
-                });
+                let number = v.as_dec().ok_or("sum takes numbers")?;
+                total = Some(match total { None => number, Some(sum) => sum.add(&number) });
             }
-            if let Some(V::Bool(_) | V::Text(_) | V::Date(_) | V::Timestamp(_)) = total { return Err("sum takes numbers".into()); }
-            total.unwrap_or(V::Null)
+            total.map_or(V::Null, V::Dec)
         }
         _ => {
             let mut best: Option<&V> = None;
@@ -951,6 +997,9 @@ impl Derivation {
                 let then = checker.query(&recursive["then"], &[], false)?;
                 if then.0 != start.0 {
                     return Err(format!("Step {name}: then gives the columns start gives, {:?}", start.0));
+                }
+                if then.1 && !start.1 {
+                    return Err(format!("Step {name}: then reads a partitioned source, so start does too (its rows would repeat in every partition)"));
                 }
                 (start.0, start.1 || then.1)
             } else {

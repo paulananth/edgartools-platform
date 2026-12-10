@@ -5,6 +5,8 @@ silver runs on, and a spec file's values are read from the rules file it names. 
 from __future__ import annotations
 
 import copy
+from datetime import date, datetime, timezone
+from decimal import Decimal
 
 import pytest
 
@@ -170,6 +172,8 @@ OPERATIONS = {
     "decimal": {"decimal": "0.25"},
     "text": {"cast": [{"text": "7"}, "DECIMAL(20,4)"]},
     "abs": {"abs": "s.amount"},
+    "ln": {"ln": "s.amount"},
+    "exp": {"exp": "s.amount"},
     "round": {"round": ["s.amount", 2]},
     "coalesce": {"coalesce": ["s.amount", 0]},
     "exists": {"case": {"when": [[{"exists": {"from": {"source": "kept", "as": "e"},
@@ -208,3 +212,24 @@ def test_every_aggregate_is_both_checked_and_compiled(aggregate, dialect):
     specs.check(spec)
     derived.statement(spec, {"pair_part": PART}, dialect).compile(
         dialect={"postgresql": postgresql, "mysql": mysql}[dialect].dialect())
+
+
+@pytest.mark.parametrize(("logical", "cell", "sent"), [
+    ("DECIMAL(20,4)", Decimal("1E+2"), "100"),
+    ("DECIMAL(20, 4)", Decimal("-0.0500"), "-0.0500"),
+    ("HUGEINT", Decimal("123456789012345678901234567890"), "123456789012345678901234567890"),
+    ("DATE", date(2021, 2, 4), "2021-02-04"),
+    ("TIMESTAMP WITH TIME ZONE",
+     datetime(2021, 2, 4, 5, 6, 7, tzinfo=timezone.utc),
+     "2021-02-04T05:06:07+00:00"),
+    ("BLOB", b"\x00\xff", "00ff"),
+    ("DECIMAL(20,4)", None, None),
+    ("DATE", None, None),
+])
+def test_a_cell_crosses_to_the_engine_as_exact_text(logical, cell, sent):
+    assert derived._sending(logical)(cell) == sent
+
+
+@pytest.mark.parametrize("logical", ["VARCHAR", "BIGINT", "BOOLEAN"])
+def test_text_whole_numbers_and_truth_values_cross_as_read(logical):
+    assert derived._sending(logical) is None

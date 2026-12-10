@@ -274,3 +274,86 @@ fn a_build_beyond_its_declaration_or_its_grammar_is_refused() {
     assert!(check_build(&plan(json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "columns": [{"pair_key": "p.pair_key"}]}}), kinds())).is_ok());
 }
+
+/// The error evaluating `expression` over `part` gives.
+fn failed(expression: Value, kind: &str) -> String {
+    let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
+        "columns": [{"pair_key": "p.pair_key"}, {"value": expression}]}});
+    let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "value", "type": kind}]))).unwrap();
+    derivation.evaluate(&rows(part()).to_string()).unwrap_err()
+}
+
+#[test]
+fn numbers_dates_and_text_answer_as_sql_does() {
+    // A sum of whole numbers is exact, so dividing it keeps the fraction: lines 1 to 4 sum to 10, over 4 rows.
+    let mean = grouped(json!([{"pair_key": "p.pair_key"}, {"mean": {"div": [{"sum": "p.line"}, {"count": "*"}]}}]),
+                       json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "mean", "type": D}]), part());
+    assert_eq!(mean, json!([["a", "2.5000000000"]]));
+    assert_eq!(one(json!({"cast": [{"round": [{"decimal": "1.5"}, 3]}, "VARCHAR"]}), "VARCHAR"), json!("1.500"));
+    assert_eq!(one(json!({"round": [{"ln": {"decimal": "10"}}, 10]}), D), json!("2.3025850930"));
+    assert_eq!(one(json!({"round": [{"exp": 1}, 10]}), D), json!("2.7182818285"));
+    assert_eq!(one(json!({"ln": 1}), D), json!("0.0000000000"));
+    assert_eq!(each(json!({"exp": "p.amount"}), D)[2], Value::Null);
+    assert!(failed(json!({"ln": 0}), D).contains("not above zero"));
+    assert_eq!(one(json!({"cast": [{"cast": ["p.day", "TIMESTAMP"]}, "VARCHAR"]}), "VARCHAR"), json!("2020-01-01 00:00:00"));
+    assert!(failed(json!({"cast": [{"decimal": "123.45"}, "DECIMAL(4,2)"]}), "DECIMAL(4,2)").contains("overflows DECIMAL(4,2)"));
+    assert!(failed(json!({"add_days": ["p.day", 9223372036854775807i64]}), "DATE").contains("out of range"));
+    // A lag whose offset is empty is empty.
+    assert_eq!(window("lag", json!(["p.amount", null]), json!([{"asc": "p.line"}])), vec![Value::Null; 4]);
+    // An order over values of two kinds is refused, not taken as a tie.
+    let mixed = json!({"case": {"when": [[{"eq": ["p.line", 1]}, {"text": "x"}]], "else": "p.line"}});
+    assert!(failed(json!({"window": {"function": "row_number", "partition_by": ["p.pair_key"], "order_by": [{"asc": mixed}]}}), "BIGINT")
+        .contains("cannot be compared"));
+}
+
+#[test]
+fn a_date_joins_the_timestamp_of_its_midnight() {
+    let build = json!({"reads": ["part"], "values": {"midnights": {"columns": [{"name": "at", "type": "TIMESTAMP"}], "rows": [["2020-01-01T00:00:00"], ["2020-02-01T00:00:01"]]}},
+        "steps": [], "select": {"from": {"source": "part", "as": "p"}, "join": [{"source": "midnights", "as": "m", "on": {"eq": ["m.at", "p.day"]}}],
+        "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]}});
+    let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}]))).unwrap();
+    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a",1]]"#);
+}
+
+#[test]
+fn in_over_no_rows_is_false_even_for_an_empty_value() {
+    let kinds = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}, {"name": "kept", "type": "BIGINT"}]);
+    let flagged = |condition: Value| with_kept(json!({"from": {"source": "part", "as": "p"},
+        "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}, {"kept": {"case": {"when": [[condition, 1]], "else": 0}}}]}), kinds.clone());
+    let none = json!({"from": {"source": "kept", "as": "k"}, "where": {"eq": ["k.line", 0]}, "columns": [{"line": "k.line"}]});
+    let some = json!({"from": {"source": "kept", "as": "k"}, "columns": [{"line": "k.line"}]});
+    let lines = |out: Value| out.as_array().unwrap().iter().map(|r| r[2].clone()).collect::<Vec<_>>();
+    assert_eq!(lines(flagged(json!({"not": {"in": [null, none]}}))), vec![json!(1); 4]);
+    assert_eq!(lines(flagged(json!({"not": {"in": [null, some]}}))), vec![json!(0); 4]); // empty: neither kept nor not
+}
+
+#[test]
+fn a_query_sql_would_refuse_or_that_would_repeat_rows_in_every_partition_is_refused() {
+    let base = |query: Value| json!({"reads": ["part"], "steps": [], "select": query});
+    let two = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}]);
+    let loose = base(json!({"from": {"source": "part", "as": "p"}, "group_by": ["p.pair_key"], "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]}));
+    assert!(refused(loose, two.clone()).contains("p.line is read outside an aggregate"));
+    let having = base(json!({"from": {"source": "part", "as": "p"}, "having": {"gt": ["p.line", 1]}, "columns": [{"pair_key": "p.pair_key"}]}));
+    assert!(refused(having, kinds()).contains("having keeps the groups"));
+    // An aggregate or a window inside a one-expression operation is found.
+    let total = base(json!({"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": {"max": "p.pair_key"}}, {"line": {"abs": {"sum": "p.line"}}}]}));
+    assert!(refused(total, two.clone()).contains("groups by its pair_key"));
+    let window = base(json!({"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"},
+        {"line": {"abs": {"window": {"function": "row_number", "order_by": [{"asc": "p.line"}]}}}}]}));
+    assert!(refused(window, two.clone()).contains("partitioned by its pair_key"));
+    let kept = json!({"kept": {"columns": [{"name": "line", "type": "BIGINT"}], "rows": [[1]]}});
+    let left = json!({"reads": ["part"], "values": kept, "steps": [], "select": {"from": {"source": "kept", "as": "k"},
+        "join": [{"source": "part", "as": "p", "on": {"eq": ["p.line", "k.line"]}, "left": true}],
+        "columns": [{"pair_key": "p.pair_key"}, {"line": "k.line"}]}});
+    assert!(refused(left, two.clone()).contains("left join"));
+    let cross = json!({"reads": ["part"], "values": kept, "steps": [], "select": {"from": {"source": "kept", "as": "k"},
+        "join": [{"source": "part", "as": "p", "on": true}], "columns": [{"pair_key": "p.pair_key"}, {"line": "k.line"}]}});
+    assert!(refused(cross, two.clone()).contains("on: true"));
+    let recursive = json!({"reads": ["part"], "values": {"seed": {"columns": [{"name": "pair_key", "type": "VARCHAR"}], "rows": [["a"]]}},
+        "steps": [{"name": "grown", "recursive": {
+            "start": {"from": {"source": "seed", "as": "s"}, "columns": [{"pair_key": "s.pair_key"}]},
+            "then": {"from": {"source": "grown", "as": "g"}, "join": [{"source": "part", "as": "p", "on": {"eq": ["p.pair_key", "g.pair_key"]}}],
+                     "where": {"eq": ["p.line", 9]}, "columns": [{"pair_key": "p.pair_key"}]}}}],
+        "select": {"from": {"source": "grown", "as": "g"}, "columns": [{"pair_key": "g.pair_key"}]}});
+    assert!(refused(recursive, kinds()).contains("start does too"));
+}

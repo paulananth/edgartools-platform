@@ -25,7 +25,7 @@ since a store's registry may keep a mapping's keys in any order). An expression 
   and `{text: "x"}` (a binary float is refused: numbers are exact);
 - `{add|sub|mul|div: [a, b, ...]}`, `{eq|ne|lt|le|gt|ge: [a, b]}`, `{and|or: [...]}`, `{not: a}`, `{is_null: a}`;
 - `{case: {when: [[condition, value], ...], else: value}}`, `{cast: [a, logical type]}`;
-- `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`;
+- `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`, `{ln: a}` and `{exp: a}` (to 40 places);
 - `{add_days: [date, days]}`, the date that many days later, and `{between: [a, low, high]}`, both ends included;
 - aggregates `{sum|min|max|count|count_distinct: a}` (`count: "*"` counts rows);
 - `{window: {function, args, partition_by, order_by}}`, `function` one of `WINDOWS`, `order_by` a list of
@@ -51,6 +51,7 @@ QUERY_OPTIONAL = {"join", "where", "group_by", "having", "distinct"}
 ARITHMETIC = ("add", "sub", "mul", "div")
 COMPARE = ("eq", "ne", "lt", "le", "gt", "ge")
 AGGREGATES = ("sum", "min", "max", "count", "count_distinct")
+UNARY = ("not", "is_null", "abs", "ln", "exp")
 WINDOWS = ("row_number", "rank", "lag", "lead", "sum", "min", "max", "count")
 
 
@@ -200,7 +201,7 @@ def _expression(node, aliases: dict, scalars: set, tables: dict, used: set) -> N
         if not isinstance(arg, list) or len(arg) != 2:
             raise Blocked(f"{op} takes two expressions")
         each(arg)
-    elif op in ("not", "is_null", "abs") or op in AGGREGATES:
+    elif op in UNARY or op in AGGREGATES:
         if not (op == "count" and arg == "*"):
             _expression(arg, aliases, scalars, tables, used)
     elif op == "cast":
@@ -414,8 +415,8 @@ def statement(spec: dict, reads: dict[str, dict], dialect: str, found: dict[str,
             return not_(expression(arg, aliases))
         if op == "is_null":
             return expression(arg, aliases).is_(None)
-        if op == "abs":
-            return func.abs(expression(arg, aliases))
+        if op in ("abs", "ln", "exp"):
+            return getattr(func, op)(expression(arg, aliases))
         if op == "round":
             return func.round(expression(arg[0], aliases), expression(arg[1], aliases))
         if op == "add_days":
@@ -505,17 +506,22 @@ def masters(mdm, source_code: str, keys: set[str], fields: list[str]) -> dict[st
 PARTITIONS = 500  # the partitions read in one round trip a read
 
 
+_EXACT = {"UBIGINT", "HUGEINT", "UHUGEINT"}  # whole numbers wider than 64 bits, read as exact decimals
+_DATED = {"DATE", "TIME", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE"}
+
+
 def _sending(logical: str):
-    """How a cell of a logical type is sent to the engine: an exact number or a date as text, never a binary float."""
+    """How a cell of a logical type is sent to the engine: an exact number or a date as text, never a binary float;
+    None where the cell is sent as read."""
     from datetime import date, time
 
-    physical = specs.postgres_type(logical)
-    if physical.startswith("numeric"):
-        return lambda v: None if v is None else format(v, "f") if isinstance(v, Decimal) else v
-    if physical in ("date", "time") or physical.startswith("timestamp"):
+    compact = " ".join(logical.split())
+    if compact in _EXACT or compact.replace(" ", "").startswith("DECIMAL("):
+        return lambda v: format(v, "f") if isinstance(v, Decimal) else v
+    if compact in _DATED:
         return lambda v: v.isoformat() if isinstance(v, (date, time)) else v
-    if physical == "bytea":
-        return lambda v: None if v is None else "\\x" + bytes(v).hex()
+    if compact == "BLOB":
+        return lambda v: None if v is None else bytes(v).hex()
     return None
 
 
@@ -546,16 +552,20 @@ def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str,
     senders = {name: [_sending(types[name][c]) for c in sent[name]] for name in tables}
     names = [c["name"] for c in spec["columns"]]
     with silver_engine.connect() as conn:
-        keys = sorted({k for t in tables.values() for k in conn.scalars(select(t.c[partition]).distinct()) if k is not None})
-    for start in range(0, len(keys), PARTITIONS):
-        batch = keys[start:start + PARTITIONS]
+        found = {k for t in tables.values() for k in conn.scalars(select(t.c[partition]).distinct())}
+    keys = sorted(found - {None})
+    batches = [keys[start:start + PARTITIONS] for start in range(0, len(keys), PARTITIONS)]
+    if None in found:
+        batches.append([None])  # the rows with no partition value are one partition, as SQL reads them
+    for batch in batches:
         held: dict = {key: {name: [] for name in tables} for key in batch}
         with silver_engine.connect() as conn:
             for name, t in tables.items():
                 order = [t.c[k] for k in reads[name]["key"]]
                 at = sent[name].index(partition)
                 send = senders[name]
-                query = select(*[t.c[c] for c in sent[name]]).where(t.c[partition].in_(batch)).order_by(t.c[partition], *order)
+                within = t.c[partition].is_(None) if batch == [None] else t.c[partition].in_(batch)
+                query = select(*[t.c[c] for c in sent[name]]).where(within).order_by(t.c[partition], *order)
                 for row in conn.execute(query):
                     held[row[at]][name].append([v if f is None else f(v) for f, v in zip(send, row)])
         for key in batch:

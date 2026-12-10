@@ -48,4 +48,34 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
 - [ ] The SQLAlchemy compiler and its compile-only tests are deleted; one read and land round trip per store stays
 - [x] Measured on the hosted store from this Mac (6,025,291 facts, 395 companies, the largest 50,836): the compiled SQL 1.6 s inside the store; the engine 112 s, of which evaluating 26 s (slowest company 0.5 s), JSON 14 s, the rest reading the rows over the network (reading the 8 named columns alone takes 39 s, all 15 take 53 s). First run 246 s, before the engine named its columns and Python sent cells by column type (2026-12-09 21:19 ET)
 - [ ] ~~A byte cap per partition~~ deferred to no ticket: the operator's rule removes size bounds (2026-12-01); the largest partition is 50,836 facts
+- [x] Review (risky-reviewer, Standards, Spec and GoF) answered:
+  - SQL's answers where the engine differed:
+    - a sum of whole numbers is an exact decimal;
+    - `in` over no rows is false;
+    - a date joins the timestamp of its midnight;
+    - a cast over `DECIMAL(p,s)` is refused;
+    - `round` pads;
+    - a timestamp's text uses a space;
+    - an empty `lag` offset is empty;
+    - an order over two kinds is refused;
+    - `add_days` out of range is refused.
+  - Refusals:
+    - a column outside the groups;
+    - `having` with no grouping;
+    - an aggregate or window inside a one-expression operation;
+    - a left join from values onto a partitioned source;
+    - `on: true` onto a partitioned source;
+    - a recursive step whose `start` reads no partitioned source.
+  - `ln` and `exp` as operations.
+  - Rows with no partition value land as one partition.
+  - Decimal places are `i64`.
+  - Cells are sent by logical type.
+  - The 5 new tests each failed on the reviewed commit with the wrong answer: `[]` for the date join, `2.0000000000` for 10 / 4, and 0 for `not in` over no rows; the refusal test (the left join was accepted); and `[(1, 'a')]` with no empty-partition rows.
+  - Results: crate 259 tests; storage 17 on PostgreSQL and 17 on MySQL; integration 32 and 32 (2026-12-09 21:43 ET)
+- [ ] Type inference in the check: `case`, `coalesce`, `lag` and `min` give the type of the branch taken. In SQL, `coalesce(decimal, 1) / 3` divides as a decimal, but here it divides as whole numbers when the 1 is taken.
+- [ ] Hash-based correlated subqueries: `exists` and `in` run their subquery once per outer row.
+- [ ] Known differences, kept by design and listed in the parity part:
+  - text orders by code point, not by a database collation;
+  - a quotient keeps 40 places where PostgreSQL keeps about 16 significant digits, compared at the column's scale;
+  - an instant's text is RFC 3339.
 - [ ] Learning → skill

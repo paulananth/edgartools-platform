@@ -1,4 +1,5 @@
-//! The values a derived build computes with: exact decimals, 64-bit whole numbers, text, truth values and dates, with
+//! The values a derived build computes with: exact decimals (a logarithm or an exponential to 60 significant
+//! digits), 64-bit whole numbers, text, truth values and dates, with
 //! SQL's empty value. A number is never binary floating point.
 
 use std::cmp::Ordering;
@@ -11,7 +12,7 @@ use serde_json::Value as J;
 
 /// The places a division, a logarithm or an exponential keeps (PostgreSQL numeric keeps at least 16 significant
 /// digits; a column's declared scale is far below this, so the stored value is the same).
-pub const QUOTIENT_PLACES: u32 = 40;
+pub const QUOTIENT_PLACES: i64 = 40;
 /// The significant digits `ln` and `exp` are computed to before they are rounded to `QUOTIENT_PLACES`.
 const TRANSCENDENTAL_DIGITS: usize = 60;
 
@@ -19,7 +20,7 @@ const TRANSCENDENTAL_DIGITS: usize = 60;
 #[derive(Clone, Debug)]
 pub struct Dec {
     pub units: IBig,
-    pub places: u32,
+    pub places: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -42,7 +43,7 @@ pub enum V {
 pub enum T {
     Bool,
     Int,
-    Dec(Option<(u32, u32)>),
+    Dec(Option<(i64, i64)>),
     Text,
     Date,
     Timestamp,
@@ -50,8 +51,8 @@ pub enum T {
     Opaque,
 }
 
-fn ten(power: u32) -> IBig {
-    IBig::from(10u8).pow(power as usize)
+fn ten(power: i64) -> IBig {
+    IBig::from(10u8).pow(usize::try_from(power).expect("a power of ten is not negative"))
 }
 
 fn sign(value: &IBig) -> i8 {
@@ -103,16 +104,16 @@ impl Dec {
         let mut units = IBig::from_str(if digits.is_empty() { "0" } else { &digits }).map_err(|_| wrong())?;
         let mut places = fraction.len() as i64 - exponent;
         if places < 0 {
-            units *= ten((-places) as u32);
+            units *= ten(-places);
             places = 0;
         }
         if places > 1000 {
             return Err(wrong());
         }
-        Ok(Dec { units: if negative { -units } else { units }, places: places as u32 })
+        Ok(Dec { units: if negative { -units } else { units }, places })
     }
 
-    fn at(&self, places: u32) -> IBig {
+    fn at(&self, places: i64) -> IBig {
         &self.units * ten(places - self.places)
     }
 
@@ -141,16 +142,16 @@ impl Dec {
         Ok(Dec { units: rounded_quotient(numerator, denominator), places })
     }
 
-    /// Rounded half away from zero to `places` (a negative count rounds to tens, hundreds and so on).
+    /// Rounded half away from zero to `places` (a negative count rounds to tens, hundreds and so on); more places than
+    /// the value holds pad it with zeros.
     pub fn round(&self, places: i64) -> Dec {
-        if places >= self.places as i64 {
-            return self.clone();
+        if places >= self.places {
+            return Dec { units: self.at(places), places };
         }
-        let target = places.max(0) as u32;
-        let drop = self.places as i64 - places;
-        let mut units = rounded_quotient(self.units.clone(), ten(drop as u32));
+        let target = places.max(0);
+        let mut units = rounded_quotient(self.units.clone(), ten(self.places - places));
         if places < 0 {
-            units *= ten((-places) as u32);
+            units *= ten(-places);
         }
         Dec { units, places: target }
     }
@@ -192,28 +193,29 @@ impl Dec {
         if sign(&self.units) <= 0 {
             return Err("the logarithm of a number that is not above zero".into());
         }
-        Ok(Self::from_float(self.to_float().ln()))
+        Ok(Self::from_big(self.to_big().ln()))
     }
 
     pub fn exp(&self) -> Dec {
-        Self::from_float(self.to_float().exp())
+        Self::from_big(self.to_big().exp())
     }
 
-    fn to_float(&self) -> dashu_float::DBig {
+    /// The value as a decimal of `TRANSCENDENTAL_DIGITS` significant digits, for `ln` and `exp`.
+    fn to_big(&self) -> dashu_float::DBig {
         dashu_float::DBig::from_parts(self.units.clone(), -(self.places as isize))
             .with_precision(TRANSCENDENTAL_DIGITS)
             .value()
     }
 
-    fn from_float(value: dashu_float::DBig) -> Dec {
+    fn from_big(value: dashu_float::DBig) -> Dec {
         let repr = value.into_repr();
         let (units, exponent) = (repr.significand().clone(), repr.exponent());
         let exact = if exponent >= 0 {
-            Dec { units: units * ten(exponent as u32), places: 0 }
+            Dec { units: units * ten(exponent as i64), places: 0 }
         } else {
-            Dec { units, places: (-exponent) as u32 }
+            Dec { units, places: -(exponent as i64) }
         };
-        exact.round(QUOTIENT_PLACES as i64)
+        exact.round(QUOTIENT_PLACES)
     }
 }
 
@@ -250,8 +252,8 @@ impl T {
             _ => {
                 let inner = compact.strip_prefix("DECIMAL(").and_then(|rest| rest.strip_suffix(')'));
                 let parts = inner.and_then(|inner| inner.split_once(','));
-                match parts.and_then(|(p, s)| Some((p.parse::<u32>().ok()?, s.parse::<u32>().ok()?))) {
-                    Some((precision, scale)) if scale <= precision => T::Dec(Some((precision, scale))),
+                match parts.and_then(|(p, s)| Some((p.parse::<i64>().ok()?, s.parse::<i64>().ok()?))) {
+                    Some((precision, scale)) if 0 <= scale && scale <= precision => T::Dec(Some((precision, scale))),
                     _ => return Err(format!("No derived type for {logical:?}: a build computes with BOOLEAN, whole numbers, DECIMAL(p,s), VARCHAR, DATE and TIMESTAMP")),
                 }
             }
@@ -359,7 +361,7 @@ impl V {
             V::Int(i) => { let _ = write!(out, "n{i}"); }
             V::Dec(d) => { let _ = write!(out, "n{}", d.normal()); }
             V::Text(t) => { out.push('t'); out.push_str(t); }
-            V::Date(d) => { let _ = write!(out, "d{d}"); }
+            V::Date(d) => { let _ = write!(out, "s{}", d.and_hms_opt(0, 0, 0).unwrap()); } // a date is its midnight
             V::Timestamp(t) => { let _ = write!(out, "s{t}"); }
             V::Instant(t) => { let _ = write!(out, "i{}", t.naive_utc()); }
             V::Opaque(cell) => { let _ = write!(out, "o{cell}"); }
@@ -374,6 +376,7 @@ impl V {
         Ok(match (self, kind) {
             (V::Null, _) => V::Null,
             (V::Text(t), T::Text) => V::Text(t.clone()),
+            (V::Timestamp(t), T::Text) => V::Text(t.format("%Y-%m-%d %H:%M:%S%.f").to_string()),
             (other, T::Text) => match other.to_json() {
                 J::String(s) => V::Text(s),
                 value => V::Text(value.to_string()),
@@ -393,9 +396,12 @@ impl V {
                     other => other.as_dec().unwrap(),
                 };
                 V::Dec(match size {
-                    Some((_, scale)) => {
-                        let rounded = value.round(*scale as i64);
-                        Dec { units: rounded.at(*scale), places: *scale }
+                    Some((precision, scale)) => {
+                        let rounded = value.round(*scale);
+                        if magnitude(&rounded.units) >= ten(*precision) {
+                            return Err(format!("{value} overflows DECIMAL({precision},{scale})"));
+                        }
+                        rounded
                     }
                     None => value,
                 })
