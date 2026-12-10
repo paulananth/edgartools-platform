@@ -39,7 +39,8 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
 ## Parts
 
 - [ ] Rust `derivation.rs`, `Derivation` in `python.rs`, `DerivationEngine` in `rules/source_engine.py`; `cargo test` holds every grammar operation with written answers (nulls, ties, decimals, overflow, the partition refusals)
-- [ ] Exact decimal: a crate or a small fixed-point `ln`/`exp`, chosen by test against PostgreSQL-computed answers at 10 places; `Cargo.lock` under `--locked`, the wheel and the loader image build
+- [x] Exact decimal chosen: `dashu-float` (arbitrary precision, `ln` and `exp`; `bigdecimal` 0.4 has `exp` but no `ln`). The growth rate `exp(ln(end/start)/years) - 1` at 60 digits equals PostgreSQL numeric's `round(exp(ln(round(end,40)/start)/years)-1, 10)` on 2,000 invented cases (0 differ) and Python's correctly rounded decimal on 2,003 (0 differ) (2026-12-09 20:38 ET)
+- [ ] `Cargo.lock` under `--locked` with `dashu-float`, the wheel and the loader image build
 - [ ] Parity on disposable PostgreSQL and MySQL stores: the SQLAlchemy path and the engine give equal rows for every operation and for `company_split`; a known MySQL difference listed, never hidden
 - [ ] `derived.run` reads, pushes and lands; `company_split` proved again on the hosted store (147 rows, equal), read back from Gold
 - [ ] The SQLAlchemy compiler and its compile-only tests are deleted; one read and land round trip per store stays
