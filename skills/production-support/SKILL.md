@@ -98,6 +98,12 @@ failed hosted load. Its reading is read-only, through three logins:
 - **Read aggregates first.** Counts by source, reason or period answer most questions; a bounded query, a statement timeout and a CTE
   (never a temporary table) keep the read inside the login's limits. Print no value from the data (counts and invented examples only).
   Trace one mastered entity through its fields with [data-quality](../data-quality/SKILL.md).
+- **Check Gold for data issues with `scripts/check_gold.py`, never by hand.** It reads Gold as the Gold reader and the Set Aside
+  table as the stores' reader, prints counts only, and exits 1 on a finding: every view the configuration renders exists; each
+  dimension's entity id is one row; each fact link resolves its declared share of the keys given once the keys Set Aside holds
+  back leave the count (an unknown member alone is no defect: a held-back key is unknown by decision); and no masked identifier is
+  shown, in a column or inside a text, found by its rule's shape and check digit. A finding goes to its owner: an unmastered key
+  to the source's capture or load, a shown identifier to the Gold configuration's masks.
 - **A table the reader cannot see is drift, not a design.** Count the tables a schema holds against the ones the login may select
   (`has_table_privilege`). Restore the grants with `<data-platform skill>/scripts/provision_hosted_store.py --service <the instance's service>
   --confirm`: it is idempotent, makes no login and rotates no password. Re-run the count and report both numbers.
