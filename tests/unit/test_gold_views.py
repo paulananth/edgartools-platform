@@ -543,3 +543,62 @@ def test_a_cusip_shows_the_mask_in_the_holding_fact_and_the_security_dimension(d
     assert rows(db, "select cusip from dim_security where entity_id = 's1'") == [(mask,)]
     assert rows(db, "select cusip from dim_security where entity_id = 'unknown'") == [(None,)]
     assert rows(db, "select cik from dim_company where entity_id = 'c1'") == [("0000000001",)]  # an unmarked identifier is shown
+
+
+def test_a_security_s_source_key_shows_the_mask_in_the_binding_fact(db):
+    """A Security's source key is a CUSIP, or an ISIN that embeds one: never shown (operator, 2026-12-10: "cusip can be
+    stored but can't be exposed"; "Every Security source's key")."""
+    mask = views.load()["mask"]
+    db.execute("alter table master_binding add column loaded_at text")  # the fact carries the spec's as-at time
+    db.execute("insert into master_binding values (?,?,?,?,?)", ("sec.company.v1", "0000000001", "company", "c1", None))
+    held = dict(rows(db, "select source_code, source_key from fact_master_binding where source_code like 'sec.%'"))
+    assert {key for code, key in rows(db, "select source_code, source_key from fact_master_binding")
+            if code == "sec.thirteenf.securities.v2"} == {mask}
+    assert held["sec.company.v1"] == "0000000001"  # a Company's key is shown
+
+
+def test_every_fact_shows_the_mask_for_a_cusip_its_silver_table_holds():
+    """Each Gold fact over a silver table with a column named for a CUSIP, or defined as holding one, shows the mask for
+    a CUSIP landed there, never the CUSIP (operator, 2026-12-10: "cusip can be stored but can't be exposed")."""
+    config = views.load()
+    statements = views.render(config, dialect="sqlite", qualify=False)
+    exposed = {f"{e['layer']}.{e['table']}": e["requirement"] for e in files.load(
+        files.ROOT.parent / "destination" / config["silver_facts"]["exposure"])["tables"]}
+    spec_of = lambda source: files.load(files.ROOT.parent / exposed[source])
+    shown = []
+    for item in config["objects"]:
+        if item.get("kind") != "fact" or item.get("source") not in exposed:
+            continue
+        spec = spec_of(item["source"])
+        held = [c["name"] for c in spec["columns"] if "cusip" in c["name"].lower() or "CUSIP" in (c.get("definition") or "")]
+        if not held:
+            continue
+        conn = sqlite3.connect(":memory:")
+        conn.executescript("create table mastering_master (entity_id text, canonical_id text, kind text, status text, body text);"
+                           "create table mastering_identifier (namespace text, value text, entity_id text);"
+                           "create table master_binding (source_code text, source_key text, kind text, master_id text);"
+                           "create table set_aside (namespace text, value text, source_code text, reason text, probable_kind text);")
+        for source in {item["source"], (item.get("parent") or {}).get("source")} - {None}:
+            columns = [c["name"] for c in spec_of(source)["columns"]] + ["loaded_at"]
+            conn.execute(f"create table {source.split('.')[1]} ({', '.join(dict.fromkeys(columns))})")
+        table = item["source"].split(".")[1]
+        conn.execute(f"insert into {table} ({', '.join(held)}) values ({', '.join('?' for _ in held)})", ["AAA111AA1"] * len(held))
+        for statement in (statements["master"], statements[item["name"]]):
+            conn.execute(statement)
+        roles = {f"{link['role']}_key" for link in item.get("links", [])}  # a dimension key's silver column is renamed
+        shown_as = [name.removesuffix("_key") + "_source_key" if name in roles else name for name in held]
+        found = conn.execute(f"select {', '.join(shown_as)} from {item['name']}").fetchone()
+        shown += [f"{item['name']}.{name}" for name, value in zip(held, found) if value != config["mask"]]
+    assert shown == []
+
+
+def test_a_set_aside_cusip_and_a_binding_with_no_kind_show_the_mask(db):
+    mask = views.load()["mask"]
+    db.execute("alter table set_aside add column loaded_at text")
+    db.executemany("insert into set_aside values (?,?,?,?,?,?)", [("cusip", "AAA111AA1", "sec.thirteenf.securities.v2",
+                                                                    "invented", None, None),
+                                                                   ("cik", "0000000009", "sec.company.v1", "invented", None, None)])
+    assert dict(rows(db, "select namespace, value from fact_set_aside")) == {"cusip": mask, "cik": "0000000009"}
+    db.execute("alter table master_binding add column loaded_at text")
+    db.execute("insert into master_binding values (?,?,?,?,?)", ("invented.v1", "AAA111AA1", None, None, None))
+    assert rows(db, "select source_key from fact_master_binding where source_code = 'invented.v1'") == [(mask,)]
