@@ -39,6 +39,17 @@ path, validating its architecture, or running/recovering it under this contract.
 It defines the evidence required to claim independence and what is built so
 far. Never add a callback.
 
+## Shared rules
+
+Follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for
+provider requests, secrets and the operator's approval of a Rules switch-on,
+and [Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops) for
+configuration-only onboarding. Keep credentials in the configured duty
+environment. A plan, a passing proof, a declared feed and a worker login
+grant no execution, provider or activation authority. Stop at the missing
+prerequisite; do not bypass it through another profile, an edited manifest
+or a direct destination write.
+
 ## Decisions, artifacts and handoffs
 
 Bookkeeping owns the execution plan and the evidence that its required work
@@ -89,9 +100,10 @@ settles them; ask only when the choice changes the intended work.
 Resolve `source` to an existing Rules document, accepting a provider name only
 when the repository identifies its source document unambiguously. Resolve
 `feed` only from an active `acquisition.feeds` declaration, and only for live
-acquisition: a run over captured files names no feed and needs only the
-version's test-run proof and approval. Read documents through
-`edgar_warehouse.rules.files`.
+acquisition with permission for the exact provider requests. A run over
+retained files names no feed. In either case, use the applicable validation
+and existing authorization for the environment, target and bounds. Read
+documents through `edgar_warehouse.rules.files`.
 
 ### Source registration and pipeline discovery
 
@@ -265,9 +277,9 @@ grain between the two (one unit a step, or one unit a load).
 Use `init` for an empty Bookkeeping database on PostgreSQL 16 or MySQL 8, and for an
 already initialized one to bring its checksummed storage to current.
 It installs the selected engine's frozen migrations and refreshes restricted runtime grants.
-Checksum drift or an untracked
-schema blocks it. This mode creates no run, import no legacy history or
-checkpoints, and do not change Rules, Change Journal or destination schemas.
+Checksum drift or an untracked schema blocks it. Init creates no run, imports
+no history or checkpoints, and changes no Rules, Change Journal or destination
+schema.
 
 Select the migration-owner connection through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment)
@@ -304,9 +316,9 @@ Neither control-store mode silently provisions a destination or executes work.
 
 ## Plan mode
 
-Skip plan and validate for a target whose active Rules version and worker
-profiles are unchanged since its last verified run: run it. Plan and validate
-only what changed.
+Reuse validation from a verified run only for the matching version, worker
+profiles and scope it actually covered. Plan and validate what changed;
+reuse of evidence does not grant permission to run.
 
 Read the selected feed's captured manifests, existing stage code and control
 configuration. Preserve source mapping/policy and stage order. Prepare the
@@ -343,25 +355,25 @@ INDEPENDENCE.md. At unit grain, require an admitted worker report for each
 unit. At run grain, verify the worker-produced evidence and the run outcome;
 there is no Bookkeeping unit report to admit.
 
-Use bounded captured inputs and isolated PostgreSQL 16 control/destination
-stores for actual execution. Verify the selected feed's stage outputs,
-accounting, receipts, required publication and journal delivery. Exercise
-interruption/resume, lost acknowledgement, duplicate delivery, prerequisite
-holes and stale-worker rejection appropriate to the changed stages. Run the
-configured contract tests and mandatory
-`tests/integration/test_configured_bookkeeping_postgres.py`; prerequisite
-failures are failures, not qualifying skips. A generic suite alone does not
-prove the selected source/feed worked.
+For changed execution behavior, use bounded inputs in disposable PostgreSQL 16
+control and destination stores. Verify the selected feed's stage outputs,
+accounting, receipts, required publication and journal delivery in that scope.
+Exercise interruption/resume, lost acknowledgement, duplicate delivery,
+prerequisite holes and stale-worker rejection where applicable. Carry
+matching evidence forward rather than rerunning an unchanged proof.
+For a control change, include `tests/integration/test_configured_bookkeeping_postgres.py`.
+Missing prerequisites block qualification. A generic suite does not prove
+the selected source/feed worked, and new test code needs the applicable
+scenario approval.
 
 Produce validation evidence containing the source/feed binding, plan/config/
 manifest hashes, processing versions, sample bounds, actual run/receipt
 references, expected/verified counts, check/delivery results and remaining gaps.
 Only mark the requested scope passed when its required work and verification
 were exercised successfully. Partial validation stays explicit and cannot
-qualify the omitted stages for a run. Validation executes isolated samples;
-it does not activate live Rules, publish to live destinations or perform AWS
-cutover. This is Bookkeeping validation, not the unfinished Rules Batch Gate
-evaluator, and does not grant a person's MDM approval.
+qualify the omitted stages for a run. Validation of an isolated sample is
+neither approval to run in another environment nor a Rules activation,
+provider request, live publication or deployment authorization.
 
 ## Run mode
 
