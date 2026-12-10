@@ -1,6 +1,6 @@
 # Final Gold build and read-back of all views and tests
 
-Status: open
+Status: resolved
 Priority: P1
 Type: task
 Blocked by: 01, and a reload of the N-PORT holdings (the stored keys are old)
@@ -18,5 +18,5 @@ effort. PR #2446's ticket 08 keeps its own rebuild part; this one is the final p
 - [x] Read back (dbt exits 0 only when every view built and every test passed, so no test failed; the per-node counts were not kept by the deploy script): 115 views exist, 75 link tests run, and each failing test is named with its count. Target: no failing test, or each
   remaining one declared with its measured share. Met: no failing test, `registration_offering_ticker_resolves` passes at its declared 0.98. (2026-12-07 20:13 ET)
 - [x] `readiness.py` prints READY (2026-12-07 20:13 ET: `READY: a load may start`, `PASS GOLD` evidence `built`) with the GOLD check from ticket 01 passing.
-- [ ] Learning → skill: aws-snowflake-operations (the Gold build and its read-back) and data-modeling `GOLD.md` (the final proof
-  is a read-back of view and test counts).
+- [x] Learning → skill: aws-snowflake-operations (the Gold build as the deployer, counts said first, read back by dbt's exit and
+  `readiness.py --gold`) and data-modeling `GOLD.md` (Gold is proved by a read-back of its views and link tests) (2026-12-10 13:36 ET)
