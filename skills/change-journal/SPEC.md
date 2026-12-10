@@ -21,17 +21,17 @@ artifacts retain their original paths and terminology. Current ownership is:
 The journal core contains only `store.py`, `database.py`, `cli.py`, exports and
 checksummed SQL migrations. Its warehouse dependency is the pure
 `control_contract.py` module. It imports no Bookkeeping, Rules, MDM, acquisition,
-Silver, loader or parser implementation. Standalone operations are available as
-`edgar-warehouse change-journal` (or the journal wheel's own `edgar-change-journal`) with init/status/
-events/verify/recover; no domain registry or callback is constructed there.
+Silver, loader or parser implementation. Standalone `edgar-change-journal`
+provides init, status, events and verify. The warehouse CLI adds
+owner-controlled delivery recovery outside the core.
 
 Provider capture belongs to `acquisition.capture`; policy/registration authority
-to `rules.acquisition_authority`; source inventories to
-`application.source_evidence`. MDM sends the journal no events.
-The application composes existing owner recovery routes through
-`application.journal_recovery`, and producer workflow evidence through
-`application.journal_evidence`. These integrations depend on the journal
-interface; the journal does not depend on them.
+to `rules.acquisition_authority`; source inventories to `application.source_evidence`.
+Mastering workers can record committed batch evidence; the MDM publication
+reader uses its own checkpoint. The application composes recovery through
+`application.journal_recovery` and workflow evidence through
+`application.journal_evidence`. These integrations call the Journal interface;
+the core does not import or instantiate their owners.
 
 Independent-package architecture and PostgreSQL acceptance tests prove this
 boundary. `packages/change-journal` builds the independent journal wheel with
@@ -77,8 +77,8 @@ manifests and Bookkeeping checks, never absence in an event listing.
 
 ## Transaction and recovery boundaries
 
-Bookkeeping completion, ordered checkpoint advancement and journal intent
-commit together. Resource checkpoints use the same `checkpoint` table: their
+At unit grain, Bookkeeping's verified progress, checkpoint advancement
+and control delivery intent commit together. Resource checkpoints use the same `checkpoint` table: their
 leased resource is unique across runs, and each frozen unit names its expected
 prior `revision` and `position` in `cursor.resource_checkpoint`. Advancement
 is one position at a time, requires the current resource lease and cannot skip
@@ -86,13 +86,11 @@ earlier unverified work. Compare-and-swap rejection rolls completion and
 intent back. There is no import of an old cursor; an explicit baseline begins
 at position -1/revision 0 over verified source-owned input manifests.
 
-The journal transaction is separate. Delivery reads back the exact receipt
-before the owner acknowledges intent. A lost acknowledgement retries the same
-key/envelope. No cross-database atomicity is claimed. MDM retains its
-local publication outbox, immutable batches and commit evidence. Its adapter
-references the committed payload/hash instead of copying business attributes
-into the shared journal. Only batches declared by a fresh root manifest may
-enter the fresh journal.
+The Journal transaction is separate. The producer reads back the exact
+receipt before acknowledging delivery. A lost acknowledgement retries the
+same key/envelope; it does not rerun business work. Mastering workers record
+committed batches by source, processing identity and content hash; stored
+evidence references, not business fields, identify the effect.
 
 Configured `provider.capture` validates its frozen task and live lease through
 public Bookkeeping renewal, appends and reads back the Journal authorization,
@@ -123,8 +121,8 @@ change by pulling the masters changed after its checkpoint).
   has no `journal.record` step. The step ends the target that processes the
   files (reads, masters or lands them), and a source with no such target has
   recorded nothing.
-- A target's last step, `journal.record` (after its merge is verified),
-  appends one `file.processed` event per file the run named, producer
+- A target's last `journal.record` step runs after its required work is verified.
+  It appends one `file.processed` event per file the run named, producer
   `change-propagation`, its key `file.processed:<source>:<identity>:<sha256>:<file
   key>`, its time the run's own (a retry appends the same event). Its verifier
   reads every event back.

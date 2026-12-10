@@ -17,20 +17,31 @@ loader, acquisition policy, work scheduler, business verifier or producer outbox
 
 A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../data-platform/ROOT-CAUSE.md), silently, and report the conclusion.
 
+## Decisions, artifacts and handoffs
+
+| Decision or artifact | Owner | Handoff |
+|---|---|---|
+| Canonical event, append-only storage and exact durable receipt | Change Journal | Take an envelope with a producer, event key, bounded metadata and evidence references. Return the original receipt for an identical retry; refuse different content under the same key. Verify exact storage, not the evidence URI's business contents. |
+| Processed-file skip contract | Change Journal owns recorded evidence and exact key lookup; the configured loader supplies the processing identity and selects work | Look up a source/file key/content hash/processing identity. Return whether that exact event exists. The loader computes the identity and uses the result to select files; the Journal does not read Rules or schedule a run. |
+| Source completeness, verified effects and delivery intent | The producing worker or store; [Bookkeeping](../bookkeeping/SKILL.md) owns its control outbox | Supply the event and evidence from the owning procedure and acknowledge its intent only after matching readback. Pre-effect authorization events retain the producer's separate gate; a receipt is never permission to make a request. |
+| Delivery interruption | The producer owns recovery of its committed intent; Change Journal verifies replayed delivery | Retry the original key and envelope. If the Journal is unavailable or evidence conflicts, leave delivery pending. Do not restart the source or invent an event to clear the backlog. |
+| Load outcome and operational recovery | [Data Operations](../data-operations/SKILL.md); [Production Support](../production-support/SKILL.md) diagnoses | Carry the relevant Journal receipt plus the run and destination evidence. Operations reports what completed and decides authorized replay or force through its loader procedure. |
+
+See the [shared ownership index](../data-platform/OWNERSHIP.md) for both sides of each handoff.
+
 ## Skipping and forcing
 
-A file is skipped when the journal records its source, key, content hash and **processing identity**. The identity
-is the digest of the source's own rules, the part of the merge policy that acts on the source (its rules and their
-activations, the identifier contracts they search or that name it as an issuer, the kind's field defaults and the
-sections every kind shares) and every shared input it reads. A rule of another source is not in it, so it does not
-process this source again; the slicing is `edgar_control.source_policy_digest` (Rust, beside the digest). A first
-run after the identity formula changes names every file once. A file's identity holds its target, so two targets over
-the same files each record their own; a target that writes no record step (`record: false`) is never skipped and loads
-its files on every run.
+The loader skips a file when the journal holds its source, key, content hash
+and **processing identity**. The loader computes that digest from the source
+rules, the part of the merge policy that applies and every shared input it
+reads. Target identity matters: two targets over the same files can record
+separate processing. A target with `record: false` has no processed-file
+receipt to skip against.
 
-**Force publish** ignores the journal: `edgar-warehouse load --force` (underneath, `mdm prepare-capture --all`)
-processes every document of the source again as a new publication of the capture run, and the journal records the
-run (`files.forced`). It is for a result that must be made again whatever the journal holds, never the daily run.
+Data Operations owns [Force publish](../data-operations/SKILL.md#load-a-capture).
+The loader bypasses the processed-file lookup for that explicitly authorized
+replay and the worker records `files.forced`; the Journal neither starts it
+nor changes the original receipt.
 
 ## Required independence
 
@@ -62,10 +73,9 @@ Use the independent wheel in a dedicated virtual environment as described in
 edgar-warehouse change-journal --help
 ```
 
-This CLI exposes only init, status, events, verify and recover. Existing
-`edgar-warehouse change-journal` routes compose the same core operations with
-application-owned outbox recovery; the warehouse CLI itself imports other
-platform modules and is not the independence proof.
+The standalone CLI exposes init, status, events and verify. The warehouse
+CLI adds application-owned outbox recovery; its other imports are not evidence
+of standalone Journal independence.
 
 ## Init
 
@@ -168,21 +178,17 @@ Bookkeeping's own control events are delivered by:
 edgar-warehouse change-journal recover bookkeeping <run-id> --limit <bound>
 ```
 
-MDM sends the journal no events: a reader pulls the masters changed after its
-own checkpoint, so there is no MDM delivery to recover.
+The recovery command drains only Bookkeeping's control outbox. A mastering
+worker can record merge batches, but that is not an MDM publication outbox
+for this command to drain. MDM readers pull changes using their own checkpoints.
 
-Recovery executes in `application.journal_recovery`, outside the journal core. They deliver committed intent only; never silently start provider
-work or redirect historical backlog. Preserve original roots and evidence.
-Do not add Bookkeeping/MDM imports back into the journal to enable recovery.
+The application composes recovery in `application.journal_recovery`, outside
+the Journal core. It retries committed intent only, never source execution or
+historical backlog under another root.
 
 ## Result
 
 Report scope, exact envelopes/receipts, journal checks, owner backlog and
 remaining gaps. Receipt delivery proves durable journal storage, not business
 completion. Keep skill validation, isolated journal qualification, owner
-integration and live deployment separate. Codex owns this work; no Claude
-assignment exists without an explicit operator instruction.
-
-## Handshake
-
-Owns the processed-files contract. [data-operations](../data-operations/SKILL.md) acts on its receipts and force publish; [production-support](../production-support/SKILL.md) reads its evidence. The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
+integration and live deployment separate.
