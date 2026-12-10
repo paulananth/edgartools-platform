@@ -19,7 +19,7 @@ from edgar_warehouse.silver_writer.tables import data_table
 from edgar_warehouse.silver_writer.writer import land
 from edgar_warehouse.workers import silver_derive
 from tests.integration.test_silver_land_worker_postgres import Artifacts
-from tests.unit.test_silver_derived_build import PART, SPEC
+from tests.unit.test_silver_derived_build import OPERATIONS, PART, SPEC, aggregate, operation
 
 ROWS = [{"pair_key": "a", "line": 1, "amount": Decimal("2")}, {"pair_key": "a", "line": 2, "amount": Decimal("4")},
         {"pair_key": "b", "line": 1, "amount": Decimal("10")}, {"pair_key": "c", "line": 1, "amount": Decimal("7")}]
@@ -67,7 +67,7 @@ def test_a_changed_value_changes_the_rows(silver):
     assert held(runtime) == {"c": Decimal("14")}
 
 
-def test_a_window_a_case_and_a_recursive_step_compile_and_run(silver):
+def test_a_window_a_case_and_a_recursive_step_land_their_rows(silver):
     spec = copy.deepcopy(SPEC)
     spec["build"]["steps"] += [
         {"name": "ranked", "query": {
@@ -206,3 +206,59 @@ def test_rows_with_no_partition_value_are_one_partition_and_land(silver):
     table = data_table(copy.deepcopy(copied), runtime.dialect.name)
     with runtime.connect() as conn:
         assert conn.execute(select(table.c.line, table.c.pair_key).order_by(table.c.line)).all() == [(1, "a"), (2, None), (3, None)]
+
+
+# Each operation's answer over the kept pairs' summed amounts (a: 2 + 4 = 6, b: 10), written by hand and landed at the
+# column's four places; a truth is 1 or 0 by the case it sits in.
+OPERATION_ANSWERS = {
+    "add": ("8", "12"), "sub": ("4", "8"), "mul": ("12", "20"), "div": ("3", "5"),
+    "eq": ("0", "0"), "ne": ("1", "1"), "lt": ("0", "0"), "le": ("0", "0"), "gt": ("1", "1"), "ge": ("1", "1"),
+    "and": ("1", "1"), "or": ("1", "1"), "not": ("1", "1"), "decimal": ("0.25", "0.25"), "text": ("7", "7"),
+    "abs": ("6", "10"), "round": ("6", "10"), "coalesce": ("6", "10"),
+    "ln": ("1.7918", "2.3026"),  # ln 6 = 1.79176, ln 10 = 2.30259
+    "exp": ("403.4288", "22026.4658"),  # e^6 = 403.42879, e^10 = 22026.46579
+    "exists": ("1", "1"), "in": ("1", "1"),
+    "add_days and between": ("1", "1"),  # 2020-01-01 plus 400 days is 2021-02-04, inside 2020 to 2022
+    # one summed row a pair: it is first, ranks first and has no row before or after it
+    "window row_number": ("1", "1"), "window rank": ("1", "1"), "window lag": (None, None), "window lead": (None, None),
+    "window sum": ("6", "10"), "window min": ("6", "10"), "window max": ("6", "10"), "window count": ("1", "1"),
+}
+# Each aggregate over a pair's lines (a: 2 and 4, b: 10), scaled by 1.5.
+AGGREGATE_ANSWERS = {"sum": ("9", "15"), "min": ("3", "15"), "max": ("6", "15"), "count": ("3", "1.5"),
+                     "count_distinct": ("3", "1.5")}
+
+
+@pytest.fixture
+def pairs(silver):
+    """The store with the invented pair lines landed."""
+    owner, runtime, role = silver
+    register(owner, copy.deepcopy(PART), runtime_role=role)
+    land(DatabaseSink(runtime), "pair_part", copy.deepcopy(ROWS))
+    return silver
+
+
+def built_totals(silver, spec) -> dict:
+    """The totals the build lands; its total may be empty, as lag and lead give no value."""
+    owner, runtime, role = silver
+    spec["columns"][1]["nullable"] = True
+    register(owner, spec, runtime_role=role)
+    derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
+    return held(runtime)
+
+
+def as_held(pair: tuple) -> dict:
+    return {key: None if value is None else Decimal(value) for key, value in zip("ab", pair)}
+
+
+@pytest.mark.parametrize("name", sorted(OPERATION_ANSWERS))
+def test_every_operation_lands_its_answer(pairs, name):
+    assert built_totals(pairs, operation(name)) == as_held(OPERATION_ANSWERS[name])
+
+
+@pytest.mark.parametrize("name", sorted(AGGREGATE_ANSWERS))
+def test_every_aggregate_lands_its_answer(pairs, name):
+    assert built_totals(pairs, aggregate(name)) == as_held(AGGREGATE_ANSWERS[name])
+
+
+def test_every_operation_has_an_answer():
+    assert set(OPERATION_ANSWERS) == set(OPERATIONS)
