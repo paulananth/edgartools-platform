@@ -220,6 +220,16 @@ class ReductionEngine:
         return self._engine.take(group, limit)
 
 
+def check_build(plan: Mapping) -> str:
+    """Check a derived table's build without evaluating it (the plan `DerivationEngine` takes); returns its partition."""
+    try:
+        checked = source_contract.check_build(json.dumps(plan, ensure_ascii=False, allow_nan=False))
+    except ValueError as refused:
+        from edgar_warehouse.control_contract import Blocked
+        raise Blocked(str(refused)) from None
+    return json.loads(checked)["partition"]
+
+
 class DerivationEngine:
     """A derived table's build, evaluated one partition at a time; cells cross as JSON text, so a number stays exact."""
 

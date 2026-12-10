@@ -274,7 +274,17 @@ impl V {
         if cell.is_null() {
             return Ok(V::Null);
         }
-        let wrong = || format!("{cell} is not a {kind:?} cell");
+        let expected = match kind {
+            T::Bool => "true or false",
+            T::Int => "a whole number",
+            T::Dec(_) => "an exact decimal, a whole number or text such as \"0.02\" (a binary float is refused)",
+            T::Text => "text",
+            T::Date => "a date, YYYY-MM-DD",
+            T::Timestamp => "a timestamp, YYYY-MM-DD HH:MM:SS",
+            T::Instant => "an RFC 3339 instant",
+            T::Opaque => "a value",
+        };
+        let wrong = || format!("{cell} is not {expected}");
         Ok(match kind {
             T::Bool => V::Bool(cell.as_bool().ok_or_else(wrong)?),
             T::Int => match cell {
