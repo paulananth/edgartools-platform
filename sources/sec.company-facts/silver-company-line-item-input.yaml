@@ -1,5 +1,5 @@
-# The inputs of a computed or cover-page line item (ticket 18): one row per term, so a reader joins
-# them to `company_line_item` on its key and never unpacks a document. Built with the line items.
+# The inputs of a computed or cover-page line item: one row per term, so a reader joins them to `company_line_item` on
+# its key and never unpacks a document. Built from company_line_item's steps.
 table: company_line_item_input
 definition: "One term a line item's figure was computed from, or the cover-page count it was read at its own date."
 grain: "one row per company, line item, fiscal year and input position"
@@ -90,3 +90,32 @@ why: >-
   A list a figure was computed from is rows, not a document (operator, 2026-11-22: "you should not be
   using json just straignt data so easy access is possible"). The values are the figure's own trace,
   kept beside it; every filed copy stays in company_fact.
+build:
+  steps_of: company_line_item
+  # Each chosen computed figure's terms that have a value, at the term's number; a cover-page figure's copy, read at its
+  # own date, at 1.
+  select:
+    from: {source: chosen, as: c}
+    join:
+    - source: term_value
+      as: v
+      left: true
+      'on':
+        and:
+        - {eq: [v.company_key, c.company_key]}
+        - {eq: [v.fiscal_year, c.fiscal_year]}
+        - {eq: [v.line_item, c.line_item]}
+        - {eq: [v.position, c.position]}
+        - {not: {is_null: v.value}}
+    where: {or: [{eq: [c.as_of, {text: report}]}, {not: {is_null: v.value}}]}
+    columns:
+    - company_key: c.company_key
+    - line_item: c.line_item
+    - fiscal_year: c.fiscal_year
+    - position: {coalesce: [v.term, 1]}
+    - concept: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.read_concept]], else: v.concept}}
+    - line_item_ref: v.line_item_ref
+    - accession_number: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.accession_number]], else: v.accession_number}}
+    - filed: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.filed]], else: v.filed}}
+    - value: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.value]], else: v.value}}
+    - as_of: c.read_date

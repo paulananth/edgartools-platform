@@ -91,7 +91,8 @@ def built(postgres):
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
-        for name in ("silver-company-fact.yaml", "silver-company-line-item.yaml", "silver-company-measure.yaml",
+        for name in ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml",
+                     "silver-company-measure.yaml",
                      "silver-company-measure-input.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))

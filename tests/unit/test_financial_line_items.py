@@ -53,6 +53,8 @@ def _term(position: int, term: int, choice: int = 1, **row) -> dict:
     ("gross_profit", [{"computed": "sum"}], [_term(1, 1, line_item_ref="revenue")], "reads at least one fact"),
     ("revenue", [{"computed": "sum"}],
      [_term(1, 1, concept="Revenues"), _term(1, 2, line_item_ref="gross_profit")], "cycle"),
+    ("net_income", [{"computed": "sum"}],
+     [_term(1, 1, concept="ProfitLoss"), _term(1, 2, line_item_ref="gross_profit")], "names only a line item that names none"),
     ("revenue", [{"computed": "sum"}],
      [_term(1, 1, concept="Revenues"), _term(1, 2, line_item_ref="turnover")], "unknown line item"),
     ("revenue", [{"concept": "Revenues", "flag": "a new flag"}], [], "no match type"),

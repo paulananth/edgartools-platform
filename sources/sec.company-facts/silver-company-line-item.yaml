@@ -1,9 +1,6 @@
-# The silver table of the standard line items (ticket 46; ticket 43's spec as
-# corrected on ticket 46, 2026-10-28): one row per company, line item and fiscal
-# year, built by one SQL query over `company_fact` from line-items.yaml
-# (edgar_warehouse/financials/line_items.py; operator, 2026-10-28: "SQL over
-# silver (Recommended)"). Each row is the latest-filed copy of the chosen
-# concept; every filed copy stays in `company_fact`.
+# The silver table of the standard line items: one row per company, line item and fiscal year, chosen from the facts
+# in `company_fact` by the lists in line-items.yaml; its build is below. Each row is the latest-filed copy of the chosen
+# concept; every filed copy stays in `company_fact`. company_line_item_input takes the same steps for its rows.
 table: company_line_item
 definition: "One standard line item of a company for one fiscal year, chosen from the facts it filed."
 grain: "one row per company, line item and fiscal year"
@@ -155,3 +152,800 @@ checks:
   reason: null_reason
   on_fail: flag
   why: A value is empty only with a stated reason, and a stated reason means an empty value (completeness).
+build:
+  reads: [company_fact, company_split]
+  partition: company_key
+  values:
+    period:
+      columns: [{name: line_item, type: VARCHAR}, {name: period, type: VARCHAR}]
+      from: {file: line-items.yaml, at: periods}
+    entry:
+      columns: [{name: line_item, type: VARCHAR}, {name: taxonomy, type: VARCHAR}, {name: position, type: BIGINT},
+                {name: concept, type: VARCHAR}, {name: concept_taxonomy, type: VARCHAR}, {name: flag, type: VARCHAR},
+                {name: kind, type: VARCHAR}, {name: as_of, type: VARCHAR}]
+      from: {file: line-items.yaml, at: entries}
+    computed_entry:
+      columns: [{name: line_item, type: VARCHAR}, {name: taxonomy, type: VARCHAR}, {name: position, type: BIGINT},
+                {name: computed, type: VARCHAR}, {name: flag, type: VARCHAR}]
+      from: {file: line-items.yaml, at: computed_entries}
+    term:
+      columns: [{name: line_item, type: VARCHAR}, {name: taxonomy, type: VARCHAR}, {name: position, type: BIGINT},
+                {name: term, type: BIGINT}, {name: choice, type: BIGINT}, {name: optional, type: BOOLEAN},
+                {name: concept, type: VARCHAR}, {name: concept_taxonomy, type: VARCHAR}, {name: line_item_ref, type: VARCHAR}]
+      from: {file: line-items.yaml, at: terms}
+    larger_total_check:
+      columns: [{name: line_item, type: VARCHAR}, {name: flag, type: VARCHAR}]
+      from: {file: line-items.yaml, at: larger_total_check}
+    split_places: {type: BIGINT, from: {file: line-items.yaml, at: split_places}}
+    version: {type: VARCHAR, from: {file: line-items.yaml, at: version}}
+    financial_taxonomy:  # the taxonomies a fiscal year's figures are read in
+      columns: [{name: taxonomy, type: VARCHAR}]
+      rows: [[us-gaap], [ifrs-full]]
+    annual_report:  # the annual report forms; an amendment (10-K/A) is its form's
+      columns: [{name: form, type: VARCHAR}]
+      rows: [[10-K], [20-F], [40-F]]
+    annual_least_days: {type: BIGINT, value: 364}  # an annual period, counting its first and last day
+    annual_most_days: {type: BIGINT, value: 371}
+    fiscal_month: {type: BIGINT, value: 6}  # Compustat FYEAR: an end before June is the previous year's
+    no_concept: {type: VARCHAR, value: no concept filed}
+  steps:
+  # Each line item with the kind of period its figure is read for: an instant (a balance) or an annual period.
+  - name: line_item
+    query:
+      from: {source: period, as: p}
+      columns:
+      - line_item: p.line_item
+      - period_kind: {case: {when: [[{eq: [p.period, {text: instant}]}, {text: instant}]], else: {text: annual}}}
+  # Each concept entry, read in its own taxonomy unless it names one (dei), at the period's copy unless as_of report.
+  - name: concept_entry
+    query:
+      from: {source: entry, as: e}
+      join: [{source: line_item, as: l, 'on': {eq: [l.line_item, e.line_item]}}]
+      columns:
+      - line_item: e.line_item
+      - taxonomy: e.taxonomy
+      - position: e.position
+      - concept_taxonomy: {coalesce: [e.concept_taxonomy, e.taxonomy]}
+      - concept: e.concept
+      - period_kind: l.period_kind
+      - basis: e.flag
+      - industry_kind: e.kind
+      - as_of: {coalesce: [e.as_of, {text: period}]}
+      - plain: {and: [{is_null: e.flag}, {is_null: e.kind}]}
+  # Each choice of each computed entry's terms, with its sign: a difference subtracts its later terms.
+  - name: term_choice
+    query:
+      from: {source: term, as: t}
+      join:
+      - source: computed_entry
+        as: c
+        'on': {and: [{eq: [c.line_item, t.line_item]}, {eq: [c.taxonomy, t.taxonomy]}, {eq: [c.position, t.position]}]}
+      - {source: line_item, as: l, 'on': {eq: [l.line_item, t.line_item]}}
+      columns:
+      - line_item: t.line_item
+      - taxonomy: t.taxonomy
+      - position: t.position
+      - term: t.term
+      - choice: t.choice
+      - sign: {case: {when: [[{and: [{eq: [c.computed, {text: difference}]}, {gt: [t.term, 1]}]}, -1]], else: 1}}
+      - optional: {coalesce: [t.optional, false]}
+      - concept_taxonomy: {case: {when: [[{not: {is_null: t.concept}}, {coalesce: [t.concept_taxonomy, t.taxonomy]}]]}}
+      - concept: t.concept
+      - line_item_ref: t.line_item_ref
+      - period_kind: l.period_kind
+  # The concepts the lists name (one named twice is read twice and its copies ranked as one).
+  - name: named
+    union:
+    - {from: {source: concept_entry, as: e}, distinct: true, columns: [{taxonomy: e.concept_taxonomy}, {concept: e.concept}]}
+    - from: {source: term_choice, as: t}
+      where: {not: {is_null: t.concept}}
+      distinct: true
+      columns: [{taxonomy: t.concept_taxonomy}, {concept: t.concept}]
+  # Each fact with its period's kind: an instant, or an annual period.
+  - name: typed_fact
+    query:
+      from: {source: company_fact, as: f}
+      columns:
+      - company_key: f.company_key
+      - taxonomy: f.taxonomy
+      - concept: f.concept
+      - unit: f.unit
+      - currency: f.currency
+      - period_start: f.period_start
+      - period_end: f.period_end
+      - value: f.value
+      - accession_number: f.accession_number
+      - filed: f.filed
+      - form: f.form
+      - period_kind:
+          case:
+            when:
+            - [{is_null: f.period_start}, {text: instant}]
+            - [{between: [{add: [{days_between: [f.period_start, f.period_end]}, 1]}, annual_least_days, annual_most_days]},
+               {text: annual}]
+  - name: annual
+    query:
+      from: {source: typed_fact, as: f}
+      join: [{source: financial_taxonomy, as: x, 'on': {eq: [x.taxonomy, f.taxonomy]}}]
+      where: {eq: [f.period_kind, {text: annual}]}
+      columns:
+      - company_key: f.company_key
+      - taxonomy: f.taxonomy
+      - period_end: f.period_end
+      - accession_number: f.accession_number
+      - filed: f.filed
+      - form: f.form
+  # Each annual report's own period: the annual period it files the most facts for, the later on a tie.
+  - name: report_period
+    query:
+      from: {source: annual, as: a}
+      join:
+      - source: annual_report
+        as: r
+        'on': {or: [{eq: [a.form, r.form]}, {like: [a.form, {concat: [r.form, {text: /%}]}]}]}
+      group_by: [a.company_key, a.accession_number, a.period_end]
+      columns:
+      - company_key: a.company_key
+      - accession_number: a.accession_number
+      - period_end: a.period_end
+      - facts: {count: '*'}
+  - name: report_ranked
+    query:
+      from: {source: report_period, as: p}
+      columns:
+      - company_key: p.company_key
+      - accession_number: p.accession_number
+      - period_end: p.period_end
+      - rank: {window: {function: row_number, partition_by: [p.company_key, p.accession_number],
+                        order_by: [{desc: p.facts}, {desc: p.period_end}]}}
+  - name: report_end
+    query:
+      from: {source: report_ranked, as: r}
+      where: {eq: [r.rank, 1]}
+      columns: [{company_key: r.company_key}, {accession_number: r.accession_number}, {period_end: r.period_end}]
+  # Each fiscal year: the latest end an annual report covers as its own year, else the latest end.
+  - name: annual_end
+    query:
+      from: {source: annual, as: a}
+      distinct: true
+      columns:
+      - company_key: a.company_key
+      - period_end: a.period_end
+      - fiscal_year:
+          case:
+            when: [[{ge: [{month: a.period_end}, fiscal_month]}, {year: a.period_end}]]
+            else: {sub: [{year: a.period_end}, 1]}
+  - name: year_ranked
+    query:
+      from: {source: annual_end, as: a}
+      join:
+      - source: report_end
+        as: r
+        left: true
+        'on': {and: [{eq: [r.company_key, a.company_key]}, {eq: [r.period_end, a.period_end]}]}
+      columns:
+      - company_key: a.company_key
+      - fiscal_year: a.fiscal_year
+      - period_end: a.period_end
+      - rank: {window: {function: row_number, partition_by: [a.company_key, a.fiscal_year],
+                        order_by: [{desc: {not: {is_null: r.period_end}}}, {desc: a.period_end}]}}
+  - name: year_end
+    query:
+      from: {source: year_ranked, as: y}
+      where: {eq: [y.rank, 1]}
+      columns: [{company_key: y.company_key}, {fiscal_year: y.fiscal_year}, {period_end: y.period_end}]
+  # The year's taxonomy: the one most facts use in the latest filing holding an annual fact ending that day; us-gaap
+  # on a tie.
+  - name: year_taxonomy
+    query:
+      from: {source: year_end, as: y}
+      join:
+      - source: annual
+        as: a
+        'on': {and: [{eq: [a.company_key, y.company_key]}, {eq: [a.period_end, y.period_end]}]}
+      group_by: [y.company_key, y.fiscal_year, y.period_end, a.filed, a.accession_number, a.taxonomy]
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - period_end: y.period_end
+      - filed: a.filed
+      - accession_number: a.accession_number
+      - taxonomy: a.taxonomy
+      - facts: {count: '*'}
+  - name: fiscal_ranked
+    query:
+      from: {source: year_taxonomy, as: t}
+      columns:
+      - company_key: t.company_key
+      - fiscal_year: t.fiscal_year
+      - period_end: t.period_end
+      - taxonomy: t.taxonomy
+      - rank:
+          window:
+            function: row_number
+            partition_by: [t.company_key, t.fiscal_year]
+            order_by: [{desc: t.filed}, {desc: t.accession_number}, {desc: t.facts}, {desc: {eq: [t.taxonomy, {text: us-gaap}]}}]
+  - name: fiscal
+    query:
+      from: {source: fiscal_ranked, as: f}
+      where: {eq: [f.rank, 1]}
+      columns: [{company_key: f.company_key}, {fiscal_year: f.fiscal_year}, {period_end: f.period_end}, {taxonomy: f.taxonomy}]
+  # Each filing's units, by how many facts use them: a copy filed in two units keeps the one its filing uses most (its
+  # reporting currency, never converted).
+  - name: filing_unit
+    query:
+      from: {source: typed_fact, as: f}
+      group_by: [f.company_key, f.accession_number, f.unit]
+      columns: [{company_key: f.company_key}, {accession_number: f.accession_number}, {unit: f.unit}, {uses: {count: '*'}}]
+  # Each stock split, latest first, with the product of its ratio and those of every later split of its company: the
+  # factor of a copy filed before it.
+  - name: split_ranked
+    query:
+      from: {source: company_split, as: s}
+      columns:
+      - company_key: s.company_key
+      - filed: s.filed
+      - new_shares: s.new_shares
+      - old_shares: s.old_shares
+      - rank: {window: {function: row_number, partition_by: [s.company_key],
+                        order_by: [{desc: s.filed}, {desc: s.accession_number}]}}
+  - name: split_cumulative
+    recursive:
+      start:
+        from: {source: split_ranked, as: s}
+        where: {eq: [s.rank, 1]}
+        columns:
+        - company_key: s.company_key
+        - filed: s.filed
+        - cumulative_new: {cast: [s.new_shares, 'DECIMAL(38,0)']}
+        - cumulative_old: {cast: [s.old_shares, 'DECIMAL(38,0)']}
+        - rank: s.rank
+      then:
+        from: {source: split_cumulative, as: c}
+        join:
+        - source: split_ranked
+          as: s
+          'on': {and: [{eq: [s.company_key, c.company_key]}, {eq: [s.rank, {add: [c.rank, 1]}]}]}
+        columns:
+        - company_key: s.company_key
+        - filed: s.filed
+        - cumulative_new: {mul: [c.cumulative_new, s.new_shares]}
+        - cumulative_old: {mul: [c.cumulative_old, s.old_shares]}
+        - rank: s.rank
+  # Each named concept's copies a year may read: for its exact period (as_of period), or filed in the annual report
+  # covering the year as its own, at its own date (as_of report).
+  - name: copy_candidate
+    union:
+    - from: {source: typed_fact, as: f}
+      join:
+      - {source: named, as: n, 'on': {and: [{eq: [n.taxonomy, f.taxonomy]}, {eq: [n.concept, f.concept]}]}}
+      - {source: year_end, as: y, 'on': {and: [{eq: [y.company_key, f.company_key]}, {eq: [y.period_end, f.period_end]}]}}
+      - source: filing_unit
+        as: u
+        'on': {and: [{eq: [u.company_key, f.company_key]}, {eq: [u.accession_number, f.accession_number]}, {eq: [u.unit, f.unit]}]}
+      where: {not: {is_null: f.period_kind}}
+      columns:
+      - as_of: {text: period}
+      - company_key: f.company_key
+      - fiscal_year: y.fiscal_year
+      - taxonomy: f.taxonomy
+      - concept: f.concept
+      - period_kind: f.period_kind
+      - unit: f.unit
+      - currency: f.currency
+      - period_start: f.period_start
+      - period_end: f.period_end
+      - value_as_filed: f.value
+      - accession_number: f.accession_number
+      - filed: f.filed
+      - uses: u.uses
+      - latest_day: f.period_start  # of two copies alike, the later period
+    - from: {source: typed_fact, as: f}
+      join:
+      - {source: named, as: n, 'on': {and: [{eq: [n.taxonomy, f.taxonomy]}, {eq: [n.concept, f.concept]}]}}
+      - source: report_end
+        as: r
+        'on': {and: [{eq: [r.company_key, f.company_key]}, {eq: [r.accession_number, f.accession_number]}]}
+      - {source: fiscal, as: y, 'on': {and: [{eq: [y.company_key, f.company_key]}, {eq: [y.period_end, r.period_end]}]}}
+      - source: filing_unit
+        as: u
+        'on': {and: [{eq: [u.company_key, f.company_key]}, {eq: [u.accession_number, f.accession_number]}, {eq: [u.unit, f.unit]}]}
+      where: {not: {is_null: f.period_kind}}
+      columns:
+      - as_of: {text: report}
+      - company_key: f.company_key
+      - fiscal_year: y.fiscal_year
+      - taxonomy: f.taxonomy
+      - concept: f.concept
+      - period_kind: f.period_kind
+      - unit: f.unit
+      - currency: f.currency
+      - period_start: f.period_start
+      - period_end: f.period_end
+      - value_as_filed: f.value
+      - accession_number: f.accession_number
+      - filed: f.filed
+      - uses: u.uses
+      - latest_day: f.period_end
+  # Of a concept's copies, the latest filed; within one filing, its most-used unit, then the unit's text.
+  - name: copy_ranked
+    query:
+      from: {source: copy_candidate, as: c}
+      columns:
+      - as_of: c.as_of
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - taxonomy: c.taxonomy
+      - concept: c.concept
+      - period_kind: c.period_kind
+      - unit: c.unit
+      - currency: c.currency
+      - period_start: c.period_start
+      - period_end: c.period_end
+      - value_as_filed: c.value_as_filed
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - rank:
+          window:
+            function: row_number
+            partition_by: [c.as_of, c.company_key, c.fiscal_year, c.taxonomy, c.concept, c.period_kind]
+            order_by: [{desc: c.filed}, {desc: c.accession_number}, {desc: c.uses}, {asc: c.unit}, {desc: c.latest_day}]
+  - name: copy
+    query:
+      from: {source: copy_ranked, as: c}
+      where: {eq: [c.rank, 1]}
+      columns:
+      - as_of: c.as_of
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - taxonomy: c.taxonomy
+      - concept: c.concept
+      - period_kind: c.period_kind
+      - unit: c.unit
+      - currency: c.currency
+      - period_start: c.period_start
+      - period_end: c.period_end
+      - value_as_filed: c.value_as_filed
+      - accession_number: c.accession_number
+      - filed: c.filed
+  # The copy on today's share basis: a share count times, and a per-share figure divided by, the cumulative ratio of
+  # the nearest split filed after the copy (of two filed that day, the one whose ratio includes both), rounded to
+  # split_places. The filed figure stays in company_fact.
+  - name: copy_split
+    query:
+      from: {source: copy, as: r}
+      join:
+      - source: split_cumulative
+        as: s
+        left: true
+        'on':
+          and:
+          - {eq: [s.company_key, r.company_key]}
+          - {gt: [s.filed, r.filed]}
+          - or: [{eq: [r.unit, {text: shares}]}, {like: [r.unit, {text: '%/shares'}]}]
+      columns:
+      - as_of: r.as_of
+      - company_key: r.company_key
+      - fiscal_year: r.fiscal_year
+      - taxonomy: r.taxonomy
+      - concept: r.concept
+      - period_kind: r.period_kind
+      - unit: r.unit
+      - currency: r.currency
+      - period_start: r.period_start
+      - period_end: r.period_end
+      - accession_number: r.accession_number
+      - filed: r.filed
+      - value:
+          case:
+            when:
+            - [{is_null: s.cumulative_new}, r.value_as_filed]
+            - [{eq: [r.unit, {text: shares}]},
+               {round: [{div: [{mul: [r.value_as_filed, s.cumulative_new]}, s.cumulative_old]}, split_places]}]
+            else: {round: [{div: [{mul: [r.value_as_filed, s.cumulative_old]}, s.cumulative_new]}, split_places]}
+      - rank:
+          window:
+            function: row_number
+            partition_by: [r.as_of, r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.period_kind]
+            order_by: [{asc: s.filed}, {desc: s.rank}]
+  - name: adjusted_copy
+    query:
+      from: {source: copy_split, as: c}
+      where: {eq: [c.rank, 1]}
+      columns:
+      - as_of: c.as_of
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - taxonomy: c.taxonomy
+      - concept: c.concept
+      - period_kind: c.period_kind
+      - unit: c.unit
+      - currency: c.currency
+      - period_start: c.period_start
+      - period_end: c.period_end
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - value: c.value
+  # Each concept entry's figure for a year in its taxonomy. A concept of another taxonomy than the year's is named
+  # with it (dei:...); a cover-page figure (as_of report) is read at its own date.
+  - name: direct
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: concept_entry, as: e, 'on': {eq: [e.taxonomy, y.taxonomy]}}
+      - source: adjusted_copy
+        as: c
+        'on':
+          and:
+          - {eq: [c.company_key, y.company_key]}
+          - {eq: [c.fiscal_year, y.fiscal_year]}
+          - {eq: [c.as_of, e.as_of]}
+          - {eq: [c.taxonomy, e.concept_taxonomy]}
+          - {eq: [c.concept, e.concept]}
+          - {eq: [c.period_kind, e.period_kind]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - line_item: e.line_item
+      - position: e.position
+      - value: c.value
+      - unit: c.unit
+      - currency: c.currency
+      - period_start: {case: {when: [[{eq: [e.as_of, {text: period}]}, c.period_start]]}}
+      - concept: {case: {when: [[{eq: [c.taxonomy, y.taxonomy]}, c.concept]], else: {concat: [c.taxonomy, {text: ':'}, c.concept]}}}
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - computed: false
+      - basis: e.basis
+      - industry_kind: e.industry_kind
+      - plain: e.plain
+      - as_of: e.as_of
+      - read_concept: {concat: [c.taxonomy, {text: ':'}, c.concept]}
+      - read_date: {case: {when: [[{eq: [e.as_of, {text: report}]}, c.period_end]]}}
+  # Each fact term's value: the first present of its choices.
+  - name: fact_term_ranked
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: term_choice, as: t, 'on': {eq: [t.taxonomy, y.taxonomy]}}
+      - source: adjusted_copy
+        as: c
+        'on':
+          and:
+          - {eq: [c.company_key, y.company_key]}
+          - {eq: [c.fiscal_year, y.fiscal_year]}
+          - {eq: [c.as_of, {text: period}]}
+          - {eq: [c.taxonomy, t.concept_taxonomy]}
+          - {eq: [c.concept, t.concept]}
+          - {eq: [c.period_kind, t.period_kind]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - line_item: t.line_item
+      - position: t.position
+      - term: t.term
+      - value: c.value
+      - unit: c.unit
+      - currency: c.currency
+      - period_start: c.period_start
+      - concept: c.concept
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - rank: {window: {function: row_number, partition_by: [y.company_key, y.fiscal_year, t.line_item, t.position, t.term],
+                        order_by: [{asc: t.choice}]}}
+  - name: fact_term
+    query:
+      from: {source: fact_term_ranked, as: f}
+      where: {eq: [f.rank, 1]}
+      columns:
+      - company_key: f.company_key
+      - fiscal_year: f.fiscal_year
+      - line_item: f.line_item
+      - position: f.position
+      - term: f.term
+      - value: f.value
+      - unit: f.unit
+      - currency: f.currency
+      - period_start: f.period_start
+      - concept: f.concept
+      - accession_number: f.accession_number
+      - filed: f.filed
+  # The rules language has no loop, so the line items are chosen in two passes: the first leaves out the terms that
+  # name another line item, the second reads them from the first's figures. A line item so names only a line item
+  # that names none (line-items.yaml is held to it).
+  - name: first_term_value
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: term_choice, as: t, 'on': {and: [{eq: [t.taxonomy, y.taxonomy]}, {eq: [t.choice, 1]}]}}
+      - source: fact_term
+        as: f
+        left: true
+        'on':
+          and:
+          - {eq: [f.company_key, y.company_key]}
+          - {eq: [f.fiscal_year, y.fiscal_year]}
+          - {eq: [f.line_item, t.line_item]}
+          - {eq: [f.position, t.position]}
+          - {eq: [f.term, t.term]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - line_item: t.line_item
+      - position: t.position
+      - sign: t.sign
+      - optional: t.optional
+      - value: f.value
+      - unit: f.unit
+      - currency: f.currency
+  # A computed entry gives a value when every required term has one, all in one unit.
+  - name: first_computed
+    query:
+      from: {source: first_term_value, as: v}
+      group_by: [v.company_key, v.fiscal_year, v.line_item, v.position]
+      having:
+        and:
+        - {eq: [{sum: {case: {when: [[{and: [{is_null: v.value}, {not: v.optional}]}, 1]], else: 0}}}, 0]}
+        - {eq: [{count_distinct: v.unit}, 1]}
+      columns:
+      - company_key: v.company_key
+      - fiscal_year: v.fiscal_year
+      - line_item: v.line_item
+      - position: v.position
+      - value: {sum: {mul: [v.sign, v.value]}}
+      - unit: {min: v.unit}
+      - currency: {min: v.currency}
+  - name: first_candidate
+    union:
+    - from: {source: direct, as: d}
+      columns:
+      - company_key: d.company_key
+      - fiscal_year: d.fiscal_year
+      - line_item: d.line_item
+      - position: d.position
+      - value: d.value
+      - unit: d.unit
+      - currency: d.currency
+    - from: {source: first_computed, as: c}
+      columns:
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - line_item: c.line_item
+      - position: c.position
+      - value: c.value
+      - unit: c.unit
+      - currency: c.currency
+  - name: first_ranked
+    query:
+      from: {source: first_candidate, as: c}
+      columns:
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - line_item: c.line_item
+      - value: c.value
+      - unit: c.unit
+      - currency: c.currency
+      - rank: {window: {function: row_number, partition_by: [c.company_key, c.fiscal_year, c.line_item],
+                        order_by: [{asc: c.position}]}}
+  - name: first_chosen
+    query:
+      from: {source: first_ranked, as: c}
+      where: {and: [{eq: [c.rank, 1]}, {not: {is_null: c.value}}]}
+      columns:
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - line_item: c.line_item
+      - value: c.value
+      - unit: c.unit
+      - currency: c.currency
+  # Each term of a computed entry for a year: its fact term's value, or the figure of the line item it names. The first
+  # term read from the facts names the computed figure's filing.
+  - name: term_value
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: term_choice, as: t, 'on': {and: [{eq: [t.taxonomy, y.taxonomy]}, {eq: [t.choice, 1]}]}}
+      - source: fact_term
+        as: f
+        left: true
+        'on':
+          and:
+          - {eq: [f.company_key, y.company_key]}
+          - {eq: [f.fiscal_year, y.fiscal_year]}
+          - {eq: [f.line_item, t.line_item]}
+          - {eq: [f.position, t.position]}
+          - {eq: [f.term, t.term]}
+      - source: first_chosen
+        as: l
+        left: true
+        'on':
+          and:
+          - {eq: [l.company_key, y.company_key]}
+          - {eq: [l.fiscal_year, y.fiscal_year]}
+          - {eq: [l.line_item, t.line_item_ref]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - taxonomy: y.taxonomy
+      - line_item: t.line_item
+      - position: t.position
+      - term: t.term
+      - sign: t.sign
+      - optional: t.optional
+      - value: {coalesce: [f.value, l.value]}
+      - unit: {coalesce: [f.unit, l.unit]}
+      - currency: {coalesce: [f.currency, l.currency]}
+      - period_start: f.period_start
+      - concept: f.concept
+      - accession_number: f.accession_number
+      - filed: f.filed
+      - line_item_ref: t.line_item_ref
+      - fact_rank: {window: {function: row_number, partition_by: [y.company_key, y.fiscal_year, t.line_item, t.position],
+                             order_by: [{asc: {is_null: f.accession_number}}, {asc: t.term}]}}
+  - name: computed
+    query:
+      from: {source: term_value, as: v}
+      join:
+      - source: computed_entry
+        as: e
+        'on': {and: [{eq: [e.line_item, v.line_item]}, {eq: [e.taxonomy, v.taxonomy]}, {eq: [e.position, v.position]}]}
+      group_by: [v.company_key, v.fiscal_year, v.line_item, v.position, e.flag]
+      having:
+        and:
+        - {eq: [{sum: {case: {when: [[{and: [{is_null: v.value}, {not: v.optional}]}, 1]], else: 0}}}, 0]}
+        - {eq: [{count_distinct: v.unit}, 1]}
+      columns:
+      - company_key: v.company_key
+      - fiscal_year: v.fiscal_year
+      - line_item: v.line_item
+      - position: v.position
+      - value: {sum: {mul: [v.sign, v.value]}}
+      - unit: {min: v.unit}
+      - currency: {min: v.currency}
+      - period_start: {max: {case: {when: [[{and: [{eq: [v.fact_rank, 1]}, {not: {is_null: v.accession_number}}]}, v.period_start]]}}}
+      - concept: {text: computed}
+      - accession_number: {max: {case: {when: [[{and: [{eq: [v.fact_rank, 1]}, {not: {is_null: v.accession_number}}]}, v.accession_number]]}}}
+      - filed: {max: {case: {when: [[{and: [{eq: [v.fact_rank, 1]}, {not: {is_null: v.accession_number}}]}, v.filed]]}}}
+      - computed: true
+      - basis: e.flag
+      - industry_kind: {cast: [null, VARCHAR]}
+      - as_of: {cast: [null, VARCHAR]}
+      - read_concept: {cast: [null, VARCHAR]}
+      - read_date: {cast: [null, DATE]}
+  # A line item's figure: the first entry of its list that gives one.
+  - name: candidate
+    union:
+    - from: {source: direct, as: d}
+      columns:
+      - company_key: d.company_key
+      - fiscal_year: d.fiscal_year
+      - line_item: d.line_item
+      - position: d.position
+      - value: d.value
+      - unit: d.unit
+      - currency: d.currency
+      - period_start: d.period_start
+      - concept: d.concept
+      - accession_number: d.accession_number
+      - filed: d.filed
+      - computed: d.computed
+      - basis: d.basis
+      - industry_kind: d.industry_kind
+      - as_of: d.as_of
+      - read_concept: d.read_concept
+      - read_date: d.read_date
+    - from: {source: computed, as: d}
+      columns:
+      - company_key: d.company_key
+      - fiscal_year: d.fiscal_year
+      - line_item: d.line_item
+      - position: d.position
+      - value: d.value
+      - unit: d.unit
+      - currency: d.currency
+      - period_start: d.period_start
+      - concept: d.concept
+      - accession_number: d.accession_number
+      - filed: d.filed
+      - computed: d.computed
+      - basis: d.basis
+      - industry_kind: d.industry_kind
+      - as_of: d.as_of
+      - read_concept: d.read_concept
+      - read_date: d.read_date
+  - name: ranked
+    query:
+      from: {source: candidate, as: c}
+      columns:
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - line_item: c.line_item
+      - position: c.position
+      - value: c.value
+      - unit: c.unit
+      - currency: c.currency
+      - period_start: c.period_start
+      - concept: c.concept
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - computed: c.computed
+      - basis: c.basis
+      - industry_kind: c.industry_kind
+      - as_of: c.as_of
+      - read_concept: c.read_concept
+      - read_date: c.read_date
+      - rank: {window: {function: row_number, partition_by: [c.company_key, c.fiscal_year, c.line_item],
+                        order_by: [{asc: c.position}]}}
+  - name: chosen
+    query:
+      from: {source: ranked, as: c}
+      where: {eq: [c.rank, 1]}
+      columns:
+      - company_key: c.company_key
+      - fiscal_year: c.fiscal_year
+      - line_item: c.line_item
+      - position: c.position
+      - value: c.value
+      - unit: c.unit
+      - currency: c.currency
+      - period_start: c.period_start
+      - concept: c.concept
+      - accession_number: c.accession_number
+      - filed: c.filed
+      - computed: c.computed
+      - basis: c.basis
+      - industry_kind: c.industry_kind
+      - as_of: c.as_of
+      - read_concept: c.read_concept
+      - read_date: c.read_date
+  # A chosen figure smaller than another total of its list (a plain concept: no flag, no industry kind) filed for the
+  # same period in the same unit, for the line items larger_total_check names.
+  - name: larger
+    query:
+      from: {source: chosen, as: c}
+      join:
+      - {source: larger_total_check, as: k, 'on': {eq: [k.line_item, c.line_item]}}
+      - source: direct
+        as: d
+        'on':
+          and:
+          - {eq: [d.company_key, c.company_key]}
+          - {eq: [d.fiscal_year, c.fiscal_year]}
+          - {eq: [d.line_item, c.line_item]}
+          - {eq: [d.unit, c.unit]}
+          - {gt: [d.value, c.value]}
+          - d.plain
+      distinct: true
+      columns: [{company_key: c.company_key}, {fiscal_year: c.fiscal_year}, {line_item: c.line_item}, {flag: k.flag}]
+  # Every line item of every fiscal year: a missing figure is a row with its reason.
+  select:
+    from: {source: fiscal, as: y}
+    join:
+    - {source: line_item, as: i, 'on': true}
+    - source: chosen
+      as: c
+      left: true
+      'on': {and: [{eq: [c.company_key, y.company_key]}, {eq: [c.fiscal_year, y.fiscal_year]}, {eq: [c.line_item, i.line_item]}]}
+    - source: larger
+      as: g
+      left: true
+      'on': {and: [{eq: [g.company_key, y.company_key]}, {eq: [g.fiscal_year, y.fiscal_year]}, {eq: [g.line_item, i.line_item]}]}
+    columns:
+    - company_key: y.company_key
+    - line_item: i.line_item
+    - fiscal_year: y.fiscal_year
+    - period_start: {case: {when: [[{eq: [i.period_kind, {text: annual}]}, c.period_start]]}}
+    - period_end: y.period_end
+    - value: c.value
+    - unit: c.unit
+    - currency: c.currency
+    - taxonomy: y.taxonomy
+    - concept: c.concept
+    - accession_number: c.accession_number
+    - filed: c.filed
+    - computed: {coalesce: [c.computed, false]}
+    - basis: c.basis
+    - industry_kind: c.industry_kind
+    - revenue_quality_check: {not: {is_null: g.flag}}
+    - null_reason: {case: {when: [[{is_null: c.value}, no_concept]]}}
+    - rule_version: version

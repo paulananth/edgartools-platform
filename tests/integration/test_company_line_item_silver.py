@@ -1,6 +1,5 @@
-"""Ticket 46: silver's `company_line_item`, built by one SQL query over the facts
-in `company_fact` from line-items.yaml, one row per company, line item and fiscal
-year. Every name and number here is invented."""
+"""Silver's `company_line_item`, built from the facts in `company_fact` by line-items.yaml's lists, one row per company,
+line item and fiscal year. Every name and number here is invented."""
 
 from __future__ import annotations
 
@@ -13,6 +12,7 @@ from sqlalchemy import text
 from edgar_warehouse.financials import line_items
 from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import database as silver
+from edgar_warehouse.silver_writer import derived
 from edgar_warehouse.silver_writer.cli import spec_file
 from edgar_warehouse.silver_writer.sink import PostgresSink
 from edgar_warehouse.silver_writer.writer import land
@@ -97,8 +97,9 @@ FACTS = [
 ]
 
 
-@pytest.fixture
-def built(postgres):
+@pytest.fixture(params=["query", "configured"])
+def built(postgres, request):
+    """Both tables built by the line items' SQL query, or by the builds their specs declare (`derived.run`)."""
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
@@ -107,8 +108,12 @@ def built(postgres):
                      "silver-company-line-item-input.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
-        result = line_items.build(runtime, sink)
-        line_items.build(runtime, sink, table="company_line_item_input")
+        if request.param == "query":
+            result = line_items.build(runtime, sink)
+            line_items.build(runtime, sink, table="company_line_item_input")
+        else:
+            result = derived.run(runtime, None, sink, "company_line_item")
+            derived.run(runtime, None, sink, "company_line_item_input")
         with runtime.connect() as conn:
             rows = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_line_item"))]
             inputs = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_line_item_input"))]
