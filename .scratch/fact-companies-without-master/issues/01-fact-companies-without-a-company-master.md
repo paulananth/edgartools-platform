@@ -33,8 +33,11 @@ resolve?
   and `sources/sec.company/inputs.yaml` reads those folders (`named`). Test first: the named capture's folder, receipts and
   load reading failed (no `capture_named`); capture tests 69. Captured into `sec.submissions.company/named-20261210`: 36
   companies, 37 files (the ticker catalog too), none missing, 37 requests in 14 s (2026-12-10 14:21 ET)
-- [ ] Load the SEC company source on the hosted stores from the image with the `named` input, then read back: each of the
-  36 CIKs held by a Company
+- [x] The named deliveries load alone (operator, 2026-12-10: "Only the 36 now (Recommended)"): a full `company` load would
+  process all 86,742 documents again and be refused at its first delivery's old revision (ticket 02), so `company-named`
+  (`input: named`, the same facts and priority as `company`, waited for wherever `company` is) loads only them. Load-job
+  tests 516 (2026-12-10 16:26 ET)
+- [ ] Load `company-named` on the hosted stores from the image, then read back: each of the 36 CIKs held by a Company
 - [ ] Fix the cause by configuration or the existing load (a capture, a reload, a rule), with the operator's word for
   any provider request or hosted write.
 - [ ] Gold's two link tests pass on the hosted store after the fix.
