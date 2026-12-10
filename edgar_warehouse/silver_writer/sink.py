@@ -10,9 +10,9 @@ class Sink(Protocol):
     def spec(self, table: str) -> dict:
         """The registered spec of a table; a table with no registered spec is refused."""
 
-    def write(self, spec: dict, rows: Iterable[dict]) -> dict:
-        """Write one delivery of rows (the spec's columns) as the
-        spec's load mode says, all or nothing, and count what changed."""
+    def write(self, spec: dict, rows: Iterable[dict], within: dict[str, list] | None = None) -> dict:
+        """Write one delivery of rows (the spec's columns) as the spec's load mode says, all or nothing, and count
+        what changed. With `within` ({key column: values}), a snapshot replaces only those partitions' rows."""
 
 
 # Compatibility import for existing callers. All selected destinations use the

@@ -73,6 +73,57 @@ def test_normal_modes_repeat_and_populated_init(silver, mode):
     assert land(sink, config["table"], changed[:1] if mode == "snapshot" else rows())["inserted"] == 0
 
 
+def by_member(**values):
+    """A table keyed by member and visit: each member's rows are one partition of its key."""
+    config = spec(key=["member_id", "visit_id"], **values)
+    next(c for c in config["columns"] if c["name"] == "member_id")["nullable"] = False
+    return config
+
+
+def test_a_snapshot_delivered_within_partitions_replaces_only_their_rows(silver):
+    owner, runtime, role = silver
+    config = by_member(load_mode="snapshot")
+    register(owner, config, runtime_role=role)
+    sink, table = DatabaseSink(runtime), config["table"]
+    third = {"visit_id": 3, "member_id": "invented-a", "amount": "2.00", "visited_on": "2026-10-02", "tags": None}
+    land(sink, table, rows() + [third])
+    # invented-a's rows are what this delivery holds: visit 1 changed, visit 3 gone; invented-b's row stays.
+    changed = {**rows()[0], "amount": "4"}
+    result = land(sink, table, [changed], within={"member_id": ["invented-a"]})
+    assert (result["inserted"], result["changed"], result["deleted"]) == (0, 1, 1)
+    assert [(r["visit_id"], str(r["amount"]) if r["amount"] is not None else None) for r in stored(runtime, config)] == [
+        (1, "4.00"), (2, None)]
+    # A partition named with no row delivered is emptied, and only it.
+    assert land(sink, table, [], within={"member_id": ["invented-b"]})["deleted"] == 1
+    assert [r["visit_id"] for r in stored(runtime, config)] == [1]
+    # A row outside the named partitions is refused, and nothing changes.
+    with pytest.raises(Blocked, match="outside the partitions"):
+        land(sink, table, rows(), within={"member_id": ["invented-a"]})
+    assert [r["visit_id"] for r in stored(runtime, config)] == [1]
+
+
+def test_only_a_snapshot_is_delivered_within_partitions_of_one_of_its_key_columns(silver):
+    owner, runtime, role = silver
+    upserted, snapshot, unkeyed = by_member(load_mode="upsert"), by_member(load_mode="snapshot"), spec(load_mode="snapshot")
+    for config in (upserted, snapshot, unkeyed):
+        register(owner, config, runtime_role=role)
+    sink = DatabaseSink(runtime)
+    with pytest.raises(Blocked, match="only a snapshot"):
+        land(sink, upserted["table"], rows(), within={"member_id": ["invented-a"]})
+    # A column outside the key would let a delivered row move another partition's row into this one.
+    with pytest.raises(Blocked, match="one of its key columns"):
+        land(sink, unkeyed["table"], rows(), within={"member_id": ["invented-a"]})
+    for wrong in ({"member": ["invented-a"]}, {"member_id": ["invented-a"], "visit_id": [1]}):
+        with pytest.raises(Blocked, match="one of its key columns"):
+            land(sink, snapshot["table"], rows(), within=wrong)
+    for wrong in ([], ["invented-a", None]):
+        with pytest.raises(Blocked, match="names each partition"):
+            land(sink, snapshot["table"], rows(), within={"member_id": wrong})
+    # A value is its partition whatever its Python type: visit 2 given as text is visit 2.
+    result = land(sink, snapshot["table"], rows())
+    assert land(sink, snapshot["table"], rows()[1:], within={"visit_id": ["2"]})["deleted"] == 0 == result["deleted"]
+
+
 @pytest.mark.parametrize("bad,pattern", [("type", "not its column's type"), ("null", "is empty"),
                                         ("duplicate", "key more than once|append only"), ("nested", "not a nested value")])
 def test_bad_delivery_is_atomic(silver, bad, pattern):

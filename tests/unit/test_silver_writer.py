@@ -139,7 +139,7 @@ class FakeSink:
     def spec(self, table):
         return self._spec
 
-    def write(self, spec, delivered):
+    def write(self, spec, delivered, within=None):
         self.written = list(delivered)
         return {"table": spec["table"], "rows": len(self.written)}
 

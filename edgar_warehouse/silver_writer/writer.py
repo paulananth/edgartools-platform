@@ -27,16 +27,29 @@ from .sink import Sink
 
 
 def land(sink: Sink, table: str, records: Iterable[dict], results: Path | None = None, *,
-         record_quality_results: bool = True) -> dict:
+         record_quality_results: bool = True, within: dict[str, list] | None = None) -> dict:
     """Write records into a registered table: fields are the spec's columns (a field the spec
-    does not name is refused). A master is found by a join on a view, so no id is looked up or written."""
+    does not name is refused). A master is found by a join on a view, so no id is looked up or written.
+    `within` ({key column: values}) delivers a snapshot for those partitions only: their rows become the records, the
+    other partitions' rows stay, and a record outside them is refused. A value is compared as its text."""
     spec = sink.spec(table)
     names = {c["name"] for c in spec["columns"]}
+    if within is not None:
+        if spec["load_mode"] != "snapshot":
+            raise Blocked(f"silver.{table}: only a snapshot is delivered within partitions")
+        if len(within) != 1 or not set(within) <= set(spec["key"]):
+            raise Blocked(f"silver.{table}: a delivery within partitions names one of its key columns and its values")
+        if not list(*within.values()) or None in list(*within.values()):
+            raise Blocked(f"silver.{table}: a delivery within partitions names each partition, never an empty one")
+    (column, values), = within.items() if within is not None else ((None, ()),)
+    allowed = {str(v) for v in values}
 
     def known() -> Iterable[dict]:
         for number, record in enumerate(records, 1):
             if unknown := set(record) - names:
                 raise Blocked(f"Record {number} holds fields silver.{table} does not name: {sorted(unknown)}")
+            if column is not None and str(record.get(column)) not in allowed:
+                raise Blocked(f"Record {number} of silver.{table} is outside the partitions delivered ({column})")
             yield record
 
     # A check reads the whole delivery; a table with none is written as its records arrive.
@@ -44,5 +57,5 @@ def land(sink: Sink, table: str, records: Iterable[dict], results: Path | None =
     results = (results or os.environ.get(quality_results.ENVIRONMENT)) if record_quality_results else None
     if quality and results:
         quality_results.record(Path(results), table, quality)
-    result = sink.write(spec, rows)
+    result = sink.write(spec, rows, within)
     return {**result, **({"quality": quality} if quality else {})}

@@ -33,8 +33,12 @@ whose facts it changed, and evaluate a build's steps once for every table that s
 
 - [ ] A build's steps are evaluated once for each table that takes them (`steps_of`): the engine gives each table's
   rows from one evaluation of a partition, and `derived.run` lands each table; measured on the hosted store
-- [ ] The writer replaces a snapshot table's rows within named partitions only, on each store (PostgreSQL, MySQL,
-  SQL Server), with tests on each
+- [x] The writer replaces a snapshot table's rows within named partitions only, on each store silver supports
+  (PostgreSQL, MySQL): `land(..., within={column: values})` makes those partitions' rows the delivery's, keeps the
+  others, refuses a record outside them (a value compared as its text), and refuses `within` on any other load
+  mode, on a column outside the key (a delivered row could move another partition's row), or with no partition or
+  an empty one (review). The two storage tests failed first on both engines (`land()` took no `within`); storage 28 and 28,
+  unit 158 (2026-12-10 11:22 ET)
 - [ ] A load names the partitions it changed in the tables a build reads, and the derived builds evaluate and land
   only those; a store's first build, or a changed build, rebuilds every partition
 - [ ] Measured: the first full build and a daily rebuild against the load window, with the store size

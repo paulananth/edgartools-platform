@@ -109,7 +109,7 @@ def test_a_table_with_no_check_is_written_as_its_rows_arrive():
         def spec(self, table):
             return {"columns": [{"name": "id"}]}
 
-        def write(self, spec, rows):
+        def write(self, spec, rows, within=None):
             for row in rows:
                 taken.append(("written", row["id"]))
             return {"rows": 2}
