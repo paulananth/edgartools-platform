@@ -263,3 +263,72 @@ def test_rules_check_checks_each_build_against_the_spec_files_it_reads(tmp_path)
     assert files.check_builds(["another.source"], rules) == {}
     (folder / "silver-broken.yaml").write_text("table: [unclosed\n")
     assert files.check_builds(None, rules)["silver:silver-broken.yaml"].startswith("refused")
+
+
+def _steps_of_folder(tmp_path, select_query: dict, **build) -> tuple:
+    """A folder with the pair part, the pair total and a pair count that takes the total's steps."""
+    from edgar_warehouse.rules import files
+
+    folder = tmp_path / "sources" / "invented.source"
+    folder.mkdir(parents=True)
+    (folder / "silver-pair-part.yaml").write_text(files.dumps(PART))
+    (folder / "silver-pair-total.yaml").write_text(files.dumps(SPEC))
+    count = {**copy.deepcopy(SPEC), "table": "pair_count", "definition": "Each kept pair's lines.",
+             "columns": [{"name": "pair_key", "type": "VARCHAR", "nullable": False},
+                         {"name": "lines", "type": "BIGINT", "nullable": False}],
+             "build": {"steps_of": "pair_total", "select": select_query, **build}}
+    (folder / "silver-pair-count.yaml").write_text(files.dumps(count))
+    return folder, tmp_path / "rules"
+
+
+COUNTED = {"from": {"source": "pair_part", "as": "p"}, "group_by": ["p.pair_key"],
+           "columns": [{"pair_key": "p.pair_key"}, {"lines": {"count": "*"}}]}
+
+
+def test_a_build_takes_another_spec_s_steps_and_keeps_its_own_select(tmp_path):
+    from edgar_warehouse.rules import files
+
+    folder, rules = _steps_of_folder(tmp_path, COUNTED)
+    taken = spec_file(folder / "silver-pair-count.yaml", None)["build"]
+    total = SPEC["build"]
+    assert {k: taken[k] for k in ("reads", "partition", "values", "steps")} == {
+        k: total[k] for k in ("reads", "partition", "values", "steps")}
+    assert taken["select"] == COUNTED and taken["steps_of"] == {"table": "pair_total", "select": total["select"]}
+    assert files.check_builds(None, rules) == {"silver:pair_total": "ok", "silver:pair_count": "ok"}
+
+
+@pytest.mark.parametrize("named, extra, refused", [
+    ("pair_sum", {}, "no spec file beside it holds pair_sum"),
+    ("pair_part", {}, "pair_part has no build"),
+    ("pair_total", {"reads": ["pair_part"]}, "holds only steps_of and select"),
+])
+def test_a_build_that_takes_steps_it_cannot_have_is_refused(tmp_path, named, extra, refused):
+    folder, _ = _steps_of_folder(tmp_path, COUNTED, **extra)
+    path = folder / "silver-pair-count.yaml"
+    from edgar_warehouse.rules import files
+
+    body = files.load(path)
+    body["build"]["steps_of"] = named
+    path.write_text(files.dumps(body))
+    with pytest.raises(Blocked, match=refused):
+        spec_file(path, None)
+
+
+def test_two_spec_files_naming_the_table_whose_steps_are_taken_are_refused(tmp_path):
+    from edgar_warehouse.rules import files
+
+    folder, _ = _steps_of_folder(tmp_path, COUNTED)
+    (folder / "silver-pair-total-copy.yaml").write_text(files.dumps(SPEC))
+    with pytest.raises(Blocked, match="2 spec files beside it hold pair_total"):
+        spec_file(folder / "silver-pair-count.yaml", None)
+
+
+def test_a_build_takes_the_steps_of_a_build_that_writes_its_own(tmp_path):
+    from edgar_warehouse.rules import files
+
+    folder, _ = _steps_of_folder(tmp_path, COUNTED)
+    again = {**files.load(folder / "silver-pair-count.yaml"), "table": "pair_again"}
+    again["build"] = {"steps_of": "pair_count", "select": COUNTED}
+    (folder / "silver-pair-again.yaml").write_text(files.dumps(again))
+    with pytest.raises(Blocked, match="pair_count takes its steps from another"):
+        spec_file(folder / "silver-pair-again.yaml", None)
