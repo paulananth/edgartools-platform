@@ -10,7 +10,9 @@
 //! The semantics are SQL's (PostgreSQL's where stores differ): an empty value makes a comparison empty, `and` and `or`
 //! are three-valued, ascending order puts empty values last and descending first, ties keep the order rows arrive in
 //! (each read in its key's order), whole numbers are 64-bit and refuse to overflow, a whole number divided by a whole
-//! number drops its remainder, and a decimal is exact (a quotient keeps `QUOTIENT_PLACES`).
+//! number drops its remainder, and a decimal is exact (a quotient keeps `QUOTIENT_PLACES`). A choice (`coalesce`, `case`,
+//! `lag`, `lead`) has its branches' common type: a whole number beside a decimal is a decimal whichever branch a row
+//! takes; a recursive step's columns have its `start`'s types.
 
 pub mod value;
 
@@ -51,13 +53,45 @@ pub struct Derivation {
     constants: HashMap<String, Rc<Relation>>,
     scalars: HashMap<String, V>,
     partitioned_steps: Vec<usize>,
+    /// The addresses of `build`'s whole-number branches that give a decimal (`Checker::choose`).
+    promoted: HashSet<usize>,
 }
 
 // --- checking the declaration ------------------------------------------------------------------------------------
 
+/// What an expression gives, as far as a choice between branches needs: SQL gives `coalesce`, `case` and `lag` their
+/// branches' common type, so a whole number beside a decimal is a decimal whichever branch a row takes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Empty,
+    Whole,
+    Decimal,
+    Other,
+}
+
+impl Kind {
+    fn of(logical: &T) -> Kind {
+        match logical {
+            T::Int => Kind::Whole,
+            T::Dec(_) => Kind::Decimal,
+            _ => Kind::Other,
+        }
+    }
+
+    fn common(self, other: Kind) -> Kind {
+        match (self, other) {
+            (Kind::Empty, k) | (k, Kind::Empty) => k,
+            (a, b) if a == b => a,
+            (Kind::Whole, Kind::Decimal) | (Kind::Decimal, Kind::Whole) => Kind::Decimal,
+            _ => Kind::Other,
+        }
+    }
+}
+
 #[derive(Clone)]
 struct Source {
     columns: Vec<String>,
+    kinds: Vec<Kind>,
     partitioned: bool,
 }
 
@@ -66,13 +100,28 @@ struct Alias {
     name: String,
     source: String,
     columns: Vec<String>,
+    kinds: Vec<Kind>,
     partitioned: bool,
     outer: bool,
 }
 
+/// A query's output columns, their kinds, and whether it reads a partitioned source.
+struct Checked {
+    columns: Vec<String>,
+    kinds: Vec<Kind>,
+    partitioned: bool,
+}
+
+/// The address of a node of the build, which stays put while the build is held (its nodes live on the heap).
+fn address(node: &J) -> usize {
+    node as *const J as usize
+}
+
 struct Checker<'a> {
     sources: HashMap<String, Source>,
-    scalars: HashSet<String>,
+    scalars: HashMap<String, Kind>,
+    /// The whole-number branches of a choice whose common type is a decimal: each evaluates to a decimal.
+    promoted: HashSet<usize>,
     used: HashSet<String>,
     /// Each source's columns the build names, by source.
     named: HashMap<String, HashSet<String>>,
@@ -192,8 +241,7 @@ impl<'a> Checker<'a> {
             && aliases.iter().any(|a| a.name == alias && a.partitioned && a.outer == outer))
     }
 
-    /// The query's output columns and whether it reads a partitioned source.
-    fn query(&mut self, query: &J, outer: &[Alias], subquery: bool) -> Result<(Vec<String>, bool)> {
+    fn query(&mut self, query: &J, outer: &[Alias], subquery: bool) -> Result<Checked> {
         let map = query.as_object().ok_or("A query is a mapping")?;
         if !map.contains_key("from") || !map.contains_key("columns") || map.keys().any(|k| !QUERY_KEYS.contains(&k.as_str())) {
             return Err(format!("A query holds from and columns (and optionally join, where, group_by, having, distinct): {query}"));
@@ -218,7 +266,8 @@ impl<'a> Checker<'a> {
                 return Err(format!("A query names each alias once: {alias:?}"));
             }
             self.used.insert(source.to_string());
-            let entry = Alias { name: alias.to_string(), source: source.to_string(), columns: found.columns, partitioned: found.partitioned, outer: false };
+            let entry = Alias { name: alias.to_string(), source: source.to_string(), columns: found.columns, kinds: found.kinds,
+                                partitioned: found.partitioned, outer: false };
             aliases.retain(|a| a.name != alias);
             aliases.push(entry.clone());
             local.push(entry);
@@ -263,8 +312,9 @@ impl<'a> Checker<'a> {
             self.expression(node, &aliases)?;
         }
         let found = columns(query)?;
+        let mut kinds = Vec::with_capacity(found.len());
         for (_, node) in &found {
-            self.expression(node, &aliases)?;
+            kinds.push(self.expression(node, &aliases)?);
         }
         let grouped = !list(&query["group_by"]).is_empty()
             || found.iter().any(|(_, n)| has_aggregate(n)) || query.get("having").is_some_and(has_aggregate);
@@ -309,28 +359,37 @@ impl<'a> Checker<'a> {
                 return Err(format!("A query over a partitioned source gives its {0} as the column {0}", self.partition));
             }
         }
-        Ok((found.iter().map(|(n, _)| n.to_string()).collect(), partitioned))
+        Ok(Checked { columns: found.iter().map(|(n, _)| n.to_string()).collect(), kinds, partitioned })
     }
 
-    fn expression(&mut self, node: &J, aliases: &[Alias]) -> Result<()> {
+    /// The common kind of a choice's branches; a whole-number branch of a decimal choice is marked to give a decimal.
+    fn choose(&mut self, branches: &[(&J, Kind)]) -> Kind {
+        let kind = branches.iter().fold(Kind::Empty, |k, (_, b)| k.common(*b));
+        if kind == Kind::Decimal {
+            self.promoted.extend(branches.iter().filter(|(_, b)| *b == Kind::Whole).map(|(n, _)| address(n)));
+        }
+        kind
+    }
+
+    /// Check one expression and give its kind.
+    fn expression(&mut self, node: &J, aliases: &[Alias]) -> Result<Kind> {
         match node {
-            J::Null | J::Bool(_) => return Ok(()),
-            J::Number(n) if n.is_i64() => return Ok(()),
+            J::Null => return Ok(Kind::Empty),
+            J::Bool(_) => return Ok(Kind::Other),
+            J::Number(n) if n.is_i64() => return Ok(Kind::Whole),
             J::String(text) => {
                 if let Some((alias, column)) = text.split_once('.') {
                     let found = aliases.iter().rev().find(|a| a.name == alias)
                         .ok_or_else(|| format!("{text:?} names alias {alias:?}, which the query does not read"))?;
-                    if !found.columns.iter().any(|c| c == column) {
-                        return Err(format!("{text:?}: {alias} holds {:?}", found.columns));
-                    }
+                    let at = found.columns.iter().position(|c| c == column)
+                        .ok_or_else(|| format!("{text:?}: {alias} holds {:?}", found.columns))?;
                     self.named.entry(found.source.clone()).or_default().insert(column.to_string());
-                    return Ok(());
+                    return Ok(found.kinds[at]);
                 }
-                if !self.scalars.contains(text) {
-                    return Err(format!("{text:?} is no single value of the build: a column is written alias.column"));
-                }
+                let kind = *self.scalars.get(text)
+                    .ok_or_else(|| format!("{text:?} is no single value of the build: a column is written alias.column"))?;
                 self.used.insert(text.clone());
-                return Ok(());
+                return Ok(kind);
             }
             _ => {}
         }
@@ -339,40 +398,54 @@ impl<'a> Checker<'a> {
         let count = |n: usize, what: &str| -> Result<()> {
             if arg.as_array().is_some_and(|a| a.len() == n) { Ok(()) } else { Err(what.to_string()) }
         };
-        match name {
+        Ok(match name {
             "decimal" => {
                 if !arg.as_str().is_some_and(|t| Dec::parse(t).is_ok()) {
                     return Err(format!("decimal is a finite number written as text, {{decimal: '0.02'}}: {arg}"));
                 }
+                Kind::Decimal
             }
             "text" => {
                 if !arg.is_string() {
                     return Err("text is written as text".into());
                 }
+                Kind::Other
             }
             n if ARITHMETIC.contains(&n) || ["and", "or", "coalesce"].contains(&n) => {
                 if args.len() < 2 {
                     return Err(format!("{n} takes two or more expressions"));
                 }
-                for a in args { self.expression(a, aliases)?; }
+                let mut branches = Vec::with_capacity(args.len());
+                for a in args { branches.push((a, self.expression(a, aliases)?)); }
+                match n {
+                    "and" | "or" => Kind::Other,
+                    "coalesce" => self.choose(&branches),
+                    _ => branches.iter().fold(Kind::Empty, |k, (_, b)| k.common(*b)),
+                }
             }
-            "add_days" => { count(2, "add_days takes a date and a number of days")?; for a in args { self.expression(a, aliases)?; } }
-            "between" => { count(3, "between takes a value, a low and a high")?; for a in args { self.expression(a, aliases)?; } }
+            "add_days" => { count(2, "add_days takes a date and a number of days")?; for a in args { self.expression(a, aliases)?; } Kind::Other }
+            "between" => { count(3, "between takes a value, a low and a high")?; for a in args { self.expression(a, aliases)?; } Kind::Other }
             n if COMPARE.contains(&n) || n == "round" => {
                 count(2, &format!("{n} takes two expressions"))?;
                 for a in args { self.expression(a, aliases)?; }
+                if n == "round" { Kind::Decimal } else { Kind::Other }
             }
             n if UNARY.contains(&n) || AGGREGATES.contains(&n) => {
-                if !(n == "count" && arg == "*") {
-                    self.expression(arg, aliases)?;
+                let inner = if n == "count" && arg == "*" { Kind::Whole } else { self.expression(arg, aliases)? };
+                match n {
+                    "abs" | "min" | "max" => inner,
+                    "ln" | "exp" | "sum" => Kind::Decimal,
+                    "count" | "count_distinct" => Kind::Whole,
+                    _ => Kind::Other,
                 }
             }
             "cast" => {
                 if args.len() != 2 || !args[1].is_string() {
                     return Err("cast takes an expression and a logical type".into());
                 }
-                T::parse(args[1].as_str().unwrap())?;
+                let logical = T::parse(args[1].as_str().unwrap())?;
                 self.expression(&args[0], aliases)?;
+                Kind::of(&logical)
             }
             "case" => {
                 let map = arg.as_object().filter(|m| m.keys().all(|k| k == "when" || k == "else"));
@@ -380,8 +453,15 @@ impl<'a> Checker<'a> {
                 if whens.is_empty() || !whens.iter().all(|w| w.as_array().is_some_and(|p| p.len() == 2)) {
                     return Err("case holds when (a list of [condition, value]) and optionally else".into());
                 }
-                for pair in whens { for part in list(pair) { self.expression(part, aliases)?; } }
-                self.expression(arg.get("else").unwrap_or(&J::Null), aliases)?;
+                let mut branches = Vec::with_capacity(whens.len() + 1);
+                for pair in whens {
+                    let pair = list(pair);
+                    self.expression(&pair[0], aliases)?;
+                    branches.push((&pair[1], self.expression(&pair[1], aliases)?));
+                }
+                let otherwise = arg.get("else").unwrap_or(&J::Null);
+                branches.push((otherwise, self.expression(otherwise, aliases)?));
+                self.choose(&branches)
             }
             "window" => {
                 let map = arg.as_object();
@@ -391,24 +471,37 @@ impl<'a> Checker<'a> {
                 {
                     return Err(format!("window holds function (one of {WINDOWS:?}), args, partition_by and order_by"));
                 }
-                for part in ["args", "partition_by"] { for a in list(&arg[part]) { self.expression(a, aliases)?; } }
+                let mut given = Vec::new();
+                for a in list(&arg["args"]) { given.push((a, self.expression(a, aliases)?)); }
+                for a in list(&arg["partition_by"]) { self.expression(a, aliases)?; }
                 for order in list(&arg["order_by"]) {
                     match op(order) {
-                        Some(("asc" | "desc", by)) => self.expression(by, aliases)?,
+                        Some(("asc" | "desc", by)) => { self.expression(by, aliases)?; }
                         _ => return Err("An order is {asc: expression} or {desc: expression}".into()),
                     }
                 }
+                let first = given.first().map_or(Kind::Empty, |(_, k)| *k);
+                match function {
+                    "row_number" | "rank" | "count" => Kind::Whole,
+                    "sum" => Kind::Decimal,
+                    // lag and lead give their value, or their default when no row is there.
+                    "lag" | "lead" => {
+                        let branches: Vec<(&J, Kind)> = given.iter().enumerate().filter(|(i, _)| *i != 1).map(|(_, b)| *b).collect();
+                        self.choose(&branches)
+                    }
+                    _ => first,
+                }
             }
-            "exists" => { self.query(arg, aliases, true)?; }
+            "exists" => { self.query(arg, aliases, true)?; Kind::Other }
             "in" => {
-                if args.len() != 2 || self.query(&args[1], aliases, true)?.0.len() != 1 {
+                if args.len() != 2 || self.query(&args[1], aliases, true)?.columns.len() != 1 {
                     return Err("in takes an expression and a query of one column".into());
                 }
                 self.expression(&args[0], aliases)?;
+                Kind::Other
             }
             other => return Err(format!("{other:?} is no operation a build knows")),
-        }
-        Ok(())
+        })
     }
 }
 
@@ -531,6 +624,7 @@ fn key_of(values: &[V]) -> String {
 struct Run<'a> {
     sources: &'a HashMap<String, Rc<Relation>>,
     scalars: &'a HashMap<String, V>,
+    promoted: &'a HashSet<usize>,
 }
 
 impl<'a> Run<'a> {
@@ -692,7 +786,7 @@ impl<'a> Run<'a> {
                 }
                 std::cmp::Ordering::Equal
             };
-            let key = *node as *const J as usize;
+            let key = address(node);
             for part in part_order {
                 let mut members = parts.remove(&part).unwrap();
                 members.sort_by(|a, b| compare_rows(*a, *b)); // stable: ties keep their arriving order
@@ -737,7 +831,16 @@ impl<'a> Run<'a> {
         Ok(found)
     }
 
+    /// An expression's value; a whole-number branch of a decimal choice gives a decimal.
     fn expression(&self, node: &J, ctx: &Ctx) -> Result<V> {
+        let value = self.value(node, ctx)?;
+        Ok(match value {
+            V::Int(i) if self.promoted.contains(&address(node)) => V::Dec(Dec::from_int(i)),
+            other => other,
+        })
+    }
+
+    fn value(&self, node: &J, ctx: &Ctx) -> Result<V> {
         match node {
             J::Null => return Ok(V::Null),
             J::Bool(b) => return Ok(V::Bool(*b)),
@@ -844,7 +947,7 @@ impl<'a> Run<'a> {
                 }).collect::<Result<Vec<V>>>()?;
                 fold(n, &values, false)?
             }
-            "window" => ctx.windows.and_then(|w| w.get(&(node as *const J as usize))).cloned()
+            "window" => ctx.windows.and_then(|w| w.get(&address(node))).cloned()
                 .ok_or("A window is computed in the query that names it")?,
             "exists" => V::Bool(!self.query(arg, Some(ctx))?.rows.is_empty()),
             "in" => {
@@ -913,7 +1016,8 @@ impl Derivation {
         }
         let partition = build["partition"].as_str().or(plan["partition"].as_str()).filter(|p| name_ok(p))
             .ok_or("A build names its partition: the column every read holds, each partition evaluated alone")?.to_string();
-        let mut checker = Checker { sources: HashMap::new(), scalars: HashSet::new(), used: HashSet::new(), named: HashMap::new(), partition: &partition };
+        let mut checker = Checker { sources: HashMap::new(), scalars: HashMap::new(), promoted: HashSet::new(), used: HashSet::new(),
+                                    named: HashMap::new(), partition: &partition };
         let mut taken = HashSet::new();
         let mut claim = |name: &str| -> Result<()> {
             if !name_ok(name) || !taken.insert(name.to_string()) {
@@ -935,7 +1039,8 @@ impl Derivation {
             if !columns.iter().any(|(c, _)| *c == partition) {
                 return Err(format!("Read {name} holds no {partition}, the build's partition"));
             }
-            checker.sources.insert(name.clone(), Source { columns: columns.iter().map(|(c, _)| c.clone()).collect(), partitioned: true });
+            checker.sources.insert(name.clone(), Source { columns: columns.iter().map(|(c, _)| c.clone()).collect(),
+                                                          kinds: columns.iter().map(|(_, t)| Kind::of(t)).collect(), partitioned: true });
             reads.push((name.clone(), columns));
         }
         let mut constants: HashMap<String, Rc<Relation>> = HashMap::new();
@@ -948,7 +1053,7 @@ impl Derivation {
             if let Some(kind) = value.get("type") {
                 let kind = T::parse(kind.as_str().unwrap_or_default())?;
                 scalars.insert(name.clone(), V::from_json(&value["value"], &kind).map_err(|e| format!("Value {name}: {e}"))?);
-                checker.scalars.insert(name.clone());
+                checker.scalars.insert(name.clone(), Kind::of(&kind));
             } else {
                 let columns = typed_columns(&value["columns"], &format!("Value {name}"), false)?;
                 if columns.is_empty() || value.as_object().is_some_and(|m| m.keys().any(|k| k != "columns" && k != "rows")) {
@@ -962,7 +1067,8 @@ impl Derivation {
                     cells.iter().zip(&columns).map(|(c, (_, t))| V::from_json(c, t).map_err(|e| format!("Value {name}: {e}"))).collect()
                 }).collect::<Result<Vec<Vec<V>>>>()?;
                 let names: Vec<String> = columns.iter().map(|(c, _)| c.clone()).collect();
-                checker.sources.insert(name.clone(), Source { columns: names.clone(), partitioned: false });
+                let kinds = columns.iter().map(|(_, t)| Kind::of(t)).collect();
+                checker.sources.insert(name.clone(), Source { columns: names.clone(), kinds, partitioned: false });
                 constants.insert(name.clone(), Rc::new(Relation { columns: Rc::new(names), rows }));
             }
         }
@@ -981,7 +1087,7 @@ impl Derivation {
                 }
                 cells.iter().map(|c| V::from_json(c, &T::Text)).collect()
             }).collect::<Result<Vec<Vec<V>>>>()?;
-            checker.sources.insert(name.clone(), Source { columns: names.clone(), partitioned: false });
+            checker.sources.insert(name.clone(), Source { columns: names.clone(), kinds: vec![Kind::Other; names.len()], partitioned: false });
             constants.insert(name.clone(), Rc::new(Relation { columns: Rc::new(names), rows }));
         }
         let steps = build["steps"].as_array().ok_or("A build's steps are a list")?;
@@ -989,26 +1095,38 @@ impl Derivation {
         for (index, step) in steps.iter().enumerate() {
             let name = step["name"].as_str().unwrap_or_default();
             claim(name)?;
-            let (found, partitioned) = if let Some(query) = step.get("query") {
+            let found = if let Some(query) = step.get("query") {
                 checker.query(query, &[], false)?
             } else if let Some(recursive) = step.get("recursive") {
                 let start = checker.query(&recursive["start"], &[], false)?;
-                checker.sources.insert(name.to_string(), Source { columns: start.0.clone(), partitioned: start.1 });
+                checker.sources.insert(name.to_string(), Source { columns: start.columns.clone(), kinds: start.kinds.clone(), partitioned: start.partitioned });
                 let then = checker.query(&recursive["then"], &[], false)?;
-                if then.0 != start.0 {
-                    return Err(format!("Step {name}: then gives the columns start gives, {:?}", start.0));
+                if then.columns != start.columns {
+                    return Err(format!("Step {name}: then gives the columns start gives, {:?}", start.columns));
                 }
-                if then.1 && !start.1 {
+                if then.partitioned && !start.partitioned {
                     return Err(format!("Step {name}: then reads a partitioned source, so start does too (its rows would repeat in every partition)"));
                 }
-                (start.0, start.1 || then.1)
+                // As in SQL, a recursive step's columns have start's types: then's whole number under start's decimal
+                // is a decimal, and then's decimal under start's whole number is refused.
+                let then_nodes = columns(&recursive["then"])?;
+                for (((column, first), next), (_, node)) in start.columns.iter().zip(&start.kinds).zip(&then.kinds).zip(then_nodes) {
+                    if *first == Kind::Whole && *next == Kind::Decimal {
+                        return Err(format!("Step {name}: then gives {column} a decimal where start gives a whole number: cast start's {column} to a DECIMAL(p,s)"));
+                    }
+                    if *first == Kind::Decimal && *next == Kind::Whole {
+                        checker.promoted.insert(address(node));
+                    }
+                }
+                Checked { partitioned: start.partitioned || then.partitioned, ..start }
             } else {
                 return Err(format!("Step {name} holds a query, or recursive (start and then)"));
             };
-            checker.sources.insert(name.to_string(), Source { columns: found, partitioned });
+            let partitioned = found.partitioned;
+            checker.sources.insert(name.to_string(), Source { columns: found.columns, kinds: found.kinds, partitioned });
             if partitioned { partitioned_steps.push(index); }
         }
-        let (selected, partitioned) = checker.query(&build["select"], &[], false)?;
+        let Checked { columns: selected, partitioned, .. } = checker.query(&build["select"], &[], false)?;
         if !partitioned {
             return Err("The select reads a partitioned source: a table of values alone is no derived table".into());
         }
@@ -1037,7 +1155,8 @@ impl Derivation {
             let k = k.as_str().unwrap_or_default();
             output.iter().position(|(c, _)| c == k).ok_or_else(|| format!("The table's key column {k:?} is none of its columns"))
         }).collect::<Result<Vec<usize>>>()?;
-        let mut derivation = Derivation { build, partition, reads, declared, output, key, constants, scalars, partitioned_steps };
+        let promoted = checker.promoted;
+        let mut derivation = Derivation { build, partition, reads, declared, output, key, constants, scalars, partitioned_steps, promoted };
         derivation.evaluate_constants()?;
         Ok(derivation)
     }
@@ -1045,10 +1164,10 @@ impl Derivation {
     fn evaluate_step(&self, step: &J, sources: &mut HashMap<String, Rc<Relation>>) -> Result<()> {
         let name = step["name"].as_str().unwrap_or_default().to_string();
         let relation = if let Some(query) = step.get("query") {
-            Run { sources, scalars: &self.scalars }.query(query, None)?
+            Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(query, None)?
         } else {
             let recursive = &step["recursive"];
-            let start = Run { sources, scalars: &self.scalars }.query(&recursive["start"], None)?;
+            let start = Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(&recursive["start"], None)?;
             let mut all = start.rows.clone();
             let mut working = start.rows;
             let mut rounds = 0;
@@ -1058,7 +1177,7 @@ impl Derivation {
                     return Err(format!("Step {name} has not stopped after {MAX_ROUNDS} rounds"));
                 }
                 sources.insert(name.clone(), Rc::new(Relation { columns: start.columns.clone(), rows: working }));
-                working = Run { sources, scalars: &self.scalars }.query(&recursive["then"], None)?.rows;
+                working = Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(&recursive["then"], None)?.rows;
                 all.extend(working.iter().cloned());
             }
             Relation { columns: start.columns, rows: all }
@@ -1068,9 +1187,9 @@ impl Derivation {
     }
 
     fn evaluate_constants(&mut self) -> Result<()> {
+        // The steps are read in place, never copied: a promoted branch is known by its address in `build`.
         let mut sources = self.constants.clone();
-        let steps = self.build["steps"].as_array().cloned().unwrap_or_default();
-        for (index, step) in steps.iter().enumerate() {
+        for (index, step) in list(&self.build["steps"]).iter().enumerate() {
             if !self.partitioned_steps.contains(&index) {
                 self.evaluate_step(step, &mut sources)?;
             }
@@ -1101,11 +1220,11 @@ impl Derivation {
             let names = Rc::new(columns.iter().map(|(c, _)| c.clone()).collect());
             sources.insert(name.clone(), Rc::new(Relation { columns: names, rows }));
         }
-        let steps = self.build["steps"].as_array().cloned().unwrap_or_default();
+        let steps = list(&self.build["steps"]);
         for index in &self.partitioned_steps {
             self.evaluate_step(&steps[*index], &mut sources)?;
         }
-        let selected = Run { sources: &sources, scalars: &self.scalars }.query(&self.build["select"], None)?;
+        let selected = Run { sources: &sources, scalars: &self.scalars, promoted: &self.promoted }.query(&self.build["select"], None)?;
         let mut rows = selected.rows.into_iter().map(|row| {
             row.iter().zip(&self.output).map(|(v, (column, t))| v.cast(t).map_err(|e| format!("Column {column}: {e}"))).collect()
         }).collect::<Result<Vec<Vec<V>>>>()?;

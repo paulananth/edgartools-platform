@@ -31,6 +31,7 @@ filled using only configuration").
 
 - [A silver table built from other silver tables is declared in its spec](issues/01-derived-table-declared-in-its-spec.md): a `build` written as data (no SQL text), compiled for PostgreSQL or MySQL; a unit with no `build` runs it
 - [company_split is built from its spec and a rules file](issues/02-company-split-by-configuration.md): its values in `splits.yaml`, the grammar gains `add_days` and `between`; the line items read the landed `company_split`, built after it
+- [A derived table's build is evaluated by the engine](issues/10-derived-build-evaluated-by-the-engine.md): the Rust engine checks and evaluates a build one partition (`company_key`) at a time, answering as PostgreSQL numeric does; Python reads, feeds and lands; the SQL compiler is gone; `company_split` is rebuilt this way on the hosted store and read back from Gold
 
 ## Not yet specified
 

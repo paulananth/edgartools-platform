@@ -113,6 +113,46 @@ fn values_casts_and_functions() {
     assert_eq!(one(json!({"case": {"when": [[false, 1]]}}), "BIGINT"), Value::Null);
 }
 
+#[test]
+fn a_choice_between_a_decimal_and_a_whole_number_is_a_decimal() {
+    // As in SQL, the type of coalesce, case and lag is their branches' common type, whichever branch a row takes: the
+    // empty amount (line 3) takes the whole number 1, which divides as the decimal 1.
+    let third = |choice: Value| each(json!({"div": [choice, 3]}), D);
+    assert_eq!(third(json!({"coalesce": ["p.amount", 1]}))[2], json!("0.3333333333"));
+    assert_eq!(third(json!({"case": {"when": [[{"eq": ["p.line", 3]}, 1]], "else": "p.amount"}}))[2], json!("0.3333333333"));
+    assert_eq!(third(json!({"window": {"function": "lag", "args": ["p.amount", 1, 1], "partition_by": ["p.pair_key"],
+                                       "order_by": [{"asc": "p.line"}]}}))[0], json!("0.3333333333"));
+    // Through a step: its column is a decimal, so the select divides it as one.
+    let build = json!({"reads": ["part"], "steps": [{"name": "chosen", "query": {"from": {"source": "part", "as": "p"},
+            "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}, {"value": {"coalesce": ["p.amount", 1]}}]}}],
+        "select": {"from": {"source": "chosen", "as": "c"},
+                   "columns": [{"pair_key": "c.pair_key"}, {"line": "c.line"}, {"value": {"div": ["c.value", 3]}}]}});
+    let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}, {"name": "value", "type": D}]);
+    let out: Value = serde_json::from_str(&Derivation::new(&plan(build, columns)).unwrap().evaluate(&rows(part()).to_string()).unwrap()).unwrap();
+    assert_eq!(out[2][2], json!("0.3333333333"));
+    // A recursive step's column has start's type, as in SQL: then giving a decimal where start gives a whole number is
+    // refused, and start cast to a decimal counts on in halves.
+    let halves = |start: Value| json!({"reads": ["part"], "steps": [{"name": "halves", "recursive": {
+        "start": {"from": {"source": "part", "as": "p"}, "where": {"eq": ["p.line", 1]}, "columns": [{"pair_key": "p.pair_key"}, {"n": start}]},
+        "then": {"from": {"source": "halves", "as": "h"}, "where": {"lt": ["h.n", 2]},
+                 "columns": [{"pair_key": "h.pair_key"}, {"n": {"add": ["h.n", {"decimal": "0.5"}]}}]}}}],
+        "select": {"from": {"source": "halves", "as": "h"}, "columns": [{"pair_key": "h.pair_key"}, {"n": {"div": ["h.n", 2]}}]}});
+    let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "DECIMAL(10,2)"}]);
+    assert!(refused(halves(json!(1)), columns.clone()).contains("then gives n a decimal where start gives a whole number"));
+    let derivation = Derivation::new(&plan(halves(json!({"cast": [1, "DECIMAL(10,2)"]})), columns)).unwrap();
+    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.50"],["a","0.75"],["a","1.00"]]"#);
+    // then's whole number under start's decimal is a decimal: 2 / 3 is 0.6667, not 0.
+    let build = json!({"reads": ["part"], "steps": [{"name": "steps", "recursive": {
+        "start": {"from": {"source": "part", "as": "p"}, "where": {"eq": ["p.line", 1]},
+                  "columns": [{"pair_key": "p.pair_key"}, {"n": {"cast": [1, "DECIMAL(10,2)"]}}]},
+        "then": {"from": {"source": "steps", "as": "s"}, "where": {"lt": ["s.n", 2]}, "columns": [{"pair_key": "s.pair_key"}, {"n": 2}]}}}],
+        "select": {"from": {"source": "steps", "as": "s"}, "columns": [{"pair_key": "s.pair_key"}, {"n": {"div": ["s.n", 3]}}]}});
+    let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "DECIMAL(10,4)"}]))).unwrap();
+    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.3333"],["a","0.6667"]]"#);
+    // Two whole numbers stay whole: their quotient drops its remainder.
+    assert_eq!(each(json!({"div": [{"coalesce": ["p.line", 1]}, 3]}), "BIGINT")[0], json!(0));
+}
+
 fn grouped(columns: Value, kinds: Value, part_rows: Value) -> Value {
     let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "group_by": ["p.pair_key"], "columns": columns}});
