@@ -31,7 +31,7 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
   stricter than today: it also checks that columns exist, infers types and applies the partition rule. `resolve`
   (`from: {file, at}`) stays in Python, which reads the files.
 - **Limits.**
-  - Equality joins and correlated subqueries are hash-based.
+  - Equality joins are hash-based; a correlated subquery scans its one partition.
   - `on: true` is allowed only against a values table.
   - A recursive step has an iteration cap.
 
@@ -74,7 +74,7 @@ Evaluate the `build` grammar in the Rust engine instead of compiling it to SQL t
   - The 5 new tests each failed on the reviewed commit with the wrong answer: `[]` for the date join, `2.0000000000` for 10 / 4, and 0 for `not in` over no rows; the refusal test (the left join was accepted); and `[(1, 'a')]` with no empty-partition rows.
   - Results: crate 259 tests; storage 17 on PostgreSQL and 17 on MySQL; integration 32 and 32 (2026-12-09 21:43 ET)
 - [ ] Type inference in the check: `case`, `coalesce`, `lag` and `min` give the type of the branch taken. In SQL, `coalesce(decimal, 1) / 3` divides as a decimal, but here it divides as whole numbers when the 1 is taken.
-- [ ] Hash-based correlated subqueries: `exists` and `in` run their subquery once per outer row.
+- [ ] ~~Hash-based correlated subqueries: `exists` and `in` run their subquery once per outer row.~~ dropped (operator, 2026-12-10: "this will be a big waste", then "go ahead"): no build uses `exists` or `in`, and the partition rule keeps each subquery to one company's rows; the ticket whose build measures slow adds it
 - [ ] Known differences, kept by design and listed in the parity part:
   - text orders by code point, not by a database collation;
   - a quotient keeps 40 places where PostgreSQL keeps about 16 significant digits, compared at the column's scale;
