@@ -29,6 +29,10 @@ source with several kinds of part is several parts.
   proof counts the reading's rows on real captured files against an independent count of the same files.
 - **A list a row owns, read as the provider writes it** (a comma-separated list of items), stays text as filed until a
   reader needs its members; then it becomes a child table, never JSON in a column.
+- **A table is landed by the source that holds its spec.** A second way to fill it from another source's captured
+  files is another target of the spec's source, whose `inputs.yaml` names those folders; the load refuses a target that
+  lands another source's table. Before choosing which file fills a row, count on real files that it lists the rows
+  expected: a party's own list may leave out what others file about it, while each document's own header names it.
 
 - **A silver spec's `load_mode` is `upsert`.** Landing inserts a new key, updates a changed row and leaves an equal row
   alone, so the same rows landed again change nothing. `append` is not used: it refuses a changed row, and a provider

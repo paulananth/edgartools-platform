@@ -1,6 +1,7 @@
 # The silver table of the periodic, current and ownership reports: one row per annual (10-K), quarterly (10-Q), current (8-K)
 # or ownership (Form 3, 4 or 5) report filing, with its amendments and the SEC's variants of these forms, for each company that filed one. Rows are the
-# `filing` table of filings.yaml. Nothing goes to MDM: the Company is found by its CIK, and its name and facts are the
+# `filing` table of filings.yaml, and, for an ownership form, of sec.ownership's ownership-filing-sgml.yaml, read from the
+# filing's own SEC header: an issuer's submissions file does not list the insider forms filed about it. Nothing goes to MDM: the Company is found by its CIK, and its name and facts are the
 # Company's. The filing's text is not read here, so an 8-K's items are the item numbers the SEC lists, as filed.
 table: report_filing
 definition: One annual, quarterly, current or ownership report an SEC filer filed (a 10-K, 10-Q, 8-K, Form 3, 4 or 5, an amendment or a variant), dated, linked to the Company by CIK.
@@ -15,8 +16,8 @@ columns:
 - name: cik
   type: VARCHAR
   nullable: false
-  definition: The filer's CIK (ten digits), by which its Company is found.
-  source: cik
+  definition: The filer's CIK (ten digits), by which its Company is found; for an ownership form read from its own header, the issuer's.
+  source: cik, or the ownership document's issuer.issuerCik
   sensitivity: none
 - name: form
   type: VARCHAR
@@ -75,7 +76,7 @@ columns:
 - name: observed_at
   type: TIMESTAMP WITH TIME ZONE
   nullable: false
-  definition: The moment the submissions document was captured, the row's time in silver.
+  definition: The moment the submissions document (or the ownership filing) was captured, the row's time in silver.
   source: run fact observed_at
   sensitivity: none
 key:
@@ -94,5 +95,5 @@ time:
   event_time: filing_date
 partition: []
 load_mode: upsert
-why: 'A filing is transaction data: one row per filed document and filer, keyed by its accession number and CIK, linked to the Company by a join on master_binding. Upsert: each capture folder states its own observed_at, so a filing listed in the all-filers folder and again in a daily folder arrives with a later observed_at, and an append table refuses the changed row.'
+why: 'A filing is transaction data: one row per filed document and filer, keyed by its accession number and CIK, linked to the Company by a join on master_binding. Upsert: each capture folder states its own observed_at, so a filing listed in the all-filers folder and again in a daily folder arrives with a later observed_at, and an append table refuses the changed row. A filing that both the filer''s submissions file and its own header give under one CIK keeps the row of the last load.'
 checks: []
