@@ -1,8 +1,7 @@
 # data-onboarding: Specify generic verification
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P0
 Blocked by: 05, 17, 22, 29
 Labels: wayfinder:task
@@ -39,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record the revised Given–When–Then scenarios; the operator approved S1–S3 before test implementation: “approve the revised scope go ahead”. (2026-12-09 20:04 ET)
 - [x] Load both configured targets through the shared loader and workers on disposable PostgreSQL 16; reconcile the stored identities and links and verify the unchanged replay. (2026-12-09 20:04 ET)
 - [x] Record [stored outcomes and limits](#answer) from independent PostgreSQL queries and Change Journal skip behavior; run the staged workbook check separately. (2026-12-09 20:04 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish proof and guidance in [PR #2535](https://github.com/paulananth/edgartools-platform/pull/2535), with the affected checks under [Validation](#validation). (2026-12-09 20:05 ET)
 - [x] Learning → skill: [Prove the configured path](../../../skills/data-onboarding/LOAD.md#prove-the-configured-path) requires exact row and link readback and observes both zero selected work and unchanged stored outcomes on replay. (2026-12-09 20:04 ET)
 
 ## Approved scenarios
