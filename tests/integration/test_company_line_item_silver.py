@@ -97,9 +97,10 @@ FACTS = [
 ]
 
 
-@pytest.fixture(params=["query", "configured"])
+@pytest.fixture(params=["query", "configured", "together"])
 def built(postgres, request):
-    """Both tables built by the line items' SQL query, or by the builds their specs declare (`derived.run`)."""
+    """Both tables built by the line items' SQL query, by the builds their specs declare (`derived.run`), or by one
+    evaluation of the steps they share (`together`)."""
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
@@ -111,9 +112,13 @@ def built(postgres, request):
         if request.param == "query":
             result = line_items.build(runtime, sink)
             line_items.build(runtime, sink, table="company_line_item_input")
-        else:
-            result = derived.run(runtime, None, sink, "company_line_item")
+        elif request.param == "configured":
+            result = derived.run(runtime, None, sink, "company_line_item")["company_line_item"]
             derived.run(runtime, None, sink, "company_line_item_input")
+        else:
+            landed = derived.run(runtime, None, sink, "company_line_item", together=True)
+            assert set(landed) == {"company_line_item", "company_line_item_input"}
+            result = landed["company_line_item"]
         with runtime.connect() as conn:
             rows = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_line_item"))]
             inputs = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_line_item_input"))]

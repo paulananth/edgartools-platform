@@ -1,7 +1,7 @@
 # A derived build evaluates its steps once and rebuilds only the partitions a load changed
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 10
 
 ## Question
@@ -31,8 +31,14 @@ whose facts it changed, and evaluate a build's steps once for every table that s
 
 ## Parts
 
-- [ ] A build's steps are evaluated once for each table that takes them (`steps_of`): the engine gives each table's
-  rows from one evaluation of a partition, and `derived.run` lands each table; measured on the hosted store
+- [x] A build's steps are evaluated once for each table that takes them (`steps_of`): the plan's `also` names each
+  taking table's select, columns and key, the engine checks each as the build's own and gives every table's rows from
+  one evaluation of a partition, and `derived.run(..., together=True)` lands each (a taking table's rows held until the
+  table's own have landed: 7,760 on the hosted store). The Rust test could not compile before (no `evaluate_tables`);
+  the line-item fixture's `together` build passes its 5 tests; crate 264, unit 127, storage 53 and 53. Hosted, read
+  only: both tables in 155.0 s from one evaluation, against 166.2 s and 220.4 s alone (2026-12-10 11:16 ET)
+- [ ] The rebuild builds a table with the tables taking its steps, from one evaluation (with the switch from the SQL:
+  a worker unit's lease holds one table, so a unit still builds its own)
 - [ ] The writer replaces a snapshot table's rows within named partitions only, on each store (PostgreSQL, MySQL,
   SQL Server), with tests on each
 - [ ] A load names the partitions it changed in the tables a build reads, and the derived builds evaluate and land

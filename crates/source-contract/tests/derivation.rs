@@ -19,6 +19,11 @@ fn plan(build: Value, columns: Value) -> String {
     }).to_string()
 }
 
+/// The build's own table's rows for one partition (the first of `evaluate_tables`).
+fn own(derivation: &Derivation, partition: &str) -> Result<String, String> {
+    derivation.evaluate_tables(partition).map(|tables| serde_json::from_str::<Value>(&tables).unwrap()[0].to_string())
+}
+
 fn rows(part: Value) -> Value {
     json!({"part": part})
 }
@@ -36,7 +41,7 @@ fn each(expression: Value, kind: &str) -> Vec<Value> {
         "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}, {"value": expression}]}});
     let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}, {"name": "value", "type": kind}]);
     let derivation = Derivation::new(&plan(build, columns)).unwrap();
-    let out: Value = serde_json::from_str(&derivation.evaluate(&rows(part()).to_string()).unwrap()).unwrap();
+    let out: Value = serde_json::from_str(&own(&derivation, &rows(part()).to_string()).unwrap()).unwrap();
     out.as_array().unwrap().iter().map(|r| r[2].clone()).collect()
 }
 
@@ -70,11 +75,11 @@ fn an_overflow_or_a_division_by_zero_stops_the_build() {
     let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "columns": [{"pair_key": "p.pair_key"}, {"value": overflow}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "value", "type": "BIGINT"}]))).unwrap();
-    assert!(derivation.evaluate(&rows(part()).to_string()).unwrap_err().contains("overflows"));
+    assert!(own(&derivation, &rows(part()).to_string()).unwrap_err().contains("overflows"));
     let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "columns": [{"pair_key": "p.pair_key"}, {"value": {"div": ["p.amount", 0]}}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "value", "type": D}]))).unwrap();
-    assert!(derivation.evaluate(&rows(part()).to_string()).unwrap_err().contains("division by zero"));
+    assert!(own(&derivation, &rows(part()).to_string()).unwrap_err().contains("division by zero"));
 }
 
 #[test]
@@ -128,7 +133,7 @@ fn a_choice_between_a_decimal_and_a_whole_number_is_a_decimal() {
         "select": {"from": {"source": "chosen", "as": "c"},
                    "columns": [{"pair_key": "c.pair_key"}, {"line": "c.line"}, {"value": {"div": ["c.value", 3]}}]}});
     let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}, {"name": "value", "type": D}]);
-    let out: Value = serde_json::from_str(&Derivation::new(&plan(build, columns)).unwrap().evaluate(&rows(part()).to_string()).unwrap()).unwrap();
+    let out: Value = serde_json::from_str(&own(&Derivation::new(&plan(build, columns)).unwrap(), &rows(part()).to_string()).unwrap()).unwrap();
     assert_eq!(out[2][2], json!("0.3333333333"));
     // A recursive step's column has start's type, as in SQL: then giving a decimal where start gives a whole number is
     // refused, and start cast to a decimal counts on in halves.
@@ -140,7 +145,7 @@ fn a_choice_between_a_decimal_and_a_whole_number_is_a_decimal() {
     let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "DECIMAL(10,2)"}]);
     assert!(refused(halves(json!(1)), columns.clone()).contains("then gives n a decimal where start gives a whole number"));
     let derivation = Derivation::new(&plan(halves(json!({"cast": [1, "DECIMAL(10,2)"]})), columns)).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.50"],["a","0.75"],["a","1.00"]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a","0.50"],["a","0.75"],["a","1.00"]]"#);
     // then's whole number under start's decimal is a decimal: 2 / 3 is 0.6667, not 0.
     let build = json!({"reads": ["part"], "steps": [{"name": "steps", "recursive": {
         "start": {"from": {"source": "part", "as": "p"}, "where": {"eq": ["p.line", 1]},
@@ -148,7 +153,7 @@ fn a_choice_between_a_decimal_and_a_whole_number_is_a_decimal() {
         "then": {"from": {"source": "steps", "as": "s"}, "where": {"lt": ["s.n", 2]}, "columns": [{"pair_key": "s.pair_key"}, {"n": 2}]}}}],
         "select": {"from": {"source": "steps", "as": "s"}, "columns": [{"pair_key": "s.pair_key"}, {"n": {"div": ["s.n", 3]}}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "DECIMAL(10,4)"}]))).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.3333"],["a","0.6667"]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a","0.3333"],["a","0.6667"]]"#);
     // Two whole numbers stay whole: their quotient drops its remainder.
     assert_eq!(each(json!({"div": [{"coalesce": ["p.line", 1]}, 3]}), "BIGINT")[0], json!(0));
 }
@@ -187,10 +192,10 @@ fn a_union_step_keeps_every_row_of_each_query() {
     let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "DECIMAL(10,2)"}]);
     // A whole number beside a decimal is a decimal: 1 / 2 is 0.50, not 0.
     let derivation = Derivation::new(&plan(union(json!([early, half])), columns.clone())).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","0.25"],["a","0.50"],["a","1.00"]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a","0.25"],["a","0.50"],["a","1.00"]]"#);
     // Every row of each query, a repeated one too.
     let twice = Derivation::new(&plan(union(json!([early, early])), columns.clone())).unwrap();
-    let out: Value = serde_json::from_str(&twice.evaluate(&rows(part()).to_string()).unwrap()).unwrap();
+    let out: Value = serde_json::from_str(&own(&twice, &rows(part()).to_string()).unwrap()).unwrap();
     assert_eq!(out.as_array().unwrap().len(), 4);
     let other = json!({"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}, {"m": "p.line"}]});
     assert!(refused(union(json!([early, other])), columns.clone()).contains("each query of a union gives the same columns"));
@@ -208,7 +213,7 @@ fn grouped(columns: Value, kinds: Value, part_rows: Value) -> Value {
     let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "group_by": ["p.pair_key"], "columns": columns}});
     let derivation = Derivation::new(&plan(build, kinds)).unwrap();
-    serde_json::from_str(&derivation.evaluate(&rows(part_rows).to_string()).unwrap()).unwrap()
+    serde_json::from_str(&own(&derivation, &rows(part_rows).to_string()).unwrap()).unwrap()
 }
 
 #[test]
@@ -228,7 +233,7 @@ fn having_keeps_the_groups_it_names() {
     let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "group_by": ["p.pair_key"], "having": {"gt": [{"count": "*"}, 9]}, "columns": [{"pair_key": "p.pair_key"}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}]))).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), "[]");
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), "[]");
 }
 
 fn window(function: &str, args: Value, order: Value) -> Vec<Value> {
@@ -260,7 +265,7 @@ fn with_kept(select: Value, kinds: Value) -> Value {
         build["values"] = json!({"kept": {"columns": [{"name": "line", "type": "BIGINT"}], "rows": [[1], [3], [9]]}});
     }
     let derivation = Derivation::new(&plan(build, kinds)).unwrap();
-    serde_json::from_str(&derivation.evaluate(&rows(part()).to_string()).unwrap()).unwrap()
+    serde_json::from_str(&own(&derivation, &rows(part()).to_string()).unwrap()).unwrap()
 }
 
 #[test]
@@ -301,7 +306,7 @@ fn a_recursive_step_reads_its_own_rows_until_none_come() {
                  "columns": [{"pair_key": "c.pair_key"}, {"n": {"add": ["c.n", 1]}}]}}}],
         "select": {"from": {"source": "counted", "as": "c"}, "columns": [{"pair_key": "c.pair_key"}, {"n": "c.n"}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "BIGINT"}]))).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a",1],["a",2],["a",3]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a",1],["a",2],["a",3]]"#);
 }
 
 #[test]
@@ -311,8 +316,8 @@ fn each_partition_is_evaluated_alone_and_values_once() {
                    "columns": [{"pair_key": "p.pair_key"}, {"total": {"mul": [{"sum": "p.amount"}, "scale"]}}]}}],
         "select": {"from": {"source": "doubled", "as": "d"}, "columns": [{"pair_key": "d.pair_key"}, {"total": "d.total"}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "total", "type": "DECIMAL(20,4)"}]))).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a","37.5000"]]"#);
-    assert_eq!(derivation.evaluate(&rows(json!([["b", 1, "1", "2020-01-01"]])).to_string()).unwrap(), r#"[["b","2.0000"]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a","37.5000"]]"#);
+    assert_eq!(own(&derivation, &rows(json!([["b", 1, "1", "2020-01-01"]])).to_string()).unwrap(), r#"[["b","2.0000"]]"#);
 }
 
 fn kinds() -> Value {
@@ -371,7 +376,7 @@ fn failed(expression: Value, kind: &str) -> String {
     let build = json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
         "columns": [{"pair_key": "p.pair_key"}, {"value": expression}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "value", "type": kind}]))).unwrap();
-    derivation.evaluate(&rows(part()).to_string()).unwrap_err()
+    own(&derivation, &rows(part()).to_string()).unwrap_err()
 }
 
 #[test]
@@ -403,7 +408,7 @@ fn a_date_joins_the_timestamp_of_its_midnight() {
         "steps": [], "select": {"from": {"source": "part", "as": "p"}, "join": [{"source": "midnights", "as": "m", "on": {"eq": ["m.at", "p.day"]}}],
         "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]}});
     let derivation = Derivation::new(&plan(build, json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}]))).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a",1]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a",1]]"#);
 }
 
 #[test]
@@ -469,7 +474,7 @@ fn a_build_that_takes_another_s_steps_may_leave_their_declarations_unread() {
     let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "n", "type": "BIGINT"}]);
     assert!(refused(build(false), columns.clone()).contains("A build declares what it never reads"));
     let derivation = Derivation::new(&plan(build(true), columns.clone())).unwrap();
-    assert_eq!(derivation.evaluate(&rows(part()).to_string()).unwrap(), r#"[["a",4]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a",4]]"#);
     // steps_of names the other select, which is checked: it cannot excuse a declaration nothing reads.
     let mut idle = build(true);
     idle["steps_of"]["select"]["join"] = json!([]);
@@ -480,4 +485,38 @@ fn a_build_that_takes_another_s_steps_may_leave_their_declarations_unread() {
     let mut bare = build(true);
     bare["steps_of"] = json!("pair_lines");
     assert!(refused(bare, columns).contains("steps_of, the table whose steps it takes and that table's select"));
+}
+
+#[test]
+fn every_table_built_from_the_same_steps_comes_from_one_evaluation() {
+    let build = json!({"reads": ["part"], "partition": "pair_key",
+        "steps": [{"name": "kept", "query": {"from": {"source": "part", "as": "p"}, "where": {"not": {"is_null": "p.amount"}},
+                   "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}, {"amount": "p.amount"}]}}],
+        "select": {"from": {"source": "kept", "as": "k"}, "columns": [{"pair_key": "k.pair_key"}, {"line": "k.line"}]}});
+    let other = |select: Value, columns: Value| json!({"table": "halves", "select": select, "columns": columns, "key": ["pair_key", "half"]});
+    let halves = json!({"from": {"source": "kept", "as": "k"},
+                        "columns": [{"pair_key": "k.pair_key"}, {"half": {"div": ["k.amount", 2]}}]});
+    let half_columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "half", "type": D}]);
+    let with = |also: Value| {
+        let mut planned: Value = serde_json::from_str(&plan(build.clone(), json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}]))).unwrap();
+        planned["also"] = also;
+        planned.to_string()
+    };
+    let derivation = Derivation::new(&with(json!([other(halves.clone(), half_columns.clone())]))).unwrap();
+    // The build's own table first, then each of also, each sorted by its own key.
+    assert_eq!(derivation.evaluate_tables(&rows(part()).to_string()).unwrap(),
+               r#"[[["a",1],["a",2],["a",4]],[["a","-1.1250000000"],["a","5.2500000000"],["a","5.2500000000"]]]"#);
+    assert_eq!(own(&derivation, &rows(part()).to_string()).unwrap(), r#"[["a",1],["a",2],["a",4]]"#);
+    // A whole number beside a decimal in another table's select is a decimal, as in the build's own.
+    let choice = json!({"from": {"source": "kept", "as": "k"},
+                        "columns": [{"pair_key": "k.pair_key"}, {"half": {"div": [{"coalesce": ["k.line", "k.amount"]}, 2]}}]});
+    let promoted = Derivation::new(&with(json!([other(choice, half_columns.clone())]))).unwrap();
+    let tables: Value = serde_json::from_str(&promoted.evaluate_tables(&rows(part()).to_string()).unwrap()).unwrap();
+    assert_eq!(tables[1], json!([["a", "0.5000000000"], ["a", "1.0000000000"], ["a", "2.0000000000"]]));
+    // Each other table is checked as the build's own is.
+    let wrong = |also: Value| match Derivation::new(&with(also)) { Ok(_) => panic!("not refused"), Err(e) => e };
+    assert!(wrong(json!([other(halves.clone(), json!([{"name": "pair_key", "type": "VARCHAR"}]))])).contains("the select gives the table's columns"));
+    assert!(wrong(json!([other(json!({"from": {"source": "kept", "as": "k"}, "columns": [{"pair_key": "k.pair_key"}, {"half": "k.missing"}]}),
+                               half_columns.clone())])).contains("missing"));
+    assert!(wrong(json!([{"table": "halves", "select": halves}])).contains("holds its table's name, select, columns and key"));
 }

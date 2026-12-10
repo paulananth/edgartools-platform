@@ -175,32 +175,35 @@ def _sending(logical: str):
     return None
 
 
-def plan(spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]]) -> dict:
-    """What the engine evaluates: the build (values read in), each read's columns, each lookup's rows and the table's
-    columns and key."""
+def plan(spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]], takers: list[dict] = ()) -> dict:
+    """What the engine evaluates: the build (values read in), each read's columns, each lookup's rows, the table's
+    columns and key, and each table that takes its steps (`also`): its select, columns and key."""
     columns = lambda s: [{"name": c["name"], "type": c["type"]} for c in s["columns"]]
     lookups = {name: [[key, *[None if body.get(f) is None else str(body[f]) for f in lookup["fields"]]]
                       for key, body in sorted(found.get(name, {}).items())]
                for name, lookup in (spec["build"].get("lookups") or {}).items()}
+    also = [{"table": t["table"], "select": t["build"]["select"], "columns": columns(t), "key": t["key"]} for t in takers]
     return {"build": spec["build"], "reads": {name: columns(r) for name, r in reads.items()}, "lookups": lookups,
-            "columns": columns(spec), "key": spec["key"]}
+            "columns": columns(spec), "key": spec["key"], "also": also}
 
 
-def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]] | None = None):
-    """The table's rows, partition by partition: each read is read for a batch of partitions, in its key's order."""
+def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]] | None = None,
+             takers: list[dict] = ()):
+    """Each partition's rows of the table and of each table taking its steps (`takers`), one row list a table, from one
+    evaluation of the steps: each read is read for a batch of partitions, in its key's order."""
     from sqlalchemy import select
 
     from edgar_warehouse.rules.source_engine import DerivationEngine
 
     from .tables import data_table
 
-    engine = DerivationEngine(plan(spec, reads, found or {}))
+    engine = DerivationEngine(plan(spec, reads, found or {}, takers))
     partition, dialect = engine.partition, silver_engine.dialect.name
     tables = {name: data_table(r, dialect) for name, r in reads.items()}
     sent = dict(engine.read_columns)  # the columns the build names, and the partition
     types = {name: {c["name"]: c["type"] for c in r["columns"]} for name, r in reads.items()}
     senders = {name: [_sending(types[name][c]) for c in sent[name]] for name in tables}
-    names = [c["name"] for c in spec["columns"]]
+    names = [[c["name"] for c in s["columns"]] for s in (spec, *takers)]
     with silver_engine.connect() as conn:
         found = {k for t in tables.values() for k in conn.scalars(select(t.c[partition]).distinct())}
     keys = sorted(found - {None})
@@ -219,12 +222,13 @@ def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str,
                 for row in conn.execute(query):
                     held[row[at]][name].append([v if f is None else f(v) for f, v in zip(send, row)])
         for key in batch:
-            for row in engine.evaluate(held[key]):
-                yield dict(zip(names, row))
+            yield [[dict(zip(columns, row)) for row in rows] for columns, rows in zip(names, engine.evaluate(held[key]))]
 
 
-def run(silver_engine, mdm_engine, sink, table: str) -> dict:
-    """Build `table` from its registered spec's `build`, evaluated by the engine, and land its rows through the writer."""
+def run(silver_engine, mdm_engine, sink, table: str, together: bool = False) -> dict:
+    """Build `table` from its registered spec's `build`, evaluated by the engine, and land its rows through the writer;
+    `together`, also each registered table taking its steps (`steps_of`), from the same evaluation. Returns each landed
+    table's writer result by name."""
     from sqlalchemy import select
 
     from .tables import data_table
@@ -233,6 +237,7 @@ def run(silver_engine, mdm_engine, sink, table: str) -> dict:
     spec = sink.spec(table)
     if not spec.get("build"):
         raise Blocked(f"silver.{table} declares no build")
+    takers = _takers(sink, spec) if together else []
     dialect = silver_engine.dialect.name
     reads = {name: sink.spec(name) for name in spec["build"]["reads"]}
     found = {}
@@ -243,4 +248,24 @@ def run(silver_engine, mdm_engine, sink, table: str) -> dict:
         with silver_engine.connect() as conn:
             held = set(conn.scalars(select(column).distinct()))
         found[name] = masters(mdm_engine, lookup["source_code"], held, lookup["fields"])
-    return land(sink, table, evaluate(silver_engine, spec, reads, found))
+    held = {taker["table"]: [] for taker in takers}  # each taking table's rows, landed after the table's own
+
+    def own():
+        for tables in evaluate(silver_engine, spec, reads, found, takers):
+            for taker, rows in zip(takers, tables[1:]):
+                held[taker["table"]].extend(rows)
+            yield from tables[0]
+
+    landed = {table: land(sink, table, own())}
+    for taker in takers:
+        landed[taker["table"]] = land(sink, taker["table"], held[taker["table"]])
+    return landed
+
+
+def _takers(sink, spec: dict) -> list[dict]:
+    """The registered specs whose build takes `spec`'s steps: each table is its select over those steps."""
+    from .storage import registered
+
+    found = [row["spec"] for row in registered(sink.engine)
+             if ((row["spec"].get("build") or {}).get("steps_of") or {}).get("table") == spec["table"]]
+    return sorted(found, key=lambda s: s["table"])
