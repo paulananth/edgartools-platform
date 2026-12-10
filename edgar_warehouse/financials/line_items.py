@@ -32,19 +32,8 @@ TAXONOMIES = ("us-gaap", "ifrs-full")
 ANNUAL_REPORTS = ("10-K", "20-F", "40-F")
 NO_CONCEPT = "no concept filed"
 
-# How a flagged concept relates to its line item, as SKOS mapping relations:
-# broad when it holds more than the line item, narrow when less, close when it
-# is the same figure read another way. A new flag needs its line here.
-FLAG_MATCH = {
-    "includes NCI": "broad", "includes software and intangibles": "broad",
-    "includes intangibles and other assets": "broad", "includes restricted cash": "broad",
-    "includes other finance costs": "broad", "includes impairment": "broad",
-    "continuing operations": "narrow", "excludes amortization": "narrow",
-    "excludes amortisation": "narrow", "cash only": "narrow", "cover-page date": "close",
-}
 # The latest-filed copy first; within one filing, its most-used unit (its reporting currency), then the unit's text.
 _LATEST = 'f.filed DESC, f.accession_number DESC, u.uses DESC, f.unit COLLATE "C"'
-SPLIT_PLACES = 10  # the decimal places of company_line_item.value: a ratio such as 3 does not divide evenly
 _CONCEPT = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,199}")
 _WORDS = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.()-]{0,99}")
 
@@ -76,6 +65,7 @@ class LineItems:
     period: dict[str, str]  # each code's period: duration or instant (the code set's property)
     lists: dict[str, dict[str, tuple[Entry, ...]]]
     larger_total_check: dict[str, str]  # line item -> the flag when another entry is larger
+    split_places: int  # the decimal places of a figure put on the latest share basis
 
     def stages(self) -> list[list[str]]:
         """The line items in order of what they read: a stage reads line items of earlier stages only."""
@@ -100,12 +90,14 @@ def published(code_set: str, version: str) -> list[dict]:
     return [json.loads(line) for line in data.decode().splitlines()]
 
 
-def _concept(name, taxonomy: str) -> tuple[str, str]:
-    """A concept's taxonomy and name; `dei:` names a cover-page concept."""
-    taxonomy, name = ("dei", name[4:]) if isinstance(name, str) and name.startswith("dei:") else (taxonomy, name)
+def _concept(row: dict, taxonomy: str) -> tuple[str, str]:
+    """A row's concept, in its `concept_taxonomy` (`dei`, a cover-page concept) or the list's own taxonomy."""
+    name, of = row.get("concept"), row.get("concept_taxonomy", taxonomy)
     if not isinstance(name, str) or not _CONCEPT.fullmatch(name):
-        raise Blocked(f"not a concept name: {name!r}")
-    return taxonomy, name
+        raise Blocked(f"not a concept name: {row!r}")
+    if of not in (taxonomy, "dei"):
+        raise Blocked(f"a concept is the list's own taxonomy's, or dei's (a cover-page concept): {row!r}")
+    return of, name
 
 
 def words(text) -> str:
@@ -114,71 +106,123 @@ def words(text) -> str:
     return text
 
 
-def _term(raw, taxonomy: str, codes: set[str]) -> Term:
-    if isinstance(raw, str):
-        return Term(concepts=(_concept(raw, taxonomy),))
-    if isinstance(raw, dict) and set(raw) == {"optional"}:
-        inner = _term(raw["optional"], taxonomy, codes)
-        if inner.optional:
-            raise Blocked("an optional term is not optional twice")
-        return Term(inner.concepts, inner.line_item, optional=True)
-    if isinstance(raw, dict) and set(raw) == {"first_of"} and isinstance(raw["first_of"], list) and raw["first_of"]:
-        return Term(concepts=tuple(_concept(c, taxonomy) for c in raw["first_of"]))
-    if isinstance(raw, dict) and set(raw) == {"line_item"}:
-        if raw["line_item"] not in codes:
-            raise Blocked(f"a term names an unknown line item: {raw['line_item']!r}")
-        return Term(line_item=raw["line_item"])
-    raise Blocked(f"a term is a concept, first_of, line_item or optional: {raw!r}")
+def _rows(body: dict, name: str, allowed: set[str]) -> list[dict]:
+    rows = body.get(name) or []
+    for row in rows:
+        if not isinstance(row, dict) or not set(row) <= allowed:
+            raise Blocked(f"a row of {name} names only {sorted(allowed)}: {row!r}")
+        if not isinstance(row.get("optional", False), bool):
+            raise Blocked(f"optional is true or false: {row!r}")
+    return rows
 
 
-def _entry(raw, taxonomy: str, codes: set[str]) -> Entry:
-    if isinstance(raw, str):
-        return Entry(flags=(), concept=_concept(raw, taxonomy))
-    if not isinstance(raw, dict):
-        raise Blocked(f"an entry is a concept or a mapping: {raw!r}")
-    if "concept" in raw and set(raw) - {"as_of"} in ({"concept", "flag"}, {"concept", "kind"}):
-        as_of = raw.get("as_of", "period")
-        if as_of not in ("period", "report"):
-            raise Blocked(f"as_of is period or report: {as_of!r}")
-        if "flag" in raw:
-            flag = words(raw["flag"])
-            if flag not in FLAG_MATCH:
-                raise Blocked(f"a flag with no match type: {flag!r}")
-            return Entry(flags=(flag,), concept=_concept(raw["concept"], taxonomy), match=FLAG_MATCH[flag],
-                         as_of=as_of)
-        return Entry(flags=(f"kind: {words(raw['kind'])}",), concept=_concept(raw["concept"], taxonomy),
-                     as_of=as_of)
-    if "computed" in raw and set(raw) <= {"computed", "terms", "flag"}:
-        if raw["computed"] not in ("sum", "difference") or not isinstance(raw.get("terms"), list) or not raw["terms"]:
-            raise Blocked(f"a computed entry is a sum or a difference of terms: {raw!r}")
-        terms = tuple(_term(t, taxonomy, codes) for t in raw["terms"])
-        if terms[0].optional:
-            raise Blocked("a computed entry's first term is required: a sum of optional terms alone is never a value")
-        if all(t.line_item for t in terms):
-            raise Blocked("a computed entry reads at least one fact: it names that fact's filing")
-        return Entry(flags=("computed",) + ((words(raw["flag"]),) if "flag" in raw else ()),
-                     computed=raw["computed"], terms=terms)
-    raise Blocked(f"an entry is a concept, {{concept, flag}}, {{concept, kind}} or {{computed, terms, flag}}: {raw!r}")
+def _keyed(rows: list[dict], key: str, name: str) -> dict:
+    """Each row by its `key`, each key once."""
+    found = {}
+    for row in rows:
+        if row.get(key) in found:
+            raise Blocked(f"{name} names {row.get(key)!r} once")
+        found[row.get(key)] = row
+    return found
+
+
+_PLACE = {"line_item", "taxonomy", "position"}
+
+
+def _terms(rows: list[dict], code: str, taxonomy: str, position: int, codes: set[str]) -> tuple[Term, ...]:
+    """A computed entry's terms, in `term` order, each the first present of its choices."""
+    mine = [r for r in rows if (r["line_item"], r["taxonomy"], r["position"]) == (code, taxonomy, position)]
+    numbers = sorted({r.get("term") for r in mine})
+    if not mine or numbers != list(range(1, len(numbers) + 1)):
+        raise Blocked(f"a computed entry of {code} {taxonomy} {position} numbers its terms 1, 2, ...: {numbers}")
+    terms = []
+    for number in numbers:
+        choices = sorted((r for r in mine if r["term"] == number), key=lambda r: r.get("choice") or 0)
+        if [r.get("choice") for r in choices] != list(range(1, len(choices) + 1)):
+            raise Blocked(f"term {number} of {code} {taxonomy} {position} numbers its choices 1, 2, ...")
+        optional = {bool(r.get("optional")) for r in choices}
+        if len(optional) != 1:
+            raise Blocked(f"term {number} of {code} {taxonomy} {position} is optional on every choice or none")
+        refs = [r.get("line_item_ref") for r in choices if r.get("line_item_ref")]
+        if refs:
+            if len(choices) != 1 or "concept" in choices[0]:
+                raise Blocked(f"a term reads one line item, or concepts: {choices!r}")
+            if refs[0] not in codes:
+                raise Blocked(f"a term names an unknown line item: {refs[0]!r}")
+            terms.append(Term(line_item=refs[0], optional=optional.pop()))
+        else:
+            terms.append(Term(concepts=tuple(_concept(r, taxonomy) for r in choices), optional=optional.pop()))
+    if terms[0].optional:
+        raise Blocked("a computed entry's first term is required: a sum of optional terms alone is never a value")
+    if all(t.line_item for t in terms):
+        raise Blocked("a computed entry reads at least one fact: it names that fact's filing")
+    return tuple(terms)
+
+
+def _entry(row: dict, terms: list[dict], codes: set[str], match: dict[str, str]) -> Entry:
+    code, taxonomy, position = row["line_item"], row["taxonomy"], row["position"]
+    if "computed" in row:
+        if row["computed"] not in ("sum", "difference"):
+            raise Blocked(f"a computed entry is a sum or a difference of terms: {row!r}")
+        return Entry(flags=("computed",) + ((words(row["flag"]),) if row.get("flag") else ()),
+                     computed=row["computed"], terms=_terms(terms, code, taxonomy, position, codes))
+    if "flag" in row and "kind" in row:
+        raise Blocked(f"an entry carries a flag or a kind, not both: {row!r}")
+    as_of = row.get("as_of", "period")
+    if as_of not in ("period", "report"):
+        raise Blocked(f"as_of is period or report: {as_of!r}")
+    if "flag" in row:
+        flag = words(row["flag"])
+        if flag not in match:
+            raise Blocked(f"a flag with no match type: {flag!r}")
+        return Entry(flags=(flag,), concept=_concept(row, taxonomy), match=match[flag], as_of=as_of)
+    flags = (f"kind: {words(row['kind'])}",) if "kind" in row else ()
+    return Entry(flags=flags, concept=_concept(row, taxonomy), as_of=as_of)
 
 
 def parse(body: dict) -> LineItems:
-    """The map, checked whole: every code is the pinned code set's, in both taxonomies."""
+    """The map, checked whole: every code is the pinned code set's, in both taxonomies, with its period."""
     pin = body["code_set"]
     period = {row["code"]: row["properties"]["period"] for row in published(pin["code_set"], pin["version"])}
-    if set(body["line_items"]) != set(period):
-        raise Blocked("the map names exactly the code set's codes")
+    held = {c: r.get("period") for c, r in _keyed(_rows(body, "periods", {"line_item", "period"}), "line_item", "periods").items()}
+    if held != period:
+        raise Blocked("the map names exactly the code set's codes, each with its period")
     codes = set(period)
+    match = {}
+    for row in _keyed(_rows(body, "flags", {"flag", "match"}), "flag", "flags").values():
+        if row.get("match") not in ("broad", "narrow", "close"):
+            raise Blocked(f"a flag's match is broad, narrow or close: {row!r}")
+        match[words(row["flag"])] = row["match"]
+    entries = (_rows(body, "entries", _PLACE | {"concept", "concept_taxonomy", "flag", "kind", "as_of"})
+               + _rows(body, "computed_entries", _PLACE | {"computed", "flag"}))
+    terms = _rows(body, "terms", _PLACE | {"term", "choice", "optional", "concept", "concept_taxonomy", "line_item_ref"})
+    for row in (*entries, *terms):
+        if not _PLACE <= set(row) or row["line_item"] not in codes or row["taxonomy"] not in TAXONOMIES:
+            raise Blocked(f"a row names a line item of the code set, its taxonomy and its position: {row!r}")
     lists = {}
-    for code, raw in body["line_items"].items():
-        if set(raw) != set(TAXONOMIES):
-            raise Blocked(f"{code} lists {TAXONOMIES} both")
-        lists[code] = {t: tuple(_entry(e, t, codes) for e in raw[t]) for t in TAXONOMIES}
+    for code in held:  # in the order periods lists them
+        lists[code] = {}
+        for taxonomy in TAXONOMIES:
+            mine = sorted((r for r in entries if (r["line_item"], r["taxonomy"]) == (code, taxonomy)),
+                          key=lambda r: r["position"])
+            if [r["position"] for r in mine] != list(range(1, len(mine) + 1)):
+                raise Blocked(f"{code} {taxonomy}: positions are 1, 2, ... in order")
+            lists[code][taxonomy] = tuple(_entry(r, terms, codes, match) for r in mine)
         if period[code] != "instant" and any(e.as_of == "report" for lst in lists[code].values() for e in lst):
             raise Blocked(f"{code}: as_of report reads a balance at its own date, so only an instant line item")
-    checks = body.get("larger_total_check") or {}
-    if not set(checks) <= codes:
-        raise Blocked("larger_total_check names line items")
-    items = LineItems(words(body["version"]), pin, period, lists, {c: words(f) for c, f in checks.items()})
+    places = {(r["line_item"], r["taxonomy"], r["position"]) for r in entries if "computed" in r}
+    stray = [r for r in terms if (r["line_item"], r["taxonomy"], r["position"]) not in places]
+    if stray:
+        raise Blocked(f"a term belongs to a computed entry: {stray[0]!r}")
+    checks = {}
+    for row in _keyed(_rows(body, "larger_total_check", {"line_item", "flag"}), "line_item", "larger_total_check").values():
+        if row.get("line_item") not in codes:
+            raise Blocked("larger_total_check names line items")
+        checks[row["line_item"]] = words(row["flag"])
+    places = body.get("split_places")
+    if not isinstance(places, int) or isinstance(places, bool) or not 0 <= places <= 30:
+        raise Blocked(f"split_places is a whole number of decimal places: {places!r}")
+    items = LineItems(words(body["version"]), pin, period, lists, checks, places)
     items.stages()
     return items
 
@@ -237,16 +281,16 @@ def split_factors(splits: str) -> list[tuple[str, str]]:
     ]
 
 
-def _adjusted(raw: str) -> str:
+def _adjusted(raw: str, places: int) -> str:
     """The copies of `raw` on today's share basis: a share count times, and a per-share figure divided by, the
     cumulative ratio of the nearest split filed after the copy (of two filed that day, the one whose ratio includes
-    both), rounded to the figure column's SPLIT_PLACES. The filed figure stays in `company_fact`, found by the copy's
+    both), rounded to the map's split_places. The filed figure stays in `company_fact`, found by the copy's
     filing and concept; the ratio is `company_split`'s."""
     return f"""
   SELECT DISTINCT ON (r.company_key, r.fiscal_year, r.taxonomy, r.concept, r.kind) r.*,
          CASE WHEN s.cumulative_new IS NULL THEN r.value_as_filed
-              WHEN r.unit = 'shares' THEN round(r.value_as_filed * s.cumulative_new / s.cumulative_old, {SPLIT_PLACES})
-              ELSE round(r.value_as_filed * s.cumulative_old / s.cumulative_new, {SPLIT_PLACES}) END AS value
+              WHEN r.unit = 'shares' THEN round(r.value_as_filed * s.cumulative_new / s.cumulative_old, {places})
+              ELSE round(r.value_as_filed * s.cumulative_old / s.cumulative_new, {places}) END AS value
   FROM {raw} r
   LEFT JOIN split_cumulative s ON s.company_key = r.company_key AND s.filed > r.filed
         AND (r.unit = 'shares' OR r.unit LIKE '%/shares')
@@ -330,7 +374,7 @@ def _steps(items: LineItems, source: str, splits: str) -> tuple[list[tuple[str, 
   JOIN filing_unit u ON u.company_key = f.company_key AND u.accession_number = f.accession_number AND u.unit = f.unit
   WHERE f.kind IS NOT NULL
   ORDER BY f.company_key, y.fiscal_year, f.taxonomy, f.concept, f.kind, {_LATEST}, f.period_start DESC"""),
-        ("latest_copy", _adjusted("latest_filed")),
+        ("latest_copy", _adjusted("latest_filed", items.split_places)),
         # Each named concept's copy filed in the annual report covering a year as its own, at its own date.
         ("report_filed", f"""
   SELECT DISTINCT ON (f.company_key, y.fiscal_year, f.taxonomy, f.concept, f.kind)
@@ -343,7 +387,7 @@ def _steps(items: LineItems, source: str, splits: str) -> tuple[list[tuple[str, 
   JOIN filing_unit u ON u.company_key = f.company_key AND u.accession_number = f.accession_number AND u.unit = f.unit
   WHERE f.kind IS NOT NULL
   ORDER BY f.company_key, y.fiscal_year, f.taxonomy, f.concept, f.kind, {_LATEST}, f.period_end DESC"""),
-        ("report_copy", _adjusted("report_filed")),
+        ("report_copy", _adjusted("report_filed", items.split_places)),
         ("direct", """
   SELECT y.company_key, y.fiscal_year, e.line_item, e.position, c.value, c.unit, c.currency, c.period_start,
          -- a concept of another taxonomy than the year's names it, as the map does (dei:...)
