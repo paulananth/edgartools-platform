@@ -10,3 +10,6 @@ inputs:
   # One folder a day, written by `sec_daily_capture.py`: each states its `observed_at` and revision in its `delivery.json`.
   daily:
     folders: "sec.submissions.company/daily-*"
+  # Companies no captured day names, captured by their CIKs (`sec_daily_capture.py --ciks`), one folder a capture.
+  named:
+    folders: "sec.submissions.company/named-*"
