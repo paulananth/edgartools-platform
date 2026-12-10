@@ -1,8 +1,7 @@
 # bookkeeping: Reconcile shared rules
 
 Type: task
-Status: claimed
-Owner: Codex
+Status: resolved
 Priority: P1
 Blocked by: 02, 20, 43
 Labels: wayfinder:task
@@ -37,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Inventory the authority, qualification and completion instructions under [Inventory](#inventory), against the shared Platform and Onboarding decisions and the Rules implementation. (2026-12-09 21:37 ET)
 - [x] Preserve the existing operator boundaries in [Shared rules](../../../skills/bookkeeping/SKILL.md#shared-rules) and align the run, recovery and specification guides; checked against the retained-path traces. (2026-12-09 21:37 ET)
 - [x] Trace the routine and blocked cases under [Traces](#traces); no approval, provider request, live run or switch-on was inferred or performed. (2026-12-09 21:37 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped guidance in [PR #2540](https://github.com/paulananth/edgartools-platform/pull/2540). Link validation, 198 skill-text checks and 58 control-contract, bundle and ownership checks passed. (2026-12-09 21:38 ET)
 - [x] Learning → skill: a frozen digest, verified sample and worker login describe or enable work; none authorizes it. [Shared rules](../../../skills/bookkeeping/SKILL.md#shared-rules) names the authority and the stop. (2026-12-09 21:37 ET)
 
 ## Answer
