@@ -103,12 +103,16 @@ def resolve(spec: dict, folder: Path) -> dict:
 
 
 def build_order(specs: dict) -> list:
-    """The specs' names (each spec's own) in the order to register them: a spec after every spec among them whose table
-    its build reads, else in the order given. A read no spec among them holds is the store's already."""
+    """The specs' names (each spec's own) in the order to register them: the change list first, then a spec after every
+    spec among them whose table its build reads, else in the order given. A read no spec among them holds is the store's
+    already."""
+    from .relational import CHANGES
+
     tables = {spec["table"]: name for name, spec in specs.items()}
     waits = {name: {tables[r] for r in (spec.get("build") or {}).get("reads") or [] if r in tables}
              for name, spec in specs.items()}
-    done: list = []
+    # The change list first: a build registered after it names its partitions there.
+    done: list = [name for name, spec in specs.items() if spec["table"] == CHANGES]
     while len(done) < len(specs):
         ready = next((name for name in specs if name not in done and waits[name] <= set(done)), None)
         if ready is None:
@@ -197,9 +201,10 @@ def plan(spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]], 
 
 
 def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str, dict[str, dict]] | None = None,
-             takers: list[dict] = ()):
+             takers: list[dict] = (), only: list[str] | None = None):
     """Each partition's rows of the table and of each table taking its steps (`takers`), one row list a table, from one
-    evaluation of the steps: each read is read for a batch of partitions, in its key's order."""
+    evaluation of the steps: each read is read for a batch of partitions, in its key's order. `only` names the
+    partitions to evaluate (as text); else every partition the reads hold."""
     from sqlalchemy import select
 
     from edgar_warehouse.rules.source_engine import DerivationEngine
@@ -213,9 +218,10 @@ def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str,
     types = {name: {c["name"]: c["type"] for c in r["columns"]} for name, r in reads.items()}
     senders = {name: [_sending(types[name][c]) for c in sent[name]] for name in tables}
     names = [[c["name"] for c in s["columns"]] for s in (spec, *takers)]
-    with silver_engine.connect() as conn:
-        found = {k for t in tables.values() for k in conn.scalars(select(t.c[partition]).distinct())}
-    keys = sorted(found)  # a key column, never empty (check)
+    if only is None:
+        with silver_engine.connect() as conn:  # a key column, never empty (check)
+            only = {str(k) for t in tables.values() for k in conn.scalars(select(t.c[partition]).distinct())}
+    keys = sorted(only)
     batches = [keys[start:start + PARTITIONS] for start in range(0, len(keys), PARTITIONS)]
     for batch in batches:
         held: dict = {key: {name: [] for name in tables} for key in batch}
@@ -227,15 +233,17 @@ def evaluate(silver_engine, spec: dict, reads: dict[str, dict], found: dict[str,
                 within = t.c[partition].in_(batch)
                 query = select(*[t.c[c] for c in sent[name]]).where(within).order_by(t.c[partition], *order)
                 for row in conn.execute(query):
-                    held[row[at]][name].append([v if f is None else f(v) for f, v in zip(send, row)])
+                    held[str(row[at])][name].append([v if f is None else f(v) for f, v in zip(send, row)])
         for key in batch:
             yield [[dict(zip(columns, row)) for row in rows] for columns, rows in zip(names, engine.evaluate(held[key]))]
 
 
-def run(silver_engine, mdm_engine, sink, table: str, together: bool = False) -> dict:
+def run(silver_engine, mdm_engine, sink, table: str, together: bool = False, every: bool = False) -> dict:
     """Build `table` from its registered spec's `build`, evaluated by the engine, and land its rows through the writer;
-    `together`, also each registered table taking its steps (`steps_of`), from the same evaluation. Returns each landed
-    table's writer result by name."""
+    `together`, also each registered table taking its steps (`steps_of`), from the same evaluation. A store that holds
+    the change list (`changed_partition`) rebuilds only the partitions it names for these tables, lands them within
+    those partitions, and then removes the change rows it read; a store without it, or `every`, rebuilds every
+    partition. Returns each landed table's writer result by name."""
     from sqlalchemy import select
 
     from .tables import data_table
@@ -255,18 +263,61 @@ def run(silver_engine, mdm_engine, sink, table: str, together: bool = False) -> 
         with silver_engine.connect() as conn:
             held = set(conn.scalars(select(column).distinct()))
         found[name] = masters(mdm_engine, lookup["source_code"], held, lookup["fields"])
-    held = {taker["table"]: [] for taker in takers}  # each taking table's rows, landed after the table's own
+    built = [spec, *takers]
+    partition = spec["build"]["partition"]
+    changes = _change_list(sink) if all(partition in s["key"] for s in built) else None
+    pending = _pending(silver_engine, changes, [s["table"] for s in built]) if changes is not None else None
+    if pending is not None and not pending and not every:
+        return {s["table"]: {"table": s["table"], "rows": 0, "partitions": 0} for s in built}
+    only = sorted({value for _, value, _ in pending}) if pending and not every else None
+    held_rows = {taker["table"]: [] for taker in takers}  # each taking table's rows, landed after the table's own
 
     def own():
-        for tables in evaluate(silver_engine, spec, reads, found, takers):
+        for tables in evaluate(silver_engine, spec, reads, found, takers, only):
             for taker, rows in zip(takers, tables[1:]):
-                held[taker["table"]].extend(rows)
+                held_rows[taker["table"]].extend(rows)
             yield from tables[0]
 
-    landed = {table: land(sink, table, own())}
+    within = {partition: only} if only is not None else None
+    landed = {table: land(sink, table, own(), within=within)}
     for taker in takers:
-        landed[taker["table"]] = land(sink, taker["table"], held[taker["table"]])
+        landed[taker["table"]] = land(sink, taker["table"], held_rows[taker["table"]], within=within)
+    if pending:
+        _consume(silver_engine, changes, pending)
     return landed
+
+
+def _change_list(sink):
+    """The change list's table, when the store registered it."""
+    from .relational import CHANGES
+    from .storage import registered
+    from .tables import data_table
+
+    held = registered(sink.engine, CHANGES)
+    return data_table(held[0]["spec"], sink.engine.dialect.name) if held else None
+
+
+def _pending(silver_engine, changes, tables: list[str]) -> list[tuple[str, str, str]]:
+    """The change rows naming these tables: (table, partition, change id)."""
+    from sqlalchemy import select
+
+    with silver_engine.connect() as conn:
+        return [tuple(row) for row in conn.execute(
+            select(changes.c.build, changes.c.partition_value, changes.c.change_id).where(changes.c.build.in_(tables)))]
+
+
+def _consume(silver_engine, changes, rows: list[tuple[str, str, str]]) -> None:
+    """Remove exactly the change rows a build read, once its rows have landed: one recorded since stays."""
+    from sqlalchemy import and_, delete
+
+    by_change: dict = {}
+    for table, value, change in rows:
+        by_change.setdefault((table, change), []).append(value)
+    with silver_engine.begin() as conn:
+        for (table, change), values in by_change.items():
+            for start in range(0, len(values), PARTITIONS):
+                conn.execute(delete(changes).where(and_(changes.c.build == table, changes.c.change_id == change,
+                                                        changes.c.partition_value.in_(values[start:start + PARTITIONS]))))
 
 
 def _takers(sink, spec: dict) -> list[dict]:

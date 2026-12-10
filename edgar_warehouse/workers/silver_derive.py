@@ -11,9 +11,10 @@ build (`input.keys.build`), written in Python:
   each company's statement format read from its Company master;
 - `measure_inputs`: `company_measure_input`, the figures each measure read, from the same query.
 
-Each build rebuilds its whole table: both tables are snapshots, and the writer
-removes any row a delivery lacks, so a delivery of some companies would remove
-the rest. The step runs only when the Change Journal names a changed file.
+A Python build rebuilds its whole table: the tables are snapshots, and the writer removes any row a delivery lacks.
+A declared build in a store that holds the change list (`changed_partition`) rebuilds only the partitions it names
+and lands them within those partitions; a new or changed build names every partition when it is registered. The step
+runs only when the Change Journal names a changed file.
 A load that is one of several defers its builds (`deferred` in the unit's keys): the worker builds nothing, its receipt
 says so, and `rebuild` builds every derived table once after the loads (`silver derive`).
 The loader file's data database: its silver schema lands the rows and its MDM schema finds the master ids
@@ -121,14 +122,14 @@ def _deferred(build: str | None, table: str) -> bytes:
                       sort_keys=True, separators=(",", ":")).encode()
 
 
-def _make(silver, mdm, sink, build: str | None, table: str, reads: str) -> bytes:
+def _make(silver, mdm, sink, build: str | None, table: str, reads: str, every: bool = False) -> bytes:
     """One build, checked against what it read: the receipt of the table as it stands."""
     from edgar_warehouse.financials import line_items, measures
     from edgar_warehouse.silver_writer import derived
 
     if build is None:
         _declared(sink, table, reads)
-        derived.run(silver, mdm, sink, table)
+        derived.run(silver, mdm, sink, table, every=every)
     elif mdm is None:  # a measure reads each company's statement format from its Company master
         raise ValueError("silver.derive reads each company's master: source the loader file")
     elif build in ("line_items", "line_item_inputs"):
@@ -161,8 +162,9 @@ def builds(sink) -> list[tuple[str | None, str, list[str]]]:
     return ordered
 
 
-def rebuild(silver, mdm) -> dict:
-    """Build once each derived table that reads a table holding rows, each after the derived tables it reads.
+def rebuild(silver, mdm, every: bool = False) -> dict:
+    """Build once each derived table that reads a table holding rows, each after the derived tables it reads: a
+    declared build only the partitions its change rows name, or with `every` all of them (a damaged table rebuilt).
     Returns each built table's row count by name."""
     from sqlalchemy import select
 
@@ -174,7 +176,7 @@ def rebuild(silver, mdm) -> dict:
             if all(conn.execute(select(1).select_from(_silver(silver.dialect.name, read)).limit(1)).first() is None
                    for read in reads):
                 continue
-        built[table] = json.loads(_make(silver, mdm, sink, build, table, reads[0]))["rows"]
+        built[table] = json.loads(_make(silver, mdm, sink, build, table, reads[0], every=every))["rows"]
     return built
 
 

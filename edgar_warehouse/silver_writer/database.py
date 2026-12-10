@@ -4,6 +4,7 @@ only reads specs and writes rows into registered tables."""
 
 from __future__ import annotations
 
+import copy
 import hashlib
 from pathlib import Path
 
@@ -73,9 +74,28 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
         from .storage import registered
 
         check(spec, lambda name: next((row["spec"] for row in registered(engine, name)), None))
+        held = next(iter(registered(engine, spec["table"])), None)
+        if held is None or held["sha256"] != spec_digest(specs.check(copy.deepcopy(spec))):
+            # A new or changed build rebuilds every partition: each is named in the change list before the spec is
+            # recorded, so a failed registration leaves one rebuild too many, never one too few.
+            from .relational import every_partition
+            every_partition(engine, spec)
     if engine.dialect.name == "mysql":
         from .mysql import register as selected_register
-        return selected_register(engine, spec, runtime_role=runtime_role)
+        result = selected_register(engine, spec, runtime_role=runtime_role)
+    else:
+        result = _register_postgres(engine, spec, runtime_role=runtime_role)
+    from .relational import CHANGES, every_partition
+    if spec["table"] == CHANGES and result["created"]:
+        # A store's builds registered before its change list rebuild every partition once, then what changes.
+        from .storage import registered
+        for row in registered(engine):
+            if row["spec"].get("build"):
+                every_partition(engine, row["spec"])
+    return result
+
+
+def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
     spec = specs.check(spec)
     digest = spec_digest(spec)
     name = spec["table"]

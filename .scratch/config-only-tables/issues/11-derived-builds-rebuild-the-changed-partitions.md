@@ -1,7 +1,7 @@
 # A derived build evaluates its steps once and rebuilds only the partitions a load changed
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 10
 
 ## Question
@@ -42,8 +42,9 @@ whose facts it changed, and evaluate a build's steps once for every table that s
   table's own have landed: 7,760 on the hosted store). The Rust test could not compile before (no `evaluate_tables`);
   the line-item fixture's `together` build passes its 5 tests; crate 264, unit 127, storage 53 and 53. Hosted, read
   only: both tables in 155.0 s from one evaluation, against 166.2 s and 220.4 s alone (2026-12-10 11:16 ET)
-- [ ] The rebuild builds a table with the tables taking its steps, from one evaluation (with the switch from the SQL:
-  a worker unit's lease holds one table, so a unit still builds its own)
+- [ ] ~~The rebuild builds a table with the tables taking its steps, from one evaluation~~ deferred to 03: it applies
+  when the line items switch from the SQL, the only build another table takes the steps of (a worker unit's lease
+  holds one table, so a unit still builds its own)
 - [x] The writer replaces a snapshot table's rows within named partitions only, on each store silver supports
   (PostgreSQL, MySQL): `land(..., within={column: values})` makes those partitions' rows the delivery's, keeps the
   others, refuses a record outside them (a value compared as its text), and refuses `within` on any other load
@@ -58,8 +59,19 @@ whose facts it changed, and evaluate a build's steps once for every table that s
   sit in none (review), so the empty-partition path and its test are gone. The two storage tests failed first on both
   engines (`assert ([], 0) == ([('pair_total', 'a', 'pair_part'), ...], 1)`), as did the two refusal cases (no
   refusal); storage 82 and 82, unit 155 (2026-12-10 11:50 ET)
-- [ ] The derived builds evaluate and land only the partitions their change rows name (`within`), the tables taking
-  their steps too, and remove those rows once landed; a store's first build, a changed build, or a store with no
-  change list rebuilds every partition. Proof: on a disposable store an incremental rebuild equals a full one
-- [ ] Measured: the first full build and a daily rebuild against the load window, with the store size
-- [ ] Learning → skill: performance-tuning or data-operations names the per-partition rebuild; or "none"
+- [x] The derived builds evaluate and land only the partitions their change rows name (`within`), the tables taking
+  their steps too, and remove exactly the rows they read once landed (a change recorded meanwhile is kept); a new or
+  changed build names every partition when it is registered, and so does registering the change list for the builds
+  already there (it registers first in a deploy); a store with no change list, or `silver derive --all` (a damaged
+  table), rebuilds every partition. Proof on a disposable store: the real company_fact, company_split and line-item
+  builds with one company's facts changed equal a whole rebuild of the same facts, all three tables; it failed first
+  on code that rebuilds every company (`assert (115, 0, 1, 0) == (23, 0, 1, 0)`). Storage 87 and 87 (a whole-number
+  partition, a change recorded mid-build, the change list registered after its builds, `--all`); integration and unit
+  190; derive worker and measures 27 (2026-12-10 12:18 ET)
+- [x] Measured on the hosted store (395 companies, 6.0M facts), read only, from this Mac: both line-item tables for 50
+  companies spread over their sizes (the largest included) in 16.7 s, a daily rebuild; every company in 155.0 s, a
+  first full build. At the captured size (7,730 filers) the first full build is about 50 min (estimated, linear), within
+  the 2-hour window (2026-12-10 12:18 ET)
+- [x] Learning → skill: data-onboarding TARGETS "The engine evaluates a build" names the change list: a build's
+  partition is a never-empty key column of each read, a delivery names the partitions it changed, and a build rebuilds
+  only those (2026-12-10 12:18 ET)
