@@ -88,9 +88,8 @@ Run `edgar-warehouse doctor` first; it checks that every command here exists.
 2. **Bind the inputs.** For new work, tie the Rules digest and processing
    versions to the required run facts and retained capture receipts/files,
    or to the bounded worklist manifest URI and SHA-256. For continuation, use
-   `edgar-warehouse bookkeeping status <run-id> --limit 100` and match the
-   retained run's frozen Rules, manifest, scope and grain. Stop if those facts
-   are missing or disagree; do not substitute inputs or reopen a closed run.
+   [Resume from the source log](RECOVERY.md#resume-from-the-source-log) to match
+   the frozen run before selecting its first unfinished action.
    A captured-file load has no `--feed`. For acquisition only, use
    `edgar-warehouse plan resolve-feed --source <source> --feed <feed>` to
    resolve the binding; stop before capture without permission for each request.
@@ -116,10 +115,9 @@ Run `edgar-warehouse doctor` first; it checks that every command here exists.
    completed run plus worker readback and required destination/Journal receipts;
    at unit grain also require admitted reports and checks (`edgar-warehouse bookkeeping checks <run-id>`)
    and no pending control delivery. A successful status command is not completion.
-   Record the plan, frozen run ID, grain, verified outcomes and any pending work.
-   Hand the run evidence and next authorized action to Data Operations; for
-   committed receipt delivery only, hand off to Change Journal. For store
-   initialization rather than a target, use [Init mode](#init-mode).
+   [Record the handoff in the source log](RECOVERY.md#resume-from-the-source-log),
+   with the run ID and first unfinished action for its owner.
+   For store initialization rather than a target, use [Init mode](#init-mode).
 
 
 ## Invocation and required inputs
@@ -456,11 +454,9 @@ delivery) requires readable frozen documents; a completed run is not reopened.
 
 ## Recover mode
 
-Find why the run stopped with the [five whys](../data-platform/ROOT-CAUSE.md) before resuming. Use [Recovery decisions](RECOVERY.md)
-to choose the path for its grain. At unit grain, `edgar-warehouse bookkeeping resume <run-id>`
-reopens it (exit 3 means not complete); verified units stay complete and workers
-reconcile earlier effects before writing again. Use [Change Journal](../change-journal/SKILL.md#recover-delivery)
-for committed receipt delivery, not run execution.
+Find why work stopped with the [five whys](../data-platform/ROOT-CAUSE.md).
+Use [Resume from the source log](RECOVERY.md#resume-from-the-source-log) to
+compare the frozen evidence and choose the recovery action for the run's grain.
 
 ## Result
 
