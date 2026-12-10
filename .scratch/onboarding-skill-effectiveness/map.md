@@ -103,6 +103,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-onboarding: Reconcile shared rules](issues/20-data-onboarding-consistent-rules.md): Provider requests need permission per request, secrets are read from configuration and never shown, listing a matching rule is the operator's switch-on, and onboarding is reported complete on its handoff, with "run on AWS" only after Data Operations records the readback. The operator ruled that a Mapping Document's agreement is recorded as given once reviewed (ask again only for a new kind or a matching-rule switch-on) and that "onboarded" does not require the first hosted load. PR #2507.
 - [data-onboarding: Make the entrypoint executable](issues/21-data-onboarding-entrypoint.md): Five stages route approved inputs to checked source configuration, registration and the Data Operations handoff; optional guides open only for the applicable phase or target.
 - [data-onboarding: Make progress resumable](issues/22-data-onboarding-resume.md): Resume each part from its first unchecked or reopened action in the shared log. Reuse matching evidence, reopen only dependent work, and route execution setup to Bookkeeping and local proof to Data Operations.
+- [data-onboarding: Specify generic verification](issues/23-data-onboarding-generic-verification.md): Verify actual configured loads with exact stored keys and links, prove zero-work replay separately, and distinguish a staged resume from worker recovery.
 
 ## Not yet specified
 
