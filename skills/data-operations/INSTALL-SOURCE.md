@@ -20,8 +20,8 @@ Use this after Data Onboarding has prepared the source and its required Silver t
    field, and do not submit another source in its place. A successful check does
    not start a run. Detail is in
    `docs/specs/source-sequencing.md` in the repository.
-2. **Check it.** `edgar-warehouse rules check --source <name>`. The files under `rules/` are the rules: nothing
-   is saved, approved or activated first.
+2. **Check it.** `edgar-warehouse rules check --source <name>` checks the
+   files offline. It neither records an approval nor activates a Rules version.
 3. **Verify prerequisites.** The load registers the source's Dataset Contracts, stops when the rules files' merge policy is not deployed (`rules deploy`), and checks each required Silver table against the approved spec before submission. Route a missing or mismatched source table to Data Onboarding and a missing store schema to Data Platform. A rules change that shifts a recorded answer (a mapper outcome, the cohort hash, the mastering records) is recorded with `uv run --no-sync python scripts/dev/record_answers.py`, never by editing a test: it prints each key it changed, and a second run changes nothing.
 4. **Load it.** Run the configured target over retained captures through [Load a capture](SKILL.md#load-a-capture).
 
