@@ -158,9 +158,12 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 - **Built by its spec over the line items**: `measures.yaml` names each
   ratio, return and growth series, read by `company_measure`'s spec as values; the
   engine evaluates the build one company at a time over `company_line_item`, and
-  reads `company_fact` only to find a year that holds two annual periods.
-- **One list of null reasons**, the same in the spec, the code and the answer
-  key: no concept filed, missing year, fiscal year changed, mixed currencies,
+  reads `company_fact` only to find a year that holds two annual periods. What
+  `measures.yaml` and `line-items.yaml` may hold is the specs' refusals. Every
+  figure is exact: compared with SQL, a quotient of a large value can differ at
+  the tenth place, because PostgreSQL's division keeps fewer places; the engine's
+  figure is the exact one.
+- **One list of null reasons**, the same in the spec and the answer key: no concept filed, missing year, fiscal year changed, mixed currencies,
   denominator zero or negative, not meaningful (growth from or to zero or less),
   not meaningful for financial services, statement format unknown, no country
   of incorporation, no statutory rate for the country and year. A measure

@@ -4,9 +4,9 @@
 # revenue), ticket 42 (an `ifrs-full` list beside each `us-gaap` list; research
 # 04), skills/company-financials "Standard line items".
 #
-# The codes are RDM's `financial-line-items` (label, definition, period); its
-# crosswalk to the concepts below and its periods are held equal to this file
-# by a test. This file holds what a crosswalk cannot say: the try-order, the
+# The codes are RDM's `financial-line-items` (label, definition, period): its
+# periods are held equal to this file by company_line_item's refusals, its
+# crosswalk to the concepts below by a test. This file holds what a crosswalk cannot say: the try-order, the
 # flags and the computed fallbacks. Each list below is a table the build of
 # `company_line_item` reads as it is, one row a mapping naming only the
 # columns it uses.
@@ -36,7 +36,6 @@
 # `split_places`: the decimal places of a figure put on the latest share basis
 # (a split ratio such as 3 does not divide evenly).
 version: line-items-2026-10-29.cover-shares
-code_set: {code_set: financial-line-items, version: "1"}
 # A line item whose chosen figure is smaller than another total of its list (an
 # unflagged concept: never an industry kind or a flagged figure) filed for the
 # same period, in the same unit, carries this flag for a steward;

@@ -1,4 +1,4 @@
-"""Ticket 47: silver's `company_measure`, built by SQL over `company_line_item` from
+"""Ticket 47: silver's `company_measure`, built by its spec's build over `company_line_item` from
 measures.yaml, one row per company, measure, fiscal year and window. Every name
 and number here is invented."""
 
@@ -11,7 +11,6 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.financials import line_items, measures
 from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import database as silver
 from edgar_warehouse.silver_writer import derived
@@ -25,11 +24,14 @@ from tests.support.patching import checked
 FOLDER = files.sources_root() / "sec.company-facts"
 (GROWING, LOSS, STATUTORY, NO_PLACE, NO_RATE, BANK, UNMASTERED, EUROS, MOVED, TWO_ENDS, GAP, MIXED_PARTS, THIRDS,
  ANTARCTIC, HALF_PRICED, EMPTY_CASH) = (f"{n:010d}" for n in range(1, 17))
+# The edges of the financial-services SIC ranges, 6000-6199 and 6300-6411, and the codes just outside them.
+EDGES = {sic: f"{n:010d}" for n, sic in enumerate(("5999", "6000", "6199", "6200", "6411", "6412"), start=101)}
 # Each company's SIC and place of incorporation, as its Company master holds them; UNMASTERED has none.
 COMPANIES = {GROWING: ("3571", "DE"), LOSS: ("3571", "DE"), STATUTORY: ("3571", "DE"), NO_PLACE: ("3571", None),
              NO_RATE: ("3571", "1F"), BANK: ("6022", "DE"), EUROS: ("3571", "DE"), MOVED: ("3571", "DE"),
              TWO_ENDS: ("3571", "DE"), GAP: ("3571", "DE"), MIXED_PARTS: ("3571", "DE"), THIRDS: ("3571", "DE"),
-             ANTARCTIC: ("3571", "B8"), HALF_PRICED: ("3571", "DE"), EMPTY_CASH: ("3571", "DE")}  # B8 is Antarctica, which ISO 3166 holds as a region
+             ANTARCTIC: ("3571", "B8"), HALF_PRICED: ("3571", "DE"), EMPTY_CASH: ("3571", "DE"),
+             **{key: (sic, "DE") for sic, key in EDGES.items()}}  # DE: Delaware, a US state (US-DE)  # B8 is Antarctica, which ISO 3166 holds as a region
 
 
 def line(company, year, item, value, currency="USD", end=None):
@@ -92,6 +94,7 @@ LINES = [
     # A line item held with its null reason and no figure.
     *year(EMPTY_CASH, 2025, operating_income=10, pretax_income=8, income_tax=2, total_debt=50, book_value=50),
     line(EMPTY_CASH, 2025, "cash", 0) | {"value": None, "null_reason": "no concept filed"},
+    *[row for key in EDGES.values() for row in year(key, 2025, revenue=100, gross_profit=40)],
 ]
 FACTS = [fact(TWO_ENDS, "Revenues", 110, "2023-06-30", "2022-07-01"),
          fact(TWO_ENDS, "Revenues", 120, "2023-12-31", "2023-01-01")]
@@ -138,12 +141,13 @@ def got(rows, company, measure, fiscal_year, window=1):
 
 def test_one_row_per_company_measure_fiscal_year_and_window(built):
     result, asked, rows = built
-    definitions = measures.load()
-    per_year = len(definitions.ratios) + 2 * len(definitions.returns) + len(definitions.series) * len(definitions.windows)
+    definitions = files.load(FOLDER / "measures.yaml")
+    per_year = (len(definitions["ratios"]) + 2 * len(definitions["returns"])
+                + len(definitions["growth_series"]) * len(definitions["growth_windows"]))
     years = {(r["company_key"], r["fiscal_year"]) for r in LINES}
     assert result["inserted"] == len(rows) == per_year * len(years)
     assert asked == [{k for k, _ in years}]
-    assert {r["definition_version"] for r in rows.values()} == {definitions.version}
+    assert {r["definition_version"] for r in rows.values()} == {definitions["version"]}
 
 
 def test_a_ratio_and_its_reasons(built):
@@ -163,6 +167,10 @@ def test_a_ratio_and_its_reasons(built):
 
 def test_the_statement_format_decides_what_is_meaningful(built):
     _, _, rows = built
+    assert {sic: got(rows, key, "gross_margin", 2025) for sic, key in EDGES.items()} == {
+        "5999": (Decimal("0.4"), None), "6000": (None, "not meaningful for financial services"),
+        "6199": (None, "not meaningful for financial services"), "6200": (Decimal("0.4"), None),
+        "6411": (None, "not meaningful for financial services"), "6412": (Decimal("0.4"), None)}
     assert got(rows, BANK, "gross_margin", 2025) == (None, "not meaningful for financial services")
     assert got(rows, BANK, "roic_average", 2025) == (None, "not meaningful for financial services")
     assert got(rows, BANK, "net_margin", 2025) == (Decimal("0.1"), None)
@@ -184,8 +192,8 @@ def test_roic_after_tax_on_its_own_rate_or_the_statutory_rate(built):
     assert got(rows, GROWING, "roic_average", 2025) == (Decimal("0.6"), None)
     assert got(rows, GROWING, "roic_beginning", 2025) == (Decimal("0.75"), None)
     assert rows[(GROWING, "roic_beginning", 2025, 1)]["inputs"][("return", "tax_rate")]["basis"] == "filed"
-    rate = next(Decimal(r["value"]) for r in line_items.published("corporate-tax-rates", "1")
-                if r["code"] == "US:2025") / 100
+    pin = files.load(FOLDER / "silver-company-measure.yaml")["build"]["values"]["tax_rate"]["from"]
+    rate = next(Decimal(r["value"]) for r in files.published_reference(pin) if r["code"] == "US:2025") / 100
     assert got(rows, STATUTORY, "roic_beginning", 2025) == (round(1 - rate, 10), None)
     assert rows[(STATUTORY, "roic_beginning", 2025, 1)]["inputs"][("return", "tax_rate")]["basis"] == "statutory: US"
     assert got(rows, NO_PLACE, "roic_average", 2025) == (None, "no country of incorporation")

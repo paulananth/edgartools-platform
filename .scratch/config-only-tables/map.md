@@ -34,6 +34,7 @@ filled using only configuration").
 - [A derived table's build is evaluated by the engine](issues/10-derived-build-evaluated-by-the-engine.md): the Rust engine checks and evaluates a build one partition (`company_key`) at a time, answering as PostgreSQL numeric does; Python reads, feeds and lands; the SQL compiler is gone; `company_split` is rebuilt this way on the hosted store and read back from Gold
 - [A derived build evaluates its steps once and rebuilds only the partitions a load changed](issues/11-derived-builds-rebuild-the-changed-partitions.md): a delivery records the partitions it changed in `changed_partition`, and a build evaluates only those.
 - [company_line_item and company_line_item_input are built from their specs and line-items.yaml](issues/03-company-line-item-by-configuration.md): 37 declared steps shared through `steps_of`, the map as flat tables, its rules as the build's `refusals`; the line-item SQL is gone.
+- [company_measure and company_measure_input are built from their specs and measures.yaml](issues/04-company-measure-by-configuration.md): RDM code sets and the Company master as values and lookups, both tables from one evaluation, both files' checks the specs' refusals (the engine gains `matches`); equal to the measures SQL on 368 filers' line items; `edgar_warehouse/financials/` is gone.
 
 ## Not yet specified
 
