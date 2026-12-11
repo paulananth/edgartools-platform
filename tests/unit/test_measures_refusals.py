@@ -53,3 +53,14 @@ def test_the_measures_as_they_stand_are_checked_ok(tmp_path):
 def test_each_refusal_of_the_measures_is_named_by_the_rules_check(tmp_path, change, refusal):
     result = _checked(tmp_path, change)["silver:company_measure"]
     assert result.startswith("refused (Blocked): ") and refusal in result
+
+
+@pytest.mark.parametrize("change, refusal", [
+    (lambda body: body["growth_windows"].append(2.5), "Value growth_window: 2.5 is not a whole number"),
+    (lambda body: body["growth_windows"].append(True), "Value growth_window: true is not a whole number"),
+    (lambda body: _ratio(body, "gross_margin").update(measure=5), "Value ratio_def: 5 is not text"),
+    (lambda body: body.update(version=1), "Value version: 1 is not text"),
+])
+def test_a_value_not_of_its_column_type_is_refused_by_the_check(tmp_path, change, refusal):
+    result = _checked(tmp_path, change)["silver:company_measure"]
+    assert result.startswith("refused (Blocked): ") and refusal in result
