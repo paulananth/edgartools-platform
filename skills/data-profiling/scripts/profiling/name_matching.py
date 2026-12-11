@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import csv
 import difflib
-import hashlib
 import os
 import re
 import tempfile
@@ -244,8 +243,8 @@ def proposal(apart: Evidence, alike: Evidence, clashes: list[dict], attributes: 
 # keeps every token and folds nothing: the variants the data shows on one
 # entity, and never apart, are reported as evidence for a later version.
 
-NAME_ID = ("name_id@1: tokens@1 joined by one space, the sha256 of 'name_id@1', 0x1F and that text; every token kept. "
-           "It is the engine's cross-reference format name_id@1, so a contract fills it with no code")
+NAME_ID = ("name_id@1: the words joined by one space, the sha256 of 'name_id@1', 0x1F and that text; every word kept. "
+           "It is the declared identifier type rules/identifiers/name_id.yaml, so a contract fills it with no code")
 
 
 def folds(alike: Evidence, apart: Evidence) -> list[tuple[str, str]]:
@@ -267,12 +266,6 @@ def name_key(value: str, rules: list[tuple[str, str]]) -> str:
     for spelling, replacement in rules:
         text = text.replace(f" {spelling} ", f" {replacement} " if replacement else " ")
     return " ".join(text.split())
-
-
-def name_id(value: str) -> str | None:
-    """The engine's `name_id@1` cross-reference format, computed the same way."""
-    key = " ".join(tokens(value))
-    return hashlib.sha256(f"name_id@1\x1f{key}".encode()).hexdigest() if key else None
 
 
 def join_by_name(left: list[tuple[str, str]], right: list[tuple[str, str]], rules: list[tuple[str, str]]) -> dict:

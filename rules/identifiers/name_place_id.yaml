@@ -1,0 +1,15 @@
+# The id of a name and its place: one bare name in two cities is two ids.
+# Its format is name_place_id@<version>, and the version is in the id's text: a change is a new version.
+identifier: name_place_id
+version: 1
+description: "The sha256 of the format name, the name's words and the words of its city, region and country. No place gives no id."
+refusal: invalid_name_place
+made_from:
+  - fields: [name]
+    as: words
+    joined_by: " "
+  - fields: [city, region, country]
+    as: words
+    joined_by: " "
+    when_empty: no id
+hash: sha256

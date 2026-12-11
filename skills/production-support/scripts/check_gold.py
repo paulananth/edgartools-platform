@@ -58,9 +58,10 @@ def shown_identifiers(values: list[str], kinds: dict, mask: str) -> dict[str, tu
             if not any(ch.isalpha() for ch in upper) or len(set(upper)) < 2:
                 continue
             for name, kind in kinds.items():
-                if kind.shape.fullmatch(upper) and upper not in kind.stand_ins:
+                reason = kind.refusal(upper)[1]
+                if reason != kind.refusal_reason:  # shaped as the type: kept, or refused only for its check digit
                     counts[name][0] += 1
-                    counts[name][1] += kind.check is None or kind.check(upper)
+                    counts[name][1] += reason is None
     return {name: (shaped, valid) for name, (shaped, valid) in counts.items()}
 
 

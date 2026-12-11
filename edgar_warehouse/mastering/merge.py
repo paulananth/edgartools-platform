@@ -13,7 +13,7 @@ from edgar_warehouse.mastering.store import Contended, read_values
 from edgar_warehouse.mdm.activation import activated
 from edgar_warehouse.mdm import matching
 from edgar_warehouse.mdm.evidence import PROFILE_KINDS
-from edgar_warehouse.mdm.identifier_types import TYPES
+from edgar_warehouse.mdm.identifier_types import COMPARISONS
 from edgar_warehouse.mdm.store import identifier_values
 from edgar_warehouse.rules.source_engine import (
     current_record_views,
@@ -23,7 +23,6 @@ from edgar_warehouse.rules.source_engine import (
     prepare_master_records,
 )
 
-NORMALIZERS = {kind.normalizer_name: kind.upper for kind in TYPES.values()}
 KINDS = {role: sorted(kinds) for role, kinds in PROFILE_KINDS.items()}
 WAITING = "binding_required"
 CONFLICT = "conflicting_identifiers"
@@ -381,7 +380,7 @@ def _match_identifiers(store, settings: Settings, records, bound: dict, counts: 
     plan = plan_record_matches({
         "policy": settings.policy, "assertions": records, "decisions": [], "identities": [], "bound": known,
         "bound_entities": {s: bound[s] for s in known}, "withheld": store.withheld(known), "released": [],
-        "normalizers": NORMALIZERS})
+        "normalizers": COMPARISONS})
     if not plan["applicable"]:
         return set()
     wanted = defaultdict(set)
@@ -604,7 +603,7 @@ def _write_masters(store, settings: Settings, entities: list, counts: Counter) -
         "identities": identities, "canonical": {e: e for e in entities}, "bindings": bindings, "quarantined": {},
         "claims": claims, "policy": settings.policy, "overrides": store.overrides(subjects), "decisions": [],
         "as_of": settings.as_of, "policy_digest": settings.policy_digest, "withheld": store.withheld(subjects),
-        "profile_kinds": KINDS, "normalizers": NORMALIZERS})
+        "profile_kinds": KINDS, "normalizers": COMPARISONS})
     for review in reviews:
         counts[str(review.get("reason"))] += 1
     store.write_masters(list(masters.items()))

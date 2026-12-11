@@ -22,7 +22,7 @@ struct Inputs {
     #[serde(default)]
     withheld: BTreeMap<String, Vec<Withheld>>,
     released: BTreeSet<String>,
-    normalizers: IndexMap<String, bool>,
+    normalizers: IndexMap<String, crate::identifier_types::Comparison>,
 }
 /// What a matching rule does when a record's values reach no master, or
 /// several: read once from the rule, each value checked (`activation.py`
@@ -191,7 +191,7 @@ pub(crate) fn prepare_identifier_value(
     contracts: &BTreeMap<String, (String, Object)>,
     namespace: &str,
     raw: &str,
-    normalizers: &IndexMap<String, bool>,
+    normalizers: &IndexMap<String, crate::identifier_types::Comparison>,
 ) -> Result<String, String> {
     match contracts.get(namespace) {
         Some((name, aliases)) => {

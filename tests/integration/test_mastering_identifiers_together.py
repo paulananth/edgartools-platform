@@ -33,10 +33,10 @@ def test_a_record_stating_two_identifiers_is_searched_on_both_together(database)
 
 def test_a_name_is_tried_only_when_no_identifier_finds_a_golden_record(database):
     named = masters.seed(database.application, [company(SEC, "0000999103", {"cik": "0000999103"}, "Example Name Holdings Inc",
-        cross_references={"name_id": adapters._name_id("Example Name Holdings Inc")})])
+        cross_references={"name_id": adapters.FORMATS["name_id@1"]("Example Name Holdings Inc")})])
     held_lei = masters.seed(database.application, [company(CUSTODIANS, f"lei:{LEI}", {"lei": LEI}, "Other Name Ltd")])
     # The custodian record states a LEI one Company holds and a name another Company holds: the identifier decides.
     found = masters.seed(database.application, [company(CUSTODIANS, "second", {"lei": LEI}, "Example Name Holdings Inc",
-        cross_references={"name_id": adapters._name_id("Example Name Holdings Inc")})])
+        cross_references={"name_id": adapters.FORMATS["name_id@1"]("Example Name Holdings Inc")})])
     assert found["second"] == held_lei[f"lei:{LEI}"] != named["0000999103"]
     assert masters.reviews(database.application) == []

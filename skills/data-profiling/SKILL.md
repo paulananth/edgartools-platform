@@ -152,7 +152,8 @@ Use this phase for every new captured data set. Use `compare` only when a
 delivery changes after its findings are approved. Start with the capture
 inventory: name every input and its local file, folder, archive or read-only
 database location; retain the capture hashes. Bring the existing `mdm-kinds`,
-known identifier formats to check against measured identifier shapes, and the
+the declared identifier types (`rules/identifiers/*.yaml`, the only place an
+identifier's format is written) to check against measured identifier shapes, and the
 intended `--limit-gb`, `--sample` and `--seed` settings. Read the kinds with
 `edgar-warehouse context mdm-kinds`. Hashes are recorded by `run` in
 `dataset.profiled_with`; do not substitute a provider lookup for a missing

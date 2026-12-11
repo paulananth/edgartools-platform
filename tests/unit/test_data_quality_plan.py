@@ -55,12 +55,13 @@ def test_draft_maps_findings_onto_engine_checks_and_lists_new_code():
                                 "code_list_status": 0}
 
 
-def test_a_check_digit_maps_only_where_the_engine_test_fits():
+def test_a_check_digit_is_the_declared_identifier_types_own():
     findings = _findings()
     findings["parts"][0]["quality"] = [{"check": "check_digit", "column": "ref", "rows": 1, "examples": [],
                                         "args": {"family": "mod 97-10", "length": 20}, "proposal": "withhold"}]
     plan = quality_plan.draft(findings, "acct", FIELDS, "v1")
-    assert [c["test"] for c in plan["block"]["checks"]] == ["lei_check_digit@1"] and not plan["new_code"]
+    assert not plan["block"]["checks"] and not plan["new_code"]
+    assert [(i["identifier"], i["reason"]) for i in plan["identifier_types"]] == [("lei", "invalid_lei_checksum")]
     findings["parts"][0]["quality"][0]["args"]["length"] = 18
     assert quality_plan.draft(findings, "acct", FIELDS, "v1")["new_code"]
 
@@ -113,7 +114,7 @@ def test_the_check_digit_family_is_named_as_profiling_names_it():
     from profiling import identifiers
 
     assert "mod 97-10" in identifiers.FAMILIES
-    assert quality_plan.CATALOG["check_digit"]["when"]({"family": "mod 97-10", "length": 20})
+    assert quality_plan.identifier_type({"family": "mod 97-10", "length": 20}).name == "lei"
 
 
 def test_every_catalog_test_has_a_planted_value_that_fires():

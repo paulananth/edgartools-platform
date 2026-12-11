@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
-from .identifier_types import TYPES
+from .identifier_types import COMPARISONS, TYPES
 from .names import legal_form_key, sec_legal_form_key
 from .store import Conflict
 
@@ -48,7 +48,7 @@ def prepare_matching_value(name: str, item: Any, doc: dict | None = None) -> str
         return apply_record_rules({
             "action": "prepare_matching_value", "name": name, "value": item,
             "doc": doc or {},
-            "normalizers": {kind.normalizer_name: kind.upper for kind in TYPES.values()},
+            "normalizers": COMPARISONS,
         })
     except ValueError as error:
         raise UnknownPrimitive(str(error)) from None
@@ -66,7 +66,6 @@ NORMALIZERS: dict[str, Callable[[Any], str]] = {
     "normalize_identifier@sec-cik-v2": partial(prepare_matching_value, "normalize_identifier@sec-cik-v2"),
     "normalize_identifier@crd-v1": partial(prepare_matching_value, "normalize_identifier@crd-v1"),
     "normalize_identifier@crd-v2": partial(prepare_matching_value, "normalize_identifier@crd-v2"),
-    "normalize_identifier@lei-v1": partial(prepare_matching_value, "normalize_identifier@lei-v1"),
     # Ticket 08: a name with its legal form kept, for the SEC-to-GLEIF
     # matching rule. SEC's variant drops the state tag of a conformed name.
     "normalize_text@legal-form-kept-v1": legal_form_key,
@@ -74,7 +73,7 @@ NORMALIZERS: dict[str, Callable[[Any], str]] = {
 }
 # Ticket 81: each declared identifier type's normalizer, by its versioned name;
 # a declared name never replaces a hand-written one.
-for _kind in TYPES.values():
+for _kind in (kind for kind in TYPES.values() if kind.normalizer_name):
     if _kind.normalizer_name in NORMALIZERS:
         raise ValueError(f"{_kind.normalizer_name} is declared and also written in code")
     NORMALIZERS[_kind.normalizer_name] = _kind.normalize
@@ -96,7 +95,7 @@ def apply_record_test(name: str, args: dict, record: dict, doc: dict) -> bool:
         return apply_record_rules({
             "action": "test_record", "name": name, "args": args,
             "record": record, "doc": doc,
-            "normalizers": {kind.normalizer_name: kind.upper for kind in TYPES.values()},
+            "normalizers": COMPARISONS,
         })
     except ValueError as error:
         raise Conflict(str(error)) from None

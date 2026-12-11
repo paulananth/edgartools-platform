@@ -167,10 +167,16 @@ class TestTheBlock:
 
     @pytest.mark.parametrize(
         ("lei", "ok"),
-        [("HWUPKR0MPOU8FGXBT394", True), ("HWUPKR0MPOU8FGXBT395", False), ("SHORT", False)],
+        [("HWUPKR0MPOU8FGXBT394", True), ("HWUPKR0MPOU8FGXBT395", False), ("SHORT", True)],
     )
-    def test_the_lei_check_digit(self, lei, ok):
-        assert quality.CHECKS["lei_check_digit@1"][0](lei, {}) is ok
+    def test_a_declared_identifiers_check_digit(self, lei, ok):
+        # A value of the wrong shape passes: only the check digit is this check's (`present@1` asks for a value).
+        assert quality.CHECKS["identifier_check_digit@1"][0](lei, {"identifier": "lei"}) is ok
+
+    def test_a_value_of_the_wrong_shape_is_refused_by_its_format(self):
+        from edgar_warehouse.mdm.identifier_types import TYPES
+
+        assert TYPES["lei"].refusal("SHORT")[1] == "invalid_lei"
 
     def test_counts_per_fix_and_check(self):
         found = [read(sec()), read(sec(name="SHELL PLC", street="1209 ORANGE STREET"))]

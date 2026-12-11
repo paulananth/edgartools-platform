@@ -16,7 +16,7 @@ struct Command {
     right: Object,
     #[serde(default)]
     pairs: Option<Vec<[Object; 2]>>,
-    normalizers: IndexMap<String, bool>,
+    normalizers: IndexMap<String, crate::identifier_types::Comparison>,
     waterfall_version: String,
     pair_comparison: PairComparison,
     /// The pinned crosswalk from a state of incorporation code (EDGAR's) to the jurisdiction GLEIF writes

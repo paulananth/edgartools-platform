@@ -1,0 +1,10 @@
+# An id made from a name, for a record with no id another source shares (lookup only, never a join).
+# Its format is name_id@<version>, and the version is in the id's text: a change is a new version.
+identifier: name_id
+version: 1
+description: "The sha256 of the format name and the name's words; every word kept, so class A and class C stay apart."
+refusal: invalid_name
+made_from:
+  - as: words
+    joined_by: " "
+hash: sha256

@@ -13,7 +13,7 @@ is refused, and that decision stays on `rules test`.
 
 import json
 
-from edgar_warehouse.mdm.identifier_types import TYPES
+from edgar_warehouse.mdm.identifier_types import COMPARISONS
 from edgar_warehouse.rules.source_engine import SourceRejected, link_matching_records, plan_record_matches
 
 title = "Attach a source record"
@@ -25,7 +25,7 @@ inputs = [
     {"name": "bound", "label": "Records already attached, as JSON: a list of subjects (leave empty for none)"},
 ]
 
-NORMALIZERS = {kind.normalizer_name: kind.upper for kind in TYPES.values()}
+NORMALIZERS = COMPARISONS
 # The engine stamps each decision with a time; none is shown, so one fixed time serves.
 TRY_TIME = "2000-01-01T00:00:00+00:00"
 ATTACH, CREATE, REVIEW = "attach", "create a master", "send to review"

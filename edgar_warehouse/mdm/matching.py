@@ -91,13 +91,13 @@ def candidate_value(record: dict, path: tuple) -> str | None:
 def compare_candidate_records(rule: dict, pairs: list[tuple[dict, dict]]) -> list[list[bool]]:
     """Transfer a batch of candidate pairs and its pinned reference rules once."""
     from edgar_warehouse.rules.source_engine import compare_record_pairs
-    from .identifier_types import TYPES
+    from .identifier_types import COMPARISONS
 
     profile = comparison_profile(rule)
     try:
         return compare_record_pairs({
             "rule": rule, "pairs": pairs,
-            "normalizers": {kind.normalizer_name: kind.upper for kind in TYPES.values()},
+            "normalizers": COMPARISONS,
             "waterfall_version": waterfall_passes.VERSION,
             "pair_comparison": profile,
             "jurisdictions": EDGAR_JURISDICTIONS,  # the pinned crosswalk, for a pass's `jurisdiction` part (ticket 250)

@@ -21,7 +21,18 @@ read:
         postal_code: { text: { path: Entity.LegalAddress.PostalCode.$, default: null } }
         language: { text: { path: Entity.LegalName.@lang, default: null } }
       checks:
-        - { check: lei, column: lei, on_fail: defer }
+        # The caller attaches the declared identifier type the check names (rules/identifiers/lei.yaml).
+        - check: identifier
+          identifier: lei
+          column: lei
+          on_fail: defer
+          declaration:
+            identifier: lei
+            version: 1
+            parts:
+              - { length: 18, characters: [digits, letters] }
+              - { length: 2, characters: [digits] }
+            check_digit: mod 97-10
         - { check: in_lookup, column: lei, lookup: eligible_leis, on_fail: defer, reason: outside_approved_company_scope }
         - { check: absent, path: Extension.Deletion, on_fail: defer, reason: gleif_deletion_flag }
         - check: in_set

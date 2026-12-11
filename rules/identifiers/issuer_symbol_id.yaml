@@ -1,0 +1,13 @@
+# The id of an issuer's listed security: the issuer's id as written and the trading symbol's words.
+# Its format is issuer_symbol_id@<version>, and the version is in the id's text: a change is a new version.
+identifier: issuer_symbol_id
+version: 1
+description: "The sha256 of the format name, the issuer CIK as written (spaces removed) and the symbol's words run together."
+refusal: invalid_issuer_symbol
+made_from:
+  - fields: [issuer_cik]
+    as: written
+  - fields: [symbol]
+    as: words
+    joined_by: ""
+hash: sha256

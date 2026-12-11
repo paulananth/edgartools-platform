@@ -41,7 +41,7 @@ def form4(symbol: str, title: str = "Class A Common Stock", issuer: str = "12345
     return core.source(key=f'["{issuer}","{symbol}","{title}"]', source_code=FORM4, kind="security",
                        fields={},
                        cross_references={"ticker": symbol,
-                                         "issuer_symbol_id": adapters._issuer_symbol_id({"issuer_cik": issuer, "symbol": symbol})})
+                                         "issuer_symbol_id": adapters.FORMATS["issuer_symbol_id@1"]({"issuer_cik": issuer, "symbol": symbol})})
 
 
 def load(database, openfigi_records: list[dict], form4_records: list[dict]):

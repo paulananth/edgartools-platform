@@ -289,6 +289,7 @@ fn source_contract(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(prepare_master_records, m)?)?;
     m.add_function(wrap_pyfunction!(compare_matching_values, m)?)?;
     m.add_function(wrap_pyfunction!(apply_record_rules, m)?)?;
+    m.add_function(wrap_pyfunction!(identifier_types, m)?)?;
     m.add_function(wrap_pyfunction!(plan_record_matches, m)?)?;
     m.add_function(wrap_pyfunction!(link_matching_records, m)?)?;
     m.add_function(wrap_pyfunction!(compare_record_pairs, m)?)?;
@@ -498,6 +499,11 @@ fn compare_matching_values(py: Python<'_>, command: &str) -> PyResult<String> {
 #[pyfunction]
 fn apply_record_rules(py: Python<'_>, command: &str) -> PyResult<String> {
     py.allow_threads(|| crate::record_tests::apply_record_rules(command)).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn identifier_types(py: Python<'_>, command: &str) -> PyResult<String> {
+    py.allow_threads(|| crate::identifier_types::apply(command)).map_err(PyValueError::new_err)
 }
 
 #[pyfunction]

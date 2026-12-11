@@ -14,7 +14,7 @@ from uuid import uuid4
 import pytest
 
 from edgar_warehouse.mdm.evidence import assertion
-from edgar_warehouse.mdm.identifier_types import TYPES
+from edgar_warehouse.mdm.identifier_types import COMPARISONS, TYPES
 from edgar_warehouse.rules.source_engine import (
     link_matching_records,
     plan_record_matches,
@@ -25,7 +25,7 @@ AS_OF = "2026-10-25T12:00:00+00:00"
 SOURCE = "fixture.listings"
 HELD = "00000000-0000-0000-0000-00000000000a"
 OTHER = "00000000-0000-0000-0000-00000000000b"
-NORMALIZERS = {kind.normalizer_name: kind.upper for kind in TYPES.values()}
+NORMALIZERS = COMPARISONS
 
 
 def figi(stem: str) -> str:

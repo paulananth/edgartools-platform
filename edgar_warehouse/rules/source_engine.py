@@ -96,13 +96,30 @@ def _lookup_iterables(lookups):
     return sets
 
 
+def _with_declarations(node):
+    """The contract with each `identifier` check carrying the declared type it names (`rules/identifiers/`)."""
+    if isinstance(node, Mapping):
+        out = {k: _with_declarations(v) for k, v in node.items()}
+        if out.get("check") == "identifier" and "identifier" in out and "declaration" not in out:
+            from edgar_warehouse.mdm.identifier_types import TYPES
+
+            kind = TYPES.get(out["identifier"])
+            if kind is None:
+                raise SourceRejected("contract", f"check identifier: no identifier type {out['identifier']!r} in rules/identifiers")
+            out["declaration"] = kind.declaration
+        return out
+    if isinstance(node, list):
+        return [_with_declarations(v) for v in node]
+    return node
+
+
 class SourceEngine:
     def __init__(self, contract: Mapping):
         read = contract.get("read")
         if isinstance(read, Mapping) and "stream" in read:
             raise SourceRejected("contract", "read.stream requires the source.read worker framing boundary")
         try:
-            self._engine = source_contract.Engine(json.dumps(contract), STEPS)
+            self._engine = source_contract.Engine(json.dumps(_with_declarations(contract)), STEPS)
         except source_contract.SourceRejected as error:
             raise _rejected(error) from None
 
@@ -333,6 +350,12 @@ def compare_matching_values(command: Mapping):
 def apply_record_rules(command: Mapping):
     """Carry configured record tests and classification to Rust."""
     return json.loads(source_contract.apply_record_rules(
+        json.dumps(dict(command), ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
+
+
+def identifier_types(command: Mapping) -> dict:
+    """Check a declared identifier type, or keep or refuse one value by it."""
+    return json.loads(source_contract.identifier_types(
         json.dumps(dict(command), ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
 
 

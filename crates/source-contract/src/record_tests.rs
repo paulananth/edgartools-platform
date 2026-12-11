@@ -33,19 +33,11 @@ pub(crate) fn display_text(raw: &Document) -> Result<String, String> {
     })
 }
 
-pub(crate) fn prepare_identifier(text: &str, upper: bool) -> String {
-    if upper {
-        matching_values::prepare_uppercase(text.trim_matches(crate::text_transform::whitespace))
-    } else {
-        text.trim_matches(crate::text_transform::whitespace).into()
-    }
-}
-
 pub(crate) fn normalize_value(
     name: &str,
     raw: &Document,
     doc: &Object,
-    declared: &IndexMap<String, bool>,
+    declared: &IndexMap<String, crate::identifier_types::Comparison>,
 ) -> Result<String, String> {
     let aliases = values::read_object(doc, "normalizers")?;
     let resolved = aliases
@@ -54,8 +46,8 @@ pub(crate) fn normalize_value(
         .transpose()?
         .unwrap_or_else(|| name.into());
     let text = display_text(raw)?;
-    if let Some(upper) = declared.get(&resolved) {
-        return Ok(prepare_identifier(&text, *upper));
+    if let Some(comparison) = declared.get(&resolved) {
+        return Ok(comparison.prepare(&text));
     }
     match resolved.as_str() {
         "normalize_text@edgar-conformed-v1" => Ok(matching_values::prepare_conformed_name(&text)),
@@ -78,10 +70,6 @@ pub(crate) fn normalize_value(
                 text
             })
         }
-        "normalize_identifier@lei-v1" => Ok(matching_values::prepare_uppercase(&text)
-            .chars()
-            .filter(char::is_ascii_alphanumeric)
-            .collect()),
         _ => Err(format!("Policy names an unknown normalizer: {name}")),
     }
 }
@@ -152,7 +140,7 @@ pub(crate) fn evaluate_record_test(
     args: &Object,
     record: &Object,
     doc: &Object,
-    normalizers: &IndexMap<String, bool>,
+    normalizers: &IndexMap<String, crate::identifier_types::Comparison>,
 ) -> Result<bool, String> {
     let field = || read_path(record, &values::read_text(args, "field")?);
     match name {
@@ -329,7 +317,7 @@ struct Command {
     #[serde(default)]
     doc: Object,
     #[serde(default)]
-    normalizers: IndexMap<String, bool>,
+    normalizers: IndexMap<String, crate::identifier_types::Comparison>,
     #[serde(default)]
     rule: Object,
     #[serde(default)]
