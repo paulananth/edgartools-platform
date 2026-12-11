@@ -790,6 +790,28 @@ def test_the_pass_pairs_and_the_merge_joins_the_company_when_the_pair_comes_firs
         assert merge.apply_pairs(db, COMPANY, SEC, found) == {"records": 0} and live(db) == before
 
 
+def test_a_name_rule_finds_its_waiting_record_by_the_identifier_its_pair_comparison_names(database_factory, monkeypatch):
+    """The Stage finds a record the name matching pairs by the namespace the pair comparison names, whatever it is."""
+    from collections import Counter
+    from edgar_warehouse.mdm import matching, waterfall_passes, waterfall
+
+    comparison = matching.CATALOG["pair_comparisons"][matching.CATALOG["default_pair_comparison"]]
+    monkeypatch.setitem(comparison, "identifier_namespace", "invented_reference")
+    spec = waterfall_passes.spec(POLICY)
+    entity = placed_entity()
+    entity["identifiers"] = {"invented_reference": LEI}
+    with opened(database_factory) as db:
+        filer = placed_filer()
+        merge.merge_file(db, COMPANY, [filer])
+        found = waterfall.assignments(
+            waterfall.stored_lefts(db, SEC, spec), [right(entity, spec)], spec, right_addresses=Counter())
+        merge.apply_pairs(db, COMPANY, SEC, found)
+        merge.merge_file(db, COMPANY, [entity])
+
+        (master,) = live(db).values()
+        assert sorted(master["subjects"]) == sorted([filer["subject"], entity["subject"]])
+
+
 @pytest.mark.parametrize("gleif_first", [False, True])
 @pytest.mark.parametrize("historical", [False, True])
 def test_configured_preparation_pairs_and_merges_through_the_stage(

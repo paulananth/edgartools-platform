@@ -54,7 +54,7 @@ class Store:
     def __init__(self, connection):
         self.connection = connection
         self.cursor = connection.cursor()
-        self.staged: list[tuple] = []  # the file being merged: (assertion_id, subject, source_code, source_key, lei, body)
+        self.staged: list[tuple] = []  # the file being merged: (assertion_id, subject, source_code, source_key, match_value, body)
         self.changed: set[str] = set()  # the golden records this transaction wrote
         self.number: int | None = None  # this transaction's change number, taken at its first write
         self.shared: str | None = None  # the kind this transaction merges beside others of it, if it does
@@ -328,14 +328,14 @@ class Store:
                                   [role, *block])
             waiting = defaultdict(list)  # waiting candidates of the other source, by the value they carry
             for block in blocks(sorted({value for _, value in keys})):
-                for lei, body in self.rows("select lei,body from mastering_record where entity_id is null and source_code=%s "
-                                           f"and lei in ({marks(block)})", [source, *block]):
-                    waiting[lei].append(body)
+                for value, body in self.rows("select match_value,body from mastering_record where entity_id is null "
+                                             f"and source_code=%s and match_value in ({marks(block)})", [source, *block]):
+                    waiting[value].append(body)
             found.update((candidate, body) for subject, value in keys for candidate in waiting[value]
                          for body in held_here[subject])
-        here = [(lei, body) for _, _, candidate_source, _, lei, body in self.staged if candidate_source == source and lei is not None]
+        here = [(value, body) for _, _, candidate_source, _, value, body in self.staged if candidate_source == source and value is not None]
         keys = []
-        for block in blocks(sorted({lei for lei, _ in here})):
+        for block in blocks(sorted({value for value, _ in here})):
             keys += self.rows(f"select value,subject from mastering_name_key where role=%s and value in ({marks(block)})",
                               [role, *block])
         by_value = defaultdict(set)
@@ -346,16 +346,16 @@ class Store:
             for subject, body in self.rows("select subject,body from mastering_record where source_code=%s "
                                            f"and subject in ({marks(block)})", [holder_source, *block]):
                 stored[subject].append(body)
-        for lei, candidate in here:
-            for subject in by_value[lei]:
+        for value, candidate in here:
+            for subject in by_value[value]:
                 found.update((candidate, body) for body in [*held_here[subject], *stored[subject]])
         return list(found)
 
     def save_records(self, bound: dict) -> None:
         """The file's records with their masters, in one write. Older rows of the same subjects follow."""
-        self.insert("mastering_record", ("assertion_id", "subject", "entity_id", "bound_id", "source_code", "source_key", "lei", "body"),
-                    [(assertion, subject, bound.get(subject), bound.get(subject), source, key, lei, body)
-                     for assertion, subject, source, key, lei, body in self.staged])
+        self.insert("mastering_record", ("assertion_id", "subject", "entity_id", "bound_id", "source_code", "source_key", "match_value", "body"),
+                    [(assertion, subject, bound.get(subject), bound.get(subject), source, key, value, body)
+                     for assertion, subject, source, key, value, body in self.staged])
         older = []
         for block in blocks(sorted(bound)):
             older += [(bound[subject], assertion) for assertion, subject, entity in self.rows(
