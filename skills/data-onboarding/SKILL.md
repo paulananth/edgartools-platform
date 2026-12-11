@@ -479,10 +479,9 @@ These name today's sources only as examples; nothing above depends on them.
   ([HOSTED-LOADS](../data-operations/HOSTED-LOADS.md) names both steps) must hold each new table before its hosted load, or the readiness gate
   refuses the run.
 - **One identifier, two paddings:** when two sources write one identifier with
-  and without leading zeros (a CRD number), the declared grammar
-  (`rules/identifiers/`) cannot set the zeros aside; a normalizer version that
-  does (`normalize_identifier@crd-v2`) is code, a ticket and the operator's word.
-  The value stays stored as filed.
+  and without leading zeros (a CRD number), its declaration compares it with
+  `compared_as: {leading_zeros: dropped}` (`rules/identifiers/`), a new version
+  and a matching-rule change. The value stays stored as filed.
 - **An identifier a filer states about itself** (an LEI on an SEC form) joins records only where it is one to
   one in the files: count the keys per value both ways before making it a matching rule. A value several
   filers state (one LEI filed under several CIKs) is lookup only; a join by it puts distinct companies on one

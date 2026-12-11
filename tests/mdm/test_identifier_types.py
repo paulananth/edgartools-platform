@@ -160,6 +160,9 @@ PINNED = {
     ("name_id", 1): "8502b27bc2c3f9dc904ecc282c3dc1c3679fc54fb1729ca6d65a03861011cb24",
     ("name_place_id", 1): "f065c176badac85f9e06f29583064c036f6479bbf38afcfaf41093e7a9c93816",
     ("sec_cik", 1): "4d36540fac7c40fe774546db3b471ec4489b30a5bca75726134db9afe0656e1f",
+    ("sec_cik", 2): "c86b602112ca496ea385ee8f80660746d3bc9532fcab7b2b502f65ae0ff649be",
+    ("crd", 2): "62716b918026819ddc87971a73f9aedecbac4361f33e2bcbba8b296e6a8cdcb0",
+    ("bd_number", 1): "82643a7d44b3d6685b041ac17b166996ab356db5cf5668955102cf17a1b49a0a",
 }
 
 
@@ -280,6 +283,20 @@ def test_compared_as_names_how_a_matching_rule_compares():
     code = declared({"identifier": "widget", "version": 1, "parts": [{"length": 4, "characters": ["letters"]}],
                      "compared_as": {"case": "upper", "characters": ["digits", "letters"]}}, "widget")
     assert code.normalize(" ab-cd ") == "ABCD"
+
+
+def test_compared_as_keeps_any_decimal_digit_and_may_drop_leading_zeros():
+    number = {"identifier": "widget", "version": 1, "parts": [{"length": 1, "longest": 9, "characters": ["digits"]}]}
+    kept = declared({**number, "compared_as": {"characters": ["decimal digits"]}}, "widget")
+    assert kept.normalize(" 00-0123 ") == "000123"
+    assert kept.normalize("٣٢x") == "٣٢"  # a decimal digit of any script is kept as written
+    assert kept.normalize("1²") == "1"  # a superscript two is a number, not a decimal digit
+    dropped = declared({**number, "compared_as": {"characters": ["decimal digits"], "leading_zeros": "dropped"}},
+                       "widget")
+    assert dropped.normalize("000105958") == dropped.normalize("105958") == "105958"
+    assert dropped.normalize("8-0129") == "80129"
+    with pytest.raises(DeclarationError, match="leading_zeros"):
+        declared({**number, "compared_as": {"leading_zeros": "sometimes"}}, "widget")
 
 
 MADE = {"identifier": "pair_id", "version": 3, "refusal": "invalid_pair", "hash": "sha256",

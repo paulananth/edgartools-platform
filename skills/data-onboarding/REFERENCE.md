@@ -176,7 +176,7 @@ Contract and a matching rule).
 | `stand_ins` | Other values written for none, refused as kept (trimmed, and upper-cased when `case` is `upper`). |
 | `pad` | One character a kept value shorter than the parts' longest is left-padded with (`"0"`). |
 | `refusal` | The reason a refused value is set aside; default `invalid_<name>`. A wrong check digit is `<refusal>_checksum`. |
-| `compared_as` | How a matching rule compares two values: `case` and the `characters` kept (any other dropped). Default: the format's case, every character. |
+| `compared_as` | How a matching rule compares two values: `case`, the `characters` kept (any other dropped; `decimal digits` keeps a decimal digit of any script) and `leading_zeros` (`kept` or `dropped`, after the characters). Default: the format's case, every character, zeros kept. |
 
 **A normalizer that drops characters needs the reading to store the identifier without them.** The store keeps an
 identifier as the reading states it, and matching looks up the normalized form: a value stored with the dropped

@@ -198,7 +198,7 @@ CIK_RULE = {
 CIK_CONTRACT = {
     "authority": "SEC/EDGAR",
     "sources": ["sec.company.v1"],
-    "normalizer": "normalize_identifier@sec-cik-v1",
+    "normalizer": "normalize_identifier@sec_cik-v2",
     "claim": {"forward": 1, "reverse": 1},
     "compatibility": {"field": "kind", "predicate": "kind_equal@1"},
 }

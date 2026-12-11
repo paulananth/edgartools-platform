@@ -136,24 +136,33 @@ fn family(name: &str) -> Option<(Family, String)> {
     })
 }
 
-/// How a matching rule compares two values of a type: trimmed, upper-cased when asked, and only the kept
-/// characters (all of them when none are listed).
+/// How a matching rule compares two values of a type: trimmed, upper-cased when asked, only the kept characters
+/// (all of them when none are listed; `decimal_digits` keeps a decimal digit of any script), and the leading zeros
+/// dropped when asked.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(crate) struct Comparison {
     #[serde(default)]
     pub upper: bool,
     #[serde(default)]
     pub keep: Option<String>,
+    #[serde(default)]
+    pub decimal_digits: bool,
+    #[serde(default)]
+    pub drop_leading_zeros: bool,
 }
 
 impl Comparison {
     pub(crate) fn prepare(&self, text: &str) -> String {
         let trimmed = text.trim_matches(crate::text_transform::whitespace);
         let cased = if self.upper { crate::matching_values::prepare_uppercase(trimmed) } else { trimmed.into() };
-        match &self.keep {
-            Some(keep) => cased.chars().filter(|c| keep.contains(*c)).collect(),
+        let kept: String = match &self.keep {
+            Some(keep) => cased
+                .chars()
+                .filter(|c| keep.contains(*c) || (self.decimal_digits && get_general_category(*c) == G::DecimalNumber))
+                .collect(),
             None => cased,
-        }
+        };
+        if self.drop_leading_zeros { kept.trim_start_matches('0').into() } else { kept }
     }
 }
 
@@ -207,6 +216,36 @@ fn characters(list: Option<&Value>, what: &str) -> Result<(String, String), Stri
     Ok((allowed, class))
 }
 
+/// A declaration's `compared_as`: its `case`, the `characters` kept (`decimal digits` keeps a decimal digit of any
+/// script) and whether the `leading_zeros` are `kept` or `dropped`.
+fn comparison(c: &Map<String, Value>, where_: &str) -> Result<Comparison, String> {
+    if let Some(k) = c.keys().find(|k| !["case", "characters", "leading_zeros"].contains(&k.as_str())) {
+        return Err(format!("{where_}: `compared_as` holds case, characters and leading_zeros, not {k}"));
+    }
+    let drop_leading_zeros = match text(c, "leading_zeros") {
+        None if !c.contains_key("leading_zeros") => false,
+        Some("kept") => false,
+        Some("dropped") => true,
+        _ => return Err(format!("{where_}: compared_as `leading_zeros` is kept or dropped")),
+    };
+    let (keep, decimal_digits) = match c.get("characters") {
+        None => (None, false),
+        Some(Value::Array(list)) => {
+            let decimal = Value::from("decimal digits");
+            let rest: Vec<Value> = list.iter().filter(|v| **v != decimal).cloned().collect();
+            let found = rest.len() < list.len();
+            let keep = if found && rest.is_empty() {
+                String::new()
+            } else {
+                characters(Some(&Value::Array(rest)), &format!("{where_}: compared_as"))?.0
+            };
+            (Some(keep), found)
+        }
+        other => (Some(characters(other, &format!("{where_}: compared_as"))?.0), false),
+    };
+    Ok(Comparison { upper: case_upper(c, "case", false, where_)?, keep, decimal_digits, drop_leading_zeros })
+}
+
 fn case_upper(body: &Map<String, Value>, key: &str, default: bool, where_: &str) -> Result<bool, String> {
     match text(body, key) {
         None if !body.contains_key(key) => Ok(default),
@@ -241,15 +280,7 @@ impl Declared {
         };
         let compared = match body.get("compared_as") {
             None => None,
-            Some(Value::Object(c)) => {
-                if let Some(k) = c.keys().find(|k| *k != "case" && *k != "characters") {
-                    return Err(format!("{where_}: `compared_as` holds case and characters, not {k}"));
-                }
-                Some((case_upper(c, "case", false, &where_)?, match c.get("characters") {
-                    None => None,
-                    list => Some(characters(list, &format!("{where_}: compared_as"))?.0),
-                }))
-            }
+            Some(Value::Object(c)) => Some(comparison(c, &where_)?),
             _ => return Err(format!("{where_}: `compared_as` is a mapping")),
         };
         if made {
@@ -336,7 +367,7 @@ impl Declared {
             None => Vec::new(),
             Some(Value::Array(list)) if list.iter().all(|v| v.as_str().is_some_and(|v| !v.is_empty())) => list
                 .iter()
-                .map(|v| Comparison { upper, keep: None }.prepare(v.as_str().unwrap()))
+                .map(|v| Comparison { upper, ..Comparison::default() }.prepare(v.as_str().unwrap()))
                 .collect(),
             _ => return Err(format!("{where_}: `stand_ins` lists the values written for none")),
         };
@@ -353,11 +384,12 @@ impl Declared {
             _ => return Err(format!("{where_}: `pad` is the one character a short value is left-padded with")),
         };
         let shape = Regex::new(&format!("^(?:{pattern})$")).map_err(|e| format!("{where_}: {e}"))?;
-        let (compared_upper, keep) = compared.unwrap_or((upper, None));
+        let c = compared.unwrap_or(Comparison { upper, ..Comparison::default() });
         let summary = json!({
             "format": name, "refusal": refusal, "checksum_refusal": format!("{refusal}_checksum"),
             "normalizer": format!("normalize_identifier@{name}-v{version}"),
-            "compared_as": {"upper": compared_upper, "keep": keep},
+            "compared_as": {"upper": c.upper, "keep": c.keep, "decimal_digits": c.decimal_digits,
+                            "drop_leading_zeros": c.drop_leading_zeros},
             "family": family_name, "length": longest_total, "pattern": pattern,
         });
         Ok(Self {
@@ -375,7 +407,7 @@ impl Declared {
     pub(crate) fn format(&self, item: &Value) -> Result<String, String> {
         match &self.form {
             Form::Checked(c) => {
-                let value = Comparison { upper: c.upper, keep: None }.prepare(&python_text(item).unwrap_or_default());
+                let value = Comparison { upper: c.upper, ..Comparison::default() }.prepare(&python_text(item).unwrap_or_default());
                 if !c.shape.is_match(&value)
                     || c.stand_ins.contains(&value)
                     || (c.refuse_runs && value.chars().all(|ch| Some(ch) == value.chars().next()))
@@ -532,8 +564,22 @@ mod tests {
 
     #[test]
     fn compared_as_keeps_only_the_listed_characters() {
-        let c = Comparison { upper: true, keep: Some(format!("{DIGITS}{LETTERS}")) };
+        let c = Comparison { upper: true, keep: Some(format!("{DIGITS}{LETTERS}")), ..Comparison::default() };
         assert_eq!(c.prepare(" ab-12 c "), "AB12C");
+    }
+
+    #[test]
+    fn compared_as_keeps_any_decimal_digit_and_may_drop_leading_zeros() {
+        let declared = |compared: Value| {
+            comparison(compared.as_object().unwrap(), "rules/identifiers/x.yaml")
+        };
+        let kept = declared(json!({"characters": ["decimal digits"]})).unwrap();
+        assert_eq!(kept.prepare(" 00-0123 "), "000123");
+        assert_eq!(kept.prepare("\u{663}\u{662}x"), "\u{663}\u{662}");
+        let dropped = declared(json!({"characters": ["decimal digits"], "leading_zeros": "dropped"})).unwrap();
+        assert_eq!(dropped.prepare("000105958"), "105958");
+        assert_eq!(dropped.prepare("8-0129"), "80129");
+        assert!(declared(json!({"leading_zeros": "sometimes"})).unwrap_err().contains("kept or dropped"));
     }
 
     #[test]

@@ -82,18 +82,11 @@ class TestNormalizers:
         """EDGAR conformed names normalize `&`, so a declared list carries AND."""
         assert normalizer(CONFORMED, DOC)("Smith & Wesson") == "SMITH AND WESSON"
 
-    def test_a_cik_loses_its_leading_zeros(self):
-        assert (
-            normalizer("normalize_identifier@sec-cik-v1", DOC)("0000320193") == "320193"
-        )
-
     def test_a_cik_keeps_its_leading_zeros(self):
-        assert (
-            normalizer("normalize_identifier@sec-cik-v2", DOC)("0000320193") == "0000320193"
-        )
+        assert normalizer("normalize_identifier@sec_cik-v2", DOC)(" 0000320193 ") == "0000320193"
 
-    def test_a_crd_keeps_every_digit_in_version_1(self):
-        assert normalizer("normalize_identifier@crd-v1", DOC)("000105958") == "000105958"
+    def test_a_broker_dealer_number_keeps_every_digit(self):
+        assert normalizer("normalize_identifier@bd_number-v1", DOC)("8-00129") == "800129"
 
     def test_a_crd_written_with_leading_zeros_matches_one_written_without(self):
         """N-CEN writes a CRD as nine digits with leading zeros, Form ADV without them."""
