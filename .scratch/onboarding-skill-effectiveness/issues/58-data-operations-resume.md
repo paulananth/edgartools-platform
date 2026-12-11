@@ -1,7 +1,7 @@
 # data-operations: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 04, 22, 46, 52, 57
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify reuse, invalidation and blockers for the store generation, run and capture references, Rules version, stored counts and next action in [Resume from the source log](../../../skills/data-operations/OPERATIONALIZE.md#resume-from-the-source-log). Verified against the shared record and loader state contract. (2026-12-11 16:50 ET)
 - [x] Walk a staged stop after the Silver run but before independent readback. Identify the first unfinished action in [Staged interruption](#staged-interruption). (2026-12-11 16:50 ET)
 - [x] Compare unchanged evidence with a different store generation or intended input. Verify the distinction against retained Ownership replay and the scheduler and manifest cases below. (2026-12-11 16:50 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the resume guidance in [Resume Data Operations from the shared source log](https://github.com/paulananth/edgartools-platform/pull/2601). Twenty focused Hatchet checks, 199 documentation checks and 12 affected link checks passed. (2026-12-11 16:51 ET)
 - [x] Learning → skill: [Resume from the source log](../../../skills/data-operations/OPERATIONALIZE.md#resume-from-the-source-log) binds stored-result claims to the store generation and run evidence, not the run label or connection alone. Verified by the generation and retained replay cases. (2026-12-11 16:50 ET)
 
 ## Answer
