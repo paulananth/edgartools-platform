@@ -347,6 +347,11 @@ def compare_matching_values(command: Mapping):
         json.dumps(dict(command), ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
 
 
+def identifier_type(declaration: Mapping):
+    """One identifier declaration, checked once by Rust; its `format(value)` keeps or refuses a value."""
+    return source_contract.IdentifierType(json.dumps(dict(declaration), ensure_ascii=False, allow_nan=False))
+
+
 def apply_record_rules(command: Mapping):
     """Carry configured record tests and classification to Rust."""
     return json.loads(source_contract.apply_record_rules(

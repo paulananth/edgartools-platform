@@ -58,10 +58,10 @@ def declared(body: dict, name: str) -> IdentifierType:
         raise DeclarationError(f"rules/identifiers/{name}.yaml: `identifier` is the file's name")
     import json
 
-    from source_contract import IdentifierType as Engine
+    from edgar_warehouse.rules.source_engine import identifier_type
 
     try:
-        engine = Engine(json.dumps(body, ensure_ascii=False, allow_nan=False))
+        engine = identifier_type(body)
     except ValueError as error:
         raise DeclarationError(str(error)) from None
     found = json.loads(engine.summary())
