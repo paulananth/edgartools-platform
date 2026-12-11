@@ -152,6 +152,12 @@ build:
       columns: [{name: code, type: VARCHAR}]
       from: {code_set: iso-3166-countries, version: '1',
              sha256: be2cac317a9cfe8f31ab7e3124f42d5d84d93aefd3789f42d1d78b1e1302f052}
+    computed_from:  # the line items each computed input below is made from, which company_measure_input lists
+      columns: [{name: line_item, type: VARCHAR}, {name: part, type: VARCHAR}]
+      rows: [[fcf, ocf], [fcf, capex],
+             [operating_income_after_tax, operating_income], [operating_income_after_tax, pretax_income],
+             [operating_income_after_tax, income_tax],
+             [invested_capital, total_debt], [invested_capital, book_value], [invested_capital, cash]]
   lookups:
     company:  # each filer's SIC and place of incorporation; a filer with no Company master has no row
       source_code: sec.company.v1
@@ -439,6 +445,8 @@ build:
       - measure: m.measure
       - fiscal_year: y.fiscal_year
       - window_years: 1
+      - numerator: m.numerator
+      - denominator: m.denominator
       - null_reason:
           case:
             when:
@@ -485,6 +493,8 @@ build:
       - fiscal_year: y.fiscal_year
       - not_fs: {not: {is_null: nf.measure}}
       - format: f.format
+      - top_item: m.top
+      - balance_item: m.balance
       - top: t.value
       - top_reason: t.reason
       - balance: n.value
@@ -543,6 +553,7 @@ build:
       - measure: m.measure
       - fiscal_year: y.fiscal_year
       - window_years: m.window_years
+      - line_item: m.line_item
       - null_reason:
           case:
             when:
@@ -567,6 +578,76 @@ build:
     - from: {source: growth, as: r}
       columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
                 {window_years: r.window_years}, {null_reason: r.null_reason}, {value: r.value}, {currency: r.currency}]
+  # What each measure read (company_measure_input): each role, the line item it names and the year of it.
+  - name: used
+    union:
+    - from: {source: ratio, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
+                {window_years: r.window_years}, {role: r.numerator}, {line_item: r.numerator},
+                {input_fiscal_year: r.fiscal_year}]
+    - from: {source: ratio, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
+                {window_years: r.window_years}, {role: r.denominator}, {line_item: r.denominator},
+                {input_fiscal_year: r.fiscal_year}]
+    - from: {source: return_parts, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year}, {window_years: 1},
+                {role: {text: return}}, {line_item: r.top_item}, {input_fiscal_year: r.fiscal_year}]
+    - from: {source: return_parts, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year}, {window_years: 1},
+                {role: {text: balance}}, {line_item: r.balance_item}, {input_fiscal_year: r.fiscal_year}]
+    - from: {source: return_parts, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year}, {window_years: 1},
+                {role: {text: prior_balance}}, {line_item: r.balance_item},
+                {input_fiscal_year: {sub: [r.fiscal_year, 1]}}]
+    - from: {source: growth, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
+                {window_years: r.window_years}, {role: {text: end}}, {line_item: r.line_item},
+                {input_fiscal_year: r.fiscal_year}]
+    - from: {source: growth, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
+                {window_years: r.window_years}, {role: {text: start}}, {line_item: r.line_item},
+                {input_fiscal_year: {sub: [r.fiscal_year, r.window_years]}}]
+  # Each part a computed input was made from: its line items, and ROIC's tax rate with where it came from.
+  - name: computed_part
+    union:
+    - from: {source: company_line_item, as: i}
+      join: [{source: computed_from, as: c, 'on': {eq: [c.part, i.line_item]}}]
+      where: {not: {is_null: i.value}}  # a line item held with its null reason and no figure is no part
+      columns: [{company_key: i.company_key}, {fiscal_year: i.fiscal_year}, {line_item: c.line_item}, {part: c.part},
+                {value: {round: [i.value, 10]}}, {concept: i.concept}, {accession_number: i.accession_number},
+                {basis: {cast: [null, VARCHAR]}}]
+    - from: {source: operating_income_after_tax, as: o}
+      where: {not: {is_null: o.tax_rate}}
+      columns: [{company_key: o.company_key}, {fiscal_year: o.fiscal_year}, {line_item: o.line_item},
+                {part: {text: tax_rate}}, {value: o.tax_rate}, {concept: {cast: [null, VARCHAR]}},
+                {accession_number: {cast: [null, VARCHAR]}}, {basis: o.rate_source}]
+  # A role's own figure, when it has one, and each part of it.
+  - name: input_row
+    union:
+    - from: {source: used, as: u}
+      join:
+      - source: series
+        as: s
+        'on':
+          and:
+          - {eq: [s.company_key, u.company_key]}
+          - {eq: [s.fiscal_year, u.input_fiscal_year]}
+          - {eq: [s.line_item, u.line_item]}
+          - {not: {is_null: s.value}}
+      columns: [{company_key: u.company_key}, {measure: u.measure}, {fiscal_year: u.fiscal_year},
+                {window_years: u.window_years}, {role: u.role}, {part: {text: figure}},
+                {input_fiscal_year: u.input_fiscal_year}, {value: {round: [s.value, 10]}}, {concept: s.concept},
+                {accession_number: s.accession_number}, {basis: {cast: [null, VARCHAR]}}]
+    - from: {source: used, as: u}
+      join:
+      - source: computed_part
+        as: p
+        'on': {and: [{eq: [p.company_key, u.company_key]}, {eq: [p.fiscal_year, u.input_fiscal_year]},
+                     {eq: [p.line_item, u.line_item]}]}
+      columns: [{company_key: u.company_key}, {measure: u.measure}, {fiscal_year: u.fiscal_year},
+                {window_years: u.window_years}, {role: u.role}, {part: p.part},
+                {input_fiscal_year: u.input_fiscal_year}, {value: p.value}, {concept: p.concept},
+                {accession_number: p.accession_number}, {basis: p.basis}]
   select:
     from: {source: measured, as: m}
     columns:

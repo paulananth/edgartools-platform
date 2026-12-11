@@ -1,21 +1,15 @@
 """silver.derive: a silver table built from other silver tables (ticket 169).
 
-The unit's input names the table it writes (`silver`) and the table it reads (`reads`). A table whose spec declares its
-`build` is built from that declaration (`silver_writer.derived`), and the unit names no `build`. The others name their
-build (`input.keys.build`), written in Python:
-
-- `measure_inputs`: `company_measure_input`, the figures each measure read (`financials.measures`), each company's
-  statement format read from its Company master.
-
-A Python build rebuilds its whole table: a snapshot, and the writer removes any row a delivery lacks.
-A declared build in a store that holds the change list (`changed_partition`) rebuilds only the partitions it names
+The unit's input names the table it writes (`silver`) and the table it reads (`reads`), and the table is built from the
+`build` its spec declares (`silver_writer.derived`).
+A build in a store that holds the change list (`changed_partition`) rebuilds only the partitions it names
 and lands them within those partitions; a new or changed build names every partition when it is registered. `rebuild`
 builds a declared table with the tables taking its steps (`steps_of`), from one evaluation. The step
 runs only when the Change Journal names a changed file.
 A load that is one of several defers its builds (`deferred` in the unit's keys): the worker builds nothing, its receipt
 says so, and `rebuild` builds every derived table once after the loads (`silver derive`).
-The loader file's data database: its silver schema lands the rows and its MDM schema finds the master ids
-a build reads (the Python builds always read it; a declared build when it has lookups). The output is a receipt naming
+The loader file's data database: its silver schema lands the rows and its MDM schema finds the master fields
+a build with lookups reads. The output is a receipt naming
 the table's rows and a digest of its keys; the check reads the table back and compares.
 It does not recompute the query: the builds' own tests prove the arithmetic.
 """
@@ -33,26 +27,14 @@ def engines():
     return store_engine("silver"), store_engine("mdm") if configured("mdm") else None
 
 CHECK = "silver.derived"
-# build -> the table it writes; each build runs its query once and lands that one table
-BUILDS = {"measure_inputs": "company_measure_input"}
-# build -> the tables it reads; the first is the one its unit names (`reads`)
-SOURCES = {"measure_inputs": ("company_line_item",)}
 
 
-def _unit(envelope: dict) -> tuple[str | None, str, str]:
-    """The unit's build (None: declared in the table's spec), the table it writes and the table it reads. Its keys
-    also name the tables it writes (`silver`) and reads (`reads`), which its leases hold, so they must be the build's own."""
+def _unit(envelope: dict) -> tuple[str, str]:
+    """The table the unit writes and the table it reads; its leases hold both."""
     keys = envelope["keys"]
-    build = keys.get("build")
-    if build is None:
-        if not keys.get("silver") or not keys.get("reads"):
-            raise ValueError("silver.derive names the table it writes (silver) and the table it reads (reads)")
-        return None, keys["silver"], keys["reads"]
-    if build not in BUILDS:
-        raise ValueError(f"silver.derive builds one of {sorted(BUILDS)}")
-    if (keys.get("silver"), keys.get("reads")) != (BUILDS[build], SOURCES[build][0]):
-        raise ValueError(f"silver.derive {build} writes {BUILDS[build]} and reads {SOURCES[build][0]}")
-    return build, BUILDS[build], SOURCES[build][0]
+    if not keys.get("silver") or not keys.get("reads") or "build" in keys:
+        raise ValueError("silver.derive names the table it writes (silver) and the table it reads (reads), and no build")
+    return keys["silver"], keys["reads"]
 
 
 def _declared(sink, table: str, reads: str) -> dict:
@@ -92,12 +74,12 @@ def _floor(silver, sink, table: str, source: str, rows: int, *, keyed: bool) -> 
         raise ValueError(f"silver.{table} holds {strangers} companies that silver.{source} does not")
 
 
-def _keyed(sink, build: str | None, table: str, source: str) -> bool:
-    """Whether a table and the table it reads both hold companies (`company_key`): every Python build's tables do."""
-    return build is not None or all("company_key" in [c["name"] for c in sink.spec(name)["columns"]] for name in (table, source))
+def _keyed(sink, table: str, source: str) -> bool:
+    """Whether a table and the table it reads both hold companies (`company_key`)."""
+    return all("company_key" in [c["name"] for c in sink.spec(name)["columns"]] for name in (table, source))
 
 
-def _receipt(silver, sink, build: str | None, table: str) -> bytes:
+def _receipt(silver, sink, table: str) -> bytes:
     """The table as it stands: its rows and a digest of its keys (each as text)."""
     from sqlalchemy import select
 
@@ -107,54 +89,45 @@ def _receipt(silver, sink, build: str | None, table: str) -> bytes:
         keys = sorted(tuple(None if v is None else str(v) for v in row)
                       for row in conn.execute(select(*[held.c[k] for k in spec["key"]])))
     digest = hashlib.sha256(json.dumps(keys, separators=(",", ":")).encode()).hexdigest()
-    return json.dumps({"version": 1, "build": build or table, "table": spec["table"], "rows": len(keys),
+    return json.dumps({"version": 1, "build": table, "table": spec["table"], "rows": len(keys),
                        "keys_sha256": digest}, sort_keys=True, separators=(",", ":")).encode()
 
 
-def _deferred(build: str | None, table: str) -> bytes:
+def _deferred(table: str) -> bytes:
     """The receipt of a build left for after the loads."""
-    return json.dumps({"version": 1, "build": build or table, "table": table, "deferred": True},
+    return json.dumps({"version": 1, "build": table, "table": table, "deferred": True},
                       sort_keys=True, separators=(",", ":")).encode()
 
 
-def _make(silver, mdm, sink, build: str | None, table: str, reads: str, every: bool = False,
-          together: bool = False) -> bytes:
-    """One build, checked against what it read: the receipt of the table as it stands. `together`, a declared build
-    also lands the tables taking its steps (each checked by `_checked` after it)."""
-    from edgar_warehouse.financials import measures
+def _make(silver, mdm, sink, table: str, reads: str, every: bool = False, together: bool = False) -> bytes:
+    """One build, checked against what it read: the receipt of the table as it stands. `together`, the build also lands
+    the tables taking its steps (each checked by `_checked` after it)."""
     from edgar_warehouse.silver_writer import derived
 
-    if build is None:
-        _declared(sink, table, reads)
-        derived.run(silver, mdm, sink, table, together=together, every=every)
-    elif mdm is None:  # a measure's inputs read each company's statement format from its Company master
-        raise ValueError("silver.derive reads each company's master: source the loader file")
-    else:
-        measures.build(silver, sink, lambda keys: measures.from_company(mdm, keys), table=table)
-    return _checked(silver, sink, build, table, reads)
+    _declared(sink, table, reads)
+    derived.run(silver, mdm, sink, table, together=together, every=every)
+    return _checked(silver, sink, table, reads)
 
 
-def _checked(silver, sink, build: str | None, table: str, reads: str) -> bytes:
+def _checked(silver, sink, table: str, reads: str) -> bytes:
     """The receipt of a table as it stands, refused when its build gave no rows from a source that holds rows."""
-    receipt = _receipt(silver, sink, build, table)
-    _floor(silver, sink, table, reads, json.loads(receipt)["rows"], keyed=_keyed(sink, build, table, reads))
+    receipt = _receipt(silver, sink, table)
+    _floor(silver, sink, table, reads, json.loads(receipt)["rows"], keyed=_keyed(sink, table, reads))
     return receipt
 
 
-def builds(sink) -> list[tuple[str | None, str, list[str]]]:
-    """Every derived table the store registered, as (its Python build, or None when its spec declares it; the table;
-    the tables it reads), each after every derived table it reads, in the order found otherwise."""
+def builds(sink) -> list[tuple[str, list[str]]]:
+    """Every derived table the store registered, as (the table, the tables it reads), each after every derived table it
+    reads, in the order found otherwise."""
     from edgar_warehouse.silver_writer.storage import registered
 
     held = {row["spec"]["table"]: row["spec"] for row in registered(sink.engine)}
-    pending = [(None, table, spec["build"]["reads"]) for table, spec in held.items()
-               if spec.get("build") and table not in BUILDS.values()]
-    pending += [(build, table, list(SOURCES[build])) for build, table in BUILDS.items()]
-    pending = [item for item in pending if {item[1], *item[2]} <= set(held)]  # a store builds only the tables it registered
+    pending = [(table, spec["build"]["reads"]) for table, spec in held.items() if spec.get("build")]
+    pending = [item for item in pending if {item[0], *item[1]} <= set(held)]  # a store builds only the tables it registered
     ordered = []
     while pending:
-        waiting = {table for _, table, _ in pending}
-        ready = [item for item in pending if not set(item[2]) & (waiting - {item[1]})]
+        waiting = {table for table, _ in pending}
+        ready = [item for item in pending if not set(item[1]) & (waiting - {item[0]})]
         if not ready:
             raise ValueError(f"Derived tables read each other in a cycle: {sorted(waiting)}")
         ordered += ready
@@ -172,11 +145,11 @@ def rebuild(silver, mdm, every: bool = False) -> dict:
 
     sink, built = DatabaseSink(silver), {}
     plan = builds(sink)
-    first_read = {table: reads[0] for _, table, reads in plan}
-    owner_of = {table: steps["table"] for _, table, _ in plan
+    first_read = {table: reads[0] for table, reads in plan}
+    owner_of = {table: steps["table"] for table, _ in plan
                 if isinstance(steps := (sink.spec(table).get("build") or {}).get("steps_of"), dict)}
-    planned = {table for _, table, _ in plan}
-    for build, table, reads in plan:
+    planned = {table for table, _ in plan}
+    for table, reads in plan:
         if owner_of.get(table) in planned:
             continue  # built with the table whose steps it takes
         with silver.connect() as conn:
@@ -184,10 +157,9 @@ def rebuild(silver, mdm, every: bool = False) -> dict:
                    for read in reads):
                 continue
         takers = [taker for taker, owner in owner_of.items() if owner == table and taker in planned]
-        built[table] = json.loads(_make(silver, mdm, sink, build, table, reads[0], every=every,
-                                        together=bool(takers)))["rows"]
+        built[table] = json.loads(_make(silver, mdm, sink, table, reads[0], every=every, together=bool(takers)))["rows"]
         for taker in takers:
-            built[taker] = json.loads(_checked(silver, sink, None, taker, first_read[taker]))["rows"]
+            built[taker] = json.loads(_checked(silver, sink, taker, first_read[taker]))["rows"]
     return built
 
 
@@ -196,12 +168,12 @@ def execute(envelope: dict, artifacts) -> dict:
 
     if set(envelope["checks"]) != {CHECK}:
         raise ValueError(f"silver.derive verifies {CHECK} only")
-    build, table, reads = _unit(envelope)
+    table, reads = _unit(envelope)
     if envelope["keys"].get("deferred"):
-        return artifacts.put_bytes(envelope["output"], _deferred(build, table))
+        return artifacts.put_bytes(envelope["output"], _deferred(table))
     silver, mdm = engines()
     try:
-        return artifacts.put_bytes(envelope["output"], _make(silver, mdm, DatabaseSink(silver), build, table, reads))
+        return artifacts.put_bytes(envelope["output"], _make(silver, mdm, DatabaseSink(silver), table, reads))
     finally:
         silver.dispose()
         if mdm is not None:
@@ -213,18 +185,18 @@ def check(envelope: dict, artifacts) -> tuple[dict, list]:
 
     if envelope["candidate"]["uri"] != envelope["output"]:
         raise ValueError("Candidate URI differs from the intended output")
-    build, table, reads = _unit(envelope)
+    table, reads = _unit(envelope)
     if envelope["keys"].get("deferred"):
-        if artifacts.verified(envelope["candidate"]) != _deferred(build, table):
+        if artifacts.verified(envelope["candidate"]) != _deferred(table):
             raise ValueError("The receipt differs from a deferred build's")
         return {CHECK: True}, []
     silver, _ = engines()
     try:
         sink = DatabaseSink(silver)
-        held = _receipt(silver, sink, build, table)
+        held = _receipt(silver, sink, table)
         if artifacts.verified(envelope["candidate"]) != held:
             raise ValueError("The receipt differs from the table silver holds")
-        _floor(silver, sink, table, reads, json.loads(held)["rows"], keyed=_keyed(sink, build, table, reads))
+        _floor(silver, sink, table, reads, json.loads(held)["rows"], keyed=_keyed(sink, table, reads))
     finally:
         silver.dispose()
     return {CHECK: True}, []

@@ -12,7 +12,6 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.financials import measures
 from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import database as silver
 from edgar_warehouse.silver_writer import derived
@@ -33,15 +32,11 @@ TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-compa
 
 # A table whose spec declares its build: the unit names the table and the table it reads, and no build.
 DECLARED = {"company_line_item": "company_fact", "company_line_item_input": "company_fact",
-            "company_measure": "company_line_item"}
+            "company_measure": "company_line_item", "company_measure_input": "company_line_item"}
 
 
 def envelope(unit, checks=("silver.derived",)):
-    if unit in DECLARED:
-        keys = {"unit": unit, "silver": unit, "reads": DECLARED[unit]}
-    else:
-        keys = {"unit": unit, "build": unit, "silver": silver_derive.BUILDS.get(unit),
-                "reads": (silver_derive.SOURCES.get(unit) or [None])[0]}
+    keys = {"unit": unit, "silver": unit, "reads": DECLARED[unit]}
     return {"checks": list(checks), "output": f"memory://{unit}.json", "keys": keys,
             "input": {"uri": "memory://in.json", "sha256": "invented"}}
 
@@ -62,8 +57,6 @@ def silver_store(postgres, monkeypatch):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         monkeypatch.setattr(silver_derive, "engines", lambda: (runtime, Master()))
         monkeypatch.setattr(runtime, "dispose", lambda: None)
-        monkeypatch.setattr(measures, "from_company", lambda mdm, keys: {k: measure_tests.COMPANIES[k] for k in keys
-                                                                         if k in measure_tests.COMPANIES})
         monkeypatch.setattr(derived, "masters", lambda mdm, source, keys, fields: {
             k: dict(zip(fields, measure_tests.COMPANIES[k])) for k in keys if k in measure_tests.COMPANIES})
         yield runtime
@@ -97,10 +90,9 @@ def test_the_verifier_refuses_a_table_that_no_longer_matches_its_receipt(silver_
 
 def test_a_build_without_the_master_database_is_refused(silver_store, monkeypatch):
     monkeypatch.setattr(silver_derive, "engines", lambda: (silver_store, None))
-    with pytest.raises(ValueError, match="reads each company.s master: source the loader file"):
-        silver_derive.execute(envelope("measure_inputs"), Artifacts())
-    with pytest.raises(ValueError, match="reads its keys' masters \\(company\\): source the loader file"):
-        silver_derive.execute(envelope("company_measure"), Artifacts())
+    for table in ("company_measure", "company_measure_input"):
+        with pytest.raises(Blocked, match="reads its keys' masters \\(company\\): source the loader file"):
+            silver_derive.execute(envelope(table), Artifacts())
 
 
 def test_measures_are_rebuilt_from_the_line_items(silver_store):
@@ -115,18 +107,20 @@ def test_measures_are_rebuilt_from_the_line_items(silver_store):
 def test_each_input_table_is_its_own_build_over_the_same_query(silver_store):
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
     land(PostgresSink(silver_store), "company_line_item", copy.deepcopy(measure_tests.LINES))
-    for build, table in (("company_line_item_input", "company_line_item_input"), ("measure_inputs", "company_measure_input")):
+    for table in ("company_line_item_input", "company_measure_input"):
         store = Artifacts()
-        out = silver_derive.execute(envelope(build), store)
+        out = silver_derive.execute(envelope(table), store)
         receipt = json.loads(store.written[out["uri"]])
         with silver_store.connect() as conn:
             held = conn.execute(text(f"SELECT count(*) FROM silver.{table}")).scalar()
         assert receipt["table"] == table and receipt["rows"] == held > 0
 
 
-def test_an_unknown_build_or_check_is_refused(silver_store):
-    with pytest.raises(ValueError, match="builds one of"):
-        silver_derive.execute(envelope("other"), Artifacts())
+def test_a_unit_naming_a_build_or_another_check_is_refused(silver_store):
+    named = envelope("company_measure")
+    named["keys"]["build"] = "measures"
+    with pytest.raises(ValueError, match="names the table it writes .silver. and the table it reads .reads., and no build"):
+        silver_derive.execute(named, Artifacts())
     with pytest.raises(ValueError, match="verifies silver.derived only"):
         silver_derive.execute(envelope("company_line_item", checks=("x",)), Artifacts())
 
@@ -138,11 +132,7 @@ def test_a_build_that_gives_no_rows_from_a_source_that_holds_rows_is_refused(sil
         silver_derive.execute(envelope("company_line_item"), Artifacts())
 
 
-def test_a_unit_that_names_other_tables_than_its_build_is_refused(silver_store):
-    wrong = envelope("measure_inputs")
-    wrong["keys"]["reads"] = "company_fact"
-    with pytest.raises(ValueError, match="writes company_measure_input and reads company_line_item"):
-        silver_derive.execute(wrong, Artifacts())
+def test_a_unit_that_names_another_table_than_its_build_reads_is_refused(silver_store):
     declared = envelope("company_line_item")
     declared["keys"]["reads"] = "company_line_item"
     with pytest.raises(ValueError, match="reads .*, not company_line_item"):
@@ -288,8 +278,8 @@ def test_a_links_build_whose_inputs_and_tables_are_unchanged_does_nothing_and_an
             assert conn.scalar(text("SELECT count(*) FROM silver.relationship")) == 1
 
 
-def test_the_worker_no_longer_builds_links():
-    with pytest.raises(ValueError, match="silver.derive builds one of"):
+def test_the_worker_builds_no_links():
+    with pytest.raises(ValueError, match="and no build"):
         silver_derive._unit({"keys": {"build": "links", "silver": "relationship", "reads": "mastering_record"}})
 
 
@@ -399,4 +389,6 @@ def test_a_rebuild_builds_a_table_with_the_tables_taking_its_steps_from_one_eval
     built = silver_derive.rebuild(silver_store, Master())
 
     assert evaluated.count("company_line_item") == 1 and "company_line_item_input" not in evaluated
+    assert evaluated.count("company_measure") == 1 and "company_measure_input" not in evaluated
     assert built["company_line_item"] > 0 and built["company_line_item_input"] > 0
+    assert built["company_measure"] > 0 and built["company_measure_input"] > 0
