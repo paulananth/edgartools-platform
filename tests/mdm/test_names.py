@@ -7,12 +7,11 @@ data (`.scratch/company-mastering/research/08-draft-rule.md`).
 import pytest
 
 from edgar_warehouse.mdm.names import (
-    edgar_jurisdiction,
+    reference_code,
     jurisdictions_agree,
     jurisdictions_conflict,
     legal_form_key,
     postal_codes_agree,
-    sec_legal_form_key,
 )
 from edgar_warehouse.mdm.primitives import NORMALIZERS
 
@@ -31,7 +30,7 @@ class TestTheLegalFormIsKept:
         ],
     )
     def test_one_entity_spelled_two_ways_has_one_key(self, sec, gleif):
-        assert sec_legal_form_key(sec) == legal_form_key(gleif)
+        assert legal_form_key(sec, remove_tag=True) == legal_form_key(gleif)
 
     @pytest.mark.parametrize(
         ("sec", "gleif"),
@@ -44,25 +43,23 @@ class TestTheLegalFormIsKept:
         ],
     )
     def test_a_parent_and_its_subsidiary_keep_two_keys(self, sec, gleif):
-        assert sec_legal_form_key(sec) != legal_form_key(gleif)
+        assert legal_form_key(sec, remove_tag=True) != legal_form_key(gleif)
 
     def test_sec_drops_its_state_tag_and_gleif_keeps_its_name(self):
         assert (
-            sec_legal_form_key("ZEPHYR QUILL INC /DE/")
+            legal_form_key("ZEPHYR QUILL INC /DE/", remove_tag=True)
             == "ZEPHYR QUILL INC"
         )
         # A GLEIF legal name is never a SEC conformed name, so a slash stays text.
         assert legal_form_key("X /DE/") == "X DE"
 
     def test_a_blank_name_has_no_key(self):
-        assert sec_legal_form_key(None) == ""
+        assert legal_form_key(None, remove_tag=True) == ""
         assert legal_form_key("  ") == ""
 
     def test_both_are_registered_versioned_normalizers(self):
         assert NORMALIZERS["normalize_text@legal-form-kept-v1"] is legal_form_key
-        assert (
-            NORMALIZERS["normalize_text@sec-legal-form-kept-v1"] is sec_legal_form_key
-        )
+        assert NORMALIZERS["normalize_text@sec-legal-form-kept-v1"]("X INC /DE/") == legal_form_key("X INC /DE/", remove_tag=True)
 
 
 class TestEdgarCodesBecomeIso:
@@ -71,11 +68,11 @@ class TestEdgarCodesBecomeIso:
         [("ca", "US-CA")],
     )
     def test_a_known_code(self, code, iso):
-        assert edgar_jurisdiction(code) == iso
+        assert reference_code(code) == iso
 
     @pytest.mark.parametrize("code", [None, "", "XX", "I9", "??"])
     def test_an_unknown_code_is_none(self, code):
-        assert edgar_jurisdiction(code) is None
+        assert reference_code(code) is None
 
 
 class TestJurisdictionsAgree:
@@ -143,7 +140,7 @@ class TestJurisdictionsConflict:
         ],
     )
     def test_two_definite_places_conflict(self, sec, gleif):
-        assert jurisdictions_conflict(sec, gleif, sec_business_country="US")
+        assert jurisdictions_conflict(sec, gleif, left_country="US")
 
     @pytest.mark.parametrize(
         ("sec", "gleif"),
@@ -157,11 +154,11 @@ class TestJurisdictionsConflict:
         ],
     )
     def test_no_conflict(self, sec, gleif):
-        assert not jurisdictions_conflict(sec, gleif, sec_business_country="US")
+        assert not jurisdictions_conflict(sec, gleif, left_country="US")
 
     def test_a_us_state_both_other_sources_contradict_is_set_aside(self):
         # Shell: SEC's state of incorporation reads "DC", but SEC's own business
         # address and GLEIF's jurisdiction both put Shell in Britain.
-        assert not jurisdictions_conflict("US-DC", "GB", sec_business_country="GB")
-        assert jurisdictions_conflict("US-DC", "GB", sec_business_country="US")
-        assert jurisdictions_conflict("US-DC", "GB", sec_business_country=None)
+        assert not jurisdictions_conflict("US-DC", "GB", left_country="GB")
+        assert jurisdictions_conflict("US-DC", "GB", left_country="US")
+        assert jurisdictions_conflict("US-DC", "GB", left_country=None)

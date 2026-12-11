@@ -26,7 +26,7 @@ from types import MappingProxyType
 from typing import Any
 
 from .identifier_types import COMPARISONS, TYPES
-from .names import legal_form_key, sec_legal_form_key
+from .names import legal_form_key
 from .store import Conflict
 
 
@@ -66,10 +66,10 @@ NORMALIZERS: dict[str, Callable[[Any], str]] = {
     "normalize_identifier@sec-cik-v2": partial(prepare_matching_value, "normalize_identifier@sec-cik-v2"),
     "normalize_identifier@crd-v1": partial(prepare_matching_value, "normalize_identifier@crd-v1"),
     "normalize_identifier@crd-v2": partial(prepare_matching_value, "normalize_identifier@crd-v2"),
-    # Ticket 08: a name with its legal form kept, for the SEC-to-GLEIF
-    # matching rule. SEC's variant drops the state tag of a conformed name.
+    # A name with its legal form kept, for a name-matching rule; the second also drops the trailing state tag a
+    # conformed name carries.
     "normalize_text@legal-form-kept-v1": legal_form_key,
-    "normalize_text@sec-legal-form-kept-v1": sec_legal_form_key,
+    "normalize_text@sec-legal-form-kept-v1": partial(legal_form_key, remove_tag=True),
 }
 # Ticket 81: each declared identifier type's normalizer, by its versioned name;
 # a declared name never replaces a hand-written one.

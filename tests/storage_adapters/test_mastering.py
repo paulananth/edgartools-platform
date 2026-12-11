@@ -720,6 +720,14 @@ def placed_filer(*, revision=1, name="INVENTED CO"):
                      provenance={"matching": {"address": ADDRESS, "business_country": "US"}})
 
 
+def right(entity, spec):
+    """The right record as the passes read it, holding one invented name."""
+    from edgar_warehouse.mdm import waterfall_passes
+
+    return waterfall_passes.right_of(entity, frozenset({"INVENTED CO"}), spec["comparison"],
+                                     waterfall_passes.normalizer(spec["right_normalizer"]), eligible=True)
+
+
 def placed_entity():
     return assertion(source_code=GLEIF, record_key=LEI, publication_key="invented", revision=1,
                      effective_at="2026-09-01T00:00:00+00:00", kind="company", identifiers={"lei": LEI},
@@ -740,8 +748,7 @@ def joined(db, *, gleif_first=False):
         merge.merge_file(db, COMPANY, [entity])  # it creates its own Company: the pair cannot join it afterwards
     merge.merge_file(db, COMPANY, [filer])
     found = waterfall.assignments(
-        waterfall.stored_filers(db, SEC), [waterfall_passes.entity_of(entity, frozenset({"INVENTED CO"}), eligible=True)],
-        spec["passes"], gleif_addresses=Counter(), over_shared=spec["over_shared"])
+        waterfall.stored_lefts(db, SEC, spec), [right(entity, spec)], spec, right_addresses=Counter())
     merge.apply_pairs(db, COMPANY, SEC, found)
     if not gleif_first:
         merge.merge_file(db, COMPANY, [entity])  # a load's order: the pair is applied first, so the record joins
@@ -766,8 +773,7 @@ def test_the_pass_pairs_and_the_merge_joins_the_company_when_the_pair_comes_firs
         assert len(live(db)) == (2 if gleif_first else 1)
 
         found = waterfall.assignments(
-            waterfall.stored_filers(db, SEC), [waterfall_passes.entity_of(entity, frozenset({"INVENTED CO"}), eligible=True)],
-            spec["passes"], gleif_addresses=Counter(), over_shared=spec["over_shared"])
+            waterfall.stored_lefts(db, SEC, spec), [right(entity, spec)], spec, right_addresses=Counter())
         assert set(found) == {"0000000017"}
         merge.apply_pairs(db, COMPANY, SEC, found)
         if not gleif_first:
@@ -845,9 +851,8 @@ def test_changed_pair_evidence_is_retained_when_its_lookup_key_already_exists(da
         from edgar_warehouse.mdm import waterfall_passes, waterfall
         entity = placed_entity()
         spec = waterfall_passes.spec(POLICY)
-        [answer] = waterfall.assignments([waterfall_passes.filer_of(filer)],
-            [waterfall_passes.entity_of(entity, frozenset({"INVENTED CO"}), eligible=True)], spec["passes"],
-            gleif_addresses=Counter(), over_shared=spec["over_shared"]).values()
+        [answer] = waterfall.assignments(waterfall.lefts_from_records([filer], spec), [right(entity, spec)], spec,
+                                         right_addresses=Counter()).values()
         original = {**answer, "last_update": "2026-08-01T00:00:00Z"}
         updated = {**original, "last_update": "2026-09-01T00:00:00Z"}
         assert merge.apply_pairs(db, COMPANY, SEC, {"0000000017": original})["records"] == 1

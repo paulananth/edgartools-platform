@@ -68,20 +68,26 @@ def exact_namespaces(settings: "Settings") -> list[str]:
 
 
 def name_keys(record: dict, namespaces=(NAME_ID,)) -> list[tuple]:
-    """The LEI the waterfall pass paired the record with, and its exact name ids, so a name match is a lookup."""
-    found = ((record.get("provenance") or {}).get("matching") or {}).get("name_count") or {}
-    paired = (found.get("cascade") or {}).get("lei")
+    """The right id the waterfall pass paired the record with (where the pair comparison keeps it), and its exact name
+    ids, so a name match is a lookup."""
+    comparison = matching.comparison_profile({})
+    found = ((record.get("provenance") or {}).get("matching") or {}).get(comparison["name_count_field"]) or {}
+    paired = (found.get(comparison["waterfall_field"]) or {}).get(comparison["waterfall_identifier_field"])
     exact = [(role_of(ns), reference_of(record, ns)) for ns in namespaces]
     return [(role, value, record["subject"]) for role, value in (("cascade", paired), *exact)
             if isinstance(value, str) and value]
 
 
-def apply_pairs(store, settings: Settings, source_code: str, pairs: dict[str, dict], *, source_records=None) -> dict:
-    """Retain the waterfall answer on the selected original assertions and merge its lookup keys.
+def apply_pairs(store, settings: Settings, source_code: str, pairs: dict[str, dict], *, source_records=None,
+                comparison: dict | None = None) -> dict:
+    """Retain the waterfall answer on the selected original assertions and merge its lookup keys. `comparison` is the
+    pair comparison the answer was made by (the default one unless named).
 
     An unchanged pair and its evidence need no replay; a later publication's changed evidence
     is retained even when its lookup key is already present.
     """
+    comparison = comparison or matching.comparison_profile({})
+    answer, namespace = comparison["waterfall_identifier_field"], comparison["identifier_namespace"]
     held = {(subject, value) for value, subject in store.rows("select value,subject from mastering_name_key where role='cascade'")}
     changed = []
     if source_records is None:
@@ -94,9 +100,9 @@ def apply_pairs(store, settings: Settings, source_code: str, pairs: dict[str, di
             raise ValueError("A pair application uses only the selected source and identity kind")
         pair = pairs.get(record["record_key"])
         if pair:
-            expected = {"version": matching.waterfall_passes.VERSION, **pair}
+            expected = {"version": comparison["waterfall_version"], **pair}
             existing = (((record.get("provenance") or {}).get("matching") or {}).get("name_count") or {}).get("cascade")
-            if (record["subject"], pair["lei"]) in held and existing == expected:
+            if (record["subject"], pair[answer]) in held and existing == expected:
                 continue
             matching_ = record.setdefault("provenance", {}).setdefault("matching", {})
             found = matching_.get("name_count") or {}
@@ -107,7 +113,7 @@ def apply_pairs(store, settings: Settings, source_code: str, pairs: dict[str, di
     # Pair evidence, lookup keys and released waiters are one transaction. A retry must never
     # see a finished pair whose waiting-record release failed after a separate commit.
     return merge_file(store, settings, changed, again=True, record_updates=changed,
-                      release_identifiers={("lei", pairs[r["record_key"]]["lei"]) for r in changed})
+                      release_identifiers={(namespace, pairs[r["record_key"]][answer]) for r in changed})
 
 
 def set_aside(store, records: list[dict], quiet: dict) -> None:
@@ -366,7 +372,7 @@ def merge_masters(store, settings: Settings, decision: dict, keep: str, gone: st
 
 def _name_paired(store, settings: Settings, records) -> list[str]:
     """The records of this file that a name rule holds a pair for. The engine lets such a record wait for the rule and
-    never create a master, since the pair says it is one that exists (the SEC filer's GLEIF twin)."""
+    never create a master, since the pair says it is one that exists."""
     paired = set()
     for rule in _rules(settings):
         holders = sorted(r["subject"] for r in records if r["source_code"] == rule["holder_source"])

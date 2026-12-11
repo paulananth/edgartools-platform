@@ -190,13 +190,13 @@ def _blank_values(record, args) -> list[str]:
 def _name_state_marker(record, args) -> list[str]:
     """SEC's state tag ("APPLIED MATERIALS INC /DE") fills an empty state of
     incorporation. Only a US state code counts; "/ADR/" and "/NEW/" do not."""
-    from .names import edgar_jurisdiction
+    from .names import reference_code
 
     target = args["target"]
     if _get(record, target) not in (None, ""):
         return []
     found = _US_STATE_TAG.search(str(_get(record, args["name"]) or "").upper())
-    place = edgar_jurisdiction(found.group(1)) if found else None
+    place = reference_code(found.group(1)) if found else None
     if not place or not place.startswith("US-"):
         return []
     _set(record, target, found.group(1))

@@ -85,15 +85,20 @@ def _validate(body):
         or body["default_pair_comparison"] not in comparisons):
         raise ValueError("Mastering pair comparison names configured selectors and a compatibility profile")
     for pair in comparisons.values():
-        _validate_pair_comparison(pair, kinds)
+        _validate_pair_comparison(pair, kinds, references)
     return body
 
 
-def _validate_pair_comparison(pair, kinds):
+def _validate_pair_comparison(pair, kinds, references):
     text_fields = {"name_field", "identifier_namespace", "name_count_field", "waterfall_field", "waterfall_identifier_field",
-                   "eligibility_kind", "status_field", "registration_status_field"}
+                   "eligibility_kind", "status_field", "registration_status_field", "left_country_field",
+                   "right_last_update_field", "eligibility_test", "name_count_reading", "waterfall_version"}
     list_fields = {"eligibility_categories", "left_address_fields", "right_address_fields"}
     optional = {"left_jurisdiction_field", "right_jurisdiction_field"}  # the fields a `jurisdiction` part compares
+    if isinstance(pair, dict) and "left_jurisdiction_table" in pair:
+        if pair["left_jurisdiction_table"] not in references:
+            raise ValueError("Mastering pair comparison reads its left jurisdiction through a configured reference table")
+        pair = {k: v for k, v in pair.items() if k != "left_jurisdiction_table"}
     if (not isinstance(pair, dict) or not (text_fields | list_fields) <= set(pair) <= text_fields | list_fields | optional
         or any(not isinstance(pair[key], str) or not pair[key] or pair[key].strip() != pair[key]
                for key in text_fields | (optional & set(pair)))

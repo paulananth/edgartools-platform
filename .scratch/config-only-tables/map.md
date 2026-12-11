@@ -37,6 +37,8 @@ filled using only configuration").
 - [company_measure and company_measure_input are built from their specs and measures.yaml](issues/04-company-measure-by-configuration.md): RDM code sets and the Company master as values and lookups, both tables from one evaluation, both files' checks the specs' refusals (the engine gains `matches`); equal to the measures SQL on 368 filers' line items; `edgar_warehouse/financials/` is gone.
 - [The derived builds are subpipelines of rules/load-jobs.yaml](issues/05-derived-builds-are-load-jobs.md): no subpipeline; every load's finish (`silver derive`) builds the declared tables once every master is in, proved on a disposable store.
 
+- [The SEC and GLEIF fields the matching reads come from the pair comparison, not from Python](issues/07-name-matching-reads-declared-fields.md): the waterfall reads a left and a right record by the declared pair comparison; no source or field is named in its code; 7,069 pairs identical on real records.
+
 ## Not yet specified
 
 - The silver spec's logical types are validated and mapped by `spec.postgres_type` and its `POSTGRES` table, a

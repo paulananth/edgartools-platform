@@ -379,7 +379,7 @@ rules:
 # what it compares (operator, 2026-11-03: no pass numbers). Both name passes are
 # `waterfall_pass@1` (operator, 2026-11-10 12:12 ET: "use waterfall"; 2026-11-17: "Fix 11").
 - rule_id: sec-gleif-name-city-or-postcode
-  version: 2026-11-17.name-and-city-or-postcode
+  version: 2026-12-11.name-and-city-or-postcode
   family: name_binding
   source: gleif.level1.v1
   holder_source: sec.company.v1
@@ -396,8 +396,8 @@ rules:
         - postcode
       over_shared: 25
       refused_flags: []
-      sec_normalizer: normalize_text@sec-legal-form-kept-v1
-      gleif_normalizer: normalize_text@legal-form-kept-v1
+      left_normalizer: normalize_text@sec-legal-form-kept-v1
+      right_normalizer: normalize_text@legal-form-kept-v1
   - primitive: gleif_entity_eligible@1
     args:
       categories:
@@ -418,7 +418,7 @@ rules:
 # (ticket 250). A LAPSED registration of an ACTIVE entity counts, as in the pass above ("Yes"). Two earlier passes
 # that compared less were deleted for adding too few links to prove.
 - rule_id: sec-gleif-name-jurisdiction
-  version: 2026-11-17.name-and-state-of-incorporation
+  version: 2026-12-11.name-and-state-of-incorporation
   family: name_binding
   source: gleif.level1.v1
   holder_source: sec.company.v1
@@ -434,8 +434,8 @@ rules:
       - jurisdiction
       over_shared: 25
       refused_flags: []
-      sec_normalizer: normalize_text@sec-legal-form-kept-v1
-      gleif_normalizer: normalize_text@legal-form-kept-v1
+      left_normalizer: normalize_text@sec-legal-form-kept-v1
+      right_normalizer: normalize_text@legal-form-kept-v1
   - primitive: gleif_entity_eligible@1
     args:
       categories:

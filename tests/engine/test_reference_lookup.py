@@ -7,7 +7,7 @@ import pytest
 from edgar_warehouse.rules import files
 from tests.support import place_codes
 from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.mdm.names import edgar_jurisdiction
+from edgar_warehouse.mdm.names import reference_code
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
 from edgar_warehouse.workers import source_read
 
@@ -26,7 +26,7 @@ def test_all_sec_place_codes_and_conversion_cases_match_retained_jurisdiction():
     values += [None, "", "unknown", "XX", True, False, 1, 1.2, [], {}, ["DE"], "ｄｅ", "ß", "ﬀ"]
     result = SourceEngine(contract()).read(b"".join(json.dumps({"code": code}).encode() + b"\n" for code in values))
     assert result.deferred == []
-    assert result.tables["rows"] == [{"jurisdiction": edgar_jurisdiction(code)} for code in values]
+    assert result.tables["rows"] == [{"jurisdiction": reference_code(code)} for code in values]
 
 
 def test_exact_keys_and_explicit_case_do_not_change_default_text():

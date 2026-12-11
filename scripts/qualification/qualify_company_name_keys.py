@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import partial
 from copy import deepcopy
 import hashlib
 import json
@@ -67,7 +68,7 @@ def main():
             raise ValueError(f"Capture receipt mismatch: {ref['key']}")
         raw = json.loads(data)
         values = [raw.get('name'), *[row.get('name') for row in raw.get('formerNames', [])]]
-        keys = verify(engines[0], values, names.sec_legal_form_key)
+        keys = verify(engines[0], values, partial(names.legal_form_key, remove_tag=True))
         verify(engines[1], values, names.legal_form_key)
         digest.update(json.dumps(keys, ensure_ascii=False, separators=(',', ':')).encode() + b'\n')
         evidence.append({'key': ref['key'], 'sha256': ref['sha256'], 'names': len(values)})
@@ -78,14 +79,14 @@ def main():
             values = [chr(n) for n in range(start, min(start + 4096, 0x110000)) if not 0xD800 <= n <= 0xDFFF]
             if not values:
                 continue
-            for engine, oracle in zip(engines, [names.sec_legal_form_key, names.legal_form_key]):
+            for engine, oracle in zip(engines, [partial(names.legal_form_key, remove_tag=True), names.legal_form_key]):
                 verify(engine, values, oracle)
             scalar_count += len(values)
     fault = deepcopy(contracts[0])
     del fault['read']['tables']['names']['columns']['key']['text']['transforms'][1]
     fault_engine = source_engine.SourceEngine(fault)
     try:
-        verify(fault_engine, ['A INC /DE/'], names.sec_legal_form_key)
+        verify(fault_engine, ['A INC /DE/'], partial(names.legal_form_key, remove_tag=True))
     except ValueError:
         fault_detected = True
     else:

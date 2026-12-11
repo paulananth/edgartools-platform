@@ -31,6 +31,11 @@ def configured_root(tmp_path):
         "registration_status_field": "invented_registration",
         "left_address_fields": ["invented_location"],
         "right_address_fields": ["invented_preferred", "invented_fallback"],
+        "left_country_field": "matching.invented_country",
+        "right_last_update_field": "invented_updated",
+        "eligibility_test": "gleif_entity_eligible@1",
+        "name_count_reading": "invented/name-count.yaml",
+        "waterfall_version": "invented-assignment-v1",
     }
     write_catalog(tmp_path, body)
     return tmp_path
@@ -39,7 +44,7 @@ def configured_root(tmp_path):
 PROGRAM = '''
 import copy
 from edgar_warehouse.mdm.matching import compare_candidate_records
-from edgar_warehouse.mdm.waterfall_passes import VERSION as PASSES_VERSION
+PASSES_VERSION = "invented-assignment-v1"
 from edgar_warehouse.mdm.store import Conflict
 
 def field(value): return {"op": "value", "value": value}
@@ -55,7 +60,7 @@ right = {"kind": "invented-kind", "identifiers": {"invented_reference": "target-
          "effective_at": "2026-01-01T00:00:00Z",
          "fields": {"invented_name": field("INVENTED LAB INC"), "invented_registration": field("ISSUED")},
          "provenance": {"matching": {"invented_status": "ACCEPTED", "invented_preferred": place}}}
-names = {"sec_normalizer": "normalize_text@legal-form-kept-v1", "gleif_normalizer": "normalize_text@legal-form-kept-v1"}
+names = {"left_normalizer": "normalize_text@legal-form-kept-v1", "right_normalizer": "normalize_text@legal-form-kept-v1"}
 eligibility = {"categories": ["INVENTED"], "entity_statuses": ["ACCEPTED"],
                "refused_registration_statuses": ["REFUSED"]}
 def compare(primitive, args):

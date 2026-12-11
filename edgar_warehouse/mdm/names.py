@@ -1,4 +1,4 @@
-"""Name, jurisdiction and postal comparisons for the SEC-to-GLEIF matching rule.
+"""Name, jurisdiction and postal comparisons for a name-matching rule between two sources.
 
 Company mastering ticket 08. Pure functions: no store, clock or network, so a
 pinned policy digest reproduces every result. A correction is a new version,
@@ -21,14 +21,9 @@ from edgar_warehouse.rules.source_engine import compare_matching_values
 from .catalog import CATALOG
 
 
-def legal_form_key(name: Any) -> str:
-    """Prepare a name for matching, keeping its legal form."""
-    return compare_matching_values({"action": "prepare_name", "value": name})
-
-
-def sec_legal_form_key(name: Any) -> str:
-    """The name key for a name that carries a trailing place tag."""
-    return compare_matching_values({"action": "prepare_name", "value": name, "remove_tag": True})
+def legal_form_key(name: Any, *, remove_tag: bool = False) -> str:
+    """Prepare a name for matching, keeping its legal form; `remove_tag` drops a trailing place tag."""
+    return compare_matching_values({"action": "prepare_name", "value": name, "remove_tag": remove_tag})
 
 
 # Pinned reference data remains under Rules authority; comparisons belong to Rust.
@@ -49,30 +44,27 @@ def load_reference_tables(declarations: dict) -> dict[str, dict[str, str]]:
 
 
 REFERENCE_TABLES = load_reference_tables(CATALOG["reference_tables"])
-# Compatibility exports retain the existing caller surface.
-_EDGAR_ISO = REFERENCE_TABLES[CATALOG["default_jurisdiction_table"]]
-_US_TERRITORIES = frozenset({"PR", "GU", "VI", "MP", "AS"})
+JURISDICTIONS = REFERENCE_TABLES[CATALOG["default_jurisdiction_table"]]
 
 
-def edgar_jurisdiction(code: Any) -> str | None:
-    """Read a pinned reference value using Rust's prepared lookup key."""
+def reference_code(code: Any, table: str | None = None) -> str | None:
+    """A code read through a pinned reference crosswalk (the default jurisdiction table unless one is named)."""
     key = compare_matching_values({"action": "prepare_reference_key", "value": code})
-    return _EDGAR_ISO.get(key)
+    return (REFERENCE_TABLES[table] if table else JURISDICTIONS).get(key)
 
 
-def jurisdictions_agree(sec: str | None, gleif: str | None) -> bool:
-    return compare_matching_values({"action": "compare_places", "left": sec, "right": gleif})
+def jurisdictions_agree(left: str | None, right: str | None) -> bool:
+    return compare_matching_values({"action": "compare_places", "left": left, "right": right})
 
 
-def jurisdictions_conflict(sec: str | None, gleif: str | None, *, sec_business_country: str | None) -> bool:
+def jurisdictions_conflict(left: str | None, right: str | None, *, left_country: str | None) -> bool:
     return compare_matching_values({
-        "action": "find_place_conflict", "left": sec, "right": gleif,
-        "business_country": sec_business_country,
+        "action": "find_place_conflict", "left": left, "right": right, "business_country": left_country,
     })
 
 
-def postal_codes_agree(sec_code: Any, sec_country: str | None, gleif_code: Any, gleif_country: str | None) -> bool:
+def postal_codes_agree(left_code: Any, left_country: str | None, right_code: Any, right_country: str | None) -> bool:
     return compare_matching_values({
-        "action": "compare_postal_codes", "left": sec_code, "left_country": sec_country,
-        "right": gleif_code, "right_country": gleif_country,
+        "action": "compare_postal_codes", "left": left_code, "left_country": left_country,
+        "right": right_code, "right_country": right_country,
     })
