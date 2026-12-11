@@ -1,7 +1,7 @@
 # change-journal: Make the entrypoint executable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 03, 45, 50
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce an entrypoint from exact producer identity, processed-file fingerprints and the authorized destination to receipt and delivery evidence. Verified against the [entrypoint](../../../skills/change-journal/SKILL.md#start-here-verify-a-receipt-or-recover-delivery) and existing command definitions. (2026-12-11 06:14 ET)
 - [x] Verify referenced paths and supported commands; keep shared stops, recovery independence and optional modes. Verified the route against the Journal and application CLI registrations. (2026-12-11 06:14 ET)
 - [x] Walk the retained Ownership receipts to their Data Operations handoff under [Answer](#answer), without a producer rerun or unrelated references. (2026-12-11 06:14 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the entrypoint in [Give Change Journal a verified receipt and delivery entrypoint](https://github.com/paulananth/edgartools-platform/pull/2584). Eleven focused checks through local Hatchet (including the two disposable CLI cases), 199 documentation checks and 35 local links passed. (2026-12-11 06:16 ET)
 - [x] Learning → skill: [Start here](../../../skills/change-journal/SKILL.md#start-here-verify-a-receipt-or-recover-delivery) separates bounded receipt inspection, exact verification and producer recovery. The retained processed-file case and CLI acceptance cases distinguish all three. (2026-12-11 06:14 ET)
 
 ## Answer
