@@ -149,7 +149,7 @@ build:
       from: {code_set: sec-place-codes, version: '1',
              sha256: 36270dc9e924128f1338ecee2fd4684f2c13b35303e634f49fabae9213759f00}
     country:
-      columns: [{name: code, type: VARCHAR}, {name: level, type: VARCHAR}]
+      columns: [{name: code, type: VARCHAR}]
       from: {code_set: iso-3166-countries, version: '1',
              sha256: be2cac317a9cfe8f31ab7e3124f42d5d84d93aefd3789f42d1d78b1e1302f052}
   lookups:
@@ -163,12 +163,9 @@ build:
     query:
       from: {source: place, as: p}
       join:
-      - source: country
+      - source: country  # a country, or a place ISO 3166 holds as a region (Antarctica)
         as: c
-        'on':
-          and:
-          - {eq: [c.level, {text: country}]}
-          - {or: [{eq: [c.code, p.iso]}, {like: [p.iso, {concat: [c.code, {text: '-%'}]}]}]}
+        'on': {or: [{eq: [c.code, p.iso]}, {like: [p.iso, {concat: [c.code, {text: '-%'}]}]}]}
       where: {eq: [p.match, {text: exact}]}
       columns: [{code: p.code}, {country: c.code}]
   # Each filer's statement format (Compustat's financial services or industrial, from its SIC) and country.
@@ -183,6 +180,7 @@ build:
             when:
             - - exists:
                   from: {source: financial_services_sic, as: s}
+                  # a SIC is four characters (`____`), compared with the ranges as text
                   where: {and: [{like: [l.sic, {text: ____}]}, {between: [l.sic, s.low, s.high]}]}
                   columns: [{low: s.low}]
               - {text: financial services}
@@ -224,18 +222,13 @@ build:
       - currency: o.currency
       - concept: {text: computed}
       - accession_number: {cast: [null, VARCHAR]}
-      - reason:
+      - reason:  # both parts filed in currencies that differ, an empty currency being one
           case:
             when:
-            - - and:
-                - {not: {is_null: o.value}}
-                - {not: {is_null: c.value}}
-                - {not: {eq: [o.currency, c.currency]}}
-              - {text: mixed currencies}
-            - - and: [{not: {is_null: o.value}}, {not: {is_null: c.value}}, {is_null: o.currency}, {not: {is_null: c.currency}}]
-              - {text: mixed currencies}
-            - - and: [{not: {is_null: o.value}}, {not: {is_null: c.value}}, {not: {is_null: o.currency}}, {is_null: c.currency}]
-              - {text: mixed currencies}
+            - [{or: [{is_null: o.value}, {is_null: c.value}]}, {cast: [null, VARCHAR]}]
+            - [{eq: [o.currency, c.currency]}, {cast: [null, VARCHAR]}]
+            - [{and: [{is_null: o.currency}, {is_null: c.currency}]}, {cast: [null, VARCHAR]}]
+            else: {text: mixed currencies}
   # ROIC's tax rate: income tax over pretax income, else the country's statutory rate in force at the year's end.
   - name: taxed
     query:
@@ -327,18 +320,13 @@ build:
       - currency: e.currency
       - concept: {text: computed}
       - accession_number: {cast: [null, VARCHAR]}
-      - reason:
+      - reason:  # the three parts filed in currencies that differ, an empty currency being one
           case:
             when:
-            - - and:
-                - {not: {is_null: d.value}}
-                - {not: {is_null: e.value}}
-                - {not: {is_null: c.value}}
-                - not:
-                    or:
-                    - {and: [{eq: [d.currency, e.currency]}, {eq: [e.currency, c.currency]}]}
-                    - {and: [{is_null: d.currency}, {is_null: e.currency}, {is_null: c.currency}]}
-              - {text: mixed currencies}
+            - [{or: [{is_null: d.value}, {is_null: e.value}, {is_null: c.value}]}, {cast: [null, VARCHAR]}]
+            - [{and: [{eq: [d.currency, e.currency]}, {eq: [e.currency, c.currency]}]}, {cast: [null, VARCHAR]}]
+            - [{and: [{is_null: d.currency}, {is_null: e.currency}, {is_null: c.currency}]}, {cast: [null, VARCHAR]}]
+            else: {text: mixed currencies}
   # Every figure a measure reads: each line item, and each computed input (empty with its reason when it could not be).
   - name: series
     union:

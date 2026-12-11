@@ -21,12 +21,13 @@ from tests.integration.test_company_line_item_silver import fact
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database
 
 FOLDER = files.sources_root() / "sec.company-facts"
-(GROWING, LOSS, STATUTORY, NO_PLACE, NO_RATE, BANK, UNMASTERED, EUROS, MOVED, TWO_ENDS, GAP, MIXED_PARTS, THIRDS) = (
-    f"{n:010d}" for n in range(1, 14))
+(GROWING, LOSS, STATUTORY, NO_PLACE, NO_RATE, BANK, UNMASTERED, EUROS, MOVED, TWO_ENDS, GAP, MIXED_PARTS, THIRDS,
+ ANTARCTIC, HALF_PRICED) = (f"{n:010d}" for n in range(1, 16))
 # Each company's SIC and place of incorporation, as its Company master holds them; UNMASTERED has none.
 COMPANIES = {GROWING: ("3571", "DE"), LOSS: ("3571", "DE"), STATUTORY: ("3571", "DE"), NO_PLACE: ("3571", None),
              NO_RATE: ("3571", "1F"), BANK: ("6022", "DE"), EUROS: ("3571", "DE"), MOVED: ("3571", "DE"),
-             TWO_ENDS: ("3571", "DE"), GAP: ("3571", "DE"), MIXED_PARTS: ("3571", "DE"), THIRDS: ("3571", "DE")}
+             TWO_ENDS: ("3571", "DE"), GAP: ("3571", "DE"), MIXED_PARTS: ("3571", "DE"), THIRDS: ("3571", "DE"),
+             ANTARCTIC: ("3571", "B8"), HALF_PRICED: ("3571", "DE")}  # B8 is Antarctica, which ISO 3166 holds as a region
 
 
 def line(company, year, item, value, currency="USD", end=None):
@@ -59,6 +60,7 @@ LINES = [
     *year(STATUTORY, 2025, operating_income=100, pretax_income=-20, income_tax=2, total_debt=50, book_value=50, cash=0),
     *year(NO_PLACE, 2025, operating_income=10, pretax_income=0, income_tax=0),
     *year(NO_RATE, 2025, operating_income=10, pretax_income=-1, income_tax=0),
+    *year(ANTARCTIC, 2025, operating_income=10, pretax_income=-1, income_tax=0),
     *year(BANK, 2025, revenue=100, gross_profit=40, net_income=10),
     *year(UNMASTERED, 2025, revenue=100, gross_profit=40, net_income=10),
     *year(EUROS, 2025, revenue=100),
@@ -81,6 +83,10 @@ LINES = [
     line(MIXED_PARTS, 2024, "capex", 10, currency="EUR"),
     line(MIXED_PARTS, 2025, "capex", 10),
     line(MIXED_PARTS, 2025, "cash", 5, currency="EUR"),
+    # Invested capital whose debt has a currency and whose equity and cash have none.
+    *year(HALF_PRICED, 2025, operating_income=10, pretax_income=8, income_tax=2, total_debt=50),
+    line(HALF_PRICED, 2025, "book_value", 50, currency=None),
+    line(HALF_PRICED, 2025, "cash", 0, currency=None),
 ]
 FACTS = [fact(TWO_ENDS, "Revenues", 110, "2023-06-30", "2022-07-01"),
          fact(TWO_ENDS, "Revenues", 120, "2023-12-31", "2023-01-01")]
@@ -180,6 +186,7 @@ def test_roic_after_tax_on_its_own_rate_or_the_statutory_rate(built):
     assert rows[(STATUTORY, "roic_beginning", 2025, 1)]["inputs"][("return", "tax_rate")]["basis"] == "statutory: US"
     assert got(rows, NO_PLACE, "roic_average", 2025) == (None, "no country of incorporation")
     assert got(rows, NO_RATE, "roic_average", 2025) == (None, "no statutory rate for the country and year")
+    assert got(rows, ANTARCTIC, "roic_average", 2025) == (None, "no statutory rate for the country and year")
 
 
 def test_a_tax_rate_that_does_not_end_is_stored_to_ten_places(built):
@@ -213,6 +220,7 @@ def test_a_computed_input_in_two_currencies_says_so(built):
     assert got(rows, MIXED_PARTS, "fcf_margin", 2025) == (Decimal("0.2"), None)
     assert got(rows, MIXED_PARTS, "fcf_cagr", 2025, 1) == (None, "mixed currencies")  # the start year's
     assert got(rows, MIXED_PARTS, "roic_beginning", 2025) == (None, "mixed currencies")  # this year's capital
+    assert got(rows, HALF_PRICED, "roic_average", 2025) == (None, "mixed currencies")
     read = rows[(MIXED_PARTS, "fcf_margin", 2025, 1)]["inputs"]
     capex = read[("fcf", "capex")]
     assert read[("fcf", "figure")]["concept"] == "computed"

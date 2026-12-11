@@ -175,8 +175,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   A filer with no Company master has no format: a measure that depends on it is
   null, "statement format unknown"; every other measure is computed.
 - **Work a growth rate well past 10 places**: the engine's `ln` and `exp` keep 60
-  digits; 16 digits miss the tenth decimal on a large rate (one in the 368-company
-  cohort). Compare with an answer key rounded once, as silver stores it: a key
+  digits; 16 digits miss the tenth decimal on a large rate. Compare with an answer key rounded once, as silver stores it: a key
   rounded to 12 places and then to 10 moves the last digit.
 
 Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.md`, section 3.
