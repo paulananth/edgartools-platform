@@ -1,7 +1,7 @@
 # data-operations: Reconcile shared rules
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 02, 20, 44, 50, 55
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Inventory conflicting or duplicated instructions under [Inventory](#inventory), checked against `CLAUDE.md`, operator rulings and the owning rules. (2026-12-11 13:21 ET)
 - [x] Align the skill and its operation guides with [Shared rules](../../../skills/data-operations/SKILL.md#shared-rules), preserving separate authority for activation, provider access, local proof and hosted work. (2026-12-11 13:21 ET)
 - [x] Trace a routine load and a blocked delivery under [Traces](#traces). Verified no approval, provider request or switch-on follows from the retained evidence. (2026-12-11 13:21 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change in [Reconcile Data Operations authorization and verification rules](https://github.com/paulananth/edgartools-platform/pull/2596). Fifteen focused Hatchet checks, 199 documentation checks and 33 affected links passed. (2026-12-11 13:23 ET)
 - [x] Learning → skill: [Shared rules](../../../skills/data-operations/SKILL.md#shared-rules) and [Close or hand off](../../../skills/data-operations/SKILL.md#operate-the-recurring-loop) separate permission, control state, stored reconciliation and publication. Verified by the retained replay and failed-step traces. (2026-12-11 13:21 ET)
 
 ## Answer
