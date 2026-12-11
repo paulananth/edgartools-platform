@@ -64,13 +64,6 @@ def _handle(args):
             result = links.build(engine("silver"), engine("mdm"), digest(files.policy()),
                                  datetime.now(timezone.utc).isoformat(),
                                  progress=lambda message: print(message, file=sys.stderr, flush=True))
-        elif args.silver_command == "measures":
-            from edgar_warehouse.financials import measures
-
-            mdm_engine = engine("mdm")  # each filer's statement format, from its Company master
-            silver_engine = engine("silver")
-            result = measures.build(silver_engine, DatabaseSink(silver_engine),
-                                    lambda keys: measures.from_company(mdm_engine, keys))
         elif args.silver_command == "land":
             result = land(DatabaseSink(engine("silver")), args.table, records(args.rows))
         else:
@@ -133,8 +126,6 @@ def _commands(parser):
     derived.set_defaults(handler=_handle)
     linked = commands.add_parser("links", help="Build the links table whole from the records MDM holds now")
     linked.set_defaults(handler=_handle)
-    measured = commands.add_parser("measures", help="Build company_measure from company_line_item by measures.yaml")
-    measured.set_defaults(handler=_handle)
     described = commands.add_parser("describe", help="A silver table for an agent: grain, key, links, time, load mode")
     described.add_argument("table", nargs="?")
     described.set_defaults(handler=_handle)
