@@ -3,12 +3,12 @@
 
     python load_jobs.py --list               the subpipelines, in order
     python load_jobs.py --plan               what each subpipeline would load (documents and bundles); writes nothing
-    python load_jobs.py                      all the load jobs, then the links tables and master_binding
+    python load_jobs.py                      all the load jobs, then the derived tables, the links tables and master_binding
     python load_jobs.py --from <subpipeline>        carry on from a subpipeline (a done subpipeline costs one call: nothing is loaded twice)
     python load_jobs.py --only <subpipeline>        one subpipeline
     python load_jobs.py --lane <number>      one lane: takes ready subpipeline after ready subpipeline; run `--lane-count` of them at once
     python load_jobs.py --begin              mark a load's start in the load jobs state, before its lanes start
-    python load_jobs.py --finish             only what follows the loads, once every lane is done: the lookups, then the links tables
+    python load_jobs.py --finish             only what follows the loads, once every lane is done: the lookups, the derived tables, then the links tables
     python load_jobs.py --catalog-status     publish the catalog quality results and status of every subpipeline already done
     python load_jobs.py --status --run <label>  what the named load is doing: progress, rate, processes, a verdict
     python load_jobs.py --status --json --run <label>  the named load's state and the running subpipelines, stores and machine
