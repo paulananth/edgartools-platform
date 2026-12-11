@@ -40,7 +40,9 @@ since a store's registry may keep a mapping's keys in any order). An expression 
 - `{abs: a}`, `{round: [a, places]}`, `{coalesce: [...]}`, `{ln: a}` and `{exp: a}` (computed to 60 digits);
 - `{add_days: [date, days]}`, the date that many days later, and `{between: [a, low, high]}`, both ends included;
   `{days_between: [start, end]}`, the days from start to end; `{month: date}` and `{year: date}`;
-- `{like: [text, pattern]}` (`%` any run of characters, `_` one, a backslash makes the next character itself) and
+- `{like: [text, pattern]}` (`%` any run of characters, `_` one, a backslash makes the next character itself),
+  `{matches: [text, {text: pattern}]}`, true when the pattern (the Rust `regex` crate's syntax, written in the build)
+  matches the whole text, and
   `{concat: [...]}`, the texts joined (an empty value adds nothing, as SQL's `concat()`);
 - aggregates `{sum|min|max|count|count_distinct: a}` (`count: "*"` counts rows);
 - `{window: {function, args, partition_by, order_by}}`, `function` one of `row_number`, `rank`, `lag`, `lead`, `sum`,

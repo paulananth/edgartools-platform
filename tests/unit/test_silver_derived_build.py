@@ -322,6 +322,7 @@ OPERATIONS = {
         {"add_days": [{"cast": [{"text": "2020-01-01"}, "DATE"]}, 400]},
         {"cast": [{"text": "2020-01-01"}, "DATE"]}, {"cast": [{"text": "2022-01-01"}, "DATE"]}]}, 1]], "else": 0}},
     "like": {"case": {"when": [[{"like": [{"cast": ["s.amount", "VARCHAR"]}, {"text": "6%"}]}, 1]], "else": 0}},
+    "matches": {"case": {"when": [[{"matches": [{"cast": ["s.amount", "VARCHAR"]}, {"text": "6[.]0+"}]}, 1]], "else": 0}},
     "concat": {"cast": [{"concat": [{"text": "1"}, {"cast": [{"cast": ["s.amount", "BIGINT"]}, "VARCHAR"]}]}, "DECIMAL(20,4)"]},
     "days_between": {"days_between": [{"cast": [{"text": "2020-01-01"}, "DATE"]}, {"cast": [{"text": "2020-03-01"}, "DATE"]}]},
     "month": {"month": {"cast": [{"text": "2020-03-01"}, "DATE"]}},
