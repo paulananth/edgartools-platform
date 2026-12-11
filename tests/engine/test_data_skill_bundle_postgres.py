@@ -84,8 +84,7 @@ def waterfall_entity(row, waterfall_spec, wanted):
 def test_complete_name_count_general_projection_matches_active_waterfall_without_install(case):
     """Bounded projection proof; no install or database population gate."""
     import copy
-    from edgar_warehouse.mdm import waterfall_passes, sec_company, quality
-    from edgar_warehouse.mdm.gleif_publication import dataset_contract
+    from edgar_warehouse.mdm import waterfall_passes, quality
     from edgar_warehouse.rules.source_engine import SourceEngine
     from tests.engine.test_gleif_configured_fields import raw
 
@@ -107,11 +106,12 @@ def test_complete_name_count_general_projection_matches_active_waterfall_without
     # The passes that act, as preparation takes them: a declared pass the policy has not switched on does not (ticket 250).
     from edgar_warehouse.mdm.activation import activated
 
-    body = sec_company.POLICY["kinds"]["company"]
-    active = [r for r in body["rules"] if activated(sec_company.POLICY, "company", r, "bind")]
+    policy = files.policy()
+    body = policy["kinds"]["company"]
+    active = [r for r in body["rules"] if activated(policy, "company", r, "bind")]
     spec = waterfall_passes.spec({"kinds": {"company": {**body, "rules": active}}}, "company")
     assert [p["pass"] for p in spec["passes"]] == ["name and city or postcode", "name and jurisdiction"]
-    contract = dataset_contract("level1")
+    contract = files.mdm_contract("gleif", "gleif.level1.v1")
     expected = waterfall_entity(row, {"spec": spec, "gleif_contract": contract}, {"EXAMPLE"})
     recipe = files.load(files.sources_root() / "gleif/name-count-cascade-record.yaml")
     projected = SourceEngine(recipe).read(json.dumps(row, ensure_ascii=False).encode()).tables["mapped"][0]["observation"]
@@ -1040,11 +1040,9 @@ from xml.etree import ElementTree as ET
 from edgar_warehouse.rules import files
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
 from edgar_warehouse.workers import source_read
-from edgar_warehouse.mdm import gleif_publication
 from edgar_warehouse.mdm.publication import attest_publication
 import importlib.util
 assert importlib.util.find_spec("edgar_warehouse.mdm.gleif_source") is None
-assert not hasattr(gleif_publication, "inspect_archive")
 store = Artifacts()
 lei = "5493001KJTIIGC8Y1R12"
 date = "2026-09-11T16:00:00+00:00"

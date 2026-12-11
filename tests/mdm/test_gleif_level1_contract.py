@@ -9,7 +9,7 @@ import pytest
 
 from edgar_warehouse.mdm.adapters import UnsupportedRecord, normalize
 from edgar_warehouse.mdm.evidence import subject_key
-from edgar_warehouse.mdm.gleif_publication import dataset_contract
+from edgar_warehouse.rules.files import mdm_contract
 from edgar_warehouse.mdm.matching import _read
 from edgar_warehouse.rules import files
 
@@ -19,7 +19,7 @@ PUBLICATION = {"publication_key": "p1", "revision": 1, "artifact_sha256": "a" * 
 
 
 def read(row, **kwargs):
-    return normalize(row, source_code="gleif.level1.v1", contract=dataset_contract("level1"),
+    return normalize(row, source_code="gleif.level1.v1", contract=mdm_contract("gleif", "gleif.level1.v1"),
                      publication=PUBLICATION, policy=files.policy(), **kwargs)
 
 
@@ -109,9 +109,9 @@ def test_a_bad_check_digit_waits_without_blocking():
         read({**record(), "LEI": {"$": "HWUPKR0MPOU8FGXBT395"}})
     assert waiting.value.reason == "invalid_lei_checksum"
     for member in ("level1", "relationships", "reporting_exceptions"):
-        reasons = dataset_contract(member)["nonblocking_deferred_reasons"]
+        reasons = mdm_contract("gleif", f"gleif.{member}.v1")["nonblocking_deferred_reasons"]
         assert {"invalid_lei", "invalid_lei_checksum"} <= set(reasons), member
-    assert "gleif_deletion_flag" not in dataset_contract("level1")["nonblocking_deferred_reasons"]
+    assert "gleif_deletion_flag" not in mdm_contract("gleif", "gleif.level1.v1")["nonblocking_deferred_reasons"]
 
 
 def _event(status, kind, effective, *affected):

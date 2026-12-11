@@ -17,7 +17,9 @@ from edgar_warehouse.mdm.activation import (
     check_policy,
     rule_version_conflicts,
 )
-from edgar_warehouse.mdm.sec_company import POLICY
+from edgar_warehouse.rules import files as _files
+
+POLICY = _files.policy()
 from edgar_warehouse.mdm.primitives import UnknownPrimitive
 from edgar_warehouse.mdm.store import Conflict, digest
 from tests.mdm import policy_layers

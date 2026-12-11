@@ -7,11 +7,11 @@ import pytest
 
 from edgar_warehouse.mdm.adapters import UnsupportedRecord
 from edgar_warehouse.mdm.adapters import normalize as _normalize
-from edgar_warehouse.mdm.sec_company import (
-    CONTRACT,
-    POLICY,
-    SOURCE_CODE,
-)
+from edgar_warehouse.rules import files as rules_files
+
+SOURCE_CODE = "sec.company.v1"
+CONTRACT = rules_files.mdm_contract("sec.company", SOURCE_CODE)
+POLICY = rules_files.policy()
 
 # Field and identity tests run with only the classification rule on.
 TEST_POLICY = copy.deepcopy(POLICY)
@@ -207,17 +207,16 @@ class TestTheCompanyRule:
         assert fields["description"] == {"op": "unknown"}
 
     def test_the_company_rule_is_loaded_not_restated(self):
-        from edgar_warehouse.mdm import sec_company
         from edgar_warehouse.rules import files
 
         file = files.ROOT / "merge" / "kinds" / "company.yaml"
         # Other kinds may sit beside it (platform validation 05a).
-        assert "company" in sec_company.POLICY["kinds"]
-        loaded = sec_company.POLICY["kinds"]["company"]
+        assert "company" in POLICY["kinds"]
+        loaded = POLICY["kinds"]["company"]
         assert {key: value for key, value in loaded.items() if key != "lists"} == {
             key: value for key, value in files.load(file).items() if key != "lists"}
         assert files.load(file)["lists"].items() <= loaded["lists"].items() and "entity_legal_form" in loaded["lists"]
-        assert sec_company.POLICY["kinds"]["company"]["defaults"]["sources"] == [
+        assert POLICY["kinds"]["company"]["defaults"]["sources"] == [
             "sec.company.v1",
             "gleif.level1.v1",
             "gleif.relationships.v1",

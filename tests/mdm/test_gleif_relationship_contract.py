@@ -6,7 +6,7 @@ import pytest
 
 from edgar_warehouse.mdm.adapters import UnsupportedRecord, normalize
 from edgar_warehouse.mdm.evidence import subject_key
-from edgar_warehouse.mdm.gleif_publication import dataset_contract
+from edgar_warehouse.rules.files import mdm_contract
 
 CHILD, PARENT = "HWUPKR0MPOU8FGXBT394", "5493001KJTIIGC8Y1R12"
 PERIOD = {"StartDate": {"$": "2020-01-01T00:00:00Z"}, "PeriodType": {"$": "RELATIONSHIP_PERIOD"}}
@@ -30,7 +30,7 @@ def record(periods=(PERIOD,), status="ACTIVE", start_type="LEI", deletion=None, 
 
 
 def read(row):
-    return normalize(row, source_code="gleif.relationships.v1", contract=dataset_contract("relationships"),
+    return normalize(row, source_code="gleif.relationships.v1", contract=mdm_contract("gleif", "gleif.relationships.v1"),
                      publication=PUBLICATION)
 
 

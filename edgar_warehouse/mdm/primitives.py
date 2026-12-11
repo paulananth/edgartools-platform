@@ -102,15 +102,14 @@ REGISTRY = MappingProxyType(
         "identifier_match@1": Primitive(partial(apply_record_test, "identifier_match@1"), "binding"),
         "identifier_cardinality@1": Primitive(partial(apply_record_test, "identifier_cardinality@1"), "binding"),
         "kind_equal@1": Primitive(partial(apply_record_test, "kind_equal@1"), "binding"),
-        # Ticket 08: the SEC-to-GLEIF matching rules. They compare two records
-        # and a pinned name count, so they too run where both are in hand
-        # (`matching.propose`).
+        # The name-matching tests compare two sources' records and a pinned
+        # name count, so they run where both are in hand (`matching.propose`).
         **{
             name: Primitive(partial(apply_record_test, name), "name_binding")
             for name in (
                 "right_record_eligible@1",
                 "holds_no_other_identifier@1",
-                # Ticket 21: one pass of the waterfall the name count ran.
+                # One pass of the waterfall the name count ran.
                 "waterfall_pass@1",
             )
         },
