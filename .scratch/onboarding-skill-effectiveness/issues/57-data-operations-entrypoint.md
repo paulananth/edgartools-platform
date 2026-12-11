@@ -1,7 +1,7 @@
 # data-operations: Make the entrypoint executable
 
 Type: task
-Status: open
+Status: resolved
 Priority: P1
 Blocked by: 03, 21, 45, 51, 56
 Labels: wayfinder:task
@@ -33,11 +33,39 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Produce an entrypoint that consumes checked source configuration, captured delivery evidence, configured store connections and runnable targets and yields run accounting, independent MDM and Silver readback, journal status and operational blockers.
-- [ ] Verify referenced paths and supported commands; retain mandatory stops and discoverability of optional detail.
-- [ ] Walk one applicable example to its handoff without loading unrelated references or repeating another skill's procedure.
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Produce a short [operating entrypoint](../../../skills/data-operations/SKILL.md#start-with-live-state) from checked configuration, exact capture scope and the selected duty through live readiness, run accounting and stored-result handoff. (2026-12-11 16:20 ET)
+- [x] Verify command registrations and linked paths; retain shared hard stops and distinguish disposable proof, operational image loads, promotion and reset. (2026-12-11 16:20 ET)
+- [x] Walk the retained local Ownership proof to its handoff under [Answer](#answer), without opening hosted procedures or repeating the load. (2026-12-11 16:20 ET)
+- [x] Publish the entrypoint in [Give Data Operations an executable readiness and load entrypoint](https://github.com/paulananth/edgartools-platform/pull/2598). Local Hatchet passed 56 checks and `rules sequence check --source sec.ownership` reported `configured`, with `runtime_readiness: not_checked`. All 199 documentation checks and 15 affected link checks passed. (2026-12-11 16:22 ET)
+- [x] Learning → skill: the [entrypoint](../../../skills/data-operations/SKILL.md#start-with-live-state) separates a configured target, live prerequisites and independently verified outputs. The retained first-load and replay evidence support the distinction. (2026-12-11 16:20 ET)
+
+## Answer
+
+The [entrypoint](../../../skills/data-operations/SKILL.md#start-with-live-state)
+follows the shared hard stops and selects only the required operating path.
+It keeps the existing installation, disposable proof, hosted, recovery
+and timing references. Repository baseline `350ffa0fb` contains the five
+resolved prerequisites; the installed entrypoint differs and was not updated.
+
+### Retained walkthrough
+
+Start with the two invented [Ownership filings and checked targets](23-data-onboarding-generic-verification.md#answer).
+The authorized proof used disposable PostgreSQL 16, the existing transaction
+code pin and registered Silver specs. `rules sequence check --source sec.ownership`
+establishes wiring, not store or delivery readiness. For this bounded local
+case the supported route is `edgar-warehouse load` with the declared
+`mastering` and `silver` targets, the receipted capture and its run ID, and
+the original stores folder. The retained proof, not this walkthrough, ran
+the loader and read the destination.
+
+One run per target completed at run grain. Independently read MDM evidence
+linked both owner records to one Person and the seeded issuer; Silver held
+two owner rows, two transactions and two holdings with eight resolved link
+endpoints. On unchanged replay the Journal skipped both files per target and
+no new run started; stored rows were unchanged. Hand Data Operations both
+run references, exact readback and the zero-work replay. There is no open run
+or pending Journal delivery to replay in this example. No hosted, acquisition,
+promotion, reset or catalog procedure is required for that handoff.
 
 ## Completion evidence
 

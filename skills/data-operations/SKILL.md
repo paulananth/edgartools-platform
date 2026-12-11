@@ -24,6 +24,30 @@ configuration-only work. Readiness, a tested version, a runtime login or prior
 local proof authorizes no new run, force, activation or hosted use. Carry the
 authorization for the exact environment, target, delivery and action.
 
+## Start with live state
+
+1. **Match the scope.** Take the checked source, declared target or subpipeline,
+   readable capture receipts and [configured store duty](../data-platform/CONNECTIONS.md#database-connections-and-duties).
+   Stop on a missing prerequisite or authorization; route it to the [owning skill](#decisions-artifacts-and-handoffs).
+2. **Check readiness.** `edgar-warehouse doctor` must pass for the selected duty.
+   `edgar-warehouse rules sequence check --source <source>` checks the wiring,
+   not live readiness. Confirm active Rules, pinned references, registered tables
+   and supported workers. Read current runs; inspect leases only at unit grain.
+3. **Choose the path.** For [disposable qualification](../data-onboarding/LOAD.md#prove-the-configured-path), use [`edgar-warehouse load`](#load-a-capture).
+   Operational loads use the [pipeline and loader image](HOSTED-LOADS.md#where-a-load-runs);
+   pick the first or recurring [procedure](#operate-an-onboarded-source) for that environment.
+   Continue matching frozen work first. Preserve another run's in-flight work.
+4. **Verify and hand off.** Keep the loader's file and bundle accounting.
+   For each run use `edgar-warehouse bookkeeping status <run-id>` and the
+   [grain-specific completion evidence](../bookkeeping/RUN.md#verify-or-continue).
+   Independently reconcile applicable MDM and Silver keys and counts, and
+   confirm required [Journal delivery](../change-journal/SKILL.md#start-here-verify-a-receipt-or-recover-delivery).
+   Record verified outcomes or a named blocker and next owner; catalog publication is separate.
+
+Use [Hosted reset](HOSTED-RESET.md) before any store clear. For authorized promotion,
+follow **Configuration promotion** in `docs/runbooks/edgar-intelligence/ci-cd.md`
+and read back the active version. For timings, see [retained run evidence](TIMING-REPORTS.md).
+
 ## Decisions, artifacts and handoffs
 
 | Decision or evidence | Owner | Handoff |
@@ -108,27 +132,6 @@ owner, administrator or loader.
 The scheduler judges the machine by what is happening now: the load average against the cores, and memory free. Swap used presses
 only while memory is short, because the system keeps swap long after the load that filled it; reading swap alone holds every
 start back on a machine with memory to spare.
-
-## Start with live state
-
-Follow [Hosted reset](HOSTED-RESET.md) for any store clear. Resolve the
-environment, source and retained delivery from existing evidence; carry only
-its current authorization. Read the runbook and current Bookkeeping runs,
-and leases at unit grain. Another agent's in-flight work is a dependency.
-
-Use the Edgar Intelligence runbook (`docs/runbooks/edgar-intelligence/` in the repository: initialize, daily run and CI/CD, kept outside this skill so their steps and dependencies change without it) for last-run lookup, delivery, file-change, capacity and recovery.
-Discover actual command capabilities with `edgar-warehouse doctor` and
-CLI help. Report missing enforcement or unsupported stages as runtime gaps;
-instructions cannot make them available. An offline sequence check is not a
-runtime readiness certificate. For a configured source, follow
-[Operate an onboarded source](#operate-an-onboarded-source). For retained
-files, use [Load a capture](#load-a-capture). Recover retained progress
-before making a new run.
-
-For authorized promotion, follow **Configuration promotion** in
-`docs/runbooks/edgar-intelligence/ci-cd.md`. Read back the active destination
-version; a checked release, image or registration does not switch it on.
-For how long each load took, use [retained load timings](TIMING-REPORTS.md): resolve the configured log directory and run label, report every subpipeline and total wall time, and distinguish the timing evidence from catalog summaries and live monitoring.
 
 ## Source creation belongs to onboarding
 

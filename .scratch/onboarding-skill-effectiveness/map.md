@@ -120,6 +120,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [change-journal: Measure effectiveness](issues/54-change-journal-effectiveness.md): The revised answer added the Data Operations handoff after delivery recovery; exact retry and file-selection decisions tied. No live reconciliation speedup was measured.
 - [data-operations: Define one responsibility](issues/55-data-operations-responsibility.md): Data Operations owns readiness, supported execution and recovery, and independent stored-result reconciliation. Control, receipts, and catalog publication stay with their owners.
 - [data-operations: Reconcile shared rules](issues/56-data-operations-consistent-rules.md): Carry only the authorized load scope, distinguish local proof from hosted use, and reconcile stored outcomes and delivery before reporting completion.
+- [data-operations: Make the entrypoint executable](issues/57-data-operations-entrypoint.md): Separate source wiring from live readiness, use the authorized load path, and hand off reconciled store and Journal evidence or a named blocker.
 
 ## Not yet specified
 
