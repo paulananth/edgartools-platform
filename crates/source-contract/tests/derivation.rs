@@ -581,5 +581,6 @@ fn a_text_matches_a_literal_pattern_whole_and_a_pattern_that_is_no_literal_or_do
         .contains("matches takes a text and a pattern written as text, {text: '...'}"));
     assert!(refused(with(json!({"matches": [text("a")]})), columns.clone())
         .contains("matches takes a text and a pattern written as text, {text: '...'}"));
-    assert!(refused(with(json!({"matches": [text("a"), text("[a-")]})), columns).contains("matches' pattern [a- is no pattern"));
+    assert!(refused(with(json!({"matches": [text("a"), text("[a-")]})), columns.clone()).contains("matches' pattern [a- is no pattern"));
+    assert!(refused(with(json!({"matches": [text("xy"), text("x)|(y")]})), columns).contains("matches' pattern x)|(y is no pattern"));
 }

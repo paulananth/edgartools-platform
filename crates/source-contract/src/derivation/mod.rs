@@ -437,7 +437,8 @@ impl<'a> Checker<'a> {
                 // refuses the build, never a partition.
                 let pattern = args.get(1).and_then(|p| p.get("text")).and_then(J::as_str).filter(|_| args.len() == 2)
                     .ok_or("matches takes a text and a pattern written as text, {text: '...'}")?;
-                let compiled = Regex::new(&format!(r"\A(?:{pattern})\z"))
+                // The pattern alone compiles first: one that closes the group around it (`x)|(y`) would match part of a text.
+                let compiled = Regex::new(pattern).and_then(|_| Regex::new(&format!(r"\A(?:{pattern})\z")))
                     .map_err(|e| format!("matches' pattern {pattern} is no pattern: {e}"))?;
                 self.patterns.insert(pattern.to_string(), compiled);
                 self.expression(&args[0], aliases)?;
