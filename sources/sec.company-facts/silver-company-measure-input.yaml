@@ -1,5 +1,5 @@
 # The inputs of a measure (ticket 18): one row per input a measure read, so a reader joins them to
-# `company_measure` on its key and never unpacks a document. Built with the measures.
+# `company_measure` on its key and never unpacks a document. Built from company_measure's steps.
 table: company_measure_input
 definition: "One figure a measure read: a line item of a fiscal year, or a part a computed input was made from."
 grain: "one row per company, measure, fiscal year, window, input role and part"
@@ -98,3 +98,19 @@ why: >-
   editing rows. A figure a measure read is a row, not a document (operator, 2026-11-22: "you should
   not be using json just straignt data so easy access is possible"); an input that could not be
   computed has no row, and its measure's null_reason says why.
+build:
+  steps_of: company_measure
+  select:
+    from: {source: input_row, as: r}
+    columns:
+    - company_key: r.company_key
+    - measure: r.measure
+    - fiscal_year: r.fiscal_year
+    - window_years: r.window_years
+    - role: r.role
+    - part: r.part
+    - input_fiscal_year: r.input_fiscal_year
+    - value: r.value
+    - concept: r.concept
+    - accession_number: r.accession_number
+    - basis: r.basis

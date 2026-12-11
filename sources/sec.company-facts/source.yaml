@@ -23,5 +23,6 @@ bookkeeping:
         - {name: line_items, derive: {reads: company_fact, silver: company_line_item}}
         - {name: line_item_inputs, derive: {reads: company_fact, silver: company_line_item_input}}
         - {name: measures, derive: {reads: company_line_item, silver: company_measure}}
-        - {name: measure_inputs, derive: {build: measure_inputs, reads: company_line_item, silver: company_measure_input}}
-      # Each derived table is rebuilt whole, and only when the Change Journal names a changed file.
+        - {name: measure_inputs, derive: {reads: company_line_item, silver: company_measure_input}}
+      # A derived table is rebuilt only when the Change Journal names a changed file: the companies the change list
+      # names, or every company in a store without one.

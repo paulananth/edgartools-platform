@@ -233,8 +233,8 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 ## Silver tables and their review (decided)
 
 - **Five tables**: `company_fact` (every filed fact, append, keyed on the
-  measured eight columns), `company_line_item` and `company_measure` (built from
-  the facts by SQL, rebuilt whole each run), each with an input table
+  measured eight columns), `company_line_item` and `company_measure` (each built
+  by its spec's build), each with an input table built from the same steps
   (`company_line_item_input`, `company_measure_input`), one row per term or figure
   read. No silver column holds JSON: a list is a child table, a fixed set of
   words is columns. `company_line_item` holds one row per company, line item and
@@ -257,11 +257,9 @@ filers' files in slices of at most 8 MiB), `land` (`silver.land`: the reading's
 `measures` (`silver.derive`), and `processed` (`journal.record`). A load that is one of several defers the derived
 builds, and the finish builds them once (`silver derive`). The Change Journal skips a file recorded under the same
 rules and content, and a changed facts, line-item or measure rule is a new processing identity. A run with no changed
-file does not start. The splits and the line items are declared builds: in a store that holds the change list they
-rebuild only the companies a delivery changed, landing them within those companies, and the line items' two tables
-come from one evaluation. The measures are still a Python build, rebuilt whole each run: a snapshot, so a delivery of
-some companies would remove the rest; its cost is the whole store each run ([estimate before the
-load](../performance-tuning/SKILL.md#estimate-before-starting)).
+file does not start. The splits, the line items and the measures are declared builds: in a store that holds the change
+list they rebuild only the companies a delivery changed, landing them within those companies, and each table with its
+inputs table comes from one evaluation.
 
 ## RDM code sets and their sources
 

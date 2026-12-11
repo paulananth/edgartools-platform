@@ -22,12 +22,12 @@ from tests.integration.test_silver_writer_postgres import RUNTIME, silver_databa
 
 FOLDER = files.sources_root() / "sec.company-facts"
 (GROWING, LOSS, STATUTORY, NO_PLACE, NO_RATE, BANK, UNMASTERED, EUROS, MOVED, TWO_ENDS, GAP, MIXED_PARTS, THIRDS,
- ANTARCTIC, HALF_PRICED) = (f"{n:010d}" for n in range(1, 16))
+ ANTARCTIC, HALF_PRICED, EMPTY_CASH) = (f"{n:010d}" for n in range(1, 17))
 # Each company's SIC and place of incorporation, as its Company master holds them; UNMASTERED has none.
 COMPANIES = {GROWING: ("3571", "DE"), LOSS: ("3571", "DE"), STATUTORY: ("3571", "DE"), NO_PLACE: ("3571", None),
              NO_RATE: ("3571", "1F"), BANK: ("6022", "DE"), EUROS: ("3571", "DE"), MOVED: ("3571", "DE"),
              TWO_ENDS: ("3571", "DE"), GAP: ("3571", "DE"), MIXED_PARTS: ("3571", "DE"), THIRDS: ("3571", "DE"),
-             ANTARCTIC: ("3571", "B8"), HALF_PRICED: ("3571", "DE")}  # B8 is Antarctica, which ISO 3166 holds as a region
+             ANTARCTIC: ("3571", "B8"), HALF_PRICED: ("3571", "DE"), EMPTY_CASH: ("3571", "DE")}  # B8 is Antarctica, which ISO 3166 holds as a region
 
 
 def line(company, year, item, value, currency="USD", end=None):
@@ -87,6 +87,9 @@ LINES = [
     *year(HALF_PRICED, 2025, operating_income=10, pretax_income=8, income_tax=2, total_debt=50),
     line(HALF_PRICED, 2025, "book_value", 50, currency=None),
     line(HALF_PRICED, 2025, "cash", 0, currency=None),
+    # A line item held with its null reason and no figure.
+    *year(EMPTY_CASH, 2025, operating_income=10, pretax_income=8, income_tax=2, total_debt=50, book_value=50),
+    line(EMPTY_CASH, 2025, "cash", 0) | {"value": None, "null_reason": "no concept filed"},
 ]
 FACTS = [fact(TWO_ENDS, "Revenues", 110, "2023-06-30", "2022-07-01"),
          fact(TWO_ENDS, "Revenues", 120, "2023-12-31", "2023-01-01")]
@@ -112,13 +115,12 @@ def built(postgres, monkeypatch):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
         land(sink, "company_line_item", copy.deepcopy(LINES))
-        result = derived.run(runtime, object(), sink, "company_measure", every=True)["company_measure"]
+        landed = derived.run(runtime, object(), sink, "company_measure", together=True, every=True)
+        result = landed["company_measure"]
         with runtime.connect() as conn:
             rows = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_measure"))]
-        measures.build(runtime, sink, lambda keys: {k: COMPANIES[k] for k in keys if k in COMPANIES},
-                       table="company_measure_input")
-        with runtime.connect() as conn:
             inputs = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_measure_input"))]
+        assert landed["company_measure_input"]["inserted"] == len(inputs)
         read = {}
         for r in inputs:
             read.setdefault((r["company_key"], r["measure"], r["fiscal_year"], r["window_years"]), {})[
@@ -187,6 +189,34 @@ def test_roic_after_tax_on_its_own_rate_or_the_statutory_rate(built):
     assert got(rows, NO_PLACE, "roic_average", 2025) == (None, "no country of incorporation")
     assert got(rows, NO_RATE, "roic_average", 2025) == (None, "no statutory rate for the country and year")
     assert got(rows, ANTARCTIC, "roic_average", 2025) == (None, "no statutory rate for the country and year")
+
+
+def test_each_figure_a_measure_read_is_a_row_with_the_parts_a_computed_input_was_made_from(built):
+    _, _, rows = built
+    filing = {year: f"{GROWING}-{year % 100:02d}-000001" for year in (2022, 2024, 2025)}
+
+    def part(year, value, computed=False):
+        return (year, Decimal(value), "computed" if computed else "Invented", None if computed else filing[year], None)
+
+    def held(measure, window=1):
+        return {k: (r["input_fiscal_year"], r["value"], r["concept"], r["accession_number"], r["basis"])
+                for k, r in rows[(GROWING, measure, 2025, window)]["inputs"].items()}
+
+    # 100 x (1 - 20/80) over debt + equity - cash: 60 + 120 - 30 this year, 40 + 80 - 20 the year before.
+    assert held("roic_average") == {
+        ("return", "figure"): part(2025, 75, computed=True),
+        ("return", "operating_income"): part(2025, 100), ("return", "pretax_income"): part(2025, 80),
+        ("return", "income_tax"): part(2025, 20), ("return", "tax_rate"): (2025, Decimal("0.25"), None, None, "filed"),
+        ("balance", "figure"): part(2025, 150, computed=True), ("balance", "total_debt"): part(2025, 60),
+        ("balance", "book_value"): part(2025, 120), ("balance", "cash"): part(2025, 30),
+        ("prior_balance", "figure"): part(2024, 100, computed=True), ("prior_balance", "total_debt"): part(2024, 40),
+        ("prior_balance", "book_value"): part(2024, 80), ("prior_balance", "cash"): part(2024, 20)}
+    assert held("revenue_cagr", 3) == {("start", "figure"): part(2022, 110), ("end", "figure"): part(2025, "146.41")}
+    # A ratio's roles are the line items it divides; a missing one is no row.
+    assert held("current_ratio") == {("current_assets", "figure"): part(2025, 50)}
+    # A part held with no figure is no row, nor is the input it leaves uncomputed.
+    empty = {k for k in rows[(EMPTY_CASH, "roic_beginning", 2025, 1)]["inputs"] if k[0] == "balance"}
+    assert empty == {("balance", "total_debt"), ("balance", "book_value")}
 
 
 def test_a_tax_rate_that_does_not_end_is_stored_to_ten_places(built):
