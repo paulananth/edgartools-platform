@@ -200,6 +200,7 @@ OPERATION_ANSWERS = {
     "exists": ("1", "1"), "in": ("1", "1"),
     "add_days and between": ("1", "1"),  # 2020-01-01 plus 400 days is 2021-02-04, inside 2020 to 2022
     "like": ("1", "0"),  # 6.0000 begins with 6; 10.0000 does not
+    "matches": ("1", "0"),  # 6.0000 is a 6, a point and zeros, the whole text; 10.0000 is not
     "concat": ("16", "110"),  # "1" joined to the whole amount
     "days_between": ("60", "60"), "month": ("3", "3"), "year": ("2020", "2020"),  # to 2020-03-01: 31 + 29 days
     # one summed row a pair: it is first, ranks first and has no row before or after it

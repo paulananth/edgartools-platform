@@ -561,3 +561,26 @@ fn a_refusal_reads_values_alone_and_says_what_it_refuses() {
         assert!(refused(with(refusal), columns.clone()).contains("A refusal holds refuse, the words it refuses with, and query"));
     }
 }
+
+#[test]
+fn a_text_matches_a_literal_pattern_whole_and_a_pattern_that_is_no_literal_or_does_not_compile_is_refused() {
+    let text = |t: &str| json!({"text": t});
+    let matches = |a: Value, pattern: &str| one(json!({"matches": [a, text(pattern)]}), "BOOLEAN");
+    assert_eq!(matches(text("gross_margin"), "[a-z][a-z0-9_]{0,59}"), json!(true));
+    assert_eq!(matches(text("Gross_margin"), "[a-z][a-z0-9_]{0,59}"), json!(false)); // case counts
+    assert_eq!(matches(text("gross_margin!"), "[a-z_]*"), json!(false)); // the whole text, not a part of it
+    assert_eq!(matches(text("ab"), "a|ab"), json!(true)); // each alternative is the whole text
+    assert_eq!(matches(text("xab"), "a|ab"), json!(false));
+    assert_eq!(matches(text("abc\n"), "abc"), json!(false)); // a line's end is no end of the text
+    assert_eq!(matches(text(""), "a*"), json!(true));
+    assert_eq!(matches(Value::Null, "a*"), Value::Null);
+    let with = |expression: Value| json!({"reads": ["part"], "steps": [], "select": {"from": {"source": "part", "as": "p"},
+        "columns": [{"pair_key": "p.pair_key"}, {"ok": expression}]}});
+    let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "ok", "type": "BOOLEAN"}]);
+    assert!(refused(with(json!({"matches": [text("a"), "p.pair_key"]})), columns.clone())
+        .contains("matches takes a text and a pattern written as text, {text: '...'}"));
+    assert!(refused(with(json!({"matches": [text("a")]})), columns.clone())
+        .contains("matches takes a text and a pattern written as text, {text: '...'}"));
+    assert!(refused(with(json!({"matches": [text("a"), text("[a-")]})), columns.clone()).contains("matches' pattern [a- is no pattern"));
+    assert!(refused(with(json!({"matches": [text("xy"), text("x)|(y")]})), columns).contains("matches' pattern x)|(y is no pattern"));
+}
