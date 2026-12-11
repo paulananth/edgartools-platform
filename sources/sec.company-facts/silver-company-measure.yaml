@@ -152,6 +152,10 @@ build:
       columns: [{name: code, type: VARCHAR}]
       from: {code_set: iso-3166-countries, version: '1',
              sha256: be2cac317a9cfe8f31ab7e3124f42d5d84d93aefd3789f42d1d78b1e1302f052}
+    line_item_code:  # each line item of RDM's financial-line-items, which a measure may read
+      columns: [{name: line_item, type: VARCHAR, field: code}]
+      from: {code_set: financial-line-items, version: '1',
+             sha256: 2b0026bf4ededdea525dd26ff0e7231f8f80b1fae9cba535185e902cc0252d96}
     computed_from:  # the line items each computed input below is made from, which company_measure_input lists
       columns: [{name: line_item, type: VARCHAR}, {name: part, type: VARCHAR}]
       rows: [[fcf, ocf], [fcf, capex],
@@ -649,6 +653,61 @@ build:
                 {window_years: u.window_years}, {role: u.role}, {part: p.part},
                 {input_fiscal_year: u.input_fiscal_year}, {value: p.value}, {concept: p.concept},
                 {accession_number: p.accession_number}, {basis: p.basis}]
+  # What measures.yaml names, for the refusals below: read from the values alone, so they are evaluated once each time
+  # the build is made, never in a partition.
+  - name: readable  # a line item of the code set, or a computed input
+    union:
+    - {from: {source: line_item_code, as: c}, columns: [{line_item: c.line_item}]}
+    - {from: {source: computed_from, as: c}, distinct: true, columns: [{line_item: c.line_item}]}
+  - name: pair
+    union:
+    - {from: {source: ratio_def, as: r}, columns: [{measure: r.measure}, {first: r.numerator}, {second: r.denominator}]}
+    - {from: {source: return_def, as: r}, columns: [{measure: r.name}, {first: r.return}, {second: r.balance}]}
+  - name: one_year_measure  # a ratio or a return: the measures the statement format can make meaningless
+    union:
+    - {from: {source: ratio_def, as: r}, columns: [{measure: r.measure}]}
+    - {from: {source: return_measure, as: r}, columns: [{measure: r.measure}]}
+  - name: measure_name
+    union:
+    - {from: {source: one_year_measure, as: m}, columns: [{measure: m.measure}]}
+    - {from: {source: growth_measure, as: g}, distinct: true, columns: [{measure: g.measure}]}
+  # measures.yaml is refused, when the rules are checked, when the spec is registered and before a run, for any of these.
+  refusals:
+  - refuse: "a ratio or return of measures.yaml names its measure and two line items of financial-line-items or computed inputs"
+    query:
+      from: {source: pair, as: p}
+      where:
+        or:
+        - {is_null: p.measure}
+        - {not: {exists: {from: {source: readable, as: r}, where: {eq: [r.line_item, p.first]}, columns: [{line_item: r.line_item}]}}}
+        - {not: {exists: {from: {source: readable, as: r}, where: {eq: [r.line_item, p.second]}, columns: [{line_item: r.line_item}]}}}
+      columns: [{measure: p.measure}, {first: p.first}, {second: p.second}]
+  - refuse: "a ratio of measures.yaml divides two different line items"
+    query:
+      from: {source: ratio_def, as: r}
+      where: {eq: [r.numerator, r.denominator]}
+      columns: [{measure: r.measure}]
+  - refuse: "measures.yaml's growth series are line items of financial-line-items or computed inputs"
+    query:
+      from: {source: growth_series, as: s}
+      where: {not: {exists: {from: {source: readable, as: r}, where: {eq: [r.line_item, s.line_item]}, columns: [{line_item: r.line_item}]}}}
+      columns: [{line_item: s.line_item}]
+  - refuse: "measures.yaml's growth windows are whole years above zero"
+    query:
+      from: {source: growth_window, as: w}
+      where: {or: [{is_null: w.window_years}, {le: [w.window_years, 0]}]}
+      columns: [{window_years: w.window_years}]
+  - refuse: "a measure not meaningful for financial services is a ratio or a return of measures.yaml"
+    query:
+      from: {source: not_fs, as: n}
+      where: {not: {exists: {from: {source: one_year_measure, as: m}, where: {eq: [m.measure, n.measure]}, columns: [{measure: m.measure}]}}}
+      columns: [{measure: n.measure}]
+  - refuse: "measures.yaml names each measure once"
+    query:
+      from: {source: measure_name, as: m}
+      group_by: [m.measure]
+      having: {gt: [{count: "*"}, 1]}
+      columns: [{measure: m.measure}]
   select:
     from: {source: measured, as: m}
     columns:
