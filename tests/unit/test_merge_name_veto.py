@@ -68,3 +68,17 @@ def test_without_the_veto_every_pair_binds(monkeypatch):
     named, added, _ = run(monkeypatch, rule, held)
     assert named == {"right-1": "entity-of-left-1", "right-2": "entity-of-left-2"}
     assert sorted(added) == [(NAMESPACE, "R1", "entity-of-left-1"), (NAMESPACE, "R2", "entity-of-left-2")]
+
+
+def test_two_name_rules_joining_one_source_by_different_identifiers_are_refused(monkeypatch):
+    """The Stage keeps one matched value a record, so one source is name-matched by one identifier."""
+    import pytest
+
+    rules = [{**RULE, "rule_id": "first", "pair_comparison": "a"}, {**RULE, "rule_id": "second", "pair_comparison": "b"}]
+    monkeypatch.setattr(merge, "_rules", lambda settings: rules)
+    monkeypatch.setattr(matching, "comparison_profile", lambda r: {"identifier_namespace": f"namespace-{r['pair_comparison']}"})
+    settings = merge.Settings(policy={}, policy_digest="d", kind="invented", as_of="2026-01-01T00:00:00Z")
+    with pytest.raises(ValueError, match="right-source.*namespace-a.*namespace-b"):
+        merge._name_matched_namespaces(settings)
+    monkeypatch.setattr(matching, "comparison_profile", lambda r: {"identifier_namespace": NAMESPACE})
+    assert merge._name_matched_namespaces(settings) == {"right-source": NAMESPACE}

@@ -37,3 +37,6 @@ each reader and the keys it uses. A design that skips this step guesses where th
 
 A new column or table is the owner's, made at the store's `init` (runtime code makes no table, temporary ones included).
 Readers and writers change in the same pull request as the schema.
+`install` creates only what is missing, so a renamed or retyped column never reaches an existing store by itself: the
+pull request names the owner's statement for each engine, and the owner runs it on every existing store when it merges,
+since the merged code fails on the old column until then.

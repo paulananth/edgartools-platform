@@ -323,8 +323,9 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
 def _merge(store, settings: Settings, records: list[dict], key: str, again: bool, arrived: set | None = None) -> dict:
     """One file of records into golden records. `arrived` collects the identifiers its golden records now hold or gave up."""
     check_source_priorities(settings.policy, records)
+    matched_by = _name_matched_namespaces(settings)
     store.load_stage([(r["assertion_id"], r["subject"], r["source_code"], r["record_key"],
-                       first(r["identifiers"].get("lei")),
+                       first(r["identifiers"].get(matched_by.get(r["source_code"]))),
                        json.dumps(r, separators=(",", ":"))) for r in records],
                      list({k for r in records for k in name_keys(r, exact_namespaces(settings))}))
     subjects = sorted({r["subject"] for r in records})
@@ -358,6 +359,17 @@ def _merge(store, settings: Settings, records: list[dict], key: str, again: bool
 
 def _rules(settings: Settings) -> list[dict]:
     return [rule for kind, rule in matching.active_rules(settings.policy) if kind == settings.kind]
+
+
+def _name_matched_namespaces(settings: Settings) -> dict[str, str]:
+    """For each source a name rule joins, the identifier its pair comparison finds the source's waiting records by.
+    The Stage keeps one such value a record, so two rules that join one source by different identifiers are refused."""
+    found = defaultdict(set)
+    for rule in _rules(settings):
+        found[rule["source"]].add(matching.comparison_profile(rule)["identifier_namespace"])
+    if clash := {source: sorted(names) for source, names in found.items() if len(names) > 1}:
+        raise ValueError(f"Name rules join one source by different identifiers: {clash}")
+    return {source: names.pop() for source, names in found.items()}
 
 
 def merge_masters(store, settings: Settings, decision: dict, keep: str, gone: str, stored: bool) -> None:
