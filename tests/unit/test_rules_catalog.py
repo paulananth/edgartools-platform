@@ -94,7 +94,8 @@ def test_each_feed_that_captures_the_family_gives_lineage(tmp_path: Path):
 
 
 def test_a_change_to_the_rules_shows_in_the_catalog(tmp_path: Path):
-    assert "Shared" not in {domain["name"] for domain in catalog.plan()["domains"]}
+    before = catalog.plan()
+    assert "Shared" not in {domain["name"] for domain in before["domains"]}
     root = tmp_path / "rules"
     shutil.copytree(files.ROOT, root)
     shutil.copytree(files.sources_root(), root.parent / "sources")
@@ -103,7 +104,7 @@ def test_a_change_to_the_rules_shows_in_the_catalog(tmp_path: Path):
     del mapdoc.mapped(body["dataset_contracts"]["sec.company.v1"]["contract"]["adapter"], "fields")["description"]
     files.write_source(body, path.parent)
     changed = catalog.plan(root)
-    assert changed["service"]["description"] != catalog.plan()["service"]["description"]  # a new digest
+    assert changed["service"]["description"] != before["service"]["description"]  # a new digest
     company = _tables(changed)["edgartools-rules.mdm.master_records.company"]
     assert "description" not in {c["name"] for c in company["columns"]}
 
