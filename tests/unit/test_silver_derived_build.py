@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -170,6 +171,93 @@ def test_a_file_row_naming_a_column_the_value_does_not_declare_is_refused(tmp_pa
         spec_file(path, None)
     (tmp_path / "kept.yaml").write_text("kept:\n- {pair_key: a}\n- {}\n")
     assert spec_file(path, None)["build"]["values"]["kept"]["rows"] == [["a"], [None]]
+
+
+CODES = [  # an invented code set version, as RDM publishes it
+    {"code": "n1", "label": "North one", "level": "region", "crosswalk": [["sides", "1", "N", "exact"],
+                                                                         ["sides", "1", "NE", "broad"],
+                                                                         ["other", "1", "Q", "exact"]],
+     "properties": {"band": "high"}},
+    {"code": "s1", "label": "South one", "level": "region", "crosswalk": [], "properties": {"band": "low"}},
+    {"code": "x", "label": "Without a band", "level": "group", "crosswalk": []},
+]
+
+
+@pytest.fixture
+def _code_set_spec(tmp_path, monkeypatch):
+    """A spec file reading the invented code set, which the rules folder publishes."""
+    from edgar_warehouse.rules import files
+
+    monkeypatch.setattr(files, "ROOT", tmp_path / "rules")
+    return lambda columns, sha=None: _code_set_spec_file(tmp_path, columns, sha)
+
+
+def _code_set_spec_file(tmp_path, columns: list[dict], sha: str | None) -> Path:
+    import hashlib
+    import json
+
+    from edgar_warehouse.rules import files
+
+    published = tmp_path / "rules" / "reference" / "published" / "invented-places" / "1"
+    published.mkdir(parents=True)
+    data = "".join(json.dumps(code, sort_keys=True) + "\n" for code in CODES).encode()
+    (published / "canonical.jsonl").write_bytes(data)
+    folder = tmp_path / "sources" / "invented.source"
+    folder.mkdir(parents=True)
+    pin = {"code_set": "invented-places", "version": "1", "sha256": sha or hashlib.sha256(data).hexdigest()}
+    spec = changed(values={**SPEC["build"]["values"], "place": {"columns": columns, "from": pin}})
+    path = folder / "silver-pair-total.yaml"
+    path.write_text(files.dumps(spec))
+    return path
+
+
+def test_a_value_reads_a_pinned_code_set_s_fields_properties_and_crosswalks(_code_set_spec):
+    path = _code_set_spec([
+        {"name": "code", "type": "VARCHAR"},
+        {"name": "level", "type": "VARCHAR"},
+        {"name": "band", "type": "VARCHAR", "field": "properties.band"},
+        {"name": "side", "type": "VARCHAR", "field": "crosswalk.sides"},
+        {"name": "side_match", "type": "VARCHAR", "field": "crosswalk.sides.match"}])
+    place = spec_file(path, None)["build"]["values"]["place"]
+    # One row for each crosswalk into the named set, a code with none once; the column's field is not the engine's.
+    assert place == {"columns": [{"name": n, "type": "VARCHAR"} for n in ("code", "level", "band", "side", "side_match")],
+                     "rows": [["n1", "region", "high", "N", "exact"], ["n1", "region", "high", "NE", "broad"],
+                              ["s1", "region", "low", None, None], ["x", "group", None, None, None]]}
+
+
+def test_a_code_set_whose_bytes_are_not_its_pin_is_refused(_code_set_spec):
+    path = _code_set_spec([{"name": "code", "type": "VARCHAR"}], sha="0" * 64)
+    with pytest.raises(Blocked, match="invented-places 1 differs from its pinned sha256"):
+        spec_file(path, None)
+
+
+@pytest.mark.parametrize("field, refusal", [
+    ("lable", "no code of invented-places 1 holds lable"),
+    ("properties.bnd", "no code of invented-places 1 holds properties.bnd"),
+    ("crosswalk.sidez", "no code of invented-places 1 holds crosswalk.sidez"),
+    ("crosswalk.sides.code", "a field is a code's own, properties.<name>, crosswalk.<set> or crosswalk.<set>.match"),
+    ("crosswalk", "a field is a code's own, properties.<name>, crosswalk.<set> or crosswalk.<set>.match"),
+    ("properties", "a field is a code's own, properties.<name>, crosswalk.<set> or crosswalk.<set>.match"),
+])
+def test_a_column_no_code_of_the_version_holds_is_refused(_code_set_spec, field, refusal):
+    # A misspelled field would reach the build as an empty column.
+    path = _code_set_spec([{"name": "code", "type": "VARCHAR"}, {"name": "f", "type": "VARCHAR", "field": field}])
+    with pytest.raises(Blocked, match=refusal):
+        spec_file(path, None)
+
+
+@pytest.mark.parametrize("columns", [["code"], [{"type": "VARCHAR", "field": "code"}]])
+def test_a_code_set_s_columns_are_each_named(_code_set_spec, columns):
+    with pytest.raises(Blocked, match="a code set is read as a table, each column named"):
+        spec_file(_code_set_spec(columns), None)
+
+
+def test_a_value_reads_crosswalks_into_one_set_only(_code_set_spec):
+    path = _code_set_spec([{"name": "code", "type": "VARCHAR"},
+                                     {"name": "side", "type": "VARCHAR", "field": "crosswalk.sides"},
+                                     {"name": "q", "type": "VARCHAR", "field": "crosswalk.other"}])
+    with pytest.raises(Blocked, match="reads crosswalks into one code set"):
+        spec_file(path, None)
 
 
 def test_a_column_the_read_s_spec_does_not_hold_is_refused():

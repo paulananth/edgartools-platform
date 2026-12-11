@@ -10,8 +10,10 @@ partitions through the store's own code, sends the engine each partition's rows,
   build that would compare two partitions is refused when it is checked); a delivery to a read records the partitions
   it changed by it (`changed_partition`);
 - `values`: named single values (`type`, `value`) and small tables (`columns`, `rows`), each typed by a logical type; a
-  spec file may take one from a rules file beside it (`from: {file, at}`), read when the spec file is, so the registered
-  spec holds the values themselves;
+  spec file may take one from a rules file beside it (`from: {file, at}`), or a table from a published RDM code set
+  version and its pin (`from: {code_set, version, sha256}`, each column's `field` a code's own field, `properties.<name>`,
+  `crosswalk.<set>` or `crosswalk.<set>.match`), read when the spec file is, so the registered spec holds the values
+  themselves;
 - `lookups`: named fields of each key's master, read from MDM by the key's Dataset Contract (`source_code`), for the
   keys a column of a read table holds (`keys: {table, column}`); its rows are `key` and each field, as text;
 - `steps`: named queries, each reading the reads, values, lookups and earlier steps; a step that builds on its own rows
@@ -80,34 +82,100 @@ def check(spec: dict, read) -> str:
 
 def resolve(spec: dict, folder: Path) -> dict:
     """The spec with what it takes from beside it read in: another spec's build (`steps_of`) and each value from a
-    rules file (`from: {file, at}`)."""
-    from edgar_warehouse.rules import files
-
+    rules file (`from: {file, at}`) or a pinned RDM code set version (`from: {code_set, version, sha256}`)."""
     _take_steps(spec, folder)
     for name, value in ((spec.get("build") or {}).get("values") or {}).items():
         if not isinstance(value, dict) or "from" not in value:
             continue
         source = value.pop("from")
-        if not isinstance(source, dict) or set(source) != {"file", "at"}:
-            raise Blocked(f"Value {name}: from names the rules file beside the spec and the key it reads (file, at)")
-        path = (folder / source["file"]).resolve()
-        if path.parent != folder.resolve():
-            raise Blocked(f"Value {name}: its file is beside the spec")
-        body = files.load(path)
-        if source["at"] not in body:
-            raise Blocked(f"Value {name}: {source['file']} holds no {source['at']}")
-        found = body[source["at"]]
-        if "columns" in value:
-            names = [c["name"] for c in value["columns"]] if isinstance(value["columns"], list) else []
-            for row in found:
-                # A misspelled key would reach the build as an empty value.
-                if isinstance(row, dict) and set(row) - set(names):
-                    raise Blocked(f"Value {name}: a row of {source['file']}'s {source['at']} names only "
-                                  f"{', '.join(names)}: it names {', '.join(sorted(set(row) - set(names)))}")
-            value["rows"] = [[row.get(n) for n in names] if isinstance(row, dict) else row for row in found]
+        if isinstance(source, dict) and set(source) == {"code_set", "version", "sha256"}:
+            _from_code_set(name, value, source)
+        elif isinstance(source, dict) and set(source) == {"file", "at"}:
+            _from_file(name, value, source, folder)
         else:
-            value["value"] = found
+            raise Blocked(f"Value {name}: from names the rules file beside the spec and the key it reads (file, at), "
+                          "or a published code set version and its pin (code_set, version, sha256)")
     return spec
+
+
+def _from_file(name: str, value: dict, source: dict, folder: Path) -> None:
+    from edgar_warehouse.rules import files
+
+    path = (folder / source["file"]).resolve()
+    if path.parent != folder.resolve():
+        raise Blocked(f"Value {name}: its file is beside the spec")
+    body = files.load(path)
+    if source["at"] not in body:
+        raise Blocked(f"Value {name}: {source['file']} holds no {source['at']}")
+    found = body[source["at"]]
+    if "columns" not in value:
+        value["value"] = found
+        return
+    names = [c["name"] for c in value["columns"]] if isinstance(value["columns"], list) else []
+    for row in found:
+        # A misspelled key would reach the build as an empty value.
+        if isinstance(row, dict) and set(row) - set(names):
+            raise Blocked(f"Value {name}: a row of {source['file']}'s {source['at']} names only "
+                          f"{', '.join(names)}: it names {', '.join(sorted(set(row) - set(names)))}")
+    value["rows"] = [[row.get(n) for n in names] if isinstance(row, dict) else row for row in found]
+
+
+def _from_code_set(name: str, value: dict, pin: dict) -> None:
+    """A table of one row for each code of the version: each column a code's own field (its `field`, else its name),
+    one of its `properties.<name>`, or `crosswalk.<set>` (the code it maps to in that set) and `crosswalk.<set>.match`,
+    which make a row for each of the code's crosswalks into the set, or one row with them empty when it has none. The
+    code set is the one the rules folder publishes."""
+    from edgar_warehouse.rules import files
+
+    columns = value.get("columns")
+    if not isinstance(columns, list) or not all(isinstance(c, dict) and isinstance(c.get("name"), str) for c in columns):
+        raise Blocked(f"Value {name}: a code set is read as a table, each column named")
+    fields = [column.pop("field", column["name"]) for column in columns]
+    try:
+        codes = files.published_reference(pin)
+    except files.RulesFileError as error:
+        raise Blocked(f"Value {name}: {error}") from None
+    except FileNotFoundError:
+        raise Blocked(f"Value {name}: no code set {pin['code_set']} {pin['version']} is published") from None
+    parts = [str(field).split(".") for field in fields]
+    sets = {part[1] for part in parts if part[0] == "crosswalk" and len(part) in (2, 3)}
+    if len(sets) > 1:
+        raise Blocked(f"Value {name}: a value reads crosswalks into one code set: {', '.join(sorted(sets))}")
+    for field, part in zip(fields, parts):
+        known = ((len(part) == 1 and part[0] not in ("properties", "crosswalk"))
+                 or (len(part) == 2 and part[0] in ("properties", "crosswalk"))
+                 or (len(part) == 3 and part[0] == "crosswalk" and part[2] == "match"))
+        if not known:
+            raise Blocked(f"Value {name}: {field}: a field is a code's own, properties.<name>, crosswalk.<set> or "
+                          "crosswalk.<set>.match")
+        # A misspelled field would reach the build as an empty column.
+        if not any(_holds(code, part) for code in codes):
+            raise Blocked(f"Value {name}: no code of {pin['code_set']} {pin['version']} holds {field}")
+    rows = []
+    for code in codes:
+        mapped = [x for x in code.get("crosswalk") or [] if x[0] in sets] or [None]
+        for crosswalk in mapped:
+            rows.append([_field(code, part, crosswalk) for part in parts])
+    value["rows"] = rows
+
+
+def _holds(code: dict, part: list[str]) -> bool:
+    if part[0] == "properties":
+        return part[1] in (code.get("properties") or {})
+    if part[0] == "crosswalk":
+        return any(x[0] == part[1] for x in code.get("crosswalk") or [])
+    return part[0] in code
+
+
+def _field(code: dict, part: list[str], crosswalk: list | None):
+    if part[0] == "properties":
+        return (code.get("properties") or {}).get(part[1])
+    if part[0] == "crosswalk":  # RDM publishes a crosswalk as [to_set, to_version, to_code, match]
+        return None if crosswalk is None else crosswalk[_MATCH if len(part) == 3 else _TO_CODE]
+    return code.get(part[0])
+
+
+_TO_CODE, _MATCH = 2, 3
 
 
 def build_order(specs: dict) -> list:

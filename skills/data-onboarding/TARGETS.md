@@ -149,7 +149,8 @@ Every step says what differs for each target.
     names the tables it `reads`, its `steps` and final `select` as queries
     (`from`, `join`, `where`, `group_by`, `columns` and named operations),
     typed `values` (a rules file beside the spec may hold them, `from: {file,
-    at}`) and `lookups` of each key's master fields; the grammar is in
+    at}`, or a published RDM code set, pinned by `{code_set, version, sha256}`)
+    and `lookups` of each key's master fields; the grammar is in
     `silver_writer/derived.py`. Its `derive` step names only `silver` and
     `reads`. Two tables made from the same steps write them once: the second
     spec's build is `steps_of: <table>` and its own `select`, and reading its
