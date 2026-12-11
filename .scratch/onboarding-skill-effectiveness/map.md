@@ -114,6 +114,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [bookkeeping: Specify generic verification](issues/47-bookkeeping-generic-verification.md): A failed destination check stopped the run; retry reused its extract and finished without duplicate effects. An omitted result exposed a [check coverage gap](issues/gap-bookkeeping-run-check-coverage.md).
 - [bookkeeping: Measure effectiveness](issues/48-bookkeeping-effectiveness.md): Explicit check coverage improved the stopped-run handoff; both missing-check routes missed Bookkeeping. Neither pair qualified for a response-time comparison.
 - [change-journal: Reconcile shared rules](issues/50-change-journal-consistent-rules.md): The producer retries only authorized committed intent. Exact receipts prove delivery, not permission, worker-check coverage or producer completion.
+- [change-journal: Make the entrypoint executable](issues/51-change-journal-entrypoint.md): Match the original event and destination, choose bounded inspection or exact receipt verification, and hand recovery only to the owner of committed intent.
 
 ## Not yet specified
 

@@ -27,6 +27,33 @@ active feed, validated envelope or store login proves no permission. The
 producer retains its own authority for work and delivery; the Journal
 records the producer's evidence without granting authority.
 
+## Start here: verify a receipt or recover delivery
+
+1. **Match the scope.** Use this entrypoint for an existing event, retained
+   receipt or committed delivery intent. Take the original producer, event
+   key, root run ID and envelope or receipt. For a processed file, take the
+   loader's exact source, file key, content SHA-256 and processing identity
+   ([file selection](#skipping-and-forcing)). Confirm the original Journal
+   destination and [connection duty](../data-platform/CONNECTIONS.md#database-connections-and-duties).
+   Stop if the identity, destination or required authority is missing.
+2. **Inspect and verify.** Use `edgar-warehouse change-journal status` for
+   counts and `edgar-warehouse change-journal events --run-id <run-id> --limit 20`
+   for bounded receipt inspection. Compare the receipt with the producer's
+   exact event before `edgar-warehouse change-journal verify <receipt.json>`.
+   Success returns the verified receipt. The loader uses exact processed-file
+   lookup; an aggregate or a missing page entry cannot establish it.
+3. **Recover only committed intent.** Read [Recovery](#recover-delivery) and
+   its independence boundary. The owning producer retries the same envelope
+   at the same destination. For Bookkeeping's outbox only, use
+   `edgar-warehouse change-journal recover bookkeeping <run-id> --limit 20`.
+   Exit 3, a delivery error or mismatched evidence leaves delivery unresolved.
+   Stop and name the owner and blocker; do not restart source work.
+4. **Hand off the result.** Give the producer the verified receipt or blocked
+   delivery status; acknowledge intent only after exact readback. Data
+   Operations combines delivery with run and destination evidence to report
+   load completion. Use [Init](#init) for store setup, or [Plan](#plan) and
+   [Validate](#validate) for a changed Journal contract.
+
 ## Decisions, artifacts and handoffs
 
 | Decision or artifact | Owner | Handoff |
@@ -165,14 +192,9 @@ and producer backlog recovery are separate actions.
 
 ## Status
 
-```bash
-edgar-warehouse change-journal status --source <source> --feed <feed>
-edgar-warehouse change-journal events --run-id <root> --limit 20
-edgar-warehouse change-journal verify <receipt.json>
-```
-
-Source/feed filters are optional. Event-id inspection cursors are not completion
-watermarks; a sparse listing cannot prove producer scope completeness.
+Add `--source <source>` or `--feed <feed>` to `status` or `events` only as
+inspection filters. Use `events --after <event-id>` to page inspection,
+never to establish a completion watermark.
 
 ## Recover delivery
 
@@ -182,11 +204,9 @@ The owner retries the original key and envelope and acknowledges only exact
 durable readback. If the Journal is unavailable, the evidence conflicts or the
 owner cannot verify it, leave delivery pending and name the blocker.
 
-Bookkeeping's own control events are delivered by:
-
-```bash
-edgar-warehouse change-journal recover bookkeeping <run-id> --limit <bound>
-```
+Read [INDEPENDENCE.md](INDEPENDENCE.md) before selecting the recovery path.
+For Bookkeeping recovery, exit 0 means `pending_deliveries` is zero and
+`delivery_error` is null. It is not a producer completion verdict.
 
 The recovery command drains only Bookkeeping's control outbox. A mastering
 worker can record merge batches, but that is not an MDM publication outbox
