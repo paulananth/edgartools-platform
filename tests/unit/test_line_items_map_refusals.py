@@ -90,3 +90,65 @@ def test_the_rules_check_refuses_the_spec_of_a_map_with_a_misspelled_key(tmp_pat
     results = _checked(tmp_path, _misspell)
     assert results["silver:silver-company-line-item.yaml"].startswith("refused (Blocked): ")
     assert "silver:company_line_item" not in results
+
+
+def _terms_to_refs(body):
+    """net_income's us-gaap difference reads two line items and no fact."""
+    for row in body["terms"]:
+        if (row["line_item"], row["taxonomy"], row["position"]) == ("net_income", "us-gaap", 2):
+            row.pop("concept")
+            row["line_item_ref"] = "revenue" if row["term"] == 1 else "cash"
+
+
+@pytest.mark.parametrize("change, refusal", [
+    (lambda body: body["flags"].append({"match": "narrow"}),
+     'a row of line-items.yaml\'s flags or larger_total_check names its flag: {"list":"flags"}'),
+    (lambda body: body["larger_total_check"][0].pop("flag"),
+     'a row of line-items.yaml\'s flags or larger_total_check names its flag: {"list":"larger_total_check"}'),
+    (lambda body: body["flags"].append({"flag": "includes NCI", "match": "narrow"}),
+     'line-items.yaml\'s flags name each flag once: {"flag":"includes NCI"}'),
+    (lambda body: _row(body["flags"], flag="includes NCI").update(match="wide"),
+     'a flag\'s match is broad, narrow or close: {"flag":"includes NCI","match":"wide"}'),
+    (lambda body: body["larger_total_check"].append({"line_item": "revenue", "flag": "another check"}),
+     'line-items.yaml\'s larger_total_check names each line item once: {"line_item":"revenue"}'),
+    (lambda body: body.update(split_places=31), 'split_places is a whole number of decimal places, 0 to 30: {"split_places":31}'),
+    (lambda body: body.update(split_places=-1), 'split_places is a whole number of decimal places, 0 to 30: {"split_places":-1}'),
+    (lambda body: _row(body["computed_entries"], line_item="revenue").update(computed="product"),
+     'a computed entry is a sum or a difference of terms: {"line_item":"revenue","taxonomy":"us-gaap","position":5}'),
+    (lambda body: _row(body["entries"], line_item="revenue", position=6).update(flag="includes NCI"),
+     'an entry carries a flag or a kind, not both: {"line_item":"revenue","taxonomy":"us-gaap","position":6}'),
+    (lambda body: _row(body["entries"], line_item="revenue", position=1).update(as_of="later"),
+     'an entry\'s as_of is period or report: {"line_item":"revenue","taxonomy":"us-gaap","position":1}'),
+    (lambda body: _row(body["entries"], line_item="revenue", position=1).pop("concept"),
+     'an entry names its concept: {"line_item":"revenue","taxonomy":"us-gaap","position":1}'),
+    (lambda body: _row(body["entries"], line_item="revenue", position=1).update(concept_taxonomy="srt"),
+     'a concept is its list\'s own taxonomy\'s, or dei\'s (a cover-page concept): '
+     '{"line_item":"revenue","taxonomy":"us-gaap","position":1,"concept_taxonomy":"srt"}'),
+    (lambda body: _row(body["terms"], line_item="revenue", term=1).update(concept_taxonomy="ifrs-full"),
+     'a concept is its list\'s own taxonomy\'s, or dei\'s (a cover-page concept): '
+     '{"line_item":"revenue","taxonomy":"us-gaap","position":5,"concept_taxonomy":"ifrs-full"}'),
+    (lambda body: body.update(terms=[r for r in body["terms"] if r["line_item"] != "revenue"]),
+     'a computed entry numbers its terms 1, 2, ...: {"line_item":"revenue","taxonomy":"us-gaap","position":5}'),
+    (lambda body: _row(body["terms"], line_item="revenue", term=2).update(term=3),
+     'a computed entry numbers its terms 1, 2, ...: {"line_item":"revenue","taxonomy":"us-gaap","position":5}'),
+    (lambda body: _row(body["terms"], line_item="gross_profit", taxonomy="us-gaap", term=2, choice=2).update(choice=3),
+     'a term numbers its choices 1, 2, ...: {"line_item":"gross_profit","taxonomy":"us-gaap","position":2,"term":2}'),
+    (lambda body: _row(body["terms"], line_item="total_debt", taxonomy="us-gaap", position=1, term=2, choice=2)
+     .update(optional=False),
+     'a term is optional on every choice or none: {"line_item":"total_debt","taxonomy":"us-gaap","position":1,"term":2}'),
+    (lambda body: _row(body["terms"], line_item="gross_profit", taxonomy="us-gaap", term=1).update(concept="Revenues"),
+     'a term reads one line item, or concepts: {"line_item":"gross_profit","taxonomy":"us-gaap","position":2,"term":1}'),
+    (lambda body: _row(body["terms"], line_item="revenue", term=1).pop("concept"),
+     'a term\'s choice names a concept or a line item: {"line_item":"revenue","taxonomy":"us-gaap","position":5,"term":1}'),
+    (lambda body: _row(body["terms"], line_item="revenue", term=1).update(optional=True),
+     'a computed entry\'s first term is required: a sum of optional terms alone is never a value: '
+     '{"line_item":"revenue","taxonomy":"us-gaap","position":5}'),
+    (_terms_to_refs,
+     'a computed entry reads at least one fact, whose filing it names: {"line_item":"net_income","taxonomy":"us-gaap","position":2}'),
+    (lambda body: body["terms"].append({"line_item": "revenue", "taxonomy": "us-gaap", "position": 1, "term": 1,
+                                        "choice": 1, "concept": "Revenues"}),
+     'a term belongs to a computed entry: {"line_item":"revenue","taxonomy":"us-gaap","position":1}'),
+])
+def test_each_check_of_the_map_is_a_refusal_of_its_spec(tmp_path, change, refusal):
+    result = _checked(tmp_path, change)["silver:company_line_item"]
+    assert result.startswith("refused (Blocked): ") and refusal in result

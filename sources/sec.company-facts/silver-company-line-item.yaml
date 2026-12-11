@@ -960,6 +960,40 @@ build:
     - {from: {source: term, as: t}, columns: [{line_item: t.line_item}]}
     - {from: {source: term, as: t}, where: {not: {is_null: t.line_item_ref}}, columns: [{line_item: t.line_item_ref}]}
     - {from: {source: larger_total_check, as: l}, columns: [{line_item: l.line_item}]}
+  - name: term_number  # each term of a computed entry, once
+    query:
+      from: {source: term, as: t}
+      distinct: true
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {term: t.term}]
+  - name: term_ranked
+    query:
+      from: {source: term_number, as: t}
+      columns:
+      - line_item: t.line_item
+      - taxonomy: t.taxonomy
+      - position: t.position
+      - term: t.term
+      - rank: {window: {function: row_number, partition_by: [t.line_item, t.taxonomy, t.position], order_by: [{asc: t.term}]}}
+  - name: choice_ranked
+    query:
+      from: {source: term, as: t}
+      columns:
+      - line_item: t.line_item
+      - taxonomy: t.taxonomy
+      - position: t.position
+      - term: t.term
+      - choice: t.choice
+      - rank: {window: {function: row_number, partition_by: [t.line_item, t.taxonomy, t.position, t.term], order_by: [{asc: t.choice}]}}
+  - name: flag_row  # each flag a list of the map names, by its list
+    union:
+    - {from: {source: flag, as: f}, columns: [{list: {text: flags}}, {flag: f.flag}]}
+    - {from: {source: larger_total_check, as: l}, columns: [{list: {text: larger_total_check}}, {flag: l.flag}]}
+  - name: concept_row  # each concept the map names, at its entry's or term's place
+    union:
+    - {from: {source: entry, as: e}, columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}, {concept_taxonomy: e.concept_taxonomy}]}
+    - from: {source: term, as: t}
+      where: {not: {is_null: t.concept}}
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {concept_taxonomy: t.concept_taxonomy}]
   # line-items.yaml is refused, when the rules are checked, when the spec is registered and before a run, for any of
   # these.
   refusals:
@@ -1017,6 +1051,121 @@ build:
           where: {and: [{eq: [u.line_item, t.line_item_ref]}, {not: {is_null: u.line_item_ref}}]}
           columns: [{line_item: u.line_item}]
       columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {line_item_ref: t.line_item_ref}]
+  - refuse: "a row of line-items.yaml's flags or larger_total_check names its flag"
+    query:
+      from: {source: flag_row, as: f}
+      where: {is_null: f.flag}
+      columns: [{list: f.list}]
+  - refuse: "line-items.yaml's flags name each flag once"
+    query:
+      from: {source: flag, as: f}
+      group_by: [f.flag]
+      having: {gt: [{count: "*"}, 1]}
+      columns: [{flag: f.flag}]
+  - refuse: "a flag's match is broad, narrow or close"
+    query:
+      from: {source: flag, as: f}
+      where: {or: [{is_null: f.match}, {and: [{ne: [f.match, {text: broad}]}, {ne: [f.match, {text: narrow}]}, {ne: [f.match, {text: close}]}]}]}
+      columns: [{flag: f.flag}, {match: f.match}]
+  - refuse: "line-items.yaml's larger_total_check names each line item once"
+    query:
+      from: {source: larger_total_check, as: l}
+      group_by: [l.line_item]
+      having: {gt: [{count: "*"}, 1]}
+      columns: [{line_item: l.line_item}]
+  - refuse: "split_places is a whole number of decimal places, 0 to 30"
+    query:  # a value, not a table: read once beside a values table's rows
+      from: {source: financial_taxonomy, as: x}
+      where: {or: [{is_null: split_places}, {lt: [split_places, 0]}, {gt: [split_places, 30]}]}
+      distinct: true
+      columns: [{split_places: split_places}]
+  - refuse: "a computed entry is a sum or a difference of terms"
+    query:
+      from: {source: computed_entry, as: c}
+      where: {or: [{is_null: c.computed}, {and: [{ne: [c.computed, {text: sum}]}, {ne: [c.computed, {text: difference}]}]}]}
+      columns: [{line_item: c.line_item}, {taxonomy: c.taxonomy}, {position: c.position}]
+  - refuse: "an entry carries a flag or a kind, not both"
+    query:
+      from: {source: entry, as: e}
+      where: {and: [{not: {is_null: e.flag}}, {not: {is_null: e.kind}}]}
+      columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]
+  - refuse: "an entry's as_of is period or report"
+    query:
+      from: {source: entry, as: e}
+      where: {and: [{not: {is_null: e.as_of}}, {ne: [e.as_of, {text: period}]}, {ne: [e.as_of, {text: report}]}]}
+      columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]
+  - refuse: "an entry names its concept"
+    query:
+      from: {source: entry, as: e}
+      where: {is_null: e.concept}
+      columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]
+  - refuse: "a concept is its list's own taxonomy's, or dei's (a cover-page concept)"
+    query:
+      from: {source: concept_row, as: c}
+      where: {and: [{not: {is_null: c.concept_taxonomy}}, {ne: [c.concept_taxonomy, c.taxonomy]}, {ne: [c.concept_taxonomy, {text: dei}]}]}
+      columns: [{line_item: c.line_item}, {taxonomy: c.taxonomy}, {position: c.position}, {concept_taxonomy: c.concept_taxonomy}]
+  - refuse: "a computed entry numbers its terms 1, 2, ..."
+    query:
+      from: {source: computed_entry, as: c}
+      where:
+        or:
+        - {not: {exists: {from: {source: term_ranked, as: t}, where: {and: [{eq: [t.line_item, c.line_item]}, {eq: [t.taxonomy, c.taxonomy]}, {eq: [t.position, c.position]}]}, columns: [{term: t.term}]}}}
+        - exists:
+            from: {source: term_ranked, as: t}
+            where: {and: [{and: [{eq: [t.line_item, c.line_item]}, {eq: [t.taxonomy, c.taxonomy]}, {eq: [t.position, c.position]}]}, {or: [{is_null: t.term}, {ne: [t.rank, t.term]}]}]}
+            columns: [{term: t.term}]
+      columns: [{line_item: c.line_item}, {taxonomy: c.taxonomy}, {position: c.position}]
+  - refuse: "a term numbers its choices 1, 2, ..."
+    query:
+      from: {source: choice_ranked, as: t}
+      where: {or: [{is_null: t.choice}, {ne: [t.rank, t.choice]}]}
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {term: t.term}]
+  - refuse: "a term is optional on every choice or none"
+    query:
+      from: {source: term, as: t}
+      group_by: [t.line_item, t.taxonomy, t.position, t.term]
+      having: {gt: [{count_distinct: {coalesce: [t.optional, false]}}, 1]}
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {term: t.term}]
+  - refuse: "a term reads one line item, or concepts"
+    query:
+      from: {source: term, as: t}
+      where:
+        and:
+        - {not: {is_null: t.line_item_ref}}
+        - or:
+          - {not: {is_null: t.concept}}
+          - exists:
+              from: {source: term, as: u}
+              where: {and: [{and: [{eq: [u.line_item, t.line_item]}, {eq: [u.taxonomy, t.taxonomy]}, {eq: [u.position, t.position]}]}, {eq: [u.term, t.term]}, {ne: [u.choice, t.choice]}]}
+              columns: [{term: u.term}]
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {term: t.term}]
+  - refuse: "a term's choice names a concept or a line item"
+    query:
+      from: {source: term, as: t}
+      where: {and: [{is_null: t.concept}, {is_null: t.line_item_ref}]}
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {term: t.term}]
+  - refuse: "a computed entry's first term is required: a sum of optional terms alone is never a value"
+    query:
+      from: {source: term, as: t}
+      where: {and: [{eq: [t.term, 1]}, {coalesce: [t.optional, false]}]}
+      distinct: true
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}]
+  - refuse: "a computed entry reads at least one fact, whose filing it names"
+    query:
+      from: {source: computed_entry, as: c}
+      where:
+        not:
+          exists:
+            from: {source: term, as: t}
+            where: {and: [{and: [{eq: [t.line_item, c.line_item]}, {eq: [t.taxonomy, c.taxonomy]}, {eq: [t.position, c.position]}]}, {is_null: t.line_item_ref}]}
+            columns: [{term: t.term}]
+      columns: [{line_item: c.line_item}, {taxonomy: c.taxonomy}, {position: c.position}]
+  - refuse: "a term belongs to a computed entry"
+    query:
+      from: {source: term, as: t}
+      where: {not: {exists: {from: {source: computed_entry, as: c}, where: {and: [{eq: [c.line_item, t.line_item]}, {eq: [c.taxonomy, t.taxonomy]}, {eq: [c.position, t.position]}]}, columns: [{position: c.position}]}}}
+      distinct: true
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}]
   # Every line item of every fiscal year: a missing figure is a row with its reason.
   select:
     from: {source: fiscal, as: y}
