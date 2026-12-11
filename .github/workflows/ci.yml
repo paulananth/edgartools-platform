@@ -30,8 +30,18 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --extra mdm --extra mirror
 
+      - name: Report runner CPU limits
+        run: |
+          printf 'Available logical CPUs: %s\n' "$(nproc)"
+          for path in /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpuset.cpus.effective; do
+            if [[ -r "$path" ]]; then
+              printf '%s: ' "${path##*/}"
+              cat "$path"
+            fi
+          done
+
       - name: Run unit, architecture and MDM tests
-        run: uv run --no-sync pytest tests/unit/ tests/architecture/ tests/mdm/ -q --tb=short --durations=30 -n auto
+        run: uv run --no-sync pytest tests/unit/ tests/architecture/ tests/mdm/ --tb=short --durations=30 -n auto
 
   # ── Integration tests (real Postgres via Docker, no mocks) ─────────────────
   # Fresh Bookkeeping, Rules, Change Journal, and MDM integration tests use
