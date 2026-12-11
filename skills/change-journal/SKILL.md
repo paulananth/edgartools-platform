@@ -42,8 +42,9 @@ records the producer's evidence without granting authority.
    exact event before `edgar-warehouse change-journal verify <receipt.json>`.
    Success returns the verified receipt. The loader uses exact processed-file
    lookup; an aggregate or a missing page entry cannot establish it.
-3. **Recover only committed intent.** Read [Recovery](#recover-delivery) and
-   its independence boundary. The owning producer retries the same envelope
+3. **Recover only committed intent.** For a stopped session, start from the
+   [source log](SPEC.md#resume-from-the-source-log). Read [Recovery](#recover-delivery)
+   and its independence boundary. The owning producer retries the same envelope
    at the same destination. For Bookkeeping's outbox only, use
    `edgar-warehouse change-journal recover bookkeeping <run-id> --limit 20`.
    Exit 3, a delivery error or mismatched evidence leaves delivery unresolved.
@@ -215,6 +216,7 @@ for this command to drain. MDM readers pull changes using their own checkpoints.
 The application composes recovery in `application.journal_recovery`, outside
 the Journal core. It retries committed intent only, never source execution or
 historical backlog under another root.
+For a stopped session, [resume from the source log](SPEC.md#resume-from-the-source-log).
 
 ## Result
 
