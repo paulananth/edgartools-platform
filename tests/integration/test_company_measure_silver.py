@@ -5,6 +5,7 @@ and number here is invented."""
 from __future__ import annotations
 
 import copy
+import shutil
 from decimal import Decimal
 
 import pytest
@@ -256,3 +257,30 @@ def test_a_computed_input_in_two_currencies_says_so(built):
     assert read[("fcf", "figure")]["concept"] == "computed"
     assert (capex["value"], capex["concept"], capex["accession_number"]) == (
         Decimal(10), "Invented", f"{MIXED_PARTS}-25-000001")
+
+
+def test_a_changed_ratio_changes_the_measure(postgres, monkeypatch, tmp_path):
+    """measures.yaml is the build's configuration: gross margin over net income instead of gross profit is GROWING's
+    12 / 146.41 in 2025, with no code changed."""
+    folder = tmp_path / "sec.company-facts"
+    shutil.copytree(FOLDER, folder)
+    definitions = folder / "measures.yaml"
+    ratio = "{measure: gross_margin, numerator: gross_profit, denominator: revenue}"
+    assert ratio in definitions.read_text()
+    definitions.write_text(definitions.read_text().replace(ratio, ratio.replace("gross_profit", "net_income")))
+    monkeypatch.setattr(derived, "masters", lambda mdm, source_code, keys, fields: {
+        k: dict(zip(fields, COMPANIES[k])) for k in keys if k in COMPANIES})
+    admin, _ = postgres
+    with silver_database(admin) as (owner, runtime):
+        silver.init(owner, runtime_role=RUNTIME)
+        for name in ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml"):
+            silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
+        silver.register(owner, spec_file(folder / "silver-company-measure.yaml", None), runtime_role=RUNTIME)
+        sink = PostgresSink(runtime)
+        land(sink, "company_fact", copy.deepcopy(FACTS))
+        land(sink, "company_line_item", copy.deepcopy(LINES))
+        derived.run(runtime, object(), sink, "company_measure", every=True)
+        with runtime.connect() as conn:
+            margin = conn.execute(text("SELECT value, null_reason FROM silver.company_measure WHERE company_key = :c "
+                                       "AND measure = 'gross_margin' AND fiscal_year = 2025"), {"c": GROWING}).one()
+    assert tuple(margin) == (Decimal("0.0819616146"), None)
