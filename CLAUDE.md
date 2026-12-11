@@ -9,6 +9,11 @@ MDM's hosted target is Snowflake Postgres or Databricks Lakebase. The mirror,
 its order after a load and its approval are in
 [HOSTED-MIRRORING](skills/data-platform/HOSTED-MIRRORING.md).
 
+**Do not over-engineer: keep it simple** (operator, 2026-12-11: "do not over engineer use kiss run through 7
+wastes"). Before any change, design or step, run it through [the seven
+wastes](skills/data-platform/SKILL.md#the-seven-wastes) and build the simplest thing that does the job: no layer,
+option, abstraction or check that today's need does not ask for.
+
 ## What belongs in this file (operator, 2026-10-28)
 
 1. **Only what every task needs** stays here ("do i need this for every single
