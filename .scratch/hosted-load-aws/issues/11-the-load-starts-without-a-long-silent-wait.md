@@ -1,6 +1,6 @@
 # A hosted load depends on neither the Mac nor the repository
 
-Status: claimed
+Status: open
 Type: task
 
 Operator, 2026-11-30: "fix the issue with load not starting first"; "check every source for startability"; "all data is

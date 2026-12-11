@@ -1,6 +1,6 @@
 # Eight load lanes and workers 2 to 8
 
-Status: claimed
+Status: resolved
 Type: task
 
 Start every load at 2 workers and scale a long load to 8. Run the load chain as eight lanes (A P S C L O D F). Company-facts is F; GLEIF stays on L with the other links-table builds.

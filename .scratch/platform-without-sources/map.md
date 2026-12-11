@@ -25,6 +25,8 @@ passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
 
 ## Decisions so far
 
+- [No module of one source is left in the platform](issues/04-no-source-module-left-in-the-platform.md): the two unused source modules removed; every other place that names a source is ticketed (02, 03, 06, 09; the Merge Stage column in config-only-tables 16).
+
 ## Not yet specified
 
 - What else names a source once the tickets below land: the first ticket's empty install will show it; each finding

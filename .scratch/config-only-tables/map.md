@@ -1,6 +1,6 @@
 # Every silver table is filled by configuration only
 
-Status: open
+Status: resolved
 
 ## Destination
 
@@ -49,11 +49,13 @@ filled using only configuration").
 
 - [An identifier type crosses into the engine once](issues/14-identifier-formats-cross-once.md): a handle holds the checked declaration and each value crosses alone; 0.5 to 4.3 µs a value, from 8 to 14 µs, the same answers.
 
+- [The mastering code names no source](issues/15-merge-code-names-no-source.md): the two source modules no production code called are gone; the name matching's comments and messages describe any two sources and any kind.
+
+- [The Merge Stage finds a waiting record by the identifier its pair comparison names](issues/16-merge-stage-finds-a-waiting-record-by-its-pair-comparison.md): `mastering_record.match_value` in place of `lei`; two name rules that join one source by different identifiers are refused; an existing store renames the column once.
+
 ## Not yet specified
 
-- The silver spec's logical types are validated and mapped by `spec.postgres_type` and its `POSTGRES` table, a
-  PostgreSQL name for a store-neutral job (found under the database-neutral rule); a store-neutral name and one mapping
-  per store, without changing any table.
+- The silver specs' store-neutral type names moved to [the platform-without-sources map](../platform-without-sources/issues/10-silver-types-have-a-store-neutral-name.md).
 
 ## Out of scope
 

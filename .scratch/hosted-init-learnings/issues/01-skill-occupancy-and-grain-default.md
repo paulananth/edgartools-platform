@@ -1,6 +1,6 @@
 # Skill occupancy and grain: run as the load default
 
-Status: claimed
+Status: resolved
 Type: task
 
 ## Parts

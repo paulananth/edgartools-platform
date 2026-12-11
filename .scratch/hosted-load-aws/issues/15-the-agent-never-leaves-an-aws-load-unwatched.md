@@ -1,6 +1,6 @@
 # The agent never leaves an AWS load unwatched
 
-Status: claimed
+Status: open
 Type: task
 
 Operator, 2026-11-30: "Do we need to use agent hooks for monitoring if so can we install temp hooks"; "I want agent to

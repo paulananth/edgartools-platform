@@ -1,6 +1,6 @@
 # The agent adjusts a running load's lanes and workers; the image decides no scaling
 
-Status: claimed
+Status: open
 Type: task
 
 Operator, 2026-11-30: "It must adjust the load based on CPU and db"; "You need to be able to adjust lanes and workers
