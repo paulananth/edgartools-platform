@@ -27,11 +27,12 @@ def _with(part: str, value) -> dict:
 
 
 @pytest.mark.parametrize("part, value, refused", [
-    ("ratios", {"turnover_margin": ["turnover", "revenue"]}, "two of the line items"),
-    ("ratios", {"margin": ["revenue"]}, "two of the line items"),
-    ("ratios", {"Margin; DROP": ["revenue", "assets"]}, "lower-case words"),
-    ("growth", {"series": ["turnover"], "windows": [1]}, "growth reads line items"),
-    ("growth", {"series": ["revenue"], "windows": [0]}, "whole number of years"),
+    ("ratios", [{"measure": "turnover_margin", "numerator": "turnover", "denominator": "revenue"}],
+     "two of the line items"),
+    ("ratios", [{"measure": "margin", "numerator": "revenue"}], "two of the line items"),
+    ("ratios", [{"measure": "Margin; DROP", "numerator": "revenue", "denominator": "assets"}], "lower-case words"),
+    ("growth_series", ["turnover"], "growth reads line items"),
+    ("growth_windows", [0], "whole number of years"),
     ("not_for_financial_services", ["gross_margin", "turnover_margin"], "not a ratio or return"),
     ("not_for_financial_services", ["revenue_cagr"], "not a ratio or return"),
 ])

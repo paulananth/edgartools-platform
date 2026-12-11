@@ -47,27 +47,26 @@ class Measures:
             f"{name}_cagr" for name in self.series}
 
 
-def _pair(raw, allowed: set[str], what: str) -> tuple[str, str]:
-    if not (isinstance(raw, list) and len(raw) == 2 and all(r in allowed for r in raw)):
-        raise Blocked(f"{what} is two of the line items or {sorted(DERIVED)}: {raw!r}")
-    return raw[0], raw[1]
+def _pair(row, name: str, first: str, second: str, allowed: set[str]) -> tuple[str, tuple[str, str]]:
+    if not (isinstance(row, dict) and set(row) == {name, first, second} and row[first] in allowed
+            and row[second] in allowed):
+        raise Blocked(f"a row names {name}, {first} and {second}, two of the line items or {sorted(DERIVED)}: {row!r}")
+    if not isinstance(row[name], str) or not _NAME.fullmatch(row[name]):
+        raise Blocked(f"a measure's name is lower-case words: {row[name]!r}")
+    return row[name], (row[first], row[second])
 
 
 def parse(body: dict, codes: set[str]) -> Measures:
     """The definitions, checked whole: every input a line item or a derived value."""
     allowed = codes | DERIVED
-    for name in [*body.get("ratios", {}), *body.get("returns", {})]:
-        if not _NAME.fullmatch(name):
-            raise Blocked(f"a measure's name is lower-case words: {name!r}")
-    ratios = {name: _pair(raw, allowed, name) for name, raw in body["ratios"].items()}
-    returns = {name: _pair(raw, allowed, name) for name, raw in body["returns"].items()}
-    growth = body["growth"]
-    if not set(growth["series"]) <= allowed:
-        raise Blocked(f"growth reads line items: {sorted(set(growth['series']) - allowed)}")
-    if not all(isinstance(n, int) and n > 0 for n in growth["windows"]):
+    ratios = dict(_pair(row, "measure", "numerator", "denominator", allowed) for row in body["ratios"])
+    returns = dict(_pair(row, "name", "return", "balance", allowed) for row in body["returns"])
+    if not set(body["growth_series"]) <= allowed:
+        raise Blocked(f"growth reads line items: {sorted(set(body['growth_series']) - allowed)}")
+    if not all(isinstance(n, int) and n > 0 for n in body["growth_windows"]):
         raise Blocked("a growth window is a whole number of years")
     measures = Measures(line_items.words(body["version"]), frozenset(body["not_for_financial_services"]),
-                        ratios, returns, tuple(growth["series"]), tuple(growth["windows"]))
+                        ratios, returns, tuple(body["growth_series"]), tuple(body["growth_windows"]))
     # A growth rate divides a series by itself, so the statement format never makes it meaningless.
     one_year = measures.names() - {f"{name}_cagr" for name in measures.series}
     if not measures.not_for_financial_services <= one_year:

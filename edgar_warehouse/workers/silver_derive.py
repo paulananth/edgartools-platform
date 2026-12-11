@@ -4,11 +4,10 @@ The unit's input names the table it writes (`silver`) and the table it reads (`r
 `build` is built from that declaration (`silver_writer.derived`), and the unit names no `build`. The others name their
 build (`input.keys.build`), written in Python:
 
-- `measures`: `company_measure` from `company_line_item` (`financials.measures`),
-  each company's statement format read from its Company master;
-- `measure_inputs`: `company_measure_input`, the figures each measure read, from the same query.
+- `measure_inputs`: `company_measure_input`, the figures each measure read (`financials.measures`), each company's
+  statement format read from its Company master.
 
-A Python build (the measures) rebuilds its whole table: a snapshot, and the writer removes any row a delivery lacks.
+A Python build rebuilds its whole table: a snapshot, and the writer removes any row a delivery lacks.
 A declared build in a store that holds the change list (`changed_partition`) rebuilds only the partitions it names
 and lands them within those partitions; a new or changed build names every partition when it is registered. `rebuild`
 builds a declared table with the tables taking its steps (`steps_of`), from one evaluation. The step
@@ -35,9 +34,9 @@ def engines():
 
 CHECK = "silver.derived"
 # build -> the table it writes; each build runs its query once and lands that one table
-BUILDS = {"measures": "company_measure", "measure_inputs": "company_measure_input"}
+BUILDS = {"measure_inputs": "company_measure_input"}
 # build -> the tables it reads; the first is the one its unit names (`reads`)
-SOURCES = {"measures": ("company_line_item",), "measure_inputs": ("company_line_item",)}
+SOURCES = {"measure_inputs": ("company_line_item",)}
 
 
 def _unit(envelope: dict) -> tuple[str | None, str, str]:
@@ -128,7 +127,7 @@ def _make(silver, mdm, sink, build: str | None, table: str, reads: str, every: b
     if build is None:
         _declared(sink, table, reads)
         derived.run(silver, mdm, sink, table, together=together, every=every)
-    elif mdm is None:  # a measure reads each company's statement format from its Company master
+    elif mdm is None:  # a measure's inputs read each company's statement format from its Company master
         raise ValueError("silver.derive reads each company's master: source the loader file")
     else:
         measures.build(silver, sink, lambda keys: measures.from_company(mdm, keys), table=table)
@@ -148,9 +147,9 @@ def builds(sink) -> list[tuple[str | None, str, list[str]]]:
     from edgar_warehouse.silver_writer.storage import registered
 
     held = {row["spec"]["table"]: row["spec"] for row in registered(sink.engine)}
-    pending = [(build, table, list(SOURCES[build])) for build, table in BUILDS.items()]
-    pending += [(None, table, spec["build"]["reads"]) for table, spec in held.items()
-                if spec.get("build") and table not in BUILDS.values()]
+    pending = [(None, table, spec["build"]["reads"]) for table, spec in held.items()
+               if spec.get("build") and table not in BUILDS.values()]
+    pending += [(build, table, list(SOURCES[build])) for build, table in BUILDS.items()]
     pending = [item for item in pending if {item[1], *item[2]} <= set(held)]  # a store builds only the tables it registered
     ordered = []
     while pending:
