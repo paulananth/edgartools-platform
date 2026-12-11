@@ -14,13 +14,8 @@ from edgar_warehouse.rules import files as rules_files
 from edgar_warehouse.workers import source_readings
 
 from . import waterfall_passes
+from .read_units import CONTRACT_BYTES
 from .store import Conflict
-
-# The reading's spool and output limits: a whole publication of 13.25 GB expanded projects to about 211 MB and
-# 3.3 million rows.
-READING_BYTES = 1024**3
-READING_ROWS = 10_000_000
-CONTRACT_BYTES = 1024**2
 
 
 def reading_path(spec: dict):
@@ -106,7 +101,8 @@ def over_publication(lefts: Iterable[waterfall_passes.Left], readings, spec: dic
 
 def _publication_projection(reading, artifacts, expected_records, wanted, spec):
     """The recipe, count, lookup and complete traversal checks."""
-    opened = source_readings.OpenedExtract(reading, artifacts, max_bytes=READING_BYTES, max_rows=READING_ROWS,
+    # The reading streams one partition at a time; only the contract is read whole, within its bound.
+    opened = source_readings.OpenedExtract(reading, artifacts, max_bytes=None, max_rows=None,
                                           max_contract_bytes=CONTRACT_BYTES, allow_lookup_receipts=True)
     if opened.contract != rules_files.load(reading_path(spec)):
         raise Conflict(f"The publication reading was not made by {spec['comparison']['name_count_reading']}")
@@ -125,7 +121,7 @@ def declared_pairs(lefts: Iterable[waterfall_passes.Left], reading: dict, artifa
     It keeps the pinned recipe, EOF/count and population checks. The receipt makes no publisher-time or
     provider-completeness claim.
     """
-    if type(expected_records) is not int or not 0 <= expected_records <= READING_ROWS:
+    if type(expected_records) is not int or expected_records < 0:
         raise Conflict("Invalid complete-capture record count")
     lefts = list(lefts)
     artifact, chunks = _publication_projection(reading, artifacts, expected_records, wanted_names(lefts), spec)

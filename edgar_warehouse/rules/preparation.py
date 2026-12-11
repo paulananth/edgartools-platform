@@ -105,7 +105,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
         raise RunStopped("Waterfall preparation's full-publication filename is not a valid pattern") from None
     try:
         count = facts[options["count_fact"]]
-        if type(count) is not int or not 0 <= count <= waterfall.READING_ROWS:
+        if type(count) is not int or count < 0:
             raise ValueError()
     except (KeyError, ValueError, TypeError):
         raise RunStopped("Waterfall preparation needs its declared complete-publication count fact") from None

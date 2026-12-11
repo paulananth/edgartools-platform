@@ -41,6 +41,8 @@ filled using only configuration").
 
 - [The strict-to-loose one-to-one assignment runs in the engine](issues/08-waterfall-assignment-is-an-engine-primitive.md): `pair_passes` pairs by the vocabulary declared in `engine-v1.yaml` (address, parts, flags); the Python assignment is gone; 7,069 pairs identical on real records.
 
+- [The GLEIF publication proof is declared in sources/gleif](issues/09-gleif-publication-proof-is-declared.md): `publication.yaml` per source, one generic attestation; the count and size caps gone, memory bounds named; equal hashes on the three real GLEIF archives.
+
 ## Not yet specified
 
 - The silver spec's logical types are validated and mapped by `spec.postgres_type` and its `POSTGRES` table, a

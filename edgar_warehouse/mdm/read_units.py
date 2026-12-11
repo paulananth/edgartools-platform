@@ -28,7 +28,7 @@ from edgar_warehouse.workers.source_readings import RECEIPT_BYTES
 from . import raw_capture
 from .store import canonical, digest
 
-CONTRACT_BYTES = 1024**2  # the worker reads a contract within 1 MiB
+CONTRACT_BYTES = 1024**2  # a reading's contract, held in memory whole: the worker reads it within 1 MiB
 CONTEXT_TYPES = {"integer": int, "text": str, "boolean": bool}
 
 

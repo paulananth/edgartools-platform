@@ -1,0 +1,32 @@
+# What a GLEIF publication must prove before its records are attested (`publication.attest_publication`).
+# A publication names its member, format, CDF version, content date, file content, predecessor date and record count;
+# each is checked here, and the header of a format that has one must state the same.
+
+# Hashed into every attestation's `domain_content_hash`: never change this text.
+attestation_version: gleif-native-record-v1
+
+# The archive formats a member is published in; the reading is `<member file name>-<format without .zip>.yaml`.
+formats: [json.zip, xml.zip]
+
+# Each member: the CDF version it is published under, and the file name its readings start with.
+members:
+  level1: {cdf_version: LEI_3.1, readings: level1}
+  relationships: {cdf_version: RR_2.1, readings: relationships}
+  reporting_exceptions: {cdf_version: REPEX_2.1, readings: reporting-exceptions}
+
+# The publication's dates: its content date, and the predecessor date a delta starts from.
+content_date: content_date
+predecessor: delta_start
+
+# Each kind of file content and its predecessor: a full publication has none; a delta's starts before its content date.
+file_content:
+  GLEIF_FULL_PUBLISHED: {predecessor: none}
+  GLEIF_DELTA_PUBLISHED: {predecessor: before_content_date}
+
+# What a header read is checked against: each reference, the metadata field that fills it, and how its key is written
+# (an instant in ISO form, or text). `requires_predecessor` adds whether the publication names a predecessor.
+header_references:
+  content_dates: {field: content_date, as: instant}
+  record_counts: {field: record_count, as: text}
+  file_content: {field: file_content, as: text, requires_predecessor: requires_delta}
+  delta_starts: {field: delta_start, as: instant}

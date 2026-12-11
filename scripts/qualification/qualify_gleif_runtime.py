@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from edgar_warehouse.mdm import gleif_publication, evidence as evidence_module, store as store_module
+from edgar_warehouse.mdm import publication, evidence as evidence_module, store as store_module
 from edgar_warehouse.rules import source_engine, files
 from edgar_warehouse.workers import source_attestation
 
@@ -51,7 +51,7 @@ def qualify(member, format_name, parity_path, parity_sha256, publisher_path, pub
     metadata = {"format": format_name + ".zip", "cdf_version": publisher["cdf_version"],
                 "content_date": content_date, "file_content": "GLEIF_FULL_PUBLISHED",
                 "delta_start": None, "record_count": publisher["record_count"]}
-    runtime = [Path(__file__), Path(gleif_publication.__file__),
+    runtime = [Path(__file__), Path(publication.__file__), files.sources_root() / "gleif" / "publication.yaml",
                *source_attestation.runtime_files(),
                Path(files.__file__),
                Path(store_module.__file__), Path(evidence_module.__file__), *source_engine.runtime_files(),
@@ -74,7 +74,7 @@ def qualify(member, format_name, parity_path, parity_sha256, publisher_path, pub
                               "seconds": round(time.monotonic() - started, 2)}), flush=True)
 
     with path.open("rb") as stream:
-        receipt = gleif_publication.attest_publication(stream, member=member, metadata=metadata,
+        receipt = publication.attest_publication(stream, source="gleif", member=member, metadata=metadata,
             expected_sha256=archive["sha256"], on_record=consume)
     if observed != receipt["record_count"] or observed != publisher["record_count"]:
         raise ValueError("Runtime callback/publication count differs")
