@@ -1,7 +1,7 @@
 # bookkeeping: Measure effectiveness
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 06, 24, 47
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Score the completed Packet A pair and preserve the Packet B stop outcome. Verified both A responses before joining their revision labels and retained Hatchet's parse-failure run ID under [Answer](#answer). (2026-12-10 20:40 ET)
 - [x] Obtain approval for a fresh Packet B pair under a protocol that retains raw responses before validation. The operator said “approve go ahead”; the [fresh pair protocol](#fresh-packet-b-pair) fixes its scope. (2026-12-10 20:43 ET)
 - [x] Report measured gains and regressions, remaining limitations and whether the targets were met. The stopped-run handoff improved, both missing-check routes missed, and neither pair qualified for the timing comparison. (2026-12-10 20:45 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in [Measure Bookkeeping recovery handoffs on matched evidence](https://github.com/paulananth/edgartools-platform/pull/2578). Four scored Hatchet trials, 204 focused checks and local link validation ran. (2026-12-10 20:46 ET)
 - [x] Learning → skill: [Verify or continue](../../../skills/bookkeeping/RUN.md#verify-or-continue) separates Bookkeeping's missing coverage handoff from worker readback. Both Packet B responses demonstrated the routing miss. The clarified text is outside the measured revision. (2026-12-10 20:45 ET)
 
 ## Comparison protocol

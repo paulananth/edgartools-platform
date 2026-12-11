@@ -112,6 +112,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-governance: Make progress resumable](issues/64-data-governance-resume.md): Resume the governed graph from the shared source log. Compare configured lineage, verified execution and native readback separately; reopen only claims and handoffs that used changed evidence.
 - [bookkeeping: Make progress resumable](issues/46-bookkeeping-resume.md): Match the frozen run and keep its verified work; the source log records the next owning action, while checkpoints and receipts stay with their owners.
 - [bookkeeping: Specify generic verification](issues/47-bookkeeping-generic-verification.md): A failed destination check stopped the run; retry reused its extract and finished without duplicate effects. An omitted result exposed a [check coverage gap](issues/gap-bookkeeping-run-check-coverage.md).
+- [bookkeeping: Measure effectiveness](issues/48-bookkeeping-effectiveness.md): Explicit check coverage improved the stopped-run handoff; both missing-check routes missed Bookkeeping. Neither pair qualified for a response-time comparison.
 
 ## Not yet specified
 
