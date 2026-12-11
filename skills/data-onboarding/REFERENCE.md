@@ -153,36 +153,52 @@ source's parser produces it, not from the raw file, when a parser exists.
 ## Identifier types
 
 A new identifier is configuration: declare it once in
-`rules/identifiers/<name>.yaml`, and never write it in code. The declaration
-gives the format `<name>` (for `record_key_format`, `identifier_formats` and
-`cross_reference_formats`) and the normalizer
-`normalize_identifier@<name>-v<version>` (for an Identifier Contract and a
-matching rule).
+`rules/identifiers/<name>.yaml`, and never write it in code. The engine reads
+every declaration the same way, for every caller: a Dataset Contract's formats,
+matching, quality and silver checks, and a source contract's `check:
+identifier` (with `identifier: <name>`). A declaration is one of two forms.
+
+**A checked identifier** (`parts`) gives the format `<name>` (for
+`record_key_format`, `identifier_formats` and `cross_reference_formats`) and
+the normalizer `normalize_identifier@<name>-v<version>` (for an Identifier
+Contract and a matching rule).
 
 | Key | Meaning |
 |---|---|
 | `identifier` | The file's name. |
 | `version` | A whole number from 1. Any change to the file is a new version, so a normalizer an approved contract names never changes under it; a test holds each version's digest and fails on a change in place. |
+| `description` | What the identifier is, in plain words. |
+| `parts` | The identifier from left to right: each part a `length` (and a `longest`, for a part that may run longer) and the `characters` it may hold: `digits`, `letters` (A-Z), or one character such as `"#"`. |
+| `case` | `upper` (the value is upper-cased) or `as filed`. Outer spaces are always trimmed. |
+| `check_digit` | A family, named as data-profiling names it (a family that cannot read a character the parts allow is refused): `mod 97-10`, `mod 11-2`, `mod 11-10`, `mod 37-36`, `luhn`, `luhn over letter values`, `luhn over letter digits`, `luhn over letter values from the left`, `damm`, `weighted sum 1 3 1 7 3 9 1 mod 10`. Leave it out when there is none. |
+| `refuse_one_repeated_character` | `true`: a run of one character (all zeros, all nines) is a stand-in for none, refused even when its check digit holds. |
+| `refuse_all_zeros` | `true`: a value of zeros only is refused (a number with no zero value). |
+| `stand_ins` | Other values written for none, refused as kept (trimmed, and upper-cased when `case` is `upper`). |
+| `pad` | One character a kept value shorter than the parts' longest is left-padded with (`"0"`). |
+| `refusal` | The reason a refused value is set aside; default `invalid_<name>`. A wrong check digit is `<refusal>_checksum`. |
+| `compared_as` | How a matching rule compares two values: `case` and the `characters` kept (any other dropped). Default: the format's case, every character. |
 
 **A normalizer that drops characters needs the reading to store the identifier without them.** The store keeps an
 identifier as the reading states it, and matching looks up the normalized form: a value stored with the dropped
 characters (leading zeros) is never found by a later dataset that files the same identifier, so each dataset makes its
 own master. Strip in the reading what the normalizer strips, then prove it: stored identifiers equal distinct values.
-| `description` | What the identifier is, in plain words. |
-| `parts` | The identifier from left to right: each part a `length` and the `characters` it may hold: `digits`, `letters`, or one character such as `"#"`. |
-| `case` | `upper` (the value is upper-cased) or `as filed`. Outer spaces are always trimmed. |
-| `check_digit` | A family, named as data-profiling names it (a family that cannot read a character the parts allow is refused): `mod 97-10`, `mod 11-2`, `mod 11-10`, `mod 37-36`, `luhn`, `luhn over letter values`, `luhn over letter digits`, `luhn over letter values from the left`, `damm`, `weighted sum 1 3 1 7 3 9 1 mod 10` (SEDOL). Leave it out when there is none. |
-| `refuse_one_repeated_character` | `true`: a run of one character (all zeros, all nines) is a stand-in for none, refused even when its check digit holds. |
-| `stand_ins` | Other values written for none, refused as kept (trimmed, and upper-cased when `case` is `upper`). |
 
-A value refused for its shape gets the reason `invalid_<name>`; one with a
-wrong check digit, `invalid_<name>_checksum`. Write the declaration from the
-profiling finding: its shape gives `parts` and `case`, its check-digit family
-gives `check_digit`, and its stand-ins say whether to refuse runs. A
-declaration the build cannot run (an unknown key or family) stops the import,
-so a test run catches it. They are read from the rules folder the process runs
-with (`EDGAR_RULES_ROOT`), not from a `--root` passed to one command, and an
-export of the Rules Database carries them.
+**An id made from words** (`made_from`) is for a record with no id another
+source shares. Its format is `<name>@<version>`; it has no normalizer, and
+the version is in the id's text.
+
+| Key | Meaning |
+|---|---|
+| `made_from` | The parts, in order. Each reads the item itself, or the `fields` of an item that is a mapping (their text in order), `as` `words` (NFKC, case folded, the runs of letters and digits) or `written` (every space removed), `joined_by` the text between words, and `when_empty`: `refuse` (default) or `no id` (the record keeps its other keys). |
+| `hash` | `sha256`, of the format name and each part, each after the byte 0x1F. |
+| `refusal` | The reason an item with an empty refused part, or not a mapping where fields are read, is set aside. |
+
+Write the declaration from the profiling finding: its shape gives `parts` and
+`case`, its check-digit family gives `check_digit`, and its stand-ins say
+whether to refuse runs. A declaration the build cannot run (an unknown key or
+family) stops the import, so a test run catches it. They are read from the
+rules folder the process runs with (`EDGAR_RULES_ROOT`), not from a `--root`
+passed to one command, and an export of the Rules Database carries them.
 
 ## Relationship types
 
@@ -330,7 +346,7 @@ Checks:
 | `present@1` | | the value is filled |
 | `in_set@1` | `values` | the value is empty or one of `values` |
 | `pattern@1` | `regex` | the value is empty or matches all of `regex` |
-| `lei_check_digit@1` | | the value is a 20-character ISO 17442 identifier whose check digits pass (mod 97-10) |
+| `identifier_check_digit@1` | `identifier` | the value is empty or passes the check digit of that declared identifier type |
 | `placeholder@1` | `values` | the value, letters and digits only, is not one of `values` and not all zeros |
 | `registered_agent_address@1` | `markers` | no marker is in the address's street lines |
 | `in_hierarchy@1` | `table`, `sha256`, `field` (the path of the record's parent code) | the value or its parent is empty, the value is not a code of `table`, or the record's parent is the parent `table` gives the code (a pinned RDM version with a hierarchy); a code at the top with a parent given fails |

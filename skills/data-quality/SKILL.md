@@ -267,7 +267,6 @@ It writes `quality.yaml` (checked by the engine's own `check_quality`),
 | `shape_outlier`: a value off the column's one shape | `pattern@1` | flag |
 | `code_list`: a small code list | `in_set@1` (a code not seen is flagged) | flag |
 | any item proposed as `blank`, with the values to blank | `blank_values@1` (a fix) | — |
-| `check_digit` with a mod 97-10 family on 20 characters | `lei_check_digit@1` | withhold |
 | `check_digit` whose family and length a declared identifier type has (`rules/identifiers/<name>.yaml`) | none: the Dataset Contract that formats the column with the type sets the record aside as `invalid_<name>_checksum`; list that reason in `nonblocking_deferred_reasons` | — |
 | any other `check_digit`, `link_not_found`, `hierarchy_invalid`, `no_natural_key` | none: new code, with what its check would test (for `hierarchy_invalid`, see below) | — |
 
@@ -440,8 +439,10 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
 
 ## Examples
 
-- A legal-entity register's identifier column with a mod 97-10 check digit
-  on 20 characters becomes `lei_check_digit@1` with `on_fail: withhold`.
+- A register's identifier column with a mod 97-10 check digit on 20
+  characters is a declared identifier type's: the contract formats the column
+  with it, and a failing value's record is set aside with the type's checksum
+  reason (no quality check of its own).
 - A filer register writes `DC` as a state of incorporation and `000000000`
   for a missing tax number: the first is blanked (`blank_values@1`), the
   second is a placeholder (`placeholder@1`, withhold).

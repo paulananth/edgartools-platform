@@ -20,7 +20,7 @@ def binds(db):
 def form4(key, issuer="1234567", symbol="EXZ"):
     return assertion(source_code=FORM4, record_key=key, publication_key="invented", revision=1, effective_at=None,
                      kind="security", fields={"name_of_issuer": "Example Corp"},
-                     cross_references={"ticker": symbol, "issuer_symbol_id": adapters._issuer_symbol_id(
+                     cross_references={"ticker": symbol, "issuer_symbol_id": adapters.FORMATS["issuer_symbol_id@1"](
                          {"issuer_cik": issuer, "symbol": symbol})})
 
 

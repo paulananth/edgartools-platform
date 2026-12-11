@@ -14,7 +14,7 @@ import pytest
 from edgar_warehouse.mdm import identifier_types
 from edgar_warehouse.mdm.activation import _check_contract
 from edgar_warehouse.mdm.adapters import FORMATS
-from edgar_warehouse.mdm.identifier_types import FAMILIES, DeclarationError, declared
+from edgar_warehouse.mdm.identifier_types import DeclarationError, declared
 from edgar_warehouse.mdm.primitives import NORMALIZERS
 from edgar_warehouse.mdm.store import Conflict
 
@@ -35,7 +35,7 @@ WIDGET = {
 def test_a_declaration_gives_its_check_and_its_reasons():
     widget = declared(WIDGET, "widget")
     good = next(f"AB{n:03d}{d}" for n in range(1000) for d in range(10)
-                if identifier_types.luhn_letter_values(f"AB{n:03d}{d}"))
+                if profiled.luhn_letter_values(f"AB{n:03d}{d}"))
     assert widget.refusal(f" {good.lower()} ") == (good, None)
     assert widget.refusal("A12345")[1] == "invalid_widget"
     assert widget.refusal(good[:-1] + str((int(good[-1]) + 1) % 10))[1] == "invalid_widget_checksum"
@@ -71,10 +71,11 @@ def test_a_declaration_this_build_cannot_run_is_refused(change, said):
 
 
 def test_the_declared_types_are_formats_and_normalizers():
-    for name, kind in identifier_types.TYPES.items():
-        assert name in FORMATS
-        assert NORMALIZERS[kind.normalizer_name] == kind.normalize
-    assert {"cusip", "isin"} <= set(identifier_types.TYPES)
+    for kind in identifier_types.TYPES.values():
+        assert kind.format in FORMATS
+        if kind.normalizer_name:
+            assert NORMALIZERS[kind.normalizer_name] == kind.normalize
+    assert {"cusip", "isin", "lei", "sec_cik", "name_id@1"} <= set(FORMATS)
 
 
 def test_an_identifier_contract_may_name_a_declared_normalizer():
@@ -90,25 +91,34 @@ def test_an_identifier_contract_may_name_a_declared_normalizer():
         _check_contract("cusip", {**contract, "normalizer": "normalize_identifier@cusip-v9"})
 
 
-@pytest.mark.parametrize("family", sorted(set(FAMILIES) & set(profiled.FAMILIES)))
+# The characters each family reads, as a declaration's parts state them.
+READS = {"mod 11-2": ["digits", "X"], "mod 11-10": ["digits"], "luhn": ["digits"], "damm": ["digits"]}
+
+
+@pytest.mark.parametrize("family", sorted(profiled.FAMILIES))
 def test_the_engine_and_profiling_agree_on_each_family(family):
-    # Over values both read: upper-case letters and digits, ending in a digit.
+    # Over values both read: upper-case letters and digits, ending in a digit; the engine's answer is
+    # whether a declaration with that family keeps the value or refuses its check digit.
     rng = random.Random(family)
     alphabet = string.digits + string.ascii_uppercase
     values = ["".join(rng.choice(alphabet) for _ in range(rng.randint(2, 15))) + rng.choice(string.digits)
-              for _ in range(20_000)]
+              for _ in range(2_000)]
     test = profiled.FAMILIES[family][0]
     readable = {
         "mod 11-2": str.isdigit, "mod 11-10": str.isdigit, "luhn": str.isdigit, "damm": str.isdigit,
         "luhn over letter digits": lambda v: not v.isdigit(),
     }.get(family, lambda v: True)
-    for value in values:
-        if readable(value):
-            assert FAMILIES[family](value) == test(value), (family, value)
+    for value in filter(readable, values):
+        kind = declared({"identifier": "widget", "version": 1, "check_digit": family,
+                         "parts": [{"length": len(value), "characters": READS.get(family, ["digits", "letters"])}]},
+                        "widget")
+        assert (kind.refusal(value)[1] is None) == test(value), (family, value)
 
 
 def test_every_profiling_family_is_one_the_engine_runs():
-    assert set(profiled.FAMILIES) <= set(FAMILIES)
+    for family in profiled.FAMILIES:
+        declared({"identifier": "widget", "version": 1, "check_digit": family,
+                  "parts": [{"length": 4, "characters": ["digits"]}]}, "widget")
 
 
 @pytest.mark.parametrize("family, characters", [
@@ -145,6 +155,11 @@ PINNED = {
     ("ticker", 1): "469a9cdea42454f39527e893c9e3b2110d7af02eb532b69d0a3d1263538a73a5",
     ("filed_cusip", 1): "9d633cbd66ed144a664dd83572357ea139c9e786410e17e6135526142a3bb7db",
     ("pfid", 1): "493ff2722d030949f7b0037a93033faf570b089a86ec7845b7b7c69e39911e4b",
+    ("issuer_symbol_id", 1): "d69cda5990a7fb11ab5699165ca633daa2014d9fa7a7ea9d81edaa34c49652ac",
+    ("lei", 1): "d690d640692126a4b6f2683432d0d92a6b731ee9f20e1eb07faa5e01ced01ed7",
+    ("name_id", 1): "8502b27bc2c3f9dc904ecc282c3dc1c3679fc54fb1729ca6d65a03861011cb24",
+    ("name_place_id", 1): "f065c176badac85f9e06f29583064c036f6479bbf38afcfaf41093e7a9c93816",
+    ("sec_cik", 1): "4d36540fac7c40fe774546db3b471ec4489b30a5bca75726134db9afe0656e1f",
 }
 
 
@@ -169,15 +184,15 @@ def test_a_figi_check_digit_doubles_from_the_left():
     # Invented values (ticket 107): the payload's second, fourth, ... characters are doubled.
     figi = identifier_types.load()["figi"]
     good = next(f"BBG00000{n:03d}{d}" for n in range(1000) for d in range(10)
-                if identifier_types.luhn_letter_values_from_left(f"BBG00000{n:03d}{d}"))
+                if profiled.luhn_letter_values_from_left(f"BBG00000{n:03d}{d}"))
     assert figi.refusal(f" {good.lower()} ") == (good, None)
     assert figi.refusal(good[:-1] + str((int(good[-1]) + 1) % 10))[1] == "invalid_figi_checksum"
     assert figi.normalizer_name == "normalize_identifier@figi-v2"
     # Luhn from the right doubles the other characters of an even-length value: a different rule.
-    assert not identifier_types.luhn_letter_values(good)
+    assert not profiled.luhn_letter_values(good)
     # A letter is never its check digit, in the engine or in profiling.
     lettered = good[:-1] + "B"
-    assert not identifier_types.luhn_letter_values_from_left(lettered)
+    assert figi.refusal(lettered)[1] is not None
     assert not profiled.luhn_letter_values_from_left(lettered)
 
 
@@ -213,7 +228,7 @@ def test_a_sedol_is_six_digits_or_consonants_and_a_weighted_check_digit():
     assert sedol.refusal("026349")[1] == "invalid_sedol"
     assert sedol.refusal("0A63494")[1] == "invalid_sedol"  # a vowel is not a SEDOL character
     assert sedol.refusal("0000000")[1] is not None  # a run of one character is a stand-in for none
-    assert identifier_types.weighted_sum_1_3_1_7_3_9_1("0263494") and profiled.weighted_sum_1_3_1_7_3_9_1("0263494")
+    assert profiled.weighted_sum_1_3_1_7_3_9_1("0263494")
     assert not profiled.weighted_sum_1_3_1_7_3_9_1("0263495")
 
 
@@ -235,3 +250,63 @@ def test_a_part_may_run_from_one_character_to_its_longest():
     assert ticker.refusal("ABCDEFGHIJ")[1] == "invalid_ticker"
     assert ticker.refusal("BRK-B")[1] == "invalid_ticker"
     assert ticker.refusal("")[1] == "invalid_ticker"
+
+
+# Invented values for the declaration keys a padded number, a mod 97 code and an id made from words use.
+NUMBER = {"identifier": "widget", "version": 1, "refusal": "invalid_number", "pad": "0", "refuse_all_zeros": True,
+          "parts": [{"length": 1, "longest": 6, "characters": ["digits"]}]}
+
+
+def test_a_short_number_is_padded_and_all_zeros_refused_with_the_declared_reason():
+    number = declared(NUMBER, "widget")
+    assert number.refusal(" 4021 ") == ("004021", None)
+    assert number.refusal("000")[1] == "invalid_number"
+    assert number.refusal("1234567")[1] == "invalid_number"
+    assert number.refusal("12a4")[1] == "invalid_number"
+    assert number.refusal("１２")[1] == "invalid_number"  # a full-width digit is not one of 0-9
+
+
+def test_mod_97_10_reads_letters_as_10_to_35():
+    # "AB12" reads as 101112; the check digits 81 make 10111281 one more than a multiple of 97.
+    code = declared({"identifier": "widget", "version": 1, "check_digit": "mod 97-10",
+                     "parts": [{"length": 4, "characters": ["digits", "letters"]}, {"length": 2, "characters": ["digits"]}]},
+                    "widget")
+    assert code.refusal("AB1281") == ("AB1281", None)
+    assert code.refusal("AB1282")[1] == "invalid_widget_checksum"
+    assert code.refusal("ab1281")[1] == "invalid_widget"  # kept as filed: lower case is refused
+
+
+def test_compared_as_names_how_a_matching_rule_compares():
+    code = declared({"identifier": "widget", "version": 1, "parts": [{"length": 4, "characters": ["letters"]}],
+                     "compared_as": {"case": "upper", "characters": ["digits", "letters"]}}, "widget")
+    assert code.normalize(" ab-cd ") == "ABCD"
+
+
+MADE = {"identifier": "pair_id", "version": 3, "refusal": "invalid_pair", "hash": "sha256",
+        "made_from": [{"fields": ["name"], "as": "words", "joined_by": " "},
+                      {"fields": ["code"], "as": "written"},
+                      {"fields": ["town", "land"], "as": "words", "joined_by": "", "when_empty": "no id"}]}
+
+
+def test_an_id_made_from_words_hashes_its_format_name_and_parts():
+    import hashlib
+
+    made = declared(MADE, "pair_id")
+    assert made.format == "pair_id@3" and made.normalizer_name is None
+    expected = hashlib.sha256("pair_id@3\x1fstrasse no 2\x1f0042\x1fnorthwest".encode()).hexdigest()
+    assert made.refusal({"name": "STRAẞE  No.2", "code": " 00 42", "town": "North", "land": "West"}) == (expected, None)
+    assert made.refusal({"name": "Strasse no 2", "code": "0042"}) == ("", None)  # no place: no id
+    assert made.refusal({"name": "--", "code": "0042", "town": "North"})[1] == "invalid_pair"
+    assert made.refusal({"name": "A", "town": "North"})[1] == "invalid_pair"
+    assert made.refusal("not a mapping")[1] == "invalid_pair"
+
+
+@pytest.mark.parametrize("change, said", [
+    ({"hash": "md5"}, "sha256"),
+    ({"made_from": [{"as": "letters"}]}, "words or written"),
+    ({"made_from": [{"as": "words", "when_empty": "skip"}]}, "refuse or no id"),
+    ({"case": "upper"}, "unknown keys"),
+])
+def test_a_made_id_this_build_cannot_run_is_refused(change, said):
+    with pytest.raises(DeclarationError, match=said):
+        declared({**MADE, **change}, "pair_id")

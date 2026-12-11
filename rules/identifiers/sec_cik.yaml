@@ -1,0 +1,12 @@
+# SEC CIK: the number SEC gives each filer, one to ten digits, kept left-padded to ten.
+# A change to this file is a new version: its normalizer gets a new name.
+identifier: sec_cik
+version: 1
+description: "One to ten digits, not all zeros; kept with zeros added on the left to ten."
+refusal: invalid_cik
+parts:
+  - length: 1
+    longest: 10
+    characters: [digits]
+refuse_all_zeros: true
+pad: "0"

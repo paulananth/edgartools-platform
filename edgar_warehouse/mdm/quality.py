@@ -83,16 +83,6 @@ def _pattern(value, args) -> bool:
     return value is None or re.fullmatch(args["regex"], str(value)) is not None
 
 
-def _lei_check_digit(value, _args) -> bool:
-    from .adapters import UnsupportedRecord, _lei
-
-    try:
-        _lei(str(value or "").strip().upper())
-    except UnsupportedRecord:
-        return False
-    return True
-
-
 def _identifier_check_digit(value, args) -> bool:
     """Passes unless the value fails its identifier type's check digit (an empty value passes: `present@1` asks for one)."""
     from .identifier_types import TYPES
@@ -173,7 +163,6 @@ CHECKS = {
     "present@1": (_present, set()),
     "in_set@1": (_in_set, {"values"}),
     "pattern@1": (_pattern, {"regex"}),
-    "lei_check_digit@1": (_lei_check_digit, set()),
     # An identifier's check digit, by its declared type (`identifier`: cusip, isin, sedol ...).
     "identifier_check_digit@1": (_identifier_check_digit, {"identifier"}),
     "placeholder@1": (_placeholder, {"values"}),

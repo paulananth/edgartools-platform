@@ -197,7 +197,7 @@ def render_base(item: dict, ctx: Context) -> str:
         from edgar_warehouse.mdm import identifier_types
 
         kinds = identifier_types.load()
-        pattern = "|".join(kinds[n].shape.pattern for n in ctx.config["masked_identifiers"])
+        pattern = "|".join(kinds[n].pattern for n in ctx.config["masked_identifiers"])
         shown = ", ".join(literal(k) for k in hidden["kinds"])
         name = f"CASE WHEN kind IN ({shown}) THEN {ctx.dialect['redact'](name, pattern, ctx.config['mask'])} ELSE {name} END"
     return (f"SELECT entity_id, canonical_id, kind, status,\n"

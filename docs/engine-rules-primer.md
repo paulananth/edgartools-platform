@@ -346,7 +346,6 @@ It is a separate file, folded into the registered Dataset Contract by the loader
 | `present@1` | Required value; no arguments. |
 | `in_set@1` | Allowed values: `{values: [ACTIVE, CLOSED]}`; empty passes. |
 | `pattern@1` | Full regex match: `{regex: '[A-Z]{2}'}`; empty passes. |
-| `lei_check_digit@1` | Specialized LEI shape/checksum validation. |
 | `identifier_check_digit@1` | Checksum for a declared identifier: `{identifier: example_id}`; requires that identifier definition. |
 | `placeholder@1` | Exclude stand-ins: `{values: [UNKNOWN, NONE]}`; also detects all-zero placeholders. |
 | `registered_agent_address@1` | Detect address markers: `{markers: ["C/O"]}`. |

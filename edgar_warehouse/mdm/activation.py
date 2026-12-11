@@ -21,6 +21,7 @@ from .primitives import NORMALIZERS, primitive_family
 from .store import Conflict, canonical
 
 from .catalog import CATALOG, assert_current
+from .identifier_types import TYPES
 
 ENTRY = frozenset({"kind", "family", "rule_id", "rule_version", "verdict"})
 
@@ -438,7 +439,8 @@ def _check_waterfall_pass(rule_id: str, rule: dict, tests: list) -> None:
         raise Conflict(f"Waterfall rule {rule_id} has invalid pass arguments")
 
 
-EXACT_NAME_KEYS = frozenset({"name_id@1", "name_place_id@1", "issuer_symbol_id@1"})
+# The ids an exact-name rule may rest on: every declared id made from words (`rules/identifiers/`, `made_from`).
+EXACT_NAME_KEYS = frozenset(kind.format for kind in TYPES.values() if kind.normalizer_name is None)
 
 
 def check_exact_name_rule(kind: str, rule: dict, kinds: dict) -> None:

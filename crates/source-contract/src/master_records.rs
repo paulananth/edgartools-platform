@@ -26,7 +26,7 @@ struct Command {
     /// The declared identifier types' normalizers (name to upper-casing), so a
     /// reverse limit counts values as the matching rules compare them.
     #[serde(default)]
-    normalizers: IndexMap<String, bool>,
+    normalizers: IndexMap<String, crate::identifier_types::Comparison>,
 }
 
 fn decision_changes_record(
@@ -76,7 +76,7 @@ fn count_compared(
     kind: &str,
     namespace: &str,
     candidates: &BTreeSet<String>,
-    declared: &IndexMap<String, bool>,
+    declared: &IndexMap<String, crate::identifier_types::Comparison>,
 ) -> Result<usize, String> {
     let kinds = values::read_object(policy, "kinds")?;
     let Some(block) = kinds.get(kind) else {

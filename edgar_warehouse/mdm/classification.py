@@ -128,12 +128,12 @@ def fired(rule: dict, record: dict, doc: dict) -> tuple[str, str]:
     """
     check_rule(rule)
     from edgar_warehouse.rules.source_engine import apply_record_rules
-    from .identifier_types import TYPES
+    from .identifier_types import COMPARISONS
 
     try:
         verdict, step = apply_record_rules({
             "action": "classify_record", "rule": rule, "record": record, "doc": doc,
-            "normalizers": {kind.normalizer_name: kind.upper for kind in TYPES.values()},
+            "normalizers": COMPARISONS,
         })
     except ValueError as error:
         raise Conflict(str(error)) from None

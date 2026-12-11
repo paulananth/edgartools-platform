@@ -27,8 +27,10 @@ uv run --with duckdb --with pyyaml python match_names.py \
   (one that agrees on proved pairs and separates near-homonyms) must decide;
   without one the records stay apart.
 - **The id** (`name_id@1`): the name's tokens, every one kept, hashed. It is
-  the engine's cross-reference format of the same name, so it goes into the
-  MDM cross-reference table through the contract, with no code:
+  the identifier type declared in `rules/identifiers/name_id.yaml` (an id made
+  from words; data-onboarding [REFERENCE.md](../data-onboarding/REFERENCE.md),
+  "Identifier types"), so it goes into the MDM cross-reference table through
+  the contract, with no code:
   `cross_references: {name_id: <name path>}` and
   `cross_reference_formats: {name_id: name_id@1}`. Like every cross-reference
   it is lookup only: the context command's `<kind> name_id:<id>` finds the

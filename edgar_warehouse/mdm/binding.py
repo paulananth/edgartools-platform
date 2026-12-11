@@ -188,7 +188,7 @@ def propose(
     """The bindings and new Companies the active identifier rules propose.
     `released`: the records this batch unbinds (ticket 13)."""
     from edgar_warehouse.rules.source_engine import plan_record_matches, link_matching_records
-    from .identifier_types import TYPES
+    from .identifier_types import COMPARISONS
 
     subjects = sorted({record["subject"] for record in assertions})
     try:
@@ -203,7 +203,7 @@ def propose(
             "withheld": {subject: [{"namespace": n, "raw": r} for n, r in sorted(values)]
                          for subject, values in withheld(conn, held, decisions).items()},
             "released": sorted(released),
-            "normalizers": {kind.normalizer_name: kind.upper for kind in TYPES.values()},
+            "normalizers": COMPARISONS,
         })
         if not plan["applicable"]:
             return nothing()

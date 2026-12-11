@@ -47,6 +47,8 @@ pub mod decisions;
 pub mod master_records;
 pub mod matching_values;
 pub mod record_tests;
+mod casefold;
+pub mod identifier_types;
 pub mod record_matches;
 pub mod record_pairs;
 #[cfg(feature = "python")]
@@ -126,7 +128,7 @@ pub struct Reading {
 
 const FORMATS: [&str; 6] = ["xml", "json", "jsonl", "csv", "tsv", "html"];
 const PRIMITIVES: [&str; 28] = ["found", "first_found", "ordinal", "text", "number", "integer", "date", "const", "steps", "custom", "context", "lookup", "value", "object", "coalesce", "choose", "test", "equal", "overlap", "join", "member", "member_value", "project", "recover", "transform", "sequence", "concat", "pluck"];
-const CHECKS: [&str; 7] = ["required", "in_set", "in_lookup", "absent", "count", "before", "lei"];
+const CHECKS: [&str; 7] = ["required", "in_set", "in_lookup", "absent", "count", "before", "identifier"];
 
 struct Limits {
     max_bytes: u64,
@@ -683,7 +685,9 @@ fn validate(read: &Value, steps: &Steps) -> Result<(), String> {
             if !matches!(setting(check, "on_fail"), Some("defer" | "reject")) {
                 return Err(format!("check {kind}: on_fail is defer or reject"));
             }
-            if kind != "lei" && setting(check, "reason").is_none() {
+            if kind == "identifier" {
+                identifier_declaration(check)?;
+            } else if setting(check, "reason").is_none() {
                 return Err(format!("check {kind} names no reason"));
             }
             if let Some(when) = check.get("when") {
@@ -957,8 +961,17 @@ impl Record<'_> {
                 }
             }
             let kind = setting(check, "check").unwrap_or_default();
+            let refusal: Option<String>;
             let failure = match kind {
-                "lei" => lei_failure(&self.subject(check)?),
+                "identifier" => {
+                    let value = match self.subject(check)? {
+                        Val::Null => serde_json::Value::Null,
+                        other => serde_json::Value::String(as_text(&other).unwrap_or_default()),
+                    };
+                    let declared = identifier_declaration(check).map_err(contract_error)?;
+                    refusal = declared.format(&value).err();
+                    refusal.as_deref()
+                }
                 "count" => {
                     let path = setting(check, "path").unwrap_or_default();
                     let found = match lookup(self.item, path)? {
@@ -1018,21 +1031,12 @@ impl Record<'_> {
     }
 }
 
-/// ISO 17442: 18 letters or digits, two check digits, mod 97 equal to 1.
-fn lei_failure(value: &Val) -> Option<&'static str> {
-    let Val::Str(text) = value else { return Some("invalid_lei") };
-    let bytes = text.as_bytes();
-    let shaped = bytes.len() == 20
-        && bytes[..18].iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-        && bytes[18..].iter().all(u8::is_ascii_digit);
-    if !shaped {
-        return Some("invalid_lei");
-    }
-    let remainder = bytes.iter().fold(0u64, |acc, b| {
-        let digits = if b.is_ascii_digit() { u64::from(b - b'0') } else { u64::from(b - b'A' + 10) };
-        if digits >= 10 { (acc * 100 + digits) % 97 } else { (acc * 10 + digits) % 97 }
-    });
-    (remainder != 1).then_some("invalid_lei_checksum")
+/// The declared identifier type an `identifier` check names, which the caller attaches as `declaration`.
+fn identifier_declaration(check: &Value) -> Result<std::sync::Arc<identifier_types::Declared>, String> {
+    let name = setting(check, "identifier").ok_or("check identifier names its identifier")?;
+    let declaration = check.get("declaration").ok_or(format!("check identifier: no declaration of {name}"))?;
+    let declaration = serde_json::to_value(declaration).map_err(|e| e.to_string())?;
+    identifier_types::declared(&declaration)
 }
 
 fn instant(text: &str) -> Result<DateTime<Utc>, Rejected> {

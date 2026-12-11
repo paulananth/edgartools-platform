@@ -24,15 +24,13 @@ import yaml
 from edgar_warehouse.mdm import identifier_types, quality
 
 # A profiling check → the engine check that carries it. `when` limits it to the
-# items whose args fit what the engine test checks exactly.
+# items whose args fit what the engine test checks exactly. A check digit is the
+# declared identifier type's own (`identifier_type`), never a check of its own.
 CATALOG = {
     "missing": {"test": "present@1", "args": lambda a: {}},
     "placeholder": {"test": "placeholder@1", "args": lambda a: {"values": a["values"]}},
     "shape_outlier": {"test": "pattern@1", "args": lambda a: {"regex": a["regex"]}},
     "code_list": {"test": "in_set@1", "args": lambda a: {"values": a["values"]}},
-    # The engine's mod 97-10 test reads a 20-character identifier; other families are new code.
-    "check_digit": {"test": "lei_check_digit@1", "args": lambda a: {},
-                    "when": lambda a: a.get("family") == "mod 97-10" and a.get("length") == 20},
 }
 # What the check a new-code item needs would test, for its ticket.
 NEW_CODE = {
@@ -52,7 +50,6 @@ TRIPS = {
     "placeholder@1": "0000",  # all zeros is a placeholder whatever the list
     "pattern@1": "\u0000",
     "in_set@1": "\u0000",
-    "lei_check_digit@1": "0" * 20,  # remainder 0 under mod 97; a valid value leaves 1
 }
 
 

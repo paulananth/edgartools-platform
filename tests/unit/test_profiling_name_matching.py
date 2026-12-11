@@ -107,11 +107,11 @@ def test_an_id_from_the_name_folds_variants_and_keeps_what_tells_entities_apart(
     assert joined["joined"] == {"zeta corporation": ("1", "A")} and joined["ambiguous"] == ["twin co"]
 
 
-def test_the_profiling_name_id_is_the_engines_cross_reference_format():
+def test_the_name_id_keeps_every_word_and_folds_case_and_width():
     from edgar_warehouse.mdm.adapters import FORMATS, UnsupportedRecord
 
-    for name in ("ACME, Inc./DE", "Alpha Growth Fund Class A", "Straße  Holdings", "ＡＣＭＥ widgets"):
-        assert FORMATS["name_id@1"](name) == nm.name_id(name)
+    assert FORMATS["name_id@1"]("Straße  Holdings") == FORMATS["name_id@1"]("STRASSE holdings")
+    assert FORMATS["name_id@1"]("ＡＣＭＥ widgets") == FORMATS["name_id@1"]("acme WIDGETS")
     assert FORMATS["name_id@1"]("Fund Class A") != FORMATS["name_id@1"]("Fund Class C")
     assert FORMATS["name_id@1"]("acme inc") == FORMATS["name_id@1"]("ACME, INC.")
     with pytest.raises(UnsupportedRecord):
