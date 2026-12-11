@@ -2,10 +2,10 @@
 
 ## Accept an onboarded source
 
-Operationalize each source once onboarding hands over its checked configuration,
-agreed mappings, retained capture provenance, initial load, reconciliation and
-zero-work replay evidence. Reuse that proof while its inputs and configuration
-match; record gaps against the affected target.
+Accept the checked configuration, agreed mappings, declared targets and
+capture provenance from onboarding. Data Operations owns initial operational
+proof and reconciliation; reuse matching initial-load and zero-work replay
+evidence, or qualify the missing scope before operational acceptance.
 
 1. Follow **Operationalize every domain** for active processing versions, RDM
    dependencies and registered Silver tables.
@@ -13,9 +13,10 @@ match; record gaps against the affected target.
    delivery cadence, freshness threshold and expected delivery completeness in
    the source runbook. Keep unknown provider cadence explicit; define how it is
    checked before promising freshness.
-3. Configure capture and load jobs with their dependency order and execution
-   window. Use **Schedule a recurring load** for scheduling and its acquisition
-   boundary; carry the operator's existing authorization for the requested scope.
+3. Hand load-job configuration to [Bookkeeping](../bookkeeping/SKILL.md)
+   with the declared targets, dependency order and execution window. The
+   capture producer retains its procedure. Use **Schedule a recurring load**
+   with the operator's existing authorization for that scope.
 4. Record monitoring for missing or stale deliveries, schema drift, failed or
    stalled runs and unresolved records, with the recovery/resume procedure and
    completion evidence required by **Operate the recurring loop**.

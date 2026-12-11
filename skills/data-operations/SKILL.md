@@ -9,10 +9,24 @@ Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#
 
 Before researching any data provider (where a file comes from, what it publishes, how to learn what changed, its cadence and access rules), read [the provider registry](PROVIDERS.md); a row there is settled, and only a fact marked unverified is left to look up.
 
-Operate existing sources repeatedly using their configured engines. Maintain the
-source's operational runbook and report verified progress with counts and reasons.
-Acquisition supplies completed deliveries independently. A catalog `Pipeline` entry describes a
-load and never starts or resumes one ([execution boundary](../openmetadata/SKILL.md#pipeline-execution-boundary)).
+Data Operations establishes load readiness, operates or recovers supported
+loads, and independently reconciles their stored results. It maintains the
+source runbook and reports verified outcomes, counts and blockers.
+
+## Decisions, artifacts and handoffs
+
+| Decision or evidence | Owner | Handoff |
+| --- | --- | --- |
+| Delivery completeness | The acquisition or capture producer | Supply the completed capture, expected files and receipts. Data Operations checks the selected delivery and holds the affected load if evidence is missing; it does not acquire more bytes. |
+| Source configuration and store readiness inputs | [Data Onboarding](../data-onboarding/SKILL.md) for new source configuration and first-time Silver tables; [Refining Rules](../refining-rules/SKILL.md) for changes; [Data Platform](../data-platform/SKILL.md) for store schemas and shared DDL | Hand over checked configuration, the declared target and registered tables. Data Operations reads back readiness in the selected environment and routes any mismatch to its owner. |
+| Load-job definitions, frozen work and control evidence | [Bookkeeping](../bookkeeping/SKILL.md) | Hand over the declared job, original run, configured grain and control evidence. Data Operations starts or recovers the authorized load through that contract; a control gap goes to Bookkeeping. |
+| Stored effects and check meaning | The worker or destination owner verifies its effects; [Data Quality](../data-quality/SKILL.md) owns check definitions | Supply readback and required check evidence. Data Operations independently reconciles the actual stored keys and counts with the bounded scope; it does not change check meaning or admit a unit report. |
+| Durable receipts and pending delivery | [Change Journal](../change-journal/SKILL.md) verifies receipts; the producer owns replay and acknowledgment | Carry the exact processing matches or verified receipts. For a pending outbox, hand the committed intent back to its producer, including Bookkeeping for its control outbox; receipt delivery does not finish the load. |
+| Operational acceptance and completion | Data Operations | Combine environment readiness, configuration, capture receipts, same-run evidence and independent destination readback. Record the verdict, unresolved checks, timings and next owning action in the source runbook. A local proof does not qualify a hosted run. |
+| Catalog evidence | [Data Catalog](../data-catalog/SKILL.md) owns business meaning; [OpenMetadata](../openmetadata/SKILL.md) owns publication and native readback | Pass the verified load evidence and exact run state to the catalog workflow after the load. A catalog entry never starts, resumes or proves a load. |
+
+The [shared ownership index](../data-platform/OWNERSHIP.md#the-contract) holds
+both sides of these handoffs.
 
 ## Load terminology
 
@@ -86,19 +100,19 @@ start back on a machine with memory to spare.
 
 ## Start with live state
 
-Follow the [hosted reset](HOSTED-RESET.md) page for any store clear: it covers the request wording, approvals, order of steps and stop conditions. Resolve the requested environment, source and retained delivery from existing
-configuration and evidence. Reuse the current authorization for that scope.
-Read the source's runbook and live Bookkeeping runs/leases before starting work;
-another agent's in-flight work is a dependency, not a cleanup target.
+Follow [Hosted reset](HOSTED-RESET.md) for any store clear. Resolve the
+environment, source and retained delivery from existing evidence; carry only
+its current authorization. Read the runbook and current Bookkeeping runs,
+and leases at unit grain. Another agent's in-flight work is a dependency.
 
 Use the Edgar Intelligence runbook (`docs/runbooks/edgar-intelligence/` in the repository: initialize, daily run and CI/CD, kept outside this skill so their steps and dependencies change without it) for last-run lookup, delivery, file-change, capacity and recovery.
 Discover actual command capabilities with `edgar-warehouse doctor` and
 CLI help. Report missing enforcement or unsupported stages as runtime gaps;
 instructions cannot make them available. An offline sequence check is not a
-runtime readiness certificate. To install, enable and run one source, then
-clear a finished test, follow **Install and enable one source**. To load a
-captured delivery, use **Load a capture**: one command for every source. Recover
-retained progress before making a new run.
+runtime readiness certificate. For a configured source, follow
+[Operate an onboarded source](#operate-an-onboarded-source). For retained
+files, use [Load a capture](#load-a-capture). Recover retained progress
+before making a new run.
 
 When deploying tested configuration to an environment, follow **Configuration
 promotion** in the Edgar Intelligence CI/CD runbook. Reuse the existing Rules approval procedure and exact
@@ -107,7 +121,10 @@ For how long each load took, use [retained load timings](TIMING-REPORTS.md): res
 
 ## Source creation belongs to onboarding
 
-Data Operations verifies and loads configured sources; it does not author source configuration or create a source's first Silver table. Data Onboarding owns source readers, contracts, target declarations, Silver specs and first-time source-table registration ([TARGETS.md](../data-onboarding/TARGETS.md)). Bookkeeping owns load-job configuration. Data Platform owns store schemas, shared DDL and generic Silver deployment. An approved store reset may invoke Data Platform's reinitialization procedure, but it does not transfer source ownership. A missing or mismatched source table goes to Data Onboarding; a missing store schema goes to Data Platform. A load creates no table.
+A load creates no table. Route a source's missing or mismatched first
+Silver table to [Data Onboarding's target procedure](../data-onboarding/TARGETS.md);
+route a missing store schema to Data Platform. An approved reset can invoke
+Data Platform's reinitialization procedure without transferring ownership.
 
 ## Accept an onboarded source
 
@@ -125,7 +142,10 @@ Read [STORES.md](../data-platform/STORES.md), "Qualify Silver storage", before d
 
 ## Operate an onboarded source
 
-Use [INSTALL-SOURCE.md](INSTALL-SOURCE.md) to check and operate an already configured source. Data Onboarding creates new source configuration and source-specific Silver tables; Bookkeeping owns load-job definitions. For hosted loads, read [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) for the first load and [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) for later deliveries, then [HOSTED-LOADS.md](HOSTED-LOADS.md).
+Use [INSTALL-SOURCE.md](INSTALL-SOURCE.md) to check and operate an already
+configured source. For hosted loads, read [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md)
+for the first load and [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) for later
+deliveries, then [HOSTED-LOADS.md](HOSTED-LOADS.md).
 
 For an approved provider capture already underway, follow [Watch an in-flight capture](HOSTED-LOAD-DAILY.md#watch-an-in-flight-capture).
 
@@ -386,7 +406,7 @@ A second target stays only where it is a second publication or lands another tab
    source-owned steps, original input/rule/reference/runtime pins and authoritative
    leases. Run declared local prerequisites only through supported approved paths.
    A preferred `after` order does not pull another source into this run. When
-   the task is one source at a time, follow **Install and enable one source**
+   the task is one source at a time, use [Operate an onboarded source](#operate-an-onboarded-source)
    and finish that run before the next source. Missing common-command support
    remains a blocker, not permission to invent source-specific orchestration.
 5. **Work.** Each worker checks its own units. Adjust dispatch
@@ -395,11 +415,11 @@ A second target stays only where it is a second publication or lands another tab
    progress, contention, failures and pending events with bounded queries. Use
    [Change Journal](../change-journal/SKILL.md) for receipts/delivery recovery through
    the producer that owns the outbox, never direct edits to journal or run state.
-6. **Close or hand off.** Finalize only after every declared unit is complete,
-   source outcomes reconcile and required Journal deliveries are acknowledged. An
-   unchanged repeat should select zero files and start no mastering work. Report a
-   partial run honestly. Save the run ID, frozen evidence references, resource
-   measurements, blocker and next action in the source runbook for the next agent.
+6. **Close or hand off.** Apply [completion evidence by grain](../bookkeeping/RUN.md#verify-or-continue).
+   Reconcile stored results and required checks independently, and verify
+   acknowledgment of required Journal deliveries. An unchanged repeat should
+   select zero files and start no mastering work. Record the run ID, evidence
+   references, timings and any incomplete work with its next owner.
 
 For a monitoring request, check every 30 minutes and exit on completion,
 blockage, cancellation or the deadline. A quiet interval sends no message.
@@ -437,13 +457,10 @@ A schedule repeats steps 1 to 6 above; it adds no step of its own.
 
 ## Durable owners
 
-| Owner | Authority |
-| --- | --- |
-| Rules | Versioned, tested and approved processing configuration |
-| Bookkeeping | Runs, worklists, dependencies, leases, checkpoints and verified progress |
-| Change Journal | Durable events and verified processing/delivery receipts |
-| Destination | Atomic writes, identity, constraints and commit evidence |
-| Operational runbook | References, measurements, observations and next actions; never authority to mark work complete |
+The [ownership decisions](#decisions-artifacts-and-handoffs) identify the
+authorities for Rules, run state, receipts and destination effects. The
+source runbook holds references, measurements and next actions, not authority
+to mark work complete.
 
 Use the existing shared stores and private role connections. Preserve captured
 data, source identities and exact integer precision. Public reports contain counts
@@ -451,4 +468,9 @@ and invented examples; keep credentials and row-level evidence private.
 
 ## Handshake
 
-Owns the run and its recovery. Gives [load-monitoring](../load-monitoring/SKILL.md) the load jobs' status, the run label and the worker limit, sets and changes that limit from what load-monitoring and [database-monitoring](../database-monitoring/SKILL.md) read (HOSTED-LOADS, "Adjusting a running load"), and acts on what they report (restart the runtime, recover with [bookkeeping](../bookkeeping/SKILL.md)). Sends a failure nothing explains to [production-support](../production-support/SKILL.md) with the run label and logs. The catalog takes no part in a load. The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
+Give [load-monitoring](../load-monitoring/SKILL.md) the load jobs' status, run
+label and worker limit. Act on its and [database-monitoring's](../database-monitoring/SKILL.md)
+evidence through the supported runtime and Bookkeeping recovery path
+([adjusting a running load](HOSTED-LOADS.md#adjusting-a-running-load)).
+Send an unexplained failure to [Production Support](../production-support/SKILL.md)
+with the run label and bounded logs.

@@ -30,6 +30,8 @@ Test and clear a source run (Edgar Intelligence daily-run runbook).
 
 ## New-source handoff
 
-Data Onboarding owns source files, source sequence, target declarations, Silver specs and first-time source-table registration. Bookkeeping owns load-job configuration. Data Platform owns store schemas and applies approved specs through its generic deployment and mirror procedures. Data Operations checks readiness and runs configured loads; it does not create these artifacts or tables.
+Use the [ownership handoff](SKILL.md#decisions-artifacts-and-handoffs) for
+checked configuration, load jobs and registered tables. Verify readiness
+before accepting them; a load does not create those artifacts or tables.
 
 For a new feed or domain, follow [Data Onboarding](../data-onboarding/SKILL.md) and its [table procedure](../data-onboarding/TARGETS.md). After configuration, load subpipelines, source-specific tables and mirror readiness are complete, use [HOSTED-LOAD-ONETIME.md](HOSTED-LOAD-ONETIME.md) for the first hosted load and [HOSTED-LOAD-DAILY.md](HOSTED-LOAD-DAILY.md) for recurring deliveries.
