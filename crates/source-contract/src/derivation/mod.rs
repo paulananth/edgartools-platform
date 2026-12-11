@@ -19,6 +19,7 @@ pub mod value;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use regex::Regex;
 use serde_json::{json, Value as J};
 
 pub use value::{Dec, T, V};
@@ -57,6 +58,8 @@ pub struct Derivation {
     partitioned_steps: Vec<usize>,
     /// The addresses of `build`'s whole-number branches that give a decimal (`Checker::choose`).
     promoted: HashSet<usize>,
+    /// Each pattern `matches` names, compiled when the build is checked, by its text.
+    patterns: HashMap<String, Regex>,
 }
 
 // --- checking the declaration ------------------------------------------------------------------------------------
@@ -124,6 +127,7 @@ struct Checker<'a> {
     scalars: HashMap<String, Kind>,
     /// The whole-number branches of a choice whose common type is a decimal: each evaluates to a decimal.
     promoted: HashSet<usize>,
+    patterns: HashMap<String, Regex>,
     used: HashSet<String>,
     /// Each source's columns the build names, by source.
     named: HashMap<String, HashSet<String>>,
@@ -428,6 +432,18 @@ impl<'a> Checker<'a> {
             "add_days" => { count(2, "add_days takes a date and a number of days")?; for a in args { self.expression(a, aliases)?; } Kind::Other }
             "days_between" => { count(2, "days_between takes two dates")?; for a in args { self.expression(a, aliases)?; } Kind::Whole }
             "like" => { count(2, "like takes a text and a pattern")?; for a in args { self.expression(a, aliases)?; } Kind::Other }
+            "matches" => {
+                // A full match of a pattern written in the build, compiled once here: a pattern that does not compile
+                // refuses the build, never a partition.
+                let pattern = args.get(1).and_then(|p| p.get("text")).and_then(J::as_str).filter(|_| args.len() == 2)
+                    .ok_or("matches takes a text and a pattern written as text, {text: '...'}")?;
+                // The pattern alone compiles first: one that closes the group around it (`x)|(y`) would match part of a text.
+                let compiled = Regex::new(pattern).and_then(|_| Regex::new(&format!(r"\A(?:{pattern})\z")))
+                    .map_err(|e| format!("matches' pattern {pattern} is no pattern: {e}"))?;
+                self.patterns.insert(pattern.to_string(), compiled);
+                self.expression(&args[0], aliases)?;
+                Kind::Other
+            }
             "concat" => {
                 if args.len() < 2 {
                     return Err("concat takes two or more expressions".into());
@@ -636,6 +652,7 @@ struct Run<'a> {
     sources: &'a HashMap<String, Rc<Relation>>,
     scalars: &'a HashMap<String, V>,
     promoted: &'a HashSet<usize>,
+    patterns: &'a HashMap<String, Regex>,
 }
 
 impl<'a> Run<'a> {
@@ -927,6 +944,11 @@ impl<'a> Run<'a> {
                 }
                 self.expression(arg.get("else").unwrap_or(&J::Null), ctx)?
             }
+            "matches" => match at(0)? {
+                V::Null => V::Null,
+                V::Text(text) => V::Bool(self.patterns[args[1]["text"].as_str().unwrap_or_default()].is_match(&text)),
+                _ => return Err("matches takes a text".into()),
+            },
             "like" => match (at(0)?, at(1)?) {
                 (V::Null, _) | (_, V::Null) => V::Null,
                 (V::Text(text), V::Text(pattern)) => V::Bool(like(&text.chars().collect::<Vec<_>>(), &pattern.chars().collect::<Vec<_>>())),
@@ -1091,7 +1113,7 @@ impl Derivation {
         }
         let partition = build["partition"].as_str().or(plan["partition"].as_str()).filter(|p| name_ok(p))
             .ok_or("A build names its partition: the column every read holds, each partition evaluated alone")?.to_string();
-        let mut checker = Checker { sources: HashMap::new(), scalars: HashMap::new(), promoted: HashSet::new(), used: HashSet::new(),
+        let mut checker = Checker { sources: HashMap::new(), scalars: HashMap::new(), promoted: HashSet::new(), patterns: HashMap::new(), used: HashSet::new(),
                                     named: HashMap::new(), partition: &partition };
         let mut taken = HashSet::new();
         let mut claim = |name: &str| -> Result<()> {
@@ -1280,8 +1302,9 @@ impl Derivation {
             declared.push((columns.len(), kept.clone()));
             *columns = kept.iter().map(|&i| columns[i].clone()).collect();
         }
-        let promoted = checker.promoted;
-        let mut derivation = Derivation { build, partition, reads, declared, also, tables, constants, scalars, partitioned_steps, promoted };
+        let (promoted, patterns) = (checker.promoted, checker.patterns);
+        let mut derivation = Derivation { build, partition, reads, declared, also, tables, constants, scalars, partitioned_steps, promoted,
+                                          patterns };
         derivation.evaluate_constants()?;
         derivation.refuse()?;
         Ok(derivation)
@@ -1289,7 +1312,7 @@ impl Derivation {
 
     /// Refused when a refusal's query gives a row: its words and that row's columns.
     fn refuse(&self) -> Result<()> {
-        let run = Run { sources: &self.constants, scalars: &self.scalars, promoted: &self.promoted };
+        let run = Run { sources: &self.constants, scalars: &self.scalars, promoted: &self.promoted, patterns: &self.patterns };
         for refusal in list(&self.build["refusals"]) {
             let found = run.query(&refusal["query"], None)?;
             if let Some(row) = found.rows.first() {
@@ -1303,16 +1326,16 @@ impl Derivation {
     fn evaluate_step(&self, step: &J, sources: &mut HashMap<String, Rc<Relation>>) -> Result<()> {
         let name = step["name"].as_str().unwrap_or_default().to_string();
         let relation = if let Some(query) = step.get("query") {
-            Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(query, None)?
+            Run { sources, scalars: &self.scalars, promoted: &self.promoted, patterns: &self.patterns }.query(query, None)?
         } else if let Some(union) = step.get("union") {
-            let run = Run { sources, scalars: &self.scalars, promoted: &self.promoted };
+            let run = Run { sources, scalars: &self.scalars, promoted: &self.promoted, patterns: &self.patterns };
             let mut parts = list(union).iter().map(|q| run.query(q, None));
             let mut all = parts.next().ok_or("A union joins two or more queries")??;
             for part in parts { all.rows.extend(part?.rows); }
             all
         } else {
             let recursive = &step["recursive"];
-            let start = Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(&recursive["start"], None)?;
+            let start = Run { sources, scalars: &self.scalars, promoted: &self.promoted, patterns: &self.patterns }.query(&recursive["start"], None)?;
             let mut all = start.rows.clone();
             let mut working = start.rows;
             let mut rounds = 0;
@@ -1322,7 +1345,7 @@ impl Derivation {
                     return Err(format!("Step {name} has not stopped after {MAX_ROUNDS} rounds"));
                 }
                 sources.insert(name.clone(), Rc::new(Relation { columns: start.columns.clone(), rows: working }));
-                working = Run { sources, scalars: &self.scalars, promoted: &self.promoted }.query(&recursive["then"], None)?.rows;
+                working = Run { sources, scalars: &self.scalars, promoted: &self.promoted, patterns: &self.patterns }.query(&recursive["then"], None)?.rows;
                 all.extend(working.iter().cloned());
             }
             Relation { columns: start.columns, rows: all }
@@ -1374,7 +1397,7 @@ impl Derivation {
         for index in &self.partitioned_steps {
             self.evaluate_step(&steps[*index], &mut sources)?;
         }
-        let run = Run { sources: &sources, scalars: &self.scalars, promoted: &self.promoted };
+        let run = Run { sources: &sources, scalars: &self.scalars, promoted: &self.promoted, patterns: &self.patterns };
         let selects = std::iter::once(&self.build["select"]).chain(list(&self.also).iter().map(|other| &other["select"]));
         selects.zip(&self.tables).map(|(select, (output, key))| {
             let mut rows = run.query(select, None)?.rows.into_iter().map(|row| {

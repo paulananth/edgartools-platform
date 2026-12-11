@@ -988,6 +988,21 @@ build:
     union:
     - {from: {source: flag, as: f}, columns: [{list: {text: flags}}, {flag: f.flag}]}
     - {from: {source: larger_total_check, as: l}, columns: [{list: {text: larger_total_check}}, {flag: l.flag}]}
+  - name: named_words  # each flag and kind the map names, which a reader sees as words
+    union:
+    - {from: {source: flag, as: f}, columns: [{flag: f.flag}]}
+    - {from: {source: entry, as: e}, where: {not: {is_null: e.flag}}, columns: [{flag: e.flag}]}
+    - {from: {source: entry, as: e}, where: {not: {is_null: e.kind}}, columns: [{flag: e.kind}]}
+    - {from: {source: computed_entry, as: c}, where: {not: {is_null: c.flag}}, columns: [{flag: c.flag}]}
+    - {from: {source: larger_total_check, as: l}, columns: [{flag: l.flag}]}
+  - name: concept_named  # each concept the map names, at its entry's or term's place
+    union:
+    - from: {source: entry, as: e}
+      where: {not: {is_null: e.concept}}
+      columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}, {concept: e.concept}]
+    - from: {source: term, as: t}
+      where: {not: {is_null: t.concept}}
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {concept: t.concept}]
   - name: concept_row  # each concept the map names, at its entry's or term's place
     union:
     - {from: {source: entry, as: e}, columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}, {concept_taxonomy: e.concept_taxonomy}]}
@@ -997,6 +1012,22 @@ build:
   # line-items.yaml is refused, when the rules are checked, when the spec is registered and before a run, for any of
   # these.
   refusals:
+  - refuse: "a flag or a kind of line-items.yaml is plain words"
+    query:
+      from: {source: named_words, as: w}
+      where: {not: {matches: [w.flag, {text: '[A-Za-z0-9][A-Za-z0-9 ,.()-]{0,99}'}]}}
+      columns: [{flag: w.flag}]
+  - refuse: "line-items.yaml's version is plain words"
+    query:  # a value, not a table: read once beside a values table's rows
+      from: {source: financial_taxonomy, as: x}
+      where: {or: [{is_null: version}, {not: {matches: [version, {text: '[A-Za-z0-9][A-Za-z0-9 ,.()-]{0,99}'}]}}]}
+      distinct: true
+      columns: [{version: version}]
+  - refuse: "a concept's name is a letter, then letters, digits and _, at most 200"
+    query:
+      from: {source: concept_named, as: c}
+      where: {not: {matches: [c.concept, {text: '[A-Za-z][A-Za-z0-9_]{0,199}'}]}}
+      columns: [{line_item: c.line_item}, {taxonomy: c.taxonomy}, {position: c.position}, {concept: c.concept}]
   - refuse: "line-items.yaml's periods name each line item once"
     query:
       from: {source: period, as: p}
