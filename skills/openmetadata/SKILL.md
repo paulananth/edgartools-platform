@@ -334,10 +334,13 @@ different jobs:
   This is an explicit status publication, not a Bookkeeping callback or a
   pipeline trigger; invoke it after the run transition that needs catalog
   visibility.
+  [Data Operations](../data-operations/SKILL.md#decisions-artifacts-and-handoffs)
+  hands off the actual run state and available verified quality evidence.
+  Read back publication separately; catalog status does not verify stored results.
   Running, waiting and blocked Bookkeeping runs map to `Pending`; a retryable
   failed work item marks its task `Failed` with a generic safe summary.
-  A complete run maps to `Successful`. Bookkeeping has no terminal failed state;
-  never map a retryable attempt to overall `Failed`.
+  A complete run maps to `Successful` and an abandoned run to `Failed`.
+  A retryable attempt does not make the overall Pipeline `Failed`.
   OpenMetadata stores only the latest Pipeline status. Bookkeeping holds the
   current run/work-item state and attempt count, but a retry can replace its
   prior error, so neither store promises durable per-attempt failure history.

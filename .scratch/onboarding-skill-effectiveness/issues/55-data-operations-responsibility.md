@@ -1,7 +1,7 @@
 # data-operations: Define one responsibility
 
 Type: task
-Status: open
+Status: resolved
 Priority: P1
 Blocked by: 01, 19, 43, 49
 Labels: wayfinder:task
@@ -33,11 +33,40 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] List decisions, inputs and outputs owned here using current repository evidence.
-- [ ] Assign each overlapping responsibility one authoritative owner and a named handoff.
-- [ ] Demonstrate the boundary on a first local load, unchanged replay, a missing capture receipt and a recoverable failed step; link retained work rather than duplicating it.
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] List readiness, load and recovery decisions, inputs and outputs in [Decisions, artifacts and handoffs](../../../skills/data-operations/SKILL.md#decisions-artifacts-and-handoffs). Verified against the configured loader, recurring loop and retained local proof. (2026-12-11 12:44 ET)
+- [x] Assign source configuration, store setup, load jobs and control, receipt recovery, worker checks and catalog publication to their owners. Verified the reciprocal [shared index](../../../skills/data-platform/OWNERSHIP.md#the-contract) and the owning guides. (2026-12-11 12:44 ET)
+- [x] Trace first load, unchanged replay, unreadable capture receipt and recoverable failed step under [Retained traces](#retained-traces), without repeating a load or treating readback as approval. (2026-12-11 12:44 ET)
+- [x] Publish the change in [Define Data Operations ownership of readiness, loads and reconciliation](https://github.com/paulananth/edgartools-platform/pull/2594). Passed 17 scoped Hatchet checks, 199 documentation checks and 40 affected link checks. The initial broader check selection timed out locally. (2026-12-11 12:48 ET)
+- [x] Learning → skill: the [operational handoff](../../../skills/data-operations/SKILL.md#decisions-artifacts-and-handoffs) requires independent stored-result reconciliation and uses grain-specific control and receipt evidence. The retained first load and recovery distinguish these from catalog status and delivery alone. (2026-12-11 12:44 ET)
+
+## Answer
+
+Data Operations owns the readiness verdict for the selected environment,
+operates the authorized configured load, and independently reconciles its
+stored result or recovery. The [configured loader](../../../edgar_warehouse/rules/loading.py)
+checks registered Silver specs, resolves resumable work and submits the bounded
+delivery. The runbook records its verdict, evidence and next owning action.
+Data Onboarding owns new configuration and first-time Silver tables, Data
+Platform owns shared DDL, and Bookkeeping owns load-job and control contracts.
+The Journal verifies durable receipts; the producer owns its outbox. The
+[shared index](../../../skills/data-platform/OWNERSHIP.md#the-contract) records
+the distinct handoff of actual run state and verified quality evidence to
+OpenMetadata, which owns post-load publication and readback.
+
+The installed Data Operations entrypoint matched repository baseline
+`1985f760e`. This ticket edits the repository bundle only.
+
+## Retained traces
+
+| Case | Operations decision and owning handoff |
+| --- | --- |
+| First local load | The [Ownership proof](23-data-onboarding-generic-verification.md#answer) accepted two invented receipted filings, their reference pin and registered Silver specs in disposable PostgreSQL 16. The configured loader completed one run per target; separate reads matched exact MDM/Silver keys and all eight Silver link endpoints. This qualifies the bounded local target, not a hosted deployment. |
+| Unchanged replay | The same proof selected zero files, skipped both filings per target and started no run. Ordered stored rows were unchanged. Operations reports that comparison; the loader uses the Journal's exact matches, not a receipt count as proof of business completion. |
+| Missing capture receipt | The [receipt reader](../../../edgar_warehouse/mdm/raw_capture.py) requires `receipts.jsonl`, and the [scheduler test](../../../tests/unit/test_load_jobs.py#L806-L810) classifies a missing or unreadable file as a blocker on the first attempt. Hold the affected target, hand the receipt gap to the capture owner and continue only independent ready work. This case checks error classification, not acquisition or a real missing-delivery run. |
+| Recoverable failed step | The [run-grain proof](47-bookkeeping-generic-verification.md#answer) kept a failed Silver check open, then continued the same frozen run after the fault cleared, reusing its extract and reconciling its stored keys and two processed-file events. Operations owns the recovery and verdict; Bookkeeping supplies the grain-specific control and workers supply checks. A [unit-grain outbox retry](53-change-journal-generic-verification.md#answer) is separate: its owner acknowledges committed delivery without starting workers, and Operations verifies completion afterward. |
+
+These are traces of retained, scoped evidence. No provider request, new load,
+activation, catalog publication or hosted operation was performed.
 
 ## Completion evidence
 
