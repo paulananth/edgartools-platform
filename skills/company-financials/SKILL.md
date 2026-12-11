@@ -105,7 +105,9 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   item, its concepts in order, any computed fallback and its flag. `company_line_item`'s spec declares the build that
   reads those tables as they are (`from: {file, at}`) and the facts and splits it reads; the engine evaluates it one
   company at a time, and `company_line_item_input` takes the same steps (`steps_of`) with its own select. A change to
-  the map is a change to the build: registering it names every company, and the next build chooses again.
+  the map is a change to the build: registering it names every company, and the next build chooses again. The
+  spec's `refusals` check the map whenever the rules are checked: a name, a position, a flag or `as_of` that breaks
+  a rule of the map refuses it before any company is built.
 - **A cover-page figure is read from the year's own annual report, at its own
   date**: the
   shares-outstanding fallback takes the cover-page count filed in the annual

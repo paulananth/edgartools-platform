@@ -176,6 +176,9 @@ build:
     larger_total_check:
       columns: [{name: line_item, type: VARCHAR}, {name: flag, type: VARCHAR}]
       from: {file: line-items.yaml, at: larger_total_check}
+    flag:  # each flag's match type to the code set's meaning
+      columns: [{name: flag, type: VARCHAR}, {name: match, type: VARCHAR}]
+      from: {file: line-items.yaml, at: flags}
     split_places: {type: BIGINT, from: {file: line-items.yaml, at: split_places}}
     version: {type: VARCHAR, from: {file: line-items.yaml, at: version}}
     financial_taxonomy:  # the taxonomies a fiscal year's figures are read in
@@ -917,6 +920,63 @@ build:
           - d.plain
       distinct: true
       columns: [{company_key: c.company_key}, {fiscal_year: c.fiscal_year}, {line_item: c.line_item}, {flag: k.flag}]
+  # The map's places and the line items it names, for the refusals below: read from the values alone, so they are
+  # evaluated once, when the build is checked.
+  - name: map_place
+    union:
+    - {from: {source: entry, as: e}, columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]}
+    - {from: {source: computed_entry, as: c}, columns: [{line_item: c.line_item}, {taxonomy: c.taxonomy}, {position: c.position}]}
+  - name: map_place_ranked
+    query:
+      from: {source: map_place, as: m}
+      columns:
+      - line_item: m.line_item
+      - taxonomy: m.taxonomy
+      - position: m.position
+      - rank: {window: {function: row_number, partition_by: [m.line_item, m.taxonomy], order_by: [{asc: m.position}]}}
+  - name: map_named
+    union:
+    - {from: {source: entry, as: e}, columns: [{line_item: e.line_item}]}
+    - {from: {source: computed_entry, as: c}, columns: [{line_item: c.line_item}]}
+    - {from: {source: term, as: t}, columns: [{line_item: t.line_item}]}
+    - {from: {source: term, as: t}, where: {not: {is_null: t.line_item_ref}}, columns: [{line_item: t.line_item_ref}]}
+    - {from: {source: larger_total_check, as: l}, columns: [{line_item: l.line_item}]}
+  # line-items.yaml is refused, when the rules are checked and when the spec is registered, for any of these.
+  refusals:
+  - refuse: "line-items.yaml names a line item its periods do not hold"
+    query:
+      from: {source: map_named, as: n}
+      where: {not: {exists: {from: {source: period, as: p}, where: {eq: [p.line_item, n.line_item]},
+                             columns: [{line_item: p.line_item}]}}}
+      columns: [{line_item: n.line_item}]
+  - refuse: "a line item's entries in a taxonomy hold positions 1, 2, ... in order, each once"
+    query:
+      from: {source: map_place_ranked, as: r}
+      where: {ne: [r.rank, r.position]}
+      columns: [{line_item: r.line_item}, {taxonomy: r.taxonomy}, {position: r.position}]
+  - refuse: "a flag of an entry is one line-items.yaml's flags give a match type"
+    query:
+      from: {source: entry, as: e}
+      where:
+        and:
+        - {not: {is_null: e.flag}}
+        - {not: {exists: {from: {source: flag, as: f}, where: {eq: [f.flag, e.flag]}, columns: [{flag: f.flag}]}}}
+      columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}, {flag: e.flag}]
+  - refuse: "as_of report reads a balance at the report's own date, so only an instant line item takes it"
+    query:
+      from: {source: entry, as: e}
+      join: [{source: period, as: p, 'on': {eq: [p.line_item, e.line_item]}}]
+      where: {and: [{eq: [e.as_of, {text: report}]}, {ne: [p.period, {text: instant}]}]}
+      columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]
+  - refuse: "a term names only a line item whose terms name none: the build reads the line items in two passes"
+    query:
+      from: {source: term, as: t}
+      where:
+        exists:
+          from: {source: term, as: u}
+          where: {and: [{eq: [u.line_item, t.line_item_ref]}, {not: {is_null: u.line_item_ref}}]}
+          columns: [{line_item: u.line_item}]
+      columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}, {line_item_ref: t.line_item_ref}]
   # Every line item of every fiscal year: a missing figure is a row with its reason.
   select:
     from: {source: fiscal, as: y}

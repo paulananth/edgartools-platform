@@ -157,6 +157,21 @@ def test_a_spec_file_reads_its_values_from_the_rules_file_it_names(tmp_path):
     checked(spec_file(path, None))
 
 
+def test_a_file_row_naming_a_column_the_value_does_not_declare_is_refused(tmp_path):
+    from edgar_warehouse.rules import files
+
+    # A misspelled key would reach the build as an empty value: the row names only the value's columns, any of them.
+    (tmp_path / "kept.yaml").write_text("kept:\n- {pair_key: a}\n- {}\n- {pair_kye: c}\n")
+    spec = changed(values={"kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}],
+                                    "from": {"file": "kept.yaml", "at": "kept"}}})
+    path = tmp_path / "silver-pair-total.yaml"
+    path.write_text(files.dumps(spec))
+    with pytest.raises(Blocked, match=r"Value kept: a row of kept.yaml's kept names only pair_key: it names pair_kye"):
+        spec_file(path, None)
+    (tmp_path / "kept.yaml").write_text("kept:\n- {pair_key: a}\n- {}\n")
+    assert spec_file(path, None)["build"]["values"]["kept"]["rows"] == [["a"], [None]]
+
+
 def test_a_column_the_read_s_spec_does_not_hold_is_refused():
     spec = select(columns=[{"pair_key": "s.pair_key"}, {"total": "s.amount"}])
     del spec["build"]["values"]["scale"]  # no longer read

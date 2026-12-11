@@ -1082,12 +1082,12 @@ impl Derivation {
         let build = plan["build"].clone();
         let also = plan.get("also").cloned().unwrap_or(J::Array(Vec::new()));
         let map = build.as_object().ok_or("A build is a mapping")?;
-        let allowed = ["reads", "steps", "select", "values", "lookups", "partition", "steps_of"];
+        let allowed = ["reads", "steps", "select", "values", "lookups", "partition", "steps_of", "refusals"];
         if !["reads", "steps", "select"].iter().all(|k| map.contains_key(*k)) || map.keys().any(|k| !allowed.contains(&k.as_str()))
             || map.get("steps_of").is_some_and(|s| !s["table"].as_str().is_some_and(name_ok) || !s["select"].is_object()
                 || s.as_object().is_some_and(|m| m.len() != 2))
         {
-            return Err("A build holds reads, steps and select (and optionally values, lookups, partition and steps_of, the table whose steps it takes and that table's select)".into());
+            return Err("A build holds reads, steps and select (and optionally values, lookups, partition, refusals and steps_of, the table whose steps it takes and that table's select)".into());
         }
         let partition = build["partition"].as_str().or(plan["partition"].as_str()).filter(|p| name_ok(p))
             .ok_or("A build names its partition: the column every read holds, each partition evaluated alone")?.to_string();
@@ -1250,6 +1250,19 @@ impl Derivation {
         if let Some(other) = map.get("steps_of") {
             checker.query(&other["select"], &[], false)?;
         }
+        // Each refusal reads the values and the steps over them alone, so it is evaluated once, when the build is
+        // checked (at registration and by the rules check), never in a partition.
+        let refusals = build.get("refusals").map_or(Some(&[][..]), |r| r.as_array().map(Vec::as_slice))
+            .ok_or("A build's refusals are a list")?;
+        for (index, refusal) in refusals.iter().enumerate() {
+            if !refusal.as_object().is_some_and(|m| m.len() == 2) || !refusal["refuse"].as_str().is_some_and(|w| !w.trim().is_empty())
+                || !refusal["query"].is_object() {
+                return Err("A refusal holds refuse, the words it refuses with, and query, the rows it refuses".into());
+            }
+            if checker.query(&refusal["query"], &[], false)?.partitioned {
+                return Err(format!("Refusal {} reads values alone, never a read: its rows are the same for every partition", index + 1));
+            }
+        }
         let mut unused: Vec<String> = read_names.iter().cloned()
             .chain(build["values"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
             .chain(build["lookups"].as_object().into_iter().flatten().map(|(k, _)| k.clone()))
@@ -1270,7 +1283,21 @@ impl Derivation {
         let promoted = checker.promoted;
         let mut derivation = Derivation { build, partition, reads, declared, also, tables, constants, scalars, partitioned_steps, promoted };
         derivation.evaluate_constants()?;
+        derivation.refuse()?;
         Ok(derivation)
+    }
+
+    /// Refused when a refusal's query gives a row: its words and that row's columns.
+    fn refuse(&self) -> Result<()> {
+        let run = Run { sources: &self.constants, scalars: &self.scalars, promoted: &self.promoted };
+        for refusal in list(&self.build["refusals"]) {
+            let found = run.query(&refusal["query"], None)?;
+            if let Some(row) = found.rows.first() {
+                let named: serde_json::Map<String, J> = found.columns.iter().cloned().zip(row.iter().map(V::to_json)).collect();
+                return Err(format!("{}: {}", refusal["refuse"].as_str().unwrap_or_default(), J::Object(named)));
+            }
+        }
+        Ok(())
     }
 
     fn evaluate_step(&self, step: &J, sources: &mut HashMap<String, Rc<Relation>>) -> Result<()> {

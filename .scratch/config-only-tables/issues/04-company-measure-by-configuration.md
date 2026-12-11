@@ -27,5 +27,8 @@ Move `measures._steps`, the windows and growth rules, and the company statement-
 - [ ] Parity on the disposable store: both tables equal today's rows, including every null reason, answers written once
 - [ ] The existing measure tests pass against the configured build
 - [ ] A changed ratio in `measures.yaml` changes the measure, shown by a test
+- [ ] line-items.yaml's checks only `line_items.parse` makes are the spec's `refusals` (ticket 03 lists them, the code
+  set's periods among them, once a code set is read as `values`), each shown by changing one answer in a copy of the
+  file, before the map's reader goes
 - [ ] Python measure code and `edgar_warehouse/financials/` deleted; `rules check` passes
 - [ ] Learning → skill: company-financials "measures" names the spec; or "none"

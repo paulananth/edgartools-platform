@@ -18,6 +18,9 @@ partitions through the store's own code, sends the engine each partition's rows,
   is `recursive: {start, then}`, `then` reading the step itself; `union: [query, ...]` keeps every row of each query
   (each gives the same columns);
 - `select`: the query that gives the table's rows, one output column for each of the table's columns, in order.
+- `refusals`: rules the values hold, each `{refuse, query}`: the words it refuses with and a query over the values and
+  the steps that read only them; a row it gives refuses the build, naming the row, when the build is checked (on
+  registration and by `rules check`). A rules file's row naming a column its value does not declare is refused too.
 
 A spec file's build may instead be `steps_of: <table>` and its own `select`: reading the spec file takes that table's
 build from its spec file beside it, so two tables made from the same steps write them once; the build keeps
@@ -96,6 +99,11 @@ def resolve(spec: dict, folder: Path) -> dict:
         found = body[source["at"]]
         if "columns" in value:
             names = [c["name"] for c in value["columns"]] if isinstance(value["columns"], list) else []
+            for row in found:
+                # A misspelled key would reach the build as an empty value.
+                if isinstance(row, dict) and set(row) - set(names):
+                    raise Blocked(f"Value {name}: a row of {source['file']}'s {source['at']} names only "
+                                  f"{', '.join(names)}: it names {', '.join(sorted(set(row) - set(names)))}")
             value["rows"] = [[row.get(n) for n in names] if isinstance(row, dict) else row for row in found]
         else:
             value["value"] = found

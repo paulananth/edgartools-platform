@@ -520,3 +520,44 @@ fn every_table_built_from_the_same_steps_comes_from_one_evaluation() {
                                half_columns.clone())])).contains("missing"));
     assert!(wrong(json!([{"table": "halves", "select": halves}])).contains("holds its table's name, select, columns and key"));
 }
+
+/// A build whose values hold line items and terms, with one refusal: a term names a line item the values hold.
+fn refusing(terms: Value, refusal_from: &str) -> String {
+    let unknown = json!({"from": {"source": refusal_from, "as": "t"},
+        "where": {"not": {"exists": {"from": {"source": "item", "as": "i"}, "where": {"eq": ["i.code", "t.ref"]},
+                                     "columns": [{"code": "i.code"}]}}},
+        "columns": [{"code": "t.code"}, {"ref": "t.ref"}]});
+    let build = json!({"reads": ["part"],
+        "values": {"item": {"columns": [{"name": "code", "type": "VARCHAR"}], "rows": [["revenue"], ["assets"]]},
+                   "term": {"columns": [{"name": "code", "type": "VARCHAR"}, {"name": "ref", "type": "VARCHAR"}], "rows": terms}},
+        "steps": [{"name": "named", "query": {"from": {"source": "term", "as": "t"}, "columns": [{"code": "t.code"}, {"ref": "t.ref"}]}}],
+        "refusals": [{"refuse": "a term names an unknown line item", "query": unknown}],
+        "select": {"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]}});
+    let columns = json!([{"name": "pair_key", "type": "VARCHAR"}, {"name": "line", "type": "BIGINT"}]);
+    match Derivation::new(&plan(build, columns)) {
+        Ok(_) => "ok".into(),
+        Err(e) => e,
+    }
+}
+
+#[test]
+fn a_refusal_over_the_values_refuses_the_build_naming_its_first_row() {
+    assert_eq!(refusing(json!([["equity", "revenue"], ["margin", "assets"]]), "term"), "ok");
+    // The refusal reads `item` alone, and `named` (a step over values): neither is a declaration the build never reads.
+    assert_eq!(refusing(json!([["equity", "revenue"], ["margin", "asset"], ["cash", "revnue"]]), "named"),
+               r#"a term names an unknown line item: {"code":"margin","ref":"asset"}"#);
+}
+
+#[test]
+fn a_refusal_reads_values_alone_and_says_what_it_refuses() {
+    let with = |refusal: Value| json!({"reads": ["part"], "steps": [], "refusals": [refusal],
+        "select": {"from": {"source": "part", "as": "p"}, "columns": [{"pair_key": "p.pair_key"}]}});
+    let columns = json!([{"name": "pair_key", "type": "VARCHAR"}]);
+    let over_part = json!({"from": {"source": "part", "as": "p"}, "where": {"lt": ["p.line", 0]},
+                            "columns": [{"pair_key": "p.pair_key"}, {"line": "p.line"}]});
+    assert!(refused(with(json!({"refuse": "a line is never negative", "query": over_part})), columns.clone())
+        .contains("Refusal 1 reads values alone, never a read: its rows are the same for every partition"));
+    for refusal in [json!({"query": over_part}), json!({"refuse": " ", "query": over_part}), json!({"refuse": "no query"})] {
+        assert!(refused(with(refusal), columns.clone()).contains("A refusal holds refuse, the words it refuses with, and query"));
+    }
+}

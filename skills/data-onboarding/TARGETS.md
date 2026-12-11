@@ -154,6 +154,12 @@ Every step says what differs for each target.
     `reads`. Two tables made from the same steps write them once: the second
     spec's build is `steps_of: <table>` and its own `select`, and reading its
     spec file takes that table's build from the spec file beside it.
+  - **A rules file the build reads is checked by the build's own `refusals`**,
+    never by code: each is the words it refuses with and a query over the values
+    whose rows break a rule of the file (an unknown name, positions out of order);
+    registration and `rules check` refuse the build on a row. A file row naming a
+    column its value does not declare is refused, so a misspelled key never
+    reaches the build as an empty value.
   - **The engine evaluates a build, one partition at a time.** Python reads
     each declared table for a batch of partition values (only the columns the
     build names), the engine (`source_contract.Derivation`) evaluates, and the
