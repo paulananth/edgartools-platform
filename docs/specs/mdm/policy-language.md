@@ -334,7 +334,7 @@ Its decision and measurement:
   "rule_id": "person-tier-a-owner-cik", "version": "2026-09-20", "family": "binding",
   "source": "sec.ownership_reporting_owner", "applies_to_verdict": "person", "emits": ["bind"],
   "when": [
-    { "primitive": "identifier_match@1",       "args": { "namespace": "sec.cik", "field": "owner_cik", "normalizer": "normalize_identifier@sec-cik-v1" } },
+    { "primitive": "identifier_match@1",       "args": { "namespace": "sec.cik", "field": "owner_cik", "normalizer": "normalize_identifier@sec_cik-v2" } },
     { "primitive": "identifier_cardinality@1", "args": { "namespace": "sec.cik" } }
   ]
 }
@@ -393,7 +393,7 @@ where MDM's *"Exclusivity is policy-specific"*
 | Field | Meaning | `sec.cik` (Person) | `crd.individual` (Person) |
 | --- | --- | --- | --- |
 | `authority` | issuer of the value | SEC/EDGAR | FINRA/IARD |
-| `normalizer` | `name@version` | `normalize_identifier@sec-cik-v1` | `normalize_identifier@crd-v1` |
+| `normalizer` | `name@version` | `normalize_identifier@sec_cik-v2` | `normalize_identifier@crd-v2` |
 | `claim.forward` | one value → at most N identities | **1** | **1** |
 | `claim.reverse` | one identity → at most N values (`null`: any number) | **1** | **1**; duplicates measured ~12/10k |
 | `compatibility` | the second handle the runtime veto compares: `field`, `predicate@version` | `owner_name`, `name_compatible@lenient-v1` | `name`, same |

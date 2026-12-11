@@ -43,6 +43,8 @@ filled using only configuration").
 
 - [The GLEIF publication proof is declared in sources/gleif](issues/09-gleif-publication-proof-is-declared.md): `publication.yaml` per source, one generic attestation; the count and size caps gone, memory bounds named; equal hashes on the three real GLEIF archives.
 
+- [The engine's hand-written matching normalizers are declared](issues/12-matching-normalizers-are-declared.md): `compared_as` keeps decimal digits and may drop leading zeros; the CIK, CRD and broker-dealer comparisons are declarations and the merge rules name them; 0 of 32,053 real values differ.
+
 ## Not yet specified
 
 - The silver spec's logical types are validated and mapped by `spec.postgres_type` and its `POSTGRES` table, a

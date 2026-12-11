@@ -1,0 +1,16 @@
+# CRD number: the number FINRA's Central Registration Depository gives each firm and each person registered there.
+# Form ADV writes it without leading zeros (two to six digits); N-CEN writes it as nine digits with leading zeros.
+# A change to this file is a new version: its normalizer gets a new name.
+identifier: crd
+version: 2
+description: "One to nine digits, not all zeros."
+parts:
+  - length: 1
+    longest: 9
+    characters: [digits]
+refuse_all_zeros: true
+# A matching rule compares a CRD by its decimal digits with the leading zeros dropped, so N-CEN's nine digits find
+# Form ADV's number.
+compared_as:
+  characters: [decimal digits]
+  leading_zeros: dropped

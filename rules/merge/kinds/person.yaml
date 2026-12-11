@@ -1,6 +1,6 @@
 # Person merge rules. Source: the SEC submissions document of each filer, read for Person.
 # An edit to a rule's steps or lists is a new version, listed anew in policy.yaml.
-version: person-2026-12-03.ncen-crd
+version: person-2026-12-11.declared-identifier-comparisons
 defaults:
   sources:
   - sec.submissions.person.v1
@@ -338,7 +338,7 @@ identifiers:
     sources:
     - sec.submissions.person.v1
     - sec.ownership.reporting_owner.v1
-    normalizer: normalize_identifier@sec-cik-v2
+    normalizer: normalize_identifier@sec_cik-v2
     claim:
       forward: 1
       # One value per master (ticket 138): what the engine has always enforced

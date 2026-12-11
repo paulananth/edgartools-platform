@@ -1,0 +1,16 @@
+# Broker-dealer file number: the number SEC gives each registered broker-dealer, "8-" and three to eight digits.
+# A change to this file is a new version: its normalizer gets a new name.
+identifier: bd_number
+version: 1
+description: "8, a hyphen and three to eight digits."
+parts:
+  - length: 1
+    characters: ["8"]
+  - length: 1
+    characters: ["-"]
+  - length: 3
+    longest: 8
+    characters: [digits]
+# A matching rule compares a broker-dealer number by its decimal digits, every zero kept: "8-129" is 8129.
+compared_as:
+  characters: [decimal digits]

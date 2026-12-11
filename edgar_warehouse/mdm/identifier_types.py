@@ -47,7 +47,8 @@ class IdentifierType:
     refusal_reason: str
     checksum_reason: str | None
     normalizer_name: str | None
-    # How a matching rule compares two values: {"upper": bool, "keep": characters or None}.
+    # How a matching rule compares two values: {"upper": bool, "keep": characters or None, "decimal_digits": bool,
+    # "drop_leading_zeros": bool}.
     compared_as: dict | None
     family: str | None
     length: int
