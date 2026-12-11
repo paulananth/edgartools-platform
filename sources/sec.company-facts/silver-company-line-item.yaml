@@ -179,6 +179,10 @@ build:
     flag:  # each flag's match type to the code set's meaning
       columns: [{name: flag, type: VARCHAR}, {name: match, type: VARCHAR}]
       from: {file: line-items.yaml, at: flags}
+    code_period:  # each line item of RDM's financial-line-items and its period
+      columns: [{name: line_item, type: VARCHAR, field: code}, {name: period, type: VARCHAR, field: properties.period}]
+      from: {code_set: financial-line-items, version: '1',
+             sha256: 2b0026bf4ededdea525dd26ff0e7231f8f80b1fae9cba535185e902cc0252d96}
     split_places: {type: BIGINT, from: {file: line-items.yaml, at: split_places}}
     version: {type: VARCHAR, from: {file: line-items.yaml, at: version}}
     financial_taxonomy:  # the taxonomies a fiscal year's figures are read in
@@ -922,6 +926,16 @@ build:
       columns: [{company_key: c.company_key}, {fiscal_year: c.fiscal_year}, {line_item: c.line_item}, {flag: k.flag}]
   # The map's places and the line items it names, for the refusals below: read from the values alone, so they are
   # evaluated once each time the build is made, never in a partition.
+  - name: period_differs  # a period of the map the code set does not give, then one of the code set the map does not
+    union:
+    - from: {source: period, as: p}
+      where: {not: {exists: {from: {source: code_period, as: c}, columns: [{line_item: c.line_item}],
+                             where: {and: [{eq: [c.line_item, p.line_item]}, {eq: [c.period, p.period]}]}}}}
+      columns: [{line_item: p.line_item}, {period: p.period}]
+    - from: {source: code_period, as: c}
+      where: {not: {exists: {from: {source: period, as: p}, columns: [{line_item: p.line_item}],
+                             where: {and: [{eq: [p.line_item, c.line_item]}, {eq: [p.period, c.period]}]}}}}
+      columns: [{line_item: c.line_item}, {period: c.period}]
   - name: map_row
     union:
     - {from: {source: entry, as: e}, columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]}
@@ -949,6 +963,16 @@ build:
   # line-items.yaml is refused, when the rules are checked, when the spec is registered and before a run, for any of
   # these.
   refusals:
+  - refuse: "line-items.yaml's periods name each line item once"
+    query:
+      from: {source: period, as: p}
+      group_by: [p.line_item]
+      having: {gt: [{count: "*"}, 1]}
+      columns: [{line_item: p.line_item}]
+  - refuse: "line-items.yaml's periods are financial-line-items' line items, each with its period, and no other"
+    query:
+      from: {source: period_differs, as: d}
+      columns: [{line_item: d.line_item}, {period: d.period}]
   - refuse: "a row of line-items.yaml names a line item, its taxonomy (us-gaap or ifrs-full) and its position"
     query:
       from: {source: map_row, as: r}

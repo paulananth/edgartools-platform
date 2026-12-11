@@ -12,6 +12,7 @@ from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer.cli import spec_file
 
 SOURCE = Path(__file__).resolve().parents[2] / "sources" / "sec.company-facts"
+PERIODS_REFUSAL = "line-items.yaml's periods are financial-line-items' line items, each with its period, and no other"
 ROW_REFUSAL = "a row of line-items.yaml names a line item, its taxonomy (us-gaap or ifrs-full) and its position"
 
 
@@ -46,6 +47,14 @@ def test_the_map_as_it_stands_is_checked_ok(tmp_path):
      "a line item's entries in a taxonomy hold positions 1, 2, ... in order, each once"),
     (lambda body: _row(body["computed_entries"], line_item="revenue", taxonomy="us-gaap").update(position=4),
      "a line item's entries in a taxonomy hold positions 1, 2, ... in order, each once"),
+    (lambda body: _row(body["periods"], line_item="revenue").update(period="instant"),
+     PERIODS_REFUSAL + ': {"line_item":"revenue","period":"instant"}'),
+    (lambda body: body["periods"].remove(_row(body["periods"], line_item="eps_diluted")),
+     PERIODS_REFUSAL + ': {"line_item":"eps_diluted","period":"duration"}'),
+    (lambda body: body["periods"].append({"line_item": "goodwill", "period": "instant"}),
+     PERIODS_REFUSAL + ': {"line_item":"goodwill","period":"instant"}'),
+    (lambda body: body["periods"].append({"line_item": "revenue", "period": "duration"}),
+     'line-items.yaml\'s periods name each line item once: {"line_item":"revenue"}'),
     (lambda body: _row(body["entries"], line_item="revenue", position=1).update(taxonomy="us-gap"),
      ROW_REFUSAL + ': {"line_item":"revenue","taxonomy":"us-gap","position":1}'),
     (lambda body: _row(body["entries"], line_item="revenue", position=1).pop("position"), ROW_REFUSAL),
