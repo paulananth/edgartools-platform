@@ -28,6 +28,7 @@ counts. Root cause and evidence: [Gold readiness root cause](../../docs/research
 - Gold is views over the mirror, built once at init, and a load adds no Gold step: `.scratch/hosted-load-aws/issues/09-*` (resolved).
 - A fact link's Gold test requires its declared `inclusion` share, 1.0 when none is declared: `edgar_warehouse/gold/views.py:383`.
 - The deployer is one key-pair service user for DDL, mirror lifecycle and Gold builds: `docs/adr/0018-snowflake-deployer-access-boundary.md`.
+- A CUSIP is stored but never shown: Gold masks a Security's source key, a masked identifier's value and one inside a Security's name, read back clean by `check_gold.py`: [CUSIPs are never shown in Gold](issues/17-cusips-are-never-shown-in-gold.md).
 
 ## Not yet specified
 
