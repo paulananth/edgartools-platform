@@ -45,6 +45,10 @@ filled using only configuration").
 
 - [The engine's hand-written matching normalizers are declared](issues/12-matching-normalizers-are-declared.md): `compared_as` keeps decimal digits and may drop leading zeros; the CIK, CRD and broker-dealer comparisons are declarations and the merge rules name them; 0 of 32,053 real values differ.
 
+- [The pair tests the matching rules call are named generically](issues/13-pair-tests-are-named-generically.md): `right_record_eligible@1` and `holds_no_other_identifier@1`; the Merge Stage's veto reads the pair comparison's namespace; the waterfall's spec identical before and after.
+
+- [An identifier type crosses into the engine once](issues/14-identifier-formats-cross-once.md): a handle holds the checked declaration and each value crosses alone; 0.5 to 4.3 µs a value, from 8 to 14 µs, the same answers.
+
 ## Not yet specified
 
 - The silver spec's logical types are validated and mapped by `spec.postgres_type` and its `POSTGRES` table, a

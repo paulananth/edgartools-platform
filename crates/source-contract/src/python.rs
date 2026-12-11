@@ -289,7 +289,7 @@ fn source_contract(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(prepare_master_records, m)?)?;
     m.add_function(wrap_pyfunction!(compare_matching_values, m)?)?;
     m.add_function(wrap_pyfunction!(apply_record_rules, m)?)?;
-    m.add_function(wrap_pyfunction!(identifier_types, m)?)?;
+    m.add_class::<PyIdentifierType>()?;
     m.add_function(wrap_pyfunction!(plan_record_matches, m)?)?;
     m.add_function(wrap_pyfunction!(link_matching_records, m)?)?;
     m.add_function(wrap_pyfunction!(compare_record_pairs, m)?)?;
@@ -502,9 +502,81 @@ fn apply_record_rules(py: Python<'_>, command: &str) -> PyResult<String> {
     py.allow_threads(|| crate::record_tests::apply_record_rules(command)).map_err(PyValueError::new_err)
 }
 
-#[pyfunction]
-fn identifier_types(py: Python<'_>, command: &str) -> PyResult<String> {
-    py.allow_threads(|| crate::identifier_types::apply(command)).map_err(PyValueError::new_err)
+/// One identifier type, its declaration checked once: each value crosses as itself, never with its declaration.
+#[pyclass(name = "IdentifierType", module = "source_contract", frozen)]
+struct PyIdentifierType {
+    inner: crate::identifier_types::Declared,
+}
+
+/// A Python value as JSON reads it: text, none, a truth value, a number, a mapping (keys as their text) or a list;
+/// any other object is its text, as Python writes it. A declaration reads JSON's own types (a truth value stays one),
+/// so this is not `from_py`, which reads a record's cell.
+fn plain_value(item: &Bound<'_, PyAny>, depth: usize) -> PyResult<serde_json::Value> {
+    // As deep as a JSON document the engine reads; a list that holds itself is refused, never followed.
+    if depth > 64 {
+        return Err(PyValueError::new_err("an identifier value is nested too deep"));
+    }
+    use pyo3::types::{PyBool, PyFloat, PyInt, PyTuple};
+    use serde_json::Value;
+    if item.is_none() {
+        return Ok(Value::Null);
+    }
+    if let Ok(text) = item.downcast::<PyString>() {
+        return Ok(Value::String(text.to_str()?.to_owned()));
+    }
+    if let Ok(flag) = item.downcast::<PyBool>() {
+        return Ok(Value::Bool(flag.is_true()));
+    }
+    if item.is_instance_of::<PyInt>() {
+        return Ok(match (item.extract::<i64>(), item.extract::<u64>()) {
+            (Ok(n), _) => Value::from(n),
+            (_, Ok(n)) => Value::from(n),
+            _ => float_value(item.extract::<f64>()?)?,
+        });
+    }
+    if item.is_instance_of::<PyFloat>() {
+        return float_value(item.extract::<f64>()?);
+    }
+    if let Ok(mapping) = item.downcast::<PyDict>() {
+        let mut found = serde_json::Map::new();
+        for (key, value) in mapping.iter() {
+            found.insert(key.str()?.to_str()?.to_owned(), plain_value(&value, depth + 1)?);
+        }
+        return Ok(Value::Object(found));
+    }
+    if item.is_instance_of::<PyList>() || item.is_instance_of::<PyTuple>() {
+        return item.try_iter()?.map(|v| plain_value(&v?, depth + 1)).collect::<PyResult<Vec<_>>>().map(Value::Array);
+    }
+    Ok(Value::String(item.str()?.to_str()?.to_owned()))
+}
+
+fn float_value(number: f64) -> PyResult<serde_json::Value> {
+    serde_json::Number::from_f64(number)
+        .map(serde_json::Value::Number)
+        .ok_or_else(|| PyValueError::new_err("Out of range float values are not JSON compliant"))
+}
+
+#[pymethods]
+impl PyIdentifierType {
+    #[new]
+    fn new(declaration: &str) -> PyResult<Self> {
+        let body: serde_json::Value =
+            serde_json::from_str(declaration).map_err(|_| PyValueError::new_err("a declaration is JSON"))?;
+        crate::identifier_types::Declared::new(&body).map(|inner| Self { inner }).map_err(PyValueError::new_err)
+    }
+
+    /// What the declaration provides: its format, refusals, normalizer and comparison, family, length and pattern.
+    fn summary(&self) -> String {
+        self.inner.summary().to_string()
+    }
+
+    /// The value as kept and no refusal, or no value and the reason it is refused; an empty kept value is no id.
+    fn format(&self, item: &Bound<'_, PyAny>) -> PyResult<(Option<String>, Option<String>)> {
+        Ok(match self.inner.format(&plain_value(item, 0)?) {
+            Ok(value) => (Some(value), None),
+            Err(refusal) => (None, Some(refusal)),
+        })
+    }
 }
 
 #[pyfunction]

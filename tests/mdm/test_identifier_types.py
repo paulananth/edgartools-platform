@@ -327,3 +327,51 @@ def test_an_id_made_from_words_hashes_its_format_name_and_parts():
 def test_a_made_id_this_build_cannot_run_is_refused(change, said):
     with pytest.raises(DeclarationError, match=said):
         declared({**MADE, **change}, "pair_id")
+
+
+def test_a_declaration_is_checked_once_into_a_handle_that_formats_each_value():
+    import datetime
+    import json
+
+    import source_contract
+
+    number = source_contract.IdentifierType(json.dumps(NUMBER))
+    assert json.loads(number.summary())["format"] == "widget"
+    assert number.format(" 4021 ") == ("004021", None)
+    assert number.format(4021) == ("004021", None)
+    assert number.format(None) == (None, "invalid_number")
+    assert number.format(["4021"]) == (None, "invalid_number")
+    made = source_contract.IdentifierType(json.dumps(MADE))
+    assert made.format({"name": "Strasse no 2", "code": "0042"}) == ("", None)
+    # Any other object is read by its text, as Python writes it.
+    assert made.format({"name": datetime.date(2026, 1, 2), "code": "1", "town": "X"})[0] == declared(MADE, "pair_id").refusal(
+        {"name": "2026-01-02", "code": "1", "town": "X"})[0]
+    with pytest.raises(ValueError, match="unknown keys"):
+        source_contract.IdentifierType(json.dumps({**NUMBER, "other": 1}))
+
+
+def test_the_handle_reads_each_kind_of_python_value_as_json_does():
+    import json
+
+    import source_contract
+
+    number = source_contract.IdentifierType(json.dumps(NUMBER))
+    assert number.format(True) == (None, "invalid_number")  # a truth value's text is True
+    assert number.format(4021.0) == (None, "invalid_number")  # a float's text is 4021.0
+    assert number.format(10**25) == (None, "invalid_number")  # beyond 64 bits: a float, 1e+25
+    assert number.format(("4021",)) == (None, "invalid_number")  # a tuple is a list
+
+    class Code(str):
+        pass
+
+    assert number.format(Code("17")) == ("000017", None)
+    with pytest.raises(ValueError):
+        number.format(float("nan"))
+    looped = []
+    looped.append(looped)
+    with pytest.raises(ValueError, match="nested too deep"):
+        number.format(looped)
+    made = source_contract.IdentifierType(json.dumps(MADE))
+    # A field that is false holds no text; the text "False" is a word.
+    assert made.format({"name": False, "code": "1", "town": "X"}) == (None, "invalid_pair")
+    assert made.format({"name": "False", "code": "1", "town": "X"})[1] is None
