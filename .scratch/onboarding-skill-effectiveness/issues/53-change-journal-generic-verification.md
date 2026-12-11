@@ -1,7 +1,7 @@
 # change-journal: Specify generic verification
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 05, 47, 52
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record distinct Given–When–Then scenarios before test implementation. The operator approved all three: “approve all three go ahead”. (2026-12-11 11:13 ET)
 - [x] Exercise the existing generic path for duplicate delivery, changed processing identity and a committed-work delivery retry. All three disposable PostgreSQL cases passed through local Hatchet. (2026-12-11 11:16 ET)
 - [x] Record exact receipts, selected file keys, control attempts and destination row versions with limitations under [Answer](#answer). Verified by independent store readback, not worker call counts alone. (2026-12-11 11:16 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the proof in [Prove Change Journal retry, file selection and delivery-only recovery](https://github.com/paulananth/edgartools-platform/pull/2591). Three disposable cases and 10 scoped checks passed through Hatchet, along with 199 documentation checks and 48 local links. (2026-12-11 11:18 ET)
 - [x] Learning → skill: [Prove retry and selection](../../../skills/change-journal/SPEC.md#prove-retry-and-selection) compares exact durable receipts, selected keys and the producer's stored outcomes separately, verified by S1–S3. (2026-12-11 11:16 ET)
 
 ## Approved scenarios

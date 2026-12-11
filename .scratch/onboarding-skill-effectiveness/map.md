@@ -116,6 +116,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [change-journal: Reconcile shared rules](issues/50-change-journal-consistent-rules.md): The producer retries only authorized committed intent. Exact receipts prove delivery, not permission, worker-check coverage or producer completion.
 - [change-journal: Make the entrypoint executable](issues/51-change-journal-entrypoint.md): Match the original event and destination, choose bounded inspection or exact receipt verification, and hand recovery only to the owner of committed intent.
 - [change-journal: Make progress resumable](issues/52-change-journal-resume.md): Use the source log's references to match expected events and receipts, resume committed pending delivery, and reopen only file matches whose inputs changed.
+- [change-journal: Specify generic verification](issues/53-change-journal-generic-verification.md): Exact retries kept the original receipt, a changed processing identity selected new work, and unit-grain delivery recovery acknowledged committed intent without rerunning source work.
 
 ## Not yet specified
 
