@@ -19,8 +19,8 @@ partitions through the store's own code, sends the engine each partition's rows,
   (each gives the same columns);
 - `select`: the query that gives the table's rows, one output column for each of the table's columns, in order.
 - `refusals`: rules the values hold, each `{refuse, query}`: the words it refuses with and a query over the values and
-  the steps that read only them; a row it gives refuses the build, naming the row, when the build is checked (on
-  registration and by `rules check`). A rules file's row naming a column its value does not declare is refused too.
+  the steps that read only them; a row it gives refuses the build, naming the row, whenever the build is made (on
+  registration, by `rules check` and before a run). A rules file's row naming a column its value does not declare is refused too.
 
 A spec file's build may instead be `steps_of: <table>` and its own `select`: reading the spec file takes that table's
 build from its spec file beside it, so two tables made from the same steps write them once; the build keeps

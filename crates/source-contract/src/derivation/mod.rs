@@ -1250,8 +1250,8 @@ impl Derivation {
         if let Some(other) = map.get("steps_of") {
             checker.query(&other["select"], &[], false)?;
         }
-        // Each refusal reads the values and the steps over them alone, so it is evaluated once, when the build is
-        // checked (at registration and by the rules check), never in a partition.
+        // Each refusal reads the values and the steps over them alone, so it is evaluated once each time the build is
+        // made (at registration, by the rules check and before a run), never in a partition.
         let refusals = build.get("refusals").map_or(Some(&[][..]), |r| r.as_array().map(Vec::as_slice))
             .ok_or("A build's refusals are a list")?;
         for (index, refusal) in refusals.iter().enumerate() {

@@ -921,7 +921,12 @@ build:
       distinct: true
       columns: [{company_key: c.company_key}, {fiscal_year: c.fiscal_year}, {line_item: c.line_item}, {flag: k.flag}]
   # The map's places and the line items it names, for the refusals below: read from the values alone, so they are
-  # evaluated once, when the build is checked.
+  # evaluated once each time the build is made, never in a partition.
+  - name: map_row
+    union:
+    - {from: {source: entry, as: e}, columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]}
+    - {from: {source: computed_entry, as: c}, columns: [{line_item: c.line_item}, {taxonomy: c.taxonomy}, {position: c.position}]}
+    - {from: {source: term, as: t}, columns: [{line_item: t.line_item}, {taxonomy: t.taxonomy}, {position: t.position}]}
   - name: map_place
     union:
     - {from: {source: entry, as: e}, columns: [{line_item: e.line_item}, {taxonomy: e.taxonomy}, {position: e.position}]}
@@ -941,8 +946,19 @@ build:
     - {from: {source: term, as: t}, columns: [{line_item: t.line_item}]}
     - {from: {source: term, as: t}, where: {not: {is_null: t.line_item_ref}}, columns: [{line_item: t.line_item_ref}]}
     - {from: {source: larger_total_check, as: l}, columns: [{line_item: l.line_item}]}
-  # line-items.yaml is refused, when the rules are checked and when the spec is registered, for any of these.
+  # line-items.yaml is refused, when the rules are checked, when the spec is registered and before a run, for any of
+  # these.
   refusals:
+  - refuse: "a row of line-items.yaml names a line item, its taxonomy (us-gaap or ifrs-full) and its position"
+    query:
+      from: {source: map_row, as: r}
+      where:
+        or:
+        - {is_null: r.line_item}
+        - {is_null: r.position}
+        - {is_null: r.taxonomy}
+        - {and: [{ne: [r.taxonomy, {text: us-gaap}]}, {ne: [r.taxonomy, {text: ifrs-full}]}]}
+      columns: [{line_item: r.line_item}, {taxonomy: r.taxonomy}, {position: r.position}]
   - refuse: "line-items.yaml names a line item its periods do not hold"
     query:
       from: {source: map_named, as: n}
