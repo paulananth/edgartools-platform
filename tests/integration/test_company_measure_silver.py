@@ -20,6 +20,7 @@ from edgar_warehouse.silver_writer.sink import PostgresSink
 from edgar_warehouse.silver_writer.writer import land
 from tests.integration.test_company_line_item_silver import fact
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database
+from tests.support.patching import checked
 
 FOLDER = files.sources_root() / "sec.company-facts"
 (GROWING, LOSS, STATUTORY, NO_PLACE, NO_RATE, BANK, UNMASTERED, EUROS, MOVED, TWO_ENDS, GAP, MIXED_PARTS, THIRDS,
@@ -268,7 +269,7 @@ def test_a_changed_ratio_changes_the_measure(postgres, monkeypatch, tmp_path):
     ratio = "{measure: gross_margin, numerator: gross_profit, denominator: revenue}"
     assert ratio in definitions.read_text()
     definitions.write_text(definitions.read_text().replace(ratio, ratio.replace("gross_profit", "net_income")))
-    monkeypatch.setattr(derived, "masters", lambda mdm, source_code, keys, fields: {
+    checked(monkeypatch, derived, "masters", lambda mdm, source_code, keys, fields: {
         k: dict(zip(fields, COMPANIES[k])) for k in keys if k in COMPANIES})
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
