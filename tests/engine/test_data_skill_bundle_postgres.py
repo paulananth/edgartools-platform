@@ -71,10 +71,11 @@ def waterfall_entity(row, waterfall_spec, wanted):
                             ("TransliteratedOtherEntityNames", "TransliteratedOtherEntityName")):
         found = (entity.get(container) or {}).get(item) or []
         names += [text for name in (found if isinstance(found, list) else [found]) if (text := _text(name))]
-    key = NORMALIZERS["normalize_text@legal-form-kept-v1"]
-    return waterfall_passes.entity_of(waterfall_passes.record(lei, fields, matching, quality, {"lei": lei}),
-                             frozenset(key(n) for n in names) & wanted,
-                             eligible=waterfall_passes.eligible(fields, waterfall_spec["spec"]))
+    spec = waterfall_spec["spec"]
+    key = NORMALIZERS[spec["right_normalizer"]]
+    return waterfall_passes.right_of(waterfall_passes.record(lei, fields, matching, quality, {"lei": lei}),
+                                     frozenset(key(n) for n in names) & wanted, spec["comparison"], key,
+                                     eligible=waterfall_passes.eligible(fields, spec))
 
 
 @pytest.mark.parametrize("case", ["ordinary", "agent", "placeholder", "headquarters_agent",
@@ -117,7 +118,7 @@ def test_complete_name_count_general_projection_matches_active_waterfall_without
     if expected is None:
         assert projected is None
         return
-    assert projected["lei"] == expected.lei
+    assert projected["lei"] == expected.id
     assert projected["legal"] == expected.legal
     assert projected["eligible"] == expected.eligible
     assert projected["last_update"] == expected.last_update

@@ -16,7 +16,7 @@ from .activation import activated
 from .catalog import CATALOG, assert_current
 from .binding import bound, in_review, nothing, survivors
 from .evidence import decision
-from .names import _EDGAR_ISO as EDGAR_JURISDICTIONS
+from .names import JURISDICTIONS
 from .store import Conflict
 
 FAMILY = "name_binding"
@@ -98,9 +98,9 @@ def compare_candidate_records(rule: dict, pairs: list[tuple[dict, dict]]) -> lis
         return compare_record_pairs({
             "rule": rule, "pairs": pairs,
             "normalizers": COMPARISONS,
-            "waterfall_version": waterfall_passes.VERSION,
+            "waterfall_version": profile["waterfall_version"],
             "pair_comparison": profile,
-            "jurisdictions": EDGAR_JURISDICTIONS,  # the pinned crosswalk, for a pass's `jurisdiction` part (ticket 250)
+            "jurisdictions": JURISDICTIONS,  # the pinned crosswalk, for a pass's `jurisdiction` part (ticket 250)
         })
     except ValueError as error:
         raise Conflict(str(error)) from None
@@ -118,12 +118,12 @@ PAIR_TESTS = {
 }
 
 
-def _passes(rule: dict, sec: dict, gleif: dict) -> bool:
-    return compare_candidate_records(rule, [(sec, gleif)])[0][0]
+def _passes(rule: dict, left: dict, right: dict) -> bool:
+    return compare_candidate_records(rule, [(left, right)])[0][0]
 
 
-def _refused_by_flag(rule: dict, sec: dict, gleif: dict) -> bool:
-    return compare_candidate_records(rule, [(sec, gleif)])[0][1]
+def _refused_by_flag(rule: dict, left: dict, right: dict) -> bool:
+    return compare_candidate_records(rule, [(left, right)])[0][1]
 
 
 def _latest(found: list[dict]) -> dict[str, dict]:

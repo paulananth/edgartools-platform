@@ -105,7 +105,7 @@ def paired(pass_="name and city or postcode", flags=(), via="legal name", **addr
     record = sec()
     record["provenance"]["matching"]["address"] = {**HQ, **address}
     record["provenance"]["matching"]["name_count"]["cascade"] = {
-        "version": waterfall_passes.VERSION, "lei": "HWUPKR0MPOU8FGXBT394", "last_update": "2026-09-01T00:00:00Z",
+        "version": waterfall_passes.spec(_POLICY)["version"], "lei": "HWUPKR0MPOU8FGXBT394", "last_update": "2026-09-01T00:00:00Z",
         "pass": pass_, "flags": list(flags), "key": "APPLE INC", "via": via}
     other = gleif()
     other["provenance"]["matching"]["headquarters_address"] = HQ

@@ -1,10 +1,11 @@
-"""The waterfall: SEC-to-GLEIF matching passes, strict to loose (ticket 21)."""
+"""The waterfall: name-matching passes between two sources, strict to loose (ticket 21)."""
 
 from __future__ import annotations
 
 from collections import Counter
 
-from edgar_warehouse.mdm.waterfall_passes import Entity, Filer, assign, fit_place, place
+from edgar_warehouse.mdm.catalog import CATALOG
+from edgar_warehouse.mdm.waterfall_passes import Left, Right, assign, fit_place, left_of, normalizer, place, right_of
 
 PASSES = [
     {"pass": "name and full address", "compare": ["street", "city", "postcode"]},
@@ -21,16 +22,16 @@ def _place(**changes):
 
 
 def _filer(cik, key="ACME INC", where=None, incorporated="US-DE"):
-    return Filer(cik=cik, key=key, place=where or _place(), incorporated=incorporated, business_country="US")
+    return Left(id=cik, key=key, place=where or _place(), jurisdiction=incorporated, country="US")
 
 
 def _entity(lei, keys=("ACME INC",), where=None, eligible=True, jurisdiction="US-DE"):
-    return Entity(lei=lei, keys=frozenset(keys), place=where or _place(), jurisdiction=jurisdiction,
+    return Right(id=lei, keys=frozenset(keys), place=where or _place(), jurisdiction=jurisdiction,
                   eligible=eligible, last_update="2026-09-01", legal=keys[0])
 
 
 def _run(filers, entities, counts=None):
-    return assign(filers, entities, PASSES, address_counts=counts or Counter(), over_shared=25)
+    return assign(filers, entities, PASSES, address_counts=counts or Counter(), over_shared=25, answer="lei")
 
 
 def test_the_strictest_agreeing_pass_binds_and_records_itself():
@@ -67,7 +68,7 @@ def test_an_over_shared_address_is_compared_only_by_country():
 
 def test_a_withheld_address_is_compared_only_by_country():
     record = {"provenance": {"quality": {"withheld": ["matching.address"]}}}
-    agent = fit_place(record, {"address": {**HQ, "street": "1209 ORANGE ST"}})
+    agent = fit_place(record, {"address": {**HQ, "street": "1209 ORANGE ST"}}, ["headquarters_address", "address"])
     assert agent.street == frozenset() and agent.country == "US"
     found = _run([_filer("1", where=agent)], [_entity("L1")])
     assert found["1"]["pass"] == "name and country"
@@ -75,7 +76,8 @@ def test_a_withheld_address_is_compared_only_by_country():
 
 def test_the_headquarters_address_comes_before_the_legal_address():
     record = {"provenance": {"quality": {}}}
-    chosen = fit_place(record, {"headquarters_address": HQ, "address": {**HQ, "street": "2 OTHER RD"}})
+    chosen = fit_place(record, {"headquarters_address": HQ, "address": {**HQ, "street": "2 OTHER RD"}},
+                       ["headquarters_address", "address"])
     assert chosen.street == frozenset({"1 MAIN ST"})
 
 
@@ -104,24 +106,23 @@ def _record(fields, matching, withheld=(), **extra):
             "provenance": {"matching": matching, "quality": {"withheld": list(withheld)}}, **extra}
 
 
-def test_a_filer_is_read_from_the_record_the_stage_holds():
-    from edgar_warehouse.mdm.waterfall_passes import filer_of
+COMPARISON = CATALOG["pair_comparisons"][CATALOG["default_pair_comparison"]]
 
+
+def test_a_left_record_is_read_from_the_record_the_stage_holds():
     sec = _record({"name": "Acme Inc /DE/", "state_of_incorporation": "DE"},
                   {"address": HQ, "business_country": "US"}, record_key="0000000001")
-    f = filer_of(sec)
-    assert (f.cik, f.key, f.incorporated, f.business_country) == ("0000000001", "ACME INC", "US-DE", "US")
+    f = left_of(sec, COMPARISON, normalizer("normalize_text@sec-legal-form-kept-v1"))
+    assert (f.id, f.key, f.jurisdiction, f.country) == ("0000000001", "ACME INC", "US-DE", "US")
     assert f.place == _place()
 
 
-def test_an_entity_is_read_from_the_record_the_stage_holds_headquarters_first():
-    from edgar_warehouse.mdm.waterfall_passes import entity_of
-
+def test_a_right_record_is_read_from_the_record_the_stage_holds_headquarters_first():
     gleif = _record({"name": "ACME INC", "jurisdiction": "US-DE", "gleif_last_update": "2026-09-01"},
                     {"headquarters_address": HQ, "address": {**HQ, "street": "1209 ORANGE ST"}},
                     withheld=["matching.address"], identifiers={"lei": "L1"})
-    e = entity_of(gleif, frozenset({"ACME INC"}), eligible=True)
-    assert (e.lei, e.jurisdiction, e.last_update, e.eligible, e.legal) == ("L1", "US-DE", "2026-09-01", True, "ACME INC")
+    e = right_of(gleif, frozenset({"ACME INC"}), COMPARISON, normalizer("normalize_text@legal-form-kept-v1"), eligible=True)
+    assert (e.id, e.jurisdiction, e.last_update, e.eligible, e.legal) == ("L1", "US-DE", "2026-09-01", True, "ACME INC")
     assert e.place == _place()
 
 
@@ -130,7 +131,9 @@ def test_the_passes_come_from_the_company_rules_in_order():
 
     def rule(n, compare):
         return {"rule_id": f"pass-{n}", "when": [
-            {"primitive": "waterfall_pass@1", "args": {"pass": ["name and full address", "name, street and postcode"][n - 1], "compare": compare, "over_shared": 25}},
+            {"primitive": "waterfall_pass@1", "args": {"pass": ["name and full address", "name, street and postcode"][n - 1], "compare": compare, "over_shared": 25,
+                                                   "left_normalizer": "normalize_text@sec-legal-form-kept-v1",
+                                                   "right_normalizer": "normalize_text@legal-form-kept-v1"}},
             {"primitive": "gleif_entity_eligible@1", "args": {"entity_statuses": ["ACTIVE"],
                                                               "refused_registration_statuses": ["ANNULLED"]}}]}
 
@@ -138,13 +141,15 @@ def test_the_passes_come_from_the_company_rules_in_order():
     found = spec(policy)
     assert [p["pass"] for p in found["passes"]] == ["name and full address", "name, street and postcode"] and found["over_shared"] == 25
     assert found["entity_statuses"] == ["ACTIVE"]
+    assert found["comparison"] == COMPARISON and found["version"] == COMPARISON["waterfall_version"]
 
 
 EITHER = [{"pass": "name and city or postcode", "compare": [["city", "postcode"]]}]  # operator, 2026-10-30
 
 
 def _either(where):
-    return assign([_filer("1")], [_entity("L1", where=where)], EITHER, address_counts=Counter(), over_shared=25)
+    return assign([_filer("1")], [_entity("L1", where=where)], EITHER, address_counts=Counter(), over_shared=25,
+                  answer="lei")
 
 
 def test_a_part_listed_as_alternatives_agrees_on_the_city_alone():
@@ -172,9 +177,48 @@ def test_a_pass_that_compares_the_jurisdiction_pairs_places_that_differ_but_the_
     far = _place(street="9 ELM ST", city="DALLAS", postcode="75001")
     run = lambda incorporated="US-DE", jurisdiction="US-DE": assign(
         [_filer("1", incorporated=incorporated)], [_entity("L1", where=far, jurisdiction=jurisdiction)], JURISDICTION,
-        address_counts=Counter(), over_shared=25)
+        address_counts=Counter(), over_shared=25, answer="lei")
     assert run()["1"]["pass"] == "name and jurisdiction"
     assert run(jurisdiction="US-CA") == {}   # another state
     assert run(jurisdiction=None) == {}      # none stated
     assert run(incorporated="CA-BC", jurisdiction="CA-BC")["1"]["pass"] == "name and jurisdiction"  # a province too
     assert run(incorporated="CA-BC", jurisdiction="CA-AB") == {}
+
+
+# A pair comparison of two invented sources, naming none of the fields the default comparison reads.
+INVENTED = {
+    "name_field": "title", "identifier_namespace": "reg_no", "waterfall_identifier_field": "reg_no",
+    "left_address_fields": ["site"], "right_address_fields": ["office", "seat"],
+    "left_jurisdiction_field": "home_state", "right_jurisdiction_field": "seat_state",
+    "left_country_field": "matching.trade_country", "right_last_update_field": "changed_on",
+}
+
+
+def test_a_pair_comparison_naming_other_fields_pairs_records_by_them():
+    office = {"street": "4 QUAY RD", "city": "OSLO", "postcode": "0150", "country": "NO"}
+    left = _record({"title": "Fjord Works AS", "home_state": "NO-03"}, {"site": office, "trade_country": "NO"},
+                   record_key="A-1")
+    right = _record({"title": "FJORD WORKS AS", "seat_state": "NO-03", "changed_on": "2026-08-01"},
+                    {"office": office}, identifiers={"reg_no": "R-9"})
+    upper = str.upper
+    lefts = [left_of(left, INVENTED, upper)]
+    rights = [right_of(right, frozenset(), INVENTED, upper, eligible=True)]
+    assert (lefts[0].key, lefts[0].jurisdiction, lefts[0].country) == ("FJORD WORKS AS", "NO-03", "NO")
+    assert (rights[0].id, rights[0].last_update) == ("R-9", "2026-08-01")
+    found = assign(lefts, rights, PASSES, address_counts=Counter(), over_shared=25, answer="reg_no")
+    assert found == {"A-1": {"reg_no": "R-9", "last_update": "2026-08-01", "pass": "name and full address",
+                             "flags": [], "key": "FJORD WORKS AS", "via": "legal name"}}
+
+
+def test_a_pair_comparison_missing_a_field_is_refused():
+    import pytest
+
+    from edgar_warehouse.mdm.catalog import _validate_pair_comparison
+
+    whole = dict(COMPARISON)
+    _validate_pair_comparison(whole, CATALOG["kinds"], CATALOG["reference_tables"])
+    for field in ("right_last_update_field", "left_country_field", "name_count_reading", "waterfall_version",
+                  "eligibility_test"):
+        with pytest.raises(ValueError, match="pair comparison"):
+            _validate_pair_comparison({k: v for k, v in whole.items() if k != field}, CATALOG["kinds"],
+                                      CATALOG["reference_tables"])

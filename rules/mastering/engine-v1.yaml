@@ -68,3 +68,13 @@ pair_comparisons:
     # code) and GLEIF's jurisdiction (ticket 250).
     left_jurisdiction_field: state_of_incorporation
     right_jurisdiction_field: jurisdiction
+    # The left jurisdiction as the right side writes it: read through this reference table.
+    left_jurisdiction_table: edgar-iso-v1
+    # What the waterfall reads beside the name and addresses: the left record's business country (a conflict in
+    # place of incorporation is judged against it), the right record's last update, the eligibility test the passes
+    # state, the reading that counts the right source's names, and the version its answer carries.
+    left_country_field: matching.business_country
+    right_last_update_field: gleif_last_update
+    eligibility_test: gleif_entity_eligible@1
+    name_count_reading: gleif/name-count-complete-stream.yaml
+    waterfall_version: sec-gleif-cascade-v1

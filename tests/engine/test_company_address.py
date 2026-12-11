@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm.names import edgar_jurisdiction
+from edgar_warehouse.mdm.names import reference_code
 from edgar_warehouse.rules import files
 from tests.support import place_codes
 from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
@@ -22,7 +22,7 @@ def retained(payload):
     address = (payload.get('addresses') or {}).get('business')
     if not isinstance(address, dict):
         return None
-    place = edgar_jurisdiction(address.get('stateOrCountry') or address.get('countryCode'))
+    place = reference_code(address.get('stateOrCountry') or address.get('countryCode'))
     return {
         'street': address.get('street1') or None,
         'street2': address.get('street2') or None,

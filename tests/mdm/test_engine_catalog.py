@@ -177,12 +177,14 @@ def test_invented_reference_selector_reaches_normal_matching_caller(tmp_path):
     body["reference_tables"] = {"invented-alias": {
         "pin": "invented-pin", "target_set": "invented-target", "match_type": "exact"}}
     body["default_jurisdiction_table"] = "invented-alias"
+    for pair in body["pair_comparisons"].values():
+        pair["left_jurisdiction_table"] = "invented-alias"
     write(tmp_path, body)
     program = '''
-from edgar_warehouse.mdm.names import REFERENCE_TABLES, edgar_jurisdiction
+from edgar_warehouse.mdm.names import REFERENCE_TABLES, reference_code
 from edgar_warehouse.mdm.matching import compare_candidate_records
 assert REFERENCE_TABLES == {"invented-alias": {"SYNTHETIC": "ZZ-Q"}}
-assert edgar_jurisdiction("synthetic") == "ZZ-Q"
+assert reference_code("synthetic") == "ZZ-Q"
 '''
     result = subprocess.run([sys.executable, "-c", program],
         env={**os.environ, "EDGAR_RULES_ROOT": str(tmp_path)}, capture_output=True, text=True, timeout=30)

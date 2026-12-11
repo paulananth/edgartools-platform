@@ -3,7 +3,7 @@
 The RDM code set `sec-place-codes` version 1, published under
 `rules/reference/published/` and pinned by the Mastering Policy, holds SEC's
 whole list of EDGAR codes, with an ISO code for each.
-`names.edgar_jurisdiction` reads it (rules skill ticket 08; profiling ticket 02
+`names.reference_code` reads it (rules skill ticket 08; profiling ticket 02
 moved it from `rules/reference/sec-place-codes.yaml`, now removed).
 """
 
@@ -17,12 +17,14 @@ import shutil
 import pytest
 
 from edgar_warehouse.mdm.names import (
-    _EDGAR_ISO,
-    _US_TERRITORIES,
-    edgar_jurisdiction,
+    JURISDICTIONS,
+    reference_code,
     jurisdictions_agree,
 )
 from edgar_warehouse.mdm.store import digest
+
+# The US territories a place code may name (ISO 3166-2:US outlying areas).
+US_TERRITORIES = frozenset({"PR", "GU", "VI", "MP", "AS"})
 from edgar_warehouse.rules import files
 from tests.support import place_codes
 
@@ -73,7 +75,7 @@ def test_every_code_but_unknown_has_an_iso_code():
 
 def test_the_codes_placed_before_the_move_read_the_same():
     assert len(PRE_MOVE_CODES) == 169
-    assert digest({code: edgar_jurisdiction(code) for code in PRE_MOVE_CODES}) == PRE_MOVE_DIGEST
+    assert digest({code: reference_code(code) for code in PRE_MOVE_CODES}) == PRE_MOVE_DIGEST
 
 
 @pytest.mark.parametrize(
@@ -81,7 +83,7 @@ def test_the_codes_placed_before_the_move_read_the_same():
     [("N5", "MO"), ("E3", "KH"), ("1B", "AM"), ("Z5", "ME"), ("A7", "CA-PE"), ("1V", "US-MP")],
 )
 def test_a_code_seen_in_bronze_or_added_now_is_placed(code, iso):
-    assert edgar_jurisdiction(code) == iso
+    assert reference_code(code) == iso
 
 
 def test_a_us_territory_agrees_with_its_own_country_code():
@@ -93,8 +95,8 @@ def test_every_us_territory_in_the_table_is_a_territory():
     # SEC writes a state as its postal code; a US code that is not the ISO
     # suffix (1V: US-MP, B5: US-AS) can only be a territory.
     us = {code: row["iso"][3:] for code, row in TABLE.items() if (row["iso"] or "").startswith("US-")}
-    assert {suffix for code, suffix in us.items() if code != suffix} <= _US_TERRITORIES
-    assert set(_US_TERRITORIES) <= set(us.values())
+    assert {suffix for code, suffix in us.items() if code != suffix} <= US_TERRITORIES
+    assert set(US_TERRITORIES) <= set(us.values())
 
 
 def test_the_policy_exports_its_pins_and_an_older_policy_its_tables(tmp_path):
@@ -128,7 +130,7 @@ def test_the_pinned_version_is_the_table(tmp_path):
     code, place, ISO code and type, and names.py reads the same ISO codes from it."""
     assert len(TABLE) == 309
     assert digest(TABLE) == REMOVED_YAML_CODES_DIGEST
-    assert _EDGAR_ISO == {code: row["iso"] for code, row in TABLE.items() if row["iso"]}
+    assert JURISDICTIONS == {code: row["iso"] for code, row in TABLE.items() if row["iso"]}
     # A changed byte is refused.
     copy = tmp_path / "rules"
     shutil.copytree(files.ROOT, copy)

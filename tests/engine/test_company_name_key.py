@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.mdm.names import legal_form_key, sec_legal_form_key
+from functools import partial
+
+from edgar_warehouse.mdm.names import legal_form_key
+
+sec_name_key = partial(legal_form_key, remove_tag=True)
 from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
 from edgar_warehouse.rules import files
 
@@ -36,7 +40,7 @@ def keys(config, samples):
     return [row['key'] for row in reading.tables['names']]
 
 
-@pytest.mark.parametrize('source,oracle', [('sec.company', sec_legal_form_key), ('gleif', legal_form_key)])
+@pytest.mark.parametrize('source,oracle', [('sec.company', sec_name_key), ('gleif', legal_form_key)])
 def test_shipped_recipe_matches_retained_normalizer(source, oracle):
     assert keys(contract(source), SAMPLES) == [oracle(s) for s in SAMPLES]
 
@@ -57,7 +61,7 @@ def test_deliberate_missing_operation_changes_required_key(operation, sample):
     # Keep only the first replace fault: remove ampersand handling, not aliases.
     index = next(i for i, op in enumerate(ops) if operation in op)
     del ops[index]
-    assert keys(config, [sample]) != [sec_legal_form_key(sample)]
+    assert keys(config, [sample]) != [sec_name_key(sample)]
 
 
 def test_deliberate_state_suffix_and_legal_form_alias_faults_are_observable():

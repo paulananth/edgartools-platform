@@ -284,8 +284,8 @@ fn test_record_pair(
                 &values::read_object(&read_matching_values(left)?, &shape.name_count_field)?,
                 &shape.waterfall_field,
             )?;
-            let key = read_name(args, left, "sec_normalizer", command)?;
-            let other_key = read_name(args, right, "gleif_normalizer", command)?;
+            let key = read_name(args, left, "left_normalizer", command)?;
+            let other_key = read_name(args, right, "right_normalizer", command)?;
             if !value_matches_rule(&answer, "version", &command.waterfall_version)?
                 || !values::values_match(
                     &values::read_optional_value(&answer, "pass")?,

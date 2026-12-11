@@ -105,7 +105,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
         raise RunStopped("Waterfall preparation's full-publication filename is not a valid pattern") from None
     try:
         count = facts[options["count_fact"]]
-        if type(count) is not int or not 0 <= count <= waterfall.GLEIF_ROWS:
+        if type(count) is not int or not 0 <= count <= waterfall.READING_ROWS:
             raise ValueError()
     except (KeyError, ValueError, TypeError):
         raise RunStopped("Waterfall preparation needs its declared complete-publication count fact") from None
@@ -138,8 +138,8 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
     current = [r for r in current_record_views(records, as_of).values() if r["kind"] == kind]
     selected = {r["assertion_id"] for r in current}
     records = [r for r in records if r["assertion_id"] in selected]
-    filers = waterfall.filers_from_records(current)
-    recipe = files.load(waterfall.GLEIF_READING)
+    filers = waterfall.lefts_from_records(current, spec)
+    recipe = files.load(waterfall.reading_path(spec))
     inputs = {"version": 1, "archive": archive, "records": count, "options": options, "recipe": recipe,
               "filers": population(filers), "policy": policy_digest, "runtime": _runtime()}
     cache_key = digest(inputs)
@@ -161,8 +161,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
                                                    "values": {"publication_count": count}})
         reading = project_capture(artifacts, folder, cache_key, recipe,
             [{"input": archive, "context": context, "lookups": lookup}])
-        publication, pairs = waterfall.declared_pairs(filers, reading, artifacts, count,
-                                                      spec["passes"], over_shared=spec["over_shared"])
+        publication, pairs = waterfall.declared_pairs(filers, reading, artifacts, count, spec)
         if publication["archive_sha256"] != archive["sha256"]:
             raise RunStopped("Waterfall projection names another captured archive")
         result = {"input_digest": cache_key, "publication": publication, "pairs": pairs}
@@ -179,7 +178,8 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
         raise RunStopped("Automatic preparation reached the load deadline before applying pairs")
     with registered_store(policy_digest, environment) as store:
         counts = merge.apply_pairs(store, merge.Settings(policy, policy_digest, kind, as_of),
-                                   options["holder_source"], result["pairs"], source_records=records)
+                                   options["holder_source"], result["pairs"], source_records=records,
+                                   comparison=spec["comparison"])
     say(f"Automatic waterfall preparation: {len(filers)} source records, {count} publication records, "
         f"{len(result['pairs'])} pairs; applied {counts.get('records', 0)} records")
     return {"method": "waterfall", "input_digest": cache_key, "publication": result["publication"],

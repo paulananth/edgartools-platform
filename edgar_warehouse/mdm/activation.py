@@ -432,8 +432,8 @@ def _check_waterfall_pass(rule_id: str, rule: dict, tests: list) -> None:
             for part in compare)))
         or type(args.get("over_shared")) is not int
         or args["over_shared"] < 1
-        or args.get("sec_normalizer") not in NORMALIZERS
-        or args.get("gleif_normalizer") not in NORMALIZERS
+        or args.get("left_normalizer") not in NORMALIZERS
+        or args.get("right_normalizer") not in NORMALIZERS
         or not set(args.get("refused_flags") or []) <= {CONFLICT, NOT_UNIQUE}
     ):
         raise Conflict(f"Waterfall rule {rule_id} has invalid pass arguments")
