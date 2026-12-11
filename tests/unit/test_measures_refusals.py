@@ -47,6 +47,12 @@ def test_the_measures_as_they_stand_are_checked_ok(tmp_path):
      'measures.yaml\'s growth windows are whole years above zero: {"window_years":0}'),
     (lambda body: body["not_for_financial_services"].append("revenue_cagr"),
      'a measure not meaningful for financial services is a ratio or a return of measures.yaml: {"measure":"revenue_cagr"}'),
+    (lambda body: _ratio(body, "operating_margin").update(measure="Operating margin"),
+     'a measure\'s name is lower-case words: a letter, then letters, digits and _, at most 60: {"measure":"Operating margin"}'),
+    (lambda body: body["returns"][0].update(name="roe-1"),
+     'a measure\'s name is lower-case words: a letter, then letters, digits and _, at most 60: {"measure":"roe-1"}'),
+    (lambda body: body.update(version="first build!"),
+     'measures.yaml\'s version is plain words: {"version":"first build!"}'),
     (lambda body: body["ratios"].append({"measure": "roe_average", "numerator": "net_income", "denominator": "assets"}),
      'measures.yaml names each measure once: {"measure":"roe_average"}'),
 ])

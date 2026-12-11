@@ -673,6 +673,16 @@ build:
     - {from: {source: growth_measure, as: g}, distinct: true, columns: [{measure: g.measure}]}
   # measures.yaml is refused, when the rules are checked, when the spec is registered and before a run, for any of these.
   refusals:
+  - refuse: "a measure's name is lower-case words: a letter, then letters, digits and _, at most 60"
+    query:
+      from: {source: pair, as: p}
+      where: {not: {matches: [p.measure, {text: '[a-z][a-z0-9_]{0,59}'}]}}
+      columns: [{measure: p.measure}]
+  - refuse: "measures.yaml's version is plain words"
+    query:  # a value, not a table: read once beside a one-row values table
+      from: {source: one_year, as: o}
+      where: {or: [{is_null: version}, {not: {matches: [version, {text: '[A-Za-z0-9][A-Za-z0-9 ,.()-]{0,99}'}]}}]}
+      columns: [{version: version}]
   - refuse: "a ratio or return of measures.yaml names its measure and two line items of financial-line-items or computed inputs"
     query:
       from: {source: pair, as: p}

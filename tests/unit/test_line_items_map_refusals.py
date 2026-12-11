@@ -101,6 +101,24 @@ def _terms_to_refs(body):
 
 
 @pytest.mark.parametrize("change, refusal", [
+    (lambda body: _row(body["entries"], line_item="revenue", position=1).update(concept="Revenues Total"),
+     'a concept\'s name is a letter, then letters, digits and _, at most 200: '
+     '{"line_item":"revenue","taxonomy":"us-gaap","position":1,"concept":"Revenues Total"}'),
+    (lambda body: _row(body["terms"], line_item="revenue", term=1).update(concept="1Sales"),
+     'a concept\'s name is a letter, then letters, digits and _, at most 200: '
+     '{"line_item":"revenue","taxonomy":"us-gaap","position":5,"concept":"1Sales"}'),
+    (lambda body: _row(body["flags"], flag="includes NCI").update(flag="includes NCI!"),
+     'a flag or a kind of line-items.yaml is plain words: {"flag":"includes NCI!"}'),
+    (lambda body: _row(body["entries"], line_item="revenue", position=6).update(kind="bank; other"),
+     'a flag or a kind of line-items.yaml is plain words: {"flag":"bank; other"}'),
+    (lambda body: _row(body["entries"], flag="continuing operations").update(flag="continuing operations!"),
+     'a flag or a kind of line-items.yaml is plain words: {"flag":"continuing operations!"}'),
+    (lambda body: _row(body["computed_entries"], line_item="revenue").update(flag="sum?"),
+     'a flag or a kind of line-items.yaml is plain words: {"flag":"sum?"}'),
+    (lambda body: body["larger_total_check"][0].update(flag="revenue check!"),
+     'a flag or a kind of line-items.yaml is plain words: {"flag":"revenue check!"}'),
+    (lambda body: body.update(version="cover shares?"),
+     'line-items.yaml\'s version is plain words: {"version":"cover shares?"}'),
     (lambda body: body["flags"].append({"match": "narrow"}),
      'a row of line-items.yaml\'s flags or larger_total_check names its flag: {"list":"flags"}'),
     (lambda body: body["larger_total_check"][0].pop("flag"),
