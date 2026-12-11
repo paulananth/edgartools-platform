@@ -2,7 +2,7 @@
 
 > **Retired (Issue 20 L6, 2026-10-10).** The code this page describes was deleted:
 > `source_publications.py` (`PublicationVerifier`, `plan_continuity`), whose only caller was the native GLEIF path. GLEIF records are read by their contracts (`sources/gleif/`), and a
-> publication is attested by `gleif_publication.attest_publication`. The page stays as
+> publication is attested by `publication.attest_publication` from `sources/gleif/publication.yaml`. The page stays as
 > the record of what was built; the code last ran at commit `68cc1240`.
 
 Ticket 11 implements a **source-only offline verification API** in

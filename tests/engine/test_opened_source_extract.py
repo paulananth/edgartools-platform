@@ -149,3 +149,21 @@ def test_evidence_and_relationship_edits_change_the_owning_runtime(monkeypatch, 
     read_bytes = Path.read_bytes
     monkeypatch.setattr(Path, 'read_bytes', lambda p: read_bytes(p) + (b'\n# edit\n' if p == changed else b''))
     assert runtime(module) != before
+
+
+def test_no_budget_reads_every_partition_and_a_budget_still_refuses_an_overrun(tmp_path):
+    from tests.engine.test_partitioned_reading_consumers import stream
+
+    store = Artifacts()
+    ref = stream(store, tmp_path)
+    parts = store.json(ref)['artifacts'][0]['partitions']
+    whole = list(source_readings.OpenedExtract(ref, store, max_bytes=None, max_rows=None,
+                                               max_contract_bytes=1024**2).chunks())
+    assert len(whole) == len(parts) == 2
+    index = len(Path(urlparse(ref['uri']).path).read_bytes())  # the budget counts the index, then each part
+    with pytest.raises(ValueError, match='byte budget'):
+        list(open_extract(ref, store, max_bytes=index + parts[0]['bytes']).chunks())
+    with pytest.raises(ValueError, match='row budget'):
+        list(open_extract(ref, store, max_rows=parts[0]['record_count'] - 1).chunks())
+    with pytest.raises(ValueError, match='or None for no budget'):
+        open_extract(ref, store, max_bytes=0)

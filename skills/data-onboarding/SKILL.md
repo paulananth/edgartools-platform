@@ -103,7 +103,7 @@ When renaming a source identity, update its folder, `source:`, Dataset Contract
 IDs, source sequence, Bookkeeping bindings, cross-source references and
 Mapping Document together; retain prior run and capture evidence as recorded.
 
-The files in `sources/` show Dataset Contracts and publication rules.
+The files in `sources/` show Dataset Contracts and publication rules (a publication's proof: [REFERENCE](REFERENCE.md#publication-proof)).
 For configured complete JSON source extract, find a feed that keeps each
 document whole (`grep -l "format: json" sources/*/source.yaml`, then
 its `read:` block) and read [data-platform READING](../data-platform/READING.md). A declared target is

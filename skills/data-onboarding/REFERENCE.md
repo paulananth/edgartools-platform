@@ -200,6 +200,16 @@ family) stops the import, so a test run catches it. They are read from the
 rules folder the process runs with (`EDGAR_RULES_ROOT`), not from a `--root`
 passed to one command, and an export of the Rules Database carries them.
 
+## Publication proof
+
+What a provider's whole publication must prove before its records are attested is configuration:
+`sources/<source>/publication.yaml`, read by `publication.attest_publication(source=...)`. It names the members and the
+version each is published under, the archive formats (a member's reading is `<readings>-<format>.yaml`), the metadata
+fields holding the content date and the predecessor, each file content with its predecessor rule (`none`, or
+`before_content_date`), the header references a reading checks (each a metadata `field`, written `as` an instant or
+text), and `attestation_version`, the text hashed into every attestation (never change it). The read stops at the
+publication's own stated record count; one record is held at most 1 MiB. A second provider is a second file.
+
 ## Relationship types
 
 Every relationship type MDM masters is a code in versioned RDM code set

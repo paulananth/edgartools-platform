@@ -1041,7 +1041,7 @@ from edgar_warehouse.rules import files
 from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
 from edgar_warehouse.workers import source_read
 from edgar_warehouse.mdm import gleif_publication
-from edgar_warehouse.mdm.gleif_publication import attest_publication
+from edgar_warehouse.mdm.publication import attest_publication
 import importlib.util
 assert importlib.util.find_spec("edgar_warehouse.mdm.gleif_source") is None
 assert not hasattr(gleif_publication, "inspect_archive")
@@ -1084,8 +1084,8 @@ for member in ["level1", "relationships", "reporting-exceptions"]:
             archive.writestr("captured."+format,body)
         raw = store.put_bytes((folder / "captured.zip").as_uri(),zipped.getvalue())
         seen = []
-        attestation = attest_publication(io.BytesIO(zipped.getvalue()), member=member.replace("-","_"),
-            metadata={"format":format+".zip", "cdf_version":gleif_publication.FORMATS[member.replace("-","_")][0],
+        attestation = attest_publication(io.BytesIO(zipped.getvalue()), source="gleif", member=member.replace("-","_"),
+            metadata={"format":format+".zip", "cdf_version":{"level1":"LEI_3.1","relationships":"RR_2.1","reporting_exceptions":"REPEX_2.1"}[member.replace("-","_")],
                 "content_date":date, "file_content":"GLEIF_FULL_PUBLISHED", "delta_start":None, "record_count":1},
             expected_sha256=raw["sha256"], on_record=lambda record,index: seen.append((record,index)))
         assert seen == [(row,0)] and attestation["record_count"] == 1

@@ -9,8 +9,12 @@ import zipfile
 
 import pytest
 
-from edgar_warehouse.mdm.gleif_publication import attest_publication
-from edgar_warehouse.mdm.gleif_publication import FORMATS
+from functools import partial
+
+from edgar_warehouse.mdm.publication import attest_publication as attest
+
+attest_publication = partial(attest, source="gleif")
+FORMATS = {"level1": ("LEI_3.1",), "relationships": ("RR_2.1",), "reporting_exceptions": ("REPEX_2.1",)}
 from edgar_warehouse.rules.source_engine import SourceRejected
 from edgar_warehouse.workers.source_attestation import attest_zip
 from tests.engine.test_gleif_reading_contracts import MEMBERS, configured, archive, records

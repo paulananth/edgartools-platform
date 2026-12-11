@@ -2,11 +2,13 @@
 
 Partitions are storage boundaries, not new source identities or MDM batches.
 The consumer receives the same ordered tables for each original captured
-artifact and keeps its existing byte and row limits.
+artifact, within the byte and row budgets it passes (a Source Extract may pass
+none: it is read one partition at a time).
 """
 from __future__ import annotations
 
 import copy
+import math
 import json
 import hashlib
 import re
@@ -20,7 +22,7 @@ from edgar_warehouse.control_contract import reference
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 PART_BYTES = 8 * 1024**2
 PART_ROWS = 100_000
-INDEX_BYTES = 32 * 1024**2
+INDEX_BYTES = 32 * 1024**2  # a reading's index, held in memory whole while its partitions are read
 # One artifact's rows and bytes in a version-2 reading. No output is refused
 # for its size (ticket 83): these only bound integers the index states; the
 # index's own byte bound limits how many pieces it names.
@@ -372,20 +374,24 @@ class OpenedExtract:
 
     def __init__(self, ref, artifacts, *, max_bytes, max_rows, max_contract_bytes,
                  allow_lookup_receipts=False):
-        if (type(max_bytes) is not int or max_bytes < 1
-                or type(max_rows) is not int or max_rows < 0):
-            raise ValueError("Reading iteration requires explicit byte and row budgets")
+        """`max_bytes` and `max_rows` bound the whole traversal; None sets no such bound (each partition is still read
+        and checked one at a time, and the index within INDEX_BYTES)."""
+        if ((max_bytes is not None and (type(max_bytes) is not int or max_bytes < 1))
+                or (max_rows is not None and (type(max_rows) is not int or max_rows < 0))):
+            raise ValueError("A byte budget is a whole number from 1 and a row budget from 0, or None for no budget")
         if type(max_contract_bytes) is not int or max_contract_bytes < 1:
             raise ValueError("Source Extract requires an explicit contract byte bound")
         self._ref = copy.deepcopy(ref)
         self._store = artifacts
-        self._body, self._size = _index(self._ref, artifacts, min(max_bytes, INDEX_BYTES), allow_lookup_receipts)
+        self._body, self._size = _index(self._ref, artifacts, min(max_bytes or INDEX_BYTES, INDEX_BYTES),
+                                        allow_lookup_receipts)
         self._contract = None
         if "contract" in self._body:
             reference(self._body["contract"])
             self._contract = files.loads(artifacts.verified(
                 self._body["contract"], max_bytes=max_contract_bytes).decode("utf-8"))
-        self._max_bytes, self._max_rows = max_bytes, max_rows
+        self._max_bytes = math.inf if max_bytes is None else max_bytes
+        self._max_rows = math.inf if max_rows is None else max_rows
         self._started = False
         self._lookups = {}
 

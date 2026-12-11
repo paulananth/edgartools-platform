@@ -10,7 +10,11 @@ import zipfile
 
 import pytest
 
-from edgar_warehouse.mdm.gleif_publication import attest_publication as inspect_archive
+from functools import partial
+
+from edgar_warehouse.mdm.publication import attest_publication
+
+inspect_archive = partial(attest_publication, source="gleif")
 from edgar_warehouse.mdm.store import Conflict
 from tests.support.gleif_archives import archive_bytes, metadata
 
@@ -212,7 +216,7 @@ def test_native_accounting_relationships_are_typed_and_cycles_suppressed(kind):
 ])
 @pytest.mark.parametrize("empty", [False, True])
 def test_configured_json_preserves_full_source_attestation(member, cdf, wrapper, empty):
-    from edgar_warehouse.mdm.gleif_publication import VERSION
+    VERSION = "gleif-native-record-v1"  # the declared attestation text, which never changes
     from edgar_warehouse.mdm.store import canonical
 
     # Neither record belongs to an approved mastering cohort. Attestation still
