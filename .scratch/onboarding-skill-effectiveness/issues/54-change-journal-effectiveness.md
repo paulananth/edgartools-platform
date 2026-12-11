@@ -1,7 +1,7 @@
 # change-journal: Measure effectiveness
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 06, 48, 53
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Pin a reproducible baseline and predeclare duplicate effects, missing events, producer reruns and reconciliation timing targets in [Comparison protocol](#comparison-protocol). The same packet text and rubric are frozen before either arm runs. (2026-12-11 11:36 ET)
 - [x] Compare both revisions on matching packets. Six scored Hatchet runs retained raw responses; [Answer](#answer) separates CLI wall time, service time, overhead and dispatch wait. (2026-12-11 11:40 ET)
 - [x] Report the observed handoff improvement, tied outcomes and timing limits. Both eligible response-time pairs met the bar; live reconciliation stayed unmeasured. (2026-12-11 11:40 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the comparison in [Measure Change Journal handoffs on matched evidence](https://github.com/paulananth/edgartools-platform/pull/2592). Scored six Hatchet trials; 199 documentation checks and nine local link checks passed. (2026-12-11 11:42 ET)
 - [x] Learning → skill: none. The changed Packet C handoff follows the existing [Journal entrypoint](../../../skills/change-journal/SKILL.md#start-here-verify-a-receipt-or-recover-delivery); six responses do not establish a new operating rule. (2026-12-11 11:40 ET)
 
 ## Comparison protocol
