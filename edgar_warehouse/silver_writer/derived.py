@@ -127,9 +127,10 @@ def _from_code_set(name: str, value: dict, pin: dict) -> None:
     code set is the one the rules folder publishes."""
     from edgar_warehouse.rules import files
 
-    if not isinstance(value.get("columns"), list):
-        raise Blocked(f"Value {name}: a code set is read as a table, its columns named")
-    fields = [column.pop("field", column.get("name")) for column in value["columns"]]
+    columns = value.get("columns")
+    if not isinstance(columns, list) or not all(isinstance(c, dict) and isinstance(c.get("name"), str) for c in columns):
+        raise Blocked(f"Value {name}: a code set is read as a table, each column named")
+    fields = [column.pop("field", column["name"]) for column in columns]
     try:
         codes = files.published_reference(pin)
     except files.RulesFileError as error:
@@ -141,7 +142,8 @@ def _from_code_set(name: str, value: dict, pin: dict) -> None:
     if len(sets) > 1:
         raise Blocked(f"Value {name}: a value reads crosswalks into one code set: {', '.join(sorted(sets))}")
     for field, part in zip(fields, parts):
-        known = ((len(part) == 1) or (len(part) == 2 and part[0] in ("properties", "crosswalk"))
+        known = ((len(part) == 1 and part[0] not in ("properties", "crosswalk"))
+                 or (len(part) == 2 and part[0] in ("properties", "crosswalk"))
                  or (len(part) == 3 and part[0] == "crosswalk" and part[2] == "match"))
         if not known:
             raise Blocked(f"Value {name}: {field}: a field is a code's own, properties.<name>, crosswalk.<set> or "
@@ -168,9 +170,12 @@ def _holds(code: dict, part: list[str]) -> bool:
 def _field(code: dict, part: list[str], crosswalk: list | None):
     if part[0] == "properties":
         return (code.get("properties") or {}).get(part[1])
-    if part[0] == "crosswalk":
-        return None if crosswalk is None else crosswalk[3 if len(part) == 3 else 2]
+    if part[0] == "crosswalk":  # RDM publishes a crosswalk as [to_set, to_version, to_code, match]
+        return None if crosswalk is None else crosswalk[_MATCH if len(part) == 3 else _TO_CODE]
     return code.get(part[0])
+
+
+_TO_CODE, _MATCH = 2, 3
 
 
 def build_order(specs: dict) -> list:

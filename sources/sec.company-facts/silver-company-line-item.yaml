@@ -963,6 +963,12 @@ build:
   # line-items.yaml is refused, when the rules are checked, when the spec is registered and before a run, for any of
   # these.
   refusals:
+  - refuse: "line-items.yaml's periods name each line item once"
+    query:
+      from: {source: period, as: p}
+      group_by: [p.line_item]
+      having: {gt: [{count: "*"}, 1]}
+      columns: [{line_item: p.line_item}]
   - refuse: "line-items.yaml's periods are financial-line-items' line items, each with its period, and no other"
     query:
       from: {source: period_differs, as: d}

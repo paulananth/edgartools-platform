@@ -236,12 +236,20 @@ def test_a_code_set_whose_bytes_are_not_its_pin_is_refused(_code_set_spec):
     ("properties.bnd", "no code of invented-places 1 holds properties.bnd"),
     ("crosswalk.sidez", "no code of invented-places 1 holds crosswalk.sidez"),
     ("crosswalk.sides.code", "a field is a code's own, properties.<name>, crosswalk.<set> or crosswalk.<set>.match"),
+    ("crosswalk", "a field is a code's own, properties.<name>, crosswalk.<set> or crosswalk.<set>.match"),
+    ("properties", "a field is a code's own, properties.<name>, crosswalk.<set> or crosswalk.<set>.match"),
 ])
 def test_a_column_no_code_of_the_version_holds_is_refused(_code_set_spec, field, refusal):
     # A misspelled field would reach the build as an empty column.
     path = _code_set_spec([{"name": "code", "type": "VARCHAR"}, {"name": "f", "type": "VARCHAR", "field": field}])
     with pytest.raises(Blocked, match=refusal):
         spec_file(path, None)
+
+
+@pytest.mark.parametrize("columns", [["code"], [{"type": "VARCHAR", "field": "code"}]])
+def test_a_code_set_s_columns_are_each_named(_code_set_spec, columns):
+    with pytest.raises(Blocked, match="a code set is read as a table, each column named"):
+        spec_file(_code_set_spec(columns), None)
 
 
 def test_a_value_reads_crosswalks_into_one_set_only(_code_set_spec):
