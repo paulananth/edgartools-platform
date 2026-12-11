@@ -24,6 +24,46 @@ evidence, or qualify the missing scope before operational acceptance.
 Report the source operational only after these entries and configured jobs are
 verified. Configuration or a successful initial load alone leaves this handoff open.
 
+## Resume from the source log
+
+Use the [shared Resume record](../data-platform/RESUME.md#the-record) in the
+existing source log. Use the existing task record for an operational task
+without an onboarding or refining log. Record references, not a second copy
+of scheduler, Bookkeeping or Journal state:
+
+| Field | Data Operations evidence |
+| --- | --- |
+| Source | Source and target, capture reference and receipt manifest hash, the Rules version and reference pins used by the proof. |
+| Configured connection names | Selected environment and duties; store identity and generation from the load state where applicable. Compare the `chain store` marker with the selected data store's current identity and generation; a run label or an address alone cannot establish a match. Confirm the control and Journal duties separately. |
+| Phase | Run ID by target and references to file accounting, worker evidence, exact Journal matches and independent stored readback. Record verified MDM and Silver counts by destination with their bounded key scope and proof references; label unchecked counts and missing evidence explicitly. |
+| Owning skill and Next action | The first unchecked or reopened operation, the owner, and any blocker. Keep later work unchecked until its own evidence is verified. |
+
+- **Reuse** matching proof when the store generation, capture, Rules and
+  pins match, and the referenced run, receipts and destination evidence
+  still support its result. Hand off completed work without repeating it.
+  Continue a finishable run only when its original frozen scope is readable.
+- **Reopen** destination readiness and stored-result claims when the store
+  generation changes, even at the same address. Preserve the old state
+  file and readback as historical evidence. For a changed intended capture
+  or Rules version, reopen only dependent work and its checks. Preserve
+  the original run and pins; a change to authoring Rules alone does not
+  replace a finishable frozen run.
+- **Block** the affected action when the generation cannot be established
+  for a claim that depends on it, required artifacts are missing or
+  mismatched, or authorization is absent. Read current state before acting;
+  a scheduler that preserves a state file during an unreadable generation
+  does not prove that its old completion still applies.
+  Treat another operator's active run as a dependency; do not take it over.
+
+Data Operations owns the remaining load or readback. Use
+[Bookkeeping recovery](../bookkeeping/RECOVERY.md#resume-from-the-source-log)
+for the same frozen run at its configured grain. Route committed delivery
+only to its producer through the
+[Journal procedure](../change-journal/SPEC.md#resume-from-the-source-log).
+After stored results and required checks are verified, hand off the actual
+run state and verified outcomes to the separately authorized catalog
+procedure; a pending publication does not reopen the load.
+
 ## Operationalize every domain
 
 Do this after the five schemas are current, for every domain. A domain is one

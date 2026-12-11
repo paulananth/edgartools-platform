@@ -36,7 +36,7 @@ authorization for the exact environment, target, delivery and action.
 3. **Choose the path.** For [disposable qualification](../data-onboarding/LOAD.md#prove-the-configured-path), use [`edgar-warehouse load`](#load-a-capture).
    Operational loads use the [pipeline and loader image](HOSTED-LOADS.md#where-a-load-runs);
    pick the first or recurring [procedure](#operate-an-onboarded-source) for that environment.
-   Continue matching frozen work first. Preserve another run's in-flight work.
+   [Resume from the source log](OPERATIONALIZE.md#resume-from-the-source-log) before repeating work.
 4. **Verify and hand off.** Keep the loader's file and bundle accounting.
    For each run use `edgar-warehouse bookkeeping status <run-id>` and the
    [grain-specific completion evidence](../bookkeeping/RUN.md#verify-or-continue).
