@@ -39,6 +39,8 @@ filled using only configuration").
 
 - [The SEC and GLEIF fields the matching reads come from the pair comparison, not from Python](issues/07-name-matching-reads-declared-fields.md): the waterfall reads a left and a right record by the declared pair comparison; no source or field is named in its code; 7,069 pairs identical on real records.
 
+- [The strict-to-loose one-to-one assignment runs in the engine](issues/08-waterfall-assignment-is-an-engine-primitive.md): `pair_passes` pairs by the vocabulary declared in `engine-v1.yaml` (address, parts, flags); the Python assignment is gone; 7,069 pairs identical on real records.
+
 ## Not yet specified
 
 - The silver spec's logical types are validated and mapped by `spec.postgres_type` and its `POSTGRES` table, a

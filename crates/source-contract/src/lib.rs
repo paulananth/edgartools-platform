@@ -51,6 +51,7 @@ mod casefold;
 pub mod identifier_types;
 pub mod record_matches;
 pub mod record_pairs;
+pub mod pair_passes;
 #[cfg(feature = "python")]
 mod python;
 #[cfg(feature = "python")]

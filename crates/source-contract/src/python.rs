@@ -293,6 +293,7 @@ fn source_contract(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plan_record_matches, m)?)?;
     m.add_function(wrap_pyfunction!(link_matching_records, m)?)?;
     m.add_function(wrap_pyfunction!(compare_record_pairs, m)?)?;
+    m.add_function(wrap_pyfunction!(pair_passes, m)?)?;
     m.add_function(wrap_pyfunction!(prepare_current_records, m)?)?;
     m.add_function(wrap_pyfunction!(identify_profile, m)?)?;
     m.add_function(wrap_pyfunction!(choose_field_values, m)?)?;
@@ -514,6 +515,11 @@ fn plan_record_matches(py: Python<'_>, command: &str) -> PyResult<String> {
 #[pyfunction]
 fn link_matching_records(py: Python<'_>, command: &str) -> PyResult<String> {
     py.allow_threads(|| crate::record_matches::link_matching_records(command)).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn pair_passes(py: Python<'_>, command: &str) -> PyResult<String> {
+    py.allow_threads(|| crate::pair_passes::pair_passes(command)).map_err(PyValueError::new_err)
 }
 
 #[pyfunction]

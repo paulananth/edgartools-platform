@@ -255,6 +255,12 @@ where the name is unique on both sides:
    its `left_normalizer` and `right_normalizer`. A new pair of sources is a new
    pair comparison (a block of configuration), and a rule names it with
    `pair_comparison`; the catalog refuses one that leaves a field out.
+   **What a pass compares is declared too** (`pair_passes` in the same file):
+   the address (its street lines, postcode and country, and its key), each part
+   a pass may name with its field and comparison (`overlap`, `equal`, `postal`,
+   `place`), what an address more than `over_shared` records use keeps, and the
+   flags with their tests. The engine pairs by it (`pair_passes`); a new part is
+   one line there and one test.
 4. Measure every new link a rule adds against the rules already on (**Measure it**,
    above): label each one, plus the risky arms (a match through another
    name, a conflict in place of incorporation, a name another candidate

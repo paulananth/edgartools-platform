@@ -30,8 +30,8 @@ def _read(body, path):
 
 
 def _validate(body):
-    expected = {"version", "kinds", "profiles",
-                "reference_tables", "default_jurisdiction_table", "pair_comparisons", "default_pair_comparison"}
+    expected = {"version", "kinds", "profiles", "reference_tables", "default_jurisdiction_table", "pair_comparisons",
+                "default_pair_comparison", "pair_passes"}
     if (not isinstance(body, dict) or not expected <= set(body)
         or set(body) - expected - {"master_search", "detail_lookups"}
         or not isinstance(body["version"], str) or not body["version"]):
@@ -86,7 +86,38 @@ def _validate(body):
         raise ValueError("Mastering pair comparison names configured selectors and a compatibility profile")
     for pair in comparisons.values():
         _validate_pair_comparison(pair, kinds, references)
+    _validate_pair_passes(body["pair_passes"])
     return body
+
+
+COMPARES = {"overlap", "equal", "postal", "place"}
+FLAG_TESTS = {"place_conflict", "held_by_another"}
+
+
+def _names(value) -> bool:
+    return isinstance(value, str) and bool(value) and value.strip() == value
+
+
+def _validate_pair_passes(vocabulary):
+    """The waterfall's vocabulary: an address, the parts a pass may compare, what an over-shared address keeps, and
+    the flags a pair carries (each part and flag by a comparison or test the engine runs)."""
+    address = vocabulary.get("address") if isinstance(vocabulary, dict) else None
+    if (not isinstance(vocabulary, dict) or set(vocabulary) != {"address", "over_shared_keeps", "parts", "flags"}
+        or not isinstance(address, dict) or set(address) != {"lines", "postcode", "postcode_key_length", "country"}
+        or not isinstance(address["lines"], list) or not address["lines"] or not all(map(_names, address["lines"]))
+        or not _names(address["postcode"]) or not _names(address["country"])
+        or type(address["postcode_key_length"]) is not int or address["postcode_key_length"] < 1
+        or not isinstance(vocabulary["over_shared_keeps"], list) or not all(map(_names, vocabulary["over_shared_keeps"]))
+        or not isinstance(vocabulary["parts"], dict) or not vocabulary["parts"]
+        or any(not _names(name) or not isinstance(part, dict) or part.get("compare") not in COMPARES
+               or set(part) - {"compare", "field"} or (part["compare"] != "overlap") != _names(part.get("field"))
+               for name, part in vocabulary["parts"].items())
+        or not isinstance(vocabulary["flags"], dict)
+        or any(not _names(name) or not isinstance(flag, dict) or flag.get("test") not in FLAG_TESTS
+               or set(flag) - {"test", "field"} or (flag["test"] == "place_conflict") != _names(flag.get("field"))
+               for name, flag in vocabulary["flags"].items())):
+        raise ValueError("The waterfall's vocabulary declares an address, its parts, what an over-shared address keeps "
+                         "and its flags, each by a comparison or test the engine runs")
 
 
 def _validate_pair_comparison(pair, kinds, references):
