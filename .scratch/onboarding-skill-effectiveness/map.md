@@ -117,6 +117,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [change-journal: Make the entrypoint executable](issues/51-change-journal-entrypoint.md): Match the original event and destination, choose bounded inspection or exact receipt verification, and hand recovery only to the owner of committed intent.
 - [change-journal: Make progress resumable](issues/52-change-journal-resume.md): Use the source log's references to match expected events and receipts, resume committed pending delivery, and reopen only file matches whose inputs changed.
 - [change-journal: Specify generic verification](issues/53-change-journal-generic-verification.md): Exact retries kept the original receipt, a changed processing identity selected new work, and unit-grain delivery recovery acknowledged committed intent without rerunning source work.
+- [change-journal: Measure effectiveness](issues/54-change-journal-effectiveness.md): The revised answer added the Data Operations handoff after delivery recovery; exact retry and file-selection decisions tied. No live reconciliation speedup was measured.
 
 ## Not yet specified
 
