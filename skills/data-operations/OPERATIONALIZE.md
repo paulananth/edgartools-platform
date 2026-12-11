@@ -34,31 +34,27 @@ the whole list.
 1. **Stores.** Confirm the five schemas in **Apply store DDL** and Rules are
    current on the selected engine. Route a dialect refusal as missing engine
    support; retain that target's blocker while independent targets proceed.
-2. **MDM, per domain.** Follow **Configuration promotion** in the Edgar Intelligence CI/CD runbook for
-   that source and its merge policy. Read back the active version. A domain
-   whose source or policy is still a draft, or whose activation is refused,
-   stays blocked. Record the refusal and go on to the next domain. Loading
-   entities waits until that version is the active proven one.
-3. **RDM, per domain.** A new store's RDM is empty: restore every published code set from git with
-   `scripts/rdm_restore_published.py` in this skill
-   (with the runtime connection from [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment);
-   it drafts, approves under the operator's standing ruling (no approval is asked), publishes and checks each version's sha256
-   against its `pin.json`, and exits 1 naming any that differs). Then `edgar-warehouse rdm list`, then
-   `edgar-warehouse rdm describe <code set>` for every code set that domain
-   pins. A published version is operational. A missing or draft code set is a
-   blocker for that domain: route it through data-profiling's RDM steps
-   (`rdm draft`, `rdm diff`, operator `rdm approve`, `rdm publish`). Leave the
-   code set unpublished until those words exist. A code set keeps one version: publishing deletes the
-   one it replaces, `rdm retire` removes it, and `edgar-warehouse rdm prune [<code set>]` cleans a store an earlier build left with more.
+2. **MDM, per domain.** Use authorized configuration promotion and
+   [Data Platform's activation gate](../data-platform/SKILL.md#hard-stops).
+   Read back the active version. A draft, refused activation or missing proof
+   blocks the affected domain; let independent domains proceed.
+3. **RDM, per domain.** For an authorized restore to an empty RDM store,
+   `scripts/rdm_restore_published.py` restores only published versions from
+   Git and checks their `pin.json` hashes. The standing restore ruling covers
+   those exact versions, not a new or changed code set. Use `edgar-warehouse rdm list`
+   and `edgar-warehouse rdm describe <code set>` to read back the required
+   pin. A missing or draft pin blocks the dependent domain; route a new
+   version to the [RDM procedure](../data-profiling/CODE-SETS.md#reference-data-a-draft-code-set-in-rdm).
+   Retirement and pruning are separate store actions.
 4. **Check the silver tables.** Data-onboarding registers each part's approved spec
    ([TARGETS.md](../data-onboarding/TARGETS.md)); this skill creates none. For each part,
    `edgar-warehouse silver created <spec>` then `edgar-warehouse silver describe <table>` with the runtime login.
    Report a table only after its registry entry, comments and restricted grants read back. A part with no
    approved spec, a table not created, or a pipeline silver step
    with no worker, stays blocked and is reported. A source whose target has a
-   `silver.land` step lands through it; `silver land` stays the manual write
-   for a table whose source has none
-   ([data-onboarding](../data-onboarding/SKILL.md), Two targets).
+   `silver.land` step lands through it. Use `silver land` only for a
+   separately authorized manual table without a configured landing target,
+   not to bypass a missing worker.
 
 A domain is operational when its MDM source and merge policy are the active
 proven versions, every code set it pins is published in RDM, and every approved

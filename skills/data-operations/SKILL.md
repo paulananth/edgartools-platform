@@ -7,11 +7,22 @@ description: "Operate configured sources and stores on PostgreSQL, MySQL or SQL 
 
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
-Before researching any data provider (where a file comes from, what it publishes, how to learn what changed, its cadence and access rules), read [the provider registry](PROVIDERS.md); a row there is settled, and only a fact marked unverified is left to look up.
+Use the [provider registry](PROVIDERS.md) and retained captures before
+proposing a provider lookup. An unverified registry fact is not permission
+to make the request.
 
 Data Operations establishes load readiness, operates or recovers supported
 loads, and independently reconciles their stored results. It maintains the
 source runbook and reports verified outcomes, counts and blockers.
+
+## Shared rules
+
+Follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for
+operator approval, switch-on, provider requests and private credentials, and
+[Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops) for
+configuration-only work. Readiness, a tested version, a runtime login or prior
+local proof authorizes no new run, force, activation or hosted use. Carry the
+authorization for the exact environment, target, delivery and action.
 
 ## Decisions, artifacts and handoffs
 
@@ -44,10 +55,10 @@ cause by the [five whys](../data-platform/ROOT-CAUSE.md) before acting or report
 The catalog describes the load; it takes no part in one (the [openmetadata skill's pipeline execution boundary](../openmetadata/SKILL.md#pipeline-execution-boundary)).
 A load neither reads nor writes it. After a load, `load_jobs.py --catalog-status` publishes each done subpipeline's latest Bookkeeping run twice: its
 verified quality results (`rules catalog publish --bookkeeping-run`, the flag that carries a load's quality receipts; `--results` is a direct
-silver run's file, ignored beside it), then the target Pipeline's status (`rules catalog status --bookkeeping-run`), when the catalog's address
-and token are in its private file (`OPENMETADATA_ENV_FILE`, else `~/.config/edgartools/openmetadata.env`, else the checkout's `.env`). After a
-load on AWS, `infra/load-pipeline/aws-catalog.sh <run>` reads the run's log from CloudWatch and publishes. What cannot be
-published is a note in the run's state file, and a subpipeline's status is published whether or not its quality results were.
+silver run's file, ignored beside it), then the target Pipeline's status (`rules catalog status --bookkeeping-run`).
+Use the [configured catalog connection](../data-platform/CONNECTIONS.md#snowflake-and-catalog-services).
+After an AWS load, `infra/load-pipeline/aws-catalog.sh <run>` reads its
+CloudWatch log. Status may publish without quality results; mark absent verification as missing.
 
 After a reset the catalog still says "Successful" for each subpipeline from before: history, which each subpipeline's new run supersedes. Read a status
 with its run's time, never delete the old ones without the operator's word, and bring the catalog's text up to the rules once the stores
@@ -65,7 +76,7 @@ Read the verdict, not the word "running":
 - **progressing**: its processes worked, its log moved in the last ten minutes, or one of its own database sessions (tagged `chain-<subpipeline>`) is active or
   changed state lately; a neighbour's writes never count. There is no "unclear": a subpipeline that is not progressing is stalled, with five whys;
 - a subpipeline that **stopped**: read its own errors file (`chain-<RUN>-<subpipeline>.log.attempt-<n>.errors`), not the shared error log;
-  an unchanged failure, or a refusal the same inputs always give (contradictory publications), stops the subpipeline at once, naming its cause, and that run is `abandoned`;
+  report the cause; call it `abandoned` only if Bookkeeping records that state.
 - **no sign of work** (stalled, with its five whys printed): no CPU, no session of its own working and a silent log: read its log and the stores folder's `load-errors.log` (and `.1`, rotated at 10 MiB)
   before saying anything else, since it may be stalled;
 - **waiting on database locks** (three or more sessions): the contention ladder of the daily-run runbook;
@@ -81,9 +92,9 @@ and report what changed, with the evidence, not that it is still going ([on AWS]
 
 ## One login for every load
 
-A load connects as one login, `edgar_loader` (`worker.env`), for every store. It is a member of each store's runtime
-role and can create nothing: a load changes rows, never a schema, so a load that needs a table stops and names the
-command (below). Once nothing holds the six runtime logins, retire them with `provision_hosted_store.py --loader --retire`. Diagnosis uses the reader login, not this one.
+The [loader duty](../data-platform/CONNECTIONS.md#database-connections-and-duties),
+`edgar_loader` in `worker.env`, changes rows, not schemas. Missing tables
+block loads; account retirement is separate access work.
 
 ## Diagnose with the reader login
 
@@ -114,9 +125,9 @@ runtime readiness certificate. For a configured source, follow
 files, use [Load a capture](#load-a-capture). Recover retained progress
 before making a new run.
 
-When deploying tested configuration to an environment, follow **Configuration
-promotion** in the Edgar Intelligence CI/CD runbook. Reuse the existing Rules approval procedure and exact
-release evidence; distinguish an approved release from its active deployment.
+For authorized promotion, follow **Configuration promotion** in
+`docs/runbooks/edgar-intelligence/ci-cd.md`. Read back the active destination
+version; a checked release, image or registration does not switch it on.
 For how long each load took, use [retained load timings](TIMING-REPORTS.md): resolve the configured log directory and run label, report every subpipeline and total wall time, and distinguish the timing evidence from catalog summaries and live monitoring.
 
 ## Source creation belongs to onboarding
@@ -161,12 +172,23 @@ edgar-warehouse load \
   --workers <readers> --bundles <runs at once> --minutes <window>
 ```
 
-**A load uses `grain: run`**: one run row, no units or leases ([bookkeeping grain](../bookkeeping/SKILL.md#grain-how-much-bookkeeping-a-target-uses)). Write `grain: run` on every target (a test refuses one that does not); a run started without it is [By the unit](UNIT-GRAIN.md). Start a load only through the pipeline, never from a checkout: `infra/load-pipeline/load.sh <subpipeline>...` runs the load jobs in the image the build published from `main` ([HOSTED-LOADS.md](HOSTED-LOADS.md#where-a-load-runs)). Load every captured source through the load jobs (Edgar Intelligence initialize runbook) with `load_jobs.py --auto`: it watches the loads and starts each ready subpipeline when a slot is free, in the load jobs file's `priority` order (the init runbook's "Load priority" table), then the longest chain (by hand: `--begin`, one `--lane <number>` process for each of `--lane-count` lanes, then `--finish`). `waits_for` is the only order between subpipelines; a lane is a slot that takes the next ready one, and a fresh store starts a fresh run state file: a run label can repeat, and a state file written for another store or another generation of this one, or with no marker, is set aside, kept and never a reason to stop (a file from before generations is trusted and learns its generation at its next start; `--status` says when the next run would set the file aside). Size `--workers` and `--bundles` by **Fit the load into the window**.
+Operational loads use the declared `grain: run`; see [By the unit](UNIT-GRAIN.md)
+for unit-grain runs. Start operational loads through the [loader image](HOSTED-LOADS.md#where-a-load-runs)
+with `infra/load-pipeline/load.sh <subpipeline>...`, not from a checkout.
+For disposable qualification, [prove the configured path](../data-onboarding/LOAD.md#prove-the-configured-path).
+
+`load_jobs.py --auto` takes ready subpipelines by priority, then longest chain.
+By hand: `--begin`, `--lane <number>` for each of `--lane-count` lanes, then `--finish`.
+`waits_for` defines dependencies; each lane is one slot. Run labels can repeat.
+`--status` reports whether a state file matches the store and its generation or is set aside.
+Size `--workers` and `--bundles` by **Fit the load into the window**.
 
 - `--stores` is the stores folder configured through
   [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
-- **A proof runs today's engine.** Rebase its branch onto `origin/main`, then `uv sync --reinstall-package
-  source-contract` (a plain sync keeps the built engine); a branch cut just before an engine merge measures the old one.
+- **Prove on the intended engine.** Follow [Testing](../testing/SKILL.md),
+  obtain scenario approval before new test code and reuse matching proof.
+  For a changed path, rebase and `uv sync --reinstall-package source-contract`
+  before disposable proof; never substitute a shared-store load.
 - **Create a store from an up-to-date checkout, and keep its lifecycle there.** `up` refuses a checkout
   behind `origin/main`, and a store belongs to the checkout that created it: `up`, `stop`, `backup` and `copy`
   from another checkout stop at "Environment belongs to another worktree". A stale untracked skill link
@@ -181,26 +203,22 @@ edgar-warehouse load \
 - **Look on the machine before asking to capture.** Reading retained files needs no provider request, so search
   every place below before asking for one. Say which you found: a cohort proves a path, never a delivery's totals.
 - **The engine reads no gzip.** A folder of `.gz` files stops as "malformed": unzip a copy, then write its receipts.
-- **A capture left by `provider.capture` has no `receipts.jsonl`.** Run
-  `scripts/capture_receipts.py <capture folder>` once: it writes one receipt per
-  file and never replaces a receipts file.
-- **A reload whose inputs changed needs a new revision** (default: the revision the delivery's date gives, which the
-  load prints, else 0). A changed input (a new Name Matching, a changed source rule) changes a record under the
-  same revision, and the Stage refuses it ("Source native revision has
-  contradictory publications"), after the delivery is prepared. `load_jobs.py --plan` says it first: its line for a
-  delivery names the revision it would give and, when the Stage already holds records of the source at it, what to do. The
-  automatic way is force publish (a revision from the load's time and the delivery's place, which keeps the deliveries'
-  order); the other is a `revision:` above the last load's in the delivery's `inputs.yaml`.
-- **Plan when in doubt.** Add `--plan` (no `--capture-run` needed) before claiming or
-  starting a load you doubt (a changed rule or capture); a routine load needs none. It changes nothing and prints which open runs `load` would
-  finish, which it would leave and why (a run pinned to old worker code is
-  left, and its documents load again in a new run), a blocked run that would
-  stop it, and the documents and bundles.
+- **Receipt only a completed capture.** For a verified `provider.capture` output
+  lacking `receipts.jsonl`, use `scripts/capture_receipts.py <capture folder>` once.
+  It never replaces a receipt file; a partial or unverified capture stays blocked.
+- **A changed publication needs a new revision.** Diagnose a contradictory
+  revision from the stored evidence and use `load_jobs.py --plan` to read the
+  proposed revision. Apply an authorized higher `revision:` from `inputs.yaml`,
+  or explicit force when the operator has named that scope. A changed input
+  or refusal alone does not authorize force.
+- **Plan when in doubt.** `--plan` needs no `--capture-run` and writes nothing.
+  It lists finishable, retained and blocked runs with reasons plus documents
+  and bundles. It authorizes no replacement run and does not certify readiness.
 
 What it does, in order:
 
-1. **Finishes what is open.** A run of this source and target that is still
-   running or waiting is driven to the end first.
+1. **Finishes eligible open work.** Matching `running` or `waiting` runs of
+   this source and target continue first; report any that cannot continue.
 2. **Picks the documents.** It takes the capture's receipts that match the
    target's first step's `files` pattern, or every receipt when no pattern
    is given.
@@ -219,7 +237,7 @@ What it does, in order:
    something in that slice changed: find what before the load spends hours.
    **Force publish** (`load --force`) is the explicit exception: it ignores the Change Journal and processes every
    document of the source again, as a new publication of the capture run (`<run>+force-<time>`); the journal records
-   it as forced. Use it when the result must be made again whatever the journal holds (to rebuild from retained files). Never for a daily run.
+   it as forced. Use it only for the operator-authorized rebuild scope, never for a daily run.
    Through the pipeline: `infra/load-pipeline/load.sh --force`
    (every load job, or the named ones); its fresh `RUN` label keeps the forced load's state apart from the earlier one.
 
@@ -227,9 +245,11 @@ It prints one line per bundle as it goes. At the end it prints a JSON
 summary: documents loaded, documents already loaded, and each run's id and
 counts.
 
-**Stopping is safe.** A session deadline, a closed laptop or a failed unit leaves
-the run resumable. Run the same command again. It finishes the open run
-first and never loads a document twice.
+**Continue matching open work first.** Use the configured grain and original
+pins when the retained run is finishable. Report a blocked or abandoned run
+as such, and keep inaccessible evidence and the original run visible.
+The Journal skips exact processed-file matches; an unfinished run may still
+re-enter a worker. Do not report that execution was skipped without evidence.
 
 ### A load needs no file made for it
 
@@ -416,10 +436,11 @@ A second target stays only where it is a second publication or lands another tab
    [Change Journal](../change-journal/SKILL.md) for receipts/delivery recovery through
    the producer that owns the outbox, never direct edits to journal or run state.
 6. **Close or hand off.** Apply [completion evidence by grain](../bookkeeping/RUN.md#verify-or-continue).
-   Reconcile stored results and required checks independently, and verify
-   acknowledgment of required Journal deliveries. An unchanged repeat should
-   select zero files and start no mastering work. Record the run ID, evidence
-   references, timings and any incomplete work with its next owner.
+   Account for selected, skipped, processed and refused work. Reconcile exact
+   MDM and Silver outcomes where applicable against separate stored readback;
+   verify required checks and Journal acknowledgment. For a recorded target,
+   unchanged replay selects zero new files and starts no run. Report missing
+   evidence and blockers with the run ID and next owner.
 
 For a monitoring request, check every 30 minutes and exit on completion,
 blockage, cancellation or the deadline. A quiet interval sends no message.
@@ -442,11 +463,10 @@ A schedule repeats steps 1 to 6 above; it adds no step of its own.
   environment by itself: verify they target the requested hosted stores before
   planning or loading. See [AWS and Snowflake
   operations](../aws-snowflake-operations/SKILL.md#data-layers).
-- **What one scheduled run does.** Read `profile_load.py progress` first. An open
-  run is resumed by `edgar-warehouse load` and is never submitted again beside
-  it; runs left `running` by a stopped load are reported, not reused. Then load,
-  and report with `progress`, `failures` and `quality`: counts and times, no
-  values.
+- **What one scheduled run does.** Read `profile_load.py progress` first.
+  The configured loader finishes matching open runs before submitting new work.
+  Report runs that cannot continue with their blocker; never repin them.
+  Report `progress`, `failures` and `quality` as counts and times, no values.
 - **How it ends.** Every schedule carries a deadline and an exit for each
   outcome: complete, blocked, cancelled, deadline. A quiet interval sends no
   message; a failure or a finished bundle does. At the deadline it keeps the run

@@ -119,6 +119,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [change-journal: Specify generic verification](issues/53-change-journal-generic-verification.md): Exact retries kept the original receipt, a changed processing identity selected new work, and unit-grain delivery recovery acknowledged committed intent without rerunning source work.
 - [change-journal: Measure effectiveness](issues/54-change-journal-effectiveness.md): The revised answer added the Data Operations handoff after delivery recovery; exact retry and file-selection decisions tied. No live reconciliation speedup was measured.
 - [data-operations: Define one responsibility](issues/55-data-operations-responsibility.md): Data Operations owns readiness, supported execution and recovery, and independent stored-result reconciliation. Control, receipts, and catalog publication stay with their owners.
+- [data-operations: Reconcile shared rules](issues/56-data-operations-consistent-rules.md): Carry only the authorized load scope, distinguish local proof from hosted use, and reconcile stored outcomes and delivery before reporting completion.
 
 ## Not yet specified
 
