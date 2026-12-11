@@ -110,6 +110,38 @@ establishes success. This worker is qualified offline for bounded HTTPS JSON
 objects. Source producer manifests, continuation expansion, live provider proof
 and exact Rules activation require separate integration and qualification.
 
+### Resume from the source log
+
+Use Data Platform's [Resume record](../data-platform/RESUME.md#the-record).
+In `Phase`, link the producer, root run and original envelope or receipt
+references and hashes. Bound the event range by the producer's expected
+keys and count, not the Journal's latest event ID. For processed files, link
+the frozen source, file keys, content hashes and processing identity. Identify
+the original destination by its configured duty, never by logging its address.
+Record verified, pending or blocked delivery and the owning `Next action`;
+read receipts and retry state from the Journal and producer outbox, not
+from copies in the log.
+
+- **Reuse:** Match the original intent and receipt at the original destination.
+  A verified, acknowledged delivery needs no retry. If acknowledgment is
+  pending, the owner recovers the exact committed event; a matching receipt
+  is reused and no business work is repeated. A not-yet-delivered intent
+  still needs append and readback through that same owner.
+- **Invalidate:** A different file hash or processing identity reopens only
+  the affected processed-file claim and its dependent handoff. The loader
+  evaluates the new key; the original receipt remains valid for its own
+  scope. A new event or destination is not a retry of the original.
+- **Block:** If the original intent, required receipt or scope cannot be
+  verified, the Journal is unavailable, content conflicts under the same
+  key or recovery lacks authority, keep delivery pending or unverified.
+  Name the blocker and its owner rather than skipping the action or
+  changing the frozen evidence.
+
+Resume the first unfinished action under its producer: Bookkeeping recovers
+its own control outbox and other producers retain their own recovery paths.
+After exact acknowledgment, give Data Operations the delivery evidence for
+its separate run and destination verification.
+
 ## Which files a run processes
 
 A run processes only the files its source has not processed under the same

@@ -1,7 +1,7 @@
 # change-journal: Make progress resumable
 
 Type: task
-Status: open
+Status: claimed
 Priority: P1
 Blocked by: 04, 46, 51
 Labels: wayfinder:task
@@ -33,11 +33,44 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Specify resume, invalidate and blocked conditions for producer identity, event range, delivery receipts, retry state and applicable processing fingerprints.
-- [ ] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action.
-- [ ] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work.
+- [x] Specify resume, invalidate and blocked conditions in [Resume from the source log](../../../skills/change-journal/SPEC.md#resume-from-the-source-log), verified against the shared record and the producer authority boundary. (2026-12-11 07:37 ET)
+- [x] Resume a staged interruption from recorded artifacts and name the first unfinished action. The [lost-acknowledgment walkthrough](#staged-interruption) selects Bookkeeping's exact committed delivery, not a re-execution. (2026-12-11 07:37 ET)
+- [x] Show unchanged work is reused and changed inputs cannot reuse stale proof. Verified the exact retry, conflicting receipt and changed processing cases under [Staged interruption](#staged-interruption). (2026-12-11 07:37 ET)
 - [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Learning → skill: [Resume from the source log](../../../skills/change-journal/SPEC.md#resume-from-the-source-log) separates exact receipt existence from producer acknowledgment and binds the event range to expected keys, not a Journal inspection cursor. Verified against the stopped delivery and identity cases. (2026-12-11 07:37 ET)
+
+## Answer
+
+Use the existing [source Resume record](../../../skills/data-platform/RESUME.md#the-record).
+Link the exact producer intent, expected event membership, receipts and
+fingerprints; keep authoritative retry state in the producer outbox.
+The audit uses repository baseline `1197388ea`; the installed entrypoint
+differs and was not changed.
+
+## Staged interruption
+
+Use [`test_outbox_atomic_with_progress_and_lost_delivery_ack`](../../../tests/integration/test_configured_bookkeeping_postgres.py).
+Stage the handoff after the committed Bookkeeping event reaches the Journal
+but before Bookkeeping records its acknowledgment. The fixture records a
+`waiting` run, one committed event and one pending acknowledgment. In the
+common log, `Phase` points to that root, the producer's one expected event
+and its retained Journal receipt. `Connection names` identifies the
+original disposable control destination by duty. `Next action` remains
+unchecked: **Bookkeeping recovers that committed delivery**, using the
+ordinary [bounded recovery command](../../../skills/change-journal/SKILL.md#start-here-verify-a-receipt-or-recover-delivery).
+The fixture exercises the underlying delivery and finalization interfaces.
+No processed-file fingerprint belongs to this control event.
+
+| Resume evidence | First unfinished action |
+| --- | --- |
+| Exact committed envelope and receipt match; acknowledgment is pending | Bookkeeping replays the same event. The Journal returns the original receipt, and Bookkeeping acknowledges one delivery. Then Data Operations verifies the same run's completion; no worker needs to execute again. |
+| Exact receipt is already acknowledged | Reuse the evidence and hand off any remaining run verification; do not redeliver. |
+| Original intent, destination or required receipt cannot be verified; conflicting content under the same key | Keep acknowledgment unchecked and route the blocker to the producer or store owner. The [exact-receipt case](../../../tests/integration/test_change_journal_postgres.py) rejects changed content under the original key and a damaged receipt; neither can turn that pending intent green. |
+| A different delivery changes a file's content hash, or changed configuration changes its processing identity | Reopen only the dependent match and handoff. The [configured manifest cases](../../../tests/mdm/test_company_facts_silver_target.py) select no files for unchanged inputs, only the changed file for different bytes, and both files under a changed Rules identity. Those are loader selection results, not a new run or permission to process it. |
+
+The cases verify delivery and loader selection at their own boundaries.
+The staged log walkthrough adds no runtime or scenario code and claims
+no new source load, provider access or deployed recovery.
 
 ## Completion evidence
 
