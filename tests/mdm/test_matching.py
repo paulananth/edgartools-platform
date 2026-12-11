@@ -127,9 +127,9 @@ def test_p5_agrees_on_the_city_or_the_postcode():
 
 
 def test_a_waterfall_pass_refuses_a_flag_its_rule_refuses():
-    pair = paired(flags=[waterfall_passes.CONFLICT])
+    pair = paired(flags=["incorporation conflicts"])
     assert _passes(_pass(CITY_OR_POSTCODE), *pair)
-    assert not _passes(with_args(_pass(CITY_OR_POSTCODE), "waterfall_pass@1", refused_flags=[waterfall_passes.CONFLICT]), *pair)
+    assert not _passes(with_args(_pass(CITY_OR_POSTCODE), "waterfall_pass@1", refused_flags=["incorporation conflicts"]), *pair)
 
 
 def test_a_waterfall_pass_needs_the_gleif_legal_name_unless_the_name_census_matched_another():
@@ -142,9 +142,9 @@ def test_a_waterfall_pass_needs_the_gleif_legal_name_unless_the_name_census_matc
 
 
 def test_a_pair_a_refused_flag_holds_back_goes_to_a_steward():
-    rule = with_args(_pass(CITY_OR_POSTCODE), "waterfall_pass@1", refused_flags=[waterfall_passes.CONFLICT])
-    assert _refused_by_flag(rule, *paired(flags=[waterfall_passes.CONFLICT]))
-    assert not _refused_by_flag(rule, *paired(flags=[waterfall_passes.CONFLICT], **ELSEWHERE))
+    rule = with_args(_pass(CITY_OR_POSTCODE), "waterfall_pass@1", refused_flags=["incorporation conflicts"])
+    assert _refused_by_flag(rule, *paired(flags=["incorporation conflicts"]))
+    assert not _refused_by_flag(rule, *paired(flags=["incorporation conflicts"], **ELSEWHERE))
     assert not _refused_by_flag(_pass(CITY_OR_POSTCODE), *paired(**ELSEWHERE))
 
 

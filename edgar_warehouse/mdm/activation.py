@@ -417,7 +417,8 @@ def _check_waterfall_pass(rule_id: str, rule: dict, tests: list) -> None:
     one to one over both whole sources, not on a Stage's scope; the pass
     states which address parts it compares, down to the name alone, as the
     operator ruled (2026-09-27)."""
-    from .waterfall_passes import CONFLICT, NOT_UNIQUE, PARTS
+    vocabulary = CATALOG["pair_passes"]
+    parts, flags = set(vocabulary["parts"]), set(vocabulary["flags"])
 
     if tests.count("waterfall_pass@1") != 1:
         raise Conflict(f"Waterfall rule {rule_id} is exactly one pass and no other name rule")
@@ -428,13 +429,13 @@ def _check_waterfall_pass(rule_id: str, rule: dict, tests: list) -> None:
     if (
         not isinstance(args.get("pass"), str)
         or not (compare is None or (isinstance(compare, list) and all(
-            part != [] and all(one in PARTS for one in (part if isinstance(part, list) else [part]))
+            part != [] and all(isinstance(one, str) and one in parts for one in (part if isinstance(part, list) else [part]))
             for part in compare)))
         or type(args.get("over_shared")) is not int
         or args["over_shared"] < 1
         or args.get("left_normalizer") not in NORMALIZERS
         or args.get("right_normalizer") not in NORMALIZERS
-        or not set(args.get("refused_flags") or []) <= {CONFLICT, NOT_UNIQUE}
+        or not set(args.get("refused_flags") or []) <= flags
     ):
         raise Conflict(f"Waterfall rule {rule_id} has invalid pass arguments")
 

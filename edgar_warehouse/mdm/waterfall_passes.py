@@ -15,8 +15,10 @@ order cannot change a result: the Name Count carries its answer per left record
 
 Which field holds each value is the rules' pair comparison (`rules/mastering/engine-v1.yaml`, `pair_comparisons`):
 the name, the addresses in the order tried, the jurisdictions, the right side's identifier and last update, the
-reading that counts the right side's names, and the answer's version. A withheld address, or one more than
-`over_shared` records use, is compared by its country only.
+reading that counts the right side's names, and the answer's version. What a pass compares, an address and its key,
+what an address more than `over_shared` records use keeps, and the flags are the waterfall's vocabulary
+(`pair_passes` in the same file); the engine pairs by it (`pair_passes`). A withheld address is compared by its
+country only.
 
 Each bound pair carries flags the proof samples as their own strata
 (operator, 2026-09-28): a conflict in place of incorporation ("They both may
@@ -25,43 +27,18 @@ be true"), and a name another candidate also holds.
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass
 
-from .names import jurisdictions_agree, jurisdictions_conflict, postal_codes_agree, reference_code
+from .names import reference_code
 from .quality import withheld
 from .store import Conflict
 
 TEST = "waterfall_pass@1"
-CONFLICT = "incorporation conflicts"
-NOT_UNIQUE = "name held by another candidate"
-PARTS = ("street", "city", "postcode", "jurisdiction")
 
 
-@dataclass(frozen=True)
-class Place:
-    """An address as a pass compares it. `key` (first street line, 5-digit
-    postcode, country) counts how many entities share it."""
-
-    street: frozenset
-    city: str
-    postcode: str | None
-    country: str | None
-    key: tuple | None
-    jurisdiction: str | None = None  # the record's declared jurisdiction field (ticket 250)
-
-
-def place(std: dict | None) -> Place:
-    """A standardized address (the quality rule's `matching` copy) as a Place."""
-    std = std or {}
-    lines = [line for part in ("street", "street2") for line in str(std.get(part) or "").split("\n") if line]
-    postcode, country = std.get("postcode"), std.get("country")
-    key = (lines[0], str(postcode or "")[:5], country or "") if lines else None
-    return Place(frozenset(lines), std.get("city") or "", postcode, country, key, std.get("jurisdiction"))
-
-
-def fit_place(record: dict, matching: dict, names: Iterable[str]) -> Place:
+def fit_place(record: dict, matching: dict, names: Iterable[str]) -> dict:
     """The first of `names` the quality rule left fit to match on; else only
     the country of the first address that has one."""
     country = None
@@ -69,15 +46,15 @@ def fit_place(record: dict, matching: dict, names: Iterable[str]) -> Place:
         std = matching.get(name) or {}
         country = country or std.get("country")
         if std.get("street") and not withheld(record, f"matching.{name}"):
-            return place(std)
-    return place({"country": country})
+            return std
+    return {"country": country}
 
 
 @dataclass(frozen=True)
 class Left:
     id: str
     key: str  # the current name, legal form kept
-    place: Place
+    place: dict  # the address it matches on
     jurisdiction: str | None  # as the right side writes a jurisdiction
     country: str | None
 
@@ -86,7 +63,7 @@ class Left:
 class Right:
     id: str
     keys: frozenset  # the legal and other names, legal form kept
-    place: Place
+    place: dict
     jurisdiction: str | None
     eligible: bool
     last_update: str
@@ -196,93 +173,29 @@ def eligible(values: dict, spec: dict) -> bool:
             and values.get(comparison["registration_status_field"]) not in spec["refused_registration_statuses"])
 
 
-def count_addresses(places: Iterable[Place]) -> Counter:
-    return Counter(p.key for p in places if p.key)
+def pair(lefts: Iterable[Left], rights: Iterable[Right], passes: list[dict], *, address_counts: Counter,
+         over_shared: int, answer: str) -> dict[str, dict]:
+    """Left id -> the right id the passes pair it with (under `answer`), the pass, the right record's last update and
+    the flags, by the engine and the declared vocabulary. `address_counts` counts the right source's whole publication;
+    the left records' own addresses are counted with it."""
+    from edgar_warehouse.rules.source_engine import pair_passes
 
+    from .catalog import CATALOG
 
-def agrees(left: Place, right: Place, compare: list | None) -> bool:
-    """Whether two places agree on a pass's parts. `None`: the name alone;
-    `[]`: the country alone. A part given as a list agrees when any one of
-    its parts does ("name and city or postcode": the city or the postcode; operator, 2026-10-30)."""
-    if compare is None:
-        return True
-    if not left.country or left.country != right.country:
-        return False
-    return all(any(_part_agrees(left, right, one) for one in (part if isinstance(part, list) else [part]))
-               for part in compare)
+    def side(record) -> dict:
+        found = asdict(record)
+        found["address"] = found.pop("place") or {}
+        found["values"] = {"jurisdiction": found.pop("jurisdiction")}
+        if "keys" in found:
+            found["keys"] = sorted(found["keys"])
+        return found
 
-
-def _part_agrees(left: Place, right: Place, part: str) -> bool:
-    if part == "street":
-        return bool(left.street & right.street)
-    if part == "city":
-        return bool(left.city) and left.city == right.city
-    if part == "postcode":
-        return postal_codes_agree(left.postcode, left.country, right.postcode, right.country)
-    if part == "jurisdiction":
-        return jurisdictions_agree(left.jurisdiction, right.jurisdiction)
-    raise ValueError(f"A pass compares an unknown address part: {part}")
-
-
-def _with_jurisdiction(p: Place, jurisdiction: str | None) -> Place:
-    return replace(p, jurisdiction=p.jurisdiction or jurisdiction)
-
-
-def _usable(p: Place, counts: Counter, over_shared: int) -> Place:
-    if p.key and counts[p.key] > over_shared:
-        return place({"country": p.country})
-    return p
-
-
-def assign(
-    lefts: Iterable[Left],
-    rights: Iterable[Right],
-    passes: list[dict],
-    *,
-    address_counts: Counter,
-    over_shared: int,
-    answer: str,
-) -> dict[str, dict]:
-    """Left id -> the right id the passes bind it to (under `answer`, the pair comparison's waterfall identifier
-    field), the pass, the right record's last update and the flags. `address_counts` counts every record of both
-    whole sources, not only those given here."""
-    lefts = {f.id: f for f in lefts}
-    rights = {e.id: e for e in rights}
-    by_key, holders = defaultdict(set), defaultdict(set)
-    for f in lefts.values():
-        by_key[f.key].add(f.id)
-    for e in rights.values():
-        for key in e.keys:
-            holders[key].add(e.id)
-    left_place = {c: _with_jurisdiction(_usable(f.place, address_counts, over_shared), f.jurisdiction)
-                  for c, f in lefts.items()}
-    right_place = {r: _with_jurisdiction(_usable(e.place, address_counts, over_shared), e.jurisdiction)
-                   for r, e in rights.items()}
-    found: dict[str, dict] = {}
-    taken: set[str] = set()
-    for step in passes:
-        proposals, claims = defaultdict(set), defaultdict(set)
-        for left_id, f in sorted(lefts.items()):
-            if left_id in found or not f.key:
-                continue
-            for right_id in holders.get(f.key, ()):
-                e = rights[right_id]
-                if right_id in taken or not e.eligible:
-                    continue
-                if agrees(left_place[left_id], right_place[right_id], step["compare"]):
-                    proposals[left_id].add(right_id)
-                    claims[right_id].add(left_id)
-        for left_id, right_ids in sorted(proposals.items()):
-            if len(right_ids) != 1 or len(claims[next(iter(right_ids))]) != 1:
-                continue
-            right_id = next(iter(right_ids))
-            f, e = lefts[left_id], rights[right_id]
-            flags = []
-            if jurisdictions_conflict(f.jurisdiction, e.jurisdiction, left_country=f.country):
-                flags.append(CONFLICT)
-            if len(by_key[f.key]) > 1 or sum(rights[h].eligible for h in holders[f.key]) > 1:
-                flags.append(NOT_UNIQUE)
-            found[left_id] = {answer: right_id, "last_update": e.last_update, "pass": step["pass"], "flags": flags,
-                              "key": f.key, "via": "legal name" if e.legal == f.key else "other name"}
-            taken.add(right_id)
-    return found
+    try:
+        return pair_passes({
+            "vocabulary": CATALOG["pair_passes"], "passes": [{"pass": p["pass"], "compare": p["compare"]} for p in passes],
+            "over_shared": over_shared, "answer": answer, "lefts": [side(f) for f in lefts],
+            "rights": [side(e) for e in rights],
+            "address_counts": [[list(key), n] for key, n in Counter(address_counts).items() if key],
+        })
+    except ValueError as error:
+        raise Conflict(str(error)) from None

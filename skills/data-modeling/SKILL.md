@@ -203,7 +203,10 @@ each joined to the master id and marked matching or lookup only. For each identi
   value are one entity. A record looks up each matching identifier first and
   mints a master only when none is found ("first lookup if not exists then
   master"). Records of two sources also join through the matching rules the
-  operator switched on (`rules/merge/policy.yaml`, `automatic_rules`).
+  operator switched on (`rules/merge/policy.yaml`, `automatic_rules`). A name
+  rule's passes compare address parts from a vocabulary declared once in
+  `rules/mastering/engine-v1.yaml` (`pair_passes`: the address and its key, each
+  part's field and comparison, the flags); model a new part there, never in code.
   Nothing else joins records.
 - **Lookup only:** an identifier that one value can give to two different
   masters (a trading symbol, a vendor key). Measure it before you decide:

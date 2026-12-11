@@ -371,6 +371,12 @@ def link_matching_records(command: Mapping) -> dict:
         json.dumps(dict(command), ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
 
 
+def pair_passes(command: Mapping) -> dict:
+    """Pair two record sets strict to loose, one to one, by the declared passes and vocabulary."""
+    return json.loads(source_contract.pair_passes(
+        json.dumps(dict(command), ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
+
+
 def compare_record_pairs(command: Mapping) -> list[list[bool]]:
     """Compare a batch of candidate pairs, transferring its pinned rules once."""
     return json.loads(source_contract.compare_record_pairs(

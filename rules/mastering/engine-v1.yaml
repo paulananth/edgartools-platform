@@ -45,6 +45,28 @@ reference_tables:
     match_type: exact
 default_jurisdiction_table: edgar-iso-v1
 
+# What a waterfall pass compares (`pair_passes`): an address (its street lines, postcode and country; its key the
+# first street line, the postcode's first characters and the country, counted over both whole sources), the parts a
+# pass may name and how each is compared, what an address more than `over_shared` records use keeps, and the flags a
+# pair carries. A part's field is read from the address, else from the record's own values (its jurisdiction).
+# Comparisons: overlap (a shared street line), equal (filled and the same), postal (postcodes in one country),
+# place (a code, or a country and a code within it). Flags: place_conflict, held_by_another.
+pair_passes:
+  address:
+    lines: [street, street2]
+    postcode: postcode
+    postcode_key_length: 5
+    country: country
+  over_shared_keeps: [country]
+  parts:
+    street: {compare: overlap}
+    city: {compare: equal, field: city}
+    postcode: {compare: postal, field: postcode}
+    jurisdiction: {compare: place, field: jurisdiction}
+  flags:
+    incorporation conflicts: {test: place_conflict, field: jurisdiction}
+    name held by another candidate: {test: held_by_another}
+
 # The pair comparison a matching rule uses when it names none.
 default_pair_comparison: existing-name-binding
 pair_comparisons:

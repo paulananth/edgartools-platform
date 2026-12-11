@@ -123,7 +123,9 @@ def test_complete_name_count_general_projection_matches_active_waterfall_without
     assert projected["eligible"] == expected.eligible
     assert projected["last_update"] == expected.last_update
     assert projected["jurisdiction"] == expected.jurisdiction
-    assert waterfall_passes.place(projected["place"]) == expected.place
+    fields = ("street", "street2", "city", "postcode", "country")
+    assert ({f: projected["place"].get(f) or None for f in fields}
+            == {f: expected.place.get(f) or None for f in fields})
     from edgar_warehouse.mdm.adapters import mapped_values
     _, _, original_quality = mapped_values(row, contract)
     record = {"provenance": {"quality": original_quality}}

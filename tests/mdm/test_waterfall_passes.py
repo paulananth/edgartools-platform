@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import Counter
 
 from edgar_warehouse.mdm.catalog import CATALOG
-from edgar_warehouse.mdm.waterfall_passes import Left, Right, assign, fit_place, left_of, normalizer, place, right_of
+from edgar_warehouse.mdm.waterfall_passes import Left, Right, fit_place, left_of, normalizer, right_of
+from edgar_warehouse.mdm.waterfall_passes import pair
 
 PASSES = [
     {"pass": "name and full address", "compare": ["street", "city", "postcode"]},
@@ -18,7 +19,7 @@ HQ = {"street": "1 MAIN ST", "city": "AUSTIN", "postcode": "78701", "country": "
 
 
 def _place(**changes):
-    return place({**HQ, **changes})
+    return {**HQ, **changes}
 
 
 def _filer(cik, key="ACME INC", where=None, incorporated="US-DE"):
@@ -31,7 +32,7 @@ def _entity(lei, keys=("ACME INC",), where=None, eligible=True, jurisdiction="US
 
 
 def _run(filers, entities, counts=None):
-    return assign(filers, entities, PASSES, address_counts=counts or Counter(), over_shared=25, answer="lei")
+    return pair(filers, entities, PASSES, address_counts=counts or Counter(), over_shared=25, answer="lei")
 
 
 def test_the_strictest_agreeing_pass_binds_and_records_itself():
@@ -61,7 +62,7 @@ def test_an_earlier_bind_leaves_the_rest_to_a_later_pass_one_to_one():
 
 
 def test_an_over_shared_address_is_compared_only_by_country():
-    counts = Counter({_place().key: 26})
+    counts = Counter({("1 MAIN ST", "78701", "US"): 26})
     found = _run([_filer("1")], [_entity("L1")], counts)
     assert found["1"]["pass"] == "name and country"
 
@@ -69,7 +70,7 @@ def test_an_over_shared_address_is_compared_only_by_country():
 def test_a_withheld_address_is_compared_only_by_country():
     record = {"provenance": {"quality": {"withheld": ["matching.address"]}}}
     agent = fit_place(record, {"address": {**HQ, "street": "1209 ORANGE ST"}}, ["headquarters_address", "address"])
-    assert agent.street == frozenset() and agent.country == "US"
+    assert agent == {"country": "US"}
     found = _run([_filer("1", where=agent)], [_entity("L1")])
     assert found["1"]["pass"] == "name and country"
 
@@ -78,7 +79,7 @@ def test_the_headquarters_address_comes_before_the_legal_address():
     record = {"provenance": {"quality": {}}}
     chosen = fit_place(record, {"headquarters_address": HQ, "address": {**HQ, "street": "2 OTHER RD"}},
                        ["headquarters_address", "address"])
-    assert chosen.street == frozenset({"1 MAIN ST"})
+    assert chosen == HQ
 
 
 def test_a_gleif_other_name_matches():
@@ -96,7 +97,7 @@ def test_a_conflict_in_place_of_incorporation_binds_and_is_flagged():
 
 
 def test_name_alone_binds_only_one_to_one():
-    abroad = place({"country": "GB"})
+    abroad = {"country": "GB"}
     found = _run([_filer("1", where=abroad)], [_entity("L1")])
     assert found["1"]["pass"] == "name alone"
 
@@ -148,7 +149,7 @@ EITHER = [{"pass": "name and city or postcode", "compare": [["city", "postcode"]
 
 
 def _either(where):
-    return assign([_filer("1")], [_entity("L1", where=where)], EITHER, address_counts=Counter(), over_shared=25,
+    return pair([_filer("1")], [_entity("L1", where=where)], EITHER, address_counts=Counter(), over_shared=25,
                   answer="lei")
 
 
@@ -175,7 +176,7 @@ def test_a_pass_that_compares_the_jurisdiction_pairs_places_that_differ_but_the_
     """Ticket 250 (operator, 2026-11-16: "engine change for jurisdiction", "Option 1"): the filer's state of
     incorporation (any country's, by the crosswalk) against GLEIF's jurisdiction, as the Merge Stage's re-check reads them."""
     far = _place(street="9 ELM ST", city="DALLAS", postcode="75001")
-    run = lambda incorporated="US-DE", jurisdiction="US-DE": assign(
+    run = lambda incorporated="US-DE", jurisdiction="US-DE": pair(
         [_filer("1", incorporated=incorporated)], [_entity("L1", where=far, jurisdiction=jurisdiction)], JURISDICTION,
         address_counts=Counter(), over_shared=25, answer="lei")
     assert run()["1"]["pass"] == "name and jurisdiction"
@@ -205,7 +206,7 @@ def test_a_pair_comparison_naming_other_fields_pairs_records_by_them():
     rights = [right_of(right, frozenset(), INVENTED, upper, eligible=True)]
     assert (lefts[0].key, lefts[0].jurisdiction, lefts[0].country) == ("FJORD WORKS AS", "NO-03", "NO")
     assert (rights[0].id, rights[0].last_update) == ("R-9", "2026-08-01")
-    found = assign(lefts, rights, PASSES, address_counts=Counter(), over_shared=25, answer="reg_no")
+    found = pair(lefts, rights, PASSES, address_counts=Counter(), over_shared=25, answer="reg_no")
     assert found == {"A-1": {"reg_no": "R-9", "last_update": "2026-08-01", "pass": "name and full address",
                              "flags": [], "key": "FJORD WORKS AS", "via": "legal name"}}
 

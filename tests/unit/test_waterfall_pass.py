@@ -32,7 +32,7 @@ def sec_record(cik, name, address=ADDRESS):
 
 def entity(lei, *names, address=ADDRESS, eligible=True):
     keys = frozenset(key(n) for n in names)
-    return waterfall_passes.Right(lei, keys, waterfall_passes.place(address), "US-DE", eligible, "2026-01-01",
+    return waterfall_passes.Right(lei, keys, address, "US-DE", eligible, "2026-01-01",
                                   legal=key(names[0]))
 
 
@@ -41,7 +41,7 @@ def test_filers_come_from_the_stored_company_records():
 
     assert filer.id == "0000000001"
     assert filer.key == "ALPHA WIDGETS INC"
-    assert filer.place.key == ("1 Example Way", "12345", "US")
+    assert filer.place == ADDRESS
 
 
 def test_a_name_held_by_one_filer_and_one_entity_binds_in_the_first_pass_that_agrees():

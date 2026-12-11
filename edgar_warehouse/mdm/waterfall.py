@@ -1,6 +1,6 @@
 """The waterfall pass: pair one source's records with another's, strictest comparison first (ticket 202, step A).
 
-It runs the passes (`waterfall_passes.assign`) over the two whole sources: the left source's records already in the
+It runs the passes (the engine's `pair_passes`, through `waterfall_passes.pair`) over the two whole sources: the left source's records already in the
 store and the right source's whole publication, counted once by the reading the pair comparison names
 (`name_count_reading`). Nothing here names a source or a field: the pair comparison declares them."""
 from __future__ import annotations
@@ -45,11 +45,9 @@ def assignments(lefts: Iterable[waterfall_passes.Left], rights: Iterable[waterfa
                 right_addresses: Counter) -> dict[str, dict]:
     """Left id -> the right record it pairs with, one to one. An address is counted over every left and every right
     record, not only the candidates in hand, so `right_addresses` is the whole publication's count."""
-    lefts = list(lefts)
-    counts = waterfall_passes.count_addresses(f.place for f in lefts) + Counter(right_addresses)
-    return waterfall_passes.assign(lefts, rights, spec["passes"], address_counts=counts,
-                                   over_shared=spec["over_shared"],
-                                   answer=spec["comparison"]["waterfall_identifier_field"])
+    return waterfall_passes.pair(lefts, rights, spec["passes"], address_counts=right_addresses,
+                                 over_shared=spec["over_shared"],
+                                 answer=spec["comparison"]["waterfall_identifier_field"])
 
 
 def fold_reading(readings, *, names_wanted: set, address_counts, identifier: str) -> tuple[dict, dict, list]:
@@ -81,7 +79,7 @@ def fold_reading(readings, *, names_wanted: set, address_counts, identifier: str
                     continue
                 right_id, index = seen[identifier], row["source_index"]
                 if index > position.get(right_id, -1):
-                    rights[right_id] = waterfall_passes.Right(right_id, keys, waterfall_passes.place(seen["place"]),
+                    rights[right_id] = waterfall_passes.Right(right_id, keys, seen["place"] or {},
                                                               seen["jurisdiction"], seen["eligible"],
                                                               seen["last_update"], seen["legal"])
                     position[right_id] = index
