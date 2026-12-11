@@ -1,7 +1,7 @@
 # sec.nport.fund: meet the one-source standard
 
 Type: task
-Status: claimed
+Status: open
 Blocked by: quarterly acquisition capability and request scope; Fund link quality; hosted verification.
 
 ## Question

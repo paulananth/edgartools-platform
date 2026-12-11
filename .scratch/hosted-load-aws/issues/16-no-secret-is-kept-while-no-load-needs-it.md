@@ -1,6 +1,6 @@
 # No secret is kept while no load needs it
 
-Status: claimed
+Status: open
 Type: task
 
 Operator, 2026-11-30: "Clear test file, remove any unused secrets no secret is needed at this point".

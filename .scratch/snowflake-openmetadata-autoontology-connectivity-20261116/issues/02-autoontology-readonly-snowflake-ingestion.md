@@ -1,6 +1,6 @@
 # Connect AutoOntology to the approved Snowflake surface
 
-Status: claimed
+Status: open
 Owner: Claude (operator, 2026-11-17: "take over Unresolved integration and safety gaps remain documented in docs/handoff-connectivity-claude.md"; the handoff's findings are the parts below).
 Type: task
 

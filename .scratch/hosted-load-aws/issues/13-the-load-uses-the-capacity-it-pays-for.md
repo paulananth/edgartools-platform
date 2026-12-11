@@ -1,6 +1,6 @@
 # The load uses the capacity it pays for
 
-Status: claimed
+Status: open
 Type: task
 
 Operator, 2026-11-30: "Use the capacity to max all the lanes all workers do not waste".

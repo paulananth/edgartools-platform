@@ -1,6 +1,6 @@
 # Drop and reinitialize the hosted stores
 
-Status: claimed
+Status: resolved
 Type: task
 
 ## Operator rulings
