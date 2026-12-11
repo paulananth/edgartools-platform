@@ -1,4 +1,4 @@
-"""Ticket 47: silver's `company_measure`, built by SQL over `company_line_item` from
+"""Ticket 47: silver's `company_measure`, built by its spec's build over `company_line_item` from
 measures.yaml, one row per company, measure, fiscal year and window. Every name
 and number here is invented."""
 
@@ -11,7 +11,6 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.financials import line_items, measures
 from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import database as silver
 from edgar_warehouse.silver_writer import derived
@@ -138,12 +137,13 @@ def got(rows, company, measure, fiscal_year, window=1):
 
 def test_one_row_per_company_measure_fiscal_year_and_window(built):
     result, asked, rows = built
-    definitions = measures.load()
-    per_year = len(definitions.ratios) + 2 * len(definitions.returns) + len(definitions.series) * len(definitions.windows)
+    definitions = files.load(FOLDER / "measures.yaml")
+    per_year = (len(definitions["ratios"]) + 2 * len(definitions["returns"])
+                + len(definitions["growth_series"]) * len(definitions["growth_windows"]))
     years = {(r["company_key"], r["fiscal_year"]) for r in LINES}
     assert result["inserted"] == len(rows) == per_year * len(years)
     assert asked == [{k for k, _ in years}]
-    assert {r["definition_version"] for r in rows.values()} == {definitions.version}
+    assert {r["definition_version"] for r in rows.values()} == {definitions["version"]}
 
 
 def test_a_ratio_and_its_reasons(built):
@@ -184,8 +184,8 @@ def test_roic_after_tax_on_its_own_rate_or_the_statutory_rate(built):
     assert got(rows, GROWING, "roic_average", 2025) == (Decimal("0.6"), None)
     assert got(rows, GROWING, "roic_beginning", 2025) == (Decimal("0.75"), None)
     assert rows[(GROWING, "roic_beginning", 2025, 1)]["inputs"][("return", "tax_rate")]["basis"] == "filed"
-    rate = next(Decimal(r["value"]) for r in line_items.published("corporate-tax-rates", "1")
-                if r["code"] == "US:2025") / 100
+    pin = files.load(FOLDER / "silver-company-measure.yaml")["build"]["values"]["tax_rate"]["from"]
+    rate = next(Decimal(r["value"]) for r in files.published_reference(pin) if r["code"] == "US:2025") / 100
     assert got(rows, STATUTORY, "roic_beginning", 2025) == (round(1 - rate, 10), None)
     assert rows[(STATUTORY, "roic_beginning", 2025, 1)]["inputs"][("return", "tax_rate")]["basis"] == "statutory: US"
     assert got(rows, NO_PLACE, "roic_average", 2025) == (None, "no country of incorporation")
