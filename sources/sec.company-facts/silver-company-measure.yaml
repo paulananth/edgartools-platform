@@ -1,7 +1,7 @@
 # The silver table of the fundamental measures (ticket 47; ticket 43's spec,
 # keyed on company_key as ticket 46 corrected it): one row per company, measure,
-# fiscal year and window, built by SQL over company_line_item from measures.yaml
-# (edgar_warehouse/financials/measures.py; ticket 39: "Stored, built from silver").
+# fiscal year and window, built over company_line_item from measures.yaml by the
+# build below (ticket 39: "Stored, built from silver").
 table: company_measure
 definition: "One fundamental measure of a company for one fiscal year and window, computed from its line items."
 grain: "one row per company, measure, fiscal year and window"
@@ -100,3 +100,493 @@ checks:
   reason: null_reason
   on_fail: flag
   why: A value is empty only with a stated reason, and a stated reason means an empty value (completeness).
+# The measures, declared as data and evaluated by the engine one company at a time: measures.yaml's lists, the
+# company's statement format and country from its Company master, and the RDM tax rates and place codes.
+build:
+  reads: [company_line_item, company_fact]
+  partition: company_key
+  values:
+    version: {type: VARCHAR, from: {file: measures.yaml, at: version}}
+    financial_services_sic:
+      columns: [{name: low, type: VARCHAR}, {name: high, type: VARCHAR}]
+      from: {file: measures.yaml, at: financial_services_sic}
+    not_fs:
+      columns: [{name: measure, type: VARCHAR}]
+      from: {file: measures.yaml, at: not_for_financial_services}
+    ratio_def:
+      columns: [{name: measure, type: VARCHAR}, {name: numerator, type: VARCHAR}, {name: denominator, type: VARCHAR}]
+      from: {file: measures.yaml, at: ratios}
+    return_def:
+      columns: [{name: name, type: VARCHAR}, {name: return, type: VARCHAR}, {name: balance, type: VARCHAR}]
+      from: {file: measures.yaml, at: returns}
+    growth_series:
+      columns: [{name: line_item, type: VARCHAR}]
+      from: {file: measures.yaml, at: growth_series}
+    growth_window:
+      columns: [{name: window_years, type: BIGINT}]
+      from: {file: measures.yaml, at: growth_windows}
+    return_form:  # a return on the average of the year's and the prior year's balance, or on the prior year's
+      columns: [{name: form, type: VARCHAR}]
+      rows: [[average], [beginning]]
+    one_year:
+      columns: [{name: window_years, type: BIGINT}]
+      rows: [[1]]
+    financial_taxonomy:
+      columns: [{name: taxonomy, type: VARCHAR}]
+      rows: [[us-gaap], [ifrs-full]]
+    annual_least_days: {type: BIGINT, value: 364}  # an annual period, counting its first and last day
+    annual_most_days: {type: BIGINT, value: 371}
+    fiscal_month: {type: BIGINT, value: 6}  # Compustat FYEAR: an end in January to May is the previous year's
+    tax_rate:  # each country's statutory rate in force from valid_from to valid_to, a percent
+      columns: [{name: country, type: VARCHAR, field: parent_code}, {name: level, type: VARCHAR},
+                {name: valid_from, type: DATE}, {name: valid_to, type: DATE},
+                {name: percent, type: 'DECIMAL(10,6)', field: value}]
+      from: {code_set: corporate-tax-rates, version: '1',
+             sha256: c8a45e31b51602d5731f4443f8e18dd6f2a04b7869a558e055d1a3a77d6ebc7a}
+    place:  # each SEC place code and the ISO 3166 code it is, a country or a subdivision of one
+      columns: [{name: code, type: VARCHAR}, {name: iso, type: VARCHAR, field: crosswalk.iso-3166},
+                {name: match, type: VARCHAR, field: crosswalk.iso-3166.match}]
+      from: {code_set: sec-place-codes, version: '1',
+             sha256: 36270dc9e924128f1338ecee2fd4684f2c13b35303e634f49fabae9213759f00}
+    country:
+      columns: [{name: code, type: VARCHAR}, {name: level, type: VARCHAR}]
+      from: {code_set: iso-3166-countries, version: '1',
+             sha256: be2cac317a9cfe8f31ab7e3124f42d5d84d93aefd3789f42d1d78b1e1302f052}
+  lookups:
+    company:  # each filer's SIC and place of incorporation; a filer with no Company master has no row
+      source_code: sec.company.v1
+      fields: [sic, state_of_incorporation]
+      keys: {table: company_line_item, column: company_key}
+  steps:
+  # Each place code's country: the ISO code it is exactly, a subdivision (US-PA) read as its country.
+  - name: place_country
+    query:
+      from: {source: place, as: p}
+      join:
+      - source: country
+        as: c
+        'on':
+          and:
+          - {eq: [c.level, {text: country}]}
+          - {or: [{eq: [c.code, p.iso]}, {like: [p.iso, {concat: [c.code, {text: '-%'}]}]}]}
+      where: {eq: [p.match, {text: exact}]}
+      columns: [{code: p.code}, {country: c.code}]
+  # Each filer's statement format (Compustat's financial services or industrial, from its SIC) and country.
+  - name: filer
+    query:
+      from: {source: company, as: l}
+      join: [{source: place_country, as: pc, left: true, 'on': {eq: [pc.code, l.state_of_incorporation]}}]
+      columns:
+      - company_key: l.key
+      - format:
+          case:
+            when:
+            - - exists:
+                  from: {source: financial_services_sic, as: s}
+                  where: {and: [{like: [l.sic, {text: ____}]}, {between: [l.sic, s.low, s.high]}]}
+                  columns: [{low: s.low}]
+              - {text: financial services}
+            else: {text: industrial}
+      - country: pc.country
+  - name: rate
+    query:
+      from: {source: tax_rate, as: t}
+      where: {and: [{eq: [t.level, {text: year}]}, {not: {is_null: t.percent}}]}
+      columns: [{country: t.country}, {valid_from: t.valid_from}, {valid_to: t.valid_to}, {rate: {div: [t.percent, 100]}}]
+  # Each fiscal year once, at its end.
+  - name: fiscal
+    query:
+      from: {source: company_line_item, as: i}
+      group_by: [i.company_key, i.fiscal_year]
+      columns: [{company_key: i.company_key}, {fiscal_year: i.fiscal_year}, {period_end: {max: i.period_end}}]
+  # Free cash flow: operating cash flow less capital expenditure, in one currency (non-GAAP).
+  - name: fcf
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - source: company_line_item
+        as: o
+        left: true
+        'on': {and: [{eq: [o.company_key, y.company_key]}, {eq: [o.fiscal_year, y.fiscal_year]}, {eq: [o.line_item, {text: ocf}]}]}
+      - source: company_line_item
+        as: c
+        left: true
+        'on': {and: [{eq: [c.company_key, y.company_key]}, {eq: [c.fiscal_year, y.fiscal_year]}, {eq: [c.line_item, {text: capex}]}]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - line_item: {text: fcf}
+      - value:
+          case:
+            when:
+            - [{eq: [o.currency, c.currency]}, {sub: [o.value, c.value]}]
+            - [{and: [{is_null: o.currency}, {is_null: c.currency}]}, {sub: [o.value, c.value]}]
+      - currency: o.currency
+      - concept: {text: computed}
+      - accession_number: {cast: [null, VARCHAR]}
+      - reason:
+          case:
+            when:
+            - - and:
+                - {not: {is_null: o.value}}
+                - {not: {is_null: c.value}}
+                - {not: {eq: [o.currency, c.currency]}}
+              - {text: mixed currencies}
+            - - and: [{not: {is_null: o.value}}, {not: {is_null: c.value}}, {is_null: o.currency}, {not: {is_null: c.currency}}]
+              - {text: mixed currencies}
+            - - and: [{not: {is_null: o.value}}, {not: {is_null: c.value}}, {not: {is_null: o.currency}}, {is_null: c.currency}]
+              - {text: mixed currencies}
+  # ROIC's tax rate: income tax over pretax income, else the country's statutory rate in force at the year's end.
+  - name: taxed
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: filer, as: f, left: true, 'on': {eq: [f.company_key, y.company_key]}}
+      - source: company_line_item
+        as: oi
+        left: true
+        'on': {and: [{eq: [oi.company_key, y.company_key]}, {eq: [oi.fiscal_year, y.fiscal_year]}, {eq: [oi.line_item, {text: operating_income}]}]}
+      - source: company_line_item
+        as: pre
+        left: true
+        'on': {and: [{eq: [pre.company_key, y.company_key]}, {eq: [pre.fiscal_year, y.fiscal_year]}, {eq: [pre.line_item, {text: pretax_income}]}]}
+      - source: company_line_item
+        as: tax
+        left: true
+        'on': {and: [{eq: [tax.company_key, y.company_key]}, {eq: [tax.fiscal_year, y.fiscal_year]}, {eq: [tax.line_item, {text: income_tax}]}]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - period_end: y.period_end
+      - oi: oi.value
+      - currency: oi.currency
+      - country: f.country
+      - missing: {or: [{is_null: oi.value}, {is_null: pre.value}, {is_null: tax.value}]}
+      - own_rate:
+          case:
+            when:
+            - - {gt: [pre.value, 0]}
+              - case:
+                  when: [[{between: [{div: [tax.value, pre.value]}, 0, 1]}, {div: [tax.value, pre.value]}]]
+  - name: operating_income_after_tax
+    query:
+      from: {source: taxed, as: t}
+      join:
+      - source: rate
+        as: r
+        left: true
+        'on': {and: [{eq: [r.country, t.country]}, {between: [t.period_end, r.valid_from, r.valid_to]}]}
+      columns:
+      - company_key: t.company_key
+      - fiscal_year: t.fiscal_year
+      - line_item: {text: operating_income_after_tax}
+      - value: {mul: [t.oi, {sub: [1, {coalesce: [t.own_rate, r.rate]}]}]}
+      - currency: t.currency
+      - concept: {text: computed}
+      - accession_number: {cast: [null, VARCHAR]}
+      - reason:
+          case:
+            when:
+            - [t.missing, {text: no concept filed}]
+            - [{and: [{is_null: t.own_rate}, {is_null: t.country}]}, {text: no country of incorporation}]
+            - [{and: [{is_null: t.own_rate}, {is_null: r.rate}]}, {text: no statutory rate for the country and year}]
+      - tax_rate: {round: [{coalesce: [t.own_rate, r.rate]}, 10]}
+      - rate_source:
+          case:
+            when:
+            - [{not: {is_null: t.own_rate}}, {text: filed}]
+            - [{not: {is_null: r.rate}}, {concat: [{text: 'statutory: '}, t.country]}]
+  # Invested capital: debt + equity - cash, the three in one currency.
+  - name: invested_capital
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - source: company_line_item
+        as: d
+        left: true
+        'on': {and: [{eq: [d.company_key, y.company_key]}, {eq: [d.fiscal_year, y.fiscal_year]}, {eq: [d.line_item, {text: total_debt}]}]}
+      - source: company_line_item
+        as: e
+        left: true
+        'on': {and: [{eq: [e.company_key, y.company_key]}, {eq: [e.fiscal_year, y.fiscal_year]}, {eq: [e.line_item, {text: book_value}]}]}
+      - source: company_line_item
+        as: c
+        left: true
+        'on': {and: [{eq: [c.company_key, y.company_key]}, {eq: [c.fiscal_year, y.fiscal_year]}, {eq: [c.line_item, {text: cash}]}]}
+      columns:
+      - company_key: y.company_key
+      - fiscal_year: y.fiscal_year
+      - line_item: {text: invested_capital}
+      - value:
+          case:
+            when:
+            - - {and: [{eq: [d.currency, e.currency]}, {eq: [e.currency, c.currency]}]}
+              - {sub: [{add: [d.value, e.value]}, c.value]}
+            - - {and: [{is_null: d.currency}, {is_null: e.currency}, {is_null: c.currency}]}
+              - {sub: [{add: [d.value, e.value]}, c.value]}
+      - currency: e.currency
+      - concept: {text: computed}
+      - accession_number: {cast: [null, VARCHAR]}
+      - reason:
+          case:
+            when:
+            - - and:
+                - {not: {is_null: d.value}}
+                - {not: {is_null: e.value}}
+                - {not: {is_null: c.value}}
+                - not:
+                    or:
+                    - {and: [{eq: [d.currency, e.currency]}, {eq: [e.currency, c.currency]}]}
+                    - {and: [{is_null: d.currency}, {is_null: e.currency}, {is_null: c.currency}]}
+              - {text: mixed currencies}
+  # Every figure a measure reads: each line item, and each computed input (empty with its reason when it could not be).
+  - name: series
+    union:
+    - from: {source: company_line_item, as: i}
+      columns: [{company_key: i.company_key}, {fiscal_year: i.fiscal_year}, {line_item: i.line_item}, {value: i.value},
+                {currency: i.currency}, {concept: i.concept}, {accession_number: i.accession_number},
+                {reason: {cast: [null, VARCHAR]}}]
+    - from: {source: fcf, as: f}
+      columns: [{company_key: f.company_key}, {fiscal_year: f.fiscal_year}, {line_item: f.line_item}, {value: f.value},
+                {currency: f.currency}, {concept: f.concept}, {accession_number: f.accession_number}, {reason: f.reason}]
+    - from: {source: operating_income_after_tax, as: o}
+      columns: [{company_key: o.company_key}, {fiscal_year: o.fiscal_year}, {line_item: o.line_item},
+                {value: {case: {when: [[{is_null: o.reason}, o.value]]}}},
+                {currency: o.currency}, {concept: o.concept}, {accession_number: o.accession_number}, {reason: o.reason}]
+    - from: {source: invested_capital, as: c}
+      columns: [{company_key: c.company_key}, {fiscal_year: c.fiscal_year}, {line_item: c.line_item}, {value: c.value},
+                {currency: c.currency}, {concept: c.concept}, {accession_number: c.accession_number}, {reason: c.reason}]
+  # A fiscal year that holds two annual periods (the year end moved).
+  - name: annual_end
+    query:
+      from: {source: company_fact, as: f}
+      join: [{source: financial_taxonomy, as: x, 'on': {eq: [x.taxonomy, f.taxonomy]}}]
+      where:
+        and:
+        - {not: {is_null: f.period_start}}
+        - {between: [{add: [{days_between: [f.period_start, f.period_end]}, 1]}, annual_least_days, annual_most_days]}
+      distinct: true
+      columns:
+      - company_key: f.company_key
+      - period_end: f.period_end
+      - fiscal_year:
+          case:
+            when: [[{ge: [{month: f.period_end}, fiscal_month]}, {year: f.period_end}]]
+            else: {sub: [{year: f.period_end}, 1]}
+  - name: two_ends
+    query:
+      from: {source: annual_end, as: a}
+      group_by: [a.company_key, a.fiscal_year]
+      having: {gt: [{count: '*'}, 1]}
+      columns: [{company_key: a.company_key}, {fiscal_year: a.fiscal_year}]
+  # Why an earlier year a measure needs has no figure: a year with an annual period is "missing year"; a year with
+  # none is "fiscal year changed" when the year end moved around the gap (the month a year ends in, a 52/53-week
+  # drift into early January read as December), else "missing year".
+  - name: gap_window
+    union:
+    - {from: {source: growth_window, as: w}, columns: [{window_years: w.window_years}]}
+    - {from: {source: one_year, as: o}, columns: [{window_years: o.window_years}]}
+  - name: gap_prior
+    query:
+      from: {source: fiscal, as: y}
+      join: [{source: gap_window, as: n, 'on': true}]
+      distinct: true
+      columns: [{company_key: y.company_key}, {prior: {sub: [y.fiscal_year, n.window_years]}}]
+  - name: gap_before
+    query:
+      from: {source: gap_prior, as: c}
+      join: [{source: fiscal, as: f, 'on': {and: [{eq: [f.company_key, c.company_key]}, {lt: [f.fiscal_year, c.prior]}]}}]
+      group_by: [c.company_key, c.prior]
+      columns: [{company_key: c.company_key}, {prior: c.prior}, {fiscal_year: {max: f.fiscal_year}}]
+  - name: gap_after
+    query:
+      from: {source: gap_prior, as: c}
+      join: [{source: fiscal, as: f, 'on': {and: [{eq: [f.company_key, c.company_key]}, {gt: [f.fiscal_year, c.prior]}]}}]
+      group_by: [c.company_key, c.prior]
+      columns: [{company_key: c.company_key}, {prior: c.prior}, {fiscal_year: {min: f.fiscal_year}}]
+  - name: gap
+    query:
+      from: {source: gap_prior, as: c}
+      join:
+      - {source: fiscal, as: p, left: true, 'on': {and: [{eq: [p.company_key, c.company_key]}, {eq: [p.fiscal_year, c.prior]}]}}
+      - {source: gap_before, as: b, left: true, 'on': {and: [{eq: [b.company_key, c.company_key]}, {eq: [b.prior, c.prior]}]}}
+      - {source: fiscal, as: lo, left: true, 'on': {and: [{eq: [lo.company_key, c.company_key]}, {eq: [lo.fiscal_year, b.fiscal_year]}]}}
+      - {source: gap_after, as: a, left: true, 'on': {and: [{eq: [a.company_key, c.company_key]}, {eq: [a.prior, c.prior]}]}}
+      - {source: fiscal, as: hi, left: true, 'on': {and: [{eq: [hi.company_key, c.company_key]}, {eq: [hi.fiscal_year, a.fiscal_year]}]}}
+      columns:
+      - company_key: c.company_key
+      - prior: c.prior
+      - reason:
+          case:
+            when:
+            - [{or: [{not: {is_null: p.fiscal_year}}, {is_null: lo.fiscal_year}, {is_null: hi.fiscal_year}]}, {text: missing year}]
+            - - or:
+                - {ne: [{month: {add_days: [lo.period_end, -7]}}, {month: {add_days: [hi.period_end, -7]}}]}
+                - exists:
+                    from: {source: two_ends, as: t}
+                    where: {and: [{eq: [t.company_key, c.company_key]}, {between: [t.fiscal_year, lo.fiscal_year, hi.fiscal_year]}]}
+                    columns: [{fiscal_year: t.fiscal_year}]
+              - {text: fiscal year changed}
+            else: {text: missing year}
+  # One year's numerator over its denominator. Each null reason in order: the format, a missing input (its own
+  # reason, if it could not be computed), mixed currencies, the denominator. A figure with no currency (a share
+  # count) is never mixed.
+  - name: ratio
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: ratio_def, as: m, 'on': true}
+      - {source: filer, as: f, left: true, 'on': {eq: [f.company_key, y.company_key]}}
+      - {source: not_fs, as: nf, left: true, 'on': {eq: [nf.measure, m.measure]}}
+      - source: series
+        as: t
+        left: true
+        'on': {and: [{eq: [t.company_key, y.company_key]}, {eq: [t.fiscal_year, y.fiscal_year]}, {eq: [t.line_item, m.numerator]}]}
+      - source: series
+        as: b
+        left: true
+        'on': {and: [{eq: [b.company_key, y.company_key]}, {eq: [b.fiscal_year, y.fiscal_year]}, {eq: [b.line_item, m.denominator]}]}
+      columns:
+      - company_key: y.company_key
+      - measure: m.measure
+      - fiscal_year: y.fiscal_year
+      - window_years: 1
+      - null_reason:
+          case:
+            when:
+            - [{and: [{not: {is_null: nf.measure}}, {eq: [f.format, {text: financial services}]}]}, {text: not meaningful for financial services}]
+            - [{and: [{not: {is_null: nf.measure}}, {is_null: f.format}]}, {text: statement format unknown}]
+            - [{is_null: t.value}, {coalesce: [t.reason, {text: no concept filed}]}]
+            - [{is_null: b.value}, {coalesce: [b.reason, {text: no concept filed}]}]
+            - [{ne: [t.currency, b.currency]}, {text: mixed currencies}]
+            - [{le: [b.value, 0]}, {text: denominator zero or negative}]
+      - value: {case: {when: [[{gt: [b.value, 0]}, {div: [t.value, b.value]}]]}}
+      - currency: {case: {when: [[{is_null: b.currency}, t.currency]]}}
+  # A return on the average of the year's and the prior year's balance, or on the prior year's.
+  - name: return_measure
+    query:
+      from: {source: return_def, as: r}
+      join: [{source: return_form, as: f, 'on': true}]
+      columns: [{measure: {concat: [r.name, {text: _}, f.form]}}, {form: f.form}, {top: r.return}, {balance: r.balance}]
+  - name: return_parts
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: return_measure, as: m, 'on': true}
+      - {source: filer, as: f, left: true, 'on': {eq: [f.company_key, y.company_key]}}
+      - {source: not_fs, as: nf, left: true, 'on': {eq: [nf.measure, m.measure]}}
+      - source: series
+        as: t
+        left: true
+        'on': {and: [{eq: [t.company_key, y.company_key]}, {eq: [t.fiscal_year, y.fiscal_year]}, {eq: [t.line_item, m.top]}]}
+      - source: series
+        as: n
+        left: true
+        'on': {and: [{eq: [n.company_key, y.company_key]}, {eq: [n.fiscal_year, y.fiscal_year]}, {eq: [n.line_item, m.balance]}]}
+      - source: series
+        as: p
+        left: true
+        'on': {and: [{eq: [p.company_key, y.company_key]}, {eq: [p.fiscal_year, {sub: [y.fiscal_year, 1]}]}, {eq: [p.line_item, m.balance]}]}
+      - source: gap
+        as: g
+        left: true
+        'on': {and: [{eq: [g.company_key, y.company_key]}, {eq: [g.prior, {sub: [y.fiscal_year, 1]}]}]}
+      columns:
+      - company_key: y.company_key
+      - measure: m.measure
+      - fiscal_year: y.fiscal_year
+      - not_fs: {not: {is_null: nf.measure}}
+      - format: f.format
+      - top: t.value
+      - top_reason: t.reason
+      - balance: n.value
+      - balance_reason: n.reason
+      - prior_balance: p.value
+      - prior_reason: p.reason
+      - gap_reason: g.reason
+      - mixed: {or: [{ne: [t.currency, n.currency]}, {ne: [n.currency, p.currency]}, {ne: [t.currency, p.currency]}]}
+      - bottom: {case: {when: [[{eq: [m.form, {text: average}]}, {div: [{add: [n.value, p.value]}, 2]}]], else: p.value}}
+  - name: returned
+    query:
+      from: {source: return_parts, as: r}
+      columns:
+      - company_key: r.company_key
+      - measure: r.measure
+      - fiscal_year: r.fiscal_year
+      - window_years: 1
+      - null_reason:
+          case:
+            when:
+            - [{and: [r.not_fs, {eq: [r.format, {text: financial services}]}]}, {text: not meaningful for financial services}]
+            - [{and: [r.not_fs, {is_null: r.format}]}, {text: statement format unknown}]
+            - [{is_null: r.top}, {coalesce: [r.top_reason, {text: no concept filed}]}]
+            - [{is_null: r.balance}, {coalesce: [r.balance_reason, {text: no concept filed}]}]
+            - [{is_null: r.prior_balance}, {coalesce: [r.prior_reason, r.gap_reason]}]
+            - [r.mixed, {text: mixed currencies}]
+            - [{le: [r.bottom, 0]}, {text: denominator zero or negative}]
+      - value: {case: {when: [[{gt: [r.bottom, 0]}, {div: [r.top, r.bottom]}]]}}
+      - currency: {cast: [null, VARCHAR]}
+  # Compound annual growth over exactly window_years years: (end / start)^(1/n) - 1.
+  - name: growth_measure
+    query:
+      from: {source: growth_series, as: s}
+      join: [{source: growth_window, as: w, 'on': true}]
+      columns: [{measure: {concat: [s.line_item, {text: _cagr}]}}, {line_item: s.line_item}, {window_years: w.window_years}]
+  - name: growth
+    query:
+      from: {source: fiscal, as: y}
+      join:
+      - {source: growth_measure, as: m, 'on': true}
+      - source: series
+        as: e
+        left: true
+        'on': {and: [{eq: [e.company_key, y.company_key]}, {eq: [e.fiscal_year, y.fiscal_year]}, {eq: [e.line_item, m.line_item]}]}
+      - source: series
+        as: s
+        left: true
+        'on': {and: [{eq: [s.company_key, y.company_key]}, {eq: [s.fiscal_year, {sub: [y.fiscal_year, m.window_years]}]},
+                     {eq: [s.line_item, m.line_item]}]}
+      - source: gap
+        as: g
+        left: true
+        'on': {and: [{eq: [g.company_key, y.company_key]}, {eq: [g.prior, {sub: [y.fiscal_year, m.window_years]}]}]}
+      columns:
+      - company_key: y.company_key
+      - measure: m.measure
+      - fiscal_year: y.fiscal_year
+      - window_years: m.window_years
+      - null_reason:
+          case:
+            when:
+            - [{is_null: e.value}, {coalesce: [e.reason, {text: no concept filed}]}]
+            - [{is_null: s.value}, {coalesce: [s.reason, g.reason]}]
+            - [{ne: [s.currency, e.currency]}, {text: mixed currencies}]
+            - [{or: [{le: [s.value, 0]}, {le: [e.value, 0]}]}, {text: not meaningful}]
+      - value:
+          case:
+            when:
+            - - {and: [{gt: [s.value, 0]}, {gt: [e.value, 0]}]}
+              - {sub: [{exp: {div: [{ln: {div: [e.value, s.value]}}, m.window_years]}}, 1]}
+      - currency: {cast: [null, VARCHAR]}
+  - name: measured
+    union:
+    - from: {source: ratio, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
+                {window_years: r.window_years}, {null_reason: r.null_reason}, {value: r.value}, {currency: r.currency}]
+    - from: {source: returned, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
+                {window_years: r.window_years}, {null_reason: r.null_reason}, {value: r.value}, {currency: r.currency}]
+    - from: {source: growth, as: r}
+      columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
+                {window_years: r.window_years}, {null_reason: r.null_reason}, {value: r.value}, {currency: r.currency}]
+  select:
+    from: {source: measured, as: m}
+    columns:
+    - company_key: m.company_key
+    - measure: m.measure
+    - fiscal_year: m.fiscal_year
+    - window_years: m.window_years
+    - value: {case: {when: [[{is_null: m.null_reason}, {round: [m.value, 10]}]]}}
+    - currency: {case: {when: [[{is_null: m.null_reason}, m.currency]]}}
+    - null_reason: m.null_reason
+    - definition_version: version

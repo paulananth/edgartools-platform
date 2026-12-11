@@ -155,10 +155,10 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   the latest-filed series.
 - **Proved** per measure and per null reason against the hand-computed answer key
   (`.scratch/company-financials/answer-key/`).
-- **Built as SQL over the line items**: `measures.yaml` names each
-  ratio, return and growth series; `company_measure` is rebuilt whole from
-  `company_line_item`, and reads `company_fact` only to find a year that holds
-  two annual periods.
+- **Built by its spec over the line items**: `measures.yaml` names each
+  ratio, return and growth series, read by `company_measure`'s spec as values; the
+  engine evaluates the build one company at a time over `company_line_item`, and
+  reads `company_fact` only to find a year that holds two annual periods.
 - **One list of null reasons**, the same in the spec, the code and the answer
   key: no concept filed, missing year, fiscal year changed, mixed currencies,
   denominator zero or negative, not meaningful (growth from or to zero or less),
@@ -168,14 +168,16 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   its denominator. A computed input (free cash flow, invested capital) whose parts
   are in two currencies is missing with the reason "mixed currencies", never
   "no concept filed". A new reason is added to all three at once.
-- **The statement format and country come from the Company master**, read in
-  Python and passed to the SQL as rows (MDM and silver are separate databases).
+- **The statement format and country come from the Company master**: the build's
+  lookup reads each filer's SIC and place of incorporation (MDM and silver are
+  separate databases); the place code's country and the statutory rates are RDM's
+  pinned `sec-place-codes`, `iso-3166-countries` and `corporate-tax-rates`.
   A filer with no Company master has no format: a measure that depends on it is
   null, "statement format unknown"; every other measure is computed.
-- **Work a growth rate at 40 places**: PostgreSQL's `ln` and `exp` keep about
-  16 digits by default, which misses the tenth decimal on a large rate (one in
-  the 368-company cohort). Compare with an answer key rounded once, as silver
-  stores it: a key rounded to 12 places and then to 10 moves the last digit.
+- **Work a growth rate well past 10 places**: the engine's `ln` and `exp` keep 60
+  digits; 16 digits miss the tenth decimal on a large rate (one in the 368-company
+  cohort). Compare with an answer key rounded once, as silver stores it: a key
+  rounded to 12 places and then to 10 moves the last digit.
 
 Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.md`, section 3.
 

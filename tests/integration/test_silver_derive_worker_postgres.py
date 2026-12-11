@@ -15,6 +15,7 @@ from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.financials import measures
 from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import database as silver
+from edgar_warehouse.silver_writer import derived
 from edgar_warehouse.silver_writer.cli import spec_file
 from edgar_warehouse.silver_writer.sink import PostgresSink
 from edgar_warehouse.silver_writer.writer import land
@@ -31,7 +32,8 @@ TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-compa
 
 
 # A table whose spec declares its build: the unit names the table and the table it reads, and no build.
-DECLARED = {"company_line_item": "company_fact", "company_line_item_input": "company_fact"}
+DECLARED = {"company_line_item": "company_fact", "company_line_item_input": "company_fact",
+            "company_measure": "company_line_item"}
 
 
 def envelope(unit, checks=("silver.derived",)):
@@ -62,6 +64,8 @@ def silver_store(postgres, monkeypatch):
         monkeypatch.setattr(runtime, "dispose", lambda: None)
         monkeypatch.setattr(measures, "from_company", lambda mdm, keys: {k: measure_tests.COMPANIES[k] for k in keys
                                                                          if k in measure_tests.COMPANIES})
+        monkeypatch.setattr(derived, "masters", lambda mdm, source, keys, fields: {
+            k: dict(zip(fields, measure_tests.COMPANIES[k])) for k in keys if k in measure_tests.COMPANIES})
         yield runtime
 
 
@@ -94,15 +98,17 @@ def test_the_verifier_refuses_a_table_that_no_longer_matches_its_receipt(silver_
 def test_a_build_without_the_master_database_is_refused(silver_store, monkeypatch):
     monkeypatch.setattr(silver_derive, "engines", lambda: (silver_store, None))
     with pytest.raises(ValueError, match="reads each company.s master: source the loader file"):
-        silver_derive.execute(envelope("measures"), Artifacts())
+        silver_derive.execute(envelope("measure_inputs"), Artifacts())
+    with pytest.raises(ValueError, match="reads its keys' masters \\(company\\): source the loader file"):
+        silver_derive.execute(envelope("company_measure"), Artifacts())
 
 
 def test_measures_are_rebuilt_from_the_line_items(silver_store):
     land(PostgresSink(silver_store), "company_line_item", copy.deepcopy(measure_tests.LINES))
     store = Artifacts()
-    out = silver_derive.execute(envelope("measures"), store)
+    out = silver_derive.execute(envelope("company_measure"), store)
     assert json.loads(store.written[out["uri"]])["rows"] > 0
-    assert silver_derive.check({**envelope("measures"), "candidate": {"uri": out["uri"], "sha256": "x"}}, store)[0] == {
+    assert silver_derive.check({**envelope("company_measure"), "candidate": {"uri": out["uri"], "sha256": "x"}}, store)[0] == {
         "silver.derived": True}
 
 
@@ -126,8 +132,6 @@ def test_an_unknown_build_or_check_is_refused(silver_store):
 
 
 def test_a_build_that_gives_no_rows_from_a_source_that_holds_rows_is_refused(silver_store, monkeypatch):
-    from edgar_warehouse.silver_writer import derived
-
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
     checked(monkeypatch, derived, "run", lambda *a, **k: {})  # a build that wrote nothing
     with pytest.raises(ValueError, match="is empty although"):
@@ -135,9 +139,9 @@ def test_a_build_that_gives_no_rows_from_a_source_that_holds_rows_is_refused(sil
 
 
 def test_a_unit_that_names_other_tables_than_its_build_is_refused(silver_store):
-    wrong = envelope("measures")
+    wrong = envelope("measure_inputs")
     wrong["keys"]["reads"] = "company_fact"
-    with pytest.raises(ValueError, match="writes company_measure and reads company_line_item"):
+    with pytest.raises(ValueError, match="writes company_measure_input and reads company_line_item"):
         silver_derive.execute(wrong, Artifacts())
     declared = envelope("company_line_item")
     declared["keys"]["reads"] = "company_line_item"
@@ -384,8 +388,6 @@ def test_a_rebuild_of_a_store_with_no_facts_builds_nothing(silver_store):
 
 
 def test_a_rebuild_builds_a_table_with_the_tables_taking_its_steps_from_one_evaluation(silver_store, monkeypatch):
-    from edgar_warehouse.silver_writer import derived
-
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
     evaluated, evaluate = [], derived.evaluate
 

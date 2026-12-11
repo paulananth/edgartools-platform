@@ -48,17 +48,18 @@ def test_the_silver_target_reads_lands_derives_and_records_each_file(tmp_path):
     assert land["keys"]["table"] == "company_fact" and land["keys"]["silver"] == "company_fact"
     assert land["input"] == {"from": {"step": "facts", "key": read["keys"]["unit"]}}
     assert land["output"].endswith(f"/land/{read['keys']['unit']}.json")
-    for name in ("measures", "measure_inputs"):  # a Python build: its unit names it
+    for name in ("measure_inputs",):  # a Python build: its unit names it
         (derive,) = steps[name]
         assert derive["keys"]["build"] == name
         assert Artifacts().json(derive["input"]) == {"version": 1, "build": name, "silver": derive["keys"]["silver"],
                                                      "reads": derive["keys"]["reads"]}
     # Declared in their specs: each unit names the table it writes and the table it reads, and no build.
-    for name, table in (("splits", "company_split"), ("line_items", "company_line_item"),
-                        ("line_item_inputs", "company_line_item_input")):
+    for name, table, reads in (("splits", "company_split", "company_fact"), ("line_items", "company_line_item", "company_fact"),
+                               ("line_item_inputs", "company_line_item_input", "company_fact"),
+                               ("measures", "company_measure", "company_line_item")):
         (derive,) = steps[name]
         assert "build" not in derive["keys"]
-        assert Artifacts().json(derive["input"]) == {"version": 1, "silver": table, "reads": "company_fact"}
+        assert Artifacts().json(derive["input"]) == {"version": 1, "silver": table, "reads": reads}
     recorded = Artifacts().json(steps["processed"][0]["input"])["files"]
     assert [f["key"] for f in recorded] == [key(42), key(43)]
 

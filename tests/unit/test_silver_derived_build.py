@@ -158,6 +158,21 @@ def test_a_spec_file_reads_its_values_from_the_rules_file_it_names(tmp_path):
     checked(spec_file(path, None))
 
 
+def test_a_list_of_plain_values_is_a_one_column_table(tmp_path):
+    from edgar_warehouse.rules import files
+
+    (tmp_path / "kept.yaml").write_text("kept: [a, c]\n")
+    spec = changed(values={"kept": {"columns": [{"name": "pair_key", "type": "VARCHAR"}],
+                                    "from": {"file": "kept.yaml", "at": "kept"}}})
+    path = tmp_path / "silver-pair-total.yaml"
+    path.write_text(files.dumps(spec))
+    assert spec_file(path, None)["build"]["values"]["kept"]["rows"] == [["a"], ["c"]]
+    spec["build"]["values"]["kept"]["columns"].append({"name": "other", "type": "VARCHAR"})
+    path.write_text(files.dumps(spec))
+    with pytest.raises(Blocked, match="Value kept: a row of kept.yaml's kept is a mapping of pair_key, other: 'a'"):
+        spec_file(path, None)
+
+
 def test_a_file_row_naming_a_column_the_value_does_not_declare_is_refused(tmp_path):
     from edgar_warehouse.rules import files
 

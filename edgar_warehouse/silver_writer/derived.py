@@ -117,7 +117,18 @@ def _from_file(name: str, value: dict, source: dict, folder: Path) -> None:
         if isinstance(row, dict) and set(row) - set(names):
             raise Blocked(f"Value {name}: a row of {source['file']}'s {source['at']} names only "
                           f"{', '.join(names)}: it names {', '.join(sorted(set(row) - set(names)))}")
-    value["rows"] = [[row.get(n) for n in names] if isinstance(row, dict) else row for row in found]
+    rows = []
+    for row in found:
+        if isinstance(row, dict):
+            rows.append([row.get(n) for n in names])
+        elif isinstance(row, list):
+            rows.append(row)
+        elif len(names) == 1:  # a list of plain values is a table of one column
+            rows.append([row])
+        else:
+            raise Blocked(f"Value {name}: a row of {source['file']}'s {source['at']} is a mapping of "
+                          f"{', '.join(names)}: {row!r}")
+    value["rows"] = rows
 
 
 def _from_code_set(name: str, value: dict, pin: dict) -> None:

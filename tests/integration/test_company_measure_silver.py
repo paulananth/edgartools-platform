@@ -13,6 +13,7 @@ from sqlalchemy import text
 from edgar_warehouse.financials import line_items, measures
 from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import database as silver
+from edgar_warehouse.silver_writer import derived
 from edgar_warehouse.silver_writer.cli import spec_file
 from edgar_warehouse.silver_writer.sink import PostgresSink
 from edgar_warehouse.silver_writer.writer import land
@@ -86,8 +87,16 @@ FACTS = [fact(TWO_ENDS, "Revenues", 110, "2023-06-30", "2022-07-01"),
 
 
 @pytest.fixture
-def built(postgres):
+def built(postgres, monkeypatch):
     admin, _ = postgres
+    asked = []
+
+    def masters(mdm, source_code, keys, fields):  # each key's Company master, as MDM holds them
+        assert (source_code, fields) == ("sec.company.v1", ["sic", "state_of_incorporation"])
+        asked.append(keys)
+        return {k: dict(zip(fields, COMPANIES[k])) for k in keys if k in COMPANIES}
+
+    monkeypatch.setattr(derived, "masters", masters)
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
@@ -97,9 +106,7 @@ def built(postgres):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
         land(sink, "company_line_item", copy.deepcopy(LINES))
-        asked = []
-        result = measures.build(runtime, sink,
-                                lambda keys: asked.append(keys) or {k: COMPANIES[k] for k in keys if k in COMPANIES})
+        result = derived.run(runtime, object(), sink, "company_measure", every=True)["company_measure"]
         with runtime.connect() as conn:
             rows = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_measure"))]
         measures.build(runtime, sink, lambda keys: {k: COMPANIES[k] for k in keys if k in COMPANIES},
