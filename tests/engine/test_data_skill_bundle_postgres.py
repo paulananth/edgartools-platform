@@ -236,7 +236,7 @@ body["kinds"] = {"code_set": "mdm-kinds", "version": "test", "sha256": hashlib.s
 env = {**os.environ, "EDGAR_RULES_ROOT": str(folder.resolve())}
 code = """
 from edgar_warehouse.mdm.matching import compare_candidate_records, candidate_paths, candidate_value
-rule = {"pair_comparison": "bundle-invented", "when": [{"primitive": "gleif_entity_eligible@1",
+rule = {"pair_comparison": "bundle-invented", "when": [{"primitive": "right_record_eligible@1",
     "args": {"categories": ["INVENTED"], "entity_statuses": ["ACCEPTED"],
              "refused_registration_statuses": ["REFUSED"]}}]}
 right = {"kind": "bundle-invented-kind", "fields": {

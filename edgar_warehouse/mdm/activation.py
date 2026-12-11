@@ -422,8 +422,8 @@ def _check_waterfall_pass(rule_id: str, rule: dict, tests: list) -> None:
 
     if tests.count("waterfall_pass@1") != 1:
         raise Conflict(f"Waterfall rule {rule_id} is exactly one pass and no other name rule")
-    if not {"gleif_entity_eligible@1", "holds_no_other_lei@1"} <= set(tests):
-        raise Conflict(f"Waterfall rule {rule_id} must test eligibility and the one-LEI veto")
+    if not {"right_record_eligible@1", "holds_no_other_identifier@1"} <= set(tests):
+        raise Conflict(f"Waterfall rule {rule_id} must test the right record's eligibility and the one-identifier veto")
     args = next(t.get("args") or {} for t in rule["when"] if t.get("primitive") == "waterfall_pass@1")
     compare = args.get("compare")
     if (

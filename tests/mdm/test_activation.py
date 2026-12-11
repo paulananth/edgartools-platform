@@ -248,7 +248,7 @@ class TestAnIdentifierRule:
             ),
             (
                 {"when": [{"primitive": "identifier_match@1", "args": {"namespace": "cik"}},
-                          {"primitive": "gleif_entity_eligible@1", "args": {}}]},
+                          {"primitive": "right_record_eligible@1", "args": {}}]},
                 "neither a binding test nor a record test",
             ),
             (
@@ -378,13 +378,13 @@ def test_a_waterfall_pass_with_invalid_arguments_is_refused(changes):
         check_name_binding_rule("company", rule, POLICY["kinds"])
 
 
-def test_a_waterfall_pass_must_keep_the_one_lei_veto():
+def test_a_waterfall_pass_must_keep_the_one_identifier_veto():
     from edgar_warehouse.mdm.activation import check_name_binding_rule
 
     rule = copy.deepcopy(next(r for r in POLICY["kinds"]["company"]["rules"]
                               if r["rule_id"] == "sec-gleif-name-city-or-postcode"))
-    rule["when"] = [t for t in rule["when"] if t["primitive"] != "holds_no_other_lei@1"]
-    with pytest.raises(Conflict, match="one-LEI veto"):
+    rule["when"] = [t for t in rule["when"] if t["primitive"] != "holds_no_other_identifier@1"]
+    with pytest.raises(Conflict, match="one-identifier veto"):
         check_name_binding_rule("company", rule, POLICY["kinds"])
 
 

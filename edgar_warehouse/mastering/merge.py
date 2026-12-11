@@ -507,29 +507,32 @@ def _match_names(store, settings: Settings, records, bound: dict, counts: Counte
         pairs = [(c, h) for c, h in pairs if c["subject"] not in bound and c["subject"] not in named and h["subject"] in bound]
         if not pairs:
             continue
-        reach, lei, candidates = defaultdict(set), {}, {}
+        namespace = matching.comparison_profile(rule)["identifier_namespace"]
+        reach, value, candidates = defaultdict(set), {}, {}
         for (candidate, holder), (passed, flagged) in zip(
                 pairs, matching.compare_candidate_records(rule, [(h, c) for c, h in pairs]), strict=True):
             if passed:
                 reach[candidate["subject"]].add(bound[holder["subject"]])
                 candidates[candidate["subject"]] = candidate
-                lei[candidate["subject"]] = first(candidate["identifiers"]["lei"])
+                value[candidate["subject"]] = first(candidate["identifiers"][namespace])
             elif flagged:
                 counts["cascade_flagged_pair"] += 1
-        store.lock_masters({e for found in reach.values() for e in found})  # read their LEIs as another merge left them
-        held = store.lei_held(sorted({e for found in reach.values() for e in found})) if reach else {}
-        vetoes = any(test["primitive"] == matching.HELD_LEI_TEST for test in rule["when"])
+        store.lock_masters({e for found in reach.values() for e in found})  # read their identifiers as another merge left them
+        held = {entity: found[namespace] for entity, found in store.identifiers_of(
+            {e for found in reach.values() for e in found}, [namespace]).items()} if reach else {}
+        vetoes = any(test["primitive"] == matching.HELD_IDENTIFIER_TEST for test in rule["when"])
         for subject, found in reach.items():
             if len(found) > 1:
                 counts["ambiguous_name_match"] += 1
                 continue
             entity = next(iter(found))
-            if vetoes and held.get(entity, set()) - {lei[subject]}:
+            if vetoes and held.get(entity, set()) - {value[subject]}:
                 continue
-            held.setdefault(entity, set()).add(lei[subject])
-            named[subject], values[subject] = entity, lei[subject]
-            binds.append(_bind_decision(settings, rule, subject, candidates[subject].get("assertion_id"), entity, "name_match lei"))
-    store.add_identifiers([("lei", values[s], e) for s, e in named.items()])
+            held.setdefault(entity, set()).add(value[subject])
+            named[subject], values[subject] = entity, (namespace, value[subject])
+            binds.append(_bind_decision(settings, rule, subject, candidates[subject].get("assertion_id"), entity,
+                                        f"name_match {namespace}"))
+    store.add_identifiers([(*values[s], e) for s, e in named.items()])
     return named
 
 

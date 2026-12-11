@@ -252,9 +252,13 @@ where the name is unique on both sides:
    left one, the left country, the right side's identifier and last update, the
    eligibility test, the reading that counts the right source's names and the
    answer's version. The code names no source and no field, and a pass states
-   its `left_normalizer` and `right_normalizer`. A new pair of sources is a new
-   pair comparison (a block of configuration), and a rule names it with
-   `pair_comparison`; the catalog refuses one that leaves a field out.
+   its `left_normalizer` and `right_normalizer`. Each pass also calls
+   `right_record_eligible@1` (the right record's category, status and
+   registration status) and `holds_no_other_identifier@1` (the left master holds
+   no other identifier of the comparison's namespace); neither names a source. A
+   new pair of sources is a new pair comparison (a block of configuration), and
+   a rule names it with `pair_comparison`; the catalog refuses one that leaves a
+   field out.
    **What a pass compares is declared too** (`pair_passes` in the same file):
    the address (its street lines, postcode and country, and its key), each part
    a pass may name with its field and comparison (`overlap`, `equal`, `postal`,

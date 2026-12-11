@@ -184,8 +184,8 @@ Evidence: [research 03](../../../.scratch/mastering-policy-language/research/03-
 | binding | `compound_key_equal` | `components[] {field, normalizer, comparison ∈ exact|consistent}` | bool |
 | binding | `name_similarity` | `left`, `right`, `normalizer`, `method@version`, `min_score` | bool |
 | name_binding | `waterfall_pass` | `pass`, `compare`, `over_shared`, `refused_flags`, `left_normalizer`, `right_normalizer` | bool: the waterfall pass paired this SEC record with this LEI and its entry says so |
-| name_binding | `gleif_entity_eligible` | `categories`, `entity_statuses`, `refused_registration_statuses` | bool |
-| name_binding | `holds_no_other_lei` | — | veto: the Company already holds another LEI |
+| name_binding | `right_record_eligible` | `categories`, `entity_statuses`, `refused_registration_statuses` | bool |
+| name_binding | `holds_no_other_identifier` | — | veto: the left master holds another value of the pair comparison's identifier (`identifier_namespace`) |
 | survivorship | `select_by_source_rank` | `sources[]` (ordered), `clear_sources[]`, `allow_unknown_effective`, `max_age_days` | winner + retained conflicts |
 
 Why the line sits here: the same words (`TRUST`, `FUND`, `CO`, `HOLDINGS`)
