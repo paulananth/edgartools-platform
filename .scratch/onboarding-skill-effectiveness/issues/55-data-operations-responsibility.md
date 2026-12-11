@@ -1,7 +1,7 @@
 # data-operations: Define one responsibility
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 01, 19, 43, 49
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] List readiness, load and recovery decisions, inputs and outputs in [Decisions, artifacts and handoffs](../../../skills/data-operations/SKILL.md#decisions-artifacts-and-handoffs). Verified against the configured loader, recurring loop and retained local proof. (2026-12-11 12:44 ET)
 - [x] Assign source configuration, store setup, load jobs and control, receipt recovery, worker checks and catalog publication to their owners. Verified the reciprocal [shared index](../../../skills/data-platform/OWNERSHIP.md#the-contract) and the owning guides. (2026-12-11 12:44 ET)
 - [x] Trace first load, unchanged replay, unreadable capture receipt and recoverable failed step under [Retained traces](#retained-traces), without repeating a load or treating readback as approval. (2026-12-11 12:44 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the change in [Define Data Operations ownership of readiness, loads and reconciliation](https://github.com/paulananth/edgartools-platform/pull/2594). Passed 17 scoped Hatchet checks, 199 documentation checks and 40 affected link checks. The initial broader check selection timed out locally. (2026-12-11 12:48 ET)
 - [x] Learning → skill: the [operational handoff](../../../skills/data-operations/SKILL.md#decisions-artifacts-and-handoffs) requires independent stored-result reconciliation and uses grain-specific control and receipt evidence. The retained first load and recovery distinguish these from catalog status and delivery alone. (2026-12-11 12:44 ET)
 
 ## Answer
