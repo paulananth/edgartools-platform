@@ -88,4 +88,6 @@ again; run grain has no unit cursor.
 Compare every frozen worker check with its returned result. The run-grain
 driver refuses an explicit failed result but does not independently reject an
 omitted result. A complete run and processed-file receipts alone cannot
-qualify missing check coverage; record it as unverified.
+qualify missing check coverage. Keep the run's control state unchanged and
+report verification as incomplete. Send the coverage gap to Bookkeeping;
+the declared worker's owner supplies any missing destination readback.
