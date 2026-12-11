@@ -192,6 +192,8 @@ pub(crate) struct Declared {
     format: String,
     refusal: String,
     form: Form,
+    // Read by the Python handle only.
+    #[cfg_attr(not(feature = "python"), allow(dead_code))]
     summary: Value,
 }
 
@@ -403,6 +405,12 @@ impl Declared {
         })
     }
 
+    /// What the declaration provides, as the callers read it.
+    #[cfg_attr(not(feature = "python"), allow(dead_code))]
+    pub(crate) fn summary(&self) -> &Value {
+        &self.summary
+    }
+
     /// The value as kept, or the reason it is refused; an empty value with no refusal is "no id".
     pub(crate) fn format(&self, item: &Value) -> Result<String, String> {
         match &self.form {
@@ -516,22 +524,6 @@ pub(crate) fn declared(declaration: &Value) -> Result<Arc<Declared>, String> {
     let made = Arc::new(Declared::new(declaration)?);
     DECLARED.lock().unwrap().insert(key, made.clone());
     Ok(made)
-}
-
-/// `{"action": "check_identifier", "declaration": {...}}` gives what the declaration provides;
-/// `{"action": "format_identifier", "declaration": {...}, "value": ...}` gives `{"value", "refusal"}`.
-pub fn apply(raw: &str) -> Result<String, String> {
-    let command: Value = serde_json::from_str(raw).map_err(|_| "Invalid identifier inputs")?;
-    let declaration = declared(command.get("declaration").ok_or("an identifier command names its declaration")?)?;
-    Ok(match command.get("action").and_then(Value::as_str) {
-        Some("check_identifier") => declaration.summary.to_string(),
-        Some("format_identifier") => match declaration.format(command.get("value").unwrap_or(&Value::Null)) {
-            Ok(value) => json!({"value": value, "refusal": null}),
-            Err(refusal) => json!({"value": null, "refusal": refusal}),
-        }
-        .to_string(),
-        _ => return Err("an identifier command is check_identifier or format_identifier".into()),
-    })
 }
 
 #[cfg(test)]

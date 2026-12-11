@@ -353,12 +353,6 @@ def apply_record_rules(command: Mapping):
         json.dumps(dict(command), ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
 
 
-def identifier_types(command: Mapping) -> dict:
-    """Check a declared identifier type, or keep or refuse one value by it."""
-    return json.loads(source_contract.identifier_types(
-        json.dumps(dict(command), ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
-
-
 def plan_record_matches(command: Mapping) -> dict:
     """Prepare the matching read requests from explicit records and rules."""
     return json.loads(source_contract.plan_record_matches(

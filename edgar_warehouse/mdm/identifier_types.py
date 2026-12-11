@@ -21,28 +21,13 @@ class DeclarationError(ValueError):
     """A declaration this build cannot run as written."""
 
 
-def _engine(command: dict) -> dict:
-    from edgar_warehouse.rules.source_engine import identifier_types
-
-    return identifier_types(command)
-
-
-def _plain(item):
-    """A value the engine reads: JSON's own types pass; any other is written as Python writes it."""
-    if item is None or isinstance(item, (str, bool, int, float)):
-        return item
-    if isinstance(item, dict):
-        return {str(k): _plain(v) for k, v in item.items()}
-    if isinstance(item, (list, tuple)):
-        return [_plain(v) for v in item]
-    return str(item)
-
-
 @dataclass(frozen=True)
 class IdentifierType:
     name: str
     version: int
     declaration: dict = field(repr=False)
+    # The engine's handle: the declaration checked once, each value sent alone.
+    engine: object = field(repr=False, compare=False)
     format: str
     refusal_reason: str
     checksum_reason: str | None
@@ -56,8 +41,7 @@ class IdentifierType:
 
     def refusal(self, item) -> tuple[str | None, str | None]:
         """The value as kept, and the reason it is refused (None when it is not); an empty kept value is no id."""
-        answer = _engine({"action": "format_identifier", "declaration": self.declaration, "value": _plain(item)})
-        return answer["value"], answer["refusal"]
+        return self.engine.format(item)
 
     def normalize(self, item) -> str:
         from edgar_warehouse.rules.source_engine import apply_record_rules
@@ -72,12 +56,17 @@ def declared(body: dict, name: str) -> IdentifierType:
     """One declaration, checked by the engine; a declaration this build cannot run is refused."""
     if body.get("identifier") != name:
         raise DeclarationError(f"rules/identifiers/{name}.yaml: `identifier` is the file's name")
+    import json
+
+    from source_contract import IdentifierType as Engine
+
     try:
-        found = _engine({"action": "check_identifier", "declaration": body})
+        engine = Engine(json.dumps(body, ensure_ascii=False, allow_nan=False))
     except ValueError as error:
         raise DeclarationError(str(error)) from None
+    found = json.loads(engine.summary())
     return IdentifierType(
-        name=name, version=body["version"], declaration=body, format=found["format"],
+        name=name, version=body["version"], declaration=body, engine=engine, format=found["format"],
         refusal_reason=found["refusal"], checksum_reason=found["checksum_refusal"],
         normalizer_name=found["normalizer"], compared_as=found["compared_as"], family=found["family"],
         length=found["length"], pattern=found["pattern"],
