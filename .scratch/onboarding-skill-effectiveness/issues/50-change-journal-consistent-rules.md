@@ -1,7 +1,7 @@
 # change-journal: Reconcile shared rules
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 02, 44, 49
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Inventory duplicated or conflicting instructions under [Inventory](#inventory), against `CLAUDE.md` and the owning shared guides. (2026-12-10 21:33 ET)
 - [x] Align the [Journal's shared rules](../../../skills/change-journal/SKILL.md#shared-rules) and [contract](../../../skills/change-journal/SPEC.md) with the authority inventory while preserving the producer and operator boundaries. (2026-12-10 21:33 ET)
 - [x] Trace the routine and blocked cases under [Traces](#traces) using retained evidence; no approval, provider access or switch-on was inferred. (2026-12-10 21:33 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change in [Reconcile Change Journal authority and receipt rules](https://github.com/paulananth/edgartools-platform/pull/2581). Local Hatchet passed 11 independence, bundle, ownership and receipt/recovery checks, including both disposable PostgreSQL cases; 199 documentation checks and 45 local link checks passed. (2026-12-10 21:35 ET)
 - [x] Learning → skill: [Result](../../../skills/change-journal/SKILL.md#result) keeps exact envelopes in the authorized record and reports delivery, owner and blockers separately from producer completion. Verified against the receipt and recovery traces. (2026-12-10 21:33 ET)
 
 ## Answer
