@@ -185,8 +185,9 @@ The links tables and `master_binding` (each source key's master) are built whole
 passes `--defer-builds` and the load's `--finish` builds them. A newly mastered record can be the end a
 stored link waited for, so any load that masters builds, whatever its source states.
 
-A derived table (a company's line items and measures) is rebuilt whole from every stored row, so a load that is one of
-several defers it the same way (`edgar-warehouse silver derive` builds all of them). Until the finish runs, the derived
+A derived table (a company's line items and measures) is built from its spec's declared build, for the companies the
+change list names. A measure reads each filer's Company master, which another subpipeline masters, so a load that is one
+of several defers it the same way (`edgar-warehouse silver derive` builds all of them, once every master is in). Until the finish runs, the derived
 tables hold what the last finish built: a load that fails, or runs named steps without a finish, leaves them so.
 
 ### Dependencies between loads

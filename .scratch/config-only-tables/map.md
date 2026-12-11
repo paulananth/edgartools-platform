@@ -35,6 +35,7 @@ filled using only configuration").
 - [A derived build evaluates its steps once and rebuilds only the partitions a load changed](issues/11-derived-builds-rebuild-the-changed-partitions.md): a delivery records the partitions it changed in `changed_partition`, and a build evaluates only those.
 - [company_line_item and company_line_item_input are built from their specs and line-items.yaml](issues/03-company-line-item-by-configuration.md): 37 declared steps shared through `steps_of`, the map as flat tables, its rules as the build's `refusals`; the line-item SQL is gone.
 - [company_measure and company_measure_input are built from their specs and measures.yaml](issues/04-company-measure-by-configuration.md): RDM code sets and the Company master as values and lookups, both tables from one evaluation, both files' checks the specs' refusals (the engine gains `matches`); equal to the measures SQL on 368 filers' line items; `edgar_warehouse/financials/` is gone.
+- [The derived builds are subpipelines of rules/load-jobs.yaml](issues/05-derived-builds-are-load-jobs.md): no subpipeline; every load's finish (`silver derive`) builds the declared tables once every master is in, proved on a disposable store.
 
 ## Not yet specified
 
