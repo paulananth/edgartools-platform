@@ -1,7 +1,7 @@
 # bookkeeping: Specify generic verification
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 05, 23, 46
 Labels: wayfinder:task
@@ -37,7 +37,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Exercise configured run-grain failure, same-run recovery and incomplete check evidence. The failed result stopped S1, S2 recovered the run, and S3 exposed a missing-check gap instead of a PASS. (2026-12-10 19:55 ET)
 - [x] Record stored outcomes, affected checks and limitations. Verified exact fixture keys and processed-file identities and observed empty unit, lease and checkpoint listings by run. (2026-12-10 19:55 ET)
 - [x] File the separate [run-grain check coverage gap](gap-bookkeeping-run-check-coverage.md). Verified the omitted-result case reproduced it on a fresh disposable run. (2026-12-10 19:55 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in [Verify Bookkeeping recovery and record the run-grain check gap](https://github.com/paulananth/edgartools-platform/pull/2576). Two disposable fixture cases, 80 scoped Hatchet checks, 199 documentation checks, and local link validation ran. (2026-12-10 19:56 ET)
 - [x] Learning → skill: [Verify or continue](../../../skills/bookkeeping/RUN.md#verify-or-continue) requires explicit check coverage and distinguishes reused extracts from repeated worker checks, verified by the failed-result, resume and omitted-result cases. (2026-12-10 19:55 ET)
 
 ## Approved scenarios
