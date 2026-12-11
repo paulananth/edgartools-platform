@@ -10,7 +10,7 @@ artifacts retain their original paths and terminology. Current ownership is:
 | Owner | Durable responsibility |
 | --- | --- |
 | Bookkeeping | Root runs, configured work, scoped leases, checkpoints, retry/recovery and transaction-local delivery intent |
-| Rules | Source/feed policies, versions, coverage, exact-digest proof/approval and activation evidence |
+| Rules | Source/feed policies, versions and coverage; evidence of exact-digest proof, operator approval and activation |
 | Change Journal | Immutable decisions, transitions and verified outcome receipts |
 | Source/destination stores | Source bytes, manifests, business attributes and committed business effects |
 
@@ -73,7 +73,7 @@ the original receipt; different content fails. `append`, `get`, bounded
 the business contents of an artifact. Owner verifiers do that. The bounded
 event-id inspection cursor is not a completion watermark: concurrent insert
 transactions may commit out of order. Producer completeness comes from frozen
-manifests and Bookkeeping checks, never absence in an event listing.
+manifests and the producer's verified checks, not an event listing.
 
 ## Transaction and recovery boundaries
 
@@ -97,6 +97,8 @@ public Bookkeeping renewal, appends and reads back the Journal authorization,
 then renews immediately before each GET. Journal failure or lease takeover
 blocks the request. Bookkeeping holds no domain authorization hook or intent
 table; no atomic transaction spans control, Journal and HTTP.
+The [provider access gate](../data-platform/SKILL.md#hard-stops) applies before
+the request; an authorization receipt records evidence, not permission.
 Authorization and outcome use separate producers, `acquisition` and
 `acquisition.outcome`, each retaining the logical effect key. Conditional 304 results
 must link verified prior source bytes and pass current completeness; they
@@ -121,7 +123,9 @@ change by pulling the masters changed after its checkpoint).
   has no `journal.record` step. The step ends the target that processes the
   files (reads, masters or lands them), and a source with no such target has
   recorded nothing.
-- A target's last `journal.record` step runs after its required work is verified.
+- The target's last `journal.record` step follows the preceding configured
+  work. Use [Bookkeeping's grain-specific verification](../bookkeeping/RUN.md#verify-or-continue)
+  for check coverage; the processed-file receipt is not independent proof.
   It appends one `file.processed` event per file the run named, producer
   `change-propagation`, its key `file.processed:<source>:<identity>:<sha256>:<file
   key>`, its time the run's own (a retry appends the same event). Its verifier
@@ -136,9 +140,10 @@ change by pulling the masters changed after its checkpoint).
 The rules files are the only configuration owner. A run's frozen rules are read back by hash during
 submission and recovery.
 Acquisition proof must qualify every declared feed and its required producer
-counts. Approval covers the exact digest. Dataset registration can pin an
-approved Rules envelope without querying legacy registry tables. Unchanged
-source mappings retain their prior mapping versions/registration evidence.
+counts. [Rules approval and activation](../data-platform/SKILL.md#hard-stops)
+are separate from Journal evidence. Dataset registration can pin an approved
+Rules envelope without querying legacy registry tables. Unchanged source
+mappings retain their mapping versions and registration evidence.
 
 `source.evidence` verifies immutable source-owned revision, conflict,
 resolution, exclusion, import, producer and explicit empty-scope manifests.
@@ -178,10 +183,9 @@ edgar-warehouse change-journal verify <receipt.json>
 edgar-warehouse change-journal recover bookkeeping <root> --limit 100
 ```
 
-Recovery delegates to the owning Bookkeeping/outbox interface; MDM sends the
-journal no events, so there is none to recover. Journal recovery
-delivers committed intent; it does not silently request new source data.
-Recovery returns 3 when deliveries remain pending or authority/evidence fails.
+The [owner-controlled recovery path](SKILL.md#recover-delivery) replays
+Bookkeeping's committed control intent only. Exit 3 means a pending delivery
+or a delivery error; inspect both fields before reporting verified delivery.
 Configured Rules submission supports an exact `--feed` binding. Install the
 shared source/feed skill with `bash skills/link.sh change-journal` (or a
 temporary `--home` for installation tests). Both runtimes use one skill file.
@@ -215,10 +219,10 @@ That marker also restricts the CLI to `rules`, `bookkeeping` and
 cannot be run with the fresh connections; keep their original task revisions
 until their complete replacement feed qualifies.
 
-Deploy through the existing AWS application workflow only after all affected
-feeds pass counts, authorization, durable receipts, completeness, destination
-parity, backlog and recovery gates. Physical deletion is a separate reviewed
-retirement step; retain the legacy audit archive indefinitely by default.
+Use the [authorized AWS application workflow](../aws-snowflake-operations/SKILL.md)
+for feed promotion. Qualify counts, authorization, durable receipts, completeness,
+destination parity, backlog and recovery for the intended feeds. Review physical
+retirement separately; retain the legacy audit archive by default.
 
 
 ## AWS connection wiring and promotion gates
