@@ -578,7 +578,8 @@ build:
     - from: {source: growth, as: r}
       columns: [{company_key: r.company_key}, {measure: r.measure}, {fiscal_year: r.fiscal_year},
                 {window_years: r.window_years}, {null_reason: r.null_reason}, {value: r.value}, {currency: r.currency}]
-  # What each measure read (company_measure_input): each role, the line item it names and the year of it.
+  # What each measure read (company_measure_input): each role, the line item it names and the year of it. One branch a
+  # role: the grammar reads a row's columns, not a list of them.
   - name: used
     union:
     - from: {source: ratio, as: r}

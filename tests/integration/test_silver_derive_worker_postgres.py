@@ -278,7 +278,7 @@ def test_a_links_build_whose_inputs_and_tables_are_unchanged_does_nothing_and_an
             assert conn.scalar(text("SELECT count(*) FROM silver.relationship")) == 1
 
 
-def test_the_worker_builds_no_links():
+def test_a_unit_naming_the_links_build_is_refused():
     with pytest.raises(ValueError, match="and no build"):
         silver_derive._unit({"keys": {"build": "links", "silver": "relationship", "reads": "mastering_record"}})
 

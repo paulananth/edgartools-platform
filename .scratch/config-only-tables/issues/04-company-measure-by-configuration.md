@@ -36,7 +36,8 @@ Move `measures._steps`, the windows and growth rules, and the company statement-
   set's periods are done, above), each shown by changing one answer in a copy of the
   file, before the map's reader goes
 - [ ] measures.yaml's checks only `measures.parse` makes are the spec's `refusals` (a measure's name lower-case words; each
-  pair two line items of the code set or computed inputs; growth series the same; windows whole years above zero; a
+  pair two line items of the code set or computed inputs, and two different ones (a ratio of a line item over itself
+  would give its input table two rows of one key; found by the inputs' review); growth series the same; windows whole years above zero; a
   measure not meaningful for financial services is a ratio or a return), each shown by changing one answer in a copy
   of the file, before the reader goes
 - [ ] Python measure code and `edgar_warehouse/financials/` deleted, and line-items.yaml's `code_set` with them (only `line_items.parse` reads it; the spec's pin is the one place); `rules check` passes
