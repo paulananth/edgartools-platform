@@ -10,7 +10,6 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.financials import line_items
 from edgar_warehouse.rules import files
 from edgar_warehouse.silver_writer import database as silver
 from edgar_warehouse.silver_writer import derived
@@ -135,7 +134,7 @@ def test_one_row_per_company_line_item_and_fiscal_year(built):
     assert {(c, y) for c, y, _ in rows} == {(US, 2025), (MARCH, 2024), (EU, 2025), (NEXT, 2025), (NEXT, 2026)}
     dps = rows[(US, 2025, "dps")]
     assert (dps["value"], dps["null_reason"], dps["period_end"].isoformat()) == (None, "no concept filed", "2025-12-31")
-    assert {r["rule_version"] for r in rows.values()} == {line_items.load().version}
+    assert {r["rule_version"] for r in rows.values()} == {files.load(FOLDER / "line-items.yaml")["version"]}
 
 
 def test_the_first_present_concept_s_latest_copy_wins(built):

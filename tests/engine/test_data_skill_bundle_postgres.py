@@ -278,17 +278,13 @@ for dist in {list(WHEELS)!r}:
                     if module and module.startswith("edgar_warehouse."):
                         named.setdefault(module, str(p))
 absent = {{module: where for module, where in named.items() if importlib.util.find_spec(module) is None}}
-# A rules file a command reads is found where the bundle ships it, not beside a checkout.
-from edgar_warehouse.financials import line_items, measures
-rules_read = [len(line_items.load().period), len(measures.load().names())]
-print(json.dumps({{"shipped": shipped, "modules": modules, "absent": absent, "rules_read": rules_read}}))
+print(json.dumps({{"shipped": shipped, "modules": modules, "absent": absent}}))
 ''', cwd=root)
     assert result.returncode == 0, result.stderr
     found = json.loads(result.stdout)
     twice = [path for path, count in Counter(found["shipped"]).items() if count > 1]
     assert twice == []
-    assert found["absent"] == {}  # the financials package ships in the bundle
-    assert all(found["rules_read"])  # line-items.yaml is read from the bundle, not beside a checkout
+    assert found["absent"] == {}  # every module a shipped module imports ships in the bundle
     assert {"edgar_warehouse.cli", "edgar_warehouse.workers.source_read", "edgar_warehouse.mastering.merge",
             "edgar_warehouse.rules.cli", "edgar_warehouse.database_connections", "edgar_warehouse.database_types",
             "edgar_warehouse.rdm.storage", "edgar_warehouse.rdm.mysql_migration"} <= set(found["modules"])
