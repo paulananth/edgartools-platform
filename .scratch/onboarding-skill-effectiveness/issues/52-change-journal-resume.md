@@ -1,7 +1,7 @@
 # change-journal: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 04, 46, 51
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions in [Resume from the source log](../../../skills/change-journal/SPEC.md#resume-from-the-source-log), verified against the shared record and the producer authority boundary. (2026-12-11 07:37 ET)
 - [x] Resume a staged interruption from recorded artifacts and name the first unfinished action. The [lost-acknowledgment walkthrough](#staged-interruption) selects Bookkeeping's exact committed delivery, not a re-execution. (2026-12-11 07:37 ET)
 - [x] Show unchanged work is reused and changed inputs cannot reuse stale proof. Verified the exact retry, conflicting receipt and changed processing cases under [Staged interruption](#staged-interruption). (2026-12-11 07:37 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change in [Resume Change Journal delivery from the shared source log](https://github.com/paulananth/edgartools-platform/pull/2589). Local Hatchet passed 10 focused checks, including lost acknowledgment, receipt conflicts and changed file selection; 199 documentation checks and 48 local links passed. (2026-12-11 07:38 ET)
 - [x] Learning → skill: [Resume from the source log](../../../skills/change-journal/SPEC.md#resume-from-the-source-log) separates exact receipt existence from producer acknowledgment and binds the event range to expected keys, not a Journal inspection cursor. Verified against the stopped delivery and identity cases. (2026-12-11 07:37 ET)
 
 ## Answer
