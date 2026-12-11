@@ -9,7 +9,9 @@ import copy
 import pytest
 
 from edgar_warehouse.mdm import waterfall_passes
-from edgar_warehouse.mdm.sec_company import POLICY as _POLICY
+from edgar_warehouse.rules import files as _files
+
+_POLICY = _files.policy()
 from edgar_warehouse.mdm.matching import HELD_IDENTIFIER_TEST, PAIR_TESTS, _passes, _refused_by_flag
 from edgar_warehouse.mdm.primitives import REGISTRY
 from edgar_warehouse.mdm.store import Conflict

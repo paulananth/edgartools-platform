@@ -218,8 +218,8 @@ ON_SEVERAL = frozenset({"review", "merge"})
 # A2b): `review` (the default) or bind by `first`, this rule's master,
 # withholding the values the other masters hold.
 ON_CONFLICT = frozenset({"review", "first"})
-# Company compatibility is kind equality only: Q9 says a name change never
-# revokes a binding, and a name-similarity test is fuzzy matching (ticket 08).
+# Compatibility is kind equality only: a name change never revokes a binding,
+# and a name-similarity test is fuzzy matching.
 COMPATIBILITY = frozenset({"kind_equal@1"})
 
 
@@ -233,12 +233,10 @@ def binding_namespaces(rule: dict) -> list[str]:
 def check_binding_rule(kind: str, rule: dict, kinds: dict) -> None:
     """A binding rule is identifier-only here, and says what a miss does.
 
-    `on_no_match` is data on the rule: `mint` creates a new Company (the SEC
-    universe is the base, Q1); `wait` leaves the record in the Stage (operator,
-    2026-09-24: an unlinked GLEIF record waits). Fuzzy binding is ticket 08.
-    Record tests (the classification family) may narrow the records a rule
-    applies to (ticket 97: a GLEIF record an N-PORT holding names as issuer);
-    they read the record alone, never master state.
+    `on_no_match` is data on the rule: `mint` creates a new golden record;
+    `wait` leaves the record in the Stage. Record tests (the classification
+    family) may narrow the records a rule applies to; they read the record
+    alone, never master state.
     """
     rule_id = rule.get("rule_id")
     if rule.get("applies_to_verdict") != kind:
@@ -304,11 +302,11 @@ def _issuing_sources(kind: str, namespace: str, kinds: dict) -> list:
 
 
 def _check_minting_source(kind: str, rule: dict, namespace: str, kinds: dict) -> None:
-    """Only the identifier's issuer creates a Company from it.
+    """Only the identifier's issuer creates a golden record from it.
 
-    An unlinked GLEIF record waits in the Stage (operator, 2026-09-24); a rule
-    that may create a Company must therefore be scoped to a source that
-    issues its namespace, never left open to every source.
+    A record of any other source waits in the Stage; a rule that may create a
+    golden record must therefore be scoped to a source that issues its
+    namespace, never left open to every source.
     """
     rule_id = rule.get("rule_id")
     source = rule.get("source")
@@ -338,7 +336,7 @@ def _check_contract(namespace: str, contract: dict) -> None:
     where = f"Identifier Contract {namespace}"
     if not contract.get("authority"):
         raise Conflict(f"{where} names no issuing authority")
-    # The datasets through which a Company can hold this identifier: its
+    # The datasets through which a golden record can hold this identifier: its
     # issuer's own records, never another source that happens to carry it.
     sources = contract.get("sources")
     if (
@@ -374,10 +372,11 @@ def _check_contract(namespace: str, contract: dict) -> None:
 
 
 def check_name_binding_rule(kind: str, rule: dict, kinds: dict) -> None:
-    """A measured SEC-to-GLEIF matching rule (ticket 08).
+    """A measured name-matching rule between two sources.
 
-    It only joins: a waiting GLEIF record to the Company its SEC record holds.
-    It never creates a Company, so its `on_no_match` is `wait`.
+    It only joins: a waiting record of `source` to the golden record that a
+    record of `holder_source` belongs to. It never creates a golden record, so
+    its `on_no_match` is `wait`.
     """
     rule_id = rule.get("rule_id")
     profile = rule.get("pair_comparison", CATALOG["default_pair_comparison"])
@@ -393,11 +392,11 @@ def check_name_binding_rule(kind: str, rule: dict, kinds: dict) -> None:
     if rule.get("emits") != ["bind"]:
         raise Conflict(f"Binding rule {rule_id} must emit exactly bind")
     if rule.get("on_no_match") != "wait":
-        raise Conflict(f"Name binding rule {rule_id} never creates a Company: wait")
+        raise Conflict(f"Name binding rule {rule_id} never creates a golden record: wait")
     if not rule.get("source") or not rule.get("holder_source"):
         raise Conflict(
             f"Name binding rule {rule_id} must name the source it joins and the "
-            "source whose record holds the Company"
+            "source whose record holds the golden record"
         )
     tests = [t.get("primitive") for t in rule.get("when") or []]
     for test in tests:
