@@ -240,7 +240,7 @@ clear what was meant for one.
 - **A dead run's wrapper that is still alive keeps waiting on the old execution**: stop it before starting again.
 - **A forced load reprocesses every document of every job**, so its time is the whole of the lanes: plan its window from the last forced run's
   longest chain.
-- **The finish brings the lookups up to date, then builds the derived tables (`silver derive`: a measure reads each filer's Company master, so they wait for every load), then the links tables, `master_binding` and `set_aside`.** The links build is three minutes; the lookups read only the masters that changed since the last build, and the first build after a reset reads every master. Verify the elapsed time and
+- **The finish brings the lookups up to date, then builds the derived tables (`silver derive`: a derived table may read masters that other loads make, so it waits for every load), then the links tables, `master_binding` and `set_aside`.** The links build is three minutes; the lookups read only the masters that changed since the last build, and the first build after a reset reads every master. Verify the elapsed time and
   equivalent output on a comparable hosted store. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
   inside one database as one statement, never through Python; keep of each record only what the result reads.
 
