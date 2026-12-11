@@ -110,10 +110,10 @@ def compare_pair_test(name: str, left: dict, right: dict, args: dict) -> bool:
     return compare_candidate_records({"when": [{"primitive": name, "args": args}]}, [(left, right)])[0][0]
 
 
-HELD_LEI_TEST = "holds_no_other_lei@1"
+HELD_IDENTIFIER_TEST = "holds_no_other_identifier@1"
 PAIR_TESTS = {
     name: partial(compare_pair_test, name) for name in (
-        "gleif_entity_eligible@1", waterfall_passes.TEST,
+        "right_record_eligible@1", waterfall_passes.TEST,
     )
 }
 
@@ -301,7 +301,7 @@ def propose(
                 continue
             # The configured namespace's held-value veto applies only when
             # the rule explicitly asks for it.
-            vetoes = any(t["primitive"] == HELD_LEI_TEST for t in rule["when"])
+            vetoes = any(t["primitive"] == HELD_IDENTIFIER_TEST for t in rule["when"])
             if vetoes and held[entity] - {value}:
                 continue
             if (candidate["subject"], rule["rule_id"], rule["version"]) in refused:

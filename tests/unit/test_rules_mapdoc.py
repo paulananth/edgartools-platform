@@ -133,7 +133,7 @@ def test_the_sheets_say_what_the_rules_say():
     assert "Exactly one Company holds that CIK" in kind["Matching rules"][1][5]
     assert "Exactly one Company holds that CIK" in kind["Matching rules"][2][5]  # nport-registrant-cik
     assert "the country, city or postcode" in kind["Matching rules"][5][5]
-    assert "The SEC company is not already linked to another LEI" in kind["Matching rules"][5][5]
+    assert "The Company holds no other value of the identifier this rule matches" in kind["Matching rules"][5][5]
     assert ["jurisdiction", "gleif.level1.v1", "gleif.level1.v1", "Kind default",
             "merge/kinds/company.yaml defaults.sources"] in kind["Who wins each field"]
     assert kind["Classification"]

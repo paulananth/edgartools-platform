@@ -10,7 +10,7 @@ import pytest
 
 from edgar_warehouse.mdm import waterfall_passes
 from edgar_warehouse.mdm.sec_company import POLICY as _POLICY
-from edgar_warehouse.mdm.matching import HELD_LEI_TEST, PAIR_TESTS, _passes, _refused_by_flag
+from edgar_warehouse.mdm.matching import HELD_IDENTIFIER_TEST, PAIR_TESTS, _passes, _refused_by_flag
 from edgar_warehouse.mdm.primitives import REGISTRY
 from edgar_warehouse.mdm.store import Conflict
 
@@ -65,7 +65,7 @@ def with_args(rule, primitive, **changes):
 
 def test_every_registered_name_binding_test_is_implemented():
     registered = {n for n, p in REGISTRY.items() if p.family == "name_binding"}
-    assert registered == set(PAIR_TESTS) | {HELD_LEI_TEST}
+    assert registered == set(PAIR_TESTS) | {HELD_IDENTIFIER_TEST}
 
 
 

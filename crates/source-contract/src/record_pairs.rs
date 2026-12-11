@@ -256,8 +256,8 @@ fn test_record_pair(
     let right = &command.right;
     let shape = &command.pair_comparison;
     match name {
-        "holds_no_other_lei@1" => Ok(true),
-        "gleif_entity_eligible@1" => {
+        "holds_no_other_identifier@1" => Ok(true),
+        "right_record_eligible@1" => {
             if !value_matches_rule(args, "categories", &shape.eligibility_categories)? {
                 return Err(format!(
                     "Name binding can require only the {} category",
