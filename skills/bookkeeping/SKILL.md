@@ -396,8 +396,8 @@ configuration, input or processing-version change invalidates this validation.
 
 Validate loader independence separately from source output correctness using
 INDEPENDENCE.md. At unit grain, require an admitted worker report for each
-unit. At run grain, verify the worker-produced evidence and the run outcome;
-there is no Bookkeeping unit report to admit.
+unit. At run grain, use [Verify or continue](RUN.md#verify-or-continue) to
+check worker evidence and the run outcome; there is no unit report to admit.
 
 For changed execution behavior, use bounded inputs in disposable PostgreSQL 16
 control and destination stores. Verify the selected feed's stage outputs,

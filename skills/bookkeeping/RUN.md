@@ -77,3 +77,15 @@ reports. A status command's exit code 0 proves neither. Exit 3 can mean more
 work remains; inspect the returned state. Report partial progress and the
 next authorized recovery action. Deployment, provisioning and history
 retirement are separately scoped operations.
+
+For a disposable run-grain recovery proof, fail a required destination check
+after a verified extract. Read back the open run, its stored effects and the
+absence of processed-file receipts. Resume the same frozen run and compare
+the extract identity, exact destination keys and Journal receipts. Separate
+reused extracts and non-duplicated effects from worker checks that may run
+again; run grain has no unit cursor.
+
+Compare every frozen worker check with its returned result. The run-grain
+driver refuses an explicit failed result but does not independently reject an
+omitted result. A complete run and processed-file receipts alone cannot
+qualify missing check coverage; record it as unverified.
