@@ -17,6 +17,16 @@ loader, acquisition policy, work scheduler, business verifier or producer outbox
 
 A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../data-platform/ROOT-CAUSE.md), silently, and report the conclusion.
 
+## Shared rules
+
+Follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for
+approval, Rules activation, provider requests and credentials. Follow
+[Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops) for
+configuration-only work and what may appear in a public report. A receipt,
+active feed, validated envelope or store login proves no permission. The
+producer retains its own authority for work and delivery; the Journal
+records the producer's evidence without granting authority.
+
 ## Decisions, artifacts and handoffs
 
 | Decision or artifact | Owner | Handoff |
@@ -83,9 +93,9 @@ Use init for an empty Journal database on its selected PostgreSQL 16, MySQL 8
 or SQL Server 2022 target, and for an already initialized one to bring its checksummed
 storage to current. Qualify the actual selected engine and independent installation.
 Select the journal's separate migration-owner and restricted runtime duties
-through [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
-Check the exact database, version and roles without printing secrets. Journal
-connections never fall back to Bookkeeping, legacy ledger, Rules or MDM.
+through the [connection duties](../data-platform/CONNECTIONS.md#database-connections-and-duties).
+Confirm the exact database, engine version and roles.
+Journal connections never fall back to Bookkeeping, legacy ledger, Rules or MDM.
 
 ```bash
 edgar-warehouse change-journal init --runtime-role <role>
@@ -125,9 +135,10 @@ requested producer workflow under that workflow's authorization and qualificatio
 
 ## Validate
 
-Use disposable PostgreSQL 16 and restricted append/read roles. Run the actual
-journal from the independent wheel in a clean environment with producer modules
-and domain libraries absent and domain imports blocked. Required tests are:
+For changed Journal behavior, follow [Testing](../testing/SKILL.md) and obtain
+the required scenario approval before writing test code. Use disposable
+PostgreSQL 16 and restricted append/read roles. Run the independent wheel in
+a clean environment with producer and domain imports blocked. Required tests:
 
 ```bash
 uv run --extra mdm pytest tests/architecture/test_change_journal_independence.py
@@ -146,12 +157,11 @@ Distinguish isolated core qualification from owner integration and deployment.
 
 ## Deploy
 
-Apply only journal-store provisioning/migrations included in the user's scope
-and qualified by the exact validation evidence. Use the existing separate-owner
-init path. There is no current journal AWS rollout command; report that
-gap if rollout is requested. This mode does not submit a feed, instantiate
-Bookkeeping or MDM, change Rules approval or drain another owner's outbox.
-An existing approval/authorization remains effective within its original scope.
+Apply only Journal-store provisioning or migrations authorized for the exact
+environment and qualified by matching validation. Use the separate-owner init
+path. For AWS work, follow [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md);
+there is no Journal-only rollout command. Feed promotion, Rules activation
+and producer backlog recovery are separate actions.
 
 ## Status
 
@@ -167,10 +177,10 @@ watermarks; a sparse listing cannot prove producer scope completeness.
 ## Recover delivery
 
 Inspect the exact retained receipt and the owning producer's committed intent.
-The journal verifies its stored envelope; it cannot prove or repair source or
-business effects. The owner reconciles and retries the original key/envelope,
-acknowledges only durable readback and retains its own fence. Journal outage,
-conflicting content or corrupt evidence must leave intent pending.
+Use the original destination and the producer's authorized recovery path.
+The owner retries the original key and envelope and acknowledges only exact
+durable readback. If the Journal is unavailable, the evidence conflicts or the
+owner cannot verify it, leave delivery pending and name the blocker.
 
 Bookkeeping's own control events are delivered by:
 
@@ -188,7 +198,8 @@ historical backlog under another root.
 
 ## Result
 
-Report scope, exact envelopes/receipts, journal checks, owner backlog and
-remaining gaps. Receipt delivery proves durable journal storage, not business
-completion. Keep skill validation, isolated journal qualification, owner
-integration and live deployment separate.
+Report the bounded scope, verified receipts and pending or blocked delivery
+with its owner. Keep exact envelope and receipt details in the authorized
+record; use counts or invented examples in public reports. Delivery proves
+durable Journal storage, not producer completion. Distinguish local contract
+proof, producer integration and deployed readback.
