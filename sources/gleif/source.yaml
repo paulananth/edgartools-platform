@@ -1,6 +1,6 @@
 # GLEIF: the MDM mappings of the three native Golden Copy members, one Dataset
 # Contract each. Native archive reading and mapped values use bundled
-# configuration. Publication checks live in gleif_publication.py;
+# configuration. Publication checks live in publication.yaml;
 # field ranks live in the merge rules, not here.
 source: gleif
 catalog:

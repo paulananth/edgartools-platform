@@ -8,7 +8,11 @@ import pytest
 
 from edgar_warehouse.mdm import quality
 from edgar_warehouse.mdm.adapters import UnsupportedRecord, normalize
-from edgar_warehouse.mdm.sec_company import CONTRACT, POLICY, SOURCE_CODE
+from edgar_warehouse.rules import files as _files
+
+SOURCE_CODE = "sec.company.v1"
+CONTRACT = _files.mdm_contract("sec.company", SOURCE_CODE)
+POLICY = _files.policy()
 from edgar_warehouse.mdm.matching import _read
 from edgar_warehouse.rules import files
 

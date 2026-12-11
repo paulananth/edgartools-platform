@@ -19,8 +19,8 @@ struct Command {
     normalizers: IndexMap<String, crate::identifier_types::Comparison>,
     waterfall_version: String,
     pair_comparison: PairComparison,
-    /// The pinned crosswalk from a state of incorporation code (EDGAR's) to the jurisdiction GLEIF writes
-    /// (ticket 250). Rules holds the table; the engine decides with it. None gives a `jurisdiction` part nothing.
+    /// The pinned crosswalk from the left source's jurisdiction code to the form the right source writes.
+    /// Rules holds the table; the engine decides with it. None gives a `jurisdiction` part nothing.
     #[serde(default)]
     jurisdictions: BTreeMap<String, String>,
 }
@@ -38,16 +38,16 @@ struct PairComparison {
     registration_status_field: String,
     left_address_fields: Vec<String>,
     right_address_fields: Vec<String>,
-    /// The fields a pass's `jurisdiction` part compares: the SEC filer's state of incorporation and GLEIF's
-    /// jurisdiction (ticket 250). None names none, and the part then agrees with nothing.
+    /// The fields a pass's `jurisdiction` part compares, one on each side. None names none, and the part then
+    /// agrees with nothing.
     #[serde(default)]
     left_jurisdiction_field: Option<String>,
     #[serde(default)]
     right_jurisdiction_field: Option<String>,
 }
 
-/// The jurisdictions a pass's `jurisdiction` part compares: the filer's, in the form GLEIF writes it (by the pinned
-/// crosswalk; a code it does not hold gives none), and GLEIF's own.
+/// The jurisdictions a pass's `jurisdiction` part compares: the left record's, in the form the right source writes it
+/// (by the pinned crosswalk; a code it does not hold gives none), and the right record's own.
 fn jurisdictions(command: &Command, left: &Object, right: &Object) -> Result<(Option<String>, Option<String>), String> {
     let shape = &command.pair_comparison;
     let (Some(left_field), Some(right_field)) = (&shape.left_jurisdiction_field, &shape.right_jurisdiction_field)
@@ -67,9 +67,9 @@ fn read_field_value(record: &Object, name: &str) -> Result<Document, String> {
         values::write_value(&())
     }
 }
-/// The Name Count saw the GLEIF record GLEIF last updated at `name_count`; the stored
+/// The Name Count saw the right record as its source last updated it at `name_count`; the stored
 /// record is the same version when its effective time is that instant (or both
-/// are unknown). GLEIF's own spelling and the stored UTC form compare as instants.
+/// are unknown). The source's own spelling and the stored UTC form compare as instants.
 fn same_update(name_count: &str, record: &Object) -> bool {
     let stated = values::read_text(record, "effective_at").ok();
     match (name_count.is_empty(), stated) {
@@ -239,7 +239,7 @@ fn part_agrees(
             &display_text(&values::read_optional_value(right, "postcode")?)?,
             read_optional_text(values::read_optional_value(right, "country")?)?.as_deref(),
         )),
-        // The state of incorporation against GLEIF's jurisdiction (ticket 250), read from the two records' fields
+        // The left record's jurisdiction against the right record's, read from the two records' fields
         // (`jurisdictions`), by the one function the places of a conflict test use.
         "jurisdiction" => Ok(matching_values::places_agree(places.0.as_deref(), places.1.as_deref())),
         _ => Err(format!("A pass compares an unknown address part: {part}")),

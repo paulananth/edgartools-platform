@@ -1,6 +1,8 @@
 """A Company address is one governed value, never mixed source components."""
 
-from edgar_warehouse.mdm.sec_company import POLICY
+from edgar_warehouse.rules import files as _files
+
+POLICY = _files.policy()
 from edgar_warehouse.mdm.evidence import assertion
 from edgar_warehouse.mdm.store import digest
 from edgar_warehouse.mdm.survivorship import current_claims, select_fields

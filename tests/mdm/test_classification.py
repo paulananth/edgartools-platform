@@ -17,6 +17,7 @@ import pytest
 from edgar_warehouse.mdm.classification import classify, resolve_rule
 from edgar_warehouse.mdm.primitives import UnknownPrimitive
 from edgar_warehouse.mdm.store import Conflict
+from edgar_warehouse.rules.files import mdm_contract
 
 DOC = {
     "lists": {
@@ -282,7 +283,7 @@ class TestTheReadPathRunsTheNamedRule:
     def contract(self):
         import copy
 
-        from edgar_warehouse.mdm.sec_company import CONTRACT
+        CONTRACT = mdm_contract("sec.company", "sec.company.v1")
 
         contract = copy.deepcopy(CONTRACT)
         contract["adapter"]["classification"] = {
@@ -354,7 +355,7 @@ class TestTheReadPathRunsTheNamedRule:
     def test_the_rule_is_part_of_the_record_identity(self):
         """Same claim, labelled by a rule instead of a table: a different id."""
         from edgar_warehouse.mdm.adapters import normalize
-        from edgar_warehouse.mdm.sec_company import CONTRACT
+        CONTRACT = mdm_contract("sec.company", "sec.company.v1")
 
         by_rule = self.read(self.ROW, self.policy(active=True))
         table_contract = copy.deepcopy(CONTRACT)
