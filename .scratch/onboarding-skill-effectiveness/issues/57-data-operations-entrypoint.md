@@ -1,7 +1,7 @@
 # data-operations: Make the entrypoint executable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 03, 21, 45, 51, 56
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce a short [operating entrypoint](../../../skills/data-operations/SKILL.md#start-with-live-state) from checked configuration, exact capture scope and the selected duty through live readiness, run accounting and stored-result handoff. (2026-12-11 16:20 ET)
 - [x] Verify command registrations and linked paths; retain shared hard stops and distinguish disposable proof, operational image loads, promotion and reset. (2026-12-11 16:20 ET)
 - [x] Walk the retained local Ownership proof to its handoff under [Answer](#answer), without opening hosted procedures or repeating the load. (2026-12-11 16:20 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the entrypoint in [Give Data Operations an executable readiness and load entrypoint](https://github.com/paulananth/edgartools-platform/pull/2598). Local Hatchet passed 56 checks and `rules sequence check --source sec.ownership` reported `configured`, with `runtime_readiness: not_checked`. All 199 documentation checks and 15 affected link checks passed. (2026-12-11 16:22 ET)
 - [x] Learning → skill: the [entrypoint](../../../skills/data-operations/SKILL.md#start-with-live-state) separates a configured target, live prerequisites and independently verified outputs. The retained first-load and replay evidence support the distinction. (2026-12-11 16:20 ET)
 
 ## Answer
