@@ -180,6 +180,8 @@ keys, concurrent delivery, bounded inspection and exact receipt readback.
 When integration changes, also run the affected acquisition, source-evidence,
 MDM and Bookkeeping recovery suites. Those qualify owner behavior and delivery
 across the journal interface; they are not dependencies of journal execution.
+For owner integration, [prove retry and selection separately](SPEC.md#prove-retry-and-selection)
+using the configured worker path.
 Record hashes, role/version evidence, expected/verified counts and failures.
 Distinguish isolated core qualification from owner integration and deployment.
 

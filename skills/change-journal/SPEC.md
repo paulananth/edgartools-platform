@@ -142,6 +142,28 @@ its own control outbox and other producers retain their own recovery paths.
 After exact acknowledgment, give Data Operations the delivery evidence for
 its separate run and destination verification.
 
+### Prove retry and selection
+
+Use bounded invented inputs and a disposable Journal with restricted duties.
+Reuse configured workers and fixtures; change the inputs rather than adding
+producer branches to the Journal. Record three independent results:
+
+1. **Exact retry.** Deliver the same envelope twice. Read back one durable
+   receipt with the original ID, canonical hash, content and recording time.
+   Different content under the same producer and key must leave it intact.
+2. **Different processing.** Prepare matching captured inputs against recorded
+   keys, then change only the processing identity without forcing the load.
+   Verify the unchanged delivery selects no work and the changed identity
+   selects the expected keys. Read back the original receipts unchanged.
+   Selection is not proof of execution or a destination effect.
+3. **Delivery-only recovery.** Stop a committed producer intent before its
+   delivery is acknowledged. Read back the pending intent and stored business
+   effects; invoke the producer's delivery recovery without its worker path.
+   Verify the exact delivered keys, zero remaining intent for the tested
+   scope and unchanged destination records and execution attempts.
+   Bookkeeping's control-outbox proof is at unit grain; keep any run-grain
+   continuation and final run verification separate.
+
 ## Which files a run processes
 
 A run processes only the files its source has not processed under the same
