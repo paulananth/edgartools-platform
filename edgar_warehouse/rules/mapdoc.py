@@ -84,9 +84,9 @@ CONDITION_WORDS = {
                       "of what earlier passes left, exactly one SEC company and one GLEIF entity agree on "
                       "{compare}. An address more than {over_shared} entities share counts by its country only. "
                       "Refused flags: {refused_flags}",
-    "gleif_entity_eligible@1": "The GLEIF entity is {categories}, {entity_statuses}, and not "
+    "right_record_eligible@1": "The matched record is {categories}, {entity_statuses}, and not "
                                "{refused_registration_statuses}",
-    "holds_no_other_lei@1": "The SEC company is not already linked to another LEI",
+    "holds_no_other_identifier@1": "The {holder} holds no other value of the identifier this rule matches",
     "identifier_match@1": "The record's {namespace} is the one a {holder} holds",
     "identifier_cardinality@1": "Exactly one {holder} holds that {namespace}, or none",
 }

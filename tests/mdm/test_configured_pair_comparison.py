@@ -33,7 +33,7 @@ def configured_root(tmp_path):
         "right_address_fields": ["invented_preferred", "invented_fallback"],
         "left_country_field": "matching.invented_country",
         "right_last_update_field": "invented_updated",
-        "eligibility_test": "gleif_entity_eligible@1",
+        "eligibility_test": "right_record_eligible@1",
         "name_count_reading": "invented/name-count.yaml",
         "waterfall_version": "invented-assignment-v1",
     }
@@ -65,7 +65,7 @@ eligibility = {"categories": ["INVENTED"], "entity_statuses": ["ACCEPTED"],
                "refused_registration_statuses": ["REFUSED"]}
 def compare(primitive, args):
     return compare_candidate_records({"when": [{"primitive": primitive, "args": args}]}, [(left, right)])
-def eligible(): return compare("gleif_entity_eligible@1", eligibility)
+def eligible(): return compare("right_record_eligible@1", eligibility)
 def waterfall_pass(): return compare("waterfall_pass@1", {**names, "pass": "name and full address", "compare": ["street", "city", "postcode"], "refused_flags": []})
 def either(**changes):  # the shape of "name and city or postcode": the city or the postcode
     right["provenance"]["matching"]["invented_preferred"] = {**place, **changes}
@@ -124,8 +124,8 @@ rule = {"rule_id": "invented-rule", "pair_comparison": "invented-comparison",
     "source": "invented-right", "holder_source": "invented-left", "when": [
         {"primitive": "waterfall_pass@1", "args": {**names, "pass": "name only", "compare": None, "over_shared": 25,
                                                  "refused_flags": []}},
-        {"primitive": "gleif_entity_eligible@1", "args": eligibility},
-        {"primitive": "holds_no_other_lei@1", "args": {}}]}
+        {"primitive": "right_record_eligible@1", "args": eligibility},
+        {"primitive": "holds_no_other_identifier@1", "args": {}}]}
 check_name_binding_rule("invented-kind", rule, {})
 for changed in ({**rule, "pair_comparison": "missing"},
                 {**rule, "pair_comparison": "existing-name-binding"}):

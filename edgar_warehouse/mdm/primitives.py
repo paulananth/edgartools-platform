@@ -108,8 +108,8 @@ REGISTRY = MappingProxyType(
         **{
             name: Primitive(partial(apply_record_test, name), "name_binding")
             for name in (
-                "gleif_entity_eligible@1",
-                "holds_no_other_lei@1",
+                "right_record_eligible@1",
+                "holds_no_other_identifier@1",
                 # Ticket 21: one pass of the waterfall the name count ran.
                 "waterfall_pass@1",
             )

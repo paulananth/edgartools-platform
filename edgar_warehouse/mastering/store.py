@@ -351,13 +351,6 @@ class Store:
                 found.update((candidate, body) for body in [*held_here[subject], *stored[subject]])
         return list(found)
 
-    def lei_held(self, entities) -> dict:
-        held = defaultdict(set)
-        for entity, value in self.rows("select entity_id,value from mastering_identifier where namespace='lei' "
-                                       f"and entity_id in ({marks(entities)})", list(entities)):
-            held[entity].add(value)
-        return held
-
     def save_records(self, bound: dict) -> None:
         """The file's records with their masters, in one write. Older rows of the same subjects follow."""
         self.insert("mastering_record", ("assertion_id", "subject", "entity_id", "bound_id", "source_code", "source_key", "lei", "body"),

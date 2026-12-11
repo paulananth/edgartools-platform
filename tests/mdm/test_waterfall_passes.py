@@ -135,7 +135,7 @@ def test_the_passes_come_from_the_company_rules_in_order():
             {"primitive": "waterfall_pass@1", "args": {"pass": ["name and full address", "name, street and postcode"][n - 1], "compare": compare, "over_shared": 25,
                                                    "left_normalizer": "normalize_text@sec-legal-form-kept-v1",
                                                    "right_normalizer": "normalize_text@legal-form-kept-v1"}},
-            {"primitive": "gleif_entity_eligible@1", "args": {"entity_statuses": ["ACTIVE"],
+            {"primitive": "right_record_eligible@1", "args": {"entity_statuses": ["ACTIVE"],
                                                               "refused_registration_statuses": ["ANNULLED"]}}]}
 
     policy = {"kinds": {"company": {"rules": [rule(1, ["street"]), {"rule_id": "other", "when": []}, rule(2, None)]}}}
