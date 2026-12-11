@@ -12,6 +12,41 @@ Read bounded status first, and leases at unit grain. See the
 [specification](SPEC.md) for authority and
 storage semantics; use live CLI help when an option differs.
 
+## Resume from the source log
+
+Use Data Platform's [shared Resume record](../data-platform/RESUME.md#the-record).
+Record the source, target and configured grain, and link the validated plan and
+its pinned Rules, input manifest and processing identities. For execution, use
+the run ID to retrieve status, receipts and checkpoints from their owners
+instead of copying the unit list, lease tokens or checkpoint values into the log.
+Record the verified steps and the unfinished step or handoff in `Next action`,
+with the relevant evidence reference, a sanitized failure reason and its owner.
+At run grain, use the loader's stage evidence and the worker and Journal receipts;
+there are no Bookkeeping unit rows, leases or checkpoints.
+
+1. **Match the run.** Read [bounded status and checks](RUN.md#verify-or-continue);
+   compare the frozen source/feed membership, target, scope, grain, Rules and
+   input references and any applicable runtime pins. If the submission response
+   was lost, find the run by matching those facts before submitting again.
+2. **Keep matching proof.** Hand off a verified, complete run without executing
+   it again. For an incomplete unit-grain run, keep admitted units and their
+   checkpoints; pick the earliest runnable unfinished step, or pending delivery
+   if all work is verified. At run grain, Data Operations continues the same
+   frozen run from its first step; the loader and workers reuse matching
+   artifacts and recorded effects where supported.
+3. **Separate a new request from damaged evidence.** Changed requested inputs,
+   Rules or processing versions reopen dependent validation for new work; they
+   never replace the original pins. If an original artifact is missing or
+   mismatched, or a required store, runtime or authorization is unavailable,
+   block that action and name who can restore the prerequisite. Keep the old
+   evidence and unfinished actions visible. An active authoring change alone
+   does not prevent continuation of the matching frozen run.
+4. **Route the first unfinished action.** Data Operations drives the run under
+   the authorized scope. For committed receipt delivery only, use
+   [Change Journal recovery](../change-journal/SKILL.md#recover-delivery) with the
+   owning producer; verify its acknowledgment before Data Operations checks
+   completion. Neither a checkpoint nor a receipt proves the whole run finished.
+
 ## Quality evidence is on for every load
 
 Every frozen silver landing step names `silver.quality.evidence.v2` and every frozen merge step names
