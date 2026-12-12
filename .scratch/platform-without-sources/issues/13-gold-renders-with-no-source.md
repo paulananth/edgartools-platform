@@ -23,5 +23,5 @@ built in Snowflake.
 ## Parts
 
 - [ ] No `gold.yaml` renders the platform's views; the exposure list's source rows and the source-named settings move
-  with the source pack (ticket 05's split)
+  with the finance pack (ticket 05's split)
 - [ ] Learning → skill
