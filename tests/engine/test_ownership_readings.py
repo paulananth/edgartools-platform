@@ -15,11 +15,16 @@ import pytest
 from edgar_warehouse.mdm import adapters
 from edgar_warehouse.rules import files
 from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from tests.engine.test_sgml_container import document, submission
+from tests.engine.test_sgml_container import document, submission as sample_submission
 
 FOLDER = files.sources_root() / "sec.ownership"
 XML, SGML = (files.load(FOLDER / f"ownership-{shape}.yaml") for shape in ("xml", "sgml"))
 SECURITY = files.load(FOLDER / "ownership-security-sgml.yaml")
+
+
+def submission(*documents: bytes, **more) -> bytes:
+    """A submission file in the envelope the ownership reading declares."""
+    return sample_submission(*documents, envelope=SGML["read"]["envelope"], **more)
 ACCESSION = "0000000000-26-000001"
 
 

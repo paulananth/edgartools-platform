@@ -8,6 +8,7 @@ use source_contract::{Engine, Lookups, Row, Steps, Val};
 const CONTRACT: &str = "read:
   format: xml
   container: sgml
+  envelope: {start: SAMPLE-DOCUMENT, header: SAMPLE-HEADER}
   root: sampleDocument
   context:
     accession: {type: text, sgml_header: ACCESSION NUMBER}
@@ -32,7 +33,7 @@ fn xml(code: &str) -> String {
 }
 
 fn submission(header: &str, documents: &[String]) -> Vec<u8> {
-    format!("<SEC-DOCUMENT>0000000000-26-000001.txt : 20260102\n<SEC-HEADER>0000000000-26-000001.hdr.sgml : 20260102\n<ACCEPTANCE-DATETIME>20260102120000\n{header}</SEC-HEADER>\n{}</SEC-DOCUMENT>\n", documents.concat()).into_bytes()
+    format!("<SAMPLE-DOCUMENT>0000000000-26-000001.txt : 20260102\n<SAMPLE-HEADER>0000000000-26-000001.hdr.sgml : 20260102\n<ACCEPTANCE-DATETIME>20260102120000\n{header}</SAMPLE-HEADER>\n{}</SAMPLE-DOCUMENT>\n", documents.concat()).into_bytes()
 }
 
 const HEADER: &str = "ACCESSION NUMBER:\t\t0000000000-26-000001\nCONFORMED SUBMISSION TYPE:\t4\n\nREPORTING-OWNER:\n\n\tOWNER DATA:\n\t\tCOMPANY CONFORMED NAME:\t\t\tSAMPLE OWNER\n";
@@ -101,7 +102,7 @@ fn a_file_that_is_not_a_submission_or_a_document_over_its_limit_is_refused() {
 #[test]
 fn the_contract_ties_each_setting_to_its_container() {
     assert!(engine(&CONTRACT.replace("  format: xml\n", "  format: json\n")).is_err()); // an SGML document is XML
-    let no_container = CONTRACT.replace("  container: sgml\n", "");
+    let no_container = CONTRACT.replace("  container: sgml\n", "").replace("  envelope: {start: SAMPLE-DOCUMENT, header: SAMPLE-HEADER}\n", "");
     assert!(engine(&no_container).is_err()); // a header field needs the SGML container
     let plain = no_container.replace("    accession: {type: text, sgml_header: ACCESSION NUMBER}\n", "    accession: {type: text}\n");
     assert!(engine(&plain).is_ok()); // the same columns, the accession supplied by the caller
@@ -131,7 +132,7 @@ fn a_header_line_too_long_or_not_utf8_is_the_submissions_fault() {
     let short = engine(&CONTRACT.replace("sgml_header: ACCESSION NUMBER}", "max_bytes: 4, sgml_header: ACCESSION NUMBER}")).unwrap();
     assert_eq!(short.read_with_context(&submission(HEADER, &doc), &Lookups::new(), &caller()).unwrap_err().code, "sgml_header");
     let mut latin = submission(HEADER, &doc);
-    let at = latin.windows(6).position(|w| w == b"SAMPLE").unwrap();
+    let at = latin.windows(12).position(|w| w == b"SAMPLE OWNER").unwrap();
     latin[at] = 0xC9; // a name in another encoding, on a line no field reads
     let rows = engine(CONTRACT).unwrap().read_with_context(&latin, &Lookups::new(), &caller()).unwrap().tables.remove("filing").unwrap();
     assert_eq!(rows[0]["accession"], Val::Str("0000000000-26-000001".into()));
@@ -140,4 +141,19 @@ fn a_header_line_too_long_or_not_utf8_is_the_submissions_fault() {
     let at = bad.windows(2).position(|w| w == b"0\x01").unwrap() + 1;
     bad[at] = 0xFF;
     assert_eq!(engine(CONTRACT).unwrap().read_with_context(&bad, &Lookups::new(), &caller()).unwrap_err().code, "sgml_header");
+}
+
+#[test]
+fn the_envelope_is_the_readings_own_and_a_file_without_it_is_refused() {
+    let unnamed = CONTRACT.replace("  envelope: {start: SAMPLE-DOCUMENT, header: SAMPLE-HEADER}\n", "");
+    assert!(engine(&unnamed).err().unwrap().contains("envelope"));
+    assert!(engine(&CONTRACT.replace("start: SAMPLE-DOCUMENT", "start: \"<bad>\"")).is_err());
+    let other = String::from_utf8(submission(HEADER, &[document("sample.xml", "4", &xml("P"))])).unwrap()
+        .replace("SAMPLE-DOCUMENT", "OTHER-DOCUMENT");
+    assert_eq!(engine(CONTRACT).unwrap().read_with_context(other.as_bytes(), &Lookups::new(), &caller()).unwrap_err().code, "malformed");
+    let header = String::from_utf8(submission(HEADER, &[document("sample.xml", "4", &xml("P"))])).unwrap()
+        .replace("SAMPLE-HEADER", "OTHER-HEADER");
+    assert_eq!(engine(CONTRACT).unwrap().read_with_context(header.as_bytes(), &Lookups::new(), &caller()).unwrap_err().code, "malformed");
+    let renamed = engine(&CONTRACT.replace("SAMPLE-DOCUMENT", "OTHER-DOCUMENT")).unwrap();
+    assert_eq!(renamed.read_with_context(other.as_bytes(), &Lookups::new(), &caller()).unwrap().tables["filing"].len(), 1);
 }

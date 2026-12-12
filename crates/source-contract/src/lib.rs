@@ -266,7 +266,13 @@ impl Engine {
                 (member, if zipped { Some(context::fill_from_zip(&self.read, context, bytes, self.limits.max_member_bytes)?) } else { None })
             }
             Some("sgml") => {
-                let (xml, header) = formats::sgml_document(bytes, self.limits.max_member_bytes, setting(&self.read, "member"))?;
+                // `validate` refused a container sgml without both tags.
+                let envelope = &self.read["envelope"];
+                let envelope = formats::Envelope {
+                    start: setting(envelope, "start").expect("validate requires envelope.start"),
+                    header: setting(envelope, "header").expect("validate requires envelope.header"),
+                };
+                let (xml, header) = formats::sgml_document(bytes, self.limits.max_member_bytes, setting(&self.read, "member"), &envelope)?;
                 (xml, Some(context::fill_from_header(&self.read, context, &header)?))
             }
             _ => (Vec::new(), None),
@@ -608,6 +614,15 @@ fn validate(read: &Value, steps: &Steps) -> Result<(), String> {
             Some("sgml") => return Err("container sgml holds an XML document: it needs format xml".into()),
             _ => return Err(format!("container {container:?} is not read")),
         }
+    }
+    // An SGML submission names the tags its envelope opens with: the file's and its header block's.
+    let tag = |name: &str| setting(&read["envelope"], name)
+        .is_some_and(|t| (1..=64).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-'));
+    let envelope = read.get("envelope");
+    if (setting(read, "container") == Some("sgml")) != envelope.is_some()
+        || envelope.is_some_and(|e| e.as_mapping().is_none_or(|m| m.len() != 2) || !tag("start") || !tag("header"))
+    {
+        return Err("container sgml names its envelope, {start, header}: the tags (capitals, digits, hyphens) its file and header block open with".into());
     }
     if let Some(optional) = read.get("optional") {
         if optional.as_bool().is_none() || setting(read, "container") != Some("zip") || read.get("member").is_none() {

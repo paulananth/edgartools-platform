@@ -23,7 +23,7 @@ from edgar_warehouse.silver_writer import database as silver
 from edgar_warehouse.silver_writer.cli import spec_file
 from edgar_warehouse.workers import silver_land, source_read
 from tests.engine.test_ownership_readings import filing
-from tests.engine.test_sgml_container import document, submission
+from tests.engine.test_ownership_readings import document, submission
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support.mdm_database import mdm  # noqa: F401
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database

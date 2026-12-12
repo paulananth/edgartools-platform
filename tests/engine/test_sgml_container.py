@@ -9,15 +9,19 @@ import pytest
 from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
 
 CONTRACT = {"read": {
-    "format": "xml", "container": "sgml", "root": "sampleDocument",
+    "format": "xml", "container": "sgml", "envelope": {"start": "SAMPLE-DOCUMENT", "header": "SAMPLE-HEADER"},
+    "root": "sampleDocument",
     "context": {"accession": {"type": "text", "sgml_header": "ACCESSION NUMBER"}},
     "tables": {"filing": {"each": ".", "columns": {
         "accession": {"context": {"name": "accession"}}, "code": {"text": {"path": "item.code.$"}}}}}}}
 
 
-def submission(*documents: bytes, header: bytes = b"ACCESSION NUMBER:\t0000000000-26-000001\n") -> bytes:
-    return (b"<SEC-DOCUMENT>x.txt : 20260102\n<SEC-HEADER>x.hdr.sgml : 20260102\n" + header
-            + b"</SEC-HEADER>\n" + b"".join(documents) + b"</SEC-DOCUMENT>\n")
+def submission(*documents: bytes, header: bytes = b"ACCESSION NUMBER:\t0000000000-26-000001\n",
+               envelope: dict = CONTRACT["read"]["envelope"]) -> bytes:
+    """A submission file in the envelope a reading declares (`read.envelope`)."""
+    start, block = envelope["start"].encode(), envelope["header"].encode()
+    return (b"<" + start + b">x.txt : 20260102\n<" + block + b">x.hdr.sgml : 20260102\n" + header
+            + b"</" + block + b">\n" + b"".join(documents) + b"</" + start + b">\n")
 
 
 def document(name: bytes, text: bytes) -> bytes:
