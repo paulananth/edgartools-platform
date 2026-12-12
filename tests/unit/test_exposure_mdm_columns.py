@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPOSED = {entry["table"]: entry for entry in yaml.safe_load((ROOT / "destination/authorised_data_sharing.yaml").read_text())["tables"]
+EXPOSED = {entry["table"]: entry for entry in __import__("edgar_warehouse.rules.files", fromlist=["files"]).combined(ROOT / "destination/authorised_data_sharing.yaml")["tables"]
            if entry["layer"] == "mdm"}
 SCHEMA = (ROOT / "edgar_warehouse/mastering/schema/postgresql.sql").read_text()
 

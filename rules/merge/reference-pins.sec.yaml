@@ -1,0 +1,5 @@
+# The sec pack's part of reference-pins.yaml: read with the core's file and every other pack's part.
+sec-place-codes:
+  code_set: sec-place-codes
+  version: '1'
+  sha256: 36270dc9e924128f1338ecee2fd4684f2c13b35303e634f49fabae9213759f00

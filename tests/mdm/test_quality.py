@@ -198,7 +198,7 @@ def source_folder(tmp_path):
     """A folder to write a source into, with the provider registry beside it as `sources/` holds it."""
     import shutil
 
-    shutil.copy(files.sources_root() / files.PROVIDERS, tmp_path / files.PROVIDERS)
+    (tmp_path / files.PROVIDERS).write_text(files.dumps(files.combined(files.sources_root() / files.PROVIDERS)))
     return tmp_path / "source"
 
 

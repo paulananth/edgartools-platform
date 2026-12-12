@@ -180,12 +180,16 @@ def rules() -> tuple[int, dict[str, int]]:
     """The database's workers and each subpipeline's, as the load jobs file states them."""
     import load_jobs
 
-    store = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())["stores"][STORE]
+    from edgar_warehouse.rules import files
+
+    store = files.combined(ROOT / "rules/load-jobs.yaml")["stores"][STORE]
     return load_jobs.rule_workers(store), {step["name"]: step["workers"] for step in load_jobs.load_jobs()}
 
 
 def jobs() -> list[dict]:
-    rules = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())
+    from edgar_warehouse.rules import files
+
+    rules = files.combined(ROOT / "rules/load-jobs.yaml")
     return rules["subpipelines"] if "subpipelines" in rules else rules["steps"]
 
 

@@ -83,8 +83,8 @@ def test_alter_writes_nothing_when_the_mirror_holds_exactly_the_record():
 
 def test_the_repository_record_lists_the_masters_the_published_codes_and_every_silver_table_and_no_working_table_and_gold_reads_only_those():
     from edgar_warehouse.gold import views
-    exposure = yaml.safe_load((ROOT / "destination/authorised_data_sharing.yaml").read_text())
-    managed = yaml.safe_load((ROOT / "sources/managed-mirror.yaml").read_text())
+    exposure = mirror_sql.load_list(ROOT / "destination/authorised_data_sharing.yaml")
+    managed = mirror_sql.load_list(ROOT / "sources/managed-mirror.yaml")
     names = mirror_sql.tables(managed, exposure)
     silver = sorted(f"silver.{t['table']}" for t in exposure["tables"] if t["layer"] == "silver")
     assert names == ["mdm.mastering_identifier", "mdm.mastering_master", "rdm.published_code"] + silver
@@ -94,7 +94,7 @@ def test_the_repository_record_lists_the_masters_the_published_codes_and_every_s
 
 def test_nothing_is_exposed_from_the_public_schema():
     """Operator, 2026-11-21: "mdm schema never use public ... nothing will be exposed in public" (the audit's SCH control)."""
-    exposure = yaml.safe_load((ROOT / "destination/authorised_data_sharing.yaml").read_text())
+    exposure = mirror_sql.load_list(ROOT / "destination/authorised_data_sharing.yaml")
     assert {layer: body["source_schema"] for layer, body in exposure["layers"].items()} == {"silver": "silver", "mdm": "mdm", "rdm": "rdm"}
 
 

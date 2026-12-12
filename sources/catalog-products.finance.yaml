@@ -1,7 +1,4 @@
-# The data products the catalog publishes, and the words a technical name is shown with (rules catalog publish).
-# A product is a domain's master record and the datasets that fill it (`master: true`), or the silver tables it names
-# with the ones it takes as input ports (`tables` and `inputs`); each named table is a member of the product's domain.
-words: {sec: SEC, gleif: GLEIF, nport: N-PORT, iapd: IAPD, adv: ADV, openfigi: OpenFIGI, figi: FIGI, thirteenf: 13F}
+# The finance pack's part of catalog-products.yaml: read with the core's file and every other pack's part.
 products:
   company_master:
     display_name: Company master

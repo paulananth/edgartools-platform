@@ -1388,13 +1388,13 @@ def test_each_source_the_company_submissions_feed_names_the_one_provider_page():
         assert "edgar-application-programming-interfaces" in service["description"]
 
 
-PROVIDERS_SECTION = catalog.files.dumps({"providers": catalog.files.load(catalog.files.sources_root() / "providers.yaml")["providers"]})
+PROVIDERS_SECTION = catalog.files.dumps({"providers": catalog.files.combined(catalog.files.sources_root() / "providers.yaml")["providers"]})
 
 
 def test_a_source_without_a_provider_entry_has_no_provider_paragraph(tmp_path):
     shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
     shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
-    (tmp_path / "sources" / "providers.yaml").write_text(PROVIDERS_SECTION + "sources:\n  gleif:\n    provider: X\n    authority: https://x\n    cadence: x\n    access: x\n")
+    (tmp_path / "sources" / "providers.sec.yaml").write_text(PROVIDERS_SECTION + "sources:\n  gleif:\n    provider: X\n    authority: https://x\n    cadence: x\n    access: x\n")
     plan = catalog.plan(tmp_path / "rules")
     ownership = next(s for s in plan["pipeline_services"] if s["name"].endswith("-source-sec-ownership"))
     gleif = next(s for s in plan["pipeline_services"] if s["name"].endswith("-source-gleif"))
@@ -1405,7 +1405,7 @@ def test_a_source_without_a_provider_entry_has_no_provider_paragraph(tmp_path):
 def test_a_provider_entry_for_an_undeclared_source_is_refused(tmp_path):
     shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
     shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
-    path = tmp_path / "sources" / "providers.yaml"
+    path = tmp_path / "sources" / "providers.sec.yaml"
     path.write_text(path.read_text() + "  no.such.source:\n    provider: X\n    authority: https://x\n    cadence: x\n    access: x\n")
     with pytest.raises(catalog.CatalogError, match="no.such.source"):
         catalog.plan(tmp_path / "rules")
@@ -1414,7 +1414,7 @@ def test_a_provider_entry_for_an_undeclared_source_is_refused(tmp_path):
 def test_a_provider_entry_missing_its_authority_is_refused(tmp_path):
     shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
     shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
-    path = tmp_path / "sources" / "providers.yaml"
+    path = tmp_path / "sources" / "providers.sec.yaml"
     path.write_text(PROVIDERS_SECTION + "sources:\n  gleif:\n    provider: X\n    cadence: x\n    access: x\n")
     with pytest.raises(catalog.CatalogError, match="authority"):
         catalog.plan(tmp_path / "rules")
@@ -1422,7 +1422,7 @@ def test_a_provider_entry_missing_its_authority_is_refused(tmp_path):
 
 def test_every_source_with_a_provider_entry_has_its_row_in_the_registry():
     registry = (Path(catalog.files.ROOT).parent / "skills/data-operations/PROVIDERS.md").read_text()
-    entries = catalog.files.load(catalog.files.sources_root() / "providers.yaml")["sources"]
+    entries = catalog.files.combined(catalog.files.sources_root() / "providers.yaml")["sources"]
     for name, entry in entries.items():
         row = next((line for line in registry.splitlines() if line.startswith(f"| {name} ")), None)
         assert row is not None, f"{name} has no row in the registry"
@@ -1433,13 +1433,13 @@ def test_editing_a_provider_entry_leaves_the_rules_digest_alone(tmp_path):
     shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
     shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
     before = catalog.rules_digest(tmp_path / "rules")
-    path = tmp_path / "sources" / "providers.yaml"
+    path = tmp_path / "sources" / "providers.sec.yaml"
     path.write_text(path.read_text().replace("Free through", "Free of charge through"))
     assert catalog.rules_digest(tmp_path / "rules") == before
 
 
 def test_every_declared_source_states_what_its_provider_says():
-    entries = catalog.files.load(catalog.files.sources_root() / "providers.yaml")["sources"]
+    entries = catalog.files.combined(catalog.files.sources_root() / "providers.yaml")["sources"]
     declared = {path.parent.name for path in catalog.files.sources_root().glob("*/source.yaml")}
     assert declared == set(entries)
 

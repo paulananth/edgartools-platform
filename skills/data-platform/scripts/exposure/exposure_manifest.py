@@ -133,7 +133,9 @@ def config_sha256(path: Path, root: Path | None = None) -> str:
 def load_config(path: Path) -> dict:
     import yaml
 
-    config = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    from edgar_warehouse.rules import files
+
+    config = files.combined(Path(path))
     target = config.get("target")
     if isinstance(target, dict) and "names" in target:  # the list says which file holds the mirror's database name
         names = yaml.safe_load((Path(path).parent / target.pop("names")).read_text(encoding="utf-8"))

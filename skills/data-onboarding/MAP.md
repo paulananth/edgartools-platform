@@ -222,3 +222,11 @@ rather than stopping silently.
 
 **Output:** `source.yaml` (and a new kind file, for a new domain) that loads
 cleanly.
+
+## A source's rows in the shared lists
+
+A list every source adds to (`sources/providers.yaml`, `sources/managed-mirror.yaml`, `sources/catalog-products.yaml`,
+`rules/load-jobs.yaml`, `rules/source-sequence.yaml`, `rules/merge/reference-pins.yaml`,
+`destination/authorised_data_sharing.yaml`, `destination/gold/gold.yaml`) is the core's file and one part per pack beside
+it, `<name>.<pack>.yaml`. Put a source's rows in its pack's part, never in the core's file. Every reader takes them all
+together (`files.combined`); an entry two parts name, or a setting they give differently, is refused.

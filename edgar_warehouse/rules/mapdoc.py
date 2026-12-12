@@ -456,7 +456,7 @@ def documents(root: Path | None = None) -> dict[Path, tuple[str, dict[str, list[
     if rows:
         found[root / "merge" / "relationships.xlsx"] = (
             "relationships", relationship_sheets(rows), [root / "merge" / "policy.yaml",
-                                                       root / "merge" / "reference-pins.yaml"])
+                                                       *files.part_files(root / "merge" / "reference-pins.yaml")])
     for kind, rules in sorted((policy.get("kinds") or {}).items()):
         yaml = root / "merge" / "kinds" / f"{kind}.yaml"
         parts = sorted(path for path in (root.parent / "sources").glob(f"*/{files.SOURCE_POLICY}")

@@ -91,7 +91,7 @@ def fqn(*parts: str) -> str:
 def rules_digest(root: Path) -> str:
     """Which rules the catalog shows: one sha256 over every rules file."""
     digest = hashlib.sha256()
-    named = [(_location(root, path), path) for folder in (root, files.sources_root(root)) for path in folder.rglob("*.yaml") if path.name not in (files.INPUTS, PROVIDERS)]
+    named = [(_location(root, path), path) for folder in (root, files.sources_root(root)) for path in folder.rglob("*.yaml") if path.name not in (files.INPUTS, PROVIDERS) and not path.name.startswith(PROVIDERS.removesuffix(".yaml") + ".")]
     for name, path in sorted(named):
         digest.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()
@@ -354,8 +354,11 @@ PRODUCT_KEYS = {"display_name", "domain", "type", "description", "master", "tabl
 def _catalog_products(root: Path) -> dict:
     """`sources/catalog-products.yaml`: the data products and the display words. No file, no product and no word."""
     path = files.sources_root(root) / PRODUCTS
-    body = files.load(path) if path.is_file() else {}
-    if not isinstance(body, dict) or set(body) - {"words", "products"}:
+    try:
+        body = files.combined(path)
+    except files.RulesFileError as error:
+        raise CatalogError(f"{path}: holds `words` and `products`") from error
+    if set(body) - {"words", "products"}:
         raise CatalogError(f"{path}: holds `words` and `products`")
     words, products = body.get("words") or {}, body.get("products") or {}
     if not isinstance(words, dict) or not isinstance(products, dict):
@@ -387,9 +390,7 @@ def _providers(root: Path, sources: dict[Path, dict]) -> dict[str, str]:
     """What each source's provider says about it, as a paragraph per source, from `sources/providers.yaml`.
     A source with no entry has no paragraph; an entry naming no declared source is refused."""
     path = files.sources_root(root) / PROVIDERS
-    if not path.is_file():
-        return {}
-    entries = files.load(path).get("sources") or {}
+    entries = files.combined(path).get("sources") or {}
     declared = {source_path.parent.name for source_path in sources}
     if not isinstance(entries, dict) or set(entries) - declared:
         raise CatalogError(f"{path}: sources must map declared source names, not {sorted(set(entries) - declared)}")

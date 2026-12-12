@@ -121,7 +121,7 @@ def plan(document: dict, *, root: Path, selected=(), deferred=()) -> dict:
 def handle(args):
     root = Path(args.root)
     try:
-        document = files.load(Path(args.file) if args.file else root / "source-sequence.yaml")
+        document = files.load(Path(args.file)) if args.file else files.combined(root / "source-sequence.yaml")
     except (OSError, ValueError):
         # Loader diagnostics can echo private YAML lines and filesystem values.
         print("Source sequence refused: sequence_file_invalid_or_missing", file=sys.stderr)

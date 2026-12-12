@@ -5,6 +5,7 @@ import itertools
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -920,7 +921,8 @@ def test_a_worker_memory_that_is_not_a_positive_finite_number_is_refused_and_the
         path = tmp_path / "chain.yaml"
         path.write_text(yaml.safe_dump({"defaults": {"workers": 2, "bundles": 1}, "capture_label": "l", "subpipelines": [
             {"name": "x", "minutes": 60, "worker_gb": bad}]}))
-        with pytest.raises(ValueError, match="worker_gb"):
+        # an infinite or not-a-number value is refused by the rules reader itself, before the subpipeline's check
+        with pytest.raises(ValueError, match="worker_gb|ambiguous"):
             chain.load_jobs(path)
 
 
@@ -1220,10 +1222,13 @@ def test_a_higher_priority_subpipeline_starts_before_one_with_a_longer_chain_beh
 
 def test_every_subpipeline_has_a_priority_of_one_two_or_three_and_the_chain_file_refuses_any_other(tmp_path):
     assert {subpipeline["priority"] for subpipeline in SUBPIPELINES} <= {1, 2, 3}
-    text = (ROOT / "rules" / "load-jobs.yaml").read_text()
-    for bad in ("4", "true", "2.0"):
+    shutil.copy(ROOT / "rules" / "load-jobs.yaml", tmp_path / "load-jobs.yaml")
+    part = tmp_path / "load-jobs.sec.yaml"
+    body = files.load(ROOT / "rules" / "load-jobs.sec.yaml")
+    for bad in (4, True, 2.0):
         other = tmp_path / "load-jobs.yaml"
-        other.write_text(text.replace("bundles: 1, priority: 3,", "bundles: 1, priority: " + bad + ","))
+        body["subpipelines"][0]["priority"] = bad
+        part.write_text(files.dumps(body))
         with pytest.raises(ValueError, match="priority"):
             chain.load_jobs(other)
 
@@ -1758,7 +1763,7 @@ def test_a_deliverys_facts_and_revision_are_its_own_beside_the_subpipelines(tmp_
 
 def test_the_load_jobs_hold_nothing_of_one_file():
     """A file's date, count or revision is beside its folder in `inputs.yaml`; the load jobs hold only how a target is loaded."""
-    body = yaml.safe_load((ROOT / "rules/load-jobs.yaml").read_text())
+    body = files.combined(ROOT / "rules/load-jobs.yaml")
     company = {"capture_run": "fresh-v1-company", "catalog_run": "fresh-v1-catalog", "load_mode": "default"}
     assert [(s["name"], s.get("facts")) for s in body["subpipelines"] if s.get("facts")] == [
         ("company", company), ("company-named", company)]  # the same source's load, its named deliveries alone
@@ -1900,7 +1905,7 @@ def test_each_load_of_the_company_submissions_takes_each_complete_daily_folder_a
 
 
 def test_the_chain_file_holds_no_capture_folder_and_every_source_holds_its_own_inputs():
-    text = (ROOT / "rules/load-jobs.yaml").read_text()
+    text = "".join(path.read_text() for path in [ROOT / "rules/load-jobs.yaml", *sorted((ROOT / "rules").glob("load-jobs.*.yaml"))])
     assert not re.search(r"^\s*capture(_root)?:", text, re.M)
     assert all((ROOT / "sources" / s["source"] / "inputs.yaml").exists() for s in SUBPIPELINES)
 
