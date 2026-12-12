@@ -1,7 +1,7 @@
 # Gold renders with no source
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -22,6 +22,13 @@ built in Snowflake.
 
 ## Parts
 
-- [ ] No `gold.yaml` renders the platform's views; the exposure list's source rows and the source-named settings move
-  with the finance pack (ticket 05's split)
-- [ ] Learning → skill
+- [x] Gold renders from the core's files alone: the platform's silver facts and one view per code set
+  (`tests/unit/test_gold_without_a_pack.py`, failed first: `master.sql` extra). The exposure list's source rows sit in
+  its pack part (ticket 16); Gold's source-named settings (`masked_identifiers`, the masked kinds, the master's name
+  fields, the venues, `version`), the `holdings` question and every object move to `gold.finance.yaml`, which takes in
+  `gold.sec.yaml` (one finance pack). The 116 views render equal to before (2026-12-12 16:23 ET)
+- [x] Review (reviewer, Standards, Spec and GoF) fixed: the core's comment names no identifier; an install with no
+  pack masks no namespace and names no object, set once in `views.load`, so `check_gold` reads it too. GoF: one
+  defaults step, done (2026-12-12 16:23 ET)
+- [x] Learning → skill: data-onboarding MAP (the core's file names no source; Gold's core holds only settings),
+  data-modeling GOLD (`masked_identifiers` is a pack's setting) (2026-12-12 16:23 ET)

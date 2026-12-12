@@ -229,4 +229,6 @@ A list every source adds to (`sources/providers.yaml`, `sources/managed-mirror.y
 `rules/load-jobs.yaml`, `rules/source-sequence.yaml`, `rules/merge/reference-pins.yaml`,
 `destination/authorised_data_sharing.yaml`, `destination/gold/gold.yaml`) is the core's file and one part per pack beside
 it, `<name>.<pack>.yaml`. Put a source's rows in its pack's part, never in the core's file. Every reader takes them all
-together (`files.combined`); an entry two parts name, or a setting they give differently, is refused.
+together (`files.combined`); an entry two parts name, or a setting they give differently, is refused. The core's
+file names no kind, identifier, code set or source; Gold's core file holds only its settings, so an install with no
+pack renders the platform's silver facts and one view per code set.

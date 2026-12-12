@@ -50,6 +50,8 @@ def load(path: Path = CONFIG) -> dict:
     config, names = files.combined(path), files.load(files.ROOT / "snowflake.yaml")
     config["destination"] = dict(names["gold"])
     config["mirror"]["database"] = names["mirror"]["database"]
+    for section in ("objects", "masked_identifiers"):  # an install with no pack names no object and masks no namespace
+        config.setdefault(section, [])
     config["objects"] += silver_facts(config) + code_set_views(config)
     mark_masked(config)
     return config
