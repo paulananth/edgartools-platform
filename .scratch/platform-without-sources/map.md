@@ -25,12 +25,11 @@ passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
 
 ## Decisions so far
 
+- [A fresh install with no source passes init, rules check, doctor, readiness and an empty Gold](issues/01-a-fresh-install-with-no-source-passes.md): init, rules check, doctor, deploy and register pass with no source; readiness and Gold do not, and four places still name a source (11 to 14).
 - [No module of one source is left in the platform](issues/04-no-source-module-left-in-the-platform.md): the two unused source modules removed; every other place that names a source is ticketed (02, 03, 06, 09; the Merge Stage column in config-only-tables 16).
 
 ## Not yet specified
 
-- What else names a source once the tickets below land: the first ticket's empty install will show it; each finding
-  becomes a ticket.
 - The test fixtures that carry SEC shapes (invented values, real source names): which ship with the product's tests and
   which move with the pack.
 - How a customer's own source pack is versioned and upgraded beside the platform's.

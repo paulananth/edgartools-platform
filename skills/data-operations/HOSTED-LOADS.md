@@ -10,7 +10,8 @@ Read before starting or resuming a load on the hosted instance. Each rule is a c
 This page holds what both share: **the gate**, **where a load runs**, **how it behaves**, **while it runs** and **stopping**.
 
 ## The gate: nothing loads until the infrastructure is ready and tested
-`scripts/readiness.py` writes `readiness.json` only on a full pass; `load_jobs.py`
+`scripts/readiness.py --stores <stores folder>` writes `readiness.json` only on a full pass (without `--stores` it
+reads the hosted stores folder, so name the folder every time); `load_jobs.py`
 refuses to start, resume or finish without it. `--plan`, `--list` and `--status`
 do not start a load. `--catalog-status` bypasses the load gate but publishes to
 the catalog; use it only for the separate authorized publication.
