@@ -2,6 +2,23 @@
 
 Part of the `data-platform` skill: [SKILL.md](SKILL.md) says when to read this.
 
+## Which database each store runs on
+
+Each store refuses a database it does not run on, by one list in the code (`STORE_ENGINES` in
+`edgar_warehouse/control_contract.py`); this table is that list, and a test holds the two equal. SQLite serves a throwaway Rules Database in tests.
+
+| Store | PostgreSQL | MySQL | SQL Server | SQLite |
+|---|---|---|---|---|
+| `rules` | yes | yes | no | yes |
+| `bookkeeping` | yes | yes | no | no |
+| `change_journal` | yes | yes | yes | no |
+| `mdm` | yes | yes | no | no |
+| `rdm` | yes | yes | no | no |
+| `silver` | yes | yes | no | no |
+
+A silver column's type is store-neutral (`silver_type` in `edgar_warehouse/silver_writer/spec.py`); each store
+spells it its own way where it differs (PostgreSQL: `double precision`, `bytea`, `jsonb`).
+
 ## Apply store DDL
 
 **Store and source-table ownership are separate.** Data Platform owns store

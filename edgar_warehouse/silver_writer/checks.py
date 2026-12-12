@@ -50,7 +50,7 @@ TEXT, WHOLE = "VARCHAR", "BIGINT"  # the types `in_set` reads: text, or a whole 
 
 def check(spec: dict, names: list[str]) -> None:
     """A spec's checks, refused with Blocked unless each can run on its columns."""
-    from .spec import postgres_type  # spec.py checks a spec through this module
+    from .spec import silver_type  # spec.py checks a spec through this module
 
     seen = set()
     types = {c["name"]: c["type"] for c in spec["columns"]}
@@ -76,7 +76,7 @@ def check(spec: dict, names: list[str]) -> None:
             if role in item and kind == "in_set" and types[item[role]] not in (TEXT, WHOLE):
                 raise Blocked(f"Check {item['id']}: in_set reads a {TEXT} or a {WHOLE} column, not {item[role]} "
                               f"({types[item[role]]})")
-            if role in item and postgres_type(types[item[role]]) == "jsonb":
+            if role in item and silver_type(types[item[role]]) == "json":
                 raise Blocked(f"Check {item['id']}: {item[role]} holds nested values, which no check reads")
         if kind == "not_after":
             first, second = types[item["column"]], types[item["later"]]

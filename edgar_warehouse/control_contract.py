@@ -12,6 +12,26 @@ class Blocked(ValueError):
     """Execution cannot safely reconstruct or verify its frozen scope."""
 
 
+ENGINE_NAMES = {"postgresql": "PostgreSQL", "mysql": "MySQL", "mssql": "SQL Server", "sqlite": "SQLite"}
+# The databases each store runs on: the one list each store refuses by, shown in skills/data-platform/STORES.md.
+STORE_ENGINES = {
+    "rules": ("postgresql", "mysql", "sqlite"),
+    "bookkeeping": ("postgresql", "mysql"),
+    "change_journal": ("postgresql", "mysql", "mssql"),
+    "mdm": ("postgresql", "mysql"),
+    "rdm": ("postgresql", "mysql"),
+    "silver": ("postgresql", "mysql"),
+}
+
+
+def runs_on(store: str, engine: str) -> None:
+    """Refuse a database `store` does not run on."""
+    if engine not in STORE_ENGINES[store]:
+        names = [ENGINE_NAMES[name] for name in STORE_ENGINES[store]]
+        listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        raise Blocked(f"{store} runs on {listed}, not {ENGINE_NAMES.get(engine, engine)}")
+
+
 def sets_up(engine, schema: str) -> None:
     """Refuse a login that can make roles (the administrator) a setup of a store schema where someone else can act as the
     owner of the schema or of anything in it: their trigger, function or table default would run with the

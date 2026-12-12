@@ -1,6 +1,6 @@
 ---
 name: data-operations
-description: "Operate configured sources and stores on PostgreSQL, MySQL or SQL Server Express: watch in-flight captures, check delivery readiness, run or recover loads and report timings and catalog status. Data Platform owns store DDL; Data Onboarding owns source-specific Silver table creation; Bookkeeping owns load-job configuration."
+description: "Operate configured sources and stores on the databases each store runs on (data-platform STORES): watch in-flight captures, check delivery readiness, run or recover loads and report timings and catalog status. Data Platform owns store DDL; Data Onboarding owns source-specific Silver table creation; Bookkeeping owns load-job configuration."
 ---
 
 # Data Operations

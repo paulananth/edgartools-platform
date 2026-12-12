@@ -5,7 +5,7 @@ from uuid import uuid4
 from sqlalchemy import and_, delete, exists, func, insert, or_, select, text, update
 from sqlalchemy.exc import DBAPIError, StatementError
 
-from edgar_warehouse.control_contract import Blocked
+from edgar_warehouse.control_contract import Blocked, runs_on
 from . import spec as specs
 from .storage import registered, registered_spec
 from .tables import bound_row, data_table, staging_name
@@ -56,7 +56,7 @@ def lock(conn, spec):
             raise Blocked("Silver requires strict MySQL value conversion")
         conn.execute(text("CALL lock_silver_table(:t)"), {"t": spec["table"]}).close()
     else:
-        raise Blocked("Silver currently supports PostgreSQL and MySQL")
+        runs_on("silver", conn.dialect.name)
 
 
 CHANGES = "changed_partition"
@@ -136,8 +136,7 @@ class DatabaseSink:
             raise Blocked("Silver delivery spec differs from its registration")
         if self.engine.dialect.name == "postgresql":
             return self._write_postgres(spec, rows, within)
-        if self.engine.dialect.name != "mysql":
-            raise Blocked("Silver currently supports PostgreSQL and MySQL")
+        runs_on("silver", self.engine.dialect.name)
         return self._write_mysql(spec, rows, within)
 
     def _write_mysql(self, spec, rows, within=None):
@@ -149,9 +148,9 @@ class DatabaseSink:
         source = [c["name"] for c in spec["columns"]]
         groups = {"quality_updated": specs.quality_columns(spec)}
         staged = source + groups["quality_updated"]
-        key_types = {c["name"]: specs.postgres_type(c["type"]) for c in spec["columns"]}
-        key_values = [func.hex(stage.c[k]) if key_types[k] == "bytea" else
-                      func.nullif(stage.c[k], 0) if key_types[k] == "double precision" else stage.c[k] for k in spec["key"]]
+        key_types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
+        key_values = [func.hex(stage.c[k]) if key_types[k] == "binary" else
+                      func.nullif(stage.c[k], 0) if key_types[k] == "double" else stage.c[k] for k in spec["key"]]
         silver_key = func.sha2(cast(func.json_array(*key_values), LargeBinary), 256)
         match = and_(target.c._silver_key == silver_key, *(target.c[k] == stage.c[k] for k in spec["key"]))
         differs = lambda fields: or_(*(target.c[c].is_distinct_from(stage.c[c]) for c in fields))

@@ -8,11 +8,12 @@ from datetime import UTC
 from sqlalchemy import BigInteger, Column, DateTime, LargeBinary, MetaData, Table, Text, and_, bindparam, func, literal_column, select, text
 from sqlalchemy.exc import DBAPIError
 
+from edgar_warehouse.control_contract import runs_on
+
 
 def event_table(engine):
     name = engine.dialect.name
-    if name not in {"postgresql", "mysql", "mssql"}:
-        raise ValueError("Journal storage has not been qualified for this database engine")
+    runs_on("change_journal", name)
     return Table("journal_event" if name == "mysql" else "event", MetaData(),
         Column("id", BigInteger), Column("producer", Text), Column("event_key", Text),
         Column("key_hash", LargeBinary(32)), Column("run_id", Text), Column("source", Text), Column("feed", Text),

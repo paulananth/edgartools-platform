@@ -16,10 +16,9 @@ connection dialect before applying DDL or running a load:
 |---|---|
 | PostgreSQL | `postgresql` |
 | MySQL | `mysql` |
-| SQL Server Express | `mssql` |
 
 `edgar_warehouse.database_connections.connect` builds an engine for one URL; with a runtime role, PostgreSQL sets it,
-and MySQL and SQL Server must have logged in as it. A working connection proves reachability; the full caller path
+and MySQL must have logged in as it. A working connection proves reachability; the full caller path
 proves storage and merge support. Record a dialect refusal as the exact missing operation.
 
 ## Keep computation shared

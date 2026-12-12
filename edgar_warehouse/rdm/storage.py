@@ -12,7 +12,7 @@ from sqlalchemy import (Column, Computed, Date, Index, Integer,
                         MetaData, String, Table, Text, and_, cast, func, literal, text)
 from sqlalchemy.dialects.mysql import LONGTEXT
 
-from edgar_warehouse.control_contract import Blocked
+from edgar_warehouse.control_contract import Blocked, runs_on
 from edgar_warehouse.database_types import ExactJSON, UTCDateTime
 
 
@@ -38,8 +38,7 @@ def tuple_hash(*values):
 
 @lru_cache
 def tables(dialect: str) -> dict[str, Table]:
-    if dialect not in {"postgresql", "mysql"}:
-        raise Blocked("Reference storage currently supports PostgreSQL and MySQL")
+    runs_on("rdm", dialect)
     metadata = MetaData(schema="rdm" if dialect == "postgresql" else None)
     words = Text().with_variant(LONGTEXT(charset="utf8mb4", collation="utf8mb4_0900_bin"), "mysql")
     body = ExactJSON()
