@@ -28,7 +28,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 - [mdm-data-publication](mdm-data-publication/SKILL.md) selects and verifies exact governed MDM outputs for operational and analytical consumers, while keeping hub and reference-data administration internals private.
 
 **Data Engineer — engineering and production**
-- New source configuration and checks: [data-onboarding](data-onboarding/SKILL.md), [data-quality](data-quality/SKILL.md). Existing-rule refinement sits inside [MDM Engineering](mdm-engineering/SKILL.md#refining-rules); [refining-rules](refining-rules/SKILL.md) forwards to its procedure.
+- Source configuration and checks: [data-onboarding](data-onboarding/SKILL.md) for a new feed or part; [refining-rules](refining-rules/SKILL.md) for a measured revision to an existing part; [data-quality](data-quality/SKILL.md) for check meaning, measured defects and dispositions.
 - Runtime and stores: [mdm-engineering](mdm-engineering/SKILL.md), [sql-writer](sql-writer/SKILL.md), [bookkeeping](bookkeeping/SKILL.md), [change-journal](change-journal/SKILL.md), [data-operations](data-operations/SKILL.md), [pipeline-orchestration](pipeline-orchestration/SKILL.md), [database-monitoring](database-monitoring/SKILL.md), [production-support](production-support/SKILL.md), [performance-tuning](performance-tuning/SKILL.md), [aws-snowflake-operations](aws-snowflake-operations/SKILL.md), [access-audit](access-audit/SKILL.md), [openmetadata](openmetadata/SKILL.md) and [openmetadata-deploy](openmetadata-deploy/SKILL.md) and [load-monitoring](load-monitoring/SKILL.md) and [testing](testing/SKILL.md).
 
 ### Stage 3: BI and consumption
