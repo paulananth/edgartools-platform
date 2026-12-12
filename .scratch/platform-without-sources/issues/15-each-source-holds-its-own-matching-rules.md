@@ -23,8 +23,12 @@ Each source's matching rules, its `automatic_rules` entries and its rank for eac
   activation the kind cannot place, and a `merge.yaml` with no `source.yaml` beside it each refused by name; a kind
   workbook goes stale with its sources' `merge.yaml`; stale pointers in rules comments and skills fixed; GoF "leave it";
   mastering store tests 46 (PostgreSQL) and 38 + 8 skipped (MySQL), MDM and architecture 1,122 (2026-12-12 14:30 ET)
+- [x] A source's `merge.yaml` counts through its policy slice, never its rules version (`changed_files.source_rules`
+  leaves it out): measured, no source's rules version changes; it failed first, the new file changing all 17 (2026-12-12 14:41 ET)
 - [x] The one-time reprocess stated in the pull request: 9 of 21 datasets' policy slices change, each only because an
   identifier contract's source list now follows the rank (2026-12-12 14:30 ET)
 - [ ] ~~A field's own order (`fields.<field>.sources`) moves to the sources~~ deferred to ticket 18: no kind uses one today; the finance pack's kind files must name no source
-- [x] Learning → skill: data-onboarding MAP, LOAD and REFERENCE, mdm-engineering REFINING-RULES, security-master,
+- [ ] ~~mdm-engineering REFINING-RULES (two lines: the rank and where a source's rules are)~~ deferred until Codex's
+  open change to that file merges (overlap guard)
+- [x] Learning → skill: data-onboarding MAP, LOAD and REFERENCE, security-master,
   data-modeling and data-profiling SOURCE-RANKING say a source's rank and rules live in its `merge.yaml` (2026-12-12 14:30 ET)

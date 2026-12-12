@@ -62,12 +62,11 @@ def infer() -> dict:
     # Merge rules: who mints and who waits, by kind and identifier namespace.
     mints, waits, holders = defaultdict(set), defaultdict(set), defaultdict(set)
     spaces = defaultdict(set)
-    for path in sorted((ROOT / "merge" / "kinds").glob("*.yaml")):
-        for rule in (yaml.safe_load(path.read_text()) or {}).get("rules") or []:
+    for kind, block in sorted(files.policy(ROOT)["kinds"].items()):
+        for rule in block.get("rules") or []:
             code = rule.get("source")
             if code not in by_dataset:
                 continue
-            kind = path.stem
             found = {a["namespace"] for node in walk(rule.get("when")) for a in [node.get("args") or {}]
                      if isinstance(a, dict) and "namespace" in a}
             for key in by_dataset[code]:
