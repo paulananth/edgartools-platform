@@ -1,7 +1,6 @@
 # The Gold views (data-modeling skill, GOLD.md). Every object names the requirement that needs it; an object with no
 # requirement is not here. All are views over the approved mirror; none is persisted.
 # Design of record: .scratch/gold-warehouse/issues/05-gold-design-complete.md (approved by the operator, section 7).
-version: gold-first-build.holdings-by-manager-security-quarter
 
 # The writable destination the operator approved, and the mirror it reads. The destination's existing contents are
 # not yet checked (ticket 05): nothing is created until they are.
@@ -12,29 +11,16 @@ mirror:
   body_type: text            # UNVERIFIED: whether the mirror carries mastering_master.body as text or as a variant
 
 # A value that is never shown to a user (a licensed identifier) is replaced by this text wherever a view carries it:
-# a silver column marked `personal` or `sensitive_personal`, and each identifier namespace named here.
+# a silver column marked `personal` or `sensitive_personal`, and each identifier namespace a pack names in
+# `masked_identifiers`.
 mask: "*********"
-masked_identifiers: [cusip]
-# A source key is never shown on a row whose master is one of these kinds: a Security's key is a CUSIP, or an ISIN that
-# embeds one (operator, 2026-12-10: "cusip can be stored but can't be exposed"; "Every Security source's key").
-masked_source_keys: {kinds: [security], kind: kind, key: source_key}
-# A masked identifier written into a name of these kinds (a source's security name that carries its own CUSIP) shows the
-# mask in its place; the name keeps every other word (operator, 2026-12-10: "Fix any pending data issues").
-masked_in_names: {kinds: [security]}
-# An identifier's value is never shown on a row whose namespace is one of `masked_identifiers` (a Set Aside CUSIP).
+# An identifier's value is never shown on a row whose namespace is one of `masked_identifiers` (a Set Aside identifier).
 masked_identifier_values: {namespace: namespace, value: value}
 
 # A fact's dimension key is never null: two reserved members, kept apart (GOLD.md).
 members:
   unknown: unknown                  # the lookup found no master
   not_applicable: not-applicable    # the role does not apply to this row
-
-# How a master's structured body is read, once (the "master" view). UNVERIFIED against a mirrored master:
-# the name's path inside body.fields is assumed to be fields.<field>.value until one is read.
-master:
-  source: mdm.mastering_master
-  name_fields: [name, legal_name, display_name, name_of_issuer]
-  name_value_path: "fields.{field}.value"
 
 # The questions that justify an object. An object names one here; an object with none is not built.
 requirements:
@@ -48,12 +34,6 @@ silver_facts:
   source_key: "{role}_source_key"       # a silver column of the dimension key's name, the source's own key, is carried as this
   set_aside: silver.set_aside            # a link's test leaves out a row whose identifier this table holds
 
-# A link with a `venue` (the row's column naming its exchange) resolves a value several masters hold among those listed
-# on the row's Trading Venue, at the operating MIC: the wording's MIC from `wording`'s crosswalk, a MIC's operating MIC
-# from `mic` (a segment's parent, else itself); a master's MICs from `listings`. Of several there, the one holding a
-# `home` identifier. A row whose wording maps to no MIC, for a value several masters hold, is out of the link's test as
-# "exchange not mapped".
-
 # RDM publishes one view per code set (data-modeling GOLD.md, "RDM publishes one view per code set"): each folder of
 # `published` is a code set, and its view holds the latest published version's codes from `source`.
 code_sets:
@@ -63,17 +43,3 @@ code_sets:
   columns: [code, label, definition, parent_code, path, label_path, level, depth, value, unit, properties, synonyms, 
       crosswalk, code_status, code_valid_from, code_valid_to, version, published_at]
   requirement: rdm_code_set
-
-objects:
-- name: master
-  kind: base
-  requirement: holdings
-  grain: one row per MDM id (an alias row names the master it became)
-
-- name: dim_date
-  kind: calendar
-  from: "1994-01-01"
-  to: "2035-12-31"
-  requirement: holdings
-  grain: one row per calendar day; joined twice, as business time and as recorded time
-
