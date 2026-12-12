@@ -8,9 +8,9 @@ description: Measure and version an existing feed or domain's mapping, quality o
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
 Use this configuration-first subworkflow of [MDM Engineering](../mdm-engineering/SKILL.md) to
-revise a configured part or matching policy. Start with [Data Platform](../data-platform/SKILL.md)
-for setup and [Data Onboarding](../data-onboarding/SKILL.md) for an independently
-new part without an existing contract, even when the feed already has other parts.
+revise a configured part or matching policy. For an independently new part
+without an existing contract, even on a configured feed, use **data-onboarding**.
+Start with [Data Platform](../data-platform/SKILL.md) for setup.
 
 ## Decisions, artifacts and handoffs
 

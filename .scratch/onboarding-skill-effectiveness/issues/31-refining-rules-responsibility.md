@@ -1,7 +1,7 @@
 # refining-rules: Define one responsibility
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 01, 19, 25
 Labels: wayfinder:task
@@ -36,7 +36,8 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] List decisions, inputs and outputs owned here using current repository evidence. [Decisions, artifacts and handoffs](../../../skills/mdm-engineering/REFINING-RULES.md#decisions-artifacts-and-handoffs) names the versioned revision, Mapping Documents and delimited before/after evidence. (2026-12-11 20:43 ET)
 - [x] Assign each overlapping responsibility one authoritative owner and a named handoff. Reconciled the skill, skills index, Data Platform route and reciprocal ownership rows. (2026-12-11 20:43 ET)
 - [x] Demonstrate the boundary on an existing-feed mapping, changed identifier rule and unchanged delivery. Linked the retained change, identifier evidence and replay under [Boundary walkthrough](#boundary-walkthrough). (2026-12-11 20:43 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Preserve the explicit reciprocal onboarding route. The CI-failing `test_each_skill_says_when_to_use_the_other` and the nine command and flag checks in `test_rules_skill_commands.py` passed. (2026-12-12 13:32 ET)
+- [x] Publish the scoped change and evidence in [Define the Refining Rules responsibility and handoffs](https://github.com/paulananth/edgartools-platform/pull/2611). All 219 scoped checks passed; affected links and the checklist guard passed. (2026-12-12 13:32 ET)
 - [x] Learning → skill: [Decisions, artifacts and handoffs](../../../skills/mdm-engineering/REFINING-RULES.md#decisions-artifacts-and-handoffs) routes a change by what it changes: field mapping, Source Record Key, matching rule or no rule at all. Verified with the three retained cases. (2026-12-11 20:43 ET)
 
 ## Answer
