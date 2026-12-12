@@ -1,6 +1,7 @@
 # What the daily capture fetches for this source (scripts/ops/sec_daily_capture.py reads it; no load does). Every company
 # the day's form index names, once each, and the exchange ticker catalog once a run. A company the SEC has no file for is
 # counted and skipped. The index is kept in the folder without a receipt: the catalog always gives the folder a receipt.
+provider: sec
 folder: sec.submissions.company
 index: kept
 documents:

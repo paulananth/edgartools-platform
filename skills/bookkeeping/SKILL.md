@@ -301,7 +301,7 @@ The run ID, state, source and target remain visible to the catalog.
 each destination protects itself, so the run's start and completion are all Bookkeeping needs to hold; a test holds every
 target to it. No destination of theirs checks a lease proof, so dropping the lease gives up only that one unit is not done
 twice (the destinations refuse a conflicting write themselves). A `capture: provider` target is the exception: its worker
-checks the shared provider lease (`provider:sec`), which keeps every capture of one provider, in any run, under one request
+checks the shared provider lease (`provider:<name>`, the provider its feed names), which keeps every capture of one provider, in any run, under one request
 rate, and renews its own lease before each request. It runs by the unit, and the shape refuses it at `grain: run`.
 
 **Run a provider capture by the unit**, after the operator permits each request it makes (the request files name them):

@@ -47,6 +47,11 @@ def event_key(source: str, processing: str, key: str, sha256: str) -> str:
 
 # `delivered` says where a run fact's value is read from; the identity holds the value itself.
 HOW_HELD = frozenset({"grain", "lease_seconds", "heartbeat_seconds", "delivered"})
+# What a feed says about fetching its files (the provider, its URLs, the request and what a complete answer holds) and the
+# capture file: how files come in, not how a load reads them. Changing one processes no file again.
+HOW_FETCHED = frozenset({"provider", "url_prefixes", "capabilities", "completeness", "page_completeness",
+                         "authorizations", "secret_header"})
+CAPTURE = "capture.yaml"
 
 
 def source_rules(source: str) -> dict:
@@ -57,7 +62,14 @@ def source_rules(source: str) -> dict:
     from edgar_warehouse.rules.shape import expand_source
 
     folder = rules_files.sources_root() / source
-    found = {path.name: expand_source(rules_files.contract(path), folder) for path in sorted(folder.glob("*.yaml")) if path.name != rules_files.INPUTS}
+    found = {path.name: expand_source(rules_files.contract(path), folder) for path in sorted(folder.glob("*.yaml"))
+             if path.name not in (rules_files.INPUTS, CAPTURE)}
+    body = found.get("source.yaml") or {}
+    feeds = (body.get("acquisition") or {}).get("feeds") if isinstance(body, dict) else None
+    if isinstance(feeds, dict):
+        found["source.yaml"] = {**body, "acquisition": {**body["acquisition"], "feeds": {
+            name: {key: value for key, value in feed.items() if key not in HOW_FETCHED} if isinstance(feed, dict) else feed
+            for name, feed in feeds.items()}}}
     # A target's grain, and what only a target held by the unit reads, say how much of its work Bookkeeping holds,
     # not what the work writes: changing one processes no file again.
     targets = ((found.get("source.yaml") or {}).get("bookkeeping") or {}).get("targets") or {}

@@ -2,6 +2,7 @@
 # 13F-HR and amendment the day's form index names: the filing's directory listing, then its information table, the one XML
 # file that is not the cover page. The folder layout is the cohort folder's (`cik=<cik>/accession=<number>/`). A filing whose
 # listing or table the SEC lacks stops the date; a filing with two such files stops it too (a file is never written twice).
+provider: sec
 folder: sec.thirteenf.securities
 forms: ["13F-HR", "13F-HR/A"]
 index: receipted

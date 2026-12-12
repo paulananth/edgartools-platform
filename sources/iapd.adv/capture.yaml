@@ -2,6 +2,7 @@
 # which reads the same monthly files. The provider lists its monthly Form ADV filing data in a JSON file; each listed
 # ADV_Filing_Data zip is one delivery, `monthly-<yyyymm>` after the month of its last day. A file the listing names that
 # the provider no longer serves stops the delivery.
+provider: sec
 folder: iapd.adv
 listing:
   url: https://reports.adviserinfo.sec.gov/reports/foia/reports_metadata.json

@@ -49,6 +49,7 @@ acquisition:
   feeds:
     mapping:
       family: openfigi
+      provider: openfigi
       datasets:
       - openfigi.security.v4
       scope:

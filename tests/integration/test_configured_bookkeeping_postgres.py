@@ -108,6 +108,7 @@ def fixture_feed(body, name, contracts):
         "capabilities": {"capture": "provider.capture", "fetch": "http.conditional"},
         "completeness": {"format": "json", "required": [], "allow_empty": True, "max_bytes": 1024},
         "required_producers": ["fixture"], "url_prefixes": ["https://fixture.invalid/"],
+        "provider": {"name": "fixture.invalid", "hosts": ["fixture.invalid"]},
     }}}
 
 
@@ -891,6 +892,8 @@ def test_two_workers_in_their_own_processes_complete_a_cli_submitted_run(databas
     for key, value in environment.items():
         monkeypatch.setenv(key, value)
     from edgar_warehouse.rules import files
+    (tmp_path / "sources").mkdir(exist_ok=True)
+    (tmp_path / "sources" / files.PROVIDERS).write_text("providers:\n  fixture.invalid:\n    hosts: [fixture.invalid]\n")
     files.write_source(body, tmp_path / "sources" / name)
     assert main(["rules", "run", "--source", name, "--target", "silver", "--root", str(tmp_path / "rules-root"),
                  "--input-manifest", inputs["uri"], "--input-sha256", inputs["sha256"]]) == 0
@@ -1006,6 +1009,8 @@ def test_rules_run_submits_a_source_with_acquisition_over_captured_files(databas
                        "BOOKKEEPING_MANIFEST_ROOT": (tmp_path / "cli-manifests").as_uri()}.items():
         monkeypatch.setenv(key, value)
     from edgar_warehouse.rules import files
+    (tmp_path / "sources").mkdir(exist_ok=True)
+    (tmp_path / "sources" / files.PROVIDERS).write_text("providers:\n  fixture.invalid:\n    hosts: [fixture.invalid]\n")
     files.write_source(body, tmp_path / "sources" / name)
     assert main(["rules", "run", "--source", name, "--target", "silver", "--root", str(tmp_path / "rules-root"),
                  "--input-manifest", inputs["uri"], "--input-sha256", inputs["sha256"]]) == 0

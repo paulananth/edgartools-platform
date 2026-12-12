@@ -17,6 +17,9 @@ never data files, and asks the operator before each request to a provider.
   number is a source-specific role, not a company's or an entity's identifier.
 - **A service a provider has retired is not onboarded;** read the registry that took over its data. An aggregate report is weak
   evidence for an entity's identity, and a regulated public feed may withhold the party's identity altogether.
+- **A provider's hosts are its registry entry.** `sources/providers.yaml` lists each provider's hosts (one shared
+  request rate across them) under `providers`, with `identity: email` when its requests must carry a contact email.
+  A feed and a capture file name their provider; a request reaches only the hosts it lists, and no host belongs to two.
 - A new source gets a row in the same change that onboards it. A row names the page, what it publishes, how to learn
   what changed, cadence, access rules, our capture and what is still unverified.
 - Sources with no provider (our own sets) say so: `financial-line-items`, `mdm-kinds` and `mdm-relationship-types` are
