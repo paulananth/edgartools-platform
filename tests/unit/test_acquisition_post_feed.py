@@ -7,7 +7,7 @@ from edgar_warehouse.rules.acquisition_authority import acquisition
 
 def feed(**changes):
     value = {"family": "mapping", "datasets": [], "scope": ["batch"], "required_producers": ["mapping"],
-             "url_prefixes": ["https://provider.example/v3/"],
+             "url_prefixes": ["https://provider.example/v3/"], "provider": {"name": "example", "hosts": ["provider.example"]},
              "capabilities": {"capture": "provider.capture", "fetch": "https.post"},
              "completeness": {"format": "json_array", "required": [], "allow_empty": False, "max_bytes": 1024},
              "secret_header": {"name": "X-Provider-Key", "environment": "PROVIDER_API_KEY"}}

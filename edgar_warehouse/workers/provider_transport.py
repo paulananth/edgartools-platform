@@ -8,11 +8,11 @@ from urllib.parse import unquote, urlparse
 
 import httpx
 
-SEC_HOSTS = frozenset({'www.sec.gov', 'sec.gov', 'data.sec.gov', 'reports.adviserinfo.sec.gov'})
 MAX_BYTES = 128 * 1024**2
 
 
-def approved_url(url: str, prefixes: list[str], capability: str) -> str:
+def approved_url(url: str, prefixes: list[str], hosts: list[str]) -> str:
+    """The URL, when it is under an approved prefix on a host its provider lists."""
     if not isinstance(url, str) or not url or any(ord(c) <= 32 for c in url):
         raise ValueError('Capture requires an explicit HTTPS URL')
     # Check before httpx normalizes literal dot segments away.
@@ -34,15 +34,9 @@ def approved_url(url: str, prefixes: list[str], capability: str) -> str:
                 and not approved.fragment and normalized.startswith(str(httpx.URL(prefix))))
     if not any(permits(prefix) for prefix in prefixes):
         raise ValueError('Capture URL is outside frozen Rules authority')
-    if capability == 'sec.conditional' and parsed.hostname not in SEC_HOSTS:
-        raise ValueError('SEC capture requires an approved SEC host')
-    if parsed.hostname in SEC_HOSTS and capability != 'sec.conditional':
-        raise ValueError('SEC URLs require the SEC transport capability')
+    if parsed.hostname not in hosts:
+        raise ValueError('Capture URL is on a host no provider lists for this feed')
     return normalized
-
-
-def provider_resource(url: str, capability: str) -> str:
-    return 'provider:sec' if capability == 'sec.conditional' else f'provider:{urlparse(url).hostname}'
 
 
 def validator(value):

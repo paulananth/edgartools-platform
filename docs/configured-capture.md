@@ -41,11 +41,13 @@ does not prove that the provider's returned CIK equals the requested CIK.
 Domain identity checks and continuation qualification belong to the subsequent
 Company integration.
 
-The profile requires the single provider lease `provider:sec` for all supported
-SEC hosts, or `provider:<hostname>` for `http.conditional`. Configure an output
+Each feed names its provider (`provider: <name>`), and `sources/providers.yaml` lists that provider's hosts under
+`providers`, with `identity: email` when its requests must carry a contact email. Loading the source puts the
+provider's entry into the frozen feed, so a request may reach only those hosts. The profile requires the provider's one
+lease, `provider:<name>`, for all of its hosts. Configure an output
 lease as well. Leases remain held through a minimum `1/rate` request period,
 including HTTP failures, so separate processes share the rate boundary. Runtime
-requires a printable `EDGAR_IDENTITY`; SEC identity must contain an email address.
+requires a printable `EDGAR_IDENTITY`, with an email address when the provider asks for one.
 Redirects and environment HTTP proxies are disabled. Retries belong to control.
 
 For an already approved and submitted run with profile role grants, use the

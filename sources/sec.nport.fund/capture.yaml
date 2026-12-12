@@ -1,5 +1,6 @@
 # Quarterly publication listing. A plan reads the listing; archive requests require their own approval.
 # The complete archive is shared with the N-PORT registrant and security readers.
+provider: sec
 folder: sec.nport-datasets
 listing:
   url: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets

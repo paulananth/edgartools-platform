@@ -118,7 +118,7 @@ def poster() -> Callable[[bytes], bytes]:
     from edgar_warehouse.workers import provider_capture, provider_transport as transport
 
     feed = files.source("openfigi")["acquisition"]["feeds"]["mapping"]
-    url = transport.approved_url(MAPPING, feed["url_prefixes"], feed["capabilities"]["fetch"])
+    url = transport.approved_url(MAPPING, feed["url_prefixes"], feed["provider"]["hosts"])
 
     def post(body: bytes) -> bytes:
         method, sent, headers = provider_capture.sending(feed, {"body": json.loads(body)})

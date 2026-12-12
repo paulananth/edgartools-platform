@@ -16,6 +16,7 @@ def authority(code: str, body: dict, version: str) -> dict:
         "completeness": {"format": "json", "required": [], "allow_empty": True, "max_bytes": 1024},
         "required_producers": ["fixture"],
         "url_prefixes": ["https://fixture.invalid/"],
+        "provider": {"name": "fixture", "hosts": ["fixture.invalid"]},
     }
     document = {
         "source": name,

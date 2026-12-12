@@ -1,6 +1,16 @@
 # What each source's provider says about it, shown on the source's pipelines in the catalog. The authoritative page
 # is the provider's own; a fact no provider page states is not written here. The method and every unverified fact are in
 # skills/data-operations/PROVIDERS.md, which holds a row for each source named here.
+# The hosts each provider answers on, one shared request rate across them; `identity: email` when its requests must
+# carry a contact email. A feed or a capture file names its provider, and may reach only these hosts.
+providers:
+  sec:
+    hosts: [www.sec.gov, sec.gov, data.sec.gov, reports.adviserinfo.sec.gov]
+    identity: email
+  gleif:
+    hosts: [goldencopy.gleif.org]
+  openfigi:
+    hosts: [api.openfigi.com]
 sources:
   gleif:
     provider: GLEIF (Global Legal Entity Identifier Foundation)

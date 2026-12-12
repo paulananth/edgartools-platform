@@ -1388,10 +1388,13 @@ def test_each_source_the_company_submissions_feed_names_the_one_provider_page():
         assert "edgar-application-programming-interfaces" in service["description"]
 
 
+PROVIDERS_SECTION = catalog.files.dumps({"providers": catalog.files.load(catalog.files.sources_root() / "providers.yaml")["providers"]})
+
+
 def test_a_source_without_a_provider_entry_has_no_provider_paragraph(tmp_path):
     shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
     shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
-    (tmp_path / "sources" / "providers.yaml").write_text("sources:\n  gleif:\n    provider: X\n    authority: https://x\n    cadence: x\n    access: x\n")
+    (tmp_path / "sources" / "providers.yaml").write_text(PROVIDERS_SECTION + "sources:\n  gleif:\n    provider: X\n    authority: https://x\n    cadence: x\n    access: x\n")
     plan = catalog.plan(tmp_path / "rules")
     ownership = next(s for s in plan["pipeline_services"] if s["name"].endswith("-source-sec-ownership"))
     gleif = next(s for s in plan["pipeline_services"] if s["name"].endswith("-source-gleif"))
@@ -1412,7 +1415,7 @@ def test_a_provider_entry_missing_its_authority_is_refused(tmp_path):
     shutil.copytree(catalog.files.ROOT, tmp_path / "rules")
     shutil.copytree(catalog.files.sources_root(), tmp_path / "sources")
     path = tmp_path / "sources" / "providers.yaml"
-    path.write_text("sources:\n  gleif:\n    provider: X\n    cadence: x\n    access: x\n")
+    path.write_text(PROVIDERS_SECTION + "sources:\n  gleif:\n    provider: X\n    cadence: x\n    access: x\n")
     with pytest.raises(catalog.CatalogError, match="authority"):
         catalog.plan(tmp_path / "rules")
 

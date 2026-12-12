@@ -36,3 +36,18 @@ def test_another_rules_file_of_the_source_still_counts(copy):
     (copy / "quality.yaml").write_text((copy / "quality.yaml").read_text() + "\n# a changed rule is a changed version\n")
     (copy / "name-key.yaml").write_text((copy / "name-key.yaml").read_text() + "\nextra_rule: 1\n")
     assert changed_files.source_rules("gleif") != identity
+
+
+def test_how_a_feed_is_fetched_changes_no_processing_identity(copy):
+    """A feed's provider, URLs, capabilities and completeness, and the capture file, say how files are fetched, not
+    how a load reads them."""
+    identity = changed_files.source_rules("gleif")
+    source = copy / "source.yaml"
+    text = source.read_text()
+    source.write_text(text.replace("provider: gleif", "provider: another").replace(
+        "https://goldencopy.gleif.org/", "https://another.invalid/").replace("fetch: http.conditional", "fetch: https.post"))
+    (copy / "capture.yaml").write_text("provider: another\nfolder: x\ndocuments: []\n")
+    assert changed_files.source_rules("gleif") == identity
+    assert "capture.yaml" not in changed_files.source_rules("gleif")
+    source.write_text(text.replace("family: gleif", "family: another"))
+    assert changed_files.source_rules("gleif") != identity

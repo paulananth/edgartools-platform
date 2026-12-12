@@ -89,7 +89,7 @@ def gleif_requests(*, before_request: Callable[[], None] = lambda: None) -> tupl
     feed = files.source("gleif")["acquisition"]["feeds"]["golden_copy"]
 
     def approved(url: str) -> str:
-        return transport.approved_url(url, feed["url_prefixes"], feed["capabilities"]["fetch"])
+        return transport.approved_url(url, feed["url_prefixes"], feed["provider"]["hosts"])
 
     def get(url: str) -> bytes:
         body = io.BytesIO()

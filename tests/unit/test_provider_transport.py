@@ -9,6 +9,9 @@ from edgar_warehouse.workers import provider_transport as transport
 URL = 'https://data.sec.gov/submissions/CIK0000000001.json'
 
 
+HOSTS = ['data.sec.gov', 'www.sec.gov']
+
+
 @pytest.mark.parametrize('url', [
     'http://data.sec.gov/submissions/x', 'https://data.sec.gov.evil/submissions/x',
     'https://user@data.sec.gov/submissions/x', 'https://data.sec.gov:444/submissions/x',
@@ -19,20 +22,16 @@ URL = 'https://data.sec.gov/submissions/CIK0000000001.json'
 ])
 def test_url_cannot_escape_exact_approved_host_and_prefix(url):
     with pytest.raises(ValueError):
-        transport.approved_url(url, ['https://data.sec.gov/submissions/'], 'sec.conditional')
+        transport.approved_url(url, ['https://data.sec.gov/submissions/'], HOSTS)
 
 
-def test_sec_hosts_share_one_lease_and_require_sec_capability():
-    for host in transport.SEC_HOSTS:
-        url = f'https://{host}/x'
-        assert transport.approved_url(url, [f'https://{host}/'], 'sec.conditional') == url
-        assert transport.provider_resource(url, 'sec.conditional') == 'provider:sec'
-        with pytest.raises(ValueError):
-            transport.approved_url(url, [f'https://{host}/'], 'http.conditional')
+def test_a_url_is_approved_only_on_a_host_its_provider_lists():
+    url = 'https://fixture.invalid/x'
+    assert transport.approved_url(url, ['https://fixture.invalid/'], ['fixture.invalid']) == url
+    with pytest.raises(ValueError, match='no provider lists'):
+        transport.approved_url(url, ['https://fixture.invalid/'], ['other.invalid'])
     with pytest.raises(ValueError):
-        transport.approved_url('https://fixture.invalid/x', ['https://fixture.invalid/'], 'sec.conditional')
-    with pytest.raises(ValueError):
-        transport.approved_url('https://fixture.invalid.evil/x', ['https://fixture.invalid'], 'http.conditional')
+        transport.approved_url('https://fixture.invalid.evil/x', ['https://fixture.invalid'], ['fixture.invalid.evil'])
 
 
 def client(monkeypatch, handler):

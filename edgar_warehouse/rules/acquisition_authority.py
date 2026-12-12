@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 from uuid import NAMESPACE_URL, uuid5
 
 from edgar_warehouse.control_contract import Blocked, digest, reference
@@ -35,6 +36,7 @@ def acquisition(document: dict) -> dict:
                 "page_completeness",
                 "required_producers",
                 "url_prefixes",
+                "provider",
                 "authorizations",
                 "secret_header",
             }
@@ -46,11 +48,12 @@ def acquisition(document: dict) -> dict:
                 "completeness",
                 "required_producers",
                 "url_prefixes",
+                "provider",
             }
             <= set(value)
         ):
             raise Blocked(
-                "Each feed declares family, datasets, scope, capabilities, completeness, producers and URLs"
+                "Each feed declares family, datasets, scope, capabilities, completeness, producers, URLs and provider"
             )
         for key in ("datasets", "scope", "required_producers", "url_prefixes"):
             if (
@@ -69,7 +72,7 @@ def acquisition(document: dict) -> dict:
             raise Blocked("Feed requires capture and fetch capability selections")
         if value["capabilities"]["capture"] != "provider.capture" or value[
             "capabilities"
-        ]["fetch"] not in {"http.conditional", "sec.conditional", "https.post"}:
+        ]["fetch"] not in {"http.conditional", "https.post"}:
             raise Blocked("Unsupported acquisition capability")
         # A provider that wants a key gets it in one named header, read from a
         # named environment variable at the request (ticket 92); only a POST
@@ -116,6 +119,14 @@ def acquisition(document: dict) -> dict:
             raise Blocked("Invalid pagination completeness contract")
         if any(not prefix.startswith("https://") for prefix in value["url_prefixes"]):
             raise Blocked("Provider requests require approved HTTPS URL prefixes")
+        provider = value["provider"]
+        if (not isinstance(provider, dict) or set(provider) - {"name", "hosts", "identity"}
+                or not isinstance(provider.get("name"), str) or not provider["name"]
+                or not isinstance(provider.get("hosts"), list) or not provider["hosts"]
+                or provider.get("identity", "email") != "email"):
+            raise Blocked(f"Feed {feed} names a provider listed in sources/providers.yaml")
+        if outside := sorted({urlparse(p).hostname for p in value["url_prefixes"]} - set(provider["hosts"])):
+            raise Blocked(f"Feed {feed} reaches {outside}, which provider {provider['name']} does not list")
         if not isinstance(value.get("authorizations", []), list):
             raise Blocked(
                 "Operator authorizations must be approved exact artifact references"

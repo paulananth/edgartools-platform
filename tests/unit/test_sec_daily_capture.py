@@ -282,10 +282,10 @@ def test_every_url_the_capture_asks_for_is_one_its_authority_approves_and_no_oth
     prefixes = capture.prefixes()
     assert prefixes == [capture.INDEX_PREFIX, TICKERS, "https://data.sec.gov/submissions/CIK"]
     for url in (capture.index_url(date(2026, 11, 30)), TICKERS, submissions(15)):
-        assert transport.approved_url(url, prefixes, "sec.conditional") == url
+        assert transport.approved_url(url, prefixes, capture.hosts()) == url
     assert capture.index_url(date(2026, 11, 30)) == "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261130.idx"
     with pytest.raises(ValueError, match="outside"):
-        transport.approved_url("https://www.sec.gov/Archives/edgar/data/15/x.txt", prefixes, "sec.conditional")
+        transport.approved_url("https://www.sec.gov/Archives/edgar/data/15/x.txt", prefixes, capture.hosts())
 
 
 def test_a_plan_names_the_window_and_sends_no_request(tmp_path, monkeypatch, capsys):
@@ -422,11 +422,12 @@ def test_a_source_with_only_a_capture_file_is_captured_by_the_same_loop_with_no_
 
 
 @pytest.mark.parametrize("body, why", [
-    ("folder: x\ndocuments: []\nunknown: 1\n", "keys are"),
-    ("documents: []\n", "folder and documents are required"),
-    ("folder: x\ndocuments:\n- {url: a}\n", "a document rule holds"),
-    ("folder: x\nindex: elsewhere\ndocuments: []\n", "index is receipted or kept"),
-    ("folder: x\ndocuments:\n- {url: a, into: b, on_missing: ignore}\n", "a document rule holds")])
+    ("provider: x\nfolder: x\ndocuments: []\nunknown: 1\n", "keys are"),
+    ("provider: x\ndocuments: []\n", "folder and documents are required"),
+    ("folder: x\ndocuments: []\n", "provider, folder and documents are required"),
+    ("provider: x\nfolder: x\ndocuments:\n- {url: a}\n", "a document rule holds"),
+    ("provider: x\nfolder: x\nindex: elsewhere\ndocuments: []\n", "index is receipted or kept"),
+    ("provider: x\nfolder: x\ndocuments:\n- {url: a, into: b, on_missing: ignore}\n", "a document rule holds")])
 def test_a_capture_file_with_a_key_this_command_does_not_read_is_refused(tmp_path, body, why):
     (tmp_path / "rules").mkdir()
     (tmp_path / "sources/invented").mkdir(parents=True)
@@ -470,7 +471,7 @@ LISTED = "https://invented.example/reports/listing.json"
 
 
 def listing_capture(**more):
-    return {"folder": "invented.adv", "listing": {
+    return {"provider": "invented", "folder": "invented.adv", "listing": {
         "url": LISTED, "items": "advFilingData.*.files", "field": "fileName",
         "pick": r"ADV_Filing_Data_(?P<start>[0-9]{8})_(?P<end>[0-9]{8})\.zip", "delivery": "monthly-{end:.6}"},
         "documents": [{"url": "https://invented.example/reports/{year}/{fileName}", "into": "{fileName}"}], **more}

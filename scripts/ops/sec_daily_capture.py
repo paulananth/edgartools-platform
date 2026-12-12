@@ -62,7 +62,7 @@ ACCESSION = re.compile(r"(?P<accession>[0-9]{10}-[0-9]{2}-[0-9]{6})")
 # A capture file's keys. Every document URL is approved by the capture file itself (the fixed text of each URL up to its
 # first `{`), not by the source's rules: a prefix added to a source's rules would make the next load process every
 # captured file again.
-CAPTURE_KEYS = {"folder", "forms", "index", "documents", "listing"}
+CAPTURE_KEYS = {"provider", "folder", "forms", "index", "documents", "listing"}
 LISTING_KEYS = {"url", "items", "field", "pick", "delivery"}
 DOCUMENT_KEYS = {"url", "into", "once", "unique_by", "path_pattern", "on_missing", "expand"}
 EXPAND_KEYS = {"url", "items", "field", "pick"}
@@ -166,8 +166,9 @@ def load_capture(source: str, root: Path | None = None) -> dict:
         raise ValueError(f"{source} has no capture file: sources/{source}/capture.yaml")
     body = files.load(path)
     extra = set(body) - CAPTURE_KEYS
-    if extra or not {"folder", "documents"} <= set(body) or body.get("index", "receipted") not in ("receipted", "kept"):
-        raise ValueError(f"{path}: keys are {sorted(CAPTURE_KEYS)}; folder and documents are required; index is receipted or kept")
+    if extra or not {"provider", "folder", "documents"} <= set(body) or body.get("index", "receipted") not in ("receipted", "kept"):
+        raise ValueError(f"{path}: keys are {sorted(CAPTURE_KEYS)}; provider, folder and documents are required; "
+                         "index is receipted or kept")
     if "listing" in body:
         listing = body["listing"]
         if ({"forms", "index"} & set(body) or not LISTING_KEYS <= set(listing) or set(listing) - (LISTING_KEYS | {"format"})
@@ -465,16 +466,27 @@ def prefixes(source: str = DEFAULT_SOURCE) -> list[str]:
     return [INDEX_PREFIX, *dict.fromkeys(url.split("{")[0] for url in urls)]
 
 
+def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
+    """The hosts the capture file's provider answers on (`sources/providers.yaml`)."""
+    from edgar_warehouse.rules import files
+
+    name = load_capture(source)["provider"]
+    registry = files.providers(files.sources_root() / files.PROVIDERS)
+    if name not in registry:
+        raise ValueError(f"sources/{source}/capture.yaml names no provider of sources/providers.yaml: {name}")
+    return registry[name]["hosts"]
+
+
 def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_request: Callable[[], None] = lambda: None) -> Get:
     """A GET to the SEC through the platform's request code: an approved URL, the identity, at most `rate` a second; None
     for a 404."""
     from edgar_warehouse.workers import provider_transport as transport
 
-    approved = prefixes(source)
+    approved, allowed = prefixes(source), hosts(source)
 
     def get(url: str) -> bytes | None:
         body = io.BytesIO()
-        answer = transport.fetch(transport.approved_url(url, approved, "sec.conditional"), identity, max_bytes=None,
+        answer = transport.fetch(transport.approved_url(url, approved, allowed), identity, max_bytes=None,
                                  requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
         return None if answer.status == 404 else body.getvalue()
     return get
