@@ -25,13 +25,14 @@ acquisition:
   feeds:
     registration:
       family: sec.registration
+      provider: sec
       datasets: []
       scope:
       - cik
       - accession_number
       capabilities:
         capture: provider.capture
-        fetch: sec.conditional
+        fetch: http.conditional
       completeness:
         format: text
         required: []

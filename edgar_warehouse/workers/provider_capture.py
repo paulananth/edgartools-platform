@@ -88,8 +88,8 @@ def _load(envelope, artifacts):
             raise ValueError('A POST capture carries its frozen body and no predecessor')
     elif 'body' in request:
         raise ValueError('Only a POST feed sends a body')
-    url = transport.approved_url(request['url'], configuration['url_prefixes'], capability)
-    resource = transport.provider_resource(url, capability)
+    url = transport.approved_url(request['url'], configuration['url_prefixes'], configuration['provider']['hosts'])
+    resource = f"provider:{configuration['provider']['name']}"
     if resource not in {p['resource'] for p in envelope['claim']['proof']}:
         raise ValueError('Capture requires the shared provider lease')
     output = urlparse(envelope['output'])
@@ -102,6 +102,13 @@ def _load(envelope, artifacts):
     if completeness['format'] != 'text':
         _completeness_engine(completeness)  # Native contract validation must precede every HTTP effect.
     return request, authority, completeness, url
+
+
+def identity_for(provider: dict, identity: str) -> str:
+    """The request identity, refused when the provider asks for a contact email and it holds none."""
+    if provider.get('identity') == 'email' and '@' not in identity:
+        raise ValueError(f"Provider {provider['name']} requires the configured identity with an email")
+    return identity
 
 
 def sending(configuration, request):
@@ -299,9 +306,7 @@ def execute(envelope, artifacts):
         if raw is None:
             if _optional(artifacts, envelope['output'], HEADER_BYTES) is not None:
                 raise ValueError('Capture candidate exists without its durable snapshot')
-            identity = os.environ.get('EDGAR_IDENTITY', '')
-            if authority['configuration']['capabilities']['fetch'] == 'sec.conditional' and '@' not in identity:
-                raise ValueError('SEC capture requires the configured identity with email')
+            identity = identity_for(authority['configuration']['provider'], os.environ.get('EDGAR_IDENTITY', ''))
             method, body, headers = sending(authority['configuration'], request)
             def permission():
                 control.renew(envelope)

@@ -10,7 +10,8 @@ from edgar_warehouse.rules.acquisition_authority import registration_authority
 FEED = {"family": "fixture", "datasets": ["fixture.v1"], "scope": ["fixture"],
         "capabilities": {"capture": "provider.capture", "fetch": "http.conditional"},
         "completeness": {"format": "json", "required": [], "allow_empty": True, "max_bytes": 1024},
-        "required_producers": ["capture"], "url_prefixes": ["https://fixture.invalid/"]}
+        "required_producers": ["capture"], "url_prefixes": ["https://fixture.invalid/"],
+        "provider": {"name": "fixture", "hosts": ["fixture.invalid"]}}
 CONTRACT = {"family": "fixture", "adapter": {"kind": "company"}}
 
 

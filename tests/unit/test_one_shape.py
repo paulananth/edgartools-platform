@@ -171,7 +171,7 @@ def test_the_engine_reads_a_rules_file_without_its_pass_block(tmp_path):
 
 @pytest.mark.parametrize("kind, operation", [("copy", "artifact.copy"), ("provider", "provider.capture")])
 def test_a_capture_target_is_its_one_step(kind, operation):
-    target = shape.expand({"capture": kind, "lease_seconds": 300})
+    target = shape.expand({"capture": kind, "lease_seconds": 300}, provider="invented")
     assert [(s["name"], s["operation"]) for s in target["steps"]] == [("capture", operation)]
     assert target["lease_seconds"] == 300 and target["checks"] == ["manifest.hash", "work.accounting", "journal.delivered"]
     with pytest.raises(shape.ShapeError):

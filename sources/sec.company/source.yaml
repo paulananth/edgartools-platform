@@ -9,6 +9,7 @@ acquisition:
   feeds:
     submissions:
       family: submissions
+      provider: sec
       datasets:
       - sec.company.v1
       scope:
@@ -16,7 +17,7 @@ acquisition:
       - file
       capabilities:
         capture: provider.capture
-        fetch: sec.conditional
+        fetch: http.conditional
       completeness:
         format: json
         required:

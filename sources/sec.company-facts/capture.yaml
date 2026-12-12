@@ -2,6 +2,7 @@
 # the day's form index names under an annual or quarterly report (10-K, 10-Q, 20-F, 40-F and their amendments and
 # transition forms): that filer's file of every XBRL fact it has reported, once. A filer the SEC holds no facts for is
 # counted and skipped. The index is receipted, so a day with no such report is still a complete folder.
+provider: sec
 folder: company-facts
 forms: ["10-K", "10-K/A", "10-KT", "10-KT/A", "10-Q", "10-Q/A", "10-QT", "10-QT/A", "20-F", "20-F/A", "40-F", "40-F/A"]
 index: receipted
