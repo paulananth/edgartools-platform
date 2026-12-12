@@ -12,6 +12,44 @@ revise a configured part or matching policy. For an independently new part
 without an existing contract, even on a configured feed, use **data-onboarding**.
 Start with [Data Platform](../data-platform/SKILL.md) for setup.
 
+## Hard stops
+
+Use [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for
+the shared provider, credential and activation boundaries. They grant no
+permission. Start from retained captures and repository evidence; a site,
+API or documentation request needs the operator's permission for that
+request. Use [connection configuration](../data-platform/CONNECTIONS.md#discover-existing-configuration-first);
+the operator sets a missing credential in their own terminal. Keep secrets,
+store addresses and source values out of public evidence (`CLAUDE.md`,
+“Commits, PRs and secrets”).
+
+Apply standing rulings under `CLAUDE.md`, “Talking with the operator”; log
+the decision, its evidence and the exact Rules version it covers. If a
+standing ruling does not settle a new kind of decision, ask one question
+with a recommendation. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
+always needs separate, explicit operator consent for the exact proven version.
+
+## Start here: refine one configured part
+
+1. **Pin the starting point.** In the [refining log](#shared-with-data-onboarding),
+   identify the source or kind, target, current approved Rules and Mapping
+   Document, the requested change, and the capture receipt manifest and
+   reference pins. Reuse applicable findings and prior proof. For a new
+   delivery, [compare first](../data-profiling/SKILL.md#compare-a-new-delivery).
+   If required findings, identity decisions or inputs are missing, record
+   the blocker; do not guess or fetch a substitute.
+2. **Measure and apply one delta.** Open only the applicable [change mode](#modes)
+   and record what moves and what must stay unchanged on the pinned input.
+   Apply the supported change in configuration; keep the prior version and
+   evidence. If configuration cannot express it, [hand off the capability gap](#decisions-artifacts-and-handoffs).
+3. **Check the revision.** Follow [check and load](#check-and-load) for the
+   exact offline commands, affected Mapping Documents and refusal handling.
+   Passing Rules and workbook checks do not prove stored results.
+4. **Hand off proof.** Give Data Operations the checked revision, pins,
+   target and expected effects. Link its disposable readback to that exact
+   revision before reporting it proved. Record any missing evidence and
+   the next owner. Proof is not switch-on or permission for a hosted load.
+
 ## Decisions, artifacts and handoffs
 
 Refining Rules owns the measured configuration change: take the current
@@ -34,31 +72,12 @@ not rewrite an accepted batch or authorize a matching-rule switch-on.
 
 A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../data-platform/ROOT-CAUSE.md), silently, and report the conclusion.
 
-## Hard stops
-
-Use [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for
-the shared provider, credential and activation boundaries. They grant no
-permission. Start from retained captures and repository evidence; a site,
-API or documentation request needs the operator's permission for that
-request. Use [connection configuration](../data-platform/CONNECTIONS.md#discover-existing-configuration-first);
-the operator sets a missing credential in their own terminal. Keep secrets,
-store addresses and source values out of public evidence (`CLAUDE.md`,
-“Commits, PRs and secrets”).
-
-Apply standing rulings under `CLAUDE.md`, “Talking with the operator”; log
-the decision, its evidence and the exact Rules version it covers. If a
-standing ruling does not settle a new kind of decision, ask one question
-with a recommendation. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
-always needs separate, explicit operator consent for the exact proven version.
-
 ## Shared with Data Onboarding
 
-- **The contract language:** [REFERENCE.md](../data-onboarding/REFERENCE.md).
-- **Check and load:** [LOAD.md](../data-onboarding/LOAD.md).
-- **What MDM and RDM hold now:** `edgar-warehouse context <kind|relationship|code set>
-  <key|--search words>` ([REFERENCE.md](../data-onboarding/REFERENCE.md), "Reading MDM's
-  context"). Look up the records, links or codes a change moves, before and after.
-- **Running commands:** [How to run commands](../data-onboarding/SKILL.md#how-to-run-commands).
+- **Contract syntax or private readback:** open [REFERENCE.md](../data-onboarding/REFERENCE.md)
+  when a change needs syntax or a current MDM/RDM lookup. Open
+  [How to run commands](../data-onboarding/SKILL.md#how-to-run-commands)
+  for checkout and CLI setup.
 - **The log:** `.scratch/onboarding/<source>/refining-log.md` on your
   branch, never a temporary folder. In a sandbox or trial, keep the log and
   your draft rules together, as in data-onboarding's "Where you write"
@@ -76,7 +95,14 @@ always needs separate, explicit operator consent for the exact proven version.
 
 ## Modes
 
-Every change runs: the change mode → **check and load**.
+- [Change mapping](#change-mapping-a-steward-changed-a-mapping-document):
+  a changed source field, transformation or source precedence.
+- [Change quality](#change-quality-add-or-change-a-data-quality-check-or-fix):
+  a supported check, fix or failure disposition.
+- [Change matching](#change-matching-add-or-tune-a-matching-rule):
+  a changed rule that joins, creates or reviews identities.
+- [Retire](#retire-remove-a-field-or-mechanism-the-platform-no-longer-has):
+  a field or rule that no reader should use.
 
 **A new delivery comes first.** When a live feed's new delivery arrived, run
 [data-profiling](../data-profiling/SKILL.md)'s **compare** against the feed's
@@ -87,23 +113,18 @@ one at a time with the modes below. Keep the approved findings'
 whether the feed sends every record or changes only, how many keys persisted,
 and the time between deliveries (`deliveries` in `drift.yaml`); a change of
 delivery kind is a proposed change too (a full-file feed turned into changes
-only changes how records are retired). A feed with no approved findings yet:
-profile it with data-profiling first, and log it. After any change to a rules file, regenerate its Mapping
-Document (`rules mapdoc write --only <source or kind>`) and commit it with
-the change. `rules mapdoc check` and CI fail otherwise.
-Adding or removing a field changes two workbooks: the source's
-`MAPPING.xlsx` and its kind's (`rules/merge/kinds/<kind>.xlsx`, "Who wins each
-field"). Regenerate both (`--only <source>`, then `--only <kind>`).
+only changes how records are retired). If required findings are missing,
+profile the feed with Data Profiling and record the approved baseline.
 A change to a source's steps keeps them the fewest that make its records (data-onboarding, "A source extract
 has the fewest steps that make its records"); a step it finds that only reshapes another's rows is folded in the
 same change, within its own path: a step to MDM and a step to silver stay two.
 
 ### change-mapping: a steward changed a Mapping Document
 
-A steward changes a workbook's cells (not only Notes) and commits it in a
-PR.
+Start from the approved change to the existing mapping. If a steward
+proposed it by editing a workbook in a PR, capture the changed cells first.
 
-1. List the changes:
+1. For an edited workbook, list the changes:
    ```bash
    edgar-warehouse rules mapdoc diff --only <source or kind>
    ```
@@ -129,11 +150,8 @@ PR.
 
    If you cannot make a change, say why in plain words and leave the rules
    as they are.
-3. Regenerate: `rules mapdoc write --only <source or kind>`. Follow the
-   [Mapping Document review](../data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog):
-   record agreement as given after review. `rules mapdoc check` must pass;
-   reviewed mapping is not authorization to load or switch on a rule.
-4. Continue with **check and load**.
+3. Continue with [check and load](#check-and-load) for regeneration,
+   review and scoped proof.
 
 ### retire: remove a field or mechanism the platform no longer has
 
@@ -276,8 +294,19 @@ record's effective time, not a field of the master.
 
 ### check and load
 
-Use [the scoped Rules check](../data-onboarding/LOAD.md#check-the-changed-rules-documents)
-and the owning tests for a changed Source Extract. Follow
+Run `edgar-warehouse rules check --source <source>` for each affected source.
+A refusal stops this revision; use [the scoped Rules check](../data-onboarding/LOAD.md#check-the-changed-rules-documents)
+and the owning tests for a changed Source Extract.
+
+For each affected source or kind, run
+`edgar-warehouse rules mapdoc write --only <source-or-kind>` and
+`edgar-warehouse rules mapdoc check --only <source-or-kind>`. A field
+addition or removal can affect both the source and kind workbooks. Commit
+the regenerated workbooks with the Rules. Use the
+[Mapping Document review](../data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog)
+to record agreement after review. Refusals or mismatches stop before proof.
+
+For the changed behavior, use
 [the configured proof procedure](../data-onboarding/LOAD.md#prove-the-configured-path);
 obtain the operator's agreement on Given–When–Then outcomes before writing
 new scenario tests. A planted measurement control does not grant that approval.
