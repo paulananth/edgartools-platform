@@ -41,7 +41,7 @@ does not prove that the provider's returned CIK equals the requested CIK.
 Domain identity checks and continuation qualification belong to the subsequent
 Company integration.
 
-Each feed names its provider (`provider: <name>`), and `sources/providers.yaml` lists that provider's hosts under
+Each feed names its provider (`provider: <name>`), and its ark's part of the providers list (`sources/providers.finance.yaml`) lists that provider's hosts under
 `providers`, with `identity: email` when its requests must carry a contact email. Loading the source puts the
 provider's entry into the frozen feed, so a request may reach only those hosts. The profile requires the provider's one
 lease, `provider:<name>`, for all of its hosts. Configure an output
