@@ -70,3 +70,11 @@ def test_an_exported_policy_reads_back_equal(tmp_path):
     files.write_policy(files.policy(), export)
 
     assert files.policy(export) == files.policy()
+
+
+def test_a_sources_part_of_the_policy_counts_through_the_policy_not_its_rules():
+    from edgar_warehouse.mdm import changed_files
+
+    rules = changed_files.source_rules("sec.company")
+
+    assert "source.yaml" in rules and files.SOURCE_POLICY not in rules
