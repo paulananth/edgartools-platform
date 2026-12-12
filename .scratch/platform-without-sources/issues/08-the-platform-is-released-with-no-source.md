@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 01, 02, 03, 04, 05, 07, 11, 12, 13, 14, and the config-only-tables map's tickets 03 to 09
+Blocked by: 01, 02, 03, 04, 05, 07, 11, 12, 13, 14, 15, 16, 17, 18, and the config-only-tables map's tickets 03 to 09
 
 ## Question
 
