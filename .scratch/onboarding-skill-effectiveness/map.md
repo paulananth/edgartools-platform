@@ -122,6 +122,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-operations: Reconcile shared rules](issues/56-data-operations-consistent-rules.md): Carry only the authorized load scope, distinguish local proof from hosted use, and reconcile stored outcomes and delivery before reporting completion.
 - [data-operations: Make the entrypoint executable](issues/57-data-operations-entrypoint.md): Separate source wiring from live readiness, use the authorized load path, and hand off reconciled store and Journal evidence or a named blocker.
 - [data-operations: Make progress resumable](issues/58-data-operations-resume.md): Resume the first unchecked operation from the shared log; a new store generation reopens destination proof even if the address and run label are unchanged.
+- [data-operations: Specify generic verification](issues/59-data-operations-generic-verification.md): A bounded configured load verified first-load outcomes, zero-work replay with a store-generation control, missing-receipt refusal and recovery of the same frozen run.
 
 ## Not yet specified
 
