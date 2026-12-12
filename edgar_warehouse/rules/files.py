@@ -226,10 +226,38 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
 PROVIDERS = "providers.yaml"
 
 
+def part_files(path: Path) -> list[Path]:
+    """The files of a shared list: the core's `<name>.yaml` when present, then every `<name>.<pack>.yaml` beside it."""
+    return ([path] if path.is_file() else []) + sorted(path.parent.glob(f"{path.stem}.*.yaml"))
+
+
+def combined(path: Path) -> dict:
+    """A shared list and each pack's part of it: `<name>.yaml` (the core's), then every `<name>.<pack>.yaml` beside it.
+    A section of entries takes each part's entries, and an entry two parts name is refused; a list takes each part's
+    items in turn; a setting two parts give must be equal. Neither present gives nothing."""
+    body: dict = {}
+    for part in part_files(path):
+        value = load(part)
+        if not isinstance(value, dict):
+            raise RulesFileError(f"{part}: a part of {path.name} is not a mapping")
+        for key, item in value.items():
+            if key not in body:
+                body[key] = copy.deepcopy(item)
+            elif isinstance(body[key], dict) and isinstance(item, dict):
+                if twice := sorted(set(body[key]) & set(item)):
+                    raise RulesFileError(f"{part}: {key} names {twice[0]}, which another part of {path.name} names")
+                body[key].update(copy.deepcopy(item))
+            elif isinstance(body[key], list) and isinstance(item, list):
+                body[key] += copy.deepcopy(item)
+            elif body[key] != item:
+                raise RulesFileError(f"{part}: {key} differs from another part of {path.name}")
+    return body
+
+
 def providers(path: Path) -> dict[str, dict]:
     """The providers `sources/providers.yaml` lists under `providers`: each one's hosts, and `identity: email` when its
     requests must carry a contact email. A host two providers list is refused: a host has one shared request rate."""
-    entries = (load(path).get("providers") if path.is_file() else None) or {}
+    entries = combined(path).get("providers") or {}
     owners = {}
     for name, entry in entries.items():
         if (not isinstance(entry, dict) or set(entry) - {"hosts", "identity"} or entry.get("identity", "email") != "email"
@@ -479,8 +507,8 @@ def policy(root: Path | None = None) -> dict:
     body = load(root / "merge" / "policy.yaml")
     body["kinds"] = {path.stem: load(path) for path in sorted((root / "merge" / "kinds").glob("*.yaml"))}
     for key, name in POLICY_FILES.items():
-        if (root / "merge" / name).exists():
-            body[key] = load(root / "merge" / name)
+        if section := combined(root / "merge" / name):
+            body[key] = section
     _assemble_sources(body, root)
     _share_lists(body)
     return body
@@ -498,19 +526,24 @@ def write_policy(body: dict, root: Path) -> None:
     if "reference" in body:
         split["reference"] = root / "reference"
     for key, folder in split.items():
-        parts = body.get(key, {})
-        if not isinstance(parts, dict) or any(not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_.-]*", name) for name in parts):
+        entries = body.get(key, {})
+        if not isinstance(entries, dict) or any(not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_.-]*", name) for name in entries):
             raise RulesFileError(f"Policy {key} must be path-safe identifiers")
-        if {p.stem for p in folder.glob("*.yaml")} - set(parts):
+        if {p.stem for p in folder.glob("*.yaml")} - set(entries):
             raise RulesFileError(f"Output folder has {key} absent from this version; use an empty export folder")
     (root / "merge").mkdir(parents=True, exist_ok=True)
     (root / "merge" / "policy.yaml").write_text(
         dumps({k: v for k, v in body.items() if k not in split and k not in POLICY_FILES}), encoding="utf-8")
     for key, name in POLICY_FILES.items():
         path = root / "merge" / name
-        if key in body:
+        packs = [part for part in part_files(path) if part != path]
+        if key in body and packs:
+            # the packs' parts hold the section: an export leaves them as they are, or refuses other values
+            if combined(path) != body[key]:
+                raise RulesFileError(f"Output folder's packs hold another {key}; use an empty export folder")
+        elif key in body:
             path.write_text(dumps(body[key]), encoding="utf-8")
-        elif path.exists():
+        elif path.exists() or packs:
             raise RulesFileError(f"Output folder has {key} absent from this version; use an empty export folder")
     for key, folder in split.items():
         folder.mkdir(parents=True, exist_ok=True)
@@ -536,13 +569,9 @@ def reference(name: str, root: Path | None = None) -> dict:
 
 def reference_pin(name: str, root: Path | None = None) -> dict:
     """The Mastering Policy's pin of the reference data named `name`:
-    `{code_set, version, sha256}` from `merge/reference-pins.yaml`."""
+    `{code_set, version, sha256}` from `merge/reference-pins.yaml` and each pack's part of it."""
     root = root or ROOT
-    pins = root / "merge" / "reference-pins.yaml"
-    if not pins.exists():
-        raise RulesFileError(f"{root} has no merge/reference-pins.yaml: install rules from this build "
-                             "(the policy pins its reference data since profiling ticket 02)")
-    pin = load(pins).get(name)
+    pin = combined(root / "merge" / POLICY_FILES["reference_pins"]).get(name)
     if pin is None:
         raise RulesFileError(f"The Mastering Policy pins no reference data named {name}")
     return pin

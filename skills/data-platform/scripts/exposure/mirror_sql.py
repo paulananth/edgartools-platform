@@ -42,6 +42,13 @@ def load(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+def load_list(path: Path) -> dict:
+    """A shared list with each pack's part (`<name>.<pack>.yaml` beside it)."""
+    from edgar_warehouse.rules import files
+
+    return files.combined(path)
+
+
 def tables(managed: dict, exposure: dict) -> list[str]:
     """The PostgreSQL tables the managed mirror record lists; each must be on the exposure list."""
     layers, exposed = exposure["layers"], {(entry["layer"], entry["table"]) for entry in exposure["tables"]}
@@ -191,11 +198,11 @@ def main(argv: list[str] | None = None) -> str:
     parser.add_argument("--add-only", action="store_true",
                         help="with alter: refuse to remove any table not in the managed record")
     args = parser.parse_args(argv)
-    managed = load(args.managed)
+    managed = load_list(args.managed)
     if args.action == "plan":
         if args.publication_limit is None or args.publications_held is None:
             parser.error("plan needs --publication-limit and --publications-held")
-        return plan(managed, load(args.exposure), args.publication_limit, args.publications_held)
+        return plan(managed, load_list(args.exposure), args.publication_limit, args.publications_held)
     if args.action == "verify":
         return verify(managed)
     if args.action in LIFECYCLE:
@@ -203,7 +210,7 @@ def main(argv: list[str] | None = None) -> str:
     if args.action == "readback":
         if not args.listing:
             parser.error("readback needs --listing")
-        return readback(managed, load(args.exposure), load(args.listing))
+        return readback(managed, load_list(args.exposure), load(args.listing))
     if args.action == "grant-reader":
         if not args.role:
             parser.error("grant-reader needs --role")
@@ -219,17 +226,17 @@ def main(argv: list[str] | None = None) -> str:
             parser.error("check needs --reads")
         if missing := unmirrored_reads(load(args.reads), managed):
             raise SystemExit(f"read but not in the managed mirror: {', '.join(missing)}")
-        tables(managed, load(args.exposure))
+        tables(managed, load_list(args.exposure))
         return "every table read is in the managed mirror, and every one in it is exposable\n"
     if args.action == "alter":
         if not args.mirrored:
             parser.error("alter needs --mirrored")
-        return alter(managed, load(args.exposure), load(args.mirrored), add_only=args.add_only)
+        return alter(managed, load_list(args.exposure), load(args.mirrored), add_only=args.add_only)
     if args.action != "create":
         parser.error(f"{args.action} has no handler")
     if not args.instance:
         parser.error("create needs --instance")
-    return create(managed, load(args.exposure), load(args.names), args.instance)
+    return create(managed, load_list(args.exposure), load(args.names), args.instance)
 
 
 if __name__ == "__main__":

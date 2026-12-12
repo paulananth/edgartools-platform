@@ -31,12 +31,12 @@ def mini_rules(tmp_path_factory):
     from edgar_warehouse.rules import files
     base = tmp_path_factory.mktemp("example")
     shutil.copytree(files.ROOT, base / "rules")
-    providers = files.load(files.sources_root() / "providers.yaml")
+    providers = files.combined(files.sources_root() / "providers.yaml")
     providers["sources"] = {new: providers["sources"][old] for old, new in EXAMPLE_SOURCES.items() if old in providers["sources"]}
     (base / "sources").mkdir()
     (base / "sources" / "providers.yaml").write_text(files.dumps(providers))
-    if (files.sources_root() / "managed-mirror.yaml").exists():
-        shutil.copy(files.sources_root() / "managed-mirror.yaml", base / "sources" / "managed-mirror.yaml")
+    for part in files.sources_root().glob("managed-mirror*.yaml"):
+        shutil.copy(part, base / "sources" / part.name)
     for old, new in EXAMPLE_SOURCES.items():
         target = base / "sources" / new
         shutil.copytree(files.sources_root() / old, target, ignore=shutil.ignore_patterns("MAPPING.xlsx", "profile.yaml"))

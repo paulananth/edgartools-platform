@@ -168,8 +168,8 @@ def test_invented_reference_selector_reaches_normal_matching_caller(tmp_path):
     relative = tmp_path / "reference/published/invented-codes/one/canonical.jsonl"
     relative.parent.mkdir(parents=True)
     relative.write_bytes(raw)
-    pins_path = tmp_path / "merge/reference-pins.yaml"
-    pins = files.load(pins_path)
+    pins_path = tmp_path / "merge/reference-pins.invented.yaml"
+    pins = {}
     pins["invented-pin"] = {"code_set": "invented-codes", "version": "one",
                             "sha256": hashlib.sha256(raw).hexdigest()}
     pins_path.write_text(files.dumps(pins))

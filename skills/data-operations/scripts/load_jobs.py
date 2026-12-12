@@ -191,9 +191,16 @@ def holding(name: str, found: list[dict], documents: list[str]) -> list[dict]:
     return [{**found[at], "documents": taken_from[at]} for at in sorted(taken_from)]
 
 
+def jobs_file(path: Path = ROOT / "rules/load-jobs.yaml") -> dict:
+    """The load jobs file read with each pack's part beside it."""
+    from edgar_warehouse.rules import files
+
+    return files.combined(path)
+
+
 def load_jobs(path: Path = ROOT / "rules/load-jobs.yaml", sources: Path = ROOT / "sources") -> list[dict]:
     """The configured subpipelines with the file's defaults and each one's resolved deliveries."""
-    chain = yaml.safe_load(path.read_text())
+    chain = jobs_file(path)
     definitions = chain["subpipelines"] if "subpipelines" in chain else chain["steps"]
     defaults = chain.get("defaults") or {}
     subpipelines = [resolve_input({**defaults, "capture_run": f"{chain['capture_label']}-{definition['name']}", **definition}, sources)
@@ -505,7 +512,7 @@ def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None =
     name = name if name is not None else os.environ.get(STORE)
     if not name:
         return None
-    stores = (yaml.safe_load(path.read_text()) or {}).get("stores") or {}
+    stores = jobs_file(path).get("stores") or {}
     if name not in stores:
         raise SystemExit(f"No store named {name}: {', '.join(sorted(stores)) or 'the load jobs file names none'}")
     store = stores[name]
@@ -534,7 +541,7 @@ def workers_in_use(listing: str, charges: dict[tuple[str, str], int] | None = No
 
 def priority_extra(carried: int, path: Path = ROOT / "rules/load-jobs.yaml") -> int:
     """The workers past `carried` a priority 1 subpipeline may take: the loaded store's `priority_extra_percent` of it, 0 unsaid."""
-    store = ((yaml.safe_load(path.read_text()) or {}).get("stores") or {}).get(os.environ.get(STORE)) or {}
+    store = (jobs_file(path).get("stores") or {}).get(os.environ.get(STORE)) or {}
     return carried * int(store.get("priority_extra_percent", 0)) // 100
 
 
@@ -622,7 +629,7 @@ def store_note(memory: "Memory", reader_url: str | None, in_use: int, waiters: i
 
 def capacity_profiles(path: Path = ROOT / "rules/load-jobs.yaml") -> dict[str, dict]:
     """The named compute sizes of the load jobs file (the AWS ECS task sizes the state machines run on)."""
-    return yaml.safe_load(path.read_text()).get("capacity") or {}
+    return jobs_file(path).get("capacity") or {}
 
 
 def in_container() -> bool:
