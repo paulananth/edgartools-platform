@@ -1,7 +1,7 @@
 # data-operations: Specify generic verification
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 05, 23, 47, 53, 58
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record distinct Given–When–Then scenarios before test implementation. The operator approved all four: “approve all four go ahead”. (2026-12-11 19:34 ET)
 - [x] Use the existing generic path to load into disposable PostgreSQL through the supported command, reconcile every input disposition and verify a no-op replay without stale-store false positives. All four approved scenarios passed through the local Hatchet proof; see [Answer](#answer). (2026-12-11 19:44 ET)
 - [x] Record stored outcomes, affected checks and limitations; no mock-call-only, static-text or tautological proof. The CLI results were checked against independent destination and Journal readback. (2026-12-11 19:44 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in [Verify generic Data Operations acceptance on disposable PostgreSQL](https://github.com/paulananth/edgartools-platform/pull/2610). All 209 affected checks passed and the local documentation links resolved. (2026-12-11 19:45 ET)
 - [x] Learning → skill: [Accept an onboarded source](../../../skills/data-operations/OPERATIONALIZE.md#accept-an-onboarded-source) separates zero-work replay from same-run recovery, and treats a missing receipt manifest as a capture-owner blocker. Verified by S2–S4. (2026-12-11 19:44 ET)
 
 ## Approved scenarios
