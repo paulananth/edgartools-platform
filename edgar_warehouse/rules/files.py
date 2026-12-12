@@ -14,6 +14,7 @@ The writer quotes any string the loader would not read back as that string.
 
 from __future__ import annotations
 
+import copy
 import os
 import re
 import shutil
@@ -345,6 +346,120 @@ def _share_lists(body: dict) -> None:
             kind["lists"] = own | {list_name: shared[list_name] for list_name in taken}
 
 
+# A source's part of the Mastering Policy, kept in its own folder (`sources/<source>/merge.yaml`), by kind: its rank
+# for each dataset it fills the kind with, the identifier contracts its datasets state, its rules and their activations.
+SOURCE_POLICY = "merge.yaml"
+SOURCE_PARTS = {"rank", "identifiers", "rules", "automatic"}
+RANKING = "ranking.yaml"  # the install's own overrides of a rank: {kind: {dataset: rank}}
+
+
+def dataset_folders(sources: Path | None = None) -> dict[str, str]:
+    """Each dataset code a source folder declares, and that folder's name."""
+    sources = sources or sources_root()
+    owners = {}
+    for path in sorted(sources.glob("*/source.yaml")):
+        for code in (load(path).get("dataset_contracts") or {}):
+            owners[code] = path.parent.name
+    return owners
+
+
+def _assemble_sources(body: dict, root: Path) -> None:
+    """Fill each kind with its sources' parts: `defaults.sources` in rank order, each identifier contract's `sources`
+    in rank order, the rules and `automatic_rules` source by source in rank order, each source's own in its order.
+    Two datasets of one rank for a kind are refused: the rank decides which value a golden record keeps."""
+    sources = Path(root).parent / "sources"
+    parts = {path.parent.name: load(path) for path in sorted(sources.glob(f"*/{SOURCE_POLICY}"))} if sources.is_dir() else {}
+    if not parts:
+        return
+    owners = dataset_folders(sources)
+    # An exported policy holds the parts alone; a rules folder with sources holds each part beside its source.yaml.
+    exported = not owners
+    if not exported and (strays := sorted(set(parts) - {path.parent.name for path in sources.glob("*/source.yaml")})):
+        raise RulesFileError(f"sources/{strays[0]}/{SOURCE_POLICY} has no source.yaml beside it")
+    overrides = load(root / RANKING) if (root / RANKING).exists() else {}
+    automatic = list(body.get("automatic_rules") or [])
+    for kind_name, kind in body["kinds"].items():
+        ranks, held = {}, {}
+        for folder, part in parts.items():
+            section = part.get(kind_name)
+            if section is None:
+                continue
+            if not isinstance(section, dict) or set(section) - SOURCE_PARTS or not isinstance(section.get("rank"), dict):
+                raise RulesFileError(f"sources/{folder}/{SOURCE_POLICY} {kind_name} holds rank, identifiers, rules, automatic")
+            for dataset, rank in section["rank"].items():
+                if (not exported and owners.get(dataset) != folder) or type(rank) is not int:
+                    raise RulesFileError(f"sources/{folder} ranks {dataset}, a dataset it does not declare, or not by a number")
+                ranks[dataset] = (overrides.get(kind_name) or {}).get(dataset, rank)
+            held[folder] = section
+        if len(set(ranks.values())) != len(ranks):
+            raise RulesFileError(f"Two datasets share a rank for kind {kind_name}: {sorted(ranks.items(), key=lambda r: r[1])}")
+        order = sorted(ranks, key=ranks.get)
+        first = {folder: min(ranks[d] for d in section["rank"]) for folder, section in held.items()}
+        kind.setdefault("defaults", {})["sources"] = order
+        for contract in (kind.get("identifiers") or {}).values():
+            contract["sources"] = []
+        rules = list(kind.get("rules") or [])
+        for folder in sorted(held, key=first.get):
+            section = held[folder]
+            for namespace, datasets in (section.get("identifiers") or {}).items():
+                if namespace not in (kind.get("identifiers") or {}) or set(datasets) - set(section["rank"]):
+                    raise RulesFileError(f"sources/{folder} states {namespace} for {kind_name}, a contract it cannot fill")
+                kind["identifiers"][namespace]["sources"] += datasets
+            for rule in section.get("rules") or []:
+                if rule.get("source") not in section["rank"]:
+                    raise RulesFileError(f"sources/{folder} holds rule {rule.get('rule_id')} of a dataset it does not rank")
+                rules.append(rule)
+            automatic += [{"kind": kind_name, **entry} for entry in section.get("automatic") or []]
+        for contract in (kind.get("identifiers") or {}).values():
+            contract["sources"].sort(key=ranks.get)
+        kind["rules"] = rules
+    body["automatic_rules"] = automatic
+
+
+def _split_sources(body: dict, root: Path) -> dict:
+    """The policy with each source's parts taken out (the reverse of `_assemble_sources`), written to
+    `sources/<source>/merge.yaml` beside `root`; the folder of a dataset is the checkout's own."""
+    kinds = body.get("kinds") or {}
+    if not any((kind.get("defaults") or {}).get("sources") for kind in kinds.values() if isinstance(kind, dict)):
+        return body
+    owners = dataset_folders()
+
+    def folder(dataset: str) -> str:
+        # a dataset this checkout no longer declares goes to a folder of its own code, less its version
+        return owners.get(dataset) or re.sub(r"\.v[0-9]+$", "", dataset)
+
+    parts: dict[str, dict] = {}
+    left = {}
+    for kind_name, kind in kinds.items():
+        kind = copy.deepcopy(kind)
+        order = kind["defaults"].pop("sources")
+        for position, dataset in enumerate(order):
+            section = parts.setdefault(folder(dataset), {}).setdefault(kind_name, {"rank": {}})
+            section["rank"][dataset] = 10 * (position + 1)
+        for namespace, contract in (kind.get("identifiers") or {}).items():
+            for dataset in contract.pop("sources", []):
+                if dataset not in order:
+                    raise RulesFileError(f"Kind {kind_name}: {namespace} names {dataset}, which the kind does not rank")
+                parts[folder(dataset)][kind_name].setdefault("identifiers", {}).setdefault(namespace, []).append(dataset)
+        for rule in kind.pop("rules", []):
+            if rule.get("source") not in order:
+                raise RulesFileError(f"Kind {kind_name}: rule {rule.get('rule_id')} is of a dataset the kind does not rank")
+            parts[folder(rule["source"])][kind_name].setdefault("rules", []).append(rule)
+        left[kind_name] = kind
+    for entry in body.get("automatic_rules") or []:
+        rule = next((r for r in (kinds.get(entry.get("kind")) or {}).get("rules", []) if r["rule_id"] == entry.get("rule_id")), None)
+        if rule is None:
+            raise RulesFileError(f"automatic_rules names {entry.get('rule_id')}, which no rule of kind {entry.get('kind')} is")
+        section = parts[folder(rule["source"])][entry["kind"]]
+        section.setdefault("automatic", []).append({k: v for k, v in entry.items() if k != "kind"})
+    sources = Path(root).parent / "sources"
+    for folder, part in parts.items():
+        path = sources / folder / SOURCE_POLICY
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(dumps(part), encoding="utf-8")
+    return {k: v for k, v in body.items() if k != "automatic_rules"} | {"kinds": left}
+
+
 def _unshare_lists(body: dict) -> dict:
     """The policy with each kind's shared lists left in `lists` alone, as the files keep them."""
     shared = body.get("lists") or {}
@@ -366,6 +481,7 @@ def policy(root: Path | None = None) -> dict:
     for key, name in POLICY_FILES.items():
         if (root / "merge" / name).exists():
             body[key] = load(root / "merge" / name)
+    _assemble_sources(body, root)
     _share_lists(body)
     return body
 
@@ -377,7 +493,7 @@ def write_policy(body: dict, root: Path) -> None:
     reference tables (`reference`); those go back to `reference/<name>.yaml`,
     and only such a body checks that folder (today it also holds tables the
     policy no longer embeds)."""
-    body = _unshare_lists(body)
+    body = _unshare_lists(_split_sources(body, root))
     split = {"kinds": root / "merge" / "kinds"}
     if "reference" in body:
         split["reference"] = root / "reference"

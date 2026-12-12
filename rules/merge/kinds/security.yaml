@@ -4,7 +4,7 @@
 # (operator, 2026-10-14): "CUSIP and ISIN join" (one CUSIP is one Security;
 # FIGI, ticker and SEDOL are lookup only); "Securities only, options aside";
 # "A" (the Security carries the issuer name and class title as filed).
-# The matching rule is on (rules/merge/policy.yaml, automatic_rules) and rests on its Identifier Contract.
+# The matching rule is on (its source's merge.yaml, `automatic`) and rests on its Identifier Contract.
 version: security-2026-11-14.ncen-share-classes
 defaults:
   # The first listed wins each field. Operator, 2026-10-18 (ticket 84): "make
@@ -16,444 +16,10 @@ defaults:
   # Ticket 138 (operator, 2026-10-25: "this should be second source", then
   # "Load and priority"): OpenFIGI, then 13F, then N-PORT, replacing "make
   # openfigi priority 1 and 13f last" (2026-10-18).
-  sources:
-  - openfigi.security.v4
-  - sec.thirteenf.securities.v2
-  - sec.nport.security.v2
-  # N-CEN names each share class once a year: after the monthly N-PORT (ticket 234).
-  - sec.ncen.class.v1
-  # Last, and it states no field: the Form 4 symbol only finds a Security (ticket 24).
-  - sec.ownership.security.v2
   allow_unknown_effective: true
-rules:
-# Tier A: the issued CUSIP. A record joins the one Security that holds its
-# CUSIP, or creates it. A CUSIP failing its check digit never reaches this
-# rule: the Dataset Contract sets it aside (invalid_cusip_checksum).
-# "13F CUSIP binds first" (ticket 138, with the FIGI rule below): a filed CUSIP
-# and FIGI on two Securities bind by the CUSIP; the FIGI is never merged.
-- rule_id: security-cusip
-  version: 2026-11-10.source-v2
-  family: binding
-  source: sec.thirteenf.securities.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  on_conflict: first
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: cusip
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: cusip
-# "Filed FIGI finds its Security" (ticket 138 Design 5; operator, 2026-10-26
-# 14:42 ET: "Lookup only (Recommended)"): the FIGI a 13F filer states, a
-# cross-reference, finds the Security OpenFIGI gave it to. 13F does not issue
-# FIGIs, so the value is never that Security's; it creates nothing and merges
-# nothing. It needs OpenFIGI loaded first: a 13F record read before OpenFIGI
-# answers creates its own Security, which a later answer does not move.
-- rule_id: thirteenf-security-filed-cusip
-  # "A security found in 13F must be a mastered Security" (ticket 204; operator, 2026-11-10): a 13F holding whose CUSIP
-  # fails its check digit is keyed by the CUSIP as filed, flagged by `cusip_check_digit`. It creates; the value never
-  # joins a Security by itself.
-  version: 2026-11-10.last-resort
-  family: binding
-  source: sec.thirteenf.securities.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: filed_cusip
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: filed_cusip
-- rule_id: thirteenf-security-figi
-  version: 2026-11-10.source-v2
-  family: binding
-  source: sec.thirteenf.securities.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: wait
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: figi
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: figi
-- rule_id: nport-security-cusip
-  # "Filed CUSIP binds first" (ticket 138 part A2b; operator, 2026-10-25:
-  # "bind by CUSIP if matches if not then try isin", "cusip is a seperate than
-  # isin it can never be merges"): a filed CUSIP and ISIN leading to two
-  # Securities bind by the CUSIP; the ISIN the other Security holds is
-  # withheld from this one, never merged.
-  version: 2026-10-26.2
-  family: binding
-  source: sec.nport.security.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  on_conflict: first
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: cusip
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: cusip
-# An N-PORT CUSIP record also joins by an ISIN filed with it; it carries every
-# one (ticket 138, part B2; it replaces "Use FIGI to add pairs too",
-# 2026-10-15). Its CUSIP and an ISIN pointing at two Securities bind by the
-# CUSIP (the rule above, part A2b). A Security
-# filed with no usable CUSIP, keyed by its ISIN in the same Dataset Contract
-# (ticket 120; operator, 2026-10-20: "One master record"), joins by it too, or
-# is created: this rule replaces nport-isin-security-isin.
-- rule_id: nport-security-isin
-  version: 2026-10-26.1
-  family: binding
-  source: sec.nport.security.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: isin
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: isin
-# A Security filed with neither a usable CUSIP nor an ISIN is keyed by its SEDOL, else its LoanX
-# (ticket 190; operator, 2026-11-04: "You can not build every make isin work for others", "Always
-# build generic"): it joins the Security that holds the value, or is created; a value held by two
-# Securities goes to review. One rule per identifier kind, since a matching rule names one.
-- rule_id: nport-security-filed-cusip
-  # "A security found in N-PORT must be a mastered Security" (ticket 204; operator, 2026-11-10): a holding whose CUSIP
-  # fails its check digit and which states no ISIN, SEDOL or LoanX is keyed by the CUSIP as filed, flagged by the
-  # `cusip_check_digit` quality check. It creates; the value never joins a Security by itself (a near-match
-  # is merged by a rule or a steward split's reverse, never by this value).
-  version: 2026-11-10.last-resort
-  family: binding
-  source: sec.nport.security.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: filed_cusip
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: filed_cusip
-- rule_id: nport-security-sedol
-  version: 2026-11-04.1
-  family: binding
-  source: sec.nport.security.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  # Only a record keyed by it: a SEDOL filed beside a CUSIP or an ISIN is stored, never matched,
-  # since funds file one SEDOL on several Securities.
-  - primitive: field_in_set@1
-    args:
-      field: provenance.matching.key_class
-      values:
-      - sedol
-  - primitive: identifier_match@1
-    args:
-      namespace: sedol
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: sedol
-- rule_id: nport-security-loanx
-  version: 2026-11-04.1
-  family: binding
-  source: sec.nport.security.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  # Only a record keyed by it: a LOANX filed beside a CUSIP or an ISIN is stored, never matched,
-  # since funds file one LOANX on several Securities.
-  - primitive: field_in_set@1
-    args:
-      field: provenance.matching.key_class
-      values:
-      - loanx
-  - primitive: identifier_match@1
-    args:
-      namespace: loanx
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: loanx
-# A FIGI an N-PORT holding files with no other key finds the Security OpenFIGI gave it to (ticket 139;
-# operator, 2026-11-04: "Yes, find only, in the second batch"). N-PORT does not issue FIGIs, so the value is
-# never that Security's: the rule creates nothing and merges nothing, and a FIGI no Security holds waits.
-# Only a record keyed by it matches: a FIGI beside a CUSIP or an ISIN is not read.
-- rule_id: nport-security-figi
-  version: 2026-11-04.1
-  family: binding
-  source: sec.nport.security.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: wait
-  when:
-  - primitive: field_in_set@1
-    args:
-      field: provenance.matching.key_class
-      values:
-      - figi
-  - primitive: identifier_match@1
-    args:
-      namespace: figi
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: figi
-# Whether an OpenFIGI answer is a Security's (operator, 2026-11-27: "Set Aside: not listed (Recommended)"): a
-# ticker asked that OpenFIGI does not know names no listing, so it is Set Aside as not listed, by the ticker asked,
-# and Gold leaves its rows out. A CUSIP or ISIN OpenFIGI does not know is a Security's record: it waits for
-# the Security that holds that identifier. An answer with no CUSIP, ISIN or listing FIGI can only be such a ticker.
-- rule_id: openfigi-listed
-  version: 2026-11-27.ticker-not-listed
-  family: classification
-  source: openfigi.security.v4
-  emits:
-  - security
-  - not_listed
-  steps:
-  - step: "1"
-    verdict: not_listed
-    probable_kind: security
-    when:
-    - primitive: fields_all_empty@1
-      args:
-        fields:
-        - cusip
-        - isin
-        - figis
-  - step: "2"
-    verdict: security
-    otherwise: true
-# OpenFIGI (ticket 138; operator, 2026-10-25: "there should be one processing
-# with all the identifier and this is the first load", "first lookup if not
-# exists then master"): one record per identifier asked, CUSIP or ISIN, with
-# every listing's FIGI. It joins the Security holding any of them, else
-# creates one; a CUSIP answer and an ISIN answer of one security meet by a
-# shared listing FIGI. One rule per identifier kind, since a matching rule
-# names one; all three mint. They replace the ticket 120 rules
-# (openfigi-security-cusip 2026-10-23.1, openfigi-isin-security-cusip and
-# openfigi-security-isin 2026-10-24.1) and wait for their switch-on.
-- rule_id: openfigi-security-cusip
-  version: 2026-11-10.source-v4
-  family: binding
-  source: openfigi.security.v4
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: evidence_present@1
-    args:
-      document: provenance.matching.found
-  - primitive: identifier_match@1
-    args:
-      namespace: cusip
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: cusip
-- rule_id: openfigi-security-isin
-  version: 2026-11-10.source-v4
-  family: binding
-  source: openfigi.security.v4
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: evidence_present@1
-    args:
-      document: provenance.matching.found
-  - primitive: identifier_match@1
-    args:
-      namespace: isin
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: isin
-# An identifier OpenFIGI did not find (operator, 2026-11-09: "openfigi is currently creating only equity so if it
-# is equity then yes if not no"): the answer attaches to the Security that already holds that CUSIP or ISIN, and
-# creates nothing, since a not-found answer states no security type. With no holder it waits for a recorded reason.
-- rule_id: openfigi-not-found-cusip
-  version: 2026-11-10.source-v4
-  family: binding
-  source: openfigi.security.v4
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: wait
-  when:
-  - primitive: evidence_present@1
-    args:
-      document: provenance.matching.found
-    negate: true
-  - primitive: identifier_match@1
-    args:
-      namespace: cusip
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: cusip
-- rule_id: openfigi-not-found-isin
-  version: 2026-11-10.source-v4
-  family: binding
-  source: openfigi.security.v4
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: wait
-  when:
-  - primitive: evidence_present@1
-    args:
-      document: provenance.matching.found
-    negate: true
-  - primitive: identifier_match@1
-    args:
-      namespace: isin
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: isin
-- rule_id: openfigi-security-figi
-  # "FIGI merges Securities" (ticket 138 part A2a; operator, 2026-10-25: two
-  # Securities reached through a listing FIGI "consolidate them automatically,
-  # the oldest id survives, then bind"; a pair a steward split stays apart,
-  # "Steward splits + exclusion").
-  version: 2026-11-10.source-v4
-  family: binding
-  source: openfigi.security.v4
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  on_several: merge
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: figi
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: figi
-# "A Form 4's symbol finds its Security" (ticket 24; operator, 2026-11-04, "Yes, Form 4 route
-# only"): the trading symbol an issuer files with an insider filing, a cross-reference, finds
-# the Security OpenFIGI gave that ticker to. The filing does not issue tickers, so the value is
-# never that Security's: the rule creates nothing, merges nothing, waits when no Security holds
-- rule_id: openfigi-security-share-class-figi
-  # "Share class FIGI finds its Security" (ticket 206; operator, 2026-11-10: "step 3 agreed"): a record that states a
-  # share class FIGI joins the Security that holds it, unless that Security holds another CUSIP or ISIN than the record
-  # states. Then the record joins nothing and goes to review for a data steward (an old and a new CUSIP after a reverse
-  # split, a redomicile, or two issuers that share a value). The share class never merges two Securities.
-  version: 2026-11-10.source-v4
-  family: binding
-  source: openfigi.security.v4
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: share_class_figi
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: share_class_figi
-# the ticker and sends several Securities (a reused ticker) to review. It needs OpenFIGI first.
-- rule_id: form4-security-ticker
-  version: 2026-12-07.decided-again-by-its-lookup
-  family: binding
-  source: sec.ownership.security.v2
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: wait
-  on_several: review
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: ticker
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: ticker
-      max_per_10k: 5
-# A Form 4 security no Security holds (operator, 2026-11-09: "This is not following step 1" on a Form 4 security stored
-# without a golden record; then "Create by issuer and title (Recommended)"): the rule above finds the Security OpenFIGI
-# gave the symbol, and when none holds it this rule creates one for the issuer and its symbol, which the same issuer's
-# later filings join. The filing's issuer block states the issuer CIK and the symbol, not the security's title, so those
-# two identify it; the symbol alone is not used, since one ticker names two securities (17,941 ticker and exchange pairs
-# sit on two or more CUSIPs). The rule above runs first.
-- rule_id: form4-security-issuer-symbol
-  version: 2026-11-09.1
-  family: exact_name_binding
-  source: sec.ownership.security.v2
-  holder_sources: []
-  applies_to_verdict: security
-  emits:
-  - bind
-  key: issuer_symbol_id@1
-  cross_reference: issuer_symbol_id
-  on_no_match: mint
-  on_several: review
-# A fund's share class from SEC Form N-CEN (ticket 234, part 3; operator, 2026-11-14: "Class id, then ticker
-# (Recommended)"): a class joins the Security holding its SEC class id; else the one Security holding its ticker
-# (OpenFIGI's or N-PORT's, with a CUSIP); else it creates a Security by its class id. A ticker held by several
-# Securities sends the class to review. Measured on four N-CEN quarters against hosted MDM: 3,326 of 25,858 tickers
-# are held by one Security, 19 by several, the rest by none.
-- rule_id: ncen-class-id
-  version: 2026-11-14.class-id
-  family: binding
-  source: sec.ncen.class.v1
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: sec_class_id
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: sec_class_id
-- rule_id: ncen-class-ticker
-  version: 2026-12-07.decided-again-by-its-lookup
-  family: binding
-  source: sec.ncen.class.v1
-  applies_to_verdict: security
-  emits:
-  - bind
-  on_no_match: wait
-  on_several: review
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: ticker
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: ticker
-      max_per_10k: 5
 identifiers:
   cusip:
     authority: CUSIP Global Services (ANSI X9.6)
-    sources:
-    - sec.thirteenf.securities.v2
-    - sec.nport.security.v2
-    - openfigi.security.v4
     # rules/identifiers/cusip.yaml (ticket 81): 9 characters, the check digit
     # verified, upper-cased.
     normalizer: normalize_identifier@cusip-v1
@@ -465,9 +31,6 @@ identifiers:
       predicate: kind_equal@1
   isin:
     authority: ISIN (ISO 6166), issued by each country's numbering agency
-    sources:
-    - sec.nport.security.v2
-    - openfigi.security.v4
     # rules/identifiers/isin.yaml (ticket 81): 12 characters, the check digit
     # verified, upper-cased.
     normalizer: normalize_identifier@isin-v1
@@ -485,8 +48,6 @@ identifiers:
   # An issuer may hold one SEDOL for several listings, so no reverse limit.
   sedol:
     authority: SEDOL (London Stock Exchange), the Stock Exchange Daily Official List
-    sources:
-    - sec.nport.security.v2
     # rules/identifiers/sedol.yaml (ticket 125): seven characters, the check digit
     # verified, upper-cased.
     normalizer: normalize_identifier@sedol-v1
@@ -498,8 +59,6 @@ identifiers:
       predicate: kind_equal@1
   loanx:
     authority: LoanX, a loan-market data provider
-    sources:
-    - sec.nport.security.v2
     # rules/identifiers/loanx.yaml (ticket 125): LX and six digits, upper-cased.
     normalizer: normalize_identifier@loanx-v1
     claim:
@@ -513,8 +72,6 @@ identifiers:
   # holds a FIGI for each listing, so no reverse limit.
   figi:
     authority: FIGI (Object Management Group standard), issued by Bloomberg as its Registration Authority
-    sources:
-    - openfigi.security.v4
     # rules/identifiers/figi.yaml (ticket 107): 12 characters, the check
     # digit verified, upper-cased.
     normalizer: normalize_identifier@figi-v2
@@ -534,8 +91,6 @@ identifiers:
   # CUSIP or ISIN than the record states is a conflict for a data steward (`conflicts_with`).
   share_class_figi:
     authority: FIGI (Object Management Group standard), issued by Bloomberg as its Registration Authority
-    sources:
-    - openfigi.security.v4
     normalizer: normalize_identifier@figi-v2
     conflicts_with:
     - cusip
@@ -550,9 +105,6 @@ identifiers:
   # its check digit and which states no other identifier. One Security per value; it never merges two.
   filed_cusip:
     authority: the filer (a CUSIP as written, the check digit not verified)
-    sources:
-    - sec.nport.security.v2
-    - sec.thirteenf.securities.v2
     normalizer: normalize_identifier@filed_cusip-v1
     claim:
       forward: 1
@@ -565,9 +117,8 @@ identifiers:
   # Securities. A ticker is reused over the years: a rule on it sends several
   # Securities to review.
   ticker:
-    authority: the US composite listing's trading symbol, as OpenFIGI states it (a US symbol; a home market's ticker is not one)
-    sources:
-    - openfigi.security.v4
+    authority: the US composite listing's trading symbol, as OpenFIGI states it (a US symbol; a home market's ticker is 
+      not one)
     # rules/identifiers/ticker.yaml (ticket 24): one to nine letters or digits, upper-cased.
     normalizer: normalize_identifier@ticker-v1
     # A ticker is reused: in the 2026 Q2 OpenFIGI capture 616 of 154,511 tickers (0.4%) sit on
@@ -583,8 +134,6 @@ identifiers:
   # SEC's id of a fund's share class (ticket 234, part 3): one per class, issued by SEC, so one per Security.
   sec_class_id:
     authority: SEC/EDGAR
-    sources:
-    - sec.ncen.class.v1
     # rules/identifiers/sec_class_id.yaml: C and nine digits, upper-cased.
     normalizer: normalize_identifier@sec_class_id-v1
     claim:

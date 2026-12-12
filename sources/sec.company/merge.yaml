@@ -1,0 +1,220 @@
+# sec.company's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+company:
+  rank:
+    sec.company.v1: 10
+  identifiers:
+    cik:
+    - sec.company.v1
+  rules:
+  - rule_id: sec-company-candidate
+    version: 2026-11-27.operating-investment-and-legal-form-filers
+    family: classification
+    source: sec.company.v1
+    emits:
+    - company
+    - deferred
+  # Phase 2 (operator, 2026-11-27, company phase 2 decisions 2 to 6 and 8): a filer is mastered with or without a ticker. Asset-backed
+  # issuers, commodity pools and governments stay Set Aside; an investment filer is a company (the Fund Company); an
+  # operating filer is one unless fund-named; a filer SEC types "other" is one by a legal-form word in its name
+  # (the shared `entity_legal_form` list the person rule reads), unless person-suffixed, fund-named or Form-D-only.
+  # Approved (operator, 2026-11-27: "yes") on the real engine's run over the 69,756 held-back company filers: 19,212
+  # become companies, the 6,474 stored are unchanged, and 702 of Gold's 976 unlinked company CIKs resolve.
+    steps:
+    - step: "1"
+      verdict: deferred
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: sic
+          values:
+          - "6189"
+    - step: "2"
+      verdict: deferred
+      probable_kind: fund_structure
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: sic
+          values:
+          - "6221"
+    - step: "3"
+      verdict: deferred
+      probable_kind: government
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: sic
+          values:
+          - "8888"
+    - step: "4"
+      verdict: company
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - investment
+    - step: "5"
+      verdict: deferred
+      probable_kind: fund_structure
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - operating
+      - primitive: token_match@2
+        args:
+          field: entity_name
+          normalizer: conformed
+          token_list: fund_name
+          min_count: 1
+    - step: "8"
+      verdict: company
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - operating
+    - step: "9"
+      verdict: deferred
+      probable_kind: person
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - other
+      - primitive: token_match@2
+        args:
+          field: entity_name
+          normalizer: conformed
+          token_list: person_suffix
+          min_count: 1
+  # A foreign private issuer (operator, 2026-11-14: "yes make the rule change test locally and reload"): SEC
+  # types it "other", and its annual report on Form 20-F or 40-F shows it is an operating company.
+    - step: "10"
+      verdict: company
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - other
+      - primitive: values_overlap@1
+        args:
+          field: forms
+          values:
+          - 20-F
+          - 40-F
+          min_count: 1
+  # A new listing (operator, 2026-11-17: "Master the 86 (Recommended)"): SEC types a company "other" until its first
+  # annual report; one with a ticker that filed an initial registration or a final prospectus is an operating company.
+    - step: "10a"
+      verdict: company
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - other
+      - primitive: fields_all_empty@1
+        negate: true
+        args:
+          fields: ticker
+      - primitive: values_overlap@1
+        args:
+          field: forms
+          values:
+          - S-1
+          - F-1
+          - S-11
+          - 424B1
+          - 424B4
+          min_count: 1
+    - step: "12"
+      verdict: deferred
+      probable_kind: fund_structure
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - other
+      - primitive: token_match@2
+        args:
+          field: entity_name
+          normalizer: conformed
+          token_list: fund_name
+          min_count: 1
+  # A filer of Form D alone: a private offering's issuer, decided by the fund-structure step (decision 5).
+    - step: "13"
+      verdict: deferred
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - other
+      - primitive: values_within@1
+        args:
+          field: forms
+          values:
+          - D
+          - D/A
+  # The legal-form test the person rule makes (token_match@1): a name joining two parties with "&" counts as one.
+    - step: "14"
+      verdict: company
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entity_type
+          values:
+          - other
+      - primitive: token_match@1
+        args:
+          field: entity_name
+          normalizer: conformed
+          token_list: entity_legal_form
+          min_count: 1
+    - step: "15"
+      verdict: deferred
+      otherwise: true
+
+# Which GLEIF Level 1 records are Companies (operator, 2026-11-16: "every eligible GLEIF entity now"): a GENERAL
+# entity that GLEIF shows ACTIVE and whose registration is not ANNULLED or DUPLICATE, the test the SEC-GLEIF name
+# rule already states. Every other record is held back: a fund, branch, government or international organization
+# with the kind it probably is (as `probable_kind_values` did), the rest with none. A LAPSED registration of an
+# ACTIVE entity is eligible.
+  - rule_id: company-cik
+    version: "2026-09-24"
+    family: binding
+    source: sec.company.v1
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: cik
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cik
+# An N-PORT registrant joins the one Company that holds its CIK, or creates it
+# (operator, 2026-10-15: "agreed"): SEC's own Company record sets nearly every
+# registrant aside (typed "investment" or "other" with no category), so none
+# would otherwise exist. Switched on (ticket 79; operator, 2026-10-17 21:03 ET:
+# "Switch on all six (Recommended)"): it rests on the CIK Identifier Contract.
+  automatic:
+  - family: classification
+    rule_id: sec-company-candidate
+    rule_version: 2026-11-27.operating-investment-and-legal-form-filers
+    verdict: company
+  - family: binding
+    rule_id: company-cik
+    rule_version: "2026-09-24"
+    verdict: bind

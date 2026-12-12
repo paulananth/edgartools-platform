@@ -11,116 +11,10 @@
 # "Join by PFID only (Recommended)"); they rank last.
 version: fund_structure-2026-11-24.adv-links-per-filing
 defaults:
-  sources:
-  - sec.nport.fund.v1
-  - sec.ncen.fund.v1
-  - iapd.adv.fund.v1
-  - iapd.adv.fund_filing.v1
   allow_unknown_effective: true
-rules:
-# The SEC series id: a record joins the one Fund that holds it, or creates it.
-- rule_id: nport-fund-series
-  version: 2026-10-15.1
-  family: binding
-  source: sec.nport.fund.v1
-  applies_to_verdict: fund_structure
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: sec_series_id
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: sec_series_id
-# The series' LEI joins too. A record whose series id and LEI point at two
-# Funds goes to review.
-- rule_id: nport-fund-lei
-  version: 2026-10-15.1
-  family: binding
-  source: sec.nport.fund.v1
-  applies_to_verdict: fund_structure
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: lei
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: lei
-# N-CEN's series join by the same two identifiers.
-- rule_id: ncen-fund-series
-  version: 2026-11-14.series-id
-  family: binding
-  source: sec.ncen.fund.v1
-  applies_to_verdict: fund_structure
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: sec_series_id
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: sec_series_id
-- rule_id: ncen-fund-lei
-  version: 2026-11-14.series-lei
-  family: binding
-  source: sec.ncen.fund.v1
-  applies_to_verdict: fund_structure
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: lei
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: lei
-# Form ADV's private funds join the one Fund that holds their PFID, or
-# create it. A name never joins.
-- rule_id: iapd-adv-fund-pfid
-  version: 2026-11-24.pfid
-  family: binding
-  source: iapd.adv.fund.v1
-  applies_to_verdict: fund_structure
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: pfid
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: pfid
-# A filing's record of one of its funds joins that fund the same way.
-- rule_id: iapd-adv-fund-filing-pfid
-  version: 2026-11-24.pfid
-  family: binding
-  source: iapd.adv.fund_filing.v1
-  applies_to_verdict: fund_structure
-  emits:
-  - bind
-  on_no_match: mint
-  when:
-  - primitive: identifier_match@1
-    args:
-      namespace: pfid
-  - primitive: identifier_cardinality@1
-    args:
-      namespace: pfid
 identifiers:
   sec_series_id:
     authority: SEC/EDGAR
-    sources:
-    - sec.nport.fund.v1
-    - sec.ncen.fund.v1
     # rules/identifiers/sec_series_id.yaml: S and nine digits, upper-cased.
     normalizer: normalize_identifier@sec_series_id-v1
     claim:
@@ -134,9 +28,6 @@ identifiers:
       predicate: kind_equal@1
   lei:
     authority: GLEIF (ISO 17442)
-    sources:
-    - sec.nport.fund.v1
-    - sec.ncen.fund.v1
     normalizer: normalize_identifier@lei-v1
     claim:
       forward: 1
@@ -150,9 +41,6 @@ identifiers:
   # rules/identifiers/pfid.yaml: 805, a hyphen and ten digits.
   pfid:
     authority: SEC IARD (Form ADV)
-    sources:
-    - iapd.adv.fund.v1
-    - iapd.adv.fund_filing.v1
     normalizer: normalize_identifier@pfid-v1
     claim:
       forward: 1

@@ -141,7 +141,7 @@ CUSIP). Each source keeps its own record on it; MDM merges them.
 The ranking that fills a field: OpenFIGI, then 13F, then N-PORT.
 Each of the three runs as a `mastering` target of Bookkeeping, and records its files in the
 Change Journal: read, reduce, combine, record, prepare, merge, processed.
-`rules/merge/kinds/security.yaml`, `defaults.sources`.
+Each source's `rank` for the kind, in its `sources/<source>/merge.yaml`.
 
 ## Keys and identifiers
 
@@ -164,16 +164,16 @@ Keys and identifiers by dataset; the identifier rules are in "The mastering proc
 
 ## How a Security is merged (live)
 
-The rules are `rules/merge/kinds/security.yaml` (version
-`security-2026-10-24.isin-source-code`), one file of the Mastering Policy
-(`rules/merge/policy.yaml`). A record passes three stages in the Merge Stage.
+The kind is `rules/merge/kinds/security.yaml`; each source's matching rules and
+rank are in its own `sources/<source>/merge.yaml`. Together with
+`rules/merge/policy.yaml` they are the Mastering Policy. A record passes three stages in the Merge Stage.
 
 ### 1. Matching: which Security a record joins
 
 Each source has its own matching rules. All are identifier rules: the record's
 identifier is held by exactly one Security (`identifier_match@1`,
 `identifier_cardinality@1`), so they are deterministic and switch on when
-their Identifier Contract is verified (`policy.yaml`, `automatic_rules`,
+their Identifier Contract is verified (the source's `merge.yaml`, `automatic`,
 `activation: deterministic`).
 
 | Rule | Source | Joins by | No Security holds it | Switched on |
@@ -219,8 +219,8 @@ it; the priority decides only where several give it. For each field
 
 1. **A steward's override wins.** A source that disagrees with it opens an
    `override_source_disagreement` review. Two overrides at once are refused.
-2. **Otherwise the highest-priority source wins**, in the order of
-   `defaults.sources`:
+2. **Otherwise the highest-priority source wins**, in the order of the
+   sources' `rank` (the lower first):
    1. `openfigi.security.v4`
    2. `sec.thirteenf.securities.v2`
    3. `sec.nport.security.v2`

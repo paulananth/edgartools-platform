@@ -1,0 +1,53 @@
+# sec.ncen.registrant's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+company:
+  rank:
+    # N-CEN's registrants (ticket 234, part 4), last: N-PORT's monthly filing wins over N-CEN's yearly one.
+    sec.ncen.registrant.v1: 80
+  identifiers:
+    cik:
+    - sec.ncen.registrant.v1
+  rules:
+  - rule_id: ncen-registrant-cik
+    version: 2026-11-14.cik
+    family: binding
+    source: sec.ncen.registrant.v1
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: cik
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cik
+# The waterfall (company mastering ticket 21; operator, 2026-09-27: "name and
+# address first ... then reduce the fields gradually"). One rule per pass, in
+# order; the Name Count runs the passes once over both whole sources, one to
+# one over what earlier passes left, on the addresses the quality rule leaves
+# fit (headquarters first; one more than 25 entities share is compared by
+# country only: ticket 22, "25, yes"). No jurisdiction test: a conflict in
+# place of incorporation is flagged.
+# "Name and city or postcode" is switched on (ticket 09; operator, 2026-10-30
+# 18:20 ET). It compares the city or the postcode;
+# "name and full address" (street, city and postcode) and "name and postcode"
+# were deleted (operator, 2026-10-30: "do not use p1 or p4, p5 can match on
+# postel code"): a pair either matched agrees on the city or the postcode, so
+# it takes their links, the 4 flagged ones included ("Link them
+# (Recommended)"). "Name and country" and "name alone" were deleted (operator,
+# 2026-11-03: "delete p6 and p7"): the first rested on 2 labelled pairs that
+# read as a namesake, the second had a different entity among its 14 labels.
+# "Name, street and postcode" and "name, street and city" were deleted
+# (ticket 09; operator, 2026-10-17: "Delete both"): too few new links to prove
+# (8 and 22 of 52 needed); a pair either matched shares the postcode or the
+# city, which "name and city or postcode" now compares. Each pass is named by
+# what it compares (operator, 2026-11-03: no pass numbers). Both name passes are
+# `waterfall_pass@1` (operator, 2026-11-10 12:12 ET: "use waterfall"; 2026-11-17: "Fix 11").
+  automatic:
+  - family: binding
+    rule_id: ncen-registrant-cik
+    rule_version: 2026-11-14.cik
+    verdict: bind

@@ -1,0 +1,227 @@
+# gleif's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+company:
+  rank:
+    gleif.level1.v1: 20
+    # GLEIF's accounting-parent links (platform validation 06a); it maps no
+    # fields, so it fills none.
+    gleif.relationships.v1: 30
+  identifiers:
+    lei:
+    - gleif.level1.v1
+  rules:
+  - rule_id: gleif-company-candidate
+    version: 2026-11-16.active-general-entities
+    family: classification
+    source: gleif.level1.v1
+    emits:
+    - company
+    - deferred
+    steps:
+    - step: "0"
+      verdict: deferred
+      probable_kind: fund_structure
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: Entity.EntityCategory.$
+          values:
+          - FUND
+    - step: "1"
+      verdict: deferred
+      probable_kind: branch
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: Entity.EntityCategory.$
+          values:
+          - BRANCH
+    - step: "2"
+      verdict: deferred
+      probable_kind: government
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: Entity.EntityCategory.$
+          values:
+          - RESIDENT_GOVERNMENT_ENTITY
+    - step: "3"
+      verdict: deferred
+      probable_kind: international_organization
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: Entity.EntityCategory.$
+          values:
+          - INTERNATIONAL_ORGANIZATION
+    - step: "4"
+      verdict: deferred
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: Registration.RegistrationStatus.$
+          values:
+          - ANNULLED
+          - DUPLICATE
+    - step: "5"
+      verdict: company
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: Entity.EntityCategory.$
+          values:
+          - GENERAL
+      - primitive: field_in_set@1
+        args:
+          field: Entity.EntityStatus.$
+          values:
+          - ACTIVE
+    - step: "6"
+      verdict: deferred
+      otherwise: true
+
+# The CIK matching rule (company mastering tickets 04 and 15): an SEC record the
+# classification rule accepts joins the one Company that holds its CIK, or
+# creates it when none does. Only SEC's own record creates a Company from a CIK.
+# It is on (policy.yaml) and rests on the CIK Identifier Contract (below).
+  - rule_id: sec-gleif-name-city-or-postcode
+    version: 2026-12-11.name-and-city-or-postcode.eligible-with-one-identifier
+    family: name_binding
+    source: gleif.level1.v1
+    holder_source: sec.company.v1
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: wait
+    when:
+    - primitive: waterfall_pass@1
+      args:
+        pass: name and city or postcode
+        compare:
+        - - city
+          - postcode
+        over_shared: 25
+        refused_flags: []
+        left_normalizer: normalize_text@sec-legal-form-kept-v1
+        right_normalizer: normalize_text@legal-form-kept-v1
+    - primitive: right_record_eligible@1
+      args:
+        categories:
+        - GENERAL
+        entity_statuses:
+        - ACTIVE
+        refused_registration_statuses:
+        - ANNULLED
+        - DUPLICATE
+    - primitive: holds_no_other_identifier@1
+      args: {}
+# A looser pass after it (ticket 250; operator, 2026-11-16: "engine change for jurisdiction", "Option 1"): the name
+# and the state of incorporation, for an SEC filer whose address GLEIF's two addresses do not match (the city or
+# postcode agree for 237 of 993 look-alike issuer names, the state for 635). The filer's state counts for a US state
+# only, as US- and its code, against GLEIF's jurisdiction. It follows the name pass above and takes only what that
+# left. SWITCHED ON (operator, 2026-11-16: "Switch on"), after a measured proof: on the hosted records it adds 848
+# pairs; the operator reviewed 25 sampled pairs and the seven least likely to match, and none was a wrong match
+# (ticket 250). A LAPSED registration of an ACTIVE entity counts, as in the pass above ("Yes"). Two earlier passes
+# that compared less were deleted for adding too few links to prove.
+  - rule_id: sec-gleif-name-jurisdiction
+    version: 2026-12-11.name-and-state-of-incorporation.eligible-with-one-identifier
+    family: name_binding
+    source: gleif.level1.v1
+    holder_source: sec.company.v1
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: wait
+    when:
+    - primitive: waterfall_pass@1
+      args:
+        pass: name and jurisdiction
+        compare:
+        - jurisdiction
+        over_shared: 25
+        refused_flags: []
+        left_normalizer: normalize_text@sec-legal-form-kept-v1
+        right_normalizer: normalize_text@legal-form-kept-v1
+    - primitive: right_record_eligible@1
+      args:
+        categories:
+        - GENERAL
+        entity_statuses:
+        - ACTIVE
+        refused_registration_statuses:
+        - ANNULLED
+        - DUPLICATE
+    - primitive: holds_no_other_identifier@1
+      args: {}
+# Form ADV (profiling ticket 07; operator, 2026-10-09 14:56 ET: "custodian
+# must be in mdm, they are a company, Advisors must be in MDM"): an adviser's
+# filings join the one Company that holds its CRD, or create it; a
+# custodian's records (one per monthly file) join the one Company that holds
+# its SEC broker-dealer number, or, with none, its LEI, or create it
+# (operator: "BD number first (Recommended)"; the reading fills
+# `custodian_lei` only when a row has no BD number, so the two custodian
+# rules never apply to one record and their order here does not matter). A
+# custodian named by neither is not bound (its name id is lookup only) until a
+# proven name rule (ticket 07b). Switched on (rebuild-priorities ticket 76;
+# operator, 2026-10-17 08:31 ET: "Switch on all three (Recommended)").
+# The CRD is the adviser's identity, so a filing binds by it first: when its CRD and a CIK it lists reach two Companies, it
+# joins the one its CRD names and the other's CIK is withheld, never merged (the Security rules' CUSIP-first, `on_conflict: first`;
+# operator, 2026-12-07: "accept recommendation"). A filing whose listed CIKs reach two Companies and whose CRD names none still goes
+# to review (iapd-adv-cik).
+  - rule_id: gleif-lei
+    version: 2026-11-16.gleif-creates-company
+    family: binding
+    source: gleif.level1.v1
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: lei
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: lei
+# A GLEIF record an N-PORT holding names as its issuer joins the one Company
+# that holds its LEI, and otherwise waits for the SEC-GLEIF name rules; it
+# never creates a Company (operator, 2026-10-16: "Wait, config only
+# (Recommended)"; ticket 22). Superseded by gleif-lei (operator, 2026-11-16), which lets every
+# eligible GLEIF record create its Company; a name pair now makes the engine wait instead of create. Declared,
+# not switched on.
+  - rule_id: gleif-issuer-lei
+    version: 2026-10-16.2
+    family: binding
+    source: gleif.level1.v1
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: wait
+    when:
+    - primitive: evidence_present@1
+      args:
+        document: provenance.matching.nport_issuer
+    - primitive: identifier_match@1
+      args:
+        namespace: lei
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: lei
+  automatic:
+  - family: name_binding
+    rule_id: sec-gleif-name-city-or-postcode
+    rule_version: 2026-12-11.name-and-city-or-postcode.eligible-with-one-identifier
+    verdict: bind
+  - family: name_binding
+    rule_id: sec-gleif-name-jurisdiction
+    rule_version: 2026-12-11.name-and-state-of-incorporation.eligible-with-one-identifier
+    verdict: bind
+  - family: classification
+    rule_id: gleif-company-candidate
+    rule_version: 2026-11-16.active-general-entities
+    verdict: company
+  - family: binding
+    rule_id: gleif-lei
+    rule_version: 2026-11-16.gleif-creates-company
+    verdict: bind

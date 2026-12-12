@@ -1,0 +1,53 @@
+# iapd.adv.fund's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+fund_structure:
+  rank:
+    iapd.adv.fund.v1: 30
+    iapd.adv.fund_filing.v1: 40
+  identifiers:
+    pfid:
+    - iapd.adv.fund.v1
+    - iapd.adv.fund_filing.v1
+  rules:
+  - rule_id: iapd-adv-fund-pfid
+    version: 2026-11-24.pfid
+    family: binding
+    source: iapd.adv.fund.v1
+    applies_to_verdict: fund_structure
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: pfid
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: pfid
+# A filing's record of one of its funds joins that fund the same way.
+  - rule_id: iapd-adv-fund-filing-pfid
+    version: 2026-11-24.pfid
+    family: binding
+    source: iapd.adv.fund_filing.v1
+    applies_to_verdict: fund_structure
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: pfid
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: pfid
+  automatic:
+  # Form ADV's private funds by PFID (operator, 2026-11-24: "Join by PFID only (Recommended)").
+  - family: binding
+    rule_id: iapd-adv-fund-pfid
+    rule_version: 2026-11-24.pfid
+    verdict: bind
+  - family: binding
+    rule_id: iapd-adv-fund-filing-pfid
+    rule_version: 2026-11-24.pfid
+    verdict: bind

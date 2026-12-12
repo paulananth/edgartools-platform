@@ -115,7 +115,7 @@ PR.
    | Workbook change | Rules change |
    |---|---|
    | A row added to "Critical data elements" | Take the proposed `present@1` check and its measured counts through **change-quality**. If the decided disposition is `exception`, include its `quality_<id>` reason in `nonblocking_deferred_reasons`. |
-   | "Preferred sources" reordered | `defaults.sources` in the kind file |
+   | "Preferred sources" reordered | each source's `rank` for the kind, in `sources/<source>/merge.yaml` (the lower wins) |
    | One field's winner changed ("Who wins each field") | `fields.<name>.sources` in the kind file, in the new order. Every other field keeps the default. A source left out is ignored for that field; say so. |
    | A source added to a kind | Not the steward's decision: it needs the operator's ruling |
    | Source Record Key changed | A new Dataset Contract code; take new key semantics from [Data Modeling](../data-modeling/SKILL.md#decisions-artifacts-and-handoffs). |
@@ -199,8 +199,9 @@ counts look wrong, or **compare** lists drift handled by data-quality:
 ### change-matching: add or tune a matching rule
 
 For example: a waterfall pass, a name rule, or records waiting for review.
-1. Read `rules/merge/kinds/<kind>.yaml` and `rules/merge/policy.yaml` (which
-   rules are on: those listed under `automatic_rules`). A word list two kinds'
+1. Read `rules/merge/kinds/<kind>.yaml` (the kind: its fields and Identifier
+   Contracts) and each source's `sources/<source>/merge.yaml` (its rank, its
+   matching rules, and which of them are on: those under `automatic`). A word list two kinds'
    rules read lives once in `rules/merge/lists.yaml`: a kind takes each shared
    list its tests name, and the loader refuses a kind's own copy of one.
 2. Describe the change in plain words: what it would join, and what it

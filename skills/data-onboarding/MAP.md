@@ -25,9 +25,9 @@ missing, go on and log it.
   shows a live record's fields; the kind's field list in code, or, for a kind
   with none, its consumer spec's projection. Use these names; a new field is
   a question for the operator.
-- `rules/merge/kinds/<kind>.yaml`. It ranks sources per kind
-  (`defaults.sources`: the first one listed wins each field), and its
-  comments record which value fills a shared field. Read them before you
+- `sources/<source>/merge.yaml`, for each source of the kind. Its `rank`
+  places the source among the kind's others (the lower wins each field), and
+  its comments record which value fills a shared field. Read them before you
   ask about a shared field. A new source of a kind that has others: rank
   them all with data-profiling's `rank_sources.py` ("Rank several sources")
   and propose the place it measures, not the end of the list by default.
@@ -187,7 +187,8 @@ starting from its "Defaults".
 
 **A new domain** also needs `rules/merge/kinds/<kind>.yaml`. Copy the shape
 of an existing kind's file, and declare:
-- `defaults.sources`: your source code;
+- in your source's `sources/<source>/merge.yaml`, under the kind: `rank`
+  (your dataset code and a number; the lower wins a field), and the rules below;
 - **a classification rule**, if the files hold more than one kind under one
   source type. The contract names it under `adapter.classification` (`kind`,
   `rule_id`, `version`). A rule written for another source cannot be
@@ -206,7 +207,7 @@ of an existing kind's file, and declare:
   in plain words but maps no `effective_at` gives its records only the
   publication's time, often none.
 
-Never add the new rules to `automatic_rules` in `rules/merge/policy.yaml`;
+Never add the new rules to the kind's `automatic` in your source's `merge.yaml`;
 that is LOAD.md's "A new matching rule". A matching rule on names is never written
 here: it needs a measured proof, which is **refining-rules** work. When a
 source's records can join another source's master only by name (they share

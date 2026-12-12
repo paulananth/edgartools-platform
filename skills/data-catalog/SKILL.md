@@ -153,7 +153,8 @@ domains, and one domain can receive data from several sources.
 1. Resolve the source to its exact `sources/<folder>/source.yaml` and
    `source:` identifier. Read its `dataset_contracts` to find the datasets and
    declared kinds it supplies. Follow those kinds to
-   `rules/merge/kinds/<kind>.yaml` and the applicable merge policy. Do not
+   `rules/merge/kinds/<kind>.yaml`, the source's own `merge.yaml` and the
+   applicable merge policy. Do not
    infer the source from a domain label or split a dotted identifier.
 2. Trace execution from that source document's `bookkeeping.targets` and
    ordered `steps`: record each operation, prerequisite, input and output

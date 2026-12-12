@@ -187,10 +187,10 @@ def winners(policy: dict, root: Path, sources: dict[Path, dict] | None = None) -
                 which = "Its own rule" + (f" ({_text(extra)})" if extra else "")
                 at = f"merge/kinds/{kind}.yaml fields.{field}"
                 if "sources" not in own[field]:  # its order is still the kind's
-                    which += ", order from the kind default"
-                    at += f"; merge/kinds/{kind}.yaml defaults.sources"
+                    which += ", order from the sources' rank"
+                    at += f"; each source's merge.yaml {kind}.rank"
             else:
-                which, at = "Kind default", f"merge/kinds/{kind}.yaml defaults.sources"
+                which, at = "Sources' rank", f"each source's merge.yaml {kind}.rank"
             found[kind][field] = (sources, [_text(sources), sources[0] if sources else "", which, at])
     return found
 
@@ -349,8 +349,9 @@ def _conditions(items: list[dict], kind: str) -> str:
 def _kind_sheets(kind: str, rules: dict, by_field: dict[str, list[str]]) -> dict[str, list[list[str]]]:
     """`by_field`: this kind's rows from `winners`."""
     preferred = [["Rank (1 wins)", "Dataset", "Rules path"]]
+    owners = files.dataset_folders()
     for i, code in enumerate((rules.get("defaults") or {}).get("sources") or []):
-        preferred.append([str(i + 1), _text(code), f"merge/kinds/{kind}.yaml defaults.sources[{i}]"])
+        preferred.append([str(i + 1), _text(code), f"sources/{owners.get(code, code)}/merge.yaml {kind}.rank"])
     per_field = [["MDM field", "Filled by, first wins", "Winner", "Rule", "Rules path"]]
     for field, (_, row) in by_field.items():
         per_field.append([field, *row])
@@ -359,7 +360,7 @@ def _kind_sheets(kind: str, rules: dict, by_field: dict[str, list[str]]) -> dict
                  "Rules path"]]
     order = 0
     for i, rule in enumerate(rules.get("rules") or []):
-        at = f"merge/kinds/{kind}.yaml rules[{i}]"
+        at = f"sources/{owners.get(rule.get('source'), rule.get('source'))}/merge.yaml {kind}.rules"
         if rule.get("family") == "classification":
             for j, step in enumerate(rule.get("steps") or []):
                 when = "Otherwise" if step.get("otherwise") else _conditions(step.get("when") or [], kind)
@@ -458,7 +459,9 @@ def documents(root: Path | None = None) -> dict[Path, tuple[str, dict[str, list[
                                                        root / "merge" / "reference-pins.yaml"])
     for kind, rules in sorted((policy.get("kinds") or {}).items()):
         yaml = root / "merge" / "kinds" / f"{kind}.yaml"
-        found[yaml.with_suffix(".xlsx")] = (kind, _kind_sheets(kind, rules, by_kind.get(kind, {})), [yaml])
+        parts = sorted(path for path in (root.parent / "sources").glob(f"*/{files.SOURCE_POLICY}")
+                       if kind in (files.load(path) or {}))
+        found[yaml.with_suffix(".xlsx")] = (kind, _kind_sheets(kind, rules, by_kind.get(kind, {})), [yaml, *parts])
     return found
 
 

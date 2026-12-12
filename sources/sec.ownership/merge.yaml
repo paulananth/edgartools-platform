@@ -1,0 +1,199 @@
+# sec.ownership's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+person:
+  rank:
+    # SEC ownership filings (profiling ticket 07), after the submissions document:
+    # the owner's name as a filing states it fills a field only where no submissions
+    # document did.
+    sec.ownership.reporting_owner.v1: 20
+  identifiers:
+    cik:
+    - sec.ownership.reporting_owner.v1
+  rules:
+  - rule_id: sec-ownership-person
+    version: 2026-10-13.1
+    family: classification
+    source: sec.ownership.reporting_owner.v1
+    emits:
+    - person
+    - entity_undetermined
+    - deferred
+    steps:
+    - step: 2-guard
+      verdict: deferred
+      when:
+      - primitive: token_match@1
+        args:
+          field: rpt_owner_name
+          normalizer: conformed
+          token_list: entity_legal_form
+          min_count: 1
+          max_count: 1
+      - primitive: name_shape@1
+        args:
+          field: rpt_owner_name
+          normalizer: conformed
+          min_tokens: 2
+          max_tokens: 5
+          suffix_list: person_suffix
+          forbid_digits:
+            value: true
+            applies_to: raw
+          forbid_characters:
+            value:
+            - "&"
+            applies_to: raw
+    - step: "2"
+      verdict: entity_undetermined
+      when:
+      - primitive: token_match@1
+        args:
+          field: rpt_owner_name
+          normalizer: conformed
+          token_list: entity_legal_form
+          exclude_list: ambiguous
+          min_count: 1
+    - step: 3-director
+      verdict: person
+      when:
+      - primitive: token_match@1
+        negate: true
+        args:
+          field: rpt_owner_name
+          normalizer: conformed
+          token_list: entity_legal_form
+          min_count: 1
+      - primitive: name_shape@1
+        args:
+          field: rpt_owner_name
+          normalizer: conformed
+          min_tokens: 2
+          max_tokens: 5
+          suffix_list: person_suffix
+          forbid_digits:
+            value: true
+            applies_to: raw
+          forbid_characters:
+            value:
+            - "&"
+            applies_to: raw
+      - primitive: field_in_set@1
+        args:
+          field: is_director
+          values:
+          - true
+    - step: 3-officer
+      verdict: person
+      when:
+      - primitive: token_match@1
+        negate: true
+        args:
+          field: rpt_owner_name
+          normalizer: conformed
+          token_list: entity_legal_form
+          min_count: 1
+      - primitive: name_shape@1
+        args:
+          field: rpt_owner_name
+          normalizer: conformed
+          min_tokens: 2
+          max_tokens: 5
+          suffix_list: person_suffix
+          forbid_digits:
+            value: true
+            applies_to: raw
+          forbid_characters:
+            value:
+            - "&"
+            applies_to: raw
+      - primitive: field_in_set@1
+        args:
+          field: is_officer
+          values:
+          - true
+    - step: "4"
+      verdict: deferred
+      otherwise: true
+# The owner's issued CIK, as person-cik: one CIK, one Person. Rests on the CIK
+# Identifier Contract, whose sources list this one.
+  - rule_id: sec-ownership-person-cik
+    version: 2026-10-13.1
+    family: binding
+    source: sec.ownership.reporting_owner.v1
+    applies_to_verdict: person
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: cik
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cik
+# A director or chief compliance officer N-CEN names joins the Person holding their CRD, or creates it
+# (ticket 39; operator: "Yes, CRD only"). A row with no CRD is no record, so a name alone never joins.
+  automatic:
+  - family: classification
+    rule_id: sec-ownership-person
+    rule_version: 2026-10-13.1
+    verdict: person
+  - family: binding
+    rule_id: sec-ownership-person-cik
+    rule_version: 2026-10-13.1
+    verdict: bind
+security:
+  rank:
+    # Last, and it states no field: the Form 4 symbol only finds a Security (ticket 24).
+    sec.ownership.security.v2: 50
+  rules:
+  - rule_id: form4-security-ticker
+    version: 2026-12-07.decided-again-by-its-lookup
+    family: binding
+    source: sec.ownership.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: wait
+    on_several: review
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: ticker
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: ticker
+        max_per_10k: 5
+# A Form 4 security no Security holds (operator, 2026-11-09: "This is not following step 1" on a Form 4 security stored
+# without a golden record; then "Create by issuer and title (Recommended)"): the rule above finds the Security OpenFIGI
+# gave the symbol, and when none holds it this rule creates one for the issuer and its symbol, which the same issuer's
+# later filings join. The filing's issuer block states the issuer CIK and the symbol, not the security's title, so those
+# two identify it; the symbol alone is not used, since one ticker names two securities (17,941 ticker and exchange pairs
+# sit on two or more CUSIPs). The rule above runs first.
+  - rule_id: form4-security-issuer-symbol
+    version: 2026-11-09.1
+    family: exact_name_binding
+    source: sec.ownership.security.v2
+    holder_sources: []
+    applies_to_verdict: security
+    emits:
+    - bind
+    key: issuer_symbol_id@1
+    cross_reference: issuer_symbol_id
+    on_no_match: mint
+    on_several: review
+# A fund's share class from SEC Form N-CEN (ticket 234, part 3; operator, 2026-11-14: "Class id, then ticker
+# (Recommended)"): a class joins the Security holding its SEC class id; else the one Security holding its ticker
+# (OpenFIGI's or N-PORT's, with a CUSIP); else it creates a Security by its class id. A ticker held by several
+# Securities sends the class to review. Measured on four N-CEN quarters against hosted MDM: 3,326 of 25,858 tickers
+# are held by one Security, 19 by several, the rest by none.
+  automatic:
+  - family: binding
+    rule_id: form4-security-ticker
+    rule_version: 2026-12-07.decided-again-by-its-lookup
+    verdict: bind
+  - family: exact_name_binding
+    rule_id: form4-security-issuer-symbol
+    rule_version: 2026-11-09.1
+    verdict: bind

@@ -1,0 +1,85 @@
+# sec.thirteenf.securities's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+security:
+  rank:
+    sec.thirteenf.securities.v2: 20
+  identifiers:
+    cusip:
+    - sec.thirteenf.securities.v2
+    filed_cusip:
+    - sec.thirteenf.securities.v2
+  rules:
+  # Tier A: the issued CUSIP. A record joins the one Security that holds its
+  # CUSIP, or creates it. A CUSIP failing its check digit never reaches this
+  # rule: the Dataset Contract sets it aside (invalid_cusip_checksum).
+  # "13F CUSIP binds first" (ticket 138, with the FIGI rule below): a filed CUSIP
+  # and FIGI on two Securities bind by the CUSIP; the FIGI is never merged.
+  - rule_id: security-cusip
+    version: 2026-11-10.source-v2
+    family: binding
+    source: sec.thirteenf.securities.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    on_conflict: first
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: cusip
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cusip
+# "Filed FIGI finds its Security" (ticket 138 Design 5; operator, 2026-10-26
+# 14:42 ET: "Lookup only (Recommended)"): the FIGI a 13F filer states, a
+# cross-reference, finds the Security OpenFIGI gave it to. 13F does not issue
+# FIGIs, so the value is never that Security's; it creates nothing and merges
+# nothing. It needs OpenFIGI loaded first: a 13F record read before OpenFIGI
+# answers creates its own Security, which a later answer does not move.
+  - rule_id: thirteenf-security-filed-cusip
+  # "A security found in 13F must be a mastered Security" (ticket 204; operator, 2026-11-10): a 13F holding whose CUSIP
+  # fails its check digit is keyed by the CUSIP as filed, flagged by `cusip_check_digit`. It creates; the value never
+  # joins a Security by itself.
+    version: 2026-11-10.last-resort
+    family: binding
+    source: sec.thirteenf.securities.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: filed_cusip
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: filed_cusip
+  - rule_id: thirteenf-security-figi
+    version: 2026-11-10.source-v2
+    family: binding
+    source: sec.thirteenf.securities.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: wait
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: figi
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: figi
+  automatic:
+  - family: binding
+    rule_id: security-cusip
+    rule_version: 2026-11-10.source-v2
+    verdict: bind
+  - family: binding
+    rule_id: thirteenf-security-figi
+    rule_version: 2026-11-10.source-v2
+    verdict: bind
+  - family: binding
+    rule_id: thirteenf-security-filed-cusip
+    rule_version: 2026-11-10.last-resort
+    verdict: bind

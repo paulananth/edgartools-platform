@@ -1,0 +1,38 @@
+# sec.ncen.adviser's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+company:
+  rank:
+    # N-CEN's advisers (ticket 234), last: Form ADV, the adviser's own filing,
+    # wins every field N-CEN fills.
+    sec.ncen.adviser.v1: 70
+  identifiers:
+    crd:
+    - sec.ncen.adviser.v1
+  rules:
+  - rule_id: ncen-adviser-crd
+    version: 2026-11-14.crd
+    family: binding
+    source: sec.ncen.adviser.v1
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: crd
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: crd
+# An adviser's filing joins the SEC Company holding a CIK its Item 1.D(3) lists
+# (operator, 2026-11-08: "Both", the CIK join with the Schedule D 7.A link).
+# It finds and never creates: only SEC's own records issue a CIK, so when no
+# Company holds it the CRD rule creates the adviser and the CIKs go onto it. A
+# filing listing CIKs that two Companies hold (an adviser's own and a fund's)
+# reaches both and goes to review; nothing merges.
+  automatic:
+  - family: binding
+    rule_id: ncen-adviser-crd
+    rule_version: 2026-11-14.crd
+    verdict: bind

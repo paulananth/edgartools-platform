@@ -1,0 +1,181 @@
+# sec.nport.security's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+security:
+  rank:
+    sec.nport.security.v2: 30
+  identifiers:
+    cusip:
+    - sec.nport.security.v2
+    isin:
+    - sec.nport.security.v2
+    sedol:
+    - sec.nport.security.v2
+    loanx:
+    - sec.nport.security.v2
+    filed_cusip:
+    - sec.nport.security.v2
+  rules:
+  - rule_id: nport-security-cusip
+  # "Filed CUSIP binds first" (ticket 138 part A2b; operator, 2026-10-25:
+  # "bind by CUSIP if matches if not then try isin", "cusip is a seperate than
+  # isin it can never be merges"): a filed CUSIP and ISIN leading to two
+  # Securities bind by the CUSIP; the ISIN the other Security holds is
+  # withheld from this one, never merged.
+    version: 2026-10-26.2
+    family: binding
+    source: sec.nport.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    on_conflict: first
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: cusip
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cusip
+# An N-PORT CUSIP record also joins by an ISIN filed with it; it carries every
+# one (ticket 138, part B2; it replaces "Use FIGI to add pairs too",
+# 2026-10-15). Its CUSIP and an ISIN pointing at two Securities bind by the
+# CUSIP (the rule above, part A2b). A Security
+# filed with no usable CUSIP, keyed by its ISIN in the same Dataset Contract
+# (ticket 120; operator, 2026-10-20: "One master record"), joins by it too, or
+# is created: this rule replaces nport-isin-security-isin.
+  - rule_id: nport-security-isin
+    version: 2026-10-26.1
+    family: binding
+    source: sec.nport.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: isin
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: isin
+# A Security filed with neither a usable CUSIP nor an ISIN is keyed by its SEDOL, else its LoanX
+# (ticket 190; operator, 2026-11-04: "You can not build every make isin work for others", "Always
+# build generic"): it joins the Security that holds the value, or is created; a value held by two
+# Securities goes to review. One rule per identifier kind, since a matching rule names one.
+  - rule_id: nport-security-filed-cusip
+  # "A security found in N-PORT must be a mastered Security" (ticket 204; operator, 2026-11-10): a holding whose CUSIP
+  # fails its check digit and which states no ISIN, SEDOL or LoanX is keyed by the CUSIP as filed, flagged by the
+  # `cusip_check_digit` quality check. It creates; the value never joins a Security by itself (a near-match
+  # is merged by a rule or a steward split's reverse, never by this value).
+    version: 2026-11-10.last-resort
+    family: binding
+    source: sec.nport.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: filed_cusip
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: filed_cusip
+  - rule_id: nport-security-sedol
+    version: 2026-11-04.1
+    family: binding
+    source: sec.nport.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+  # Only a record keyed by it: a SEDOL filed beside a CUSIP or an ISIN is stored, never matched,
+  # since funds file one SEDOL on several Securities.
+    - primitive: field_in_set@1
+      args:
+        field: provenance.matching.key_class
+        values:
+        - sedol
+    - primitive: identifier_match@1
+      args:
+        namespace: sedol
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: sedol
+  - rule_id: nport-security-loanx
+    version: 2026-11-04.1
+    family: binding
+    source: sec.nport.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+  # Only a record keyed by it: a LOANX filed beside a CUSIP or an ISIN is stored, never matched,
+  # since funds file one LOANX on several Securities.
+    - primitive: field_in_set@1
+      args:
+        field: provenance.matching.key_class
+        values:
+        - loanx
+    - primitive: identifier_match@1
+      args:
+        namespace: loanx
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: loanx
+# A FIGI an N-PORT holding files with no other key finds the Security OpenFIGI gave it to (ticket 139;
+# operator, 2026-11-04: "Yes, find only, in the second batch"). N-PORT does not issue FIGIs, so the value is
+# never that Security's: the rule creates nothing and merges nothing, and a FIGI no Security holds waits.
+# Only a record keyed by it matches: a FIGI beside a CUSIP or an ISIN is not read.
+  - rule_id: nport-security-figi
+    version: 2026-11-04.1
+    family: binding
+    source: sec.nport.security.v2
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: wait
+    when:
+    - primitive: field_in_set@1
+      args:
+        field: provenance.matching.key_class
+        values:
+        - figi
+    - primitive: identifier_match@1
+      args:
+        namespace: figi
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: figi
+# Whether an OpenFIGI answer is a Security's (operator, 2026-11-27: "Set Aside: not listed (Recommended)"): a
+# ticker asked that OpenFIGI does not know names no listing, so it is Set Aside as not listed, by the ticker asked,
+# and Gold leaves its rows out. A CUSIP or ISIN OpenFIGI does not know is a Security's record: it waits for
+# the Security that holds that identifier. An answer with no CUSIP, ISIN or listing FIGI can only be such a ticker.
+  automatic:
+  - family: binding
+    rule_id: nport-security-cusip
+    rule_version: 2026-10-26.2
+    verdict: bind
+  - family: binding
+    rule_id: nport-security-filed-cusip
+    rule_version: 2026-11-10.last-resort
+    verdict: bind
+  - family: binding
+    rule_id: nport-security-isin
+    rule_version: 2026-10-26.1
+    verdict: bind
+  - family: binding
+    rule_id: nport-security-sedol
+    rule_version: 2026-11-04.1
+    verdict: bind
+  - family: binding
+    rule_id: nport-security-loanx
+    rule_version: 2026-11-04.1
+    verdict: bind
+  - family: binding
+    rule_id: nport-security-figi
+    rule_version: 2026-11-04.1
+    verdict: bind

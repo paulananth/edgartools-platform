@@ -1,0 +1,132 @@
+# sec.submissions.person's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+person:
+  rank:
+    sec.submissions.person.v1: 10
+  identifiers:
+    cik:
+    - sec.submissions.person.v1
+  rules:
+  # Rule C-J (docs/specs/person/consumer.md; prototype policy-person.json), ported under
+  # a new id for sec.submissions.person.v1: raw paths (`name`, `entityType`); step 0 dropped
+  # (the record IS the submissions document); step 1 holds back with probable kind
+  # company instead of emitting company (a Person rule's company verdict would never
+  # activate and would block). Measured on this source: a fresh random sample, 570/570.
+  - rule_id: sec-person-candidate
+    version: 2026-09-30.1
+    family: classification
+    source: sec.submissions.person.v1
+    emits:
+    - person
+    - entity_undetermined
+    - deferred
+    steps:
+    - step: "1"
+      verdict: deferred
+      probable_kind: company
+      when:
+      - primitive: field_in_set@1
+        args:
+          field: entityType
+          values:
+          - operating
+          - investment
+    - step: 2-guard
+      verdict: deferred
+      when:
+      - primitive: token_match@1
+        args:
+          field: name
+          normalizer: conformed
+          token_list: entity_legal_form
+          min_count: 1
+          max_count: 1
+      - primitive: name_shape@1
+        args:
+          field: name
+          normalizer: conformed
+          min_tokens: 2
+          max_tokens: 5
+          suffix_list: person_suffix
+          forbid_digits:
+            value: true
+            applies_to: raw
+          forbid_characters:
+            value:
+            - "&"
+            applies_to: raw
+      - primitive: fields_all_empty@1
+        args:
+          fields: structural_fields
+    - step: "2"
+      verdict: entity_undetermined
+      when:
+      - primitive: token_match@1
+        args:
+          field: name
+          normalizer: conformed
+          token_list: entity_legal_form
+          exclude_list: ambiguous
+          min_count: 1
+    - step: "3"
+      verdict: person
+      when:
+      - primitive: token_match@1
+        negate: true
+        args:
+          field: name
+          normalizer: conformed
+          token_list: entity_legal_form
+          min_count: 1
+      - primitive: fields_all_empty@1
+        args:
+          fields: structural_fields
+      - primitive: name_shape@1
+        args:
+          field: name
+          normalizer: conformed
+          min_tokens: 2
+          max_tokens: 5
+          suffix_list: person_suffix
+          forbid_digits:
+            value: true
+            applies_to: raw
+          forbid_characters:
+            value:
+            - "&"
+            applies_to: raw
+    - step: "4"
+      verdict: deferred
+      otherwise: true
+# Tier A: the issued CIK, shaped like company-cik. Rests on its Identifier Contract.
+  - rule_id: person-cik
+    version: "2026-09-30"
+    family: binding
+    source: sec.submissions.person.v1
+    applies_to_verdict: person
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: cik
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cik
+# The Person rule (sec-person-candidate) ported to SEC ownership filings (profiling
+# ticket 07, 2026-10-13): the same name tests on the owner's name as the filing states
+# it, and a person only when the filing names the owner a director or officer
+# (operator, 2026-10-13, "Persons by role first (Recommended)"). A Form 4 states no
+# entity type and none of the structural fields, so steps 1 and the structural test
+# have nothing to read; the role is the evidence instead.
+  automatic:
+  - family: classification
+    rule_id: sec-person-candidate
+    rule_version: 2026-09-30.1
+    verdict: person
+  - family: binding
+    rule_id: person-cik
+    rule_version: "2026-09-30"
+    verdict: bind
