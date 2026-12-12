@@ -13,6 +13,7 @@ OpenFIGI are sources in the finance pack. The repository's own install (tests, C
 
 - [ ] Files moved; the assembled rules folder equals today's, file for file
 - [ ] Tests, CI and the loader image install the finance pack
+- [ ] The bundle installs the core only; `skill install` copies no source (ticket 17)
 - [ ] Ticket 01's steps rerun with no pack: init, rules check, doctor, an empty Gold
 - [ ] The core names only what it defines (ticket 16): the core's master and date dimension name the finance pack's
   `holdings` question
