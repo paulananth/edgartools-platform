@@ -1,7 +1,7 @@
 # refining-rules: Reconcile shared rules
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 02, 20, 26, 31
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Inventory each duplicated or conflicting instruction with its authoritative source and proposed disposition. See [Inventory](#inventory). (2026-12-12 14:01 ET)
 - [x] Align the local phase with the shared rule decision while preserving explicit operator boundaries. Recorded in [Hard stops](../../../skills/mdm-engineering/REFINING-RULES.md#hard-stops) and [check and load](../../../skills/mdm-engineering/REFINING-RULES.md#check-and-load). (2026-12-12 14:01 ET)
 - [x] Trace a routine path and a blocked path; confirm no new approval, provider access or switch-on authority was inferred. See [Traces](#traces). (2026-12-12 14:01 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in [Reconcile Refining Rules with shared approval and proof gates](https://github.com/paulananth/edgartools-platform/pull/2614). All 216 scoped Hatchet checks passed, as did affected links, checklist and whitespace checks. (2026-12-12 14:02 ET)
 - [x] Learning → skill: [check and load](../../../skills/mdm-engineering/REFINING-RULES.md#check-and-load) separates checked configuration, proof for the exact revision, and operational handoff from switch-on. Verified by the two document traces. (2026-12-12 14:01 ET)
 
 ## Answer

@@ -124,6 +124,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [data-operations: Make progress resumable](issues/58-data-operations-resume.md): Resume the first unchecked operation from the shared log; a new store generation reopens destination proof even if the address and run label are unchanged.
 - [data-operations: Specify generic verification](issues/59-data-operations-generic-verification.md): A bounded configured load verified first-load outcomes, zero-work replay with a store-generation control, missing-receipt refusal and recovery of the same frozen run.
 - [refining-rules: Define one responsibility](issues/31-refining-rules-responsibility.md): Version measured revisions to configured parts and retain prior proof; route new parts to Data Onboarding and unchanged deliveries to Data Operations.
+- [refining-rules: Reconcile shared rules](issues/32-refining-rules-consistent-rules.md): Keep provider access, exact-version switch-on and local proof separate from workbook review; hand the checked revision and pinned evidence to Data Operations.
 
 ## Not yet specified
 
