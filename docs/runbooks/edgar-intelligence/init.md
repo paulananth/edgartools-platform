@@ -126,7 +126,7 @@ A missing grant or login that a command names is a gap to fix through the centra
 
 ## Load a fresh store
 
-`rules/load-jobs.yaml` lists the source and target for each subpipeline, its dependencies, inputs (the source names each delivery's folder in `sources/<source>/inputs.yaml`), workers, and the facts and revision no capture states, and
+`rules/load-jobs.finance.yaml` (the finance ark's part of `rules/load-jobs.yaml`) lists the source and target for each subpipeline, its dependencies, inputs (the source names each delivery's folder in `sources/<source>/inputs.yaml`), workers, and the facts and revision no capture states, and
 `scripts/load_jobs.py` runs it, so a store is loaded the same way every time and nobody rewrites the list:
 
 After truncating tables for a full reload, confirm the state is fresh with zero done subpipelines, and take the subpipeline
@@ -272,7 +272,7 @@ quarter's N-CEN registrants and advisers have nothing to follow, so they start a
 When several subpipelines can start at once, `load_jobs.py --auto` starts them in the order of the load jobs file's `priority`, then the longest
 chain behind a subpipeline (its own time plus the longest run of subpipelines waiting on it, by measured times). A priority orders only what is ready:
 a subpipeline still waits for its `waits_for`. The rule that sets a tier, and the measured chain that placed each subpipeline in it
-from the first full load, so a change of tier is a change of evidence (edit `priority` in `rules/load-jobs.yaml`; a test holds this
+from the first full load, so a change of tier is a change of evidence (edit `priority` in `rules/load-jobs.finance.yaml`; a test holds this
 table to that file):
 
 | Priority | Subpipelines | Why |

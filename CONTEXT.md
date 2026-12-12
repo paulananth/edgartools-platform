@@ -4,6 +4,28 @@ The shared language for the AWS-first SEC EDGAR data platform: production operat
 
 ## Language
 
+### The core and its arks
+
+**Core**:
+The platform as it ships: the engine, the stores, the rules language and the settings of each shared list, naming no kind, identifier, code set or source. Its Gold renders with no ark: the platform's silver facts and one view per code set.
+_Avoid_: The SEC platform, a default source, a starter configuration
+
+**Ark**:
+A named collection installed beside the core in one rules folder: a domain's kinds, rules, code sets, sources and Gold objects, laid out like the rules folder and copied in by `ark install`, which records its files in `rules/arks.yaml`; `ark remove` takes out exactly those files. An ark's `ark.yaml` names it, its version, its layer and the domain arks it needs.
+_Avoid_: Pack, plugin, module, a second rules folder
+
+**Finance Ark**:
+The ark of the finance domain: Company, Person, Security and Fund Structure, their relationship types and code sets, and the sources that fill them (SEC, GLEIF, OpenFIGI and IAPD are sources in it, not arks of their own).
+_Avoid_: The SEC pack, the SEC configuration as a separate layer
+
+**Shared List**:
+A list every ark adds to (providers, load jobs, the source sequence, catalog products, code-set pins, the tables shared with Gold, the managed mirror, Gold): the core's `<name>.yaml` and one `<name>.<ark>.yaml` beside it per ark, read together. An entry two parts name, or a setting they give differently, is refused.
+_Avoid_: Editing another ark's file, a folder of parts
+
+**Source Rank**:
+A source's place among the datasets filling a kind, stated in its own `sources/<source>/merge.yaml` (`rank`, the lower wins a field) with its matching rules; two datasets of one rank for a kind are refused, and the install's own `rules/ranking.yaml` may override a rank.
+_Avoid_: A central priority list, rank as evidence of sameness
+
 ### Load run
 
 **Load**:
@@ -237,7 +259,7 @@ An evidence-backed decision that specified source records or identities must not
 _Avoid_: Low match score, deleting source evidence, a permanent ban without reviewable grounds
 
 **Mastering Policy**:
-The versioned, digest-pinned document that declares, per identity kind, the classification, binding and survivorship rules and the proof under which each verdict may act without a Steward.
+The versioned, digest-pinned document that declares, per identity kind, the classification, binding and survivorship rules and the proof under which each verdict may act without a Steward. It is assembled from the kind files and each source's own part (`sources/<source>/merge.yaml`: its Source Rank, Identifier Contract datasets and matching rules).
 _Avoid_: A per-source configuration table, a runtime switch, a place to store samples, source rank as an input to sameness
 
 **Identifier Contract**:

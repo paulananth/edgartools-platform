@@ -124,7 +124,7 @@ the Change Journal), linked to each Company by CIK.
 ## What exists and what blocks the full load
 
 The five shared stores and separate execution logins were initialized locally.
-The committed configuration names its sources in `sources/` and its subpipelines and dependencies in `rules/load-jobs.yaml`.
+The committed configuration names its sources in `sources/` and its subpipelines and dependencies in the finance ark's part of the load jobs, `rules/load-jobs.finance.yaml`.
 
 | Requirement | Current state |
 | --- | --- |
