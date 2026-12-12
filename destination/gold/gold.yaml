@@ -11,7 +11,7 @@ mirror:
   body_type: text            # UNVERIFIED: whether the mirror carries mastering_master.body as text or as a variant
 
 # A value that is never shown to a user (a licensed identifier) is replaced by this text wherever a view carries it:
-# a silver column marked `personal` or `sensitive_personal`, and each identifier namespace a pack names in
+# a silver column marked `personal` or `sensitive_personal`, and each identifier namespace an ark names in
 # `masked_identifiers`.
 mask: "*********"
 # An identifier's value is never shown on a row whose namespace is one of `masked_identifiers` (a Set Aside identifier).

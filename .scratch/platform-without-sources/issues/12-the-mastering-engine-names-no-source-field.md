@@ -8,7 +8,7 @@ Blocked by: none
 
 `rules/mastering/engine-v1.yaml` is the platform's mastering engine, yet it names one source's jurisdiction table
 (`edgar-iso-v1`, its `default_jurisdiction_table`) and one source's status field (`gleif_entity_status`). Which of
-these are the engine's own settings with a neutral name, and which move to the finance pack's rules?
+these are the engine's own settings with a neutral name, and which move to the finance ark's rules?
 
 ## Parts
 

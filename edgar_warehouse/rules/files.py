@@ -227,12 +227,12 @@ PROVIDERS = "providers.yaml"
 
 
 def part_files(path: Path) -> list[Path]:
-    """The files of a shared list: the core's `<name>.yaml` when present, then every `<name>.<pack>.yaml` beside it."""
+    """The files of a shared list: the core's `<name>.yaml` when present, then every `<name>.<ark>.yaml` beside it."""
     return ([path] if path.is_file() else []) + sorted(path.parent.glob(f"{path.stem}.*.yaml"))
 
 
 def combined(path: Path) -> dict:
-    """A shared list and each pack's part of it: `<name>.yaml` (the core's), then every `<name>.<pack>.yaml` beside it.
+    """A shared list and each ark's part of it: `<name>.yaml` (the core's), then every `<name>.<ark>.yaml` beside it.
     A section of entries takes each part's entries, and an entry two parts name is refused; a list takes each part's
     items in turn; a setting two parts give must be equal. Neither present gives nothing."""
     body: dict = {}
@@ -536,14 +536,14 @@ def write_policy(body: dict, root: Path) -> None:
         dumps({k: v for k, v in body.items() if k not in split and k not in POLICY_FILES}), encoding="utf-8")
     for key, name in POLICY_FILES.items():
         path = root / "merge" / name
-        packs = [part for part in part_files(path) if part != path]
-        if key in body and packs:
-            # the packs' parts hold the section: an export leaves them as they are, or refuses other values
+        arks = [part for part in part_files(path) if part != path]
+        if key in body and arks:
+            # the arks' parts hold the section: an export leaves them as they are, or refuses other values
             if combined(path) != body[key]:
-                raise RulesFileError(f"Output folder's packs hold another {key}; use an empty export folder")
+                raise RulesFileError(f"Output folder's arks hold another {key}; use an empty export folder")
         elif key in body:
             path.write_text(dumps(body[key]), encoding="utf-8")
-        elif path.exists() or packs:
+        elif path.exists() or arks:
             raise RulesFileError(f"Output folder has {key} absent from this version; use an empty export folder")
     for key, folder in split.items():
         folder.mkdir(parents=True, exist_ok=True)
@@ -569,7 +569,7 @@ def reference(name: str, root: Path | None = None) -> dict:
 
 def reference_pin(name: str, root: Path | None = None) -> dict:
     """The Mastering Policy's pin of the reference data named `name`:
-    `{code_set, version, sha256}` from `merge/reference-pins.yaml` and each pack's part of it."""
+    `{code_set, version, sha256}` from `merge/reference-pins.yaml` and each ark's part of it."""
     root = root or ROOT
     pin = combined(root / "merge" / POLICY_FILES["reference_pins"]).get(name)
     if pin is None:

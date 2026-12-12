@@ -21,7 +21,7 @@ means). A web search found no data product of that name (a search, not a tradema
 The rename's scope (operator, 2026-12-12: "yes"): the package `edgar_warehouse` becomes `bezalel`, the command
 `edgar-warehouse` becomes `bezalel`, the configuration folder `~/.config/edgartools` becomes `~/.config/bezalel` (the old
 folder read while the new one is missing). The repository's name is the operator's to change on GitHub. A source's names
-(`sec.*` sources, the SEC identity file) stay with the SEC pack. One pull request of its own, after ticket 01, when few
+(`sec.*` sources, the SEC identity file) stay with the SEC ark. One pull request of its own, after ticket 01, when few
 branches are open; the loader image is deployed again before the next hosted load.
 
 ## Parts

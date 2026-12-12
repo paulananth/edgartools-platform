@@ -1,2 +1,0 @@
-# The sec pack's part of catalog-products.yaml: read with the core's file and every other pack's part.
-words: {sec: SEC, gleif: GLEIF, nport: N-PORT, iapd: IAPD, adv: ADV, openfigi: OpenFIGI, figi: FIGI, thirteenf: 13F}

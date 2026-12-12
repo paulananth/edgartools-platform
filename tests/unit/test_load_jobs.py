@@ -1223,8 +1223,8 @@ def test_a_higher_priority_subpipeline_starts_before_one_with_a_longer_chain_beh
 def test_every_subpipeline_has_a_priority_of_one_two_or_three_and_the_chain_file_refuses_any_other(tmp_path):
     assert {subpipeline["priority"] for subpipeline in SUBPIPELINES} <= {1, 2, 3}
     shutil.copy(ROOT / "rules" / "load-jobs.yaml", tmp_path / "load-jobs.yaml")
-    part = tmp_path / "load-jobs.sec.yaml"
-    body = files.load(ROOT / "rules" / "load-jobs.sec.yaml")
+    part = tmp_path / "load-jobs.finance.yaml"
+    body = files.load(ROOT / "rules" / "load-jobs.finance.yaml")
     for bad in (4, True, 2.0):
         other = tmp_path / "load-jobs.yaml"
         body["subpipelines"][0]["priority"] = bad

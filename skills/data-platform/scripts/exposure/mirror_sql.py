@@ -43,7 +43,7 @@ def load(path: Path) -> dict:
 
 
 def load_list(path: Path) -> dict:
-    """A shared list with each pack's part (`<name>.<pack>.yaml` beside it)."""
+    """A shared list with each ark's part (`<name>.<ark>.yaml` beside it)."""
     from edgar_warehouse.rules import files
 
     return files.combined(path)

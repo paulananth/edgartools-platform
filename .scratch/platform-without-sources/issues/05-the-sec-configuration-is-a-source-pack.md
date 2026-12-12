@@ -63,6 +63,10 @@ platform, and how does a fresh install start (an empty layout, or a starter)?
   pack goes to `packs/finance/`; SEC, GLEIF and OpenFIGI are sources in it, and there is no SEC pack. The SEC pack
   column of the table reads as `packs/finance/`.
 
+- **The name: Ark** (operator, 2026-12-12 16:55 ET: "I am looking to replace pack with something special", "It should be a
+  collection of something", then "Ark"): a collection installed beside the core is an ark (Exodus 37:1, Bezalel made
+  the ark; the ark carried every kind). `ark install`, `ark remove`, `ark.yaml`, `rules/arks.yaml`, `arks/finance/`.
+
 ## Parts
 
 - [x] The pack's shape decided with the operator: a pack copied in, one rules folder read (2026-12-12 14:19 ET)

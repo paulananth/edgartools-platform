@@ -223,9 +223,9 @@ checks and points to the repository lifecycle script.
    rules the bundle was built with into the new folder. It refuses to replace
    a skill it did not install (an older `link.sh` link): remove that link
    first, or keep using the linked copy. Then
-   `export EDGAR_RULES_ROOT=<that folder>`; without it, the bundle reads its own read-only copy. A pack (a domain's
-   kinds, or a provider's sources) goes in with `edgar-warehouse pack install <pack folder>`, which refuses a missing
-   domain pack or a file already there; `pack remove <name>` takes out exactly the files `rules/packs.yaml` records.
+   `export EDGAR_RULES_ROOT=<that folder>`; without it, the bundle reads its own read-only copy. An ark (a domain's
+   kinds, or a provider's sources) goes in with `edgar-warehouse ark install <ark folder>`, which refuses a missing
+   domain ark or a file already there; `ark remove <name>` takes out exactly the files `rules/arks.yaml` records.
 
 3. **Engine and container.** Use the operator's selected database, one
    each store runs on ([STORES.md](STORES.md), "Which database each store

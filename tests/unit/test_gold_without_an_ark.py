@@ -1,4 +1,4 @@
-"""Gold renders from the core's files alone: the platform's silver facts and one view per code set, no pack's object."""
+"""Gold renders from the core's files alone: the platform's silver facts and one view per code set, no ark's object."""
 
 import shutil
 

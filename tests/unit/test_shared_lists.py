@@ -1,4 +1,4 @@
-"""A shared list is the core's file and one part per pack beside it, read together."""
+"""A shared list is the core's file and one part per ark beside it, read together."""
 
 import pytest
 
