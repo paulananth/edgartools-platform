@@ -108,7 +108,10 @@ folders. Browse by business domain first; processing layer is a separate filter.
    configuration. Propose uncertain meanings for review; do not invent them.
    Project the glossary as this skill describes. The OpenMetadata write is the
    [openmetadata](../openmetadata/SKILL.md) skill. Create a data product
-   only when [MODEL.md](references/MODEL.md) says a product definition exists.
+   only when [MODEL.md](references/MODEL.md) says a product definition exists,
+   and declare it beside the sources that fill it, in `sources/catalog-products.yaml`
+   (a domain's master and its datasets, or the tables it names), with the words a
+   technical name is shown with; the publisher names no table and no source.
    Missing definitions go to profiling or onboarding; changes to existing
    definitions go through refining-rules.
 3. Select the destinations and versions. Read only the applicable adapter
