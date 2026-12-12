@@ -13,6 +13,7 @@ execution: {profile: source.read, workers: 1, max_artifacts: 512}
 read:
   format: xml
   container: sgml
+  envelope: {start: SEC-DOCUMENT, header: SEC-HEADER}
   root: ownershipDocument
   context:
     accession_number: {type: text, sgml_header: ACCESSION NUMBER}

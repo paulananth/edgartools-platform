@@ -1556,7 +1556,9 @@ Some publishers wrap each submission in SGML, not XML: an envelope with a
 header of `NAME: value` lines, then one `<DOCUMENT>` block per document
 (`<TYPE>`, `<FILENAME>`, `<TEXT>`). Read the one document whose text holds
 `<XML>` with `container: sgml`; it needs `format: xml`, and `root` still
-checks the document's root.
+checks the document's root. The reading names the tags its envelope opens with,
+`envelope: {start: <the file's tag>, header: <the header block's tag>}` (capitals,
+digits and hyphens, without angle brackets): the engine knows no publisher's tags.
 
 A document is XML when its `<TEXT>` starts with `<XML>`; the words `<XML>`
 inside another document's text do not count. Exactly one document must be XML:

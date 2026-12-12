@@ -24,7 +24,7 @@ from edgar_warehouse.silver_writer.sink import PostgresSink
 from edgar_warehouse.silver_writer.writer import land
 from tests.support import masters
 from tests.engine.test_ownership_readings import ACCESSION, FILED, filing
-from tests.engine.test_sgml_container import document, submission
+from tests.engine.test_ownership_readings import document, submission
 from tests.integration import test_mdm_postgres as core
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database
 
