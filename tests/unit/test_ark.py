@@ -28,7 +28,7 @@ def installed(home):
     return {path.relative_to(home / "install").as_posix() for path in (home / "install").rglob("*") if path.is_file()}
 
 
-def test_a_pack_is_copied_in_and_recorded(home):
+def test_an_ark_is_copied_in_and_recorded(home):
     rules = home / "install" / "rules"
 
     ark.install(home / "arks" / "finance", rules)
@@ -57,7 +57,7 @@ def test_remove_takes_out_exactly_the_recorded_files(home):
     assert set(yaml.safe_load((rules / "arks.yaml").read_text())["arks"]) == {"finance"}
 
 
-def test_a_source_pack_without_its_domain_pack_is_refused(home):
+def test_a_source_ark_without_its_domain_ark_is_refused(home):
     with pytest.raises(ark.ArkError, match="needs finance"):
         ark.install(home / "arks" / "invented", home / "install" / "rules")
     assert installed(home) == {"rules/merge/policy.yaml", "sources/providers.yaml"}
@@ -74,7 +74,7 @@ def test_a_file_already_there_is_refused_and_nothing_is_written(home):
     assert installed(home) == before
 
 
-def test_a_pack_installed_twice_is_refused(home):
+def test_an_ark_installed_twice_is_refused(home):
     rules = home / "install" / "rules"
     ark.install(home / "arks" / "finance", rules)
 
@@ -89,7 +89,7 @@ def test_a_file_outside_the_install_folders_is_refused(home):
         ark.install(home / "arks" / "finance", home / "install" / "rules")
 
 
-def test_a_pack_another_needs_and_an_unknown_pack_are_not_removed(home):
+def test_an_ark_another_needs_and_an_unknown_ark_are_not_removed(home):
     rules = home / "install" / "rules"
     ark.install(home / "arks" / "finance", rules)
     ark.install(home / "arks" / "invented", rules)
@@ -101,7 +101,7 @@ def test_a_pack_another_needs_and_an_unknown_pack_are_not_removed(home):
     assert (rules / "merge" / "kinds" / "company.yaml").exists()
 
 
-def test_a_link_in_a_pack_is_refused(home):
+def test_a_link_in_an_ark_is_refused(home):
     (home / "arks" / "finance" / "rules" / "linked.yaml").symlink_to(home / "install" / "sources" / "providers.yaml")
 
     with pytest.raises(ark.ArkError, match="linked.yaml is a link"):
@@ -109,7 +109,7 @@ def test_a_link_in_a_pack_is_refused(home):
     assert not (home / "install" / "rules" / "merge" / "kinds").exists()
 
 
-def test_a_pack_needs_domain_packs_only(home):
+def test_an_ark_needs_domain_arks_only(home):
     rules = home / "install" / "rules"
     ark.install(home / "arks" / "finance", rules)
     ark.install(home / "arks" / "invented", rules)
@@ -120,7 +120,7 @@ def test_a_pack_needs_domain_packs_only(home):
         ark.install(home / "arks" / "other", rules)
 
 
-def test_a_pack_cannot_overwrite_the_record(home):
+def test_an_ark_cannot_overwrite_the_record(home):
     write(home / "arks" / "finance" / "rules" / "arks.yaml", "arks: {}\n")
 
     with pytest.raises(ark.ArkError, match="record of installed arks"):
