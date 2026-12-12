@@ -27,7 +27,7 @@ not rewrite an accepted batch or authorize a matching-rule switch-on.
 | New feed, independently new part, or new domain | [Data Onboarding](../data-onboarding/SKILL.md) takes retained findings and [Data Modeling](../data-modeling/SKILL.md)'s approved meaning and identity decisions. A new field mapping for an existing part stays in Refining Rules. |
 | Findings, delivery drift, and quality semantics | [Data Profiling](../data-profiling/SKILL.md) supplies the comparison. [Data Quality](../data-quality/SKILL.md#decisions-artifacts-and-handoffs) owns check meaning, measured defects and dispositions; Refining Rules applies the decided check or fix in the live configuration. |
 | Source Record Key versus matching rule | Apply approved identity semantics through the Dataset Contract or matching policy, respectively. A changed Record Key requires a new Dataset Contract code; changed matching behavior requires a new rule version and its own proof. The operator owns the [switch-on](../data-onboarding/LOAD.md#a-new-matching-rule). |
-| Missing reader or merge capability | Hand a demonstrated Source Extract gap to [Data Platform's custom parsing route](../data-platform/SKILL.md#6-custom-parsing) or a merge gap to [MDM Engineering](../mdm-engineering/SKILL.md), with the smallest reproducing evidence. Stay in configuration when it expresses the change. |
+| Missing reader, check or merge capability | Record the smallest case the configuration cannot express. Hand a Source Extract gap to [Data Platform's custom parsing route](../data-platform/SKILL.md#6-custom-parsing), a check gap to [Data Quality](../data-quality/SKILL.md#decisions-artifacts-and-handoffs), or a merge gap to [MDM Engineering](../mdm-engineering/SKILL.md). This refinement does not authorize code work. |
 | Execution steps, run state and receipt evidence | [Bookkeeping](../bookkeeping/SKILL.md) owns execution configuration and completion semantics; [Change Journal](../change-journal/SKILL.md) owns exact receipts. Pass the declared target or relevant run and receipt references, not revised execution semantics disguised as source mappings. |
 | Qualification load, recurring delivery or recovery | [Data Operations](../data-operations/SKILL.md) takes the checked configuration, exact Rules and reference pins, bounded capture and expected effects. It runs the applicable targets and verifies stored results. An unchanged delivery with no rule change stays with Data Operations and reuses applicable qualification. |
 | Catalog meaning and publication | Give [Data Catalog](../data-catalog/SKILL.md) the affected authoritative definitions and verified execution evidence, when applicable. |
@@ -36,19 +36,20 @@ A failure, a surprise or two readings that disagree: find the root cause first, 
 
 ## Hard stops
 
-| Never | Instead |
-|---|---|
-| Write a value from the data (a name, an identifier, a record) into a public repository | Counts, and invented examples; real values stay on the machine |
-| Switch on a matching rule with no measured proof | A rule on an issued identifier is deterministic; any other rule needs a proof at its kind's bar |
-| Request anything from a provider the operator has ruled out (data-onboarding, Examples) | Use the captured files and this repo |
-| Read, print or paste a secret | Use the environment variables named in data-onboarding. If one is missing, ask. |
-| Change what identifies a record inside one source code | A new source code (`….v2`) |
-| Rewrite a batch MDM already took | A new version applies to new batches only |
-| Ask several questions at once | Ask one, in plain words, with your recommendation |
-| Put a master data field in silver, alone or as a copy | Every master data field is on its master in MDM, and only there: a change that finds one in silver moves it to the kind's fields and the Dataset Contract, then drops it from silver |
+Use [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for
+the shared provider, credential and activation boundaries. They grant no
+permission. Start from retained captures and repository evidence; a site,
+API or documentation request needs the operator's permission for that
+request. Use [connection configuration](../data-platform/CONNECTIONS.md#discover-existing-configuration-first);
+the operator sets a missing credential in their own terminal. Keep secrets,
+store addresses and source values out of public evidence (`CLAUDE.md`,
+“Commits, PRs and secrets”).
 
-When two written decisions disagree, the later operator decision wins. Cite
-both in the log.
+Apply standing rulings under `CLAUDE.md`, “Talking with the operator”; log
+the decision, its evidence and the exact Rules version it covers. If a
+standing ruling does not settle a new kind of decision, ask one question
+with a recommendation. [Matching-rule switch-on](../data-onboarding/LOAD.md#a-new-matching-rule)
+always needs separate, explicit operator consent for the exact proven version.
 
 ## Shared with Data Onboarding
 
@@ -57,8 +58,7 @@ both in the log.
 - **What MDM and RDM hold now:** `edgar-warehouse context <kind|relationship|code set>
   <key|--search words>` ([REFERENCE.md](../data-onboarding/REFERENCE.md), "Reading MDM's
   context"). Look up the records, links or codes a change moves, before and after.
-- **How to run commands and the environment variables:** see data-onboarding's SKILL.md,
-  "How to run commands".
+- **Running commands:** [How to run commands](../data-onboarding/SKILL.md#how-to-run-commands).
 - **The log:** `.scratch/onboarding/<source>/refining-log.md` on your
   branch, never a temporary folder. In a sandbox or trial, keep the log and
   your draft rules together, as in data-onboarding's "Where you write"
@@ -114,13 +114,13 @@ PR.
 
    | Workbook change | Rules change |
    |---|---|
-   | A row added to "Critical data elements" | A `present@1` check with `on_fail: exception` in `quality.yaml`, with its reason `quality_<id>` in `nonblocking_deferred_reasons` |
+   | A row added to "Critical data elements" | Take the proposed `present@1` check and its measured counts through **change-quality**. If the decided disposition is `exception`, include its `quality_<id>` reason in `nonblocking_deferred_reasons`. |
    | "Preferred sources" reordered | `defaults.sources` in the kind file |
    | One field's winner changed ("Who wins each field") | `fields.<name>.sources` in the kind file, in the new order. Every other field keeps the default. A source left out is ignored for that field; say so. |
    | A source added to a kind | Not the steward's decision: it needs the operator's ruling |
-   | An identifier or record key changed | A new source code (`….v2`) |
-   | A check or fix not in REFERENCE.md | New code: log it for a ticket |
-   | A new MDM field or kind | The operator's ruling |
+   | Source Record Key changed | A new Dataset Contract code; take new key semantics from [Data Modeling](../data-modeling/SKILL.md#decisions-artifacts-and-handoffs). |
+   | A check or fix the engine cannot express | Record the capability gap and use the owning handoff above. |
+   | A new MDM field or kind | Use the approved field model for an existing kind. Route a new model decision to Data Modeling; a new kind requires an explicit operator decision. |
 
    Before a source order changes, measure it: data-profiling's
    `rank_sources.py` ("Rank several sources") gives each field's coverage,
@@ -129,9 +129,10 @@ PR.
 
    If you cannot make a change, say why in plain words and leave the rules
    as they are.
-3. Regenerate: `rules mapdoc write --only <source or kind>`. The generated
-   rows replace the steward's, so the steward confirms they say what was
-   meant. Then `rules mapdoc check` must pass.
+3. Regenerate: `rules mapdoc write --only <source or kind>`. Follow the
+   [Mapping Document review](../data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog):
+   record agreement as given after review. `rules mapdoc check` must pass;
+   reviewed mapping is not authorization to load or switch on a rule.
 4. Continue with **check and load**.
 
 ### retire: remove a field or mechanism the platform no longer has
@@ -187,19 +188,13 @@ counts look wrong, or **compare** lists drift handled by data-quality:
        expected, not a defect.
    - **Time:** measure a small pass first (a few hundred documents), then
      say how long the full pass will take before starting it. `rules mapdoc write` can take 10 minutes.
-   - A zero count is only meaningful if the check can fire. Feed it one
-     made-up record that should trip it, and label that input.
-   - Report up to 10 examples of each check and fix.
-3. **Decide and write with the data-quality skill.** Its
-   [measure](../data-quality/SKILL.md) mode runs the candidate
-   `quality.yaml` on the records built above and fires a planted record per
-   check; its **decide** mode asks the operator about each `on_fail` and each
-   fix, and its **write** mode gives `quality.yaml` a new `version` name. The
-   source's contract changes with it, so this is a new source version, and
-   every record re-read under it gets a new record id (data-quality,
-   **write**). For
-   a new defect a profile found, start at its **plan** mode with the
-   delivery's approved findings.
+   - Use the planted control in Data Quality's measurement to show the check
+     can fire. Report counts and invented examples, not source values.
+3. **Decide and apply.** Follow Data Quality's [measure](../data-quality/SKILL.md#measure-counts-on-the-records)
+   and [decide](../data-quality/SKILL.md#decide-the-table-decides-ask-only-what-it-cannot)
+   for each `on_fail` and fix. Carry its evidence and decision into the
+   versioned configuration. For a new defect start from approved findings.
+   A measured check or agreed disposition grants no load or switch-on.
 
 ### change-matching: add or tune a matching rule
 
@@ -211,18 +206,16 @@ For example: a waterfall pass, a name rule, or records waiting for review.
 2. Describe the change in plain words: what it would join, and what it
    must never join (parent and subsidiary, a registered agent's address,
    the same name in two places).
-3. **Know what it does before it is on:** a rule on an issued identifier rests
-   on its Identifier Contract; for any other rule, read a sample of the links
-   it adds and of pairs it must not join.
-4. Show which records it moves. Use a proving run on a disposable
-   PostgreSQL 16 (data-onboarding's test step): counts before and after,
-   with examples.
-5. A rule switched off, or a newer version, leaves the binds it already made
+3. **Measure both what joins and what must not.** An issued-identifier
+   rule uses its Identifier Contract; measure before/after movement and
+   refusals on a pinned cohort containing each new case. Use
+   [the scoped disposable proof](#check-and-load), not production identities.
+4. A rule switched off, or a newer version, leaves the binds it already made
    standing. A correction batch revokes them and the active rules reconsider
    those records (`correction.correction_batch`: revoke, quarantine, lift),
    but it has no command yet: log the records it would move, and
    ask before coding the command.
-6. Update what a rule change moves, in the same branch: the whole policy's
+5. Update what a rule change moves, in the same branch: the whole policy's
    digest pinned as `policy_digest` in the mastering-records fixture under
    `tests/integration/fixtures/` (the failing test prints the new one), the
    kind's Mapping Document (`rules mapdoc write`), and the policy layers in
@@ -230,8 +223,10 @@ For example: a waterfall pass, a name rule, or records waiting for review.
    installed-bundle test (`tests/engine/test_data_skill_bundle_postgres.py`)
    builds from the last commit, so it agrees only after the change is
    committed.
-7. Switch the rule on as in LOAD.md, "A new matching rule". A rule short of its bar stays off, and its records go to
-   review.
+6. With passing proof for the exact rule version, follow
+   [A new matching rule](../data-onboarding/LOAD.md#a-new-matching-rule).
+   Without its required proof or explicit consent, leave the rule off;
+   steward review is not switch-on.
 
 **Name matching across two sources.** When two sources share no issued
 identifier, a record joins the other source's master by name, and only
@@ -281,11 +276,18 @@ record's effective time, not a field of the master.
 
 ### check and load
 
-Use [LOAD.md](../data-onboarding/LOAD.md#check-the-changed-rules-documents) for
-the scoped Rules check and run the owning tests for a changed Source Extract.
-Carry the checked revision to [Data Operations](../data-operations/SKILL.md)
-for the [disposable proof](../data-onboarding/LOAD.md#prove-the-configured-path).
-Compare stored results with the prior answer and link both from the refining log.
+Use [the scoped Rules check](../data-onboarding/LOAD.md#check-the-changed-rules-documents)
+and the owning tests for a changed Source Extract. Follow
+[the configured proof procedure](../data-onboarding/LOAD.md#prove-the-configured-path);
+obtain the operator's agreement on Given–When–Then outcomes before writing
+new scenario tests. A planted measurement control does not grant that approval.
+
+Hand Data Operations the exact checked Rules version, affected Mapping
+Documents, prior proof, capture manifest and reference pins, and expected
+changes and non-changes. Use the smallest [proof cohort](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)
+that covers each changed case. Data Operations runs the authorized load on
+a disposable store and reconciles exact stored outcomes. Record the before
+and after with their version, scope and limits in the refining log.
 
 A test of a source prepares with the keys the source itself declares for its
 `mdm.prepare` step, read from the rules file, never keys the test writes. A
@@ -297,36 +299,25 @@ A test that merges runs a policy with every kind it loads: each kind has its
 through `register_policy`, which checks it. A policy handed straight to the
 merge skips that check and passes where the real load refuses.
 
-A changed contract or rules version makes the next load reprocess every document of the source (the Change Journal holds
-receipts under the old rules). Before the first hosted run after such a change, run the changed pass on real captured records
-on this machine (the same read, `normalize` and pair comparison) and count the refusals: a hosted run over a whole capture is
-the wrong place to find one record that fails. An engine error names the key or path it failed on and never the value; an error
-that names nothing is the first defect, so fix its message before reproducing the failure.
+When a revision changes the applicable processing identity, prior Journal
+receipts do not skip files under that identity. Keep earlier run pins and
+proof with their original version. Before any separately authorized hosted
+run, qualify the changed path on pinned captured records and count
+refusals; route a failure that cannot be located without exposing values
+to the owning engine.
 
-A revised Rules file applies only to work submitted under that version; the
-original inputs and checks remain the evidence for an earlier run.
+Report the revision **checked** when the scoped Rules and Mapping Document
+checks pass, **proved** only for the exact revision and bounded readback,
+and **handed off** when Data Operations has that evidence. State what
+remains blocked or unchecked. None of those states implies activation,
+hosted execution or catalog publication.
 
 ## When a command is missing
 
-Use the table in data-onboarding's SKILL.md, "When a command is missing".
-Never invent a command.
+Use Data Onboarding's [When a command is missing](../data-onboarding/SKILL.md#when-a-command-is-missing).
 
 ## Examples (this repo's sources)
 
-- A provider ruled out: `sec.gov`.
-- Name matching across two sources: SEC Company to GLEIF. The waterfall pass
-  (`waterfall.py`, from the SEC Companies in the store and the whole GLEIF publication; its answer
-  reaches the merge through `merge.apply_pairs`); the pass `sec-gleif-name-city-or-postcode`
-  (`waterfall_pass@1`; "name and city or postcode" compares `[[city, postcode]]`); the code in
-  `edgar_warehouse/mdm/waterfall.py` and `waterfall_passes.py`. Name a matching rule by what it compares, never by a pass
-  number. A rename or a deletion moves the policy
-  digest: give each rule a new version named by what it compares (not by the
-  rename), put the same versions in `policy.yaml`, regenerate the kind's Mapping
-  Document, re-pin the Company mastering fixture's `policy_digest` (the failing
-  test prints it), then run the whole CI set (`tests/unit tests/architecture
-  tests/mdm` and the engine and integration files that name the rule), since
-  the mapping-document test, the Company mastering fixture digest and the
-  installed-bundle test each hold the rule list.
 - **A rename stops at what a store already holds.** A word that is only code,
   a rule's test name or a setting's key renames freely. A word written into a
   store renames only with a change that reloads it: a name-key role, a key in a
