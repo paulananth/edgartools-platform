@@ -34,7 +34,7 @@ to accommodate a source mapping.
 | Load, monitoring or operational recovery of a configured feed | [Data Operations](../data-operations/SKILL.md); [Bookkeeping](../bookkeeping/SKILL.md) owns run control | Supply the MDM behavior and store contract. For Silver registration or shared DDL, follow [Apply store DDL](../data-platform/STORES.md#apply-store-ddl). |
 | A failed or slow production run without a demonstrated code gap | [Production Support](../production-support/SKILL.md) | Bring back a reproducible engine or storage gap before requesting an MDM change. |
 
-The operator chooses PostgreSQL, MySQL or SQL Server Express. MDM has **one engine**: the mastering tables every merge
+The operator chooses PostgreSQL or MySQL ([which database each store runs on](../data-platform/STORES.md#which-database-each-store-runs-on)). MDM has **one engine**: the mastering tables every merge
 writes, and the rules it runs by, registered in the Rules Database. Entity and source names and field policies arrive as
 data; storage holds no domain branch. Read [Storage on each database engine](references/storage-adapters.md) before
 provisioning, initializing or reviewing storage.
@@ -125,12 +125,10 @@ authoritative content before approval freezes it.
 
 - **Shared operating rules live with their owners.** Follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for approval and activation, provider requests, credentials and configuration-only work; [Data Onboarding](../data-onboarding/SKILL.md#hard-stops) for configuration changes; and `CLAUDE.md` for test-scenario authorization, task checklists and completion wording. This skill grants none of those permissions. Keep engine qualification and its smallest sufficient proof here.
 - **Design for the hosted target.** MDM, Rules and Bookkeeping run on the
-  hosted engine that environment uses: PostgreSQL, MySQL, or SQL Server
-  Express. A local container of that same engine is for tests and Proving
-  Runs only. Never choose a cap, a batch budget or a refusal to fit a local
-  machine. Only that engine's own limits apply. SQL Server Express's 10 GB
-  per database is an edition limit: report it, and do not add a batch cap to
-  stay under it.
+  hosted engine that environment uses: PostgreSQL or MySQL. A local
+  container of that same engine is for tests and Proving Runs only. Never
+  choose a cap, a batch budget or a refusal to fit a local machine. Only that
+  engine's own limits apply.
 - **Never refuse work by size.** Cut the input into batches; that divides
   work and refuses nothing. A size cap that stops a run is a defect.
 - **Build the shared path once** ("Always build generic", `CLAUDE.md`). A second case of the same thing (an identifier class, a source, a format) reuses the first's path through a list or a parameter; never copy its table, rule or step. The cost of a copy is the next case's cost.
@@ -149,7 +147,7 @@ configuration.
 
 Use this for a claim about MDM behaviour, storage or an engine. A rule the configuration already expresses stays in [REFINING-RULES.md](REFINING-RULES.md); a new feed starts with [Data Onboarding](../data-onboarding/SKILL.md).
 
-Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the kind's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL, MySQL, SQL Server Express), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
+Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the kind's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL or MySQL), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
 
 1. **Check the rules.** Read the current answer with `edgar-warehouse context <kind or code set> [entity id or namespace:value]` and check the rules offline with `edgar-warehouse rules check`. If the configuration already gives the claimed answer, or a rule change expresses it, stop: that is configuration, not engine work.
 2. **Demonstrate the gap.** A gap is a reproducible case the configuration cannot express and the engine gets wrong or refuses. Write the case and the assertion it breaks. Without one, stop and make no code change. A gap this change does not fix becomes its own capability-gap ticket with that case.
@@ -269,11 +267,6 @@ identifier up with JSON containment. MySQL has no `plan_cache_mode`; keep the
 key list in the statement that is planned for that list, not in a reused
 prepared statement whose plan was chosen for a different list size.
 
-**SQL Server Express.** Join the key list as a table-valued parameter, never a temporary table
-(no run-time DDL), and require an index seek in the plan. A scan fails the test.
-A statement whose key-list size changes enough to pick a bad cached plan uses
-`OPTION (RECOMPILE)` on that statement only. Do not put it on every procedure.
-
 **A lookup over current masters is one table of tokens.** `mastering/lookups.py` builds `mastering_lookup` after a
 load from the masters that changed: one row (token, master id) per name word, detail key and cross-reference, each
 token the digest of what it finds under the pin of the configuration (`master_search` and `detail_lookups` in the
@@ -310,8 +303,7 @@ until the load ends.
   and keep the old word as the permanent name.
 - Test every migration against a **populated** table. An empty-table test
   proves nothing about what a migration exists to do.
-- PostgreSQL cannot defer a **partial** unique index, and SQL Server checks a
-  filtered unique index at each row. Order and flush multi-row status changes
+- PostgreSQL cannot defer a **partial** unique index. Order and flush multi-row status changes
   yourself. MySQL has no partial unique index; enforce that rule in the same
   ordered write, and do not invent a second table to imitate the index.
 - Guard a privileged `GRANT` with an "already satisfied" check, so a rerun by

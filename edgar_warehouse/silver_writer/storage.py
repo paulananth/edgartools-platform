@@ -1,15 +1,14 @@
 """Typed Silver registry reads, independent of another store's catalog."""
 from sqlalchemy import Column, MetaData, String, Table, Text, select
 
-from edgar_warehouse.control_contract import Blocked, digest
+from edgar_warehouse.control_contract import Blocked, digest, runs_on
 from edgar_warehouse.database_types import ExactJSON, UTCDateTime
 
 from . import spec as specs
 
 
 def registry(dialect):
-    if dialect not in {"postgresql", "mysql"}:
-        raise Blocked("Silver registry currently supports PostgreSQL and MySQL")
+    runs_on("silver", dialect)
     return Table("table_spec", MetaData(schema="silver" if dialect == "postgresql" else None),
                  Column("table_name", Text), Column("spec", ExactJSON()),
                  Column("sha256", String(64)), Column("registered_at", UTCDateTime()))

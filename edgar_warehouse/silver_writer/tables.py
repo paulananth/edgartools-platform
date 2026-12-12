@@ -9,7 +9,7 @@ from sqlalchemy import (BigInteger, Boolean, Column, Date, DateTime, Float, Inte
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.dialects.mysql import DATETIME, LONGTEXT, LONGBLOB, TIME
 
-from edgar_warehouse.control_contract import Blocked
+from edgar_warehouse.control_contract import Blocked, runs_on
 from edgar_warehouse.database_types import ExactJSON, UTCDateTime
 from . import spec as specs
 
@@ -116,20 +116,20 @@ class SilverJSON(ExactJSON):
 
 
 def logical_type(logical, dialect):
-    physical = specs.postgres_type(logical)
+    physical = specs.silver_type(logical)
     if physical == "bigint": return BigInteger()
     if physical.startswith("numeric("):
         precision, scale = map(int, physical[8:-1].split(","))
         if dialect == "mysql" and (precision > 65 or scale > 30):
             raise Blocked("Configured decimal exceeds MySQL's supported precision or scale")
         return ExactDecimal(precision, scale)
-    return {"boolean": Boolean(), "double precision": Float(53),
+    return {"boolean": Boolean(), "double": Float(53),
         "text": Text().with_variant(LONGTEXT(charset="utf8mb4", collation="utf8mb4_0900_bin"), "mysql"),
-        "uuid": Uuid(as_uuid=False), "bytea": LargeBinary().with_variant(LONGBLOB(), "mysql"),
+        "uuid": Uuid(as_uuid=False), "binary": LargeBinary().with_variant(LONGBLOB(), "mysql"),
         "date": Date(), "time": Time().with_variant(TIME(fsp=6), "mysql"),
         "timestamp": DateTime().with_variant(DATETIME(fsp=6), "mysql"),
         "timestamp with time zone": UTCDateTime(), "interval": Duration(),
-        "jsonb": SilverJSON()}[physical]
+        "json": SilverJSON()}[physical]
 
 
 def silver_schema(dialect):
@@ -139,8 +139,7 @@ def silver_schema(dialect):
 
 def data_table(spec, dialect, *, temporary=None):
     specs.check(spec)
-    if dialect not in {"postgresql", "mysql"}:
-        raise Blocked("Silver currently supports PostgreSQL and MySQL")
+    runs_on("silver", dialect)
     metadata = MetaData(schema=None if temporary else silver_schema(dialect))
     columns = [Column(c["name"], logical_type(c["type"], dialect), nullable=c["nullable"])
                for c in spec["columns"]]
@@ -153,9 +152,9 @@ def data_table(spec, dialect, *, temporary=None):
     if dialect == "mysql" and not temporary:
         from sqlalchemy import Computed
         q = lambda name: "`" + name.replace("`", "``") + "`"
-        types = {c["name"]: specs.postgres_type(c["type"]) for c in spec["columns"]}
-        values = ["hex(" + q(k) + ")" if types[k] == "bytea" else
-                  "nullif(" + q(k) + ",0)" if types[k] == "double precision" else q(k) for k in spec["key"]]
+        types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
+        values = ["hex(" + q(k) + ")" if types[k] == "binary" else
+                  "nullif(" + q(k) + ",0)" if types[k] == "double" else q(k) for k in spec["key"]]
         expression = "sha2(cast(json_array(" + ",".join(values) + ") as binary),256)"
         table.append_column(Column("_silver_key", String(64, collation="ascii_bin"), Computed(expression, persisted=True)))
     return table
@@ -172,11 +171,11 @@ def bound_row(spec, row):
                 raise Blocked(f"silver.{spec['table']}: column {name} is empty in some rows")
             out[name] = None
             continue
-        physical = specs.postgres_type(logical)
-        if isinstance(value, (dict, list)) and physical != "jsonb":
+        physical = specs.silver_type(logical)
+        if isinstance(value, (dict, list)) and physical != "json":
             raise Blocked(f"Column {name} is {physical}, not a nested value")
         try:
-            if physical == "jsonb":
+            if physical == "json":
                 if isinstance(value, str):
                     import edgar_control
                     value = RawJSON(edgar_control.canonicalize_numeric_json(value))
@@ -199,7 +198,7 @@ def bound_row(spec, row):
                 converted = int(value)
                 if Decimal(str(value)) != converted: raise ValueError()
                 value = converted
-            elif physical == "double precision":
+            elif physical == "double":
                 import math
                 value = float(value)
                 if not math.isfinite(value): raise ValueError()
