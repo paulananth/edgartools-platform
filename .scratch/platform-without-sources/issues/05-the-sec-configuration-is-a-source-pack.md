@@ -59,6 +59,10 @@ platform, and how does a fresh install start (an empty layout, or a starter)?
 
   The work is tickets 15 to 18.
 
+- **One finance pack** (operator, 2026-12-12 16:07 ET: "All moves to packs/finance sec is a source", then "One finance pack"): every file the table gives the finance pack or the SEC
+  pack goes to `packs/finance/`; SEC, GLEIF and OpenFIGI are sources in it, and there is no SEC pack. The SEC pack
+  column of the table reads as `packs/finance/`.
+
 ## Parts
 
 - [x] The pack's shape decided with the operator: a pack copied in, one rules folder read (2026-12-12 14:19 ET)
