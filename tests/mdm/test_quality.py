@@ -194,33 +194,44 @@ class TestTheBlock:
         }
 
 
+def source_folder(tmp_path):
+    """A folder to write a source into, with the provider registry beside it as `sources/` holds it."""
+    import shutil
+
+    shutil.copy(files.sources_root() / files.PROVIDERS, tmp_path / files.PROVIDERS)
+    return tmp_path / "source"
+
+
 class TestTheFiles:
     def test_quality_rides_in_the_contract_and_writes_back_to_its_own_file(self, tmp_path):
         body = files.source("sec.company")
         assert body["dataset_contracts"]["sec.company.v1"]["contract"]["quality"]["version"] == (
             "sec-company-quality-v1"
         )
-        files.write_source(body, tmp_path)
-        assert (tmp_path / "quality.yaml").exists()
-        assert "quality" not in files.load(tmp_path / "source.yaml")["dataset_contracts"]["sec.company.v1"]["contract"]
-        assert files.load_source(tmp_path / "source.yaml") == body
+        folder = source_folder(tmp_path)
+        files.write_source(body, folder)
+        assert (folder / "quality.yaml").exists()
+        assert "quality" not in files.load(folder / "source.yaml")["dataset_contracts"]["sec.company.v1"]["contract"]
+        assert files.load_source(folder / "source.yaml") == body
 
     def test_quality_written_inside_the_contract_is_refused(self, tmp_path):
         body = copy.deepcopy(files.source("sec.company"))
-        files.write_source(body, tmp_path)
-        text = files.load(tmp_path / "source.yaml")
+        folder = source_folder(tmp_path)
+        files.write_source(body, folder)
+        text = files.load(folder / "source.yaml")
         text["dataset_contracts"]["sec.company.v1"]["contract"]["quality"] = {"version": "x"}
-        (tmp_path / "source.yaml").write_text(files.dumps(text), encoding="utf-8")
+        (folder / "source.yaml").write_text(files.dumps(text), encoding="utf-8")
         with pytest.raises(files.RulesFileError, match="not in the contract"):
-            files.load_source(tmp_path / "source.yaml")
+            files.load_source(folder / "source.yaml")
 
     def test_quality_for_a_contract_the_source_lacks_is_refused(self, tmp_path):
-        files.write_source(files.source("gleif"), tmp_path)
-        (tmp_path / "quality.yaml").write_text(
+        folder = source_folder(tmp_path)
+        files.write_source(files.source("gleif"), folder)
+        (folder / "quality.yaml").write_text(
             files.dumps({"version": "v", "quality": {"gleif.none.v1": {"checks": []}}}), encoding="utf-8"
         )
         with pytest.raises(files.RulesFileError, match="not a Dataset Contract"):
-            files.load_source(tmp_path / "source.yaml")
+            files.load_source(folder / "source.yaml")
 
 
 class TestTheReviewFixes:
@@ -267,6 +278,8 @@ class TestTheReviewFixes:
                 "merge": files.ROOT / "merge" / "policy.yaml"}[kind]
         body = read_(main)
         out = tmp_path / (main.relative_to(files.ROOT) if main.is_relative_to(files.ROOT) else main.relative_to(files.ROOT.parent))
+        if kind == "source":
+            source_folder(out.parent.parent.mkdir(parents=True) or out.parent.parent)
         write(body, out)
         assert read_(out) == body
 

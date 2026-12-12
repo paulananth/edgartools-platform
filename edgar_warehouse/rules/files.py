@@ -199,6 +199,7 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
     mapping and the checks that run with it, as `policy()` does for kinds."""
     from .shape import expand_source
     body = load(path)
+    _name_providers(body, path.parent.parent / PROVIDERS)
     if steps:  # targets written in the one shape, as the steps the engine runs; a reader of another
         body = expand_source(body, path.parent)  # commit's file, which may write its targets differently, leaves them
     if isinstance(body, dict) and "mdm" in body:  # the section was named `mdm` until ticket 171
@@ -221,11 +222,48 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
     return body
 
 
+PROVIDERS = "providers.yaml"
+
+
+def providers(path: Path) -> dict[str, dict]:
+    """The providers `sources/providers.yaml` lists under `providers`: each one's hosts, and `identity: email` when its
+    requests must carry a contact email. A host two providers list is refused: a host has one shared request rate."""
+    entries = (load(path).get("providers") if path.is_file() else None) or {}
+    owners = {}
+    for name, entry in entries.items():
+        if (not isinstance(entry, dict) or set(entry) - {"hosts", "identity"} or entry.get("identity", "email") != "email"
+                or not isinstance(entry.get("hosts"), list) or not entry["hosts"]
+                or any(not isinstance(host, str) or not host for host in entry["hosts"])):
+            raise RulesFileError(f"{path}: provider {name} lists its hosts, and may say `identity: email`")
+        for host in entry["hosts"]:
+            if owners.setdefault(host, name) != name:
+                raise RulesFileError(f"{path}: {host} is listed by providers {owners[host]} and {name}")
+    return entries
+
+
+def _name_providers(body, path: Path) -> None:
+    """Each feed's `provider` name becomes that provider's entry, so the frozen feed holds the hosts it may reach."""
+    feeds = ((body.get("acquisition") or {}).get("feeds") or {}) if isinstance(body, dict) else {}
+    if any(isinstance(feed, dict) and "provider" in feed and not isinstance(feed["provider"], str) for feed in feeds.values()):
+        raise RulesFileError(f"{path.parent}: a feed names its provider; its hosts are the provider's entry in {path.name}")
+    named = [feed for feed in feeds.values() if isinstance(feed, dict) and isinstance(feed.get("provider"), str)]
+    if not named:
+        return
+    known = providers(path)
+    for feed in named:
+        if feed["provider"] not in known:
+            raise RulesFileError(f"{path}: no provider {feed['provider']}")
+        feed["provider"] = {"name": feed["provider"], **known[feed["provider"]]}
+
+
 def write_source(body: dict, folder: Path) -> None:
-    """The reverse of `load_source`: the quality blocks go back to quality.yaml."""
+    """The reverse of `load_source`: the quality blocks go back to quality.yaml, and each feed names its provider."""
     import copy
 
     body = copy.deepcopy(body)
+    for feed in ((body.get("acquisition") or {}).get("feeds") or {}).values():
+        if isinstance(feed, dict) and isinstance(feed.get("provider"), dict):
+            feed["provider"] = feed["provider"]["name"]
     blocks, versions = {}, set()
     for code, entry in (body.get("dataset_contracts") or {}).items():
         block = (entry.get("contract") or {}).pop("quality", None)

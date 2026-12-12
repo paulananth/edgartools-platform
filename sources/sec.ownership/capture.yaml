@@ -2,6 +2,7 @@
 # and 5 and amendment the day's form index names, as the complete submission. The index is receipted, so a day with no
 # such filing is still a complete folder. A filing the index names under several CIKs (its issuer and each reporting owner) is one
 # file, under the first CIK. A filing the SEC has no file for stops the date.
+provider: sec
 folder: sec.ownership
 forms: ["3", "3/A", "4", "4/A", "5", "5/A"]
 index: receipted

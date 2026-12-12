@@ -32,7 +32,7 @@ KINDS = {
 # A capture brings files in before any extract: a copy of files already held, or a fetch from the provider.
 CAPTURES = {
     "copy": ("artifact.copy", "{artifact_id}", ["artifact:{destination}"], []),
-    "provider": ("provider.capture", "{accession_number}", ["provider:sec", "output:{destination}"], ["capture.verified"]),
+    "provider": ("provider.capture", "{accession_number}", ["provider:{provider}", "output:{destination}"], ["capture.verified"]),
 }
 # A load records its quality results: a step that lands silver rows or merges records also names its evidence check.
 QUALITY_EVIDENCE = {"land": "silver.quality.evidence.v2", "merge": "mdm.quality.evidence.v1"}
@@ -205,23 +205,27 @@ def _silver(entry: dict, default: list, folder=None) -> dict:
     return step
 
 
-def _capture(target: dict) -> dict:
+def _capture(target: dict, provider: str | None) -> dict:
     kind = target["capture"]
     if kind not in CAPTURES or set(target) & (SHAPE | {"steps"}):
         raise ShapeError(f"`capture` is one of {sorted(CAPTURES)} and the target's only step")
     if kind == "provider" and target.get("grain") == "run":
         raise ShapeError("A provider capture holds the provider's shared lease, so it runs by the unit: remove `grain: run`")
+    if kind == "provider" and provider is None:
+        raise ShapeError("A provider capture holds its provider's lease: the source's feeds name one provider")
     operation, key, leases, checks = CAPTURES[kind]
     rest = {name: value for name, value in target.items() if name != "capture"}
+    leases = [lease.replace("{provider}", provider) if provider else lease for lease in leases]
     return {**rest, "steps": [{"name": "capture", "operation": operation, "requires": [], "key": key,
-                              "leases": list(leases), "checks": ["input.hash", "output.receipt", *checks]}],
+                              "leases": leases, "checks": ["input.hash", "output.receipt", *checks]}],
             "checks": target.get("checks", list(TARGET_CHECKS))}
 
 
-def expand(target: dict, folder=None) -> dict:
-    """The target with its steps written out; one that already lists steps is returned as it is."""
+def expand(target: dict, folder=None, provider: str | None = None) -> dict:
+    """The target with its steps written out; one that already lists steps is returned as it is. `provider` is the
+    provider the source's feeds name, whose lease a provider capture holds."""
     if isinstance(target, dict) and "capture" in target:
-        return _capture(target)
+        return _capture(target, provider)
     if not isinstance(target, dict) or not SHAPE & set(target):
         return target
     if "steps" in target:
@@ -266,5 +270,9 @@ def expand_source(body: dict, folder=None) -> dict:
     folder: a target that names its last rules file is followed from there."""
     targets = ((body.get("bookkeeping") or {}).get("targets")) if isinstance(body, dict) else None
     if isinstance(targets, dict):
-        body["bookkeeping"]["targets"] = {name: expand(target, folder) for name, target in targets.items()}
+        feeds = ((body.get("acquisition") or {}).get("feeds") or {}).values()
+        named = {(f["provider"]["name"] if isinstance(f["provider"], dict) else f["provider"])
+                 for f in feeds if isinstance(f, dict) and f.get("provider")}
+        provider = next(iter(named)) if len(named) == 1 else None
+        body["bookkeeping"]["targets"] = {name: expand(target, folder, provider) for name, target in targets.items()}
     return body

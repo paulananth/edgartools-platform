@@ -378,7 +378,7 @@ def _visible_name(raw: str, words: dict) -> str:
     return " ".join(words.get(part.lower(), part.capitalize()) for part in parts)
 
 
-PROVIDERS = "providers.yaml"
+PROVIDERS = files.PROVIDERS
 PROVIDER_FIELDS = ("provider", "authority", "publishes", "changes", "cadence", "access", "capture")
 PROVIDER_REQUIRED = ("provider", "authority", "cadence", "access")
 

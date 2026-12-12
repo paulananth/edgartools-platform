@@ -15,6 +15,7 @@ acquisition:
   feeds:
     golden_copy:
       family: gleif
+      provider: gleif
       datasets:
       - gleif.level1.v1
       - gleif.relationships.v1

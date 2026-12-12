@@ -16,13 +16,14 @@ acquisition:
   feeds:
     prospectus:
       family: sec.prospectus
+      provider: sec
       datasets: []
       scope:
       - cik
       - accession_number
       capabilities:
         capture: provider.capture
-        fetch: sec.conditional
+        fetch: http.conditional
       completeness:
         format: text
         required: []
