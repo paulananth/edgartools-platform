@@ -15,7 +15,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-from edgar_warehouse.control_contract import sets_up
+from edgar_warehouse.control_contract import sets_up, runs_on
 
 
 
@@ -62,6 +62,7 @@ MIGRATIONS: tuple[str, ...] = ()
 
 def migrate(engine: Engine, *, application_role: str) -> dict:
     """The init stamp (PostgreSQL's `mdm` schema), then the mastering tables every merge writes."""
+    runs_on("mdm", engine.dialect.name)
     sets_up(engine, "mdm")
     result = _stamp(engine, application_role=application_role) if engine.dialect.name == "postgresql" else {}
     from edgar_warehouse.mastering import store as mastering

@@ -10,12 +10,20 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from edgar_warehouse.control_contract import Blocked, canonical, digest as spec_digest, sets_up
+from edgar_warehouse.control_contract import Blocked, canonical, digest as spec_digest, sets_up, runs_on
 
 from . import spec as specs
 
 SCHEMA = Path(__file__).parent / "schema"
 LOCK = 730706  # the advisory lock that serialises init and registering
+
+
+# A silver type as PostgreSQL spells it: the store-neutral name, but for these three.
+POSTGRES = {"double": "double precision", "binary": "bytea", "json": "jsonb"}
+
+
+def postgres(silver: str) -> str:
+    return POSTGRES.get(silver, silver)
 
 
 def init(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
@@ -25,8 +33,7 @@ def init(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
     if engine.dialect.name == "mysql":
         from .mysql import init as selected_init
         return selected_init(engine, runtime_role=runtime_role, existing_only=existing_only)
-    if engine.dialect.name != "postgresql":
-        raise Blocked("Silver currently supports PostgreSQL and MySQL; other engines are deferred")
+    runs_on("silver", engine.dialect.name)
     source = (SCHEMA / "schema.sql").read_text()
     with engine.begin() as conn:
         _separate(conn, runtime_role)
@@ -116,7 +123,7 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
             raise Blocked(f"silver.{name} holds another spec ({held.sha256[:12]}); a changed spec is registered as a new table")
         if conn.scalar(text("SELECT to_regclass(:t) IS NOT NULL"), {"t": table}):
             raise Blocked(f"silver.{name} exists without a registered spec; refusing to adopt it")
-        lines = [f"{q(c['name'])} {specs.postgres_type(c['type'])}{'' if c['nullable'] else ' NOT NULL'}"
+        lines = [f"{q(c['name'])} {postgres(specs.silver_type(c['type']))}{'' if c['nullable'] else ' NOT NULL'}"
                  for c in spec["columns"]]
         lines += [f"{q(c)} jsonb" for c in specs.quality_columns(spec)]
         lines += [f"{q(c)} timestamp with time zone NOT NULL" for c in specs.added_time(spec)]

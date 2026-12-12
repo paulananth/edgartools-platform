@@ -6,7 +6,7 @@ import json
 import re
 
 from sqlalchemy import inspect, text
-from edgar_warehouse.control_contract import Blocked, canonical
+from edgar_warehouse.control_contract import Blocked, canonical, runs_on
 from .storage_sql import statements as migration_statements
 
 
@@ -54,8 +54,7 @@ def _restricted_mssql(conn, runtime_role):
 
 def migrate_storage(engine, *, runtime_role, existing_only=False, database_name="change_journal"):
     kind=engine.dialect.name
-    if kind not in {"mysql","mssql"}:
-        raise Blocked("Journal storage has not been qualified for this database engine")
+    runs_on("change_journal", kind)
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}",runtime_role):
         raise Blocked("A valid restricted runtime principal is required")
     if engine.url.database!=database_name:
