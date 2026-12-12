@@ -7,7 +7,7 @@ Labels: wayfinder:map
 
 The platform installs, initializes, checks and runs with no source configured: no code path, test fixture the product
 ships, command or default names a provider, a source, or a table of one. The SEC configuration (its sources, merge rules,
-Gold objects, mirror list and provider entry) is a source pack installed beside the platform, and a fresh install without it
+Gold objects, mirror list and provider entry) is the finance ark installed beside the platform, and a fresh install without it
 passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
 
 ## Notes
@@ -25,15 +25,15 @@ passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
 
 ## Decisions so far
 
-- [The SEC configuration is a source pack](issues/05-the-sec-configuration-is-a-source-pack.md): the core and one finance pack, with SEC, GLEIF and OpenFIGI as sources in it; a pack is copied in by one command into one rules folder; each source holds its own rules and rank; the file-by-file split, built by tickets 15 to 18.
+- [The SEC configuration is a source pack](issues/05-the-sec-configuration-is-a-source-pack.md): the core and one finance ark, with SEC, GLEIF and OpenFIGI as sources in it; an ark is copied in by one command into one rules folder; each source holds its own rules and rank; the file-by-file split, built by tickets 15 to 18.
 - [A fresh install with no source passes init, rules check, doctor, readiness and an empty Gold](issues/01-a-fresh-install-with-no-source-passes.md): init, rules check, doctor, deploy and register pass with no source; readiness and Gold do not, and four places still name a source (11 to 14).
 - [No module of one source is left in the platform](issues/04-no-source-module-left-in-the-platform.md): the two unused source modules removed; every other place that names a source is ticketed (02, 03, 06, 09; the Merge Stage column in config-only-tables 16).
 
 ## Not yet specified
 
 - The test fixtures that carry SEC shapes (invented values, real source names): which ship with the product's tests and
-  which move with the pack.
-- How a customer's own source pack is versioned and upgraded beside the platform's.
+  which move with the ark.
+- How a customer's own ark is versioned and upgraded beside the platform's.
 
 ## Out of scope
 

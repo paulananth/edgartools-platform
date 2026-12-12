@@ -192,7 +192,7 @@ def holding(name: str, found: list[dict], documents: list[str]) -> list[dict]:
 
 
 def jobs_file(path: Path = ROOT / "rules/load-jobs.yaml") -> dict:
-    """The load jobs file read with each pack's part beside it."""
+    """The load jobs file read with each ark's part beside it."""
     from edgar_warehouse.rules import files
 
     return files.combined(path)

@@ -1,4 +1,4 @@
-# The finance pack's part of catalog-products.yaml: read with the core's file and every other pack's part.
+# The finance ark's part of catalog-products.yaml: read with the core's file and every other ark's part.
 products:
   company_master:
     display_name: Company master
@@ -19,3 +19,4 @@ products:
     description: Filed figures, standard line items, and fundamental measures for one subject.
     tables: [company_fact, company_line_item, company_line_item_input, company_measure, company_measure_input]
     inputs: [company_fact, company_line_item]
+words: {sec: SEC, gleif: GLEIF, nport: N-PORT, iapd: IAPD, adv: ADV, openfigi: OpenFIGI, figi: FIGI, thirteenf: 13F}

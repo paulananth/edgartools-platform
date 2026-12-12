@@ -16,7 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     from edgar_warehouse.bookkeeping.clean.cli import register as register_bookkeeping
     from edgar_warehouse.application.journal_recovery import register as register_journal
     from edgar_warehouse.bundle import register as register_bundle
-    from edgar_warehouse.pack import register as register_pack
+    from edgar_warehouse.ark import register as register_ark
     from edgar_warehouse.context import register as register_context
     from edgar_warehouse.mdm.cli import register_mdm_subparser
     from edgar_warehouse.rdm.cli import register as register_rdm
@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_rdm(subparsers)
     register_silver(subparsers)
     register_bundle(subparsers, parser)
-    register_pack(subparsers)
+    register_ark(subparsers)
     return parser
 
 

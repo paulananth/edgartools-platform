@@ -1,4 +1,4 @@
-# The sec pack's part of providers.yaml: read with the core's file and every other pack's part.
+# The finance ark's part of providers.yaml: read with the core's file and every other ark's part.
 providers:
   sec:
     hosts: [www.sec.gov, sec.gov, data.sec.gov, reports.adviserinfo.sec.gov]
