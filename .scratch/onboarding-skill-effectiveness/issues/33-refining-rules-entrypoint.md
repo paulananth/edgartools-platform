@@ -1,7 +1,7 @@
 # refining-rules: Make the entrypoint executable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 03, 21, 27, 32
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce an entrypoint that consumes current rules, applicable findings, changed requirements and pinned captured inputs and yields a measured rules delta, regenerated Mapping Documents and the exact revised version's proof. See [Start here](../../../skills/mdm-engineering/REFINING-RULES.md#start-here-refine-one-configured-part). (2026-12-12 14:43 ET)
 - [x] Verify referenced paths and supported commands; retain mandatory stops and discoverability of optional detail. The scoped Hatchet checks, CLI commands and local links passed. (2026-12-12 14:43 ET)
 - [x] Walk one applicable example to its handoff without loading unrelated references or repeating another skill's procedure. The [retained walkthrough](#retained-walkthrough) names the Silver mapping, Bookkeeping target handoff, Data Operations proof, and its limits. (2026-12-12 14:43 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in [Give Refining Rules a scoped executable entrypoint](https://github.com/paulananth/edgartools-platform/pull/2618). After rebasing on the merged pack-lists change, 215 scoped Hatchet checks and both offline `sec.filing` commands passed, with the Markdown links and checklist verified. (2026-12-12 15:58 ET)
 - [x] Learning → skill: [Start here](../../../skills/mdm-engineering/REFINING-RULES.md#start-here-refine-one-configured-part) sends a checked live revision to proof with its retained baseline, pins, expected delta and the proper owner. Route by the change, not by the whole feed. (2026-12-12 14:43 ET)
 
 ## Answer
