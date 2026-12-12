@@ -63,7 +63,8 @@ def source_rules(source: str) -> dict:
 
     folder = rules_files.sources_root() / source
     found = {path.name: expand_source(rules_files.contract(path), folder) for path in sorted(folder.glob("*.yaml"))
-             if path.name not in (rules_files.INPUTS, CAPTURE)}
+             # a source's part of the merge policy counts through the policy's slice for the source (`identity`)
+             if path.name not in (rules_files.INPUTS, CAPTURE, rules_files.SOURCE_POLICY)}
     body = found.get("source.yaml") or {}
     feeds = (body.get("acquisition") or {}).get("feeds") if isinstance(body, dict) else None
     if isinstance(feeds, dict):

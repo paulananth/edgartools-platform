@@ -1,0 +1,198 @@
+# openfigi's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+security:
+  rank:
+    openfigi.security.v4: 10
+  identifiers:
+    cusip:
+    - openfigi.security.v4
+    isin:
+    - openfigi.security.v4
+    figi:
+    - openfigi.security.v4
+    share_class_figi:
+    - openfigi.security.v4
+    ticker:
+    - openfigi.security.v4
+  rules:
+  - rule_id: openfigi-listed
+    version: 2026-11-27.ticker-not-listed
+    family: classification
+    source: openfigi.security.v4
+    emits:
+    - security
+    - not_listed
+    steps:
+    - step: "1"
+      verdict: not_listed
+      probable_kind: security
+      when:
+      - primitive: fields_all_empty@1
+        args:
+          fields:
+          - cusip
+          - isin
+          - figis
+    - step: "2"
+      verdict: security
+      otherwise: true
+# OpenFIGI (ticket 138; operator, 2026-10-25: "there should be one processing
+# with all the identifier and this is the first load", "first lookup if not
+# exists then master"): one record per identifier asked, CUSIP or ISIN, with
+# every listing's FIGI. It joins the Security holding any of them, else
+# creates one; a CUSIP answer and an ISIN answer of one security meet by a
+# shared listing FIGI. One rule per identifier kind, since a matching rule
+# names one; all three mint. They replace the ticket 120 rules
+# (openfigi-security-cusip 2026-10-23.1, openfigi-isin-security-cusip and
+# openfigi-security-isin 2026-10-24.1) and wait for their switch-on.
+  - rule_id: openfigi-security-cusip
+    version: 2026-11-10.source-v4
+    family: binding
+    source: openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: evidence_present@1
+      args:
+        document: provenance.matching.found
+    - primitive: identifier_match@1
+      args:
+        namespace: cusip
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cusip
+  - rule_id: openfigi-security-isin
+    version: 2026-11-10.source-v4
+    family: binding
+    source: openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: evidence_present@1
+      args:
+        document: provenance.matching.found
+    - primitive: identifier_match@1
+      args:
+        namespace: isin
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: isin
+# An identifier OpenFIGI did not find (operator, 2026-11-09: "openfigi is currently creating only equity so if it
+# is equity then yes if not no"): the answer attaches to the Security that already holds that CUSIP or ISIN, and
+# creates nothing, since a not-found answer states no security type. With no holder it waits for a recorded reason.
+  - rule_id: openfigi-not-found-cusip
+    version: 2026-11-10.source-v4
+    family: binding
+    source: openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: wait
+    when:
+    - primitive: evidence_present@1
+      args:
+        document: provenance.matching.found
+      negate: true
+    - primitive: identifier_match@1
+      args:
+        namespace: cusip
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cusip
+  - rule_id: openfigi-not-found-isin
+    version: 2026-11-10.source-v4
+    family: binding
+    source: openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: wait
+    when:
+    - primitive: evidence_present@1
+      args:
+        document: provenance.matching.found
+      negate: true
+    - primitive: identifier_match@1
+      args:
+        namespace: isin
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: isin
+  - rule_id: openfigi-security-figi
+  # "FIGI merges Securities" (ticket 138 part A2a; operator, 2026-10-25: two
+  # Securities reached through a listing FIGI "consolidate them automatically,
+  # the oldest id survives, then bind"; a pair a steward split stays apart,
+  # "Steward splits + exclusion").
+    version: 2026-11-10.source-v4
+    family: binding
+    source: openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    on_several: merge
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: figi
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: figi
+# "A Form 4's symbol finds its Security" (ticket 24; operator, 2026-11-04, "Yes, Form 4 route
+# only"): the trading symbol an issuer files with an insider filing, a cross-reference, finds
+# the Security OpenFIGI gave that ticker to. The filing does not issue tickers, so the value is
+# never that Security's: the rule creates nothing, merges nothing, waits when no Security holds
+  - rule_id: openfigi-security-share-class-figi
+  # "Share class FIGI finds its Security" (ticket 206; operator, 2026-11-10: "step 3 agreed"): a record that states a
+  # share class FIGI joins the Security that holds it, unless that Security holds another CUSIP or ISIN than the record
+  # states. Then the record joins nothing and goes to review for a data steward (an old and a new CUSIP after a reverse
+  # split, a redomicile, or two issuers that share a value). The share class never merges two Securities.
+    version: 2026-11-10.source-v4
+    family: binding
+    source: openfigi.security.v4
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: share_class_figi
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: share_class_figi
+# the ticker and sends several Securities (a reused ticker) to review. It needs OpenFIGI first.
+  automatic:
+  - family: classification
+    rule_id: openfigi-listed
+    rule_version: 2026-11-27.ticker-not-listed
+    verdict: security
+  - family: binding
+    rule_id: openfigi-security-cusip
+    rule_version: 2026-11-10.source-v4
+    verdict: bind
+  - family: binding
+    rule_id: openfigi-security-isin
+    rule_version: 2026-11-10.source-v4
+    verdict: bind
+  - family: binding
+    rule_id: openfigi-not-found-cusip
+    rule_version: 2026-11-10.source-v4
+    verdict: bind
+  - family: binding
+    rule_id: openfigi-not-found-isin
+    rule_version: 2026-11-10.source-v4
+    verdict: bind
+  - family: binding
+    rule_id: openfigi-security-figi
+    rule_version: 2026-11-10.source-v4
+    verdict: bind
+  - family: binding
+    rule_id: openfigi-security-share-class-figi
+    rule_version: 2026-11-10.source-v4
+    verdict: bind

@@ -28,8 +28,8 @@ def test_each_kind_holding_golden_records_has_one_rules_file_and_back():
 
 def test_every_probable_kind_a_rule_names_is_a_kind():
     """A held-back record's probable kind is a code of mdm-kinds, with or without golden records."""
-    named = {step["probable_kind"] for path in (files.ROOT / "merge" / "kinds").glob("*.yaml")
-             for rule in files.load(path).get("rules", []) for step in rule.get("steps", [])
+    named = {step["probable_kind"] for kind in files.policy()["kinds"].values()
+             for rule in kind.get("rules", []) for step in rule.get("steps", [])
              if step.get("probable_kind")}
     assert named and named <= set(catalog.CATALOG["kinds"])
 

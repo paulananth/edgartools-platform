@@ -359,8 +359,8 @@ uv run --with duckdb --with pyyaml python profile_data.py --help
 A kind is the category of a golden record. The list of kinds is
 reference data: it classifies the golden records (DAMA: reference data classifies other data; master
 data describes the entities), so it is the RDM code set `mdm-kinds`, beside `mdm-relationship-types`,
-whose types name the kinds at each end. How a kind is matched and merged is rules, one file per code:
-`rules/merge/kinds/<kind>.yaml`. MDM products keep the same split: an entity type is model
+whose types name the kinds at each end. A kind is rules, one file per code (`rules/merge/kinds/<kind>.yaml`);
+how each source's records are matched to it is in that source's `merge.yaml`. MDM products keep the same split: an entity type is model
 configuration, and code lists live in reference data management (Reltio's entity types and lookup
 types). Nothing else holds a list of kinds.
 

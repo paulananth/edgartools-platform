@@ -213,8 +213,17 @@ class TestTheCompanyRule:
         # Other kinds may sit beside it (platform validation 05a).
         assert "company" in POLICY["kinds"]
         loaded = POLICY["kinds"]["company"]
-        assert {key: value for key, value in loaded.items() if key != "lists"} == {
-            key: value for key, value in files.load(file).items() if key != "lists"}
+        written = files.load(file)
+        for key, value in written.items():
+            if key == "defaults":
+                assert {k: v for k, v in loaded[key].items() if k != "sources"} == value
+            elif key == "identifiers":
+                assert {ns: {k: v for k, v in c.items() if k != "sources"} for ns, c in loaded[key].items()} == value
+            elif key != "lists":
+                assert loaded[key] == value
+        # the kind file holds the kind; each source's rules, rank and identifiers come from its own merge.yaml
+        source_rules = files.load(files.sources_root() / "sec.company" / files.SOURCE_POLICY)["company"]["rules"]
+        assert [rule for rule in loaded["rules"] if rule["source"] == "sec.company.v1"] == source_rules
         assert files.load(file)["lists"].items() <= loaded["lists"].items() and "entity_legal_form" in loaded["lists"]
         assert POLICY["kinds"]["company"]["defaults"]["sources"] == [
             "sec.company.v1",

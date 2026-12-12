@@ -23,8 +23,8 @@ It recommends a source order per field, by one value and then coverage: the
 first source wins wherever it fills a field, so it should state one value;
 the next fills its gaps. Writes `ranking.yaml` (for agents) and `RANKING.md`
 (for the operator), names and counts only. Advice only: it changes no rule.
-Give each source its source code as its name, so the order can be pasted into the
-kind file (`merge_rules` in the output). Reads local files only.
+Give each source its dataset code as its name, so each rank can be pasted into that source's
+`merge.yaml` (`merge_rules` in the output). Reads local files only.
 """
 
 from __future__ import annotations
@@ -159,9 +159,10 @@ def rank(sources: dict[str, tuple[str, str]], fields: dict[str, dict[str, str]])
 
 
 def merge_rules(defaults: list[str], fields: dict[str, dict]) -> dict:
-    """The order in the kind file's own shape: `defaults.sources`, and `fields.<field>.sources` for
-    each field whose order differs. The source names are the ones given, so give the source codes."""
-    body = {"defaults": {"sources": defaults}}
+    """The order as the rules hold it: each source's `rank` for the kind (10, 20, 30: the lower wins a field, with
+    room between), for its `merge.yaml`, and `fields.<field>.sources` for each field whose order differs, for the
+    kind file. The source names are the ones given, so give the dataset codes."""
+    body = {"rank": {name: 10 * (position + 1) for position, name in enumerate(defaults)}}
     differ = {f: {"sources": r["recommended"]} for f, r in fields.items()
               if r["recommended"] != [n for n in defaults if n in r["recommended"]]}
     if differ:
@@ -187,7 +188,8 @@ def markdown(ranking: dict) -> str:
             lines.append(f"\nTied on both measures, ordered by name only: {', '.join(group)}. The operator decides.")
         lines.append("")
     snippet = yaml.safe_dump(ranking["merge_rules"], sort_keys=False).rstrip()
-    lines += ["## In the kind file", "", "```yaml", snippet, "```", ""]
+    lines += ["## In the rules", "", "Each `rank` entry goes in its source's `merge.yaml`, under the kind; `fields`, if any,"
+              " in the kind file.", "", "```yaml", snippet, "```", ""]
     return "\n".join(lines)
 
 

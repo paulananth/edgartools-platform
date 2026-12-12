@@ -1,0 +1,30 @@
+# sec.ncen.compliance_officer's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+person:
+  rank:
+    sec.ncen.compliance_officer.v1: 40
+  identifiers:
+    crd:
+    - sec.ncen.compliance_officer.v1
+  rules:
+  - rule_id: ncen-compliance-officer-crd
+    version: 2026-12-03.crd
+    family: binding
+    source: sec.ncen.compliance_officer.v1
+    applies_to_verdict: person
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: crd
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: crd
+  automatic:
+  - family: binding
+    rule_id: ncen-compliance-officer-crd
+    rule_version: 2026-12-03.crd
+    verdict: bind

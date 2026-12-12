@@ -1,0 +1,52 @@
+# sec.ncen.class's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+security:
+  rank:
+    # N-CEN names each share class once a year: after the monthly N-PORT (ticket 234).
+    sec.ncen.class.v1: 40
+  identifiers:
+    sec_class_id:
+    - sec.ncen.class.v1
+  rules:
+  - rule_id: ncen-class-id
+    version: 2026-11-14.class-id
+    family: binding
+    source: sec.ncen.class.v1
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: sec_class_id
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: sec_class_id
+  - rule_id: ncen-class-ticker
+    version: 2026-12-07.decided-again-by-its-lookup
+    family: binding
+    source: sec.ncen.class.v1
+    applies_to_verdict: security
+    emits:
+    - bind
+    on_no_match: wait
+    on_several: review
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: ticker
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: ticker
+        max_per_10k: 5
+  automatic:
+  - family: binding
+    rule_id: ncen-class-id
+    rule_version: 2026-11-14.class-id
+    verdict: bind
+  - family: binding
+    rule_id: ncen-class-ticker
+    rule_version: 2026-12-07.decided-again-by-its-lookup
+    verdict: bind

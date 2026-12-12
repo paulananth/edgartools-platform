@@ -1,0 +1,53 @@
+# sec.ncen.fund's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+fund_structure:
+  rank:
+    sec.ncen.fund.v1: 20
+  identifiers:
+    sec_series_id:
+    - sec.ncen.fund.v1
+    lei:
+    - sec.ncen.fund.v1
+  rules:
+  - rule_id: ncen-fund-series
+    version: 2026-11-14.series-id
+    family: binding
+    source: sec.ncen.fund.v1
+    applies_to_verdict: fund_structure
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: sec_series_id
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: sec_series_id
+  - rule_id: ncen-fund-lei
+    version: 2026-11-14.series-lei
+    family: binding
+    source: sec.ncen.fund.v1
+    applies_to_verdict: fund_structure
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: lei
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: lei
+# Form ADV's private funds join the one Fund that holds their PFID, or
+# create it. A name never joins.
+  automatic:
+  - family: binding
+    rule_id: ncen-fund-series
+    rule_version: 2026-11-14.series-id
+    verdict: bind
+  - family: binding
+    rule_id: ncen-fund-lei
+    rule_version: 2026-11-14.series-lei
+    verdict: bind

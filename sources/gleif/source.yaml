@@ -371,7 +371,7 @@ dataset_contracts:
         provenance:
           native_record: .
         effective_at: Registration.LastUpdateDate.$
-        # The rule decides the kind (gleif-company-candidate, in merge/kinds/company.yaml): a GENERAL entity
+        # The rule decides the kind (gleif-company-candidate, in this folder's merge.yaml): a GENERAL entity
         # that is ACTIVE and not ANNULLED or DUPLICATE is a Company; a fund, branch, government or international
         # organization is held back with the kind it probably is, so the Stage can sort it. A sole proprietor is
         # left unnamed: it is not settled as Person.

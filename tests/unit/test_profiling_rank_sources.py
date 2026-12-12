@@ -55,7 +55,7 @@ def test_measures_and_order(tmp_path):
     # One value first, then coverage: registry (one value each, half the keys) before filers.
     assert title["recommended"] == ["bureau", "registry", "filers"] and title["tied"] == []
     assert ranking["recommended_defaults"] == ["bureau", "registry", "filers"]
-    assert ranking["merge_rules"] == {"defaults": {"sources": ["bureau", "registry", "filers"]}}
+    assert ranking["merge_rules"] == {"rank": {"bureau": 10, "registry": 20, "filers": 30}}
 
 
 def test_a_field_whose_order_differs_gets_its_own_sources_and_ties_are_named(tmp_path):
@@ -71,7 +71,7 @@ def test_a_field_whose_order_differs_gets_its_own_sources_and_ties_are_named(tmp
     assert ranking["fields"]["kind"]["recommended"] == ["b", "a"]
     assert ranking["fields"]["code"]["tied"] == [["a", "b"]]
     rules = ranking["merge_rules"]
-    defaults = rules["defaults"]["sources"]
+    defaults = sorted(rules["rank"], key=rules["rank"].get)
     assert {f for f, r in ranking["fields"].items() if r["recommended"] != defaults} == set(rules["fields"])
     assert all(rules["fields"][f]["sources"] == ranking["fields"][f]["recommended"] for f in rules["fields"])
 

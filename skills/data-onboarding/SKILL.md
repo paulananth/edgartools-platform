@@ -452,7 +452,7 @@ These name today's sources only as examples; nothing above depends on them.
 - **Classification:** SEC types people and firms alike as `other`; the SEC
   Company contract names its rule under `adapter.classification`; a
   `company` verdict in a Person rule is deferred with `probable_kind`
-  (`rules/merge/kinds/company.yaml`). `person-cik` on `cik` is shaped like
+  (in `sources/sec.company/merge.yaml`). `person-cik` on `cik` is shaped like
   `company-cik`. SEC submissions carry no effective date, so Company sets
   `allow_unknown_effective`.
 - **A mastering target to copy:** `sources/sec.submissions.person/source.yaml`,

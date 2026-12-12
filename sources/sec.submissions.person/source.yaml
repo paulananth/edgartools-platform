@@ -93,7 +93,7 @@ dataset_contracts:
         - cik
         record_key_format: sec_cik
         # Rule C-J (Person ticket 03), ported to this source: SEC types people and
-        # firms alike as `other`. Declared in merge/kinds/person.yaml; switched on by the
+        # firms alike as `other`. Declared in this folder's merge.yaml; switched on by the
         # operator (2026-10-01 09:39 ET, "Approved").
         classification:
           kind: person

@@ -148,8 +148,8 @@ seconds.
 
 ## A new matching rule
 
-A matching rule declared in a kind's file fires and sends its result to a Steward. It acts alone once
-`rules/merge/policy.yaml` lists it under `automatic_rules`:
+A matching rule declared in a source's `merge.yaml` fires and sends its result to a Steward. It acts alone once
+that file lists it under the kind's `automatic`:
 
 ```yaml
 - kind: <kind>

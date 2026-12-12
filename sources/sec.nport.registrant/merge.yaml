@@ -1,0 +1,61 @@
+# sec.nport.registrant's part of the Mastering Policy, by kind: the rank of each dataset it fills the kind with (the
+# lower wins a field), the identifier contracts its datasets state, its matching rules, and the rules
+# the Merge Stage acts on alone (`automatic`).
+company:
+  rank:
+    # N-PORT registrants (ticket 79, part 2), last: every field another source
+    # fills wins over N-PORT's (a merge-rule change, approved with its Proving
+    # Run under the operator's standing words, 2026-10-15).
+    sec.nport.registrant.v2: 60
+  identifiers:
+    cik:
+    - sec.nport.registrant.v2
+    lei:
+    - sec.nport.registrant.v2
+  rules:
+  - rule_id: nport-registrant-cik
+    version: 2026-11-10.registrant-v2
+    family: binding
+    source: sec.nport.registrant.v2
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: cik
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: cik
+# An N-PORT registrant's stated LEI finds the one Company that holds it (ticket 203; operator, 2026-11-10: "Master it
+# ;consider it a source"): a Company a Form ADV custodian or a GLEIF record already gave that LEI. None holds it: the
+# CIK rule above creates the registrant's Company. Two Companies hold it: the record goes to review.
+  - rule_id: nport-registrant-lei
+    version: 2026-11-10.searched
+    family: binding
+    source: sec.nport.registrant.v2
+    applies_to_verdict: company
+    emits:
+    - bind
+    on_no_match: mint
+    when:
+    - primitive: identifier_match@1
+      args:
+        namespace: lei
+    - primitive: identifier_cardinality@1
+      args:
+        namespace: lei
+# An N-CEN registrant (ticket 234, part 4) joins the one Company holding its CIK, or creates it (the registrants that
+# file no N-PORT: closed-end funds, unit trusts). Its stated LEI is lookup only, as an N-CEN adviser's is (operator,
+# 2026-10-09: "Keep LEI, lookup only (Recommended)"): in 2026q1, 25 LEIs are each filed by several registrants (120
+# CIKs, up to 23 on one, a sponsor's LEI), and joining by it merged separate trusts on a disposable store.
+  automatic:
+  - family: binding
+    rule_id: nport-registrant-cik
+    rule_version: 2026-11-10.registrant-v2
+    verdict: bind
+  - family: binding
+    rule_id: nport-registrant-lei
+    rule_version: 2026-11-10.searched
+    verdict: bind

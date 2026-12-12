@@ -5,7 +5,7 @@ Part of the `data-profiling` skill: [SKILL.md](SKILL.md) says when to read this.
 ## Rank several sources: which one a field trusts first
 
 A master field takes its value from the first source in its priority list
-that supplies it (the kind's `defaults.sources`, or a field's own `sources`).
+that supplies it (the sources' `rank` for the kind, or a field's own `sources`).
 Set that order from the data, not by hand: measure every source of the kind
 together.
 
@@ -33,12 +33,12 @@ uv run --with duckdb --with pyyaml python rank_sources.py \
 - **The order it recommends:** by one value, then coverage. The first source
   wins wherever it fills the field, so it should state one value; each next
   source fills the gaps of those before it. One order per field (a field's
-  `sources`) and one for the kind (`defaults.sources`). Sources equal on both
+  `sources`) and one for the kind (each source's `rank`). Sources equal on both
   measures are listed as tied: the operator decides between them.
-- **Name each source by its source code**, so `merge_rules` in the output
-  (also at the end of `RANKING.md`) pastes into the kind file as it is:
-  `defaults.sources`, and `fields.<field>.sources` for each field whose order
-  differs.
+- **Name each source by its dataset code**, so `merge_rules` in the output
+  (also at the end of `RANKING.md`) pastes as it is: each `rank` entry into
+  its source's `merge.yaml` under the kind, and `fields.<field>.sources` into
+  the kind file for each field whose order differs.
 - **Advice only.** Bring the operator the numbers and the order, one
   question; the operator's ruling stands even where the numbers argue
   otherwise (then show them). refining-rules applies the order, a source's

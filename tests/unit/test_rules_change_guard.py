@@ -127,3 +127,8 @@ def test_merge_rule_steps_require_a_new_version_when_existing_rule_changes():
 
     assert problems == ["company/name-match@company-name-v1: rule changed under the same version; use a new version"]
     assert guard.merge_identity_problems(before, versioned) == []
+
+
+def test_a_changed_source_part_of_the_policy_is_a_merge_change():
+    assert guard._changed_merge(["sources/gleif/merge.yaml"])
+    assert not guard._changed_merge(["sources/gleif/MAPPING.xlsx"])

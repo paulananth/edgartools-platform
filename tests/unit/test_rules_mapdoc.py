@@ -123,19 +123,21 @@ def test_the_sheets_say_what_the_rules_say():
             "mdm.sec.company.v1.contract.adapter.identifiers.cik"] in sec["Identifiers"]
     assert [row[1] for row in sec["Critical data elements"][1:]] == ["name"]
     assert ["company", "name", "sec.company.v1, gleif.level1.v1, iapd.adv.filings.v2, iapd.adv.custodians.v1, sec.nport.registrant.v2, sec.ncen.adviser.v1, sec.ncen.registrant.v1", "sec.company.v1",
-            "Kind default", "merge/kinds/company.yaml defaults.sources"] in sec["Who wins"]
+            "Sources' rank", "each source's merge.yaml company.rank"] in sec["Who wins"]
     kind = found["company"]
     assert [row[1] for row in kind["Matching rules"][1:]] == [
-        "company-cik", "nport-registrant-cik", "nport-registrant-lei", "ncen-registrant-cik",
-        "sec-gleif-name-city-or-postcode", "sec-gleif-name-jurisdiction",
-        "iapd-adv-crd", "ncen-adviser-crd", "iapd-adv-cik", "iapd-adv-custodian-lei", "iapd-adv-custodian-bd", "iapd-adv-custodian-name",
-        "iapd-adv-custodian-name-form", "iapd-adv-custodian-name-place", "gleif-lei", "gleif-issuer-lei"]
+        "company-cik",
+        "sec-gleif-name-city-or-postcode", "sec-gleif-name-jurisdiction", "gleif-lei", "gleif-issuer-lei",
+        "iapd-adv-crd", "iapd-adv-cik", "iapd-adv-custodian-lei", "iapd-adv-custodian-bd", "iapd-adv-custodian-name",
+        "iapd-adv-custodian-name-form", "iapd-adv-custodian-name-place",
+        "nport-registrant-cik", "nport-registrant-lei", "ncen-adviser-crd", "ncen-registrant-cik"]
     assert "Exactly one Company holds that CIK" in kind["Matching rules"][1][5]
-    assert "Exactly one Company holds that CIK" in kind["Matching rules"][2][5]  # nport-registrant-cik
-    assert "the country, city or postcode" in kind["Matching rules"][5][5]
-    assert "The Company holds no other value of the identifier this rule matches" in kind["Matching rules"][5][5]
-    assert ["jurisdiction", "gleif.level1.v1", "gleif.level1.v1", "Kind default",
-            "merge/kinds/company.yaml defaults.sources"] in kind["Who wins each field"]
+    rows = {row[1]: row for row in kind["Matching rules"][1:]}
+    assert "Exactly one Company holds that CIK" in rows["nport-registrant-cik"][5]
+    assert "the country, city or postcode" in rows["sec-gleif-name-city-or-postcode"][5]
+    assert "The Company holds no other value of the identifier this rule matches" in rows["sec-gleif-name-city-or-postcode"][5]
+    assert ["jurisdiction", "gleif.level1.v1", "gleif.level1.v1", "Sources' rank",
+            "each source's merge.yaml company.rank"] in kind["Who wins each field"]
     assert kind["Classification"]
     # Platform validation 06a: a GLEIF link starts at its child's Level 1 record, read from
     # the GLEIF record as published (L6), not from a row the older reader built.
@@ -223,8 +225,8 @@ def test_a_field_with_its_own_rule_shows_its_own_winner(rules_copy):
     by_name = {name: sheets for name, sheets, _ in found.values()}
     assert ["address", "gleif.level1.v1, sec.company.v1", "gleif.level1.v1", "Its own rule",
             "merge/kinds/company.yaml fields.address"] in by_name["company"]["Who wins each field"]
-    assert ["name", "sec.company.v1, gleif.level1.v1, iapd.adv.filings.v2, iapd.adv.custodians.v1, sec.nport.registrant.v2, sec.ncen.adviser.v1, sec.ncen.registrant.v1", "sec.company.v1", "Kind default",
-            "merge/kinds/company.yaml defaults.sources"] in by_name["company"]["Who wins each field"]
+    assert ["name", "sec.company.v1, gleif.level1.v1, iapd.adv.filings.v2, iapd.adv.custodians.v1, sec.nport.registrant.v2, sec.ncen.adviser.v1, sec.ncen.registrant.v1", "sec.company.v1", "Sources' rank",
+            "each source's merge.yaml company.rank"] in by_name["company"]["Who wins each field"]
     assert ["company", "address", "gleif.level1.v1, sec.company.v1", "gleif.level1.v1",
             "Its own rule", "merge/kinds/company.yaml fields.address"] in by_name["gleif"]["Who wins"]
     path = rules_copy / "merge" / "kinds" / "company.xlsx"
@@ -244,8 +246,8 @@ def test_a_field_rule_without_its_own_order_says_the_order_is_the_default(rules_
     kind_file.write_text(files.dumps(body), encoding="utf-8")
     sheets = {name: s for name, s, _ in mapdoc.documents(rules_copy).values()}["company"]
     assert ["name", "sec.company.v1, gleif.level1.v1, iapd.adv.filings.v2, iapd.adv.custodians.v1, sec.nport.registrant.v2, sec.ncen.adviser.v1, sec.ncen.registrant.v1", "sec.company.v1",
-            "Its own rule (max_age_days: 400), order from the kind default",
-            "merge/kinds/company.yaml fields.name; merge/kinds/company.yaml defaults.sources"] in (
+            "Its own rule (max_age_days: 400), order from the sources' rank",
+            "merge/kinds/company.yaml fields.name; each source's merge.yaml company.rank"] in (
         sheets["Who wins each field"])
 
 

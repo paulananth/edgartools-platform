@@ -285,8 +285,11 @@ A new kind adds its code there (`golden_records: true`) and its rules file in th
 
 ## Merge rules
 
-`rules/merge/kinds/<kind>.yaml` ranks the sources per kind (the first listed
-wins every field it fills) and holds the matching rules. One field may have
+Each source's `sources/<source>/merge.yaml` gives its `rank` for each kind it
+fills (the lower wins every field it fills) and holds its matching rules; the
+rules check refuses two sources of one rank, and the install's own
+`rules/ranking.yaml` may override a rank. `rules/merge/kinds/<kind>.yaml` holds
+the kind. One field may have
 its own rule, `fields.<name>`: it takes `defaults` and changes any part of
 it, such as `sources` (its own order), `clear_sources` (who may empty it),
 `max_age_days` or `allow_unknown_effective`: one source may win one field
@@ -300,7 +303,7 @@ which of a source's values fills a field that two sources share. Adding a
 source to a kind's ranks, adding a field or adding a kind changes what MDM
 decides. Each one needs the operator's
 ruling and approval. Every source whose records are of a kind must be in that
-kind's `defaults.sources`, or its batch fails: adding it is such a change.
+kind's ranking (a `rank` in its `merge.yaml`), or its batch fails: adding it is such a change.
 A relationship record becomes a link only once a matching rule joins its
 record to the kind's records. A matching rule on an identifier names one
 namespace, and only one that has an Identifier Contract in a kind file

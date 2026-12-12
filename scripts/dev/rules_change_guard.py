@@ -36,8 +36,7 @@ def check_changed_documents(paths: Iterable[str], root: Path) -> list[str]:
                              if len(path.parts) >= 4 and path.parts[1] == "pipelines"
                              and path.parts[-1] == "pipeline.yaml"
                              and (root / "pipelines" / path.parts[2] / "pipeline.yaml").is_file()})
-    merge_changed = any(len(path.parts) >= 3 and path.parts[1] == "merge"
-                        and path.suffix in {".yaml", ".yml"} for path in rules_paths)
+    merge_changed = _changed_merge(paths)
 
     problems = []
     if source_names:
@@ -100,8 +99,11 @@ def _changed_source_names(paths: Iterable[str]) -> list[str]:
 
 
 def _changed_merge(paths: Iterable[str]) -> bool:
-    return any(len(path.parts) >= 3 and path.parts[1] == "merge"
-               and path.suffix in {".yaml", ".yml"} for path in _rules_parts(paths))
+    """A merge document changed: one under `rules/merge/`, or a source's part of the policy (`sources/<name>/merge.yaml`)."""
+    paths = list(paths)
+    return (any(len(path.parts) >= 3 and path.parts[1] == "merge" and path.suffix in {".yaml", ".yml"}
+                for path in _rules_parts(paths))
+            or any(len(path.parts) == 3 and path.parts[2] == files.SOURCE_POLICY for path in _source_parts(paths)))
 
 
 def _rule_map(policy: dict) -> dict[tuple[str, str, str], dict]:
@@ -124,7 +126,8 @@ def _merge_identity_problems(base: str, root: Path) -> list[str]:
     if revision.returncode:
         return [f"merge: base revision is unavailable ({base})"]
     with tempfile.TemporaryDirectory() as temporary:
-        archive = subprocess.run(["git", "archive", base, "rules/merge"], capture_output=True, check=False)
+        # the merge documents and the sources beside them, whose parts the policy assembles
+        archive = subprocess.run(["git", "archive", base, "rules/merge", "sources"], capture_output=True, check=False)
         if archive.returncode:
             return ["merge: could not read the base merge Rules"]
         with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as source:
