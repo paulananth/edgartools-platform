@@ -1,8 +1,4 @@
-# What each source's provider says about it, shown on the source's pipelines in the catalog. The authoritative page
-# is the provider's own; a fact no provider page states is not written here. The method and every unverified fact are in
-# skills/data-operations/PROVIDERS.md, which holds a row for each source named here.
-# The hosts each provider answers on, one shared request rate across them; `identity: email` when its requests must
-# carry a contact email. A feed or a capture file names its provider, and may reach only these hosts.
+# The sec pack's part of providers.yaml: read with the core's file and every other pack's part.
 providers:
   sec:
     hosts: [www.sec.gov, sec.gov, data.sec.gov, reports.adviserinfo.sec.gov]
@@ -15,11 +11,13 @@ sources:
   gleif:
     provider: GLEIF (Global Legal Entity Identifier Foundation)
     authority: https://www.gleif.org/en/lei-data/gleif-golden-copy
-    publishes: Golden Copy full files (Level 1 LEI records, Level 2 relationships, reporting exceptions) in XML, JSON and CSV, and delta files for changes over 8 hours, 24 hours, 7 days and 31 days
+    publishes: Golden Copy full files (Level 1 LEI records, Level 2 relationships, reporting exceptions) in XML, JSON 
+      and CSV, and delta files for changes over 8 hours, 24 hours, 7 days and 31 days
     changes: The delta file that matches the gap since the last load; the daily load takes the full Level 1 file
     cadence: Three sets daily at 02:00, 10:00 and 18:00 UTC
     access: Free through the Access Service under the LEI Data Terms of Use (CC0); no rate limit stated
-    capture: scripts/ops/gleif_daily_capture.py writes one gleif/daily-YYYYMMDD-HHMM folder with the latest full Level 1 file
+    capture: scripts/ops/gleif_daily_capture.py writes one gleif/daily-YYYYMMDD-HHMM folder with the latest full Level 1
+      file
   sec.company:
     provider: SEC
     authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
@@ -47,7 +45,8 @@ sources:
   sec.filing:
     provider: SEC
     authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
-    publishes: The submissions JSON of every filer, whose recent filings list names each 10-K, 10-Q and 8-K with its items and primary document
+    publishes: The submissions JSON of every filer, whose recent filings list names each 10-K, 10-Q and 8-K with its 
+      items and primary document
     changes: The day's form index names the filers that filed; the weekly full index corrects it
     cadence: Submissions in real time; daily index nightly from about 10 p.m. ET
     access: No key; declare a user agent; 10 requests a second across all machines
@@ -67,11 +66,13 @@ sources:
     changes: The daily form index filtered to 13F-HR; the manager's submissions JSON
     cadence: Daily index nightly; 13F data set quarterly
     access: No key; declare a user agent; 10 requests a second across all machines
-    capture: Reads the full retained submissions delivery and every complete daily Company submissions folder; no separate request or quarterly holdings download
+    capture: Reads the full retained submissions delivery and every complete daily Company submissions folder; no 
+      separate request or quarterly holdings download
   sec.thirteenf.securities:
     provider: SEC
     authority: https://www.sec.gov/divisions/investment/13flists.htm
-    publishes: The official list of Section 13(f) securities each quarter, in PDF and text, with an added or deleted flag
+    publishes: The official list of Section 13(f) securities each quarter, in PDF and text, with an added or deleted 
+      flag
     changes: Compare the new quarter's list with the last one by the flag
     cadence: Quarterly
     access: No access rule or rate limit stated
@@ -174,7 +175,8 @@ sources:
     capture: A fixed folder of main documents, fetched through the provider capture
   iapd.adv:
     provider: SEC
-    authority: https://www.sec.gov/data-research/sec-markets-data/information-about-registered-investment-advisers-exempt-reporting-advisers
+    authority: 
+      https://www.sec.gov/data-research/sec-markets-data/information-about-registered-investment-advisers-exempt-reporting-advisers
     publishes: A monthly Form ADV bulk file (ZIP of CSV tables) for registered and exempt reporting advisers
     changes: Compare this month's file with the last captured month; there is no change feed
     cadence: Monthly
@@ -182,7 +184,8 @@ sources:
     capture: Two monthly files in fixed folders; no capture command
   iapd.adv.fund:
     provider: SEC
-    authority: https://www.sec.gov/data-research/sec-markets-data/information-about-registered-investment-advisers-exempt-reporting-advisers
+    authority: 
+      https://www.sec.gov/data-research/sec-markets-data/information-about-registered-investment-advisers-exempt-reporting-advisers
     publishes: Private fund data from the monthly Form ADV bulk files
     changes: Compare this month's private fund tables with the last captured month
     cadence: Monthly
@@ -194,5 +197,6 @@ sources:
     publishes: "An API only: mapping, search and filter endpoints; no bulk file"
     changes: Map the held identifiers again and compare; no change feed is documented
     cadence: On request; the API is live
-    access: "Free; key in the X-OPENFIGI-APIKEY header. Mapping: 25 requests a minute and 10 jobs a request without a key, 250 and 100 with one; 429 carries retry-after"
+    access: "Free; key in the X-OPENFIGI-APIKEY header. Mapping: 25 requests a minute and 10 jobs a request without a key,
+      250 and 100 with one; 429 carries retry-after"
     capture: Mapping requests to api.openfigi.com/v3

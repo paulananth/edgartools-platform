@@ -4,7 +4,7 @@ from edgar_warehouse.rules import files
 
 def declared() -> dict[str, dict]:
     """Each source's entry of the committed sequence."""
-    return files.load(files.ROOT / "source-sequence.yaml")["sources"]
+    return files.combined(files.ROOT / "source-sequence.yaml")["sources"]
 
 
 def committed_sources() -> set[str]:

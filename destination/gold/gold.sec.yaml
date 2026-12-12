@@ -1,0 +1,69 @@
+# The sec pack's part of gold.yaml: read with the core's file and every other pack's part.
+requirements:
+  holdings: "A manager's holdings by security and quarter (operator, Approved, ticket 05 section 7)"
+objects:
+- name: dim_company
+  kind: dimension
+  master_kind: company
+  identifiers: [cik]
+  requirement: holdings
+  grain: one row per canonical company master, plus the unknown and not-applicable members
+
+- name: dim_security
+  kind: dimension
+  master_kind: security
+  identifiers: [cusip]
+  requirement: holdings
+  grain: one row per canonical security master, plus the unknown and not-applicable members
+
+- name: dim_person
+  kind: dimension
+  master_kind: person
+  identifiers: [cik]
+  requirement: silver_spec
+  grain: one row per canonical person master, plus the unknown and not-applicable members
+
+- name: dim_fund_structure
+  kind: dimension
+  master_kind: fund_structure
+  identifiers: [sec_series_id, lei]
+  requirement: silver_spec
+  grain: one row per canonical fund master, plus the unknown and not-applicable members
+
+- name: security_listing
+  kind: detail
+  master_kind: security
+  detail: listings
+  columns: [ticker, exchange, mic]
+  requirement: trading_venue
+  grain: one row per listing a Security master holds, with its exchange code and MIC
+
+- name: fact_thirteenf_filing
+  kind: fact
+  source: silver.thirteenf_filing
+  key: [accession_number, cik]
+  links:
+  - {column: cik, kinds: [company], identifier: cik, dimensions: [dim_company], role: manager}
+  times: {business: report_date, recorded: filing_date}
+  carry: [form, primary_document]
+  requirement: holdings
+  grain: one row per accession number and manager
+
+- name: fact_thirteenf_holding
+  kind: fact
+  source: silver.thirteenf_holding
+  key: [accession_number, holding_index]
+  links:
+  - {column: cusip, kinds: [security], source_code: sec.thirteenf.securities.v2, dimensions: [dim_security], role: held}
+  # The holding states neither manager nor date. They come from its filing, reduced first to one row per accession
+  # (a filing listed by two managers has two rows). With one manager the holding has that manager; with several the
+  # manager is not applicable and the filing fact answers by manager.
+  parent:
+    source: silver.thirteenf_filing
+    by: [accession_number]
+    times: {business: report_date, recorded: filing_date}
+    single_link: {column: cik, kinds: [company], identifier: cik, dimensions: [dim_company], role: manager}
+  measures: [shares_held, market_value, voting_auth_sole, voting_auth_shared, voting_auth_none]
+  carry: [cusip, share_type, put_call, discretion_type]
+  requirement: holdings
+  grain: one row per accession number and holding index

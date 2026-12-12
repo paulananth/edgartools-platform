@@ -101,11 +101,11 @@ def test_every_us_territory_in_the_table_is_a_territory():
 
 def test_the_policy_exports_its_pins_and_an_older_policy_its_tables(tmp_path):
     files.write_policy(files.policy(), tmp_path / "now" / "rules")
-    assert files.load(tmp_path / "now" / "rules" / "merge" / "reference-pins.yaml") == files.policy()["reference_pins"]
+    assert files.combined(tmp_path / "now" / "rules" / "merge" / "reference-pins.yaml") == files.policy()["reference_pins"]
     assert "reference_pins" not in files.load(tmp_path / "now" / "rules" / "merge" / "policy.yaml")
     assert digest(files.policy(tmp_path / "now" / "rules")) == digest(files.policy())
     assert files.pinned_reference("sec-place-codes", tmp_path / "now" / "rules") == files.pinned_reference("sec-place-codes")
-    with pytest.raises(files.RulesFileError, match="no merge/reference-pins.yaml"):
+    with pytest.raises(files.RulesFileError, match="pins no reference data named sec-place-codes"):
         files.pinned_reference("sec-place-codes", tmp_path / "older" / "rules")
     # A policy stored before profiling ticket 02 embedded the table: it still
     # exports it back to its own file.

@@ -112,7 +112,7 @@ def test_the_state_machine_runs_readiness_then_the_given_steps_in_order_and_stop
     assert states["Finish"]["Parameters"] == {"action": "finish"} and states["Finish"]["Next"] == "Mirror?"
     for task in (states["Readiness"], step, states["Finish"]):
         assert task["Resource"] == "${activity}" and task["HeartbeatSeconds"] > 2 * activity_worker.HEARTBEAT_SECONDS
-    chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
+    chain = __import__("edgar_warehouse.rules.files", fromlist=["files"]).combined(REPO / "rules" / "load-jobs.yaml")
     assert not [s["name"] for s in chain["subpipelines"] if f'"{s["name"]}"' in MACHINE.read_text()]
 
 
@@ -188,7 +188,7 @@ def test_the_state_machine_names_no_step_so_the_load_jobs_file_alone_decides_wha
     """What a lane runs is never fixed in the state machine: the loader reads the steps and their waits from the load jobs file
     in the image at run time."""
     text = MACHINE.read_text()
-    chain = yaml.safe_load((REPO / "rules" / "load-jobs.yaml").read_text())
+    chain = __import__("edgar_warehouse.rules.files", fromlist=["files"]).combined(REPO / "rules" / "load-jobs.yaml")
     assert not sorted(s["name"] for s in chain["subpipelines"] if f'"{s["name"]}"' in text)
 
 

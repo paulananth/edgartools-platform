@@ -13,6 +13,11 @@ from edgar_warehouse.rules import catalog, files
 def tree(tmp_path):
     shutil.copytree(files.ROOT, tmp_path / "rules")
     shutil.copytree(files.sources_root(), tmp_path / "sources")
+    # one products file, the packs' parts folded in, so a test edits all of it in one place
+    products = tmp_path / "sources" / catalog.PRODUCTS
+    products.write_text(files.dumps(files.combined(products)))
+    for part in products.parent.glob(f"{products.stem}.*.yaml"):
+        part.unlink()
     return tmp_path
 
 

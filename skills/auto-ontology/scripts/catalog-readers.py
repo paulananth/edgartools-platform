@@ -73,7 +73,9 @@ EXPOSURE = Path(__file__).resolve().parents[3] / "destination" / "authorised_dat
 
 def exposed(path, layer):
     """(schema, tables) of the exposure list's final tables of one store, in the store's own schema."""
-    document = yaml.safe_load(Path(path).read_text())
+    from edgar_warehouse.rules import files
+
+    document = files.combined(Path(path))
     tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer)
     if not tables:
         raise ValueError("The exposure list names no table of this store")

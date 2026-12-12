@@ -47,7 +47,7 @@ DIALECTS = {
 
 def load(path: Path = CONFIG) -> dict:
     """The Gold configuration, with the database names of rules/snowflake.yaml and a fact made from each silver spec."""
-    config, names = files.load(path), files.load(files.ROOT / "snowflake.yaml")
+    config, names = files.combined(path), files.load(files.ROOT / "snowflake.yaml")
     config["destination"] = dict(names["gold"])
     config["mirror"]["database"] = names["mirror"]["database"]
     config["objects"] += silver_facts(config) + code_set_views(config)
@@ -61,7 +61,7 @@ def mark_masked(config: dict) -> None:
     rule = config.get("silver_facts")
     if not rule:
         return
-    exposure = files.load(files.ROOT.parent / "destination" / rule["exposure"])
+    exposure = files.combined(files.ROOT.parent / "destination" / rule["exposure"])
     specs = {f"{e['layer']}.{e['table']}": e["requirement"] for e in exposure["tables"] if e["layer"] == "silver"}
     for item in config["objects"]:
         if item["kind"] == "fact" and item["source"] in specs:
@@ -100,7 +100,7 @@ def silver_facts(config: dict) -> list[dict]:
     rule = config.get("silver_facts")
     if not rule:
         return []
-    exposure = files.load(files.ROOT.parent / "destination" / rule["exposure"])
+    exposure = files.combined(files.ROOT.parent / "destination" / rule["exposure"])
     dimensions = {item["master_kind"]: item["name"] for item in config["objects"] if item["kind"] == "dimension"}
     taken = {item.get("source") for item in config["objects"]}
     facts = []

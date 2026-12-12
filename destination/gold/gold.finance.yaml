@@ -1,0 +1,9 @@
+# The finance pack's part of gold.yaml: read with the core's file and every other pack's part.
+venues:
+  wording: sec-cover-exchange
+  mic: iso-10383-mic
+  listings: security_listing
+  home: {namespace: isin, prefix: US}
+requirements:
+  trading_venue: "A ticker several Securities hold resolves by its cover's Trading Venue (operator, 2026-11-27: \"agreed,
+    however uniquify with venue or exchange\"; \"the match is at the operating MIC, then the US ISIN\")"
