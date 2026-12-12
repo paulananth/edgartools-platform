@@ -214,17 +214,25 @@ fn tag_line<'a>(block: &'a [u8], tag: &[u8]) -> Option<&'a [u8]> {
 /// An SGML header's `NAME: value` lines, in order.
 pub type HeaderLines = Vec<(String, String)>;
 
-/// One SGML submission file (an `<SEC-DOCUMENT>`): the one document whose
+/// The tags an SGML submission's envelope opens with: the file's own (`start`) and its header block's (`header`), as the
+/// reading declares them (`read.envelope`).
+pub struct Envelope<'a> {
+    pub start: &'a str,
+    pub header: &'a str,
+}
+
+/// One SGML submission file (opening with the envelope's `start` tag): the one document whose
 /// text holds `<XML>`, read no further than `max_member_bytes`, and the
 /// header's `NAME: value` lines. When `pattern` is given, only documents
 /// whose `<FILENAME>` it matches count. None or several refuse, as
 /// `zip_member` refuses.
-pub fn sgml_document(bytes: &[u8], max_member_bytes: u64, pattern: Option<&str>) -> Result<(Vec<u8>, HeaderLines), Rejected> {
-    if !bytes.trim_ascii_start().starts_with(b"<SEC-DOCUMENT>") {
-        return Err(malformed("an SGML submission starts with <SEC-DOCUMENT>"));
+pub fn sgml_document(bytes: &[u8], max_member_bytes: u64, pattern: Option<&str>, envelope: &Envelope) -> Result<(Vec<u8>, HeaderLines), Rejected> {
+    let (start, open, close) = (format!("<{}>", envelope.start), format!("<{}>", envelope.header), format!("</{}>", envelope.header));
+    if !bytes.trim_ascii_start().starts_with(start.as_bytes()) {
+        return Err(malformed(&format!("an SGML submission starts with {start}")));
     }
-    let header_start = find(bytes, b"<SEC-HEADER>", 0).ok_or_else(|| malformed("no <SEC-HEADER>"))?;
-    let header_end = find(bytes, b"</SEC-HEADER>", header_start).ok_or_else(|| malformed("no </SEC-HEADER>"))?;
+    let header_start = find(bytes, open.as_bytes(), 0).ok_or_else(|| malformed(&format!("no {open}")))?;
+    let header_end = find(bytes, close.as_bytes(), header_start).ok_or_else(|| malformed(&format!("no {close}")))?;
     // A byte that is not UTF-8 (a name in another encoding) stays in its line
     // as U+FFFD; a field that reads such a line is refused by its caller.
     let header = String::from_utf8_lossy(&bytes[header_start..header_end]);
