@@ -7,6 +7,21 @@ capture provenance from onboarding. Data Operations owns initial operational
 proof and reconciliation; reuse matching initial-load and zero-work replay
 evidence, or qualify the missing scope before operational acceptance.
 
+Qualify the declared targets through the supported load command with a
+receipted fixture in a disposable store. Account for every file per target
+and verify the stored keys, links and exact processed-file receipts
+independently. An unchanged replay on the same store generation must leave
+those results unchanged and create no run. Test the generation gate with a
+different database on the same instance without submitting work there.
+
+A missing receipt manifest is a capture-owner blocker, not an empty
+delivery. For a recoverable landing failure, read back earlier writes and
+confirm the failed step's rows and processed-file receipts are absent before
+retry. After removing the blocker, verify completion of the original frozen
+run, the retained extract, and the exact final rows and receipts. A worker
+can re-enter without duplicating a stored effect; unchanged receipts alone
+do not prove a worker was skipped.
+
 1. Follow **Operationalize every domain** for active processing versions, RDM
    dependencies and registered Silver tables.
 2. Record the operational owner, approved capture method and request scope,
