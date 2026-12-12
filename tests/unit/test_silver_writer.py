@@ -43,14 +43,15 @@ def a_spec(**more):
     return {**base, **more}
 
 
-def test_types_land_as_their_postgres_type_and_an_unknown_type_is_refused():
-    assert specs.postgres_type("INTEGER") == specs.postgres_type("SMALLINT") == "bigint"  # never narrower
-    assert specs.postgres_type("HUGEINT") == "numeric(39,0)"
-    assert specs.postgres_type("DECIMAL(18, 2)") == "numeric(18,2)"
-    assert specs.postgres_type("STRUCT(a INTEGER)") == specs.postgres_type("VARCHAR[]") == "jsonb"
-    assert specs.postgres_type("TIMESTAMP WITH TIME ZONE") == "timestamp with time zone"
+def test_types_land_as_their_silver_type_and_an_unknown_type_is_refused():
+    assert specs.silver_type("INTEGER") == specs.silver_type("SMALLINT") == "bigint"  # never narrower
+    assert specs.silver_type("HUGEINT") == "numeric(39,0)"
+    assert specs.silver_type("DECIMAL(18, 2)") == "numeric(18,2)"
+    assert specs.silver_type("STRUCT(a INTEGER)") == specs.silver_type("VARCHAR[]") == specs.silver_type("JSON") == "json"
+    assert specs.silver_type("BLOB") == "binary" and specs.silver_type("DOUBLE") == specs.silver_type("FLOAT") == "double"
+    assert specs.silver_type("TIMESTAMP WITH TIME ZONE") == "timestamp with time zone"
     with pytest.raises(Blocked, match="No silver type"):
-        specs.postgres_type("GEOMETRY")
+        specs.silver_type("GEOMETRY")
 
 
 def test_a_spec_is_checked_and_the_writer_adds_loaded_at_and_no_master_id():

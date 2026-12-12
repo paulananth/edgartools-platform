@@ -241,9 +241,8 @@ Every step says what differs for each target.
   `edgar-warehouse load` creates no table: it checks each table it writes
   (`silver created <spec>`, with the runtime login) and stops when one is missing
   or holds another spec. Register a new source's tables once, before its first load.
-  MySQL and SQL Server Express use the same spec. When `silver register`
-  refuses that dialect, report the gap and do not
-  hand-write `CREATE TABLE`.
+  MySQL uses the same spec. A store `silver register` refuses runs on
+  another database: never hand-write `CREATE TABLE`.
   2. A target lands a table through a `silver.land` step (`requires` the reading
      and the merge whose masters the rows link to; `input: {keys: {table, silver}}`;
      the Change Journal's `journal.record` requires it), as a source's transaction rows do.

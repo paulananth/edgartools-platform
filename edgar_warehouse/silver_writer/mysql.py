@@ -111,8 +111,8 @@ def register(engine, spec, *, runtime_role):
             # Text/blob fields need bounded prefixes for InnoDB's key budget.
             # The original column predicate still verifies exact values.
             width = min(191, max(1, (3072 - 32 * len(spec["partition"])) // (4 * len(spec["partition"]))))
-            types = {c["name"]: specs.postgres_type(c["type"]) for c in spec["columns"]}
-            lengths = {name: width for name in spec["partition"] if types[name] in {"text", "bytea", "jsonb"}}
+            types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
+            lengths = {name: width for name in spec["partition"] if types[name] in {"text", "binary", "json"}}
             partition = Index("silver_partition", *(table.c[name] for name in spec["partition"]), mysql_length=lengths)
         shaped = digest(specs.shape(spec))  # a spec changed only in its links or words keeps its tables
         table.comment = "silver-shape:" + shaped

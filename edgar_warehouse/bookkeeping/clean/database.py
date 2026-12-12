@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-from edgar_warehouse.control_contract import DRIVERS, sets_up
+from edgar_warehouse.control_contract import DRIVERS, sets_up, runs_on
 
 from .config import Blocked, canonical
 
@@ -43,8 +43,7 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
     if engine.dialect.name == "mysql":
         from .mysql import migrate as migrate_selected
         return migrate_selected(engine, runtime_role=runtime_role, existing_only=existing_only, database_name=database_name)
-    if engine.dialect.name != "postgresql":
-        raise Blocked("Bookkeeping supports PostgreSQL/MySQL; SQL Server follows last")
+    runs_on("bookkeeping", engine.dialect.name)
     quote = engine.dialect.identifier_preparer.quote
     # The current schema, then any numbered change made after it.
     folder = Path(__file__).parent / "migrations"

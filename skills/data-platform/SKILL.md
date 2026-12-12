@@ -226,8 +226,10 @@ checks and points to the repository lifecycle script.
    `export EDGAR_RULES_ROOT=<that folder>`. Without it, the bundle reads its
    own read-only copy of the rules.
 
-3. **Engine and container.** Use the operator's selected database:
-   PostgreSQL, MySQL or SQL Server Express. Select **test** or **production**
+3. **Engine and container.** Use the operator's selected database, one
+   each store runs on ([STORES.md](STORES.md), "Which database each store
+   runs on": PostgreSQL or MySQL; SQL Server for the Change Journal
+   only). Select **test** or **production**
    separately. A request for all three means three independent targets. Keep
    that selection through database creation, schema initialization and domain
    operation; a PostgreSQL-only command is a runtime gap to repair, not a
@@ -259,11 +261,10 @@ checks and points to the repository lifecycle script.
 
    The private file sets `POSTGRES_PASSWORD`. For a PostgreSQL selection,
    MDM, RDM, Rules, Bookkeeping, the Change Journal and silver use this
-   container. A MySQL or SQL Server selection uses its own container for
-   those stores, subject to the runtime capability check above.
+   container. A MySQL selection uses its own container for those stores.
 
    Start MySQL only when the task names MySQL. Start SQL Server Express only
-   when the task names SQL Server. They are separate containers. Express is
+   for a Change Journal on SQL Server; the other stores refuse it. Express is
    limited to 10 GB per database.
 
    ```bash
