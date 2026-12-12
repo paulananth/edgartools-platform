@@ -1,7 +1,7 @@
 # refining-rules: Define one responsibility
 
 Type: task
-Status: open
+Status: claimed
 Priority: P2
 Blocked by: 01, 19, 25
 Labels: wayfinder:task
@@ -33,11 +33,35 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] List decisions, inputs and outputs owned here using current repository evidence.
-- [ ] Assign each overlapping responsibility one authoritative owner and a named handoff.
-- [ ] Demonstrate the boundary on a new mapping on an existing feed, a changed identifier rule and an unchanged delivery; link retained work rather than duplicating it.
+- [x] List decisions, inputs and outputs owned here using current repository evidence. [Decisions, artifacts and handoffs](../../../skills/mdm-engineering/REFINING-RULES.md#decisions-artifacts-and-handoffs) names the versioned revision, Mapping Documents and delimited before/after evidence. (2026-12-11 20:43 ET)
+- [x] Assign each overlapping responsibility one authoritative owner and a named handoff. Reconciled the skill, skills index, Data Platform route and reciprocal ownership rows. (2026-12-11 20:43 ET)
+- [x] Demonstrate the boundary on an existing-feed mapping, changed identifier rule and unchanged delivery. Linked the retained change, identifier evidence and replay under [Boundary walkthrough](#boundary-walkthrough). (2026-12-11 20:43 ET)
 - [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Learning → skill: [Decisions, artifacts and handoffs](../../../skills/mdm-engineering/REFINING-RULES.md#decisions-artifacts-and-handoffs) routes a change by what it changes: field mapping, Source Record Key, matching rule or no rule at all. Verified with the three retained cases. (2026-12-11 20:43 ET)
+
+## Answer
+
+Refining Rules owns the measured configuration revision for an existing
+part or matching policy. It carries the checked Rules revision, affected
+Mapping Documents and scoped evidence forward without discarding the prior
+version or run proof. The [responsibility table](../../../skills/mdm-engineering/REFINING-RULES.md#decisions-artifacts-and-handoffs)
+is authoritative; the [skills index](../../../skills/README.md) routes to
+it and the [shared ownership index](../../../skills/data-platform/OWNERSHIP.md#the-contract)
+records the handoffs. The repository entrypoint resolves to the MDM
+Engineering procedure via symlink; at baseline `64306e597` its content
+digest (`395a18bd…`) differed from the installed entrypoint (`3d096519…`).
+The installed copy was not exercised or changed.
+
+## Boundary walkthrough
+
+| Case | Decision and retained evidence |
+| --- | --- |
+| New mapping within a configured part | The [SEC Company field change](https://github.com/paulananth/edgartools-platform/pull/2313) added field mappings, revised the contract version and regenerated the source and Company Mapping Documents. The Record Key stayed the same. Refining Rules owns this revision, not a second onboarding; a genuinely new part still goes to Data Onboarding. |
+| Changed identifier rule | The [N-CEN adviser evidence](../../onboarding/sec.ncen/onboarding-log.md#part-2-advisers-and-their-links) distinguishes the new adviser part from the CRD matching behavior needed to join its Company records. The part is Data Onboarding's; the versioned matching refinement needs issuer and namespace evidence, record-movement proof and separate switch-on. The [existing Rules guard cases](../../../tests/unit/test_rules_change_guard.py) distinguish a revised rule version from a changed Source Record Key, which needs a new Dataset Contract code. |
+| Unchanged delivery | The [retained Ownership replay](59-data-operations-generic-verification.md#answer) recorded zero new files or runs per target and identical stored results and receipts on the same store generation. Data Operations reuses applicable qualification; Refining Rules does not reopen without a changed rule requirement. |
+
+This is a responsibility walkthrough using retained evidence. No new
+qualification load, provider action, Rules change or activation was needed.
 
 ## Completion evidence
 

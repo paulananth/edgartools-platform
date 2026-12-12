@@ -1,26 +1,36 @@
 ---
 name: refining-rules
-description: Refine an existing feed or domain within MDM Engineering using measured mapping, quality and matching-rule changes. Use data-onboarding for a new feed or domain.
+description: Measure and version an existing feed or domain's mapping, quality or matching-rule change within MDM Engineering. Use Data Onboarding for a new feed or independently new part; use Data Operations for an unchanged delivery or load recovery.
 ---
 
 # Refining rules within MDM Engineering
 
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
-> A subworkflow of [MDM Engineering](../mdm-engineering/SKILL.md). Use configuration before code;
-> this procedure owns changes to an existing feed's mapping, quality or matching
-> rules. Start at [Data Platform](../data-platform/SKILL.md) for setup.
+Use this configuration-first subworkflow of [MDM Engineering](../mdm-engineering/SKILL.md) to
+revise a configured part or matching policy. Start with [Data Platform](../data-platform/SKILL.md)
+for setup and [Data Onboarding](../data-onboarding/SKILL.md) for an independently
+new part without an existing contract, even when the feed already has other parts.
 
-Changes something **already live**: a feed with a rules file, or a domain
-with merge rules.
+## Decisions, artifacts and handoffs
 
-**Use the other skill when:**
-- the feed or domain has no rules file yet: use **data-onboarding**;
-- you are carrying out or operationally recovering a configured feed: use
-  **data-operations**; it uses Bookkeeping for run-control semantics and
-  Change Journal for receipt evidence;
-- you are changing run-control or completion semantics: use **bookkeeping**;
-- you are changing or interpreting journal receipts/events: use **change-journal**.
+Refining Rules owns the measured configuration change: take the current
+approved Rules and Mapping Document, the requested revision or applicable
+[Profiling comparison](../data-profiling/SKILL.md), and a pinned capture.
+Return the checked Rules revision, affected Mapping Documents, and a link
+to the scoped before/after evidence in the refining log. Keep the prior
+version, original run pins and proof available; a revised configuration does
+not rewrite an accepted batch or authorize a matching-rule switch-on.
+
+| Decision or artifact | Owner and handoff |
+|---|---|
+| New feed, independently new part, or new domain | [Data Onboarding](../data-onboarding/SKILL.md) takes retained findings and [Data Modeling](../data-modeling/SKILL.md)'s approved meaning and identity decisions. A new field mapping for an existing part stays in Refining Rules. |
+| Findings, delivery drift, and quality semantics | [Data Profiling](../data-profiling/SKILL.md) supplies the comparison. [Data Quality](../data-quality/SKILL.md#decisions-artifacts-and-handoffs) owns check meaning, measured defects and dispositions; Refining Rules applies the decided check or fix in the live configuration. |
+| Source Record Key versus matching rule | Apply approved identity semantics through the Dataset Contract or matching policy, respectively. A changed Record Key requires a new Dataset Contract code; changed matching behavior requires a new rule version and its own proof. The operator owns the [switch-on](../data-onboarding/LOAD.md#a-new-matching-rule). |
+| Missing reader or merge capability | Hand a demonstrated Source Extract gap to [Data Platform's custom parsing route](../data-platform/SKILL.md#6-custom-parsing) or a merge gap to [MDM Engineering](../mdm-engineering/SKILL.md), with the smallest reproducing evidence. Stay in configuration when it expresses the change. |
+| Execution steps, run state and receipt evidence | [Bookkeeping](../bookkeeping/SKILL.md) owns execution configuration and completion semantics; [Change Journal](../change-journal/SKILL.md) owns exact receipts. Pass the declared target or relevant run and receipt references, not revised execution semantics disguised as source mappings. |
+| Qualification load, recurring delivery or recovery | [Data Operations](../data-operations/SKILL.md) takes the checked configuration, exact Rules and reference pins, bounded capture and expected effects. It runs the applicable targets and verifies stored results. An unchanged delivery with no rule change stays with Data Operations and reuses applicable qualification. |
+| Catalog meaning and publication | Give [Data Catalog](../data-catalog/SKILL.md) the affected authoritative definitions and verified execution evidence, when applicable. |
 
 A failure, a surprise or two readings that disagree: find the root cause first, by the [five whys](../data-platform/ROOT-CAUSE.md), silently, and report the conclusion.
 
@@ -58,18 +68,11 @@ both in the log.
 
 ## Two targets: MDM and silver
 
-- **MDM target.** A change to a Dataset Contract, a quality check or a
-  merge rule changes what MDM receives or joins. Show the records it moves.
-- **Silver target.** A change to the `bookkeeping` section (the steps that
-  land silver) belongs to the Bookkeeping skill. A quality fix applies to
-  records before MDM; silver keeps the source's values.
-- **Which target a field belongs to.** Review a live contract's MDM fields
-  against data-onboarding's map rules ("Fields"): a date that usually changes
-  stays out of MDM unless it adds meaning to the entity or switches it on or
-  off; evidence about a transaction or a link goes on the silver row; another
-  kind's identifier stays out; a code's label belongs in RDM. Moving a field the
-  engine or a stored table reads (a column, a matching check) is engine work:
-  name each reader before you change the contract.
+- **MDM:** a Dataset Contract, quality check or matching-rule change must
+  show which source records or master results move.
+- **Silver:** refine existing source-value mappings and table specs here;
+  hand off execution-step changes to Bookkeeping. Silver does not store
+  master data as facts; use the agreed field and link model.
 
 ## Modes
 
@@ -278,11 +281,11 @@ record's effective time, not a field of the master.
 
 ### check and load
 
-Use [LOAD.md](../data-onboarding/LOAD.md) for the scoped check of the changed
-source. Run the owning tests for any changed Source Extract. The local commit
-guard checks changed merge and pipeline documents; CI checks the full Rules
-tree. Then load the change into a disposable store. Show what changes, record
-by record.
+Use [LOAD.md](../data-onboarding/LOAD.md#check-the-changed-rules-documents) for
+the scoped Rules check and run the owning tests for a changed Source Extract.
+Carry the checked revision to [Data Operations](../data-operations/SKILL.md)
+for the [disposable proof](../data-onboarding/LOAD.md#prove-the-configured-path).
+Compare stored results with the prior answer and link both from the refining log.
 
 A test of a source prepares with the keys the source itself declares for its
 `mdm.prepare` step, read from the rules file, never keys the test writes. A
@@ -300,9 +303,8 @@ on this machine (the same read, `normalize` and pair comparison) and count the r
 the wrong place to find one record that fails. An engine error names the key or path it failed on and never the value; an error
 that names nothing is the first defect, so fix its message before reproducing the failure.
 
-A changed rules file applies to new batches only. Data Operations carries out
-the feed run and operational recovery; Bookkeeping owns run-control and
-completion semantics, and Change Journal owns receipt evidence.
+A revised Rules file applies only to work submitted under that version; the
+original inputs and checks remain the evidence for an earlier run.
 
 ## When a command is missing
 
