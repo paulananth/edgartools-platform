@@ -1,7 +1,7 @@
 # refining-rules: Reconcile shared rules
 
 Type: task
-Status: open
+Status: resolved
 Priority: P2
 Blocked by: 02, 20, 26, 31
 Labels: wayfinder:task
@@ -33,11 +33,52 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Inventory each duplicated or conflicting instruction with its authoritative source and proposed disposition.
-- [ ] Align the local phase with the shared rule decision while preserving explicit operator boundaries.
-- [ ] Trace a routine path and a blocked path; confirm no new approval, provider access or switch-on authority was inferred.
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Inventory each duplicated or conflicting instruction with its authoritative source and proposed disposition. See [Inventory](#inventory). (2026-12-12 14:01 ET)
+- [x] Align the local phase with the shared rule decision while preserving explicit operator boundaries. Recorded in [Hard stops](../../../skills/mdm-engineering/REFINING-RULES.md#hard-stops) and [check and load](../../../skills/mdm-engineering/REFINING-RULES.md#check-and-load). (2026-12-12 14:01 ET)
+- [x] Trace a routine path and a blocked path; confirm no new approval, provider access or switch-on authority was inferred. See [Traces](#traces). (2026-12-12 14:01 ET)
+- [x] Publish the scoped change and evidence in [Reconcile Refining Rules with shared approval and proof gates](https://github.com/paulananth/edgartools-platform/pull/2614). All 216 scoped Hatchet checks passed, as did affected links, checklist and whitespace checks. (2026-12-12 14:02 ET)
+- [x] Learning → skill: [check and load](../../../skills/mdm-engineering/REFINING-RULES.md#check-and-load) separates checked configuration, proof for the exact revision, and operational handoff from switch-on. Verified by the two document traces. (2026-12-12 14:01 ET)
+
+## Answer
+
+Refining Rules owns the measured Rules delta, affected Mapping Documents and
+evidence for the exact revised version. Shared access and approval rules
+stay in their established homes; Refining Rules neither issues authority
+nor reports another phase complete. The repository entrypoint resolves to
+the MDM Engineering procedure. At baseline `f75b2d0e8` its SHA-256 began
+`d903eef0`; the installed copy began `3d096519` and was not modified.
+
+## Inventory
+
+| Concern | Conflict or duplication | Authority and disposition |
+| --- | --- | --- |
+| Approval and steward review | Workbook regeneration read like a second approval; the quality table assigned an exception before deciding it. | [Mapping Document review](../../../skills/data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog) records agreement after review under the standing rule. [Data Quality decide](../../../skills/data-quality/SKILL.md#decide-the-table-decides-ask-only-what-it-cannot) governs each fix and failure disposition. Route a genuinely new model decision to its owner. |
+| Activation | An instruction to switch on, and an example to edit `automatic_rules`, could turn proof into implied consent. | [Rule Activation Approval](../../../CONTEXT.md#language) and [A new matching rule](../../../skills/data-onboarding/LOAD.md#a-new-matching-rule) require the exact proven version and separate operator consent. A draft stays in steward review without that gate. |
+| Provider access, secrets and public evidence | The provider row and example implied default permission; “never read a secret” contradicted configured access. | [CLAUDE.md](../../../CLAUDE.md), “Commits, PRs and secrets”, governs. Use retained files by default, require permission per request, and direct missing credentials to private configuration. |
+| Configuration only | Unsupported checks and readers named code but not its separate scope or owner. | [Data Platform custom parsing](../../../skills/data-platform/SKILL.md#6-custom-parsing), Data Quality and MDM Engineering own the respective gaps. Record the demonstrated gap; this workflow does not authorize code. |
+| Local proof and scenario approval | Proof instructions were repeated with no exact scope, and the planted quality control could be mistaken for scenario approval. | [Configured proof](../../../skills/data-onboarding/LOAD.md#prove-the-configured-path) owns the Given–When–Then gate and disposable path. [Data Operations](../../../skills/data-operations/SKILL.md#decisions-artifacts-and-handoffs) owns load and independent readback; Refining Rules passes the pinned revision and expected effects. |
+| Completion | A checked configuration, changed processing identity or completed proof could read as permission to reprocess or report activation. | [CLAUDE.md](../../../CLAUDE.md), “Task checklists”, and the [Data Operations handoff](../../../skills/data-operations/SKILL.md#decisions-artifacts-and-handoffs) govern. Keep each earlier run's version and proof; distinguish checked, proved and handed off from activation, hosted load and publication. |
+
+## Traces
+
+- **Routine:** A reviewed field mapping changes no Record Key or matching
+  rule. From retained inputs, record the Mapping Document agreement as given,
+  change configuration and regenerate affected workbooks. Link the exact
+  revised Rules, pins and stored before/after comparison when Data Operations
+  returns the authorized disposable proof. The [retained Company mapping
+  change](https://github.com/paulananth/edgartools-platform/pull/2313) shows
+  the configuration and Mapping Document boundary; it does not serve as a
+  proof for a different revision.
+- **Blocked:** A proposed rule requires an unverified identifier meaning
+  and the only remaining evidence would require a provider request. Use
+  retained evidence first; without permission for that request, name the
+  blocker. A missing proof or exact-version switch-on consent keeps the
+  candidate off even if a mapping was reviewed. Missing credentials, if
+  needed, are set by the operator outside the chat.
+
+These are document traces, not new scenario tests, loads, access requests,
+code changes or activation. No operator decision is unresolved within this
+audit; an actual switch-on keeps its independent gate.
 
 ## Completion evidence
 
