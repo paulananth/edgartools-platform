@@ -8,6 +8,8 @@ from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 
+from edgar_warehouse.control_contract import runs_on
+
 from . import master_row
 
 BLOCK = 2000
@@ -809,10 +811,8 @@ class MySQL(Store):
 
 
 def open_store(engine) -> Store:
-    selected = {"postgresql": Postgres, "mysql": MySQL}.get(engine.dialect.name)
-    if selected is None:
-        raise ValueError("Mastering supports PostgreSQL and MySQL")
-    opened = selected(engine.raw_connection())
+    runs_on("mdm", engine.dialect.name)
+    opened = {"postgresql": Postgres, "mysql": MySQL}[engine.dialect.name](engine.raw_connection())
     if engine.dialect.name == "postgresql":
         opened.cursor.execute(f"set search_path to {SCHEMA}")
         opened.connection.commit()  # a session setting, kept past later rollbacks

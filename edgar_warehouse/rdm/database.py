@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from edgar_warehouse.control_contract import Blocked, canonical, sets_up
+from edgar_warehouse.control_contract import Blocked, canonical, sets_up, runs_on
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 CONTENT = ("code", "code_label", "level", "crosswalk_row", "code_set_usage", "code_set_hint")
@@ -22,8 +22,7 @@ def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_
         from .mysql_migration import migrate as migrate_mysql
 
         return migrate_mysql(engine, runtime_role=runtime_role, existing_only=existing_only, database_name=database_name)
-    if engine.dialect.name != "postgresql":
-        raise Blocked("RDM currently supports PostgreSQL and MySQL; other engines are deferred")
+    runs_on("rdm", engine.dialect.name)
     # The current schema, then any numbered change made after it.
     paths = [MIGRATIONS / "schema.sql", *sorted(MIGRATIONS.glob("[0-9]*.sql"))]
     quote = engine.dialect.identifier_preparer.quote

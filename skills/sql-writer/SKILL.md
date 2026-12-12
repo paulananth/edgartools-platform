@@ -1,6 +1,6 @@
 ---
 name: sql-writer
-description: Render SQL for the database named by a connection. Use SQLAlchemy or SQLGlot so PostgreSQL, MySQL and SQL Server Express get their own dialect. Use when a skill or command must create a table, a migration statement, or a query on more than one engine. Do not paste SQL into a skill.
+description: Render SQL for the database named by a connection. Use SQLAlchemy or SQLGlot so each database a store runs on gets its own dialect. Use when a skill or command must create a table, a migration statement, or a query on more than one engine. Do not paste SQL into a skill.
 ---
 
 # SQL writer
@@ -8,7 +8,7 @@ description: Render SQL for the database named by a connection. Use SQLAlchemy o
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
 This skill renders SQL. It does not store SQL. A skill that needs a statement
-for PostgreSQL, MySQL, or SQL Server Express calls this skill. The statement
+for more than one database calls this skill. The statement
 is compiled for the connection's dialect and then run. It is not copied into
 the skill text.
 
@@ -78,7 +78,7 @@ Report the missing implementation until that complete path works.
 | `mysql` | `mysql` | `mysql` |
 | `mssql` | `mssql` | `tsql` |
 
-SQL Server Express uses the `mssql` dialect. The 10 GB limit is an edition limit, not a different SQL dialect.
+SQL Server (the Change Journal only) uses the `mssql` dialect.
 
 ## What this skill does not do
 

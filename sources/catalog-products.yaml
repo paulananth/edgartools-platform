@@ -1,0 +1,24 @@
+# The data products the catalog publishes, and the words a technical name is shown with (rules catalog publish).
+# A product is a domain's master record and the datasets that fill it (`master: true`), or the silver tables it names
+# with the ones it takes as input ports (`tables` and `inputs`); each named table is a member of the product's domain.
+words: {sec: SEC, gleif: GLEIF, nport: N-PORT, iapd: IAPD, adv: ADV, openfigi: OpenFIGI, figi: FIGI, thirteenf: 13F}
+products:
+  company_master:
+    display_name: Company master
+    domain: company
+    type: DATASET
+    description: The mastered legal entity and the datasets that fill it.
+    master: true
+  security_master:
+    display_name: Security master
+    domain: security
+    type: DATASET
+    description: The mastered instrument, and the datasets that fill it.
+    master: true
+  company_fundamentals:
+    display_name: Company fundamentals
+    domain: company
+    type: DERIVED_DATA
+    description: Filed figures, standard line items, and fundamental measures for one subject.
+    tables: [company_fact, company_line_item, company_line_item_input, company_measure, company_measure_input]
+    inputs: [company_fact, company_line_item]

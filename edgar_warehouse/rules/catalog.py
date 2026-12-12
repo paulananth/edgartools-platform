@@ -61,9 +61,6 @@ SILVER, RDM, CODE_SETS = "silver", "rdm", "code_sets"
 JOURNAL, JOURNAL_SCHEMA, JOURNAL_TABLE = "journal", "change_journal", "processed_files"
 TEXT = "STRING"  # the catalog shows what a value means, not a database type
 GOLD, SILVER_MARK = "Certification.Gold", "Certification.Silver"
-# The silver tables of a company's filed figures, its standard line items and its measures, each with its inputs.
-FUNDAMENTALS = ("company_fact", "company_line_item", "company_line_item_input", "company_measure",
-                "company_measure_input")
 # The kinds of an identity: the domain whose glossary holds the term, for a heading
 # that does not start with a domain's display name (ticket 158, ticket 159).
 KIND_HOME = {"Adviser": "company", "Audit Firm": "company", "Fund Company": "company",
@@ -350,14 +347,35 @@ def _pipeline_service_name(scope: str, owner: str) -> str:
     return f"{PIPELINES_SERVICE}-{scope}-{owner.replace('.', '-')}"
 
 
-_VISIBLE_WORDS = {"sec": "SEC", "gleif": "GLEIF", "nport": "N-PORT", "iapd": "IAPD",
-                  "adv": "ADV", "openfigi": "OpenFIGI", "figi": "FIGI", "thirteenf": "13F"}
+PRODUCTS = "catalog-products.yaml"
+PRODUCT_KEYS = {"display_name", "domain", "type", "description", "master", "tables", "inputs"}
 
 
-def _visible_name(raw: str) -> str:
+def _catalog_products(root: Path) -> dict:
+    """`sources/catalog-products.yaml`: the data products and the display words. No file, no product and no word."""
+    path = files.sources_root(root) / PRODUCTS
+    body = files.load(path) if path.is_file() else {}
+    if not isinstance(body, dict) or set(body) - {"words", "products"}:
+        raise CatalogError(f"{path}: holds `words` and `products`")
+    words, products = body.get("words") or {}, body.get("products") or {}
+    if not isinstance(words, dict) or not isinstance(products, dict):
+        raise CatalogError(f"{path}: holds `words` and `products`")
+    for name, product in products.items():
+        if (not isinstance(product, dict) or set(product) - PRODUCT_KEYS
+                or not all(isinstance(product.get(key), str) and product[key]
+                           for key in ("display_name", "domain", "type", "description"))
+                or product.get("type") not in ("DATASET", "DERIVED_DATA")
+                or bool(product.get("master")) == bool(product.get("tables"))
+                or not set(product.get("inputs") or []) <= set(product.get("tables") or [])):
+            raise CatalogError(f"{path}: product {name} has a display name, domain, type (DATASET or DERIVED_DATA) and "
+                               "description, and is `master: true` or names its `tables` and the `inputs` among them")
+    return {"words": {str(k).lower(): v for k, v in words.items()}, "products": products}
+
+
+def _visible_name(raw: str, words: dict) -> str:
     """A short label for the catalog canvas. The technical name stays the identity."""
     parts = raw.replace(".", " ").replace("-", " ").replace("_", " ").split()
-    return " ".join(_VISIBLE_WORDS.get(part.lower(), part.capitalize()) for part in parts)
+    return " ".join(words.get(part.lower(), part.capitalize()) for part in parts)
 
 
 PROVIDERS = files.PROVIDERS
@@ -388,12 +406,13 @@ def _providers(root: Path, sources: dict[Path, dict]) -> dict[str, str]:
 
 
 def _pipeline_services(pipelines: list[dict], root: Path, providers: dict[str, str]) -> list[dict]:
+    words = _catalog_products(root)["words"]
     by_name = {}
     for pipeline in pipelines:
         by_name.setdefault(pipeline["service"], pipeline)
     digest = rules_digest(root) if by_name else ""
     return [{"name": name,
-             "displayName": _visible_name(pipeline["name"].split(":", 2)[1]),
+             "displayName": _visible_name(pipeline["name"].split(":", 2)[1], words),
              "serviceType": "CustomPipeline",
              "description": "Configured source and standalone pipeline definitions; "
                             f"rules digest `{digest}`. "
@@ -434,10 +453,10 @@ def _is_step(pipeline: dict) -> bool:
     return pipeline["name"].count(":") == 3
 
 
-def _step_pipelines(pipeline: dict, target: dict) -> list[dict]:
+def _step_pipelines(pipeline: dict, target: dict, words: dict) -> list[dict]:
     """One Pipeline per step a steward can see fail, each carrying that step as its task."""
     return [{"name": f"{pipeline['name']}:{step['name']}",
-             "displayName": f"{_visible_name(step['name'])}: {pipeline['displayName']}",
+             "displayName": f"{_visible_name(step['name'], words)}: {pipeline['displayName']}",
              "service": pipeline["service"],
              "description": f"Step `{step['name']}` of {pipeline['displayName']}: "
                             f"{STEWARD_STEPS.get(step['operation'], RUN_FILE_READ)}. "
@@ -452,6 +471,7 @@ def _step_pipelines(pipeline: dict, target: dict) -> list[dict]:
 
 def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str]) -> list[dict]:
     """Native catalog pipelines for every declared source and standalone target."""
+    words = _catalog_products(root)["words"]
     owners = {}
     result = []
     for folder, scope, filename in ((files.sources_root(root), "source", "source.yaml"),
@@ -491,7 +511,7 @@ def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str])
                     raise CatalogError(f"Pipeline service name collision for {service_name}")
                 pipeline = {"name": f"{scope}:{path.parent.name}:{name}",
                             "displayName": pipeline_metadata.get("display_name")
-                            or f"{_visible_name(path.parent.name)} {_visible_name(name)}",
+                            or f"{_visible_name(path.parent.name, words)} {_visible_name(name, words)}",
                             "service": service_name,
                             "description": f"Configured {scope} `{path.parent.name}`, target `{name}`. "
                                            f"Definition only; approval, activation and runs are separate. "
@@ -500,7 +520,7 @@ def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str])
                             "pipelineLocation": _location(root, path), "tasks": tasks}
                 result.append(pipeline)
                 if scope == "source":
-                    result += _step_pipelines(pipeline, target)
+                    result += _step_pipelines(pipeline, target, words)
     return result
 
 
@@ -847,10 +867,11 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
         if edge["to"] in kind_tables:
             membership[edge["from"]].add(kind_tables[edge["to"]])
     present = {_table_name(table) for table in tables}
+    configured = _catalog_products(root)["products"]
     for table in tables:
-        name = _table_name(table)
-        if table["name"] in FUNDAMENTALS:
-            membership[name].add("company")
+        for product in configured.values():
+            if table["name"] in (product.get("tables") or []):
+                membership[_table_name(table)].add(product["domain"])
     memberships = [{"table": name, "domains": sorted(domains_)} for name, domains_ in sorted(membership.items()) if name in present and domains_]
     certifications = []
     for table in tables:
@@ -880,26 +901,21 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
         prefix = fqn(SERVICE, MDM, MASTER_RECORDS, domain)
         return sorted(name for name, domains_ in membership.items()
                       if domain in domains_ and (name == prefix or f".{SOURCES}." in name) and name in present)
-    facts = sorted(name for name in membership if name.endswith(FUNDAMENTALS) and "company" in membership[name])
-    company_assets = subject_assets("company")
-    security_assets = subject_assets("security")
-    products = [
-        {"name": "company_master", "displayName": "Company master", "domains": ["company"],
-         "dataProductType": "DATASET",
-         "description": "The mastered legal entity and the datasets that fill it.",
-         "tables": company_assets,
-         "inputs": [name for name in company_assets if f".{SOURCES}." in name]},
-        {"name": "security_master", "displayName": "Security master", "domains": ["security"],
-         "dataProductType": "DATASET",
-         "description": "The mastered instrument, and the datasets that fill it.",
-         "tables": security_assets,
-         "inputs": [name for name in security_assets if f".{SOURCES}." in name]},
-        {"name": "company_fundamentals", "displayName": "Company fundamentals", "domains": ["company"],
-         "dataProductType": "DERIVED_DATA",
-         "description": "Filed figures, standard line items, and fundamental measures for one subject.",
-         "tables": facts,
-         "inputs": [name for name in facts if name.endswith(("company_fact", "company_line_item"))]},
-    ]
+    products = []
+    for name, product in configured.items():
+        domain = product["domain"]
+        if domain not in {item["name"] for item in domains}:
+            raise CatalogError(f"Data product {name} names {domain}, which is not a published domain")
+        if product.get("master"):
+            assets = subject_assets(domain)
+            inputs = [asset for asset in assets if f".{SOURCES}." in asset]
+        else:
+            assets = sorted(asset for asset in membership if asset.endswith(tuple(product["tables"]))
+                            and domain in membership[asset])
+            inputs = [asset for asset in assets if asset.endswith(tuple(product.get("inputs") or []))]
+        products.append({"name": name, "displayName": product["display_name"], "domains": [domain],
+                         "dataProductType": product["type"], "description": product["description"],
+                         "tables": assets, "inputs": inputs})
     for product in products:
         identity = identity_of.get(product["domains"][0])
         product["tags"] = [identity] if identity else []

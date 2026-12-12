@@ -2,7 +2,7 @@
 any table is made from it.
 
 The spec does not depend on the store: types are the logical types profiling
-reports, and each sink maps them to its own (`POSTGRES` here).
+reports, each a store-neutral silver type (`SILVER_TYPES` here) that each store maps to its own.
 """
 
 from __future__ import annotations
@@ -25,34 +25,34 @@ LOAD_MODES = ("append", "upsert", "snapshot")
 LOADED_AT = "loaded_at"  # the as-at column the writer adds when no source column holds it
 NAME_BYTES = 63  # PostgreSQL cuts longer names silently; two long names could become one
 
-# Profiling's logical types (DuckDB's names) and the PostgreSQL type each lands
+# Profiling's logical types (DuckDB's names) and the store-neutral silver type each lands
 # as. Integers are never narrower than BIGINT (CLAUDE.md, schema conventions);
-# an integer wider than BIGINT keeps every digit as numeric. Nested values are jsonb.
-POSTGRES = {
+# an integer wider than BIGINT keeps every digit as numeric. Nested values are json.
+SILVER_TYPES = {
     "BOOLEAN": "boolean",
     "TINYINT": "bigint", "SMALLINT": "bigint", "INTEGER": "bigint", "BIGINT": "bigint",
     "UTINYINT": "bigint", "USMALLINT": "bigint", "UINTEGER": "bigint",
     "UBIGINT": "numeric(20,0)", "HUGEINT": "numeric(39,0)", "UHUGEINT": "numeric(39,0)",
-    "FLOAT": "double precision", "DOUBLE": "double precision",
-    "VARCHAR": "text", "UUID": "uuid", "BLOB": "bytea",
+    "FLOAT": "double", "DOUBLE": "double",
+    "VARCHAR": "text", "UUID": "uuid", "BLOB": "binary",
     "DATE": "date", "TIME": "time", "TIMESTAMP": "timestamp",
     "TIMESTAMP WITH TIME ZONE": "timestamp with time zone", "INTERVAL": "interval",
-    "JSON": "jsonb",
+    "JSON": "json",
 }
 _DECIMAL = re.compile(r"^DECIMAL\((\d+),(\d+)\)$")
 _NESTED = re.compile(r"^(STRUCT|MAP|UNION)\(|\[\d*\]$")
 
 
-def postgres_type(logical: str) -> str:
-    """The PostgreSQL type a logical type lands as; an unknown type is refused, never read as text."""
-    found = POSTGRES.get(logical)
+def silver_type(logical: str) -> str:
+    """The store-neutral silver type a logical type lands as; an unknown type is refused, never read as text."""
+    found = SILVER_TYPES.get(logical)
     if found:
         return found
     decimal = _DECIMAL.match(logical.replace(" ", ""))
     if decimal:
         return f"numeric({decimal[1]},{decimal[2]})"
     if _NESTED.search(logical):
-        return "jsonb"
+        return "json"
     raise Blocked(f"No silver type for {logical!r}: name the logical type in the spec")
 
 
@@ -75,7 +75,7 @@ def check(spec: dict) -> dict:
         names.append(_name(column["name"], "column"))
         if not isinstance(column["type"], str):
             raise Blocked(f"Column {column['name']}: type is a logical type name")
-        postgres_type(column["type"])
+        silver_type(column["type"])
         for field in ("definition", "source"):
             _words(column.get(field), f"column {column['name']} {field}")
         if column.get("sensitivity") not in (None, "none", "personal", "sensitive_personal"):
