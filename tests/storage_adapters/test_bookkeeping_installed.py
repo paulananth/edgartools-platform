@@ -32,7 +32,7 @@ assert not names & set({DOMAIN!r})
             mine = ("control",) if owner.dialect.name != "mysql" else ("control_bookkeeping", "control_change_journal")
             with store_databases(owner, *mine) as (prefix, stores):
                 if owner.dialect.name == "mysql":
-                    wheel = next((root / "dist").glob("edgartools_bookkeeping-*.whl"))
+                    wheel = next((root / "dist").glob("bezalel_bookkeeping-*.whl"))
                     added = subprocess.run(["uv", "pip", "install", "--python", str(python),
                                             "bezalel-bookkeeping[mysql] @ " + wheel.as_uri()],
                                            capture_output=True, text=True, timeout=60)
