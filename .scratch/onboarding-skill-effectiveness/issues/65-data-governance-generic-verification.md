@@ -1,7 +1,7 @@
 # data-governance: Specify generic verification
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 05, 17, 64
 Labels: wayfinder:task
@@ -33,13 +33,13 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation.
-- [ ] Use the existing generic path to derive expected governed nodes and edges from configuration and compare destination readback, excluding plumbing and marking unverified outcomes.
-- [ ] Record stored outcomes, affected checks and limitations; no mock-call-only, static-text or tautological proof.
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation. The operator said “approve all four go ahead” for [S1–S4](#approved-scenarios), limited to isolated verification with no provider requests or shared-store writes. (2026-12-13 14:48 ET)
+- [x] Use the existing generic path to derive expected governed nodes and edges from configuration and compare destination readback, excluding plumbing and marking unverified outcomes. [Answer](#answer): 17 directed edges matched and the reversed input was rejected. (2026-12-13 14:48 ET)
+- [x] Record stored outcomes, affected checks and limitations; no mock-call-only, static-text or tautological proof. Native GET readback and the retained disposable PostgreSQL failure and recovery evidence support separate claims. (2026-12-13 14:48 ET)
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2647); local Markdown links, checklist, timestamps and whitespace passed. (2026-12-13 14:48 ET)
+- [x] Learning → skill: none. The existing [lineage evidence rule](../../../skills/data-governance/LINEAGE.md#coverage-and-evidence-gaps) already separates configured intent, stored metadata and verified execution. (2026-12-13 14:48 ET)
 
-## Proposed scenarios — awaiting approval
+## Approved scenarios
 
 Use `origin/main` at `f2d488161`. The installed entrypoint differs from
 the repository entrypoint; the installed lineage contract matches.
@@ -65,8 +65,43 @@ gap rather than substituting a fake API. If refreshed run evidence is
 needed, limit it to the existing invented fixture and disposable stores.
 No provider requests, shared-store writes, resets, hosted actions or
 changes to runtime, live Rules or existing catalog assets are in scope.
-Do not implement or execute these scenarios until the operator approves
-them.
+The approval covers exactly S1–S4 and the read-only reversed-edge check.
+
+## Answer
+
+Derive the selected graph from the expanded target, its inputs and declared
+outputs, independently of the catalog planner. Run the existing planner and
+compare directed pairs of fully qualified node identities with native
+Pipeline lineage GETs, one hop in both directions. Check the target summary
+Pipeline separately from its step Pipelines. Use scoped run and destination
+evidence, not the presence of a native edge, to decide whether a run verified
+the output.
+
+| Scenario | Observed result |
+| --- | --- |
+| S1 — Governed input | The `submissions` feed and `company_tickers_exchange` reference each pointed to `combine`. The Company mastering graph matched all 7 expected edges and its target summary Pipeline carried none. Reversing only the expected submissions edge produced one missing and one extra edge against both the plan and native readback. Nothing was mutated. |
+| S2 — Transient intermediate | The plan and native step graph excluded `main`, `catalog` and `processed` as steward steps. The transient reads were not new inputs on the native graph. The path kept `combine` → `records` → prepared Company dataset → `merge`, and the merge outputs to Company and Change Journal. |
+| S3 — Failed processing step | Native metadata contained the configured `land_nd_holding` → `insider_position` edge. The retained failed attempt showed the run still open, 2 verified owner and 2 transaction rows, and 0 holdings or processed-file receipts for its delivery. That edge establishes intent, not a verified holding output; earlier verified effects still stand. |
+| S4 — Trusted output | The retained proof finished the original Silver run, matched 2 holding rows and 2 exact processed-file receipts, and created 0 replacement runs. The independently read native projection matched all 10 expected Silver and Journal output edges across the five landings; the summary Pipeline had no edges and there was no `processed` step Pipeline. The 10 edges are configured output associations, not 10 executed effects or receipts. |
+
+One loopback Hatchet task (`4eb99bc0-ae9e-405e-92ad-78c380dfa63f`)
+ran the actual [`catalog.plan`](../../../bezalel/rules/catalog.py) and
+read-only OpenMetadata 2.0.7 GETs. Ten selected installed metadata inputs
+matched the authoring configuration semantically. The readback matched
+eight scoped step Pipelines and both summary Pipelines, with no missing,
+extra or unresolved edges in the compared sets. It used the existing local
+catalog; it sent no publish, status update, provider request or other write.
+
+The [retained disposable store proof](59-data-operations-generic-verification.md#answer)
+is execution evidence for its own pinned revision (`5345b04d7`) and frozen
+capture, not a new run or current-version qualification. Its loader
+summaries independently identify the refusal and completion of one open
+Ownership Silver run with zero new work. No catalog snapshot was taken in
+the historical failed attempt; today's readback confirms metadata, not a
+historical catalog status or per-attempt execution history. Scope is Company
+mastering lineage and Ownership Silver output edges, not all targets,
+catalog layers, column lineage or live Rules. No capability gap was found
+in the scoped verification.
 
 ## Completion evidence
 
