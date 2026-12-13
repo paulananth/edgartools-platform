@@ -151,7 +151,7 @@ line, terminal output, repository file or PR. See
 
 ### Upgrade the local server
 
-Check the target release's official upgrade guide and compatibility requirements before changing image pins. For the 2.0.7 server, PostgreSQL 15+ and Elasticsearch 9.x are supported (9.3.0 recommended); run the metadata database migration before starting the new server.
+Check the target release's official upgrade guide and compatibility requirements before changing image pins. For the 2.0.7 server, PostgreSQL+ and Elasticsearch 9.x are supported (9.3.0 recommended); run the metadata database migration before starting the new server.
 
 Back up the metadata database outside the repository and validate the dump with `pg_restore --list`. Preserve the `db-data` and `es-data` volumes. A pre-upgrade dump is only for rollback: restore it into a clean database and start the matching source-version server. Never restore an old-version dump over the migrated database or run an older server against the upgraded schema.
 
@@ -241,8 +241,8 @@ Four deletions have their own behavior on 2.0.7:
   plan's own `data_class.*` tags are deletable, and they go before the
   `data_class` classification that holds them.
 - **A PipelineService the plan dropped is still owned.** A service absent from
-  the current plan but serving the same rules namespace was retired by the
-  rules change; it goes with the rest of the owned services.
+  the current plan but serving the same rules namespace is no longer in the
+  rules; it goes with the rest of the owned services.
 
 Capture the per-load quality results before deleting anything that holds them.
 A reset without a captured copy destroys evidence that no publish can

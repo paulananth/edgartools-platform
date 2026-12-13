@@ -92,7 +92,7 @@ first attempt produced.
    when the result is wanted in the catalog.
 
 **Measurement.** A disposable resume was measured (ET) over
-invented source files in a disposable PostgreSQL 16 container, with no
+invented source files in a disposable PostgreSQL container, with no
 provider data: `tests/integration/test_quality_recovery_postgres.py`. Two
 interruption shapes were exercised — a receipt reported and not admitted, and
 a receipt written whose report was lost — and both resumed to a complete run
@@ -150,7 +150,7 @@ today's authoring document may have changed.
 | Worker runtime changed | A run pins each profile's runtime at its first completed unit; a different runtime is refused. Run the pinned runtime, or submit new work. |
 | Output written, report lost | Once the lease expires, a worker reclaims the unit and reconciles its earlier effect before writing. |
 | Rules retired or authoring YAML changed | Resume from the frozen export. Recover its exact bytes if missing; the live active version cannot replace it. |
-| Unknown/legacy run id | Use bounded fresh run discovery. Legacy history is not imported; submit new work when no fresh run exists. |
+| Unknown run id | Use bounded run discovery; submit new work when no run is found. |
 | Compacted run | Retain its summary, references and checkpoints as audit evidence. Compacted runs cannot resume. |
 
 Pass lease proof separately from business payloads. Database time, fencing

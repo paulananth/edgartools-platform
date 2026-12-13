@@ -53,7 +53,7 @@ Bookkeeping installation needs its `mysql` extra for MySQL; an independent
 Change Journal installation needs its selected `mysql` or `sqlserver` extra.
 Provision separate owners and restricted runtime roles, retaining the
 environment's ownership checks; do not adopt another workstream's databases.
-Missing store configuration never falls back to a legacy store, another
+Missing store configuration never falls back to another
 store's URL, or a guessed database name.
 
 Six stores live in three databases, each store in its own schema: the **data database** holds `mdm`, `rdm` and `silver` (what

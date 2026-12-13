@@ -7,8 +7,6 @@ to Person/ADV. Shared recovery work necessary for Company remains in scope.
 This document is a delivery gate, not a claim of implementation.
 
 [Accepted Company Q1–Q14](company-policy.md) now govern this milestone.
-[Claude handoff reconciliation](design-reconciliation-2026-09-19.md) records
-the accepted assessment-coverage gate and implementation order.
 
 ## Local milestone
 

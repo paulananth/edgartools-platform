@@ -134,4 +134,4 @@ PG16_SERVER=pgserver LC_ALL=C uv run --no-sync pytest \
 ```
 
 Install `pgserver` deliberately with `uv pip install pgserver` for the local
-PG16 backend; CI uses the required PostgreSQL 16 Docker fixture.
+PG16 backend; CI uses the required PostgreSQL Docker fixture.

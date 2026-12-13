@@ -15,8 +15,6 @@ The CLI entry is `edgar_warehouse/cli.py`; configured execution is
 
 `mdm` exposes init, prepare-capture, build-lookups and steward split. Mastering work is submitted through configured
 Bookkeeping capabilities (`mdm.prepare`, `mastering.merge`).
-Do not revive retired `mdm mastering`, warehouse batch commands, or parsers
-by copying a historical example.
 
 Person feed 1 has an approved Dataset Contract and matching/classification
 rules; a full Person acquisition/preparation reader is still separate work.
@@ -41,7 +39,7 @@ checks, retaining logs and JUnit results. It is the long, whole-suite run: for
 everyday work, run the affected tests locally and let CI run everything
 (operator, 2026-09-29); run this only when it is the evidence asked for. Each suite has a five-minute budget. PostgreSQL skips,
 missing test cases, a timeout or a missing prerequisite leave `qualified`
-false. Fixtures create disposable PostgreSQL 16 stores and restricted runtime
+false. Fixtures create disposable PostgreSQL stores and restricted runtime
 roles and remove their own stores on completion. Hosted credentials are unused.
 
 The new bounded cohort uses the repository's unchanged Company and Person

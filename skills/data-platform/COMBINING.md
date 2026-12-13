@@ -284,7 +284,7 @@ and merge. Finalize only after every declared step is verified.
 
 ## Qualification boundary
 
-The installed PostgreSQL 16 combined-records trial reads two artifacts,
+The installed PostgreSQL combined-records trial reads two artifacts,
 orders/deduplicates their aliases, combines them with the primary rows, then
 prepares and merges them with independent verifiers and destination fencing.
 It retains the original installed trials.

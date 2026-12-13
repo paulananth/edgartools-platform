@@ -72,7 +72,7 @@ A contract may use no other domain term (acceptance check 7).
   Production merges read only `mdm`, pinned by digest.
 - **Proving Run merges happen beside the Rules Database** (ticket 06 Q3–Q4),
   in a throwaway database created for the run and dropped after it, never in
-  production. The prototype used a throwaway Postgres 16 container for this.
+  production. The prototype used a throwaway Postgres container for this.
 
 ### 4.2 Lifecycle
 
@@ -750,7 +750,7 @@ tests:
   database; Postgres starts only if a case has `merge:` (ticket 05 Q2). Merge
   cases need a local Docker daemon; on macOS the runner uses Colima's socket
   unless `DOCKER_HOST` is set. Merge
-  cases need a throwaway Postgres 16 (§4.1). The prototype measured about 10–15 s for one case,
+  cases need a throwaway Postgres (§4.1). The prototype measured about 10–15 s for one case,
   including container start, with a 60 s readiness limit. Research 03 saw
   an 8 s wait fail 4 of 7 runs on Colima.
 - **A snapshot is optional**: a regression net, not intent. A changed
@@ -867,26 +867,14 @@ with no network, plus an explicit loopback allowance for the test Postgres.
 
 ## 20. Mapping Document
 
-`source mapdoc` generates it from the contract and the adapter block. It has
-one table per silver table, with these columns:
-- the silver column and its type;
-- where the value comes from in the Bronze Artifact (primitive and path,
-  **custom** marked);
-- where it goes in MDM: record key, identifier, field, identity kind, or
-  *evidence only*.
-
-It ends with the MDM kind and the **custom fraction** (check 11). It is never
-hand-written, so it cannot drift from what runs.
-
-**Superseded in part (operator, 2026-09-28, rules skill ticket 11).** The
-Mapping Document is a spreadsheet (`MAPPING.xlsx` per source, `<kind>.xlsx`
-per kind), generated from the rules (`edgar-warehouse rules mapdoc write`)
-and then changed by stewards. A steward's change becomes rules only when
-Claude applies it to the rules files and a rules version with it is
-approved; the steward approves their own change. The Notes sheet is the
-stewards' own. `rules mapdoc check` fails when a workbook differs from its
-rules, so it still cannot drift from what runs. The Data Catalog is
-published one way from the rules to OpenMetadata.
+The Mapping Document is a spreadsheet (`MAPPING.xlsx` per source, `<kind>.xlsx`
+per kind), generated from the rules (`edgar-warehouse rules mapdoc write`) and
+then changed by stewards. A steward's change becomes rules only when Claude
+applies it to the rules files and a rules version with it is approved; the
+steward approves their own change. The Notes sheet is the stewards' own.
+`rules mapdoc check` fails when a workbook differs from its rules, so it cannot
+drift from what runs. The Data Catalog is published one way from the rules to
+OpenMetadata.
 
 ## 21. Acceptance checks
 

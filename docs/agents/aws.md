@@ -58,8 +58,7 @@ Important differences:
   - `sec_platform_runner_execution`
   - `sec_platform_runner_task`
   - `sec_platform_runner_step_functions`
-- Do not create runner access keys. Runtime and deployment use IAM roles; the former
-  `edgartools-<env>-runner-credentials` empty container is retired.
+- Do not create runner access keys. Runtime and deployment use IAM roles.
 
 ## AWS Infra Flow
 
@@ -128,16 +127,14 @@ MDM runtime writes use Snowflake Postgres through `DATA_URL` (the data database 
 - `edgartools-<env>/mdm/postgres_dsn`
 - `edgartools-<env>/mdm/snowflake`
 
-The unused, never-populated `mdm/neo4j` and `mdm/api_keys` containers are
-retired. Use `scripts/ops/delete_unused_aws_secrets.py` for reviewed cleanup;
+An unused secret is removed with `scripts/ops/delete_unused_aws_secrets.py` after review;
 its apply mode requires reconciled Terraform state and live no-use evidence.
 
 Populate the MDM PostgreSQL DSN with the Snowflake Postgres `application` role DSN:
 
 Write it to the secret `<prefix>/mdm/postgres_dsn` with `aws secretsmanager put-secret-value`, the value read from stdin and never printed.
 
-MDM CLI commands (MDM only; the legacy MDM commands are deleted,
-platform validation slice 2a):
+MDM CLI commands (MDM only):
 
 ```bash
 edgar-warehouse mdm init --application-role <runtime-role>

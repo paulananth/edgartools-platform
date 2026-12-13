@@ -211,7 +211,7 @@ database, not a production initialization. Use the existing SQL client; execute
 the seed first, then take initial expected-row readbacks. Execute the mutation
 only at the CDC step after the approved mirror's initial snapshot completes.
 Each block uses one schema list for all layers. For a local fixture-only test,
-run them in order on disposable PostgreSQL 16 and verify both readbacks; that
+run them in order on disposable PostgreSQL and verify both readbacks; that
 does not qualify Snowflake or Iceberg. The SQL is kept here rather than adding
 another script or command to the platform.
 

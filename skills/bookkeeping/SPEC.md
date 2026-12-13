@@ -4,15 +4,12 @@ Current acquisition status: the active feeds are those a source document
 declares under `acquisition.feeds` (`edgar-warehouse plan resolve-feed`); see
 Examples.
 
-The complete supplied plan is the objective. **The current implementation does not yet replace every
-legacy caller or qualify a production cutover.**
-
 ## Implemented boundary
 
 `edgar_warehouse.bookkeeping.clean` uses only its own control-store connection;
 configure it through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
-The PostgreSQL 16 control schema has exactly
+The PostgreSQL control schema has exactly
 five tables: `pipeline_run`, `work_item`, `lease`, `checkpoint`, and
 `journal_outbox`. Migration checksums live in a schema comment, so they do
 not add a sixth control table. No old history or checkpoints are imported.
@@ -323,10 +320,7 @@ and raw error text; keep `items[].error` within Bookkeeping.
 
 Activation of mappings requires the separately selected governance duty.
 A source with a feed of its own declares its acquisition authority in Rules;
-one that reads files another source's feed captures declares none. Neither
-needs a legacy registry connection. The explicit `Rules.activate` Python
-legacy registry argument remains for original-stack handoffs. No real rule
-versions are approved or activated by this implementation task.
+one that reads files another source's feed captures declares none.
 
 ## Rules for changing a control operation
 
@@ -368,7 +362,7 @@ processing version drift, zero work, retention, actual Merge Stage commits,
 and publication verification failure/recovery. Source files validate against
 the same control contract; an unseen source runs without registry edits.
 
-The canonical local PostgreSQL 16 instance was provisioned with empty
+The canonical local PostgreSQL instance was provisioned with empty
 `bookkeeping` and `rules` stores, restricted runtime logins, and NOLOGIN
 owners. Its control schema has five tables and zero runs; Rules has zero
 versions. Acceptance fixtures use separate disposable containers, not these
@@ -377,32 +371,6 @@ stores. No AWS state, old Bookkeeping data or active Rules versions were changed
 New submissions print their durable run id on stderr before execution while
 leaving result stdout as JSON. `bookkeeping runs` is bounded and also lets an
 operator find the root after a lost submission acknowledgement.
-
-Still required before the supplied plan is complete:
-
-1. Convert all existing warehouse orchestration, source discovery/parse, silver,
-   legacy MDM and MDM RunCoordinator callers. They currently retain
-   their old control interfaces. The fresh runner is an additional path, not
-   a completed replacement.
-2. Reconstruct each source's document worklists and tracking scope from source-owned
-   immutable manifests. Do not relocate source records into the five control
-   tables or import old control checkpoints.
-3. Bind capture acquisition fences and parse/silver/gold operations to shared
-   capability descriptors, preserving current stage order and entry points.
-   `artifact.copy` must not be presented as provider API capture or parsing.
-   Version 2 supplies stage-specific worklists and verified-output input
-   chains. The business acquisition and transformation capabilities still
-   need integration; the transformation used in acceptance is a test fixture.
-4. Finish the Rules proof evaluator and runner integration with Claude's
-   source engine; qualify each live source end to end, including native source
-   continuity, alongside the unseen source and platform jobs.
-   MDM dataset registration currently belongs to source documents; platform
-   documents declaring their own MDM contracts still need an explicit handoff
-   receipt before they can execute mastering.
-5. Qualify hosted publication and an isolated full-pipeline build, then
-   prepare a reviewed AWS cutover. Retire the old database separately.
-
-No AWS rollout, legacy database reset or retirement is performed here.
 
 ## Examples
 

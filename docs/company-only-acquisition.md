@@ -64,7 +64,7 @@ A crash before a complete durable snapshot may repeat the request. See the
 ## Local acceptance
 
 `.planning/workstreams/whole-source-census/installed_proof.py` loads an empty
-PostgreSQL 16 store only through the installed bundle's workers. Each step is
+PostgreSQL store only through the installed bundle's workers. Each step is
 checked by a verifier in a separate process with its own login. It also kills
 a worker mid-run and recovers. On the seven raw-capture bundles it gives
 6,414 Companies and 3,052 GLEIF bindings, and a second pass changes nothing.

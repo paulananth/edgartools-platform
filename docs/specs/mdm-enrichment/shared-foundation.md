@@ -304,7 +304,7 @@ Required before any consumer implementation opens:
 | --- | --- |
 | Unit | Publication completeness query: manifest present + every member verified ⇒ complete; any member missing or unverified ⇒ not complete; immutability means no flapping |
 | Unit | Continuity-proof evaluation per family: smallest covering delta chosen; none ⇒ full reconciliation for that family only |
-| Integration (Postgres 16) | A consumer of two families advances one without the other; a failed batch in step 3 leaves step-1 rows intact and no checkpoint moved |
+| Integration (Postgres) | A consumer of two families advances one without the other; a failed batch in step 3 leaves step-1 rows intact and no checkpoint moved |
 | Integration | Duplicate and reordered capture of the same publication yields one derived publication and identical hashes |
 | Offline fixture | Frozen GLEIF artifacts reproduce identical inventories, state changes, and evidence hashes **without publishing a domain record** |
 

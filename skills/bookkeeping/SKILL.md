@@ -318,7 +318,7 @@ grain between the two (one unit a step, or one unit a load).
 
 ## Init mode
 
-Use `init` for an empty Bookkeeping database on PostgreSQL 16 or MySQL 8, and for an
+Use `init` for an empty Bookkeeping database on PostgreSQL or MySQL, and for an
 already initialized one to bring its checksummed storage to current.
 It installs the selected engine's frozen migrations and refreshes restricted runtime grants.
 Checksum drift or an untracked schema blocks it. Init creates no run, imports
@@ -399,7 +399,7 @@ INDEPENDENCE.md. At unit grain, require an admitted worker report for each
 unit. At run grain, use [Verify or continue](RUN.md#verify-or-continue) to
 check worker evidence and the run outcome; there is no unit report to admit.
 
-For changed execution behavior, use bounded inputs in disposable PostgreSQL 16
+For changed execution behavior, use bounded inputs in disposable PostgreSQL
 control and destination stores. Verify the selected feed's stage outputs,
 accounting, receipts, required publication and journal delivery in that scope.
 Exercise interruption/resume, lost acknowledgement, duplicate delivery,

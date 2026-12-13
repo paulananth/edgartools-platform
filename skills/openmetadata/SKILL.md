@@ -101,7 +101,7 @@ has not been verified.
 `rules catalog publish` also writes every configured check and every registered
 prepared-table check as a quality case, and every configured fix as a
 correction. A profile proposal is not a case. A case has a published result
-only when an external check supplies one through the legacy latest-only
+only when an external check supplies one through the latest-only
 `--results FILE` input or verified completed Bookkeeping receipts via
 `--bookkeeping-run RUN_ID`. When both are present, `--bookkeeping-run` is used
 and `--results` is ignored. The
@@ -423,13 +423,13 @@ otherwise the Test Cases surface can imply that the correction runs or has a
 pass/fail result. Keep the correction in its owning Rules configuration and
 describe it as a planned action when projecting it as metadata.
 
-The legacy `--results FILE` path is latest-only: a silver load's file keeps the
+The `--results FILE` path is latest-only: a silver load's file keeps the
 latest report per check (`<table>.<check id>`). It is not per-load Bookkeeping
 history. `publish` and `check` confirm either input through the exact timestamp
 history readback in
 [Quality result history](references/QUALITY-RESULT-HISTORY.md). `check` reports
 "result changed, publish again" when that readback differs. A failed result
-opens an incident. Only silver checks write this legacy file; MDM source
+opens an incident. Only silver checks write this file; MDM source
 quality rules use Bookkeeping-admitted evidence instead of this latest-only
 file. Source identifier limits are mastering invariants, not catalog cases.
 

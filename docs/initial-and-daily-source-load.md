@@ -132,7 +132,7 @@ The committed configuration names its sources in `sources/` and its subpipelines
 | Initial RDM | The published code sets under `rules/reference` are restored with their complete labels and crosswalks, and their existing pins verified. |
 | MDM registration | A source registers its datasets when its version activates: proven on a test run over captured files and approved (operator, 2026-10-19: the pipes switch on apart from live data). It must declare its acquisition feeds; live acquisition also needs a real acquisition run's proof. |
 | Source runs | Every source in the load jobs file has its targets, `mastering` and `silver` among them: Company, Person, GLEIF, ownership, ADV, 13F, N-CEN, N-PORT (registrant, Fund, Security) and OpenFIGI (answers, tickers, registration tickers). OpenFIGI's listing subpipelines need the SEC ticker file dated by the subpipeline's `ticker_file_date` fact. |
-| Daily automation | A proposed dependency sequence, not an installed scheduler or authorized provider acquisition. Do not revive retired daily/bootstrap commands. |
+| Daily automation | A proposed dependency sequence, not an installed scheduler or authorized provider acquisition. |
 
 A source or stage that is not built is a gap, not a reason to narrow the input to a successful cohort or silently omit a required source. MDM completion
 waits for its supported path; report the missing source and stage explicitly. After a load the mirror is refreshed and each subpipeline's quality results and status

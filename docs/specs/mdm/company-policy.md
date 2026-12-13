@@ -68,7 +68,7 @@ reported/calculated relationships, SEC authority over filings/financial facts,
 and GLEIF's approved first-slice fields. OpenCorporates mapping corroborates
 identity; it is not independent merge authority.
 
-Local PostgreSQL 16 remains the current target. MDM master/journal/outbox share
+Local PostgreSQL remains the current target. MDM master/journal/outbox share
 `mdm`; acquisition history remains in `change_ledger`, which also receives a
 durable mirror of committed MDM events. Bookkeeping retains the single root
 run. Required publication receipts cannot
@@ -91,9 +91,7 @@ multisource proof does not establish this milestone.
 
 ## Assessment coverage — accepted Q13
 
-Claude's persisted pre-merge candidate proposal has been reviewed in
-[handoff reconciliation](design-reconciliation-2026-09-19.md). The user accepted
-Q13 on 2026-09-19: retain an assessment before **every new
+Q13 (accepted 2026-09-19): retain an assessment before **every new
 binding and published-ID consolidation**, including automatically approved
 proposals. Qualified proposals progress immediately; field-only refreshes keep
 the existing evidence/effects path. No manual approval gate is introduced.

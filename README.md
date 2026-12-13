@@ -631,7 +631,7 @@ the remaining source-registration and mastering gaps.
 
 Start with the [data-platform setup guide](skills/data-platform/SKILL.md#0-setup)
 for the packaged `edgartools-data` CLI, Rust engine, skills and pinned rules.
-Python 3.12+, Rust tooling and the appropriate PostgreSQL 16 stores are needed.
+Python 3.12+, Rust tooling and the appropriate PostgreSQL stores are needed.
 Credentials and database addresses are supplied through the environment,
 outside Git and chat. The [aws-snowflake-operations](skills/aws-snowflake-operations/SKILL.md) skill
 holds the infrastructure install steps; applying them is an operator action.
@@ -689,5 +689,4 @@ root is the [load machine](infra/terraform/README.md#the-load-machine). The one 
 | [tests](tests) | Unit, architecture, MDM, engine and PostgreSQL acceptance evidence. |
 
 Before contributing, read [AGENTS.md](AGENTS.md). Use a dedicated runtime branch
-and worktree, run the checks affected by the change, and open a PR. Older
-runbooks may describe retired commands; use the current CLI and skill guides.
+and worktree, run the checks affected by the change, and open a PR.
