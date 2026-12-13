@@ -12,30 +12,30 @@ use std::path::PathBuf;
 
 use source_contract::{Engine, Lookups, Raw, Reading, Rejected, Steps, Val};
 
-const LEI_1: &str = "5493001KJTIIGC8Y1R12";
-const LEI_2: &str = "529900T8BM49AURSDO55";
+const CODE_1: &str = "EXAMPLEREGISTRY00106";
+const CODE_2: &str = "EXAMPLEREGISTRY00203";
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
 fn engine() -> Engine {
-    Engine::load(&fixtures().join("gleif-level1.yaml"), Steps::new()).unwrap()
+    Engine::load(&fixtures().join("registry.yaml"), Steps::new()).unwrap()
 }
 
 fn fixture() -> String {
-    std::fs::read_to_string(fixtures().join("gleif-two-records.xml")).unwrap()
+    std::fs::read_to_string(fixtures().join("registry-two-records.xml")).unwrap()
 }
 
-fn scope(leis: &[&str]) -> Lookups {
+fn scope(codes: &[&str]) -> Lookups {
     BTreeMap::from([(
-        "eligible_leis".to_string(),
-        leis.iter().map(|l| l.to_string()).collect::<BTreeSet<_>>().into(),
+        "eligible_codes".to_string(),
+        codes.iter().map(|l| l.to_string()).collect::<BTreeSet<_>>().into(),
     )])
 }
 
 fn read(xml: &str) -> Result<Reading, Rejected> {
-    engine().read(xml.as_bytes(), &scope(&[LEI_1, LEI_2]))
+    engine().read(xml.as_bytes(), &scope(&[CODE_1, CODE_2]))
 }
 
 fn rejected(xml: &str) -> String {
@@ -47,9 +47,9 @@ fn configured(yaml: &str, steps: Steps) -> Result<Engine, Rejected> {
 }
 
 #[test]
-fn projects_both_namespaced_gleif_rows_as_the_golden_file_says() {
+fn projects_both_namespaced_registry_rows_as_the_golden_file_says() {
     let reading = read(&fixture()).unwrap();
-    let rows = &reading.tables["gleif_projection"];
+    let rows = &reading.tables["registry_record"];
     let golden: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(fixtures().join("rust_scalar_expected.json")).unwrap())
             .unwrap();
@@ -73,36 +73,36 @@ fn projects_both_namespaced_gleif_rows_as_the_golden_file_says() {
 #[test]
 fn cdata_is_kept() {
     let xml = fixture().replace(
-        "<lei:LegalName>Example Limited</lei:LegalName>",
-        "<lei:LegalName><![CDATA[Café Limited]]></lei:LegalName>",
+        "<reg:LegalName>Example Limited</reg:LegalName>",
+        "<reg:LegalName><![CDATA[Café Limited]]></reg:LegalName>",
     );
-    assert_eq!(read(&xml).unwrap().tables["gleif_projection"][1]["name"], Val::Str("Café Limited".into()));
+    assert_eq!(read(&xml).unwrap().tables["registry_record"][1]["name"], Val::Str("Café Limited".into()));
 }
 
 #[test]
 fn a_bad_document_fails_closed() {
     let xml = fixture();
-    let header_start = xml.find("  <lei:LEIHeader>").unwrap();
-    let header_end = xml.find("  </lei:LEIHeader>").unwrap() + "  </lei:LEIHeader>".len();
+    let header_start = xml.find("  <reg:Header>").unwrap();
+    let header_end = xml.find("  </reg:Header>").unwrap() + "  </reg:Header>".len();
     let cases = [
-        (xml.replace("lei:LEIData", "lei:OtherData"), "wrong_root"),
-        ("<LEIData><LEIRecords></LEIData>".to_string(), "malformed"),
-        (xml.replace("http://www.gleif.org/data/schema/leidata/2016", "urn:wrong"), "wrong_namespace"),
-        (xml.replace("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<!DOCTYPE LEIData []>"), "dtd"),
+        (xml.replace("reg:RegistryData", "reg:OtherData"), "wrong_root"),
+        ("<RegistryData><Records></RegistryData>".to_string(), "malformed"),
+        (xml.replace("urn:example:registry", "urn:wrong"), "wrong_namespace"),
+        (xml.replace("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<!DOCTYPE RegistryData []>"), "dtd"),
         (format!("{}{}", &xml[..header_start], &xml[header_end..]), "missing_required"),
-        (xml.replace("<lei:RecordCount>2</lei:RecordCount>", "<lei:RecordCount>999</lei:RecordCount>"), "record_count"),
+        (xml.replace("<reg:RecordCount>2</reg:RecordCount>", "<reg:RecordCount>999</reg:RecordCount>"), "record_count"),
         (
             xml.replace(
-                "<lei:RecordCount>2</lei:RecordCount>",
-                "<lei:RecordCount>2</lei:RecordCount><lei:RecordCount>2</lei:RecordCount>",
+                "<reg:RecordCount>2</reg:RecordCount>",
+                "<reg:RecordCount>2</reg:RecordCount><reg:RecordCount>2</reg:RecordCount>",
             ),
             "repeated_path",
         ),
         (
-            xml.replace(&format!("<lei:LEI>{LEI_1}</lei:LEI>"), &format!("<lei:LEI>{LEI_1}</lei:LEI><lei:LEI>{LEI_2}</lei:LEI>")),
+            xml.replace(&format!("<reg:Code>{CODE_1}</reg:Code>"), &format!("<reg:Code>{CODE_1}</reg:Code><reg:Code>{CODE_2}</reg:Code>")),
             "repeated_path",
         ),
-        ("<!DOCTYPE x [<!ENTITY e \"boom\">]><LEIData>&e;</LEIData>".to_string(), "dtd"),
+        ("<!DOCTYPE x [<!ENTITY e \"boom\">]><RegistryData>&e;</RegistryData>".to_string(), "dtd"),
     ];
     for (bad, code) in cases {
         assert_eq!(rejected(&bad), code, "{bad}");
@@ -111,15 +111,15 @@ fn a_bad_document_fails_closed() {
 
 #[test]
 fn records_the_checks_refuse_are_set_aside_with_the_readers_reasons() {
-    let deletion = "</lei:Entity><lei:Extension><lei:Deletion>true</lei:Deletion></lei:Extension>";
+    let deletion = "</reg:Entity><reg:Extension><reg:Deletion>true</reg:Deletion></reg:Extension>";
     let cases = [
-        (fixture().replacen(LEI_1, "NOT-AN-LEI", 1), "invalid_lei"),
-        (fixture().replacen(LEI_1, "5493001KJTIIGC8Y1R13", 1), "invalid_lei_checksum"),
-        (fixture().replacen("</lei:Entity>", deletion, 1), "gleif_deletion_flag"),
+        (fixture().replacen(CODE_1, "NOT-A-CODE", 1), "invalid_registry_code"),
+        (fixture().replacen(CODE_1, "EXAMPLEREGISTRY00107", 1), "invalid_registry_code_checksum"),
+        (fixture().replacen("</reg:Entity>", deletion, 1), "deletion_flag"),
         (
             fixture().replacen(
-                "<lei:EntityCategory>GENERAL</lei:EntityCategory>",
-                "<lei:EntityCategory>UNKNOWN</lei:EntityCategory>",
+                "<reg:EntityCategory>GENERAL</reg:EntityCategory>",
+                "<reg:EntityCategory>UNKNOWN</reg:EntityCategory>",
                 1,
             ),
             "invalid_identity_kind",
@@ -127,16 +127,16 @@ fn records_the_checks_refuse_are_set_aside_with_the_readers_reasons() {
     ];
     for (xml, reason) in cases {
         let reading = read(&xml).unwrap();
-        assert_eq!(reading.tables["gleif_projection"].len(), 1, "{reason}");
+        assert_eq!(reading.tables["registry_record"].len(), 1, "{reason}");
         let set_aside = &reading.deferred[0];
         assert_eq!((set_aside.table.as_str(), set_aside.ordinal, set_aside.reason.as_str()),
-                   ("gleif_projection", 1, reason));
+                   ("registry_record", 1, reason));
     }
     // The raw record is kept the way the Python readers shape it.
-    let reading = engine().read(fixture().as_bytes(), &scope(&[LEI_2])).unwrap();
+    let reading = engine().read(fixture().as_bytes(), &scope(&[CODE_2])).unwrap();
     let Raw::Map(raw) = &reading.deferred[0].raw else { panic!("raw record") };
     assert_eq!(reading.deferred[0].reason, "outside_approved_company_scope");
-    assert_eq!(raw["LEI"], Raw::Map(BTreeMap::from([("$".to_string(), Raw::Text(LEI_1.into()))])));
+    assert_eq!(raw["Code"], Raw::Map(BTreeMap::from([("$".to_string(), Raw::Text(CODE_1.into()))])));
 }
 
 #[test]
@@ -147,17 +147,17 @@ fn a_lookup_the_caller_does_not_supply_fails_closed() {
 #[test]
 fn json_records_are_read_with_the_same_paths() {
     let e = configured(
-        "read:\n  format: json\n  tables:\n    rows:\n      each: records\n      columns:\n        lei: { text: { path: LEI.$ } }\n        lang: { text: { path: Entity.LegalName.@lang } }\n        n: { number: { path: n } }\n",
+        "read:\n  format: json\n  tables:\n    rows:\n      each: records\n      columns:\n        registry_code: { text: { path: Code.$ } }\n        lang: { text: { path: Entity.LegalName.@lang } }\n        n: { number: { path: n } }\n",
         Steps::new(),
     )
     .unwrap();
     let reading = e
-        .read(br#"{"records":[{"LEI":{"$":"A"},"Entity":{"LegalName":{"@lang":"en","$":"X"}},"n":2},{"LEI":{"$":"B"}}]}"#, &Lookups::new())
+        .read(br#"{"records":[{"Code":{"$":"A"},"Entity":{"LegalName":{"@lang":"en","$":"X"}},"n":2},{"Code":{"$":"B"}}]}"#, &Lookups::new())
         .unwrap();
     let rows = &reading.tables["rows"];
-    assert_eq!((rows[0]["lei"].clone(), rows[0]["lang"].clone(), rows[0]["n"].clone()),
+    assert_eq!((rows[0]["registry_code"].clone(), rows[0]["lang"].clone(), rows[0]["n"].clone()),
                (Val::Str("A".into()), Val::Str("en".into()), Val::Float(2.0)));
-    assert_eq!(rows[1]["lei"], Val::Str("B".into()));
+    assert_eq!(rows[1]["registry_code"], Val::Str("B".into()));
     assert_eq!(e.read(b"{\"records\": [", &Lookups::new()).unwrap_err().code, "malformed");
 }
 
@@ -340,7 +340,7 @@ fn a_check_can_reject_the_whole_artifact() {
 
 #[test]
 fn a_custom_step_runs_and_a_missing_one_fails_when_the_contract_loads() {
-    let yaml = "read:\n  format: xml\n  root: LEIData\n  tables:\n    rows:\n      each: LEIRecords.LEIRecord\n      columns:\n        lei: { custom: { step: lower@1, inputs: { value: { text: { path: LEI.$ } } } } }\n";
+    let yaml = "read:\n  format: xml\n  root: RegistryData\n  tables:\n    rows:\n      each: Records.Record\n      columns:\n        registry_code: { custom: { step: lower@1, inputs: { value: { text: { path: Code.$ } } } } }\n";
     let error = configured(yaml, Steps::new()).err().unwrap();
     assert_eq!((error.code.as_str(), error.detail.as_str()), ("contract", "no value step lower@1"));
     let mut steps = Steps::new();
@@ -352,14 +352,14 @@ fn a_custom_step_runs_and_a_missing_one_fails_when_the_contract_loads() {
         }),
     );
     let reading = configured(yaml, steps).unwrap().read(fixture().as_bytes(), &Lookups::new()).unwrap();
-    assert_eq!(reading.tables["rows"][1]["lei"], Val::Str(LEI_2.to_lowercase()));
+    assert_eq!(reading.tables["rows"][1]["registry_code"], Val::Str(CODE_2.to_lowercase()));
 }
 
 #[test]
 fn an_unknown_primitive_or_check_fails_when_the_contract_loads() {
     // Grouping stays in code (Company preparation): it is no primitive.
     for yaml in [
-        "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns:\n        grouped: { group_by: { field: LEI.$ } }\n",
+        "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns:\n        grouped: { group_by: { field: Code.$ } }\n",
         "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns: {}\n      checks:\n        - { check: matches, column: a, on_fail: defer, reason: x }\n",
         "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns: {}\n      checks:\n        - { check: required, column: a, on_fail: shrug, reason: x }\n",
         "read:\n  format: parquet\n  tables: {}\n",
@@ -370,7 +370,7 @@ fn an_unknown_primitive_or_check_fails_when_the_contract_loads() {
 
 #[test]
 fn a_path_selects_from_a_list_and_a_check_can_apply_only_when_a_value_holds() {
-    // GLEIF lists a relationship's periods by type; the gates read the one
+    // A source lists a relationship's periods by type; the gates read the one
     // RELATIONSHIP_PERIOD, and an INACTIVE link must state its end.
     let e = configured(
         r#"read:
@@ -447,8 +447,8 @@ fn a_broken_path_is_refused_when_the_contract_loads() {
 #[test]
 fn a_repeated_required_path_fails_closed() {
     let xml = fixture().replace(
-        "<lei:ContentDate>2026-10-01T00:00:00Z</lei:ContentDate>",
-        "<lei:ContentDate>2026-10-01T00:00:00Z</lei:ContentDate><lei:ContentDate>2026-10-01T00:00:00Z</lei:ContentDate>",
+        "<reg:ContentDate>2026-10-01T00:00:00Z</reg:ContentDate>",
+        "<reg:ContentDate>2026-10-01T00:00:00Z</reg:ContentDate><reg:ContentDate>2026-10-01T00:00:00Z</reg:ContentDate>",
     );
     assert_eq!(rejected(&xml), "repeated_path");
 }

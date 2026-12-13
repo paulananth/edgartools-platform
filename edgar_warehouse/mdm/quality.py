@@ -163,7 +163,7 @@ CHECKS = {
     "present@1": (_present, set()),
     "in_set@1": (_in_set, {"values"}),
     "pattern@1": (_pattern, {"regex"}),
-    # An identifier's check digit, by its declared type (`identifier`: cusip, isin, sedol ...).
+    # An identifier's check digit, by its declared type (`identifier`: a type the identifier types declare).
     "identifier_check_digit@1": (_identifier_check_digit, {"identifier"}),
     "placeholder@1": (_placeholder, {"values"}),
     "registered_agent_address@1": (_registered_agent, {"markers"}),
@@ -179,7 +179,7 @@ _US_STATE_TAG = re.compile(r"\s*/([A-Z]{2})/?\s*$")
 
 
 def _blank_values(record, args) -> list[str]:
-    """An invalid code becomes empty: SEC's "DC" as a state of incorporation."""
+    """A value the rule lists as invalid for the field becomes empty."""
     path = args["field"]
     if _get(record, path) in args["values"]:
         _set(record, path, None)
@@ -188,8 +188,8 @@ def _blank_values(record, args) -> list[str]:
 
 
 def _name_state_marker(record, args) -> list[str]:
-    """SEC's state tag ("APPLIED MATERIALS INC /DE") fills an empty state of
-    incorporation. Only a US state code counts; "/ADR/" and "/NEW/" do not."""
+    """A place tag at the end of a name ("EXAMPLE CORP /XX") fills an empty
+    place field when the reference table reads it as a US subdivision; any other tag does not."""
     from .names import reference_code
 
     target = args["target"]

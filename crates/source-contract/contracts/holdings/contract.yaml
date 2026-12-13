@@ -1,0 +1,58 @@
+# An invented holdings report: one row per holding, with the security's code, its title and its issuer's name as
+# filed. The engine's own tests read it; no source ships it.
+source: example.holdings
+version: "1"
+bronze: { family: example.holdings_report }
+execution: { profile: source.read, workers: 2, max_artifacts: 2 }
+
+read:
+  format: xml
+  root: holdingsReport
+  on_parse_error: retry_without_control_chars
+  limits: { max_bytes: 33554432, max_records: 100000 }
+  tables:
+    holding:
+      each: holding
+      columns:
+        holding_index: { ordinal: {} }
+        security_code:
+          text: { path: securityCode.$, default: "", null_if: ["", "none", "nan"], ignore_case: true }
+        issuer_name:
+          text: { path: issuerName.$, default: "", null_if: ["", "none", "nan"], ignore_case: true }
+        security_title:
+          text: { path: securityTitle.$, default: "", null_if: ["", "none", "nan"], ignore_case: true }
+        quantity: { number: { path: amount.quantity.$, default: null } }
+        quantity_type:
+          text: { path: amount.quantityType.$, default: "", null_if: ["", "none", "nan"], ignore_case: true }
+        market_value: { number: { path: value.$, default: null } }
+        option_kind:
+          text: { path: optionKind.$, default: "", null_if: ["", "none", "nan"], ignore_case: true }
+        discretion:
+          text: { path: discretion.$, default: "", null_if: ["", "none", "nan"], ignore_case: true }
+        votes_sole: { number: { path: votes.sole.$, default: null } }
+        votes_shared: { number: { path: votes.shared.$, default: null } }
+        votes_none: { number: { path: votes.none.$, default: null } }
+
+silver:
+  holding:
+    columns:
+      holding_index: bigint
+      security_code: string?
+      issuer_name: string?
+      security_title: string?
+      quantity: double?
+      quantity_type: string?
+      market_value: double?
+      option_kind: string?
+      discretion: string?
+      votes_sole: double?
+      votes_shared: double?
+      votes_none: double?
+
+tests:
+  - case: one holdings report yields one row per holding
+    fixture: fixtures/one-row.xml
+    expect:
+      silver:
+        holding:
+          - { holding_index: 1, security_code: 000000AA0, issuer_name: EXAMPLE CORP, quantity: 1200, market_value: 34500 }

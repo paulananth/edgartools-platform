@@ -2,7 +2,7 @@
 
 Today a Dataset Contract decides the kind with a lookup table on one column
 (`adapters.normalize`). That works for a source that states what it is, and
-not at all for an SEC reporting owner whose only evidence is a name.
+not at all for a record whose only evidence is a name.
 
 A Mastering Policy holds the real rules. A Dataset Contract names one, and the
 decided kind is stamped on the assertion and hashed into its id

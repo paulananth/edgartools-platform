@@ -133,10 +133,6 @@ def slices(sized: list[tuple[str, int]], max_bytes: int, max_documents: int) -> 
     return found + [current] if current else found
 
 
-def cik(key: str) -> int:
-    return int(key.split("/cik=", 1)[1].split("/", 1)[0])
-
-
 def request(contract: dict, artifacts: list) -> dict:
     """A `source.read` request: artifacts that carry lookups go as version 3, those that all
     carry a context as version 2, others as version 1 (their inputs only)."""

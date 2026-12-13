@@ -85,7 +85,7 @@ columns:
 - name: source_event_type
   type: VARCHAR
   nullable: true
-  definition: "The event type the source states for a succession (GLEIF's legal entity event). Empty when the source rule declares none."
+  definition: "The event type the source states for a succession. Empty when the source rule declares none."
   source: "the source rule's properties"
   sensitivity: none
 - name: source_event_status

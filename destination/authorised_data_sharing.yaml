@@ -100,10 +100,10 @@ tables:
   grain: one row per identifier namespace, value and MDM id
   requirement: rules/merge/kinds
   definition: >-
-    Each identifier a golden record holds (a CIK, an LEI, a CUSIP), one row per value, for finding a
+    Each identifier a golden record holds, one row per value, for finding a
     golden record by an identifier.
   columns:
-    namespace: The identifier's type, as the kind's Identifier Contract names it (cik, lei, cusip).
+    namespace: The identifier's type, as the kind's Identifier Contract names it.
     value: The identifier as the golden record holds it.
     entity_id: The MDM id of the golden record that holds it.
 # RDM: the codes of every published version, one row per code. The other RDM tables hold drafts beside

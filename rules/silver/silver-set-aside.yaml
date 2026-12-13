@@ -7,7 +7,7 @@ columns:
 - name: namespace
   type: VARCHAR
   nullable: false
-  definition: "The identifier's namespace (cik, ticker, lei, ...), as the feed's Dataset Contract names it."
+  definition: "The identifier's namespace, as the feed's Dataset Contract names it."
   source: "the contract's identifiers"
   sensitivity: none
 - name: value

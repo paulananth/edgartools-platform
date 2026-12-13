@@ -582,7 +582,7 @@ def test_parsing_runs_through_the_installed_bundle(installed, databases, tmp_pat
     body = files.pipeline("sec.thirteenf.extract")
     pipeline_name = 'sec.thirteenf.extract' if reading_mode == '13f' else f'{reading_mode}-reading'
     body['pipeline'] = pipeline_name
-    contract_path = ROOT / "crates/source-contract/contracts/thirteenf/contract.yaml"
+    contract_path = ROOT / "crates/source-contract/contracts/holdings/contract.yaml"
     contract = store.put_bytes((tmp_path / "contract.yaml").as_uri(), contract_path.read_bytes())
     xml = store.put_bytes((tmp_path / "filing.xml").as_uri(),
                           (contract_path.parent / "fixtures/one-row.xml").read_bytes())
@@ -637,7 +637,7 @@ def test_parsing_runs_through_the_installed_bundle(installed, databases, tmp_pat
     assert state["counts"] == {"verified": 1} and state["run"]["state"] == "complete"
     tables = json.loads((tmp_path / "holdings.json").read_bytes())["artifacts"][0]["tables"]
     if reading_mode == '13f':
-        assert tables['sec_thirteenf_holding'][0]['share_type'] == 'SH'
+        assert tables['holding'][0]['quantity_type'] == 'SH'
     elif reading_mode == 'company-main':
         assert tables['company'][0]['entity_name'] == 'Example'
         assert tables['company'][0]['raw_object_id'] == raw['sha256']

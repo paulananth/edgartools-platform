@@ -194,7 +194,7 @@ def rule_version_conflicts(body: dict, registered: Iterable[dict]) -> list[tuple
 
 
 # The namespaces an identifier rule may name: the keys source evidence stores
-# (`cik`, not the spec's `sec.cik`) that an Identifier Contract in the policy
+# (the namespace itself, never a name qualified by its source) that an Identifier Contract in the policy
 # declares (operator, 2026-10-09: "Read the list from the rules"), so a rule
 # can never name a namespace no source issues and silently match nothing, and
 # a new identifier needs no code. Each is lower-case words: binding reads it as
@@ -279,8 +279,8 @@ def check_binding_rule(kind: str, rule: dict, kinds: dict) -> None:
         raise Conflict(f"Binding rule {rule_id}: on_conflict is one of {sorted(ON_CONFLICT)}")
     contract = ((kinds.get(kind) or {}).get("identifiers") or {}).get(namespaces[0]) or {}
     if several == "merge" and contract.get("consolidates") is not True:
-        # Only an identifier stated to consolidate merges masters (ticket 138:
-        # a listing FIGI); a filed CUSIP and ISIN never merge two Securities.
+        # Only an identifier stated to consolidate merges masters; two
+        # identifiers that do not consolidate never merge two masters.
         raise Conflict(
             f"Binding rule {rule_id} merges only by an identifier whose Identifier Contract "
             f"states consolidates: true: {namespaces[0]}"

@@ -84,7 +84,7 @@ fn python_record_encoding_preserves_float_byte_boundaries_explicitly() {
 
 #[test]
 fn a_bare_array_streams_when_no_wrapper_is_declared() {
-    let body = br#"[{"data":[{"figi":"F1"},{"figi":"F2"}]},{"warning":"none"},{"data":[{"figi":"F3"}]}]"#;
+    let body = br#"[{"data":[{"code":"F1"},{"code":"F2"}]},{"warning":"none"},{"data":[{"code":"F3"}]}]"#;
     let mut ordinals = Vec::new();
     let stats = scan(&body[..], None, limits(), |row, ordinal| { assert!(row.is_object()); ordinals.push(ordinal); Ok(()) }).unwrap();
     assert_eq!((stats.records, stats.bytes), (3, body.len()));

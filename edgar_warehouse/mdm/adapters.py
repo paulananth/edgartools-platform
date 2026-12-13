@@ -207,8 +207,7 @@ def _refuse(row: dict, mapping: dict) -> None:
 def mapped_values(row: dict, contract: dict) -> tuple[dict, dict, dict | None]:
     """A row's mapped fields and matching values, after the feed's data
     quality rule: what `normalize` puts on a record, read by the same parts,
-    and what the waterfall's name count reads for every filer and entity, a Company
-    or not (ticket 21), so the two cannot differ."""
+    and what the waterfall's name count reads for every record, of whatever kind, so the two cannot differ."""
     _refuse(row, contract["adapter"])
     fields = _fields(row, contract["adapter"])
     matching = _matching_values(row, contract["adapter"])
@@ -240,11 +239,11 @@ def _named_values(row: dict, paths: dict, formats: dict, *, set_aside: list | No
     """namespace → path into namespace → formatted value; an empty value is left out.
 
     With `set_aside` (a list), a path to a list gives each value once, in
-    order (an identifier a record holds several of, such as a FIGI per
+    order (an identifier a record holds several of, such as one per
     listing). A listed value its format refuses is set aside, never dropped
     (ticket 138): it goes into `set_aside` with its reason, and the record
-    stays, since one bad ISIN filed beside a CUSIP must not set the CUSIP's
-    record aside as a refused single identifier does.
+    stays, since one bad value filed beside another identifier must not set
+    that record aside as a refused single identifier does.
     """
     lists = set_aside is not None
     found = {}
@@ -288,7 +287,7 @@ def normalize(
 ) -> dict:
     """Consume approved mapping metadata and a pinned source publication.
 
-    No name-based kind inference, role creation from 13F manager status, or
+    No name-based kind inference, role creation from a stated status, or
     automatic attachment to an existing master. Conditional domains retain
     their source artifact until a registered adapter contract supports them.
 
@@ -313,7 +312,7 @@ def normalize(
         kind = mapping["kind_values"].get(source_kind)
         if not kind:
             # A category the contract does not accept may still say what the
-            # record probably is (GLEIF FUND, BRANCH), so the Stage can sort it.
+            # record probably is (a fund, a branch), so the Stage can sort it.
             raise UnsupportedRecord(
                 "unsupported_identity_kind", probable_kind=category_kind(row, mapping)
             )
@@ -409,8 +408,8 @@ def normalize(
         record_key=key,
         publication_key=publication["publication_key"],
         revision=publication["revision"],
-        # A contract may name where each record states its own time (GLEIF's
-        # LastUpdateDate); otherwise the publication states one for all.
+        # A contract may name where each record states its own time (its last
+        # update date); otherwise the publication states one for all.
         effective_at=value(row, mapping["effective_at"]) if mapping.get("effective_at") else publication.get("effective_at"),
         kind=kind,
         fields=fields,
@@ -431,7 +430,7 @@ def normalize(
 def _details(row: dict, mapping: dict) -> dict[str, list[dict]]:
     """A record's detail lists (ticket 120): the reading's `details` column, an
     object of lists, each row an object keyed by the field `detail_keys` names
-    (a Security's listings, keyed by FIGI). A row without its key, a key held
+    (a master's listings, each keyed by its own identifier). A row without its key, a key held
     twice, or a field named `key` or `sources` sets the record aside; an empty
     list is left out."""
     keys = mapping.get("detail_keys")
@@ -519,7 +518,7 @@ def _scopes(row: dict, spec: dict):
 def _time(item, spec: dict):
     """A link's time as the mapping writes it: as read, `time_format: instant` as
     an ISO 8601 instant, or `time_format: date` a calendar date (YYYY-MM-DD) as
-    the instant its day starts in UTC (a Form 4's event date has no time or zone);
+    the instant its day starts in UTC (a date stated with no time or zone);
     a time that is not one sets the record aside."""
     form = spec.get("time_format")
     if item is None or form not in ("instant", "date"):
@@ -581,8 +580,8 @@ def _link(scope: dict, spec: dict) -> dict | None:
             raise UnsupportedRecord("unsupported_relationship_type")
     try:
         target = record_key(scope, spec["target_key"])
-        # A link may start at another record (a GLEIF relationship record
-        # starts at its child's Level 1 record), as it ends at one.
+        # A link may start at another record (a relationship record starts
+        # at its child's own record), as it ends at one.
         start = (
             {"source_subject": subject_key(spec["source_source"], record_key(scope, spec["source_key"]))}
             if spec.get("source_key")

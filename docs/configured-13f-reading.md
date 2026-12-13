@@ -2,9 +2,7 @@
 
 The `source.read` worker runs captured 13F information tables through the Rust
 engine's Python facade. Field paths, missing tokens, root checking and parser
-limits are declared in `crates/source-contract/contracts/thirteenf/contract.yaml`.
-The platform wheel includes that same file as
-`edgar_warehouse/config/source_contracts/thirteenf.yaml`.
+limits are declared in the finance ark's `arks/finance/sources/sec.thirteenf.securities/source.yaml`.
 
 The contract declares two threads and at most two artifacts per task, with
 32 MiB and 100,000 rows per artifact. Capture and downstream persistence remain

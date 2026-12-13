@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ns1:holdingsReport xmlns:ns1="urn:example:holdings">
+  <ns1:holding>
+    <ns1:issuerName>EXAMPLE CORP</ns1:issuerName>
+    <ns1:securityTitle>COM</ns1:securityTitle>
+    <ns1:securityCode>000000AA0</ns1:securityCode>
+    <ns1:value>34500</ns1:value>
+    <ns1:amount>
+      <ns1:quantity>1200</ns1:quantity>
+      <ns1:quantityType>SH</ns1:quantityType>
+    </ns1:amount>
+    <ns1:discretion>SOLE</ns1:discretion>
+    <ns1:votes>
+      <ns1:sole>700</ns1:sole>
+      <ns1:shared>500</ns1:shared>
+      <ns1:none>0</ns1:none>
+    </ns1:votes>
+  </ns1:holding>
+</ns1:holdingsReport>

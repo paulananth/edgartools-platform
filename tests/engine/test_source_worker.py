@@ -15,7 +15,7 @@ from edgar_warehouse.workers import profile, source_read
 from edgar_warehouse.workers.__main__ import main, runtime
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTRACT = ROOT / "crates/source-contract/contracts/thirteenf/contract.yaml"
+CONTRACT = ROOT / "crates/source-contract/contracts/holdings/contract.yaml"
 FIXTURE = CONTRACT.parent / "fixtures/one-row.xml"
 
 
@@ -50,7 +50,7 @@ def test_profile_executes_retries_and_verifies_two_files_with_two_workers(tmp_pa
     assert checks == {"source.output": True} and proofs == []
     rows = json.loads(store.verified(receipt))["artifacts"]
     assert len(rows) == 2
-    assert all(item["tables"]["sec_thirteenf_holding"][0]["share_type"] == "SH" for item in rows)
+    assert all(item["tables"]["holding"][0]["quantity_type"] == "SH" for item in rows)
     assert all(item["deferred"] == [] for item in rows)
     assert main(["describe", "source.read"]) == 0
     assert json.loads(capsys.readouterr().out)["runtime"] == runtime(source_read)
@@ -59,7 +59,7 @@ def test_profile_executes_retries_and_verifies_two_files_with_two_workers(tmp_pa
 
 def test_worker_rejects_hash_mismatch_and_malformed_xml_without_writing_output(tmp_path):
     store = Artifacts()
-    envelope = task(tmp_path, store, b"<informationTable/>junk")
+    envelope = task(tmp_path, store, b"<holdingsReport/>junk")
     with pytest.raises(SourceRejected, match="malformed"):
         source_read.execute(envelope, store)
     assert not (tmp_path / "rows.json").exists()

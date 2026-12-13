@@ -31,10 +31,12 @@ passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
 - [No source's pipeline sits in the platform's rules folder](issues/11-no-source-pipeline-in-the-platform-rules.md): the 13F pipeline is the finance ark's and moves with it (ticket 18); `rules/pipelines` stays the folder every ark's pipeline installs into.
 - [The mastering engine's settings name no source's field or table](issues/12-the-mastering-engine-names-no-source-field.md): the core's `engine-v1.yaml` gives only the version; kinds, reference tables, pair comparisons and the waterfall's vocabulary are the finance ark's part, and a section no ark gives is empty.
 
+- [MDM names no provider](issues/19-mdm-names-no-provider.md): a provider's name stays in the finance ark; the core's comments describe the case, and the engine's tests read invented files.
+
 ## Not yet specified
 
-- The test fixtures that carry SEC shapes (invented values, real source names): which ship with the product's tests and
-  which move with the ark.
+- The test fixtures outside MDM that carry SEC shapes (the Gold publication test, the SEC and GLEIF qualification
+  scripts): which ship with the product's tests and which move with the ark.
 - How a customer's own ark is versioned and upgraded beside the platform's.
 
 ## Out of scope

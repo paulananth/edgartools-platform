@@ -47,10 +47,9 @@ def holders(
 
     A Company holds a value only through the **latest** version of a bound
     record from that namespace's **issuing source** (the contract's
-    `sources`): an LEI is held through a GLEIF record, a CIK through an SEC
-    record. A record that merely carries both values establishes nothing
-    (Q14: "an LEI does not establish a CIK crosswalk merely because both
-    values exist"), and a value an old revision carried no longer counts.
+    `sources`): each identifier is held through a record of the source that
+    issues it. A record that merely carries both values establishes nothing:
+    two values side by side are no crosswalk, and a value an old revision carried no longer counts.
     A merged-away Company resolves to its survivor, so a consolidation that
     fixed a duplicate does not leave its identifier looking ambiguous.
 
@@ -148,8 +147,8 @@ def _merged(automatic: dict) -> set[str]:
 def _contracts(policy: dict, namespace: str) -> list[tuple[dict, dict]]:
     """Every kind's Identifier Contract for the namespace, with its kind block.
 
-    One authority issues each value once, whichever kind reads it: SEC gives a
-    CIK to a Company or a Person, never both (platform validation 05a).
+    One authority issues each value once, whichever kind reads it: a value
+    issued to one kind is never issued to another.
     `check_policy` refuses contracts that disagree on authority or normalizer.
     """
     return [
@@ -160,7 +159,7 @@ def _contracts(policy: dict, namespace: str) -> list[tuple[dict, dict]]:
 
 
 def _issuers(policy: dict, namespace: str) -> list[str]:
-    """The sources whose records hold the namespace, across every kind. A CIK
+    """The sources whose records hold the namespace, across every kind. A value
     one kind holds therefore sends another kind's record to review
     (`incompatible_identifier_kind`) instead of creating a second entity."""
     return sorted({s for contract, _ in _contracts(policy, namespace) for s in contract["sources"]})

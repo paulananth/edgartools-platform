@@ -1,5 +1,5 @@
 use source_contract::{Engine, Lookups, Steps, Val};
-// facts.<concept>.units.<unit>[], as SEC company facts nests them; invented values.
+// facts.<concept>.units.<unit>[], as a facts document nests them; invented values.
 const BASE: &str = r#"read:
   format: json
   limits: {max_records: 4}
