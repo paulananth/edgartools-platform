@@ -49,7 +49,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 
 ### Domain and teaching routes
 
-- [security-master](security-master/SKILL.md) and [company-financials](company-financials/SKILL.md) hold domain-specific rules.
+- A domain's own rules are skills in its ark, `arks/<name>/skills/`; `link.sh` links them beside these.
 - [agent-progress-visuals](agent-progress-visuals/SKILL.md) designs clear, evidence-backed, accessible progress feedback for AI-agent activity.
 - [data-engineering-fundamentals](data-engineering-fundamentals/SKILL.md) teaches general concepts; platform rules stay with their owner skills.
 - [adaptive-profiling](adaptive-profiling/SKILL.md) chooses how deeply to profile and when to stop; data science, data engineering and data profiling call it.

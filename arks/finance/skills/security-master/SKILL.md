@@ -387,7 +387,7 @@ until the operator permits it.
 
 **Check the premise in the rules before measuring.** A count taken with code a ticket has removed is not evidence. Read the current rules for the step first, then measure the behaviour that runs, with a test.
 
-Prove a Security contract or merge rule at the level [Choose the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof) names. The whole quarter is that proof only when the claim is the quarter's totals or switch-on. When it is, a quarter, one record per Security, takes hours a pass on a laptop; keep it on power ("Make the Securities run faster").
+Prove a Security contract or merge rule at the level [Choose the cheapest proof](../../../../skills/mdm-engineering/SKILL.md#choose-the-cheapest-proof) names. The whole quarter is that proof only when the claim is the quarter's totals or switch-on. When it is, a quarter, one record per Security, takes hours a pass on a laptop; keep it on power ("Make the Securities run faster").
 
 - Report counts only: Securities, held back by reason, identifiers on two
   Securities. Never an identifier or a name from the data.

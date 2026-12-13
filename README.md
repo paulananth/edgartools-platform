@@ -196,8 +196,8 @@ owns code sets and Silver holds source facts. Gold transformations, dashboards
 and production AI are downstream responsibilities whose availability must be
 verified separately. The [maintained lifecycle role map](skills/README.md#lifecycle-role-map)
 is the detailed routing authority. Domain guides include
-[security-master](skills/security-master/SKILL.md) and
-[company-financials](skills/company-financials/SKILL.md);
+[security-master](arks/finance/skills/security-master/SKILL.md) and
+[company-financials](arks/finance/skills/company-financials/SKILL.md);
 [data-engineering-fundamentals](skills/data-engineering-fundamentals/SKILL.md)
 provides conceptual learning.
 
@@ -254,8 +254,8 @@ inside MDM Engineering.
 
 | Skill | Description |
 | --- | --- |
-| [security-master](skills/security-master/SKILL.md) | Defines the Security domain's source evidence, keys, identifiers, listings, matching, survivorship and run order. Consult before changing Security contracts, rules or loads. |
-| [company-financials](skills/company-financials/SKILL.md) | Defines reported financial figures, fiscal-year identity, year-end changes, standard line items and fundamental measures. Consult before changing financial mappings, calculations or interpretation. |
+| [security-master](arks/finance/skills/security-master/SKILL.md) | Defines the Security domain's source evidence, keys, identifiers, listings, matching, survivorship and run order. Consult before changing Security contracts, rules or loads. |
+| [company-financials](arks/finance/skills/company-financials/SKILL.md) | Defines reported financial figures, fiscal-year identity, year-end changes, standard line items and fundamental measures. Consult before changing financial mappings, calculations or interpretation. |
 | [data-engineering-fundamentals](skills/data-engineering-fundamentals/SKILL.md) | Teaches pipeline, ETL, storage, SQL, batch/streaming, scheduling and parallel/cloud computing concepts. A learning guide for understanding data engineering rather than an operational runbook. |
 | [data-scientist](skills/data-scientist/SKILL.md) | Guides dataset preparation, exploration, visualization, experimentation and prediction, including A/B tests, forecasting and clustering. General analysis guidance rather than a production ML deployment workflow. |
 

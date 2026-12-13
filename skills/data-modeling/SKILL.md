@@ -467,7 +467,7 @@ Examples only; nothing above depends on them.
   non-discretionary, Form ADV Item 5.F) is on its link; ownership is
   `BENEFICIAL_OWNER_OF`.
 - **The Security model: every rule above, applied.**
-  The security-master skill states the rulings and holds the measurements.
+  The domain ark's security skill states the rulings and holds the measurements.
   - *One kind, many identifiers.* OpenFIGI loads as one target, one record
     per answer with every identifier, whether the question was a CUSIP or an
     ISIN.

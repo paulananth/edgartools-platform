@@ -1,7 +1,8 @@
 """`ark install` and `ark remove`: an ark copied into the rules folder and the folders beside it, and taken out again.
 
 An ark folder holds `ark.yaml` (its name, version, layer and the domain arks it needs) and `rules/`, `sources/` and
-`destination/` laid out like the install. Install checks everything before writing anything, copies the files in and
+`destination/` laid out like the install, and may hold `skills/`, its agents' skills, read where they are and never
+installed. Install checks everything before writing anything, copies the files in and
 records them in the rules folder's `arks.yaml`; remove takes out exactly the files recorded there.
 
 A checkout keeps its core in `rules/`, `sources/` and `destination/` and each ark in `arks/<name>/`; `assemble` builds
@@ -22,6 +23,7 @@ from edgar_warehouse.rules import files
 RECORD = "arks.yaml"
 FOLDERS = ("rules", "sources", "destination")
 BESIDE = ("CONTEXT.md",)  # read beside the rules: the glossary the catalog publishes
+SKILLS = "skills"  # an ark's skills: linked from the ark folder (`skills/link.sh`), never copied
 LAYERS = ("domain", "source")
 
 
@@ -63,7 +65,8 @@ def install(folder: Path, rules: Path) -> dict:
     refused += [f"{name} needs {need}, which is not installed" for need in needs if need not in arks]
     refused += [f"{name} needs {need}, which is a {arks[need]['layer']} ark, not a domain ark" for need in needs
                 if need in arks and arks[need]["layer"] != "domain"]
-    found = [path for path in folder.rglob("*") if path != meta_path and (path.is_file() or path.is_symlink())]
+    found = [path for path in folder.rglob("*") if path != meta_path and (path.is_file() or path.is_symlink())
+             and path.parent != folder / SKILLS and folder / SKILLS not in path.parent.parents]
     refused += [f"{path.relative_to(folder)} is a link" for path in found if path.is_symlink()]
     copied = sorted(path.relative_to(folder).as_posix() for path in found if not path.is_symlink())
     refused += [f"{relative} sits outside {', '.join(FOLDERS)}" for relative in copied
