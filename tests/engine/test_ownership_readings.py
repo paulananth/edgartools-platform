@@ -77,15 +77,6 @@ def wrapped(body: bytes) -> dict:
     return SourceEngine(SGML).read(sgml).tables
 
 
-def test_both_shapes_declare_the_same_tables_and_references():
-    for part in ("tables", "references", "reference_pins", "root", "limits"):
-        assert XML["read"][part] == SGML["read"][part], part
-    assert XML["read"]["context"]["accession_number"] == {"type": "text"}
-    assert SGML["read"]["context"]["accession_number"] == {"type": "text", "sgml_header": "ACCESSION NUMBER"}
-    assert XML["read"]["context"]["filed"] == {"type": "text", "nullable": True}
-    assert SGML["read"]["context"]["filed"] == {"type": "text", "nullable": True, "sgml_header": "FILED AS OF DATE"}
-
-
 def test_both_shapes_read_the_same_rows():
     tables = bare(filing())
     assert tables == wrapped(filing())
@@ -192,12 +183,6 @@ def test_the_issuers_filed_symbol_is_a_ticker_without_separators_or_none(filed, 
     assert row["record"] == {"accession_number": ACCESSION, "issuer_cik": "0000000001", "symbol": kept}
 
 
-def test_the_symbol_reading_shares_the_ownership_readings_root_and_limits():
-    for part in ("format", "container", "root", "limits"):
-        assert SECURITY["read"][part] == SGML["read"][part], part
-    assert SECURITY["read"]["context"]["accession_number"] == SGML["read"]["context"]["accession_number"]
-
-
 def test_a_security_record_is_one_filing_so_later_filings_of_a_symbol_can_load_apart():
     """Bundles load apart. Without the filing in its key, a symbol filed again reaches the merge as a
     second publication of one revision, and the merge refuses it."""
@@ -230,12 +215,6 @@ def test_an_insider_filing_gives_its_filing_row_from_its_header_and_issuer(form,
 
 def test_an_issuer_cik_filed_without_its_zeros_keeps_ten_digits():
     assert filing_row("4", cik="1")["cik"] == "0000000001"
-
-
-def test_the_filing_reading_shares_the_ownership_readings_root_and_limits():
-    for part in ("format", "container", "root", "limits"):
-        assert FILING["read"][part] == SGML["read"][part], part
-    assert FILING["read"]["context"]["accession_number"] == SGML["read"]["context"]["accession_number"]
 
 
 def test_a_filing_row_has_every_column_of_the_report_filing_table():

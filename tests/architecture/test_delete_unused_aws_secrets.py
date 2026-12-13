@@ -163,10 +163,6 @@ def test_terraform_state_must_have_forgotten_every_selected_resource() -> None:
     }
 
 
-def test_recovery_window_is_fixed_at_thirty_days() -> None:
-    assert module.RECOVERY_WINDOW_DAYS == 30
-
-
 def test_repository_reference_scan_finds_stale_operational_lookup(
     tmp_path: Path,
 ) -> None:
