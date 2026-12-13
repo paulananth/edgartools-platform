@@ -23,7 +23,6 @@ import argparse
 import contextlib
 import fnmatch
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -37,6 +36,7 @@ from urllib.parse import unquote, urlparse
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.control_contract import digest
 from bezalel.mdm import raw_capture
+from bezalel.mdm.evidence import held_fact, instant, utc
 
 from . import files
 from bezalel.database_connections import configured
@@ -399,7 +399,7 @@ class Loader:
         if force:
             # Force publish (operator, 2026-11-10): ignore the Change Journal and process every document of the source
             # again, as a new publication of this capture run; the journal records the run as forced.
-            capture_run = f"{capture_run}+force-{re.sub(r'[^0-9]', '', as_of)}"
+            capture_run = f"{capture_run}+force-{instant(as_of):%Y%m%d%H%M%S}"
             extra.append("--all")
             self.say(f"Force publish: every document of {self.source} is processed again as run {capture_run}")
         folder = self.root / as_of.replace(":", "")
@@ -417,20 +417,26 @@ class Loader:
         return result
 
 
+def _held(facts: list[str] | None) -> list[str]:
+    """Each `name=value` fact with a time in the one form the platform holds (`held_fact`)."""
+    return [f"{name}={held_fact(value)}" if sep else name for name, sep, value in (f.partition("=") for f in facts or [])]
+
+
 def _handle(args) -> int:
     loader = None
     try:
+        facts = _held(args.fact)
         loader = Loader(source=args.source, target=args.target, stores=args.stores.expanduser(),
                         workers=args.workers, minutes=args.minutes, at_a_time=args.bundles,
                         only=set(args.document) if args.document else None)
         if args.plan:
-            print(json.dumps(loader.plan(capture=args.capture, facts=args.fact or [], revision=args.revision), indent=1, sort_keys=True))
+            print(json.dumps(loader.plan(capture=args.capture, facts=facts, revision=args.revision), indent=1, sort_keys=True))
             return 0
         if not args.capture_run:
             raise RunStopped("--capture-run is required unless --plan")
-        result = loader.load(capture=args.capture, capture_run=args.capture_run,
-                             as_of=args.as_of or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                             facts=args.fact or [], run_files=args.file or [], revision=args.revision, force=args.force,
+        as_of = utc(args.as_of) if args.as_of else datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        result = loader.load(capture=args.capture, capture_run=args.capture_run, as_of=as_of,
+                             facts=facts, run_files=args.file or [], revision=args.revision, force=args.force,
                              builds=not args.defer_builds)
     except (RunStopped, ValueError) as error:
         print(f"Load stopped: {error}", file=sys.stderr)

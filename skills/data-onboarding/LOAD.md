@@ -118,6 +118,9 @@ bezalel load --source <name> --target <target> --capture <capture folder> \
   --stores ~/.local/share/edgartools/local-tests/environments/<store name>
 ```
 
+Give every fact the target's `run` declares (`--fact name=value`). A time, as `--as-of` or a fact, takes any offset
+and is held in UTC (`2026-12-13T17:00:00+00:00`), so one instant is one input; a time without a timezone is refused.
+
 `load` does the whole path for one source's target ([data-operations](../data-operations/SKILL.md#load-a-capture)):
 
 1. It registers the source's Dataset Contracts from the files, in the config database's `rules` schema

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,6 +19,23 @@ def instant(value: str) -> datetime:
     if result.tzinfo is None:
         raise ValueError("Effective time must include a timezone")
     return result.astimezone(UTC)
+
+
+def utc(value: str) -> str:
+    """A time in the one form the platform holds: UTC, written `+00:00`, so one instant is one input."""
+    return instant(value).isoformat()
+
+
+def held_fact(value):
+    """A run fact as held: a time (`YYYY-MM-DDThh...`) in UTC (`utc`), refused without a timezone; any other value, a
+    date or a run label among them, as given."""
+    if isinstance(value, str) and re.match(r"\d{4}-\d\d-\d\dT\d", value):
+        try:
+            datetime.fromisoformat(value)
+        except ValueError:
+            return value
+        return utc(value)
+    return value
 
 
 def subject_key(source_code: str, record_key: str) -> str:

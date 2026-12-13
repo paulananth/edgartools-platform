@@ -33,7 +33,7 @@ from bezalel.bookkeeping.clean.config import run_inputs, validate
 from bezalel.control_contract import source_policy_digest
 from bezalel.rules import files as rules_files
 from . import changed_files, raw_capture, read_units
-from .evidence import instant
+from .evidence import held_fact, utc
 from .raw_capture import read_bounded
 from .store import Conflict, digest
 
@@ -241,9 +241,9 @@ def run_arguments(facts: list[str] | None, run_files: list[str] | None) -> tuple
     parsed = {}
     for name, value in pairs(facts).items():
         try:
-            parsed[name] = json.loads(value)
+            parsed[name] = held_fact(json.loads(value))
         except json.JSONDecodeError:
-            parsed[name] = value
+            parsed[name] = held_fact(value)
     return parsed, pairs(run_files)
 
 
@@ -283,7 +283,7 @@ def write_manifest(
     processed already) and the publication."""
     if type(revision) is not int or revision < 0:
         raise ValueError("Require a nonnegative explicit publication revision")
-    instant(as_of)
+    as_of = utc(as_of)
     if source not in {p.name for p in rules_files.sources_root().iterdir() if p.is_dir()}:
         raise ValueError(f"No source named {source!r} under sources/")
     reading = rules_files.source(source)
