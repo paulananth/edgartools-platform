@@ -171,7 +171,8 @@ print(json.dumps(proof))
 
 @pytest.fixture(scope="module")
 def installed(tmp_path_factory):
-    """The install command data-platform's Setup writes, word for word, from this commit."""
+    """The install command data-platform's Setup writes, word for word, from this commit, then the finance ark
+    installed into the bundle's rules folder: the bundle ships the core only."""
     assert shutil.which("uv") and shutil.which("cargo"), "The bundle install needs uv and cargo"
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
                           check=True).stdout.strip()
@@ -193,6 +194,9 @@ def installed(tmp_path_factory):
                               "assert importlib.util.find_spec('edgar_warehouse.silver_landing_store') is None"],
                              capture_output=True, text=True)
     assert retired.returncode == 0, retired.stderr
+    ark = subprocess.run([str(root / "bin" / "edgar-warehouse"), "ark", "install", str(ROOT / "arks" / "finance")],
+                         capture_output=True, text=True, env=env)
+    assert ark.returncode == 0, ark.stdout + ark.stderr
     return python, root
 
 
@@ -294,6 +298,9 @@ print(json.dumps({{"shipped": shipped, "modules": modules, "absent": absent}}))
             "edgar_warehouse.rules.cli", "edgar_warehouse.database_connections", "edgar_warehouse.database_types",
             "edgar_warehouse.rdm.storage", "edgar_warehouse.rdm.mysql_migration"} <= set(found["modules"])
     assert any(p.endswith("bundle_data/skills/data-onboarding/SKILL.md") for p in found["shipped"])
+    sources = sorted(p.split("bundle_data/sources/", 1)[1] for p in found["shipped"] if "bundle_data/sources/" in p)
+    assert sources == ["managed-mirror.yaml"]  # the bundle ships the core: every source is an ark's
+    assert not [p for p in found["shipped"] if "bundle_data/arks/" in p]
     assert any(p.endswith("mastering/schema/postgresql.sql") for p in found["shipped"])
     assert any(p.endswith("mastering/schema/mysql.sql") for p in found["shipped"])
     assert any(p.endswith("mdm/migrations/schema.sql") for p in found["shipped"])
