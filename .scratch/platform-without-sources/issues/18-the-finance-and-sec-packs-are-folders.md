@@ -12,6 +12,7 @@ OpenFIGI are sources in the finance ark. The repository's own install (tests, CI
 ## Parts
 
 - [ ] Files moved; the assembled rules folder equals today's, file for file
+- [ ] The 13F pipeline moves to `arks/finance/rules/pipelines/` (ticket 11)
 - [x] The SEC parts of the shared lists folded into the finance parts (one finance ark): the lists, Gold's 116
   views, the 125 load jobs and the policy read equal; the catalog differs only in the rules digest it names (2026-12-12 16:55 ET)
 - [ ] Tests, CI and the loader image install the finance ark

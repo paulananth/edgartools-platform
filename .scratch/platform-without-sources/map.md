@@ -28,6 +28,7 @@ passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
 - [The SEC configuration is a source pack](issues/05-the-sec-configuration-is-a-source-pack.md): the core and one finance ark, with SEC, GLEIF and OpenFIGI as sources in it; an ark is copied in by one command into one rules folder; each source holds its own rules and rank; the file-by-file split, built by tickets 15 to 18.
 - [A fresh install with no source passes init, rules check, doctor, readiness and an empty Gold](issues/01-a-fresh-install-with-no-source-passes.md): init, rules check, doctor, deploy and register pass with no source; readiness and Gold do not, and four places still name a source (11 to 14).
 - [No module of one source is left in the platform](issues/04-no-source-module-left-in-the-platform.md): the two unused source modules removed; every other place that names a source is ticketed (02, 03, 06, 09; the Merge Stage column in config-only-tables 16).
+- [No source's pipeline sits in the platform's rules folder](issues/11-no-source-pipeline-in-the-platform-rules.md): the 13F pipeline is the finance ark's and moves with it (ticket 18); `rules/pipelines` stays the folder every ark's pipeline installs into.
 - [The mastering engine's settings name no source's field or table](issues/12-the-mastering-engine-names-no-source-field.md): the core's `engine-v1.yaml` gives only the version; kinds, reference tables, pair comparisons and the waterfall's vocabulary are the finance ark's part, and a section no ark gives is empty.
 
 ## Not yet specified
