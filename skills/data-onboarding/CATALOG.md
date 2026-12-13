@@ -1,12 +1,11 @@
 # Build a business catalog from the configured model
 
-Use this procedure for catalog creation, recovery, business naming or publication
-covering all entities and pipelines. Publish metadata only. Source records, job
-execution, schedules and activation retain their own authorization.
-
-Use service APIs and CLI tools. Observe the shipped lineage UI with Playwright
-only when the operator asks for that observation. Lineage follows the
-[data-governance lineage skill](../data-governance/LINEAGE.md).
+Hand checked source definitions, Mapping Documents, targets, registered
+assets and quality configuration to [Data Catalog](../data-catalog/SKILL.md#decisions-artifacts-and-handoffs)
+for business presentation. [Data Governance](../data-governance/LINEAGE.md)
+supplies the governed path. The selected destination owns publication and
+native readback; source records, execution, schedules and activation retain
+their own authorization.
 
 ## Discover meaning; do not maintain rename lists
 
@@ -72,16 +71,12 @@ Omit `--only` for platform-wide work. Source workbooks include targets and steps
 standalone pipelines have their own `MAPPING.xlsx`; `merge/relationships.xlsx`
 contains pinned types and capacities. Check workbook cells against configuration.
 
-**Capability gate:** inspect the actual plan and publisher. If any required
-native object, semantic association or readback is absent, record a demonstrated
-capability gap and route it to implementation. `rules catalog publish` writes
-the subject domains, the glossaries, and the Gold and Silver certifications.
-It writes native quality cases for configured checks and corrections for
-configured fixes. It does not write a profile proposal as a case. Its current
-configuration-derived identity-to-type and domain-to-type graph edges describe
-possibilities, not confirmed links. Do not publish those edges. Follow the
-data-catalog skill's evidence check and the openmetadata skill's repair and
-capability gate. A green metadata readback does not establish real relationships.
+**Capability gate:** compare the plan and available readback with
+[Data Catalog's publication requirements](../data-catalog/SKILL.md#report-publication-as-separate-outcomes).
+Route missing native coverage to the destination owner. Configured
+relationship vocabulary and metadata lineage do not assert relationship
+facts; follow the [relationship evidence rule](../data-catalog/SKILL.md#confirm-relationships-before-showing-them)
+for a separate fact projection.
 
 ## Quality definitions are not execution results
 

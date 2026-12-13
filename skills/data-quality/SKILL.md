@@ -44,7 +44,7 @@ For an interrupted phase or when asked to add draft checks with TestGen, use
      [--expected <folder>/expected.yaml]
    ```
    It reports fix/check counts, compares expected profiling counts when supplied, and fires one planted record per check. A mismatch or non-firing planted record is a stop, not a pass.
-5. **Decide and hand off.** Use the `decide` table for `on_fail`; ask only when it cannot settle the decision. Keep every invalid hierarchy row in `invalid_rows.jsonl` with an evidence-backed fix or `needs_steward`. Hand new-feed artifacts to [Data Onboarding](../data-onboarding/SKILL.md) or live-feed artifacts to [Refining Rules](../refining-rules/SKILL.md). [Data Catalog](../data-catalog/SKILL.md) owns business definitions and publication, which requires genuine execution evidence. Open [Existing master projections](#existing-master-projections), [Cross-store pointers](#cross-store-pointers) or [Publish quality meaning to the business catalog](#publish-quality-meaning-to-the-business-catalog) only for those cases.
+5. **Decide and hand off.** Use the `decide` table for `on_fail`; ask only when it cannot settle the decision. Keep every invalid hierarchy row in `invalid_rows.jsonl` with an evidence-backed fix or `needs_steward`. Hand new-feed artifacts to [Data Onboarding](../data-onboarding/SKILL.md) or live-feed artifacts to [Refining Rules](../refining-rules/SKILL.md). Open [Existing master projections](#existing-master-projections), [Cross-store pointers](#cross-store-pointers) or [Publish quality meaning to the business catalog](#publish-quality-meaning-to-the-business-catalog) only for those cases.
 
 ## Decisions, artifacts and handoffs
 
@@ -61,7 +61,7 @@ catalog, or claim results without execution evidence.
 | Part class, identity, relationship and time semantics | [Data Modeling](../data-modeling/SKILL.md#decisions-artifacts-and-handoffs) | Data Quality reads the accepted decision when it affects a check or disposition |
 | Which supported check or fix addresses a measured defect, how it is measured, and the `on_fail` disposition | Data Quality: `quality.yaml` for MDM checks/fixes; `QUALITY.md` for measured counts and operator decisions; dispositions in `invalid_rows.jsonl` | Data Onboarding applies this in its **quality** step for a new feed; Refining Rules applies it in **change-quality** for a live feed |
 | Silver field transformations and the Dataset Contract or silver spec that carries checks | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live feed | Data Quality supplies supported check meaning and measured evidence; the configuration owner writes the contract/spec |
-| Check business definitions and their named native test-case definitions in the catalog | [Data Catalog](../data-catalog/SKILL.md) through [Business catalog](../data-onboarding/CATALOG.md) | Data Quality supplies configured checks, inputs, failure actions and references; fixes remain corrections and findings remain proposals |
+| Catalog meaning and coverage of configured quality definitions | [Data Catalog](../data-catalog/SKILL.md#decisions-artifacts-and-handoffs) | Carry the configured check, inputs, failure action and reference through the [onboarding catalog handoff](../data-onboarding/CATALOG.md). The destination skill maps and reads the native cases. |
 | Executed result evidence and its durable run/work-unit receipt | The configured evaluator emits it; [Bookkeeping recovery](../bookkeeping/RECOVERY.md) governs admission and recovery | Publish only verified counts through the Business Catalog; incomplete evidence stays unknown/Aborted and is never reported as a pass or fail |
 | New check kinds, cross-store comparisons or other missing evaluator capability | Platform implementation, tracked by a ticket | Data Quality names the required behavior and evidence; it does not invent a rule kind, source-specific adapter or SQL substitute |
 
@@ -453,13 +453,11 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
 
 ## Publish quality meaning to the business catalog
 
-Use [Business catalog](../data-onboarding/CATALOG.md) for catalog publication.
-Publish configured checks as named native test-case definitions, retaining their
-inputs, failure actions and configuration references. Keep fixes as corrections
-and profiling proposals as proposals. Do not translate engine checks into guessed
-SQL or manufacture pass/fail results. Result publication requires genuine matched
-execution evidence. A quality description in a column is not native test-case
-coverage; missing publisher support is an implementation gap.
+Hand approved definitions through the [onboarding catalog handoff](../data-onboarding/CATALOG.md).
+Keep checks, corrections and profiling proposals distinct. The destination
+skill owns native case publication and readback; a column description does
+not establish native case coverage. Executed results require matched run
+evidence, not an inferred result or a substitute SQL check.
 
 ### MDM execution evidence
 
