@@ -1,7 +1,6 @@
 """Exact retained keys from shipped recipes, without custom callbacks."""
 from copy import deepcopy
 import json
-from pathlib import Path
 
 import pytest
 
@@ -18,7 +17,6 @@ def no_custom_steps(monkeypatch):
     monkeypatch.setattr('edgar_warehouse.rules.source_engine.STEPS', {})
 
 
-ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = [None, '', False, 123, ['THE Inc'], {'name': 'A&B'},
            'Électricité Holdings Corporation /DE/', 'THE A&B L.L.C.',
            'Wayvane Inc.', 'WAYVANE LLC', 'KINDRED EXAMPLE PROPERTIES INC', 'KINDRED EXAMPLE PROPERTIES LP',
@@ -31,7 +29,7 @@ SAMPLES = [None, '', False, 123, ['THE Inc'], {'name': 'A&B'},
 
 
 def contract(source):
-    return files.load(ROOT / f'sources/{source}/name-key.yaml')
+    return files.load(files.sources_root() / source / 'name-key.yaml')
 
 
 def keys(config, samples):

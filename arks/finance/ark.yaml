@@ -1,0 +1,4 @@
+name: finance
+version: '1'
+layer: domain
+needs: []

@@ -1,14 +1,14 @@
 """The committed final-prospectus reading on an invented page, from inside a capture snapshot as
 `provider.capture` keeps it: the cover's final terms, its price lines per share and in total, and the
 underwriters with their shares. Every name and number here is invented."""
-from pathlib import Path
 
 import yaml
 
 from edgar_warehouse.rules.source_engine import SourceEngine
 from tests.engine.test_registration_page_reading import snapshot
+from edgar_warehouse.rules import files
 
-CONTRACT = yaml.safe_load((Path(__file__).parents[2] / "sources/sec.prospectus/prospectus-page.yaml").read_text())
+CONTRACT = yaml.safe_load((files.sources_root() / "sec.prospectus" / "prospectus-page.yaml").read_text())
 
 PAGE = ("<html><head><title>Invented Rockets Inc. 424(b)(4)</title></head><body>"
         "<p>Filed Pursuant to Rule 424(b)(4)</p><p>12,000,000 Shares</p><p>Invented Rockets Inc.</p>"

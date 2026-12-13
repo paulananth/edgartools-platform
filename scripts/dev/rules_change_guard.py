@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Validate changed source, merge and pipeline documents plus protected identities."""
+"""Validate changed source, merge and pipeline documents plus protected identities.
+
+Both sides are read as installs: the base revision and the working tree are each assembled with their arks
+(`ark assemble`), and a changed path under `arks/<name>/` is read at its place in the install."""
 from __future__ import annotations
 
 import argparse
@@ -11,9 +14,32 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
+from edgar_warehouse import ark
 from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.mdm.store import Conflict, protected_change
 from edgar_warehouse.rules import files
+
+
+def installed_path(path: str) -> str:
+    """A changed checkout path at its place in the install: an ark's `arks/<name>/<path>` is `<path>`."""
+    parts = PurePosixPath(path).parts
+    return PurePosixPath(*parts[2:]).as_posix() if parts[:1] == ("arks",) and len(parts) > 2 else path
+
+
+def _assembled(checkout: Path, into: Path) -> Path:
+    """The rules folder of `checkout` assembled with its arks, built in `into`."""
+    ark.assemble(checkout, into / "install")
+    return into / "install" / "rules"
+
+
+def _base_rules(base: str, into: Path) -> Path:
+    """The base revision's rules folder, assembled: its core and arks extracted, then installed."""
+    listed = subprocess.run(["git", "ls-tree", "--name-only", base], capture_output=True, text=True, check=True)
+    folders = [name for name in listed.stdout.split() if name in (*ark.FOLDERS, "arks")]
+    archive = subprocess.run(["git", "archive", base, *folders], capture_output=True, check=True)
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as source:
+        source.extractall(into / "checkout", filter="data")
+    return _assembled(into / "checkout", into)
 
 
 def _rules_parts(paths: Iterable[str]) -> list[PurePosixPath]:
@@ -85,12 +111,11 @@ def contract_identity_problems(source: str, before: dict[str, dict], after: dict
     return problems
 
 
-def _base_source(base: str, name: str) -> dict[str, dict] | None:
-    path = f"sources/{name}/source.yaml"
-    result = subprocess.run(["git", "show", f"{base}:{path}"], capture_output=True, text=True, check=False)
-    if result.returncode:
+def _base_source(before_root: Path, name: str) -> dict[str, dict] | None:
+    path = files.sources_root(before_root) / name / "source.yaml"
+    if not path.is_file():
         return None  # A valid base with no such source means this source is new.
-    return _contracts(files.loads(result.stdout, path), path)
+    return read_contracts(path)
 
 
 def _changed_source_names(paths: Iterable[str]) -> list[str]:
@@ -120,49 +145,42 @@ def merge_identity_problems(before_policy: dict, after_policy: dict) -> list[str
             if (kind, rule_id, version) in before and before[(kind, rule_id, version)] != rule]
 
 
-def _merge_identity_problems(base: str, root: Path) -> list[str]:
-    revision = subprocess.run(["git", "rev-parse", "--verify", f"{base}^{{commit}}"],
-                              capture_output=True, text=True, check=False)
-    if revision.returncode:
-        return [f"merge: base revision is unavailable ({base})"]
-    with tempfile.TemporaryDirectory() as temporary:
-        # the merge documents and the sources beside them, whose parts the policy assembles
-        archive = subprocess.run(["git", "archive", base, "rules/merge", "sources"], capture_output=True, check=False)
-        if archive.returncode:
-            return ["merge: could not read the base merge Rules"]
-        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as source:
-            source.extractall(temporary, filter="data")
-        before_root = Path(temporary) / "rules"
-        try:
-            before = files.policy(before_root)
-            after = files.policy(root)
-            return merge_identity_problems(before, after)
-        except (files.RulesFileError, OSError, KeyError, TypeError, AttributeError) as error:
-            return [f"merge: identity comparison refused ({type(error).__name__})"]
+def _merge_identity_problems(before_root: Path, root: Path) -> list[str]:
+    try:
+        return merge_identity_problems(files.policy(before_root), files.policy(root))
+    except (files.RulesFileError, OSError, KeyError, TypeError, AttributeError) as error:
+        return [f"merge: identity comparison refused ({type(error).__name__})"]
 
 
 def check_changed_rules(paths: Iterable[str], base: str, root: Path) -> list[str]:
-    paths = list(paths)
+    """`root` is the working tree's assembled rules folder; `paths` are checkout paths."""
+    paths = [installed_path(path) for path in paths]
     problems = check_changed_documents(paths, root)
-    for name in _changed_source_names(paths):
-        current_path = files.sources_root(root) / name / "source.yaml"
-        if not current_path.is_file():
-            continue
-        revision = subprocess.run(["git", "rev-parse", "--verify", f"{base}^{{commit}}"],
-                                  capture_output=True, text=True, check=False)
-        if revision.returncode:
-            problems.append(f"source:{name}: base revision is unavailable ({base})")
-            continue
+    sources = [name for name in _changed_source_names(paths)
+               if (files.sources_root(root) / name / "source.yaml").is_file()]
+    merge = _changed_merge(paths) and not any(problem.startswith("merge:") for problem in problems)
+    if not sources and not merge:
+        return problems
+    revision = subprocess.run(["git", "rev-parse", "--verify", f"{base}^{{commit}}"],
+                              capture_output=True, text=True, check=False)
+    if revision.returncode:
+        return [*problems, f"base revision is unavailable ({base})"]
+    with tempfile.TemporaryDirectory() as temporary:
         try:
-            before = _base_source(base, name)
-            after = read_contracts(current_path)
-        except (files.RulesFileError, OSError) as error:
-            problems.append(f"source:{name}: Dataset Contract identity comparison refused ({type(error).__name__})")
-            continue
-        if before is not None:
-            problems.extend(contract_identity_problems(name, before, after))
-    if _changed_merge(paths) and not any(problem.startswith("merge:") for problem in problems):
-        problems.extend(_merge_identity_problems(base, root))
+            before_root = _base_rules(base, Path(temporary))
+        except (subprocess.CalledProcessError, ark.ArkError, OSError) as error:
+            return [*problems, f"could not assemble the base Rules ({type(error).__name__})"]
+        for name in sources:
+            try:
+                before = _base_source(before_root, name)
+                after = read_contracts(files.sources_root(root) / name / "source.yaml")
+            except (files.RulesFileError, OSError) as error:
+                problems.append(f"source:{name}: Dataset Contract identity comparison refused ({type(error).__name__})")
+                continue
+            if before is not None:
+                problems.extend(contract_identity_problems(name, before, after))
+        if merge:
+            problems.extend(_merge_identity_problems(before_root, root))
     return problems
 
 
@@ -170,13 +188,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check changed Rules documents and protected identities only")
     parser.add_argument("base", help="Git base revision to compare against")
     parser.add_argument("changed_paths", type=Path, help="newline-delimited changed paths from overlap_guard")
-    parser.add_argument("--root", type=Path, default=files.ROOT, help="Rules directory")
+    parser.add_argument("--root", type=Path, help="An assembled rules folder (default: the working tree, assembled)")
     args = parser.parse_args(argv)
     try:
         paths = args.changed_paths.read_text(encoding="utf-8").splitlines()
-        problems = check_changed_rules(paths, args.base, args.root)
-    except OSError as error:
-        print(f"rules_change_guard: cannot read changed paths ({type(error).__name__})", file=sys.stderr)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = args.root or _assembled(files.CHECKOUT, Path(temporary))
+            problems = check_changed_rules(paths, args.base, root)
+    except (OSError, ark.ArkError) as error:
+        print(f"rules_change_guard: cannot read the changed Rules ({type(error).__name__}: {error})", file=sys.stderr)
         return 1
     if problems:
         for problem in problems:

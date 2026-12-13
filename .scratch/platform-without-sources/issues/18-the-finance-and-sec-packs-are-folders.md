@@ -22,18 +22,25 @@ OpenFIGI are sources in the finance ark. The repository's own install (tests, CI
 
 ## Parts
 
-- [ ] Files moved; the assembled rules folder equals today's, file for file
-- [ ] The 13F pipeline moves to `arks/finance/rules/pipelines/` (ticket 11)
+- [x] Files moved: 438 renames into `arks/finance/` and its `ark.yaml`; the core keeps 15 files. The assembled
+  `install/` equals main's `rules/`, `sources/` and `destination/` file for file, plus `rules/arks.yaml` (`diff -rq`)
+  (2026-12-13 09:27 ET)
+- [x] The 13F pipeline moves to `arks/finance/rules/pipelines/` (ticket 11), with the move (2026-12-13 09:27 ET)
 - [x] The SEC parts of the shared lists folded into the finance parts (one finance ark): the lists, Gold's 116
   views, the 125 load jobs and the policy read equal; the catalog differs only in the rules digest it names (2026-12-12 16:55 ET)
-- [ ] Tests, CI and the loader image install the finance ark
+- [x] Tests, CI and the loader image install the finance ark: the tests' conftest assembles; the image's assemble
+  step also checks `rules/arks.yaml`, rehearsed on a copy of the image's layout (455 files); `tests/engine` 954,
+  `tests/architecture` and `tests/contracts` 113 passed (2026-12-13 09:27 ET)
   - [x] The seam, with no ark yet: `ark assemble`, the checkout's default `install/rules`, the refusal, the root
     `conftest.py`, the image's assemble step and its CI check on `/app/install/rules`; `rules mapdoc write` writes each
     document back to the core or its ark; the scripts that built `rules/` and `sources/` paths read the install. The
     assembled install equals the checkout's folders byte for byte (`test_the_checkout_assembled_with_no_ark_is_its_own_core`);
     `tests/unit` 3,467, `tests/mdm`, `architecture` and `engine` 2,083 passed (2026-12-12 22:12 ET)
   - [x] The relationship types pin is the finance ark's, so the core alone passes the policy check: #2628 (2026-12-12 22:12 ET)
-  - [ ] The rules change guard reads protected identities from `arks/` as well as the core (the move)
+  - [x] The rules change guard reads both sides as installs (base and working tree each assembled), runs on a change
+    under `rules/`, `sources/` or `arks/`, and reads `arks/<name>/<path>` at `<path>`: the move passes; a changed
+    record key and a changed matching rule under `arks/finance/` are refused (2026-12-13 09:27 ET)
+  - [x] An ark's guides (Markdown beside `ark.yaml`) are read where they are, like its skills (2026-12-13 09:27 ET)
 - [x] The finance ark's skills are in `arks/finance/skills/`: `link.sh` links them
   (`test_the_cores_skills_and_an_arks_are_linked_from_where_they_are`), `ark install` skips them
   (`test_an_arks_skills_are_read_where_they_are_and_never_installed`), and the ticket, line-count and command lints

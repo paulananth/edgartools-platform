@@ -24,7 +24,7 @@ from edgar_warehouse.rules import files
 # In the repository: `skills/`.
 SKILLS = files.BUNDLE_DATA / "skills" if files.BUNDLED.is_dir() else Path(__file__).resolve().parents[1] / "skills"
 # The approved rules the bundle was built with: a folder to start from.
-RULES = files.BUNDLED if files.BUNDLED.is_dir() else Path(__file__).resolve().parents[1] / "rules"
+RULES = files.BUNDLED if files.BUNDLED.is_dir() else files.INSTALL / "rules"
 SOURCES = RULES.parent / "sources"  # beside the rules, where `files.sources_root` finds them
 DESTINATION = RULES.parent / "destination"  # beside the rules: where Gold is written (destination/gold/gold.yaml)
 STORES = ("rules", "bookkeeping", "change_journal", "mdm")

@@ -121,8 +121,9 @@ not evidence that its workers exist; check every profile before submitting.
   `files.write_source`. Change an existing file as text instead, since those
   functions drop its comments, which hold decisions. Either way, check it
   with `edgar-warehouse rules check --source <source>`.
-- **Where you write.** On your own branch, write source configuration into `sources/<source>/` and shared rules into
-  `rules/`; the PR is the review. To draft without touching the repo (a
+- **Where you write.** On your own branch, write a source into its domain's ark, `arks/<ark>/sources/<source>/`, and
+  the ark's shared rules into `arks/<ark>/rules/`; the core's `rules/` names no domain. The paths in these skills are
+  the install's: run `edgar-warehouse ark assemble`, then read `install/`. The PR is the review. To draft without touching the repo (a
   trial, a sandbox), copy `rules/` to a folder and pass that folder:
   - to Python: `root=<folder>` in `files.source`, `files.mdm_contract` and
     `files.policy`;
