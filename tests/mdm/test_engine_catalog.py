@@ -42,7 +42,57 @@ def test_a_catalog_that_lists_its_kinds_is_refused(tmp_path):
 
 
 def test_configuration_is_part_of_the_execution_identity():
-    assert catalog.path() in execution.runtime_files()
+    """The core's settings and each ark's part are pinned with the code a run executes."""
+    assert [path.name for path in catalog.paths()] == ["engine-v1.yaml", "engine-v1.finance.yaml"]
+    assert set(catalog.paths()) <= set(execution.runtime_files())
+
+
+def test_a_core_with_no_ark_names_no_kind_or_comparison(tmp_path):
+    """The core gives only the version; a section no ark gives is empty, and no kind is pinned."""
+    (tmp_path / catalog.RELATIVE).parent.mkdir(parents=True)
+    (tmp_path / catalog.RELATIVE).write_text("version: invented-engine-v1\n")
+    assert catalog.load(tmp_path) == {
+        "version": "invented-engine-v1", "kinds": [], "profiles": {}, "reference_tables": {},
+        "default_jurisdiction_table": None, "pair_comparisons": {}, "default_pair_comparison": None,
+        "pair_passes": None}
+    assert files.kinds(tmp_path) == []
+
+
+def test_an_ark_part_gives_its_sections(tmp_path):
+    """An ark's part beside the core's file adds its kinds and profiles; a default with no table it names is refused."""
+    write(tmp_path, {"version": "invented-engine-v1", "kinds": ["invented-kind"]})
+    core = files.load(tmp_path / catalog.RELATIVE)
+    (tmp_path / catalog.RELATIVE).write_text(files.dumps({"version": core["version"]}))
+    part = tmp_path / "mastering" / "engine-v1.invented.yaml"
+    part.write_text(files.dumps({"kinds": core["kinds"], "profiles": {"invented-role": ["invented-kind"]}}))
+    loaded = catalog.load(tmp_path)
+    assert (loaded["kinds"], loaded["profiles"]) == (["invented-kind"], {"invented-role": ["invented-kind"]})
+    part.write_text(files.dumps({"kinds": core["kinds"], "default_jurisdiction_table": "absent"}))
+    with pytest.raises(ValueError, match="reference tables"):
+        catalog.load(tmp_path)
+
+
+def test_mastering_runs_its_checks_with_no_ark(tmp_path):
+    """With the finance ark's engine settings removed, mastering imports, finds no waterfall and checks a policy."""
+    shutil.copytree(files.ROOT, tmp_path / "rules")
+    shutil.copytree(files.sources_root(), tmp_path / "sources")
+    (tmp_path / "rules" / "mastering" / "engine-v1.finance.yaml").unlink()
+    program = '''
+from edgar_warehouse.mdm import catalog, execution
+from edgar_warehouse.mdm.activation import check_policy
+from edgar_warehouse.mdm.evidence import KINDS
+from edgar_warehouse.mdm.names import REFERENCE_TABLES, reference_code
+from edgar_warehouse.mdm.waterfall_passes import spec
+assert (KINDS, REFERENCE_TABLES, catalog.CATALOG["pair_comparisons"]) == (frozenset(), {}, {})
+assert reference_code("invented") is None
+assert spec({"kinds": {}}) == {"passes": []}
+check_policy({"kinds": {}})
+assert [path.name for path in catalog.paths()] == ["engine-v1.yaml"]
+'''
+    result = subprocess.run([sys.executable, "-c", program],
+                            env={**os.environ, "EDGAR_RULES_ROOT": str(tmp_path / "rules")},
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("change", ["valid", "missing_version", "empty_fields", "duplicate_fields",
@@ -119,19 +169,20 @@ def test_invalid_catalog_is_refused(tmp_path, change):
     with pytest.raises(ValueError): catalog.load(tmp_path)
 
 
-@pytest.mark.parametrize("initial", ["selected", "fallback"])
+@pytest.mark.parametrize("initial", ["selected", "fallback", "ark part"])
 def test_same_process_catalog_drift_is_refused_before_execution_identity(tmp_path, initial):
     shutil.copytree(files.ROOT, tmp_path, dirs_exist_ok=True)
     if initial == "fallback": (tmp_path / catalog.RELATIVE).unlink()
-    program = '''
+    changed = "engine-v1.finance.yaml" if initial == "ark part" else "engine-v1.yaml"
+    program = f'''
 from edgar_warehouse.mdm import catalog, execution
 from edgar_warehouse.mdm.activation import check_policy
 from edgar_warehouse.rules import files
-assert catalog.path().read_bytes() == catalog.LOADED_BYTES
-selected = files.ROOT / catalog.RELATIVE
+assert {{path: path.read_bytes() for path in catalog.paths()}} == catalog.LOADED
+selected = files.ROOT / "mastering" / "{changed}"
 selected.parent.mkdir(parents=True, exist_ok=True)
-selected.write_text(files.dumps(catalog.CATALOG) + "\\n# invented changed catalog\\n")
-for action in (execution.runtime_files, lambda: check_policy({"kinds":{}})):
+selected.write_text((selected.read_text() if selected.exists() else "") + "\\n# invented changed catalog\\n")
+for action in (execution.runtime_files, lambda: check_policy({{"kinds": {{}}}})):
     try:
         action()
     except ValueError as error:

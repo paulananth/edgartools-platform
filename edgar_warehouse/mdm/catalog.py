@@ -1,5 +1,6 @@
 """Configured mastering vocabulary; no source or entity choices in the engine."""
 from pathlib import Path
+import copy
 import math
 
 from edgar_warehouse.rules import files
@@ -18,23 +19,29 @@ def _selected_path(root=None):
 
 def load(root=None):
     path = _selected_path(root)
-    return _read(files.load(path), path)
+    return _read(files.combined(path), path)
 
 
 def _read(body, path):
-    """The catalog, its kinds read from the code set it pins, in the rules folder it came from."""
-    if not isinstance(body, dict) or not isinstance(body.get("kinds"), dict):
-        raise ValueError("Mastering engine catalog pins its kinds as an RDM code set")
-    body["kinds"] = [code["code"] for code in files.published_reference(body["kinds"], path.parents[1])]
+    """The catalog (the core's settings and each ark's part), its kinds read from the code set it pins, in the rules
+    folder it came from."""
+    if isinstance(body, dict) and "kinds" in body:
+        if not isinstance(body["kinds"], dict):
+            raise ValueError("Mastering engine catalog pins its kinds as an RDM code set")
+        body["kinds"] = [code["code"] for code in files.published_reference(body["kinds"], path.parents[1])]
     return _validate(body)
 
 
+# A section no ark gives, empty; `master_search` and `detail_lookups` stay absent.
+DEFAULTS = {"kinds": [], "profiles": {}, "reference_tables": {}, "default_jurisdiction_table": None,
+            "pair_comparisons": {}, "default_pair_comparison": None, "pair_passes": None}
+SECTIONS = DEFAULTS.keys() | {"master_search", "detail_lookups"}
+
+
 def _validate(body):
-    expected = {"version", "kinds", "profiles", "reference_tables", "default_jurisdiction_table", "pair_comparisons",
-                "default_pair_comparison", "pair_passes"}
-    if (not isinstance(body, dict) or not expected <= set(body)
-        or set(body) - expected - {"master_search", "detail_lookups"}
-        or not isinstance(body["version"], str) or not body["version"]):
+    """The core names only the version; each section an ark gives is checked, and one no ark gives is empty."""
+    if (not isinstance(body, dict) or set(body) - SECTIONS - {"version"}
+        or not isinstance(body.get("version"), str) or not body["version"]):
         raise ValueError("Mastering engine catalog must name its version and configured sections")
     if "master_search" in body:
         search = body["master_search"]
@@ -47,7 +54,7 @@ def _validate(body):
             or type(search["position_weight"]) not in (int, float)
             or not math.isfinite(search["position_weight"]) or not 0 < search["position_weight"] <= 1):
             raise ValueError("Master search needs versioned name fields and a position weight")
-    kinds = body["kinds"]
+    kinds = body.get("kinds", [])
     if "detail_lookups" in body:
         lookup = body["detail_lookups"]
         if (not isinstance(lookup, dict) or set(lookup) != {"version", "kind", "detail", "keys"}
@@ -61,33 +68,37 @@ def _validate(body):
                    or len(set(fields)) != len(fields)
                    for name, fields in lookup["keys"].items())):
             raise ValueError("Detail lookups need a version, a configured kind, a detail list and named keys")
-    if (not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) and k.strip() == k and k for k in kinds)
-        or len(set(kinds)) != len(kinds)):
+    if "kinds" in body and (not isinstance(kinds, list) or not kinds
+                            or not all(isinstance(k, str) and k.strip() == k and k for k in kinds)
+                            or len(set(kinds)) != len(kinds)):
         raise ValueError("Mastering engine catalog names distinct kinds")
-    profiles = body["profiles"]
+    profiles = body.get("profiles", {})
     if (not isinstance(profiles, dict) or any(not isinstance(role, str) or not role or not isinstance(allowed, list)
         or not allowed or not all(isinstance(k, str) for k in allowed) or set(allowed) - set(kinds)
         or len(set(allowed)) != len(allowed) for role, allowed in profiles.items())):
         raise ValueError("Mastering profile eligibility names configured kinds")
-    references = body["reference_tables"]
-    if (not isinstance(references, dict) or not references
+    references = body.get("reference_tables", {})
+    if ({"reference_tables", "default_jurisdiction_table"} & set(body)) and (
+        not isinstance(references, dict) or not references
         or any(not isinstance(alias, str) or not alias or not isinstance(spec, dict)
                or set(spec) != {"pin", "target_set", "match_type"}
                or any(not isinstance(value, str) or not value or value.strip() != value for value in spec.values())
                for alias, spec in references.items())
-        or not isinstance(body["default_jurisdiction_table"], str)
+        or not isinstance(body.get("default_jurisdiction_table"), str)
         or body["default_jurisdiction_table"] not in references):
         raise ValueError("Mastering reference tables name pinned crosswalk selectors and a configured compatibility table")
-    comparisons = body["pair_comparisons"]
-    if (not isinstance(comparisons, dict) or not comparisons
+    comparisons = body.get("pair_comparisons", {})
+    if ({"pair_comparisons", "default_pair_comparison"} & set(body)) and (
+        not isinstance(comparisons, dict) or not comparisons
         or any(not isinstance(alias, str) or not alias or alias.strip() != alias for alias in comparisons)
-        or not isinstance(body["default_pair_comparison"], str)
+        or not isinstance(body.get("default_pair_comparison"), str)
         or body["default_pair_comparison"] not in comparisons):
         raise ValueError("Mastering pair comparison names configured selectors and a compatibility profile")
     for pair in comparisons.values():
         _validate_pair_comparison(pair, kinds, references)
-    _validate_pair_passes(body["pair_passes"])
-    return body
+    if "pair_passes" in body:
+        _validate_pair_passes(body["pair_passes"])
+    return {**copy.deepcopy(DEFAULTS), **body}
 
 
 COMPARES = {"overlap", "equal", "postal", "place"}
@@ -141,18 +152,25 @@ def _validate_pair_comparison(pair, kinds, references):
         raise ValueError("Mastering pair comparison requires configured record selectors and eligibility")
 
 
+def _snapshot(path):
+    return {part.resolve(): part.read_bytes() for part in files.part_files(path)}
+
+
 LOADED_PATH = _selected_path().resolve()
-LOADED_BYTES = LOADED_PATH.read_bytes()
-CATALOG = _read(files.loads(LOADED_BYTES.decode("utf-8"), LOADED_PATH.name), LOADED_PATH)
+LOADED = _snapshot(LOADED_PATH)
+CATALOG = _read(files.combined(LOADED_PATH), LOADED_PATH)
 
 
 def assert_current():
     """A running process cannot adopt a different catalog under an old snapshot."""
-    if _selected_path().resolve() != LOADED_PATH or LOADED_PATH.read_bytes() != LOADED_BYTES:
+    if _selected_path().resolve() != LOADED_PATH or _snapshot(LOADED_PATH) != LOADED:
         raise ValueError("Mastering engine catalog changed after loading; start a new qualified execution")
 
 
-def path(root=None):
-    if root is not None: return _selected_path(root)
+assert_current()  # the parts read are the parts snapshotted
+
+
+def paths():
+    """The catalog's files: the core's and each ark's part."""
     assert_current()
-    return LOADED_PATH
+    return list(LOADED)

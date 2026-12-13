@@ -263,7 +263,7 @@ where the name is unique on both sides:
 3. The preparation of the source whose records bind reads the Name Matching file,
    and the Merge Stage re-checks each pair on its own rows.
    **Which field holds each value is declared once, in the pair comparison**
-   (`rules/mastering/engine-v1.yaml`, `pair_comparisons`): the name, each side's
+   (`rules/mastering/engine-v1.<ark>.yaml`, `pair_comparisons`): the name, each side's
    addresses in the order tried, the jurisdictions and the table that reads the
    left one, the left country, the right side's identifier and last update, the
    eligibility test, the reading that counts the right source's names and the

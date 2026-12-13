@@ -48,8 +48,10 @@ def sources_root(root: Path | None = None) -> Path:
 
 
 def kinds(root: Path | None = None) -> list[dict]:
-    """The codes of RDM code set mdm-kinds, at the version the engine catalog pins."""
-    pin = load((root or ROOT) / "mastering" / "engine-v1.yaml").get("kinds")
+    """The codes of RDM code set mdm-kinds, at the version the engine catalog pins; none when no ark gives kinds."""
+    pin = combined((root or ROOT) / "mastering" / "engine-v1.yaml").get("kinds")
+    if pin is None:
+        return []
     if not isinstance(pin, dict):
         raise RulesFileError("The engine catalog pins its kinds as an RDM code set")
     return published_reference(pin, root)

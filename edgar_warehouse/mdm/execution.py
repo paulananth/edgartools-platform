@@ -38,7 +38,7 @@ def runtime_files() -> list[Path]:
                identifier_types, identity, limits, matching, names, master_search, detail_lookups, primitives, quality,
                registry, relationships, source_mapping, store, survivorship, waterfall_passes)
     return [Path(__file__), *[Path(getfile(module)) for module in modules],
-            *source_engine.runtime_files(), catalog.path()]
+            *source_engine.runtime_files(), *catalog.paths()]
 
 
 def _reject_json_constant(value):
