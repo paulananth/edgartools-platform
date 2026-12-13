@@ -472,7 +472,8 @@ These name today's sources only as examples; nothing above depends on them.
   Mapping Document and verify the affected mastered results in the database acceptance suite.
 - **A source that adds silver specs also adds them to the hosted stores:** the hosted registry (`deploy-silver.sh`) and the managed mirror
   ([HOSTED-LOADS](../data-operations/HOSTED-LOADS.md) names both steps) must hold each new table before its hosted load, or the readiness gate
-  refuses the run.
+  refuses the run. `deploy-silver.sh` prints each table as `created`, `recorded` (a spec changed only in its links, words
+  or load mode, written over the held one) or `unchanged`.
 - **One identifier, two paddings:** when two sources write one identifier with
   and without leading zeros (a CRD number), its declaration compares it with
   `compared_as: {leading_zeros: dropped}` (`rules/identifiers/`), a new version

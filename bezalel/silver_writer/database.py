@@ -71,7 +71,8 @@ def created(engine, spec: dict) -> dict:
 
 def register(engine, spec: dict, *, runtime_role: str) -> dict:
     """Create the table a spec describes, with a comment on it and every column,
-    and record the spec. The same spec again changes nothing; a spec of the same
+    and record the spec. The result says whether the table was created, and whether the store already held this
+    spec (`same`). The same spec again changes nothing; a spec of the same
     shape (`specs.shape`: only its links, words or load mode differ) is recorded over the held
     one with its comments; any other changed spec for a registered table is
     refused: register it as a new table."""
@@ -113,12 +114,12 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
         q = specs.quote
         table = f"silver.{q(name)}"
         if held and held.sha256 == digest:
-            return {"table": name, "sha256": digest, "created": False}
+            return {"table": name, "sha256": digest, "created": False, "same": True}
         if held and specs.shape(held.spec) == specs.shape(spec):
             _comments(conn, table, spec, digest)
             conn.execute(text("UPDATE silver.table_spec SET spec = CAST(:s AS jsonb), sha256 = :h WHERE table_name = :t"),
                          {"t": name, "s": canonical(spec), "h": digest})
-            return {"table": name, "sha256": digest, "created": False}
+            return {"table": name, "sha256": digest, "created": False, "same": False}
         if held:
             raise Blocked(f"silver.{name} holds another spec ({held.sha256[:12]}); a changed spec is registered as a new table")
         if conn.scalar(text("SELECT to_regclass(:t) IS NOT NULL"), {"t": table}):
@@ -137,7 +138,7 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
         _ddl(conn, f"GRANT SELECT, INSERT, UPDATE, DELETE ON {table} TO {runtime}")
         conn.execute(text("INSERT INTO silver.table_spec(table_name, spec, sha256) VALUES (:t, CAST(:s AS jsonb), :h)"),
                      {"t": name, "s": canonical(spec), "h": digest})
-    return {"table": name, "sha256": digest, "created": True}
+    return {"table": name, "sha256": digest, "created": True, "same": False}
 
 
 def _comments(conn, table: str, spec: dict, digest: str) -> None:
