@@ -1,7 +1,7 @@
 # refining-rules: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 04, 22, 28, 33
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions for baseline and candidate digests, changed obligations, carried-forward proof and remaining affected cases. See [Resume a live revision](../../../skills/mdm-engineering/REFINING-RULES.md#resume-a-live-revision). (2026-12-12 21:54 ET)
 - [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. The offline route selected Data Operations' disposable proof handoff from matching baseline and candidate artifacts. (2026-12-12 21:54 ET)
 - [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. Replacing only the reader bytes changed the selected owner to Refining Rules; unchanged bytes skipped both checked actions. See [Staged interruption](#staged-interruption). (2026-12-12 21:54 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in [Resume Refining Rules from the shared source log](https://github.com/paulananth/edgartools-platform/pull/2629). All 224 scoped Hatchet checks, both offline routes and the Markdown link, checklist and whitespace checks passed. (2026-12-12 21:56 ET)
 - [x] Learning → skill: [Resume a live revision](../../../skills/mdm-engineering/REFINING-RULES.md#resume-a-live-revision) separates the approved baseline, intended candidate and covered cases, so an unchanged workbook cannot conceal stale reader proof. Verified by the two offline routes. (2026-12-12 21:54 ET)
 
 ## Answer
