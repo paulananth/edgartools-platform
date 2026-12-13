@@ -82,10 +82,11 @@ def code_set_views(config: dict) -> list[dict]:
     """One view per published code set: each folder of the published reference data names one, and holds its one
     version (a code set keeps no history; a retired code set has no folder, so no view)."""
     rule = config.get("code_sets")
-    if not rule:
+    published = files.ROOT / rule["published"] if rule else None
+    if published is None or not published.is_dir():  # an install whose arks publish no code set
         return []
     items = []
-    for folder in sorted(p for p in (files.ROOT / rule["published"]).iterdir() if p.is_dir()):
+    for folder in sorted(p for p in published.iterdir() if p.is_dir()):
         versions = sorted(v.name for v in folder.iterdir() if v.is_dir())
         if len(versions) != 1:
             raise ValueError(f"code set {folder.name} holds {len(versions)} versions; a code set keeps exactly one")
