@@ -268,7 +268,7 @@ For example: a waterfall pass, a name rule, or records waiting for review.
    digest pinned as `policy_digest` in the mastering-records fixture under
    `tests/integration/fixtures/` (the failing test prints the new one), the
    kind's Mapping Document (`rules mapdoc write`), and the policy layers in
-   `tests/mdm/policy_layers.py` when a kind they peel changes. The
+   `tests/support/policy_layers.py` when a kind they peel changes. The
    installed-bundle test (`tests/engine/test_data_skill_bundle_postgres.py`)
    builds from the last commit, so it agrees only after the change is
    committed.

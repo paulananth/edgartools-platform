@@ -26,7 +26,7 @@ from edgar_warehouse.rules import files
 from edgar_warehouse.workers import mdm_prepare, source_combine, source_read
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from edgar_warehouse.mdm import limits
-from tests.mdm.test_mdm_company_preparation import ACME, APPLE, CATALOG_ROWS, MSFT, PINS, company_capture, documents
+from tests.support.company_preparation import ACME, APPLE, CATALOG_ROWS, MSFT, PINS, company_capture, documents
 from tests.support import recorded
 from tests.support.memory_journal import MemoryJournal
 from tests.support.bookkeeping_protocol import drive

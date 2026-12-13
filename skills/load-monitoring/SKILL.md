@@ -171,11 +171,8 @@ The repository's loopback load chat (`apps/load-chat`) renders these same milest
 - An outage is announced once; the next reading that is readable again prints a restore line, not each missed poll.
 - Use `<this skill>/scripts/…` in every command. A checkout path fails the installed-bundle portability test.
 
-**Testing the relay:** `tests/unit/test_progress_relay_scenarios.py` holds one scenario per event the relay can emit
-(start variants, each subpipeline state, restarts, bundle thresholds, completion, each unavailable reason, recovery).
-`tests/unit/test_progress_relay_stream.py` drives the poll loop. Run them with `pytest -q tests/unit/test_progress_relay_*.py`.
-These use fabricated Prometheus replies: they prove the relay's rules, not a live load. A live check is a separate step:
-start the monitor, run a load, watch `stream` against the dashboard, then stop the exporter to see the outage line.
+**Testing the relay:** Start the monitor, run a load, and compare `stream` with the dashboard.
+Stop the exporter to check that the relay reports the outage, then restart it to check that the relay reports recovery.
 ## Handshake
 
 Reads and shows; changes nothing of a load (its hook writes the project's local settings). Tells [data-operations](../data-operations/SKILL.md) what stalls (the runtime first, then workers against the limit), sends a lock, a slow statement or a store at its limit to [database-monitoring](../database-monitoring/SKILL.md) and an unexplained failure to [production-support](../production-support/SKILL.md). Its numbers come from data-operations' `worker_budget`; the two change together, in the loop of HOSTED-LOADS, "How a load behaves". The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).

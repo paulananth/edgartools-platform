@@ -14,7 +14,7 @@ from edgar_warehouse.silver_writer.context import TableContext
 from edgar_warehouse.silver_writer.relational import DatabaseSink
 from edgar_warehouse.silver_writer.tables import data_table
 from edgar_warehouse.silver_writer.writer import land
-from tests.unit.test_silver_writer import a_spec
+from tests.support.silver_spec import a_spec
 
 
 @pytest.fixture

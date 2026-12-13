@@ -465,16 +465,10 @@ These name today's sources only as examples; nothing above depends on them.
   Companies with GLEIF after the load).
 - **Source checks in code:** for Company,
   `merge.check_company_sources(files.policy(), assertions)`.
-- **Pinned digests:** `tests/mdm/` holds them;
-  Company's are layers in `tests/mdm/policy_layers.py` (`LAYERS`, newest
-  first). Running only the tests that load the rules misses them: CI
-  then fails on the pinned digests.
-- **What a new source moves:** its entry in `rules/source-sequence.yaml` and its subpipelines in `rules/load-jobs.yaml`: the
-  source-order, one-shape and mastering tests read both files, so a source added without them fails there, and no test
-  lists sources. Also the entity-type count in `tests/unit/test_entity_types.py` and, when it adds merge rules, the whole
-  policy's digest in `tests/integration/fixtures/company-mastering-records.json`
-  (`digest(files.policy())`, `edgar_warehouse.mdm.store`) and the "Who wins" row of
-  every Mapping Document of the kind's sources.
+- **What a new source changes:** update its entry in `rules/source-sequence.yaml` and its subpipelines in
+  `rules/load-jobs.yaml`. Validate its own configuration through `rules check`, `rules mapdoc check` and
+  `rules sequence check`. When the source changes matching rules, check the "Who wins" row of each affected
+  Mapping Document and verify the affected mastered results in the database acceptance suite.
 - **A source that adds silver specs also adds them to the hosted stores:** the hosted registry (`deploy-silver.sh`) and the managed mirror
   ([HOSTED-LOADS](../data-operations/HOSTED-LOADS.md) names both steps) must hold each new table before its hosted load, or the readiness gate
   refuses the run.

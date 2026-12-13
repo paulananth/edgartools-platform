@@ -55,7 +55,7 @@ def test_a_company_that_never_filed_an_ipo_registration_has_no_rows():
 
 def test_the_cik_is_the_key_the_company_contract_makes_from_the_same_cik():
     """The link finds a row's Company by `sec.company.v1`'s record key, so the reading must make that key exactly."""
-    from tests.mdm.test_company_source import CONTRACT as COMPANY, SOURCE_CODE, normalize, source_row
+    from tests.support.company_source import CONTRACT as COMPANY, SOURCE_CODE, normalize, source_row
 
     publication = {"publication_key": "capture-1/company", "revision": 0, "effective_at": None,
                    "artifact_sha256": "a" * 64, "member": "records.jsonl"}

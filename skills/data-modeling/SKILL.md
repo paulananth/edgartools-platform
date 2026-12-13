@@ -158,9 +158,8 @@ columns and never drops them, and a spec whose table changes (a column, the key,
 is refused for a registered table. So a spec that loses a
 copy is registered under a new table name (`silver register`), the loads go to it, and the old table is dropped
 by its owner after the people reading the shared server are told. A store that holds no Silver needs nothing.
-`tests/unit/test_silver_keeps_no_master_field.py` refuses a column whose name is a field the same source's
-Dataset Contract maps (a link key, the record key and a date stay); a column kept by a ruling is named in its
-`KEPT` list with the ruling.
+At onboarding, compare the Silver specification with fields mapped by the same source’s Dataset Contract.
+Keep link keys, record keys and dates needed by the fact. Record any additional field retained by a ruling.
 
 **No silver column holds JSON**: a list a row owns is a child table keyed on the parent's key
 and a position (`may_be_empty: true` on its snapshot spec when the parent can own none); a fixed set of words or

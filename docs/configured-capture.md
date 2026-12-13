@@ -128,7 +128,7 @@ Local verification uses offline HTTP only:
 
 ```bash
 PG16_SERVER=pgserver LC_ALL=C uv run --no-sync pytest \
-  tests/unit/test_provider_transport.py \
+  tests/contracts/test_provider_transport.py \
   tests/engine/test_capture_completeness.py \
   tests/integration/test_configured_capture_postgres.py
 ```

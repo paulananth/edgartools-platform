@@ -33,28 +33,13 @@ uv run python scripts/ops/qualify_local_mastering.py \
   --output-root /tmp/mastering-qualification-<unique-run>
 ```
 
-The output directory must be new. The command checks Docker and the image,
-then runs fresh mastering acceptance, all four pytest folders and shell syntax
-checks, retaining logs and JUnit results. It is the long, whole-suite run: for
-everyday work, run the affected tests locally and let CI run everything
-(operator, 2026-09-29); run this only when it is the evidence asked for. Each suite has a five-minute budget. PostgreSQL skips,
-missing test cases, a timeout or a missing prerequisite leave `qualified`
-false. Fixtures create disposable PostgreSQL stores and restricted runtime
-roles and remove their own stores on completion. Hosted credentials are unused.
-
-The new bounded cohort uses the repository's unchanged Company and Person
-rules. Two GLEIF Level 1 records and one synthetic accounting-parent record go
-through the real GLEIF reader; a steward binds each GLEIF record to its SEC
-Company, and the link must resolve to those canonical Company IDs. Physical
-local publication read-back verifies immutable envelopes. The parent record
-establishes no real GLEIF fact. No Person link type is approved yet (platform
-validation 06, step 2), so the cohort has no Person link.
-Separate existing tests cover GLEIF parent periods, real Journal delivery,
-Rules/Bookkeeping authority, acquisition pagination and failure recovery.
-
-Shell syntax remains part of CI: syntax-check tracked shell scripts in
-`infra/scripts/` and `scripts/`. A local evidence report is not a hosted
-deployment, a production rule approval, or a claim that a full cohort ran.
+The output directory must be new. The command checks Docker and the image, runs
+architecture and core contracts, then runs PostgreSQL integration. It saves
+logs and JUnit results and checks shell syntax. Each suite has a five-minute
+budget. PostgreSQL skips, missing cases, timeouts and missing prerequisites
+leave `qualified` false. Fixtures use disposable stores and restricted runtime
+roles. For everyday work, run the affected cases locally and let CI run the
+full engine, integration and adapter suites.
 
 ## Database inventory and cleanup
 
