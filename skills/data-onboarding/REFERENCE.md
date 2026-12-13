@@ -219,8 +219,8 @@ constraints; see
 [data-modeling](../data-modeling/SKILL.md#what-the-platform-already-says)
 for their attribute locations. The Mapping Document is a generated view, not
 another vocabulary authority. The Mastering Policy pins the code set
-(`relationships: {pin: mdm-relationship-types}` in `rules/merge/policy.yaml`,
-its version and sha256 in `rules/merge/reference-pins.yaml`), so a new version
+(`pin: mdm-relationship-types` in the ark's `rules/merge/relationships.<ark>.yaml`,
+its version and sha256 in `rules/merge/reference-pins.<ark>.yaml`), so a new version
 is a new pin, a new policy, approved by its digest. Inspect that version before
 proposing a missing attribute; change RDM through its approved version workflow,
 never by hand-editing published canonical rows. A new type using supported

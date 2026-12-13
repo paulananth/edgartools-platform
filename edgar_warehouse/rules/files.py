@@ -348,6 +348,8 @@ POLICY_FILES = {
     "reference_pins": "reference-pins.yaml",
     # Word lists more than one kind's rules read, kept once (`_share_lists`).
     "lists": "lists.yaml",
+    # The relationship types MDM masters: the RDM code set pinned under this name. None pinned masters no link.
+    "relationships": "relationships.yaml",
 }
 
 
