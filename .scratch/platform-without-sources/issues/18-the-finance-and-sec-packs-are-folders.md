@@ -1,7 +1,7 @@
 # The finance ark is a folder of its own
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 15, 16, 17, 11, 12, 13
 
 ## Question
@@ -45,8 +45,17 @@ OpenFIGI are sources in the finance ark. The repository's own install (tests, CI
   (`test_the_cores_skills_and_an_arks_are_linked_from_where_they_are`), `ark install` skips them
   (`test_an_arks_skills_are_read_where_they_are_and_never_installed`), and the ticket, line-count and command lints
   read them; the core's skills name neither (2026-12-13 06:44 ET)
-- [ ] The bundle installs the core only; `skill install` copies no source (ticket 17)
-- [ ] Ticket 01's steps rerun with no ark: init, rules check, doctor, an empty Gold
+- [x] The bundle installs the core only; `skill install` copies no source (ticket 17): the bundle's one shipped source
+  is `managed-mirror.yaml` and no ark ships (`test_the_bundle_installs_whole_with_no_file_in_two_wheels`, #2637);
+  `skill install` copies the bundled `sources/`, which holds only that file (2026-12-13 11:28 ET)
+- [x] Ticket 01's steps rerun with no ark, on disposable PostgreSQL stores and the core assembled alone: store init
+  passes (silver holds its 2 platform tables, no source table); `rules check` checks the merge rules only;
+  `doctor` passes (engine loads, four stores answer, nothing unresolved); `rules deploy` and `rules register` pass with
+  0 datasets; Gold rendering stopped on the missing published code sets folder, and with that fixed renders 6 views,
+  none naming a source. `test_the_core_alone_checks_its_rules_and_renders_gold_naming_no_source` keeps it so; it
+  failed before the fix with `FileNotFoundError` on `rules/reference/published`. The readiness gate on a store with
+  no mirror is ticket 14 (2026-12-13 11:28 ET)
 - [x] The core names only what it defines (ticket 16): the master and the date dimension moved with `holdings` to
   the finance ark by ticket 13 (2026-12-12 16:23 ET)
-- [ ] Learning → skill
+- [x] Learning → skill: data-platform, "a checkout reads `install/` ... run it after pulling or editing an ark";
+  data-onboarding, "Where you write": a source is written into its ark (2026-12-13 11:28 ET)
