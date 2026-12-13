@@ -1,7 +1,7 @@
 # data-catalog: Define one responsibility
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 01, 19, 25, 61
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] List decisions, inputs and outputs owned here using current repository evidence. [Decisions, artifacts and handoffs](../../../skills/data-catalog/SKILL.md#decisions-artifacts-and-handoffs) names the publication contract, its inputs and the inventory delivered to the destination. (2026-12-13 16:26 ET)
 - [x] Assign each overlapping responsibility one authoritative owner and a named handoff. Reconciled the [shared index](../../../skills/data-platform/OWNERSHIP.md#the-contract), onboarding catalog handoff and quality definition route with the existing Governance and destination owners. (2026-12-13 16:26 ET)
 - [x] Demonstrate the boundary on a source spanning multiple domains, a relationship asset and a quality definition published to one catalog; link retained work rather than duplicating it. The [Ownership trace](#ownership-trace) matched two domain memberships, one relationship type asset and one quality case against native readback. (2026-12-13 16:26 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2653); local links, reciprocal ownership rows, skill size, checklist, timestamps and whitespace passed. (2026-12-13 16:28 ET)
 - [x] Learning → skill: [Decisions, artifacts and handoffs](../../../skills/data-catalog/SKILL.md#decisions-artifacts-and-handoffs) keeps the publication requirements in Data Catalog and sends native mapping and readback to the destination. Verified by the Ownership trace and the reciprocal shared index. (2026-12-13 16:26 ET)
 
 ## Answer
