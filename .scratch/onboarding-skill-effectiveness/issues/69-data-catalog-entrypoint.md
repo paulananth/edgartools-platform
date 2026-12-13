@@ -1,7 +1,7 @@
 # data-catalog: Make the entrypoint executable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 03, 21, 27, 63, 68
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce an entrypoint that consumes modeled parts, source configuration, governed lineage and quality definitions and yields business metadata and a destination-neutral publication and reconciliation contract. [Start here](../../../skills/data-catalog/SKILL.md#start-here-prepare-a-publication-handoff) names the inputs, selected scope and destination handoff. (2026-12-13 17:46 ET)
 - [x] Verify referenced paths and supported commands; retain mandatory stops and discoverability of optional detail. The existing CLI returned JSON with `PENDING` on stderr, and the shared stops precede the new entrypoint. See [Ownership walkthrough](#ownership-walkthrough). (2026-12-13 17:46 ET)
 - [x] Walk one applicable example to its handoff without loading unrelated references or repeating another skill's procedure. The [Ownership walkthrough](#ownership-walkthrough) checks the plan and stops at the destination owner; no operation is inferred from the plan. (2026-12-13 17:46 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2660); offline CLI walkthrough, local links, skill size, checklist, timestamps and whitespace passed. (2026-12-13 17:47 ET)
 - [x] Learning → skill: [Start here](../../../skills/data-catalog/SKILL.md#start-here-prepare-a-publication-handoff) separates the whole-root plan from its scoped review and the destination handoff; verified by the offline Ownership command. (2026-12-13 17:46 ET)
 
 ## Answer
