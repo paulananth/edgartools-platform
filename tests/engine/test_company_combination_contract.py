@@ -89,7 +89,7 @@ def test_shipped_blueprint_combines_all_raw_readings_then_prepares_exact_rows(tm
     assert store.json(store.json(result)['artifacts'][0]['input'])['readings'] == refs
     prepare = {'input': result, 'output': (tmp_path / 'mdm/manifest.json').as_uri(),
         'checks': ['mdm.prepared'], 'keys': {'table': 'company', 'dataset': 'sec.company.v1',
-            'policy': '0' * 64, 'consumer': 'trial', 'batch_id': 'all-inputs', 'as_of': CONTEXT['last_synced_at']}}
+            'policy': '0' * 64, 'processing': 'p' * 64, 'consumer': 'trial', 'batch_id': 'all-inputs', 'as_of': CONTEXT['last_synced_at']}}
     prepared = mdm_prepare.execute(prepare, store)
     assert mdm_prepare.check({**prepare, 'candidate': prepared}, store) == ({'mdm.prepared': True}, [])
     batch = store.json(prepared)['batches'][0]

@@ -4,7 +4,7 @@ version: person-2026-12-11.declared-identifier-comparisons
 defaults:
   allow_unknown_effective: true
 normalizers:
-  conformed: normalize_text@edgar-conformed-v1
+  conformed: normalize_text@conformed-name-v1
 lists:
   ambiguous:
   - AB

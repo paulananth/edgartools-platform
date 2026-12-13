@@ -85,7 +85,7 @@ def test_address_worker_verifier_and_preparation_preserve_exact_nested_record(tm
     work = {'input': manifest, 'output': (tmp_path / 'reading.json').as_uri(), 'checks': ['source.output']}
     result = source_read.execute(work, store)
     assert source_read.check({**work, 'candidate': result}, store) == ({'source.output': True}, [])
-    keys = {'table': 'addresses', 'dataset': 'fixture.address', 'policy': '0' * 64,
+    keys = {'table': 'addresses', 'dataset': 'fixture.address', 'policy': '0' * 64, 'processing': 'p' * 64,
             'consumer': 'trial', 'batch_id': 'address', 'as_of': '2026-10-04T00:00:00Z'}
     prepare = {'input': result, 'output': (tmp_path / 'mdm/manifest.json').as_uri(), 'keys': keys, 'checks': ['mdm.prepared']}
     prepared = mdm_prepare.execute(prepare, store)

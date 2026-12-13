@@ -17,7 +17,7 @@ def test_preparation_chunks_rows_and_verifies_every_records_file(tmp_path):
     ]})
     envelope = {"input": reading, "output": (tmp_path / "prepared" / "manifest.json").as_uri(),
                 "checks": ["mdm.prepared"], "keys": {
-                    "table": "company", "dataset": "fixture.company", "policy": "a" * 64,
+                    "table": "company", "dataset": "fixture.company", "policy": "a" * 64, "processing": "p" * 64,
                     "consumer": "fixture", "batch_id": "fixture", "as_of": "2026-01-01T00:00:00Z"}}
     candidate = mdm_prepare.execute(envelope, store)
     assert mdm_prepare.execute(envelope, store) == candidate

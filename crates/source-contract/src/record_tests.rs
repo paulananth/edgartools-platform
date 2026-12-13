@@ -50,9 +50,9 @@ pub(crate) fn normalize_value(
         return Ok(comparison.prepare(&text));
     }
     match resolved.as_str() {
-        "normalize_text@edgar-conformed-v1" => Ok(matching_values::prepare_conformed_name(&text)),
+        "normalize_text@conformed-name-v1" => Ok(matching_values::prepare_conformed_name(&text)),
         "normalize_text@legal-form-kept-v1" => Ok(matching_values::prepare_name(&text, false)),
-        "normalize_text@sec-legal-form-kept-v1" => Ok(matching_values::prepare_name(&text, true)),
+        "normalize_text@legal-form-kept-place-tag-removed-v1" => Ok(matching_values::prepare_name(&text, true)),
         _ => Err(format!("Policy names an unknown normalizer: {name}")),
     }
 }

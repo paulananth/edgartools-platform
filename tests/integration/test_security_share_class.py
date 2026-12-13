@@ -84,7 +84,7 @@ def thirteenf_records(root: Path, rows: str | None = None) -> list[dict]:
     combined = chain.combine(store, root / "combine", folder / "combine.yaml", {"securities": securities})
     # The combine's rows are the records, as the configured run prepares them.
     prepared = chain.prepare(store, root / "mdm", combined, {
-        "table": "security", "dataset": THIRTEENF_CODE, "policy": "0" * 64,
+        "table": "security", "dataset": THIRTEENF_CODE, "policy": "0" * 64, "processing": "p" * 64,
         "consumer": "check", "batch_id": "check-class", "as_of": "2026-10-16T00:00:00+00:00"})
     return chain.records(store, root / "mdm", prepared, THIRTEENF_CODE,
                          files.source(THIRTEENF)["dataset_contracts"][THIRTEENF_CODE]["contract"])

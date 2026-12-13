@@ -77,7 +77,7 @@ def read(store, root: Path, source: str, contract_file: str, raw: dict, dated: b
 
 def prepare(store, root: Path, source: str, reading: dict, table: str, code: str, published: str, **more) -> list[dict]:
     prepared = chain.prepare(store, root, reading, {
-        "table": table, "dataset": code, "policy": "0" * 64, "consumer": "check", "batch_id": f"check-{code}",
+        "table": table, "dataset": code, "policy": "0" * 64, "processing": "p" * 64, "consumer": "check", "batch_id": f"check-{code}",
         "as_of": "2026-10-16T00:00:00+00:00", "publication_key": f"{source}:{published[:7]}", "revision": published[:7].replace("-", ""),
         "effective_at": published, **more})
     return chain.records(store, root, prepared, code, files.source(source)["dataset_contracts"][code]["contract"])

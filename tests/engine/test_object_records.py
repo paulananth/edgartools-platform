@@ -27,7 +27,7 @@ def test_constructed_record_survives_worker_receipts_and_preparation(tmp_path):
     expected = {"cik": 9007199254740993, "evidence": [True, None, {"unknown": 18446744073709551615}],
                 "business_address": {"street": "  x  ", "country": "US"}, "origin": {"run": "trial", "row": 1}}
     assert store.json(receipt)["artifacts"][0]["tables"]["rows"] == [{"record": expected}]
-    keys = {"table": "rows", "record_column": "record", "dataset": "fixture.objects", "policy": "0" * 64,
+    keys = {"table": "rows", "record_column": "record", "dataset": "fixture.objects", "policy": "0" * 64, "processing": "p" * 64,
             "consumer": "trial", "batch_id": "objects", "as_of": "2026-10-04T00:00:00Z"}
     prepare = {"input": receipt, "output": (tmp_path / "mdm/manifest.json").as_uri(),
                "checks": ["mdm.prepared"], "keys": keys}

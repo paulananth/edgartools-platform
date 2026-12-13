@@ -22,7 +22,7 @@ def stream(store, root, count=5):
 
 def preparation(ref, root):
     return {"input": ref, "output": (root / "manifest.json").as_uri(), "checks": [mdm_prepare.CHECK],
-            "keys": {"table": "rows", "dataset": "fixture.rows", "policy": "0" * 64,
+            "keys": {"table": "rows", "dataset": "fixture.rows", "policy": "0" * 64, "processing": "p" * 64,
                      "consumer": "trial", "batch_id": "trial", "as_of": "2026-10-05T00:00:00Z"}}
 
 

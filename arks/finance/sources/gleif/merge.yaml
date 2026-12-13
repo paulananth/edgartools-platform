@@ -86,7 +86,7 @@ company:
 # creates it when none does. Only SEC's own record creates a Company from a CIK.
 # It is on (policy.yaml) and rests on the CIK Identifier Contract (below).
   - rule_id: sec-gleif-name-city-or-postcode
-    version: 2026-12-11.name-and-city-or-postcode.eligible-with-one-identifier
+    version: 2026-12-13.name-and-city-or-postcode.eligible-with-one-identifier
     family: name_binding
     source: gleif.level1.v1
     holder_source: sec.company.v1
@@ -103,7 +103,7 @@ company:
           - postcode
         over_shared: 25
         refused_flags: []
-        left_normalizer: normalize_text@sec-legal-form-kept-v1
+        left_normalizer: normalize_text@legal-form-kept-place-tag-removed-v1
         right_normalizer: normalize_text@legal-form-kept-v1
     - primitive: right_record_eligible@1
       args:
@@ -125,7 +125,7 @@ company:
 # (ticket 250). A LAPSED registration of an ACTIVE entity counts, as in the pass above ("Yes"). Two earlier passes
 # that compared less were deleted for adding too few links to prove.
   - rule_id: sec-gleif-name-jurisdiction
-    version: 2026-12-11.name-and-state-of-incorporation.eligible-with-one-identifier
+    version: 2026-12-13.name-and-state-of-incorporation.eligible-with-one-identifier
     family: name_binding
     source: gleif.level1.v1
     holder_source: sec.company.v1
@@ -141,7 +141,7 @@ company:
         - jurisdiction
         over_shared: 25
         refused_flags: []
-        left_normalizer: normalize_text@sec-legal-form-kept-v1
+        left_normalizer: normalize_text@legal-form-kept-place-tag-removed-v1
         right_normalizer: normalize_text@legal-form-kept-v1
     - primitive: right_record_eligible@1
       args:
@@ -211,11 +211,11 @@ company:
   automatic:
   - family: name_binding
     rule_id: sec-gleif-name-city-or-postcode
-    rule_version: 2026-12-11.name-and-city-or-postcode.eligible-with-one-identifier
+    rule_version: 2026-12-13.name-and-city-or-postcode.eligible-with-one-identifier
     verdict: bind
   - family: name_binding
     rule_id: sec-gleif-name-jurisdiction
-    rule_version: 2026-12-11.name-and-state-of-incorporation.eligible-with-one-identifier
+    rule_version: 2026-12-13.name-and-state-of-incorporation.eligible-with-one-identifier
     verdict: bind
   - family: classification
     rule_id: gleif-company-candidate

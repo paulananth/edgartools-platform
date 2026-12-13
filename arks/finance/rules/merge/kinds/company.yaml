@@ -10,7 +10,7 @@ defaults:
   # incorporation stays SEC's own field, as SEC writes it.
   allow_unknown_effective: true
 normalizers:
-  conformed: normalize_text@edgar-conformed-v1
+  conformed: normalize_text@conformed-name-v1
 lists:
   fund_name:
   - ACCOUNT

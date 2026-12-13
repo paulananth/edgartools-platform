@@ -156,7 +156,8 @@ def _prepare(step: dict, run: _Run, units: dict) -> list[dict]:
     ((slot, named),) = readings.items()
     publication = run.publication
     return [read_units.unit(f"{run.root}/{name}/manifest.json", {
-        "unit": name, **run.keys_of, "policy": run.policy, "consumer": publication["consumer"],
+        "unit": name, **run.keys_of, "policy": run.policy, "processing": run.processing,
+        "consumer": publication["consumer"],
         "batch_id": publication["batch_id"], "as_of": publication["as_of"],
         "publication_key": publication["publication_key"], "revision": str(publication["revision"])}, {"compose": {
             "document": {"version": 1, "readings": {"slot": slot}},
@@ -372,8 +373,12 @@ def write_manifest(
                          for key in sorted(always))]
     # The identity holds the part of the policy that acts on this source's files, so another source's rule change does
     # not process them again (operator, 2026-11-10: "Change journal must work"); the run keeps the whole policy digest.
-    processing = changed_files.identity(
-        changed_files.source_rules(source), source_policy_digest(rules_files.policy(), dataset or ""), shared)  # a silver-only target has no dataset: the shared sections only
+    from edgar_warehouse.mdm.catalog import CATALOG
+
+    rules_of, whole = changed_files.source_rules(source), rules_files.policy()
+    processing = changed_files.identity(  # a silver-only target has no dataset: an empty slice
+        rules_of, source_policy_digest(whole, dataset or ""),
+        [*shared, *changed_files.read_inputs(rules_of, whole, CATALOG, dataset or "")])
     fresh = set(changed_files.select(source, processing, files, force=force, ledger=journal))
     listed = len(keys)
     keys = [key for key in keys if key in fresh or any(o in fresh for o, _ in paired[key])]

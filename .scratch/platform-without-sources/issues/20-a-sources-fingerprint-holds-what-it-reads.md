@@ -20,19 +20,40 @@ source's identity hold only what it reads, and how does a change that cannot cha
 
 ## Parts
 
-- [ ] The policy's name removed (#2638, folded in here)
-- [ ] The slice holds a source's own kinds, rules and contracts only; each reference pin it reads joins its identity as
-  a shared input; `required_consumers` and the top-level `lists` leave it. Evidence: change each shared section alone
-  and count which sources' identities move, before and after
-- [ ] Links rebuild only when what links read changes (the relationship types and their pin), not on any policy change
-- [ ] Lifting a quarantine is not refused by a policy change the quarantined record does not read (`check_lifts`)
-- [ ] The slice's test fixtures name no provider (from ticket 19)
-- [ ] The step names `normalize_text@edgar-conformed-v1` and `normalize_text@sec-legal-form-kept-v1` name no provider,
-  with the one identity move (from ticket 19)
-- [ ] The place-tag quality fix takes the places it accepts as its rule's argument, not US subdivisions in code (from
-  ticket 19)
-- [ ] The merge stage's batch identity holds the source's slice, not the whole policy's digest
-  (`mastering_merge._identity`), so another source's rule change merges no batch again
-- [ ] A change proved equal on a sample carries the Change Journal's receipts to the new identity, once the journal's
-  boundary allows it; the sample follows refining-rules' delta method, and the carry records the run that proved it
-- [ ] Learning → skill
+- [x] The policy's name removed (#2638, folded in here); `rules check` passes (2026-12-13 11:43 ET)
+- [x] The slice holds a source's own kinds, rules and contracts only; each reference pin its rules or the engine
+  catalog name joins its identity as a shared input, and so does the engine catalog the merge reads; the name,
+  `lists`, `reference_pins`, `relationships` and `required_consumers` leave it. Evidence, each shared section changed
+  alone over the 23 sources: before, every one moved all 23; now the top-level `lists`, `relationships`,
+  `required_consumers` and the relationship-types pin move none (links read the types, no file does; a shared list a
+  kind's rules take still moves that kind's sources, through the kind's own copy), the place-codes pin moves all 23 because
+  the engine catalog names it, and a catalog change moves all 23 (before, none: a catalog change reprocessed nothing).
+  Counted by computing each source's identity with one section changed (the PR names the script); a real source's
+  rules name the pin it reads (`sec.company` takes `sec-place-codes` with no catalog). A pin joins by its name or its
+  code set, named in the source's rules, the kinds its rules act in or the catalog. `policy_slice` tests and
+  `tests/contracts/test_processing_identity.py` (2026-12-13 11:43 ET)
+- [ ] ~~Links rebuild only when what links read changes~~ deferred: the links build runs once a load and no
+  measurement shows its cost (seven wastes, over-production; operator, 2026-12-13: "yes")
+- [ ] ~~Lifting a quarantine is not refused by a policy change it does not read (`check_lifts`)~~ dropped: nothing
+  shows a lift was ever refused (seven wastes, over-production)
+- [x] The slice's test fixtures name no provider (from ticket 19) (2026-12-13 11:43 ET)
+- [x] The step names name no provider (from ticket 19; operator, 2026-12-13: "Rename in #2641 (Recommended)"):
+  `normalize_text@conformed-name-v1` and `normalize_text@legal-form-kept-place-tag-removed-v1`. The two GLEIF
+  name-matching rules take new versions (`2026-12-13.…`), so a match refused under the old versions comes back for
+  review once; the company mapping workbook is rewritten (`rules mapdoc check` passes); `cargo test` for
+  `source-contract`, `tests/engine` and the mastering integration tests pass (2026-12-13 11:59 ET)
+- [ ] ~~The place-tag quality fix takes its places as an argument~~ dropped: "US" names a country, no provider, and no
+  second case exists (seven wastes, over-production)
+- [x] A Merge Stage batch is keyed by the processing identity its files were read under, carried in the prepare
+  unit's keys and the merge manifest (`processing`), not the whole policy's digest: another source's rule change merges
+  no batch again; a manifest without it is refused ("prepare its batches again"), not merged under a guessed key.
+  `test_a_merge_batch_is_keyed_by_the_processing_identity_its_files_were_read_under` fails on the old key; the merge
+  integration tests pass (30) (2026-12-13 11:43 ET)
+- [x] A full hosted reread's cost, estimated: about 4 h 35 min, the measured time of the whole hosted load from empty
+  stores (2026-11-19 to 11-20, hosted-mirroring ticket 04); a reread over loaded stores is not measured. It runs
+  unattended on AWS, within one load's window (2026-12-13 11:43 ET)
+- [ ] ~~A change proved equal on a sample carries the Change Journal's receipts to the new identity~~ dropped by the
+  rule agreed with the operator (2026-12-13: "yes"): one 4 h 35 min reread costs less than a command that re-keys
+  receipts, and a wrong re-key would skip files silently (seven wastes, over-production and defects)
+- [x] Learning → skill: change-journal, "Skipping and forcing": the identity holds only what the source's files are
+  read and merged under; a pin joins where named; a batch is keyed by its files' identity (2026-12-13 11:43 ET)

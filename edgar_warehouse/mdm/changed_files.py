@@ -28,9 +28,32 @@ def identity(rules, policy: str, shared: list[dict] | None = None) -> str:
     the part of the merge policy that acts on the source (`source_policy_digest`:
     its rules, their identifier contracts and the kind's field defaults, so a rule
     of another source does not process these files again), and every shared input
-    by name and sha256 (a name count, a catalog)."""
+    by name and sha256 (a name count, the engine catalog, a reference pin its rules name: `read_inputs`)."""
     return digest({"rules": rules, "policy": policy,
                    "shared": sorted((s["name"], s["sha256"]) for s in shared or [])})
+
+
+def _strings(value) -> set[str]:
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, dict):
+        return set().union(*map(_strings, value.keys()), *map(_strings, value.values()))
+    if isinstance(value, list):
+        return set().union(*map(_strings, value))
+    return set()
+
+
+def read_inputs(rules, policy: dict, catalog: dict, dataset: str = "") -> list[dict]:
+    """The shared inputs a source's files are merged under beyond its rules and its slice of the policy: the engine
+    catalog the Merge Stage reads, and each reference pin, by its name or its code set, that the source's rules, the
+    kinds its matching rules act in or the catalog name (a pin no one names moves no identity)."""
+    kinds = [kind for kind in (policy.get("kinds") or {}).values()
+             if any(rule.get("source") == dataset for rule in kind.get("rules") or [])]
+    named = _strings(rules) | _strings(kinds) | _strings(catalog)
+    pins = policy.get("reference_pins") or {}
+    return [{"name": "catalog", "sha256": digest(catalog)},
+            *({"name": f"pin:{name}", "sha256": pin["sha256"]} for name, pin in sorted(pins.items())
+              if name in named or pin.get("code_set") in named)]
 
 
 KEY_BYTES = 2048  # the journal's bound on an event key

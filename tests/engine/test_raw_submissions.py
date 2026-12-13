@@ -48,7 +48,7 @@ def test_worker_prepares_unmodified_records_and_verifier_binds_selection(tmp_pat
     envelope = {"input": manifest, "output": (tmp_path / "reading.json").as_uri(), "checks": ["source.output"]}
     reading = source_read.execute(envelope, store)
     assert source_read.check({**envelope, "candidate": reading}, store) == ({"source.output": True}, [])
-    keys = {"record_column": "record", "table": "submissions", "dataset": "sec.submissions.person.v1", "policy": "0"*64,
+    keys = {"record_column": "record", "table": "submissions", "dataset": "sec.submissions.person.v1", "policy": "0"*64, "processing": "p"*64,
             "consumer": "qualified", "batch_id": "raw", "as_of": "2026-10-04T00:00:00Z"}
     prepare = {"input": reading, "output": (tmp_path / "mdm" / "manifest.json").as_uri(), "checks": ["mdm.prepared"], "keys": keys}
     result = mdm_prepare.execute(prepare, store)
@@ -63,7 +63,7 @@ def test_invalid_record_column_is_refused_before_preparation_writes(tmp_path, re
     reading = store.put(tmp_path.as_uri(), {"version": 1, "artifacts": [{"input": {"sha256": "0"*64},
                        "tables": {"rows": [{"record": record}]}}]})
     output = tmp_path / "mdm" / "manifest.json"
-    keys = {"table": "rows", "record_column": "record", "dataset": "test", "policy": "0"*64, "consumer": "test",
+    keys = {"table": "rows", "record_column": "record", "dataset": "test", "policy": "0"*64, "processing": "p"*64, "consumer": "test",
             "batch_id": "test", "as_of": "2026-10-04T00:00:00Z"}
     with pytest.raises(ValueError, match="record_column must hold an object"):
         mdm_prepare.execute({"input": reading, "output": output.as_uri(), "keys": keys, "checks": ["mdm.prepared"]}, store)
@@ -103,7 +103,7 @@ def test_worker_byte_budgets_fail_before_writing_unverifiable_output(tmp_path, m
         monkeypatch.setattr(limits, "RECORDS_FILE_BYTES", 128)
     else:
         monkeypatch.setattr(limits, "MANIFEST_BYTES", 128)
-    keys = {"record_column": "record", "table": "submissions", "dataset": "person", "policy": "0"*64,
+    keys = {"record_column": "record", "table": "submissions", "dataset": "person", "policy": "0"*64, "processing": "p"*64,
             "consumer": "qualified", "batch_id": "raw", "as_of": "2026-10-04T00:00:00Z"}
     target = tmp_path / "mdm" / "manifest.json"
     with pytest.raises(ValueError, match="verifier byte budget"):

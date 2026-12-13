@@ -90,7 +90,9 @@ def _batch_key(source: str, identity: str, spec: dict) -> str:
 
 
 def _identity(rules, manifest: dict, spec: dict, known: dict) -> str:
-    """What a batch's records depend on besides its bytes: the reading, the policy and the publication it carries."""
+    """What a batch's records depend on besides its bytes: the reading, the processing identity its files were read
+    under (the source's rules, its slice of the policy and the shared inputs it reads) and the publication it carries,
+    so a change another source's files read merges none of its batches again."""
     from edgar_warehouse.control_contract import digest
     from edgar_warehouse.mdm.store import current_reading
 
@@ -99,7 +101,9 @@ def _identity(rules, manifest: dict, spec: dict, known: dict) -> str:
         with rules.connect() as conn:
             found = current_reading(conn, code)
         known[code] = None if found is None else found[0]
-    return digest({"policy": manifest["policy_digest"], "reading": known[code], "publication": spec["publication"]})
+    if "processing" not in manifest:
+        raise ValueError("The merge manifest names no processing identity: prepare its batches again")
+    return digest({"processing": manifest["processing"], "reading": known[code], "publication": spec["publication"]})
 
 
 def _recorded(journal, keys: list[str]) -> dict[str, list[list]]:

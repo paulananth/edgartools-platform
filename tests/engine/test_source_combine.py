@@ -107,7 +107,7 @@ def test_order_distinct_exact_keys_and_preparation_share_verified_scope(tmp_path
     assert combined["artifacts"][0]["tables"]["companies"] == [
         {"cik": 1, "tickers": ["A", "B"]}, {"cik": "1", "tickers": ["TEXT"]}, {"cik": 2, "tickers": []}]
     assert store.json(combined["artifacts"][0]["input"])["readings"] == refs
-    keys = {"table": "companies", "dataset": "fixture.companies", "policy": "0" * 64,
+    keys = {"table": "companies", "dataset": "fixture.companies", "policy": "0" * 64, "processing": "p" * 64,
             "consumer": "trial", "batch_id": "combined", "as_of": "2026-10-04T00:00:00Z"}
     prepare = {"input": result, "output": (tmp_path / "mdm/manifest.json").as_uri(), "keys": keys, "checks": ["mdm.prepared"]}
     prepared = mdm_prepare.execute(prepare, store)

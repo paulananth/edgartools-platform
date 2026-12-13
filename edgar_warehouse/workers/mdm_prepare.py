@@ -54,7 +54,7 @@ from edgar_warehouse.mdm import limits
 from . import source_readings
 
 CHECK = "mdm.prepared"
-KEYS = {"table", "dataset", "policy", "consumer", "batch_id", "as_of"}
+KEYS = {"table", "dataset", "policy", "processing", "consumer", "batch_id", "as_of"}
 # The input is read one stored piece at a time and each batch's records file written as it fills, so memory holds one
 # piece, one batch and, with `distinct_on`, the values already seen: its rows are bounded, its bytes are not.
 INPUT_ROWS = 100_000_000
@@ -220,7 +220,7 @@ def _documents(envelope: dict, artifacts, on_file) -> bytes:
     for n, batch in enumerate(batches):
         batch["expected_checkpoint"], batch["checkpoint"] = n, n + 1
     manifest = {"contract_version": 2, "as_of": keys["as_of"],
-                "policy_digest": keys["policy"], "batches": batches}
+                "policy_digest": keys["policy"], "processing": keys["processing"], "batches": batches}
     encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     if len(encoded) > limits.MANIFEST_BYTES:
         raise ValueError("mdm.prepare manifest exceeds the verifier byte budget; partition the input")

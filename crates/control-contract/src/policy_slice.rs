@@ -1,14 +1,16 @@
 //! The part of the merge policy that acts on one source's files.
 //!
 //! The Change Journal skips a file already processed under the same processing identity. That identity must change
-//! when something that decides how the source's records are read or merged changes, and not when a rule of another
-//! source changes: a new rule for N-PORT must not reprocess OpenFIGI (operator, 2026-11-10: "Change journal must
-//! work"). The slice holds, per identity kind that has a rule of the source:
-//! - the kind's own settings (its field defaults, normalizers and lists), and
+//! when something that decides how the source's records are read or merged changes, and not when anything else does:
+//! a new rule of another source, or a section the source never reads, processes none of its files again (operator,
+//! 2026-12-13: "unless the rule again is included in other fingerprints that is also a bad design"). The slice holds,
+//! per identity kind that has a rule of the source:
+//! - the kind's own settings (its field defaults, normalizers and the shared lists its rules take), and
 //! - the source's rules, with their activations, and
-//! - the identifier contracts those rules search or that name the source as an issuer;
+//! - the identifier contracts those rules search or that name the source as an issuer.
 //!
-//! and every top-level section that is not per kind (the shared reference pins, bars, relationship types).
+//! No other section of the policy is in it. A reference pin joins the identity as a shared input where the source's
+//! rules or the engine catalog name it (`changed_files.read_inputs`).
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
@@ -35,11 +37,6 @@ pub fn source_policy_slice(policy: &Value, source: &str) -> Value {
     let Some(body) = policy.as_object() else {
         return Value::Object(out);
     };
-    for (key, value) in body {
-        if key != "kinds" && key != "automatic_rules" {
-            out.insert(key.clone(), value.clone());
-        }
-    }
     let mut kinds = Map::new();
     let mut selected = BTreeSet::new();
     for (kind, block) in body
@@ -121,28 +118,33 @@ mod tests {
 
     fn policy() -> Value {
         json!({
+            "version": "a-name",
+            "required_consumers": ["journal"],
             "bars": {"classification": 0.95},
+            "lists": {"legal_forms": ["inc"]},
+            "reference_pins": {"place-codes": {"code_set": "place-codes", "version": "1", "sha256": "a"}},
+            "relationships": {"pin": "link-types"},
             "kinds": {
                 "security": {
                     "version": "security-v1",
-                    "defaults": {"sources": ["figi", "nport"]},
+                    "defaults": {"sources": ["alpha", "beta"]},
                     "rules": [
-                        {"rule_id": "figi-cusip", "version": "1", "source": "figi", "when": [{"args": {"namespace": "cusip"}}]},
-                        {"rule_id": "nport-cusip", "version": "1", "source": "nport", "when": [{"args": {"namespace": "cusip"}}]},
-                        {"rule_id": "nport-isin", "version": "1", "source": "nport", "when": [{"args": {"namespace": "isin"}}]}
+                        {"rule_id": "alpha-code", "version": "1", "source": "alpha", "when": [{"args": {"namespace": "code"}}]},
+                        {"rule_id": "beta-code", "version": "1", "source": "beta", "when": [{"args": {"namespace": "code"}}]},
+                        {"rule_id": "beta-listing", "version": "1", "source": "beta", "when": [{"args": {"namespace": "listing"}}]}
                     ],
                     "identifiers": {
-                        "cusip": {"sources": ["figi", "nport"], "claim": {"forward": 1}},
-                        "isin": {"sources": ["nport"], "claim": {"forward": 1}},
-                        "ticker": {"sources": ["figi"]}
+                        "code": {"sources": ["alpha", "beta"], "claim": {"forward": 1}},
+                        "listing": {"sources": ["beta"], "claim": {"forward": 1}},
+                        "symbol": {"sources": ["alpha"]}
                     }
                 },
-                "company": {"rules": [{"rule_id": "cik", "version": "1", "source": "sec"}], "identifiers": {}}
+                "company": {"rules": [{"rule_id": "registry-id", "version": "1", "source": "gamma"}], "identifiers": {}}
             },
             "automatic_rules": [
-                {"kind": "security", "rule_id": "figi-cusip", "rule_version": "1"},
-                {"kind": "security", "rule_id": "nport-cusip", "rule_version": "1"},
-                {"kind": "company", "rule_id": "cik", "rule_version": "1"}
+                {"kind": "security", "rule_id": "alpha-code", "rule_version": "1"},
+                {"kind": "security", "rule_id": "beta-code", "rule_version": "1"},
+                {"kind": "company", "rule_id": "registry-id", "rule_version": "1"}
             ]
         })
     }
@@ -153,9 +155,10 @@ mod tests {
 
     #[test]
     fn the_slice_holds_only_the_sources_rules_activations_and_contracts() {
-        let slice = source_policy_slice(&policy(), "figi");
+        let slice = source_policy_slice(&policy(), "alpha");
+        assert_eq!(slice.as_object().unwrap().keys().collect::<Vec<_>>(), ["automatic_rules", "kinds"]);
         let kinds = slice["kinds"].as_object().unwrap();
-        assert_eq!(kinds.keys().collect::<Vec<_>>(), ["security"]); // no rule of figi in company
+        assert_eq!(kinds.keys().collect::<Vec<_>>(), ["security"]); // no rule of alpha in company
         let security = &kinds["security"];
         let rules: Vec<_> = security["rules"]
             .as_array()
@@ -163,47 +166,63 @@ mod tests {
             .iter()
             .map(|r| r["rule_id"].as_str().unwrap())
             .collect();
-        assert_eq!(rules, ["figi-cusip"]);
+        assert_eq!(rules, ["alpha-code"]);
         let contracts: Vec<_> = security["identifiers"]
             .as_object()
             .unwrap()
             .keys()
             .collect();
-        assert_eq!(contracts, ["cusip", "ticker"]); // cusip is searched, ticker names figi as an issuer, isin is neither
+        assert_eq!(contracts, ["code", "symbol"]); // code is searched, symbol names alpha as an issuer, listing is neither
         assert_eq!(slice["automatic_rules"].as_array().unwrap().len(), 1);
-        assert_eq!(slice["bars"]["classification"], json!(0.95)); // a shared section stays
     }
 
     #[test]
     fn a_change_to_another_sources_rule_does_not_change_the_identity() {
-        let before = digest(&policy(), "figi");
+        let before = digest(&policy(), "alpha");
         let mut changed = policy();
-        changed["kinds"]["security"]["rules"][1]["version"] = json!("2"); // nport-cusip
-        changed["kinds"]["security"]["identifiers"]["isin"]["claim"]["forward"] = json!(2);
+        changed["kinds"]["security"]["rules"][1]["version"] = json!("2"); // beta-code
+        changed["kinds"]["security"]["identifiers"]["listing"]["claim"]["forward"] = json!(2);
         changed["kinds"]["company"]["rules"][0]["version"] = json!("2");
-        assert_eq!(digest(&changed, "figi"), before);
-        assert_ne!(digest(&changed, "nport"), digest(&policy(), "nport")); // but nport's own identity moves
+        assert_eq!(digest(&changed, "alpha"), before);
+        assert_ne!(digest(&changed, "beta"), digest(&policy(), "beta")); // but beta's own identity moves
     }
 
     #[test]
     fn a_change_to_the_sources_own_rule_contract_or_defaults_changes_it() {
-        let before = digest(&policy(), "figi");
+        let before = digest(&policy(), "alpha");
         let mut own = policy();
         own["kinds"]["security"]["rules"][0]["version"] = json!("2");
-        assert_ne!(digest(&own, "figi"), before);
+        assert_ne!(digest(&own, "alpha"), before);
         let mut contract = policy();
-        contract["kinds"]["security"]["identifiers"]["cusip"]["claim"]["forward"] = json!(2);
-        assert_ne!(digest(&contract, "figi"), before); // a contract it searches
+        contract["kinds"]["security"]["identifiers"]["code"]["claim"]["forward"] = json!(2);
+        assert_ne!(digest(&contract, "alpha"), before); // a contract it searches
         let mut defaults = policy();
-        defaults["kinds"]["security"]["defaults"]["sources"] = json!(["nport", "figi"]);
-        assert_ne!(digest(&defaults, "figi"), before); // the kind's field defaults
-        let mut shared = policy();
-        shared["bars"]["classification"] = json!(0.9);
-        assert_ne!(digest(&shared, "figi"), before); // a shared section
+        defaults["kinds"]["security"]["defaults"]["sources"] = json!(["beta", "alpha"]);
+        assert_ne!(digest(&defaults, "alpha"), before); // the kind's field defaults
     }
 
     #[test]
-    fn a_source_with_no_rule_gets_the_shared_sections_only() {
+    fn a_section_outside_the_kinds_is_no_part_of_any_sources_identity() {
+        // A shared list reaches a kind as its own copy, a reference pin as a shared input the source's rules name,
+        // and the name, the consumers and the relationship types are read by no file's processing.
+        for (section, value) in [
+            ("version", json!("another-name")),
+            ("required_consumers", json!(["journal", "export"])),
+            ("bars", json!({"classification": 0.9})),
+            ("lists", json!({"legal_forms": ["inc", "llc"]})),
+            ("reference_pins", json!({"place-codes": {"code_set": "place-codes", "version": "2", "sha256": "b"}})),
+            ("relationships", json!({"pin": "other-types"})),
+        ] {
+            let mut changed = policy();
+            changed[section] = value;
+            for source in ["alpha", "beta", "gamma"] {
+                assert_eq!(digest(&changed, source), digest(&policy(), source), "{section} moved {source}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_source_with_no_rule_gets_an_empty_slice() {
         let slice = source_policy_slice(&policy(), "nobody");
         assert!(slice["kinds"].as_object().unwrap().is_empty());
         assert!(slice["automatic_rules"].as_array().unwrap().is_empty());
@@ -212,6 +231,6 @@ mod tests {
 
     #[test]
     fn a_policy_that_is_not_json_is_refused() {
-        assert!(source_policy_digest("{", "figi").is_err());
+        assert!(source_policy_digest("{", "alpha").is_err());
     }
 }
