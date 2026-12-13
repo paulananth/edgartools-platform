@@ -37,6 +37,6 @@ Measured on `main` at `15965afc`:
   passed for both; SVG · Light re-exported (2026-12-13 15:50 ET)
 - [x] `organization` re-pinned, citations retraced, new skills named; Archify `finalize` passed; SVG re-exported (2026-12-13 15:50 ET)
 - [x] `data-catalog-flow` read against `rules catalog plan` and the README text: unchanged (2026-12-13 15:50 ET)
-- [ ] ~~Browser check of the regenerated HTML viewers~~ deferred: `finalize` ran its validation and provenance checks; the
-  interactive viewers were not opened
+- [x] Browser check of the three regenerated viewers (`archify browser-check`): containment, readability, viewer chrome
+  and theme states pass (2026-12-13 15:52 ET)
 - [x] Learning → skill: none; the README states the code, and the diagram READMEs name the revision they were traced at (2026-12-13 15:50 ET)
