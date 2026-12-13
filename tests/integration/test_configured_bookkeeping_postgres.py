@@ -21,7 +21,7 @@ from sqlalchemy.exc import DBAPIError
 
 from bezalel.bookkeeping.clean import quality
 from bezalel.bookkeeping.clean.artifacts import Artifacts
-from bezalel.bookkeeping.clean.config import Blocked, canonical, digest
+from bezalel.bookkeeping.clean.config import Blocked, canonical
 from bezalel.bookkeeping.clean.database import grant_profile, migrate
 from bezalel.change_journal import ChangeJournal, JournalConflict
 from bezalel.change_journal.database import migrate as migrate_journal

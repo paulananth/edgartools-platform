@@ -197,7 +197,7 @@ def test_two_agents_keep_their_data_and_restore_all_six_stores(tmp_path):
             connection.commit()
         app = first.engine(one, "data", "mdm_runtime")
         try:
-            ids = masters.seed(app, [mdm.source(key=key, source_code="sec.company.v1", kind="company", fields={},
+            masters.seed(app, [mdm.source(key=key, source_code="sec.company.v1", kind="company", fields={},
                                                 identifiers={"cik": cik}) for key, cik in (("a", "0000000001"), ("b", "0000000002"))])
         finally:
             owner.dispose()

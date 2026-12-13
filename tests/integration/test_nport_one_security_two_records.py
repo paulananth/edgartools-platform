@@ -13,7 +13,6 @@ import zipfile
 from pathlib import Path
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
-from bezalel.rules import files
 from tests.integration import test_mdm_postgres as core
 from tests.integration import test_nport_link_start as link
 from tests.support import masters

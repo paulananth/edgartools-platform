@@ -4,7 +4,6 @@ id is written on a holding.
 Every name and number is invented."""
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.rules import frozen
-import json
 from copy import deepcopy
 from types import SimpleNamespace
 from uuid import uuid4

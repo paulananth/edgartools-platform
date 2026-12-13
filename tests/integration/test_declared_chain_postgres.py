@@ -11,7 +11,6 @@ import hashlib
 import json
 from uuid import uuid4
 
-import pytest
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.rules import frozen
