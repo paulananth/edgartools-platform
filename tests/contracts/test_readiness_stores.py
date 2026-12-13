@@ -44,8 +44,8 @@ def test_a_loader_that_cannot_be_read_reports_no_session_count():
 
 
 def test_a_disposable_store_is_graded_without_the_hosted_checks():
-    facts = {"loader": None, "reference": {"codes": 1, "silver_tables": 1, "specs": 1}, "logins": {"worker.env": "answers"},
-             "state": {"verdict": "fresh"}, "registered": {"policies": 1, "datasets": 1, "profiles": 1, "profiles_granted": 1},
+    facts = {"loader": None, "reference": {"codes": 1, "code_sets": 1, "silver_tables": 1, "specs": 1}, "logins": {"worker.env": "answers"},
+             "state": {"verdict": "fresh"}, "registered": {"policies": 1, "datasets": 1, "declared_datasets": 1, "profiles": 1, "profiles_granted": 1},
              "loads_running": 0, "loader_sessions": 0, "account": "not asked", "mirror": "not asked"}
     assert all(r["ok"] for r in readiness.evaluate(facts, hosted=False))
     assert {"GUARDS", "ACCOUNT", "MIRRORED"} <= {r["id"] for r in readiness.evaluate(facts) if not r["ok"]}
@@ -64,3 +64,26 @@ def test_readiness_refuses_to_run_without_a_stores_folder(monkeypatch, capsys):
         readiness.main([])
     assert stopped.value.code == 2
     assert "--stores" in capsys.readouterr().err
+
+
+def graded(**changes):
+    facts = {"loader": None, "reference": {"codes": 1, "code_sets": 1, "silver_tables": 1, "specs": 1}, "logins": {},
+             "state": {"verdict": "fresh"}, "registered": {"policies": 1, "datasets": 1, "declared_datasets": 1, "profiles": 1,
+                                                          "profiles_granted": 1},
+             "loads_running": 0, "loader_sessions": 0, "account": "not asked", "mirror": "not asked"}
+    facts["reference"] = {**facts["reference"], **changes.get("reference", {})}
+    facts["registered"] = {**facts["registered"], **changes.get("registered", {})}
+    return {r["id"]: r["ok"] for r in readiness.evaluate(facts, hosted=False)}
+
+
+def test_a_platform_that_declares_no_code_set_or_source_needs_none_published():
+    assert graded(reference={"codes": 0, "code_sets": 0, "specs": 0, "silver_tables": 3},
+                  registered={"datasets": 0, "declared_datasets": 0})["REFERENCE"] is True
+    assert graded(reference={"codes": 0, "code_sets": 0, "specs": 0, "silver_tables": 3},
+                  registered={"datasets": 0, "declared_datasets": 0})["REGISTERED"] is True
+
+
+def test_a_declared_code_set_or_dataset_that_is_missing_still_fails():
+    assert graded(reference={"codes": 0, "code_sets": 2})["REFERENCE"] is False
+    assert graded(reference={"silver_tables": 3, "specs": 4})["REFERENCE"] is False
+    assert graded(registered={"datasets": 0, "declared_datasets": 3})["REGISTERED"] is False

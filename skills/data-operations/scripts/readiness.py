@@ -110,12 +110,14 @@ def evaluate(facts: dict, *, include_mirror: bool = True, include_gold: bool = F
     logins, state = facts["logins"], facts["state"]
     reg = facts["registered"]
     results = [
-        check("REFERENCE", ref is not None and ref["codes"] > 0 and ref["silver_tables"] >= ref["specs"] > 0, ref),
+        # what the rules declare decides what must be there: a platform with no code set or source declares none
+        check("REFERENCE", ref is not None and (ref["codes"] > 0 or ref["code_sets"] == 0) and ref["silver_tables"] >= ref["specs"], ref),
         check("QUIET", facts["loads_running"] == 0 and facts["loader_sessions"] == 0,  # None: the sessions were not read
               {"loads_running": facts["loads_running"], "loader_sessions": facts["loader_sessions"]}),
         check("LOGINS", bool(logins) and all(v == "answers" for v in logins.values()), logins),
         check("STATE", state is not None and state["verdict"] in ("fresh", "set aside", "same"), state),
-        check("REGISTERED", reg is not None and reg["policies"] > 0 and reg["datasets"] > 0 and reg["profiles_granted"] >= reg["profiles"] > 0, reg),
+        check("REGISTERED", reg is not None and reg["policies"] > 0 and (reg["datasets"] > 0 or reg["declared_datasets"] == 0)
+              and reg["profiles_granted"] >= reg["profiles"] > 0, reg),
     ]
     if hosted:  # the loader's role hardening, its Snowflake account and the mirror exist only on the hosted deployment
         results.insert(0, check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
@@ -189,8 +191,10 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(env), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        specs = len(list(Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules").parent.joinpath("sources").glob("*/silver-*.yaml")))
+        rules = Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules")
+        specs = len(list(rules.parent.joinpath("sources").glob("*/silver-*.yaml")))
         reference = {"codes": count("data", "select count(*) from rdm.published_code"), "specs": specs,
+                     "code_sets": len(list(rules.glob("reference/published/*/*"))),
                      "silver_tables": count("data", "select count(*) from information_schema.tables where table_schema = 'silver'")}
     except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address
         print(f"reference facts unreadable: {type(unreadable).__name__}", flush=True)
@@ -206,6 +210,7 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
 
     try:
         import psycopg2
+        from bezalel.rules import files
         from bezalel.workers import PROFILES
 
         def one(source: dict, database: str, sql: str) -> int:
@@ -214,6 +219,7 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
                 return cur.fetchone()[0]
         return {"policies": one(env, "config", "select count(*) from rules.policy"),
                 "datasets": one(env, "config", "select count(*) from rules.dataset_reading"),
+                "declared_datasets": len(files.dataset_folders()),
                 "profiles": len(PROFILES),
                 "profiles_granted": one(reader_env, "control", "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.roleid "
                                         "join pg_roles u on u.oid = m.member where u.rolname = 'bookkeeping_runtime' and r.rolname like 'bk\\_worker\\_%'")}

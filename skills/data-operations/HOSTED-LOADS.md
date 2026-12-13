@@ -12,7 +12,7 @@ This page holds what both share: **the gate**, **where a load runs**, **how it b
 ## The gate: nothing loads until the infrastructure is ready and tested
 `scripts/readiness.py --stores <stores folder>` writes `readiness.json` only on a full pass (the folder is required, or
 `STORES`; there is no default); `load_jobs.py` refuses to start, resume or finish without it. A disposable store (`local-test-stores.py up`)
-is read with `--disposable`: it has no hardened loader role, Snowflake mirror or reader login, so `GUARDS`, `ACCOUNT` and `MIRRORED` are not asked. `--plan`, `--list` and `--status`
+is read with `--disposable`: it has no hardened loader role, Snowflake mirror or reader login, so `GUARDS`, `ACCOUNT` and `MIRRORED` are not asked. `REFERENCE` and `REGISTERED` ask for what the installed rules declare: a platform with no ark declares no code set, source or Dataset Contract, so it needs none. `--plan`, `--list` and `--status`
 do not start a load. `--catalog-status` bypasses the load gate but publishes to
 the catalog; use it only for the separate authorized publication.
 A pass belongs to one store generation and one day. Hosted readiness counts
