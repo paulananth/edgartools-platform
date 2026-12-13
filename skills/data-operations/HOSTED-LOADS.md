@@ -10,9 +10,9 @@ Read before starting or resuming a load on the hosted instance. Each rule is a c
 This page holds what both share: **the gate**, **where a load runs**, **how it behaves**, **while it runs** and **stopping**.
 
 ## The gate: nothing loads until the infrastructure is ready and tested
-`scripts/readiness.py --stores <stores folder>` writes `readiness.json` only on a full pass (without `--stores` it
-reads the hosted stores folder, so name the folder every time); `load_jobs.py`
-refuses to start, resume or finish without it. `--plan`, `--list` and `--status`
+`scripts/readiness.py --stores <stores folder>` writes `readiness.json` only on a full pass (the folder is required, or
+`STORES`; there is no default); `load_jobs.py` refuses to start, resume or finish without it. A disposable store (`local-test-stores.py up`)
+is read with `--disposable`: it has no hardened loader role, Snowflake mirror or reader login, so `GUARDS`, `ACCOUNT` and `MIRRORED` are not asked. `--plan`, `--list` and `--status`
 do not start a load. `--catalog-status` bypasses the load gate but publishes to
 the catalog; use it only for the separate authorized publication.
 A pass belongs to one store generation and one day. Hosted readiness counts
