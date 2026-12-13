@@ -1,4 +1,4 @@
-# EdgarTools Platform Agent Guide (Codex and Grok)
+# Bezalel Data Platform Agent Guide (Codex and Grok)
 
 **Read [CLAUDE.md](CLAUDE.md) first: it holds every rule shared by all runtimes**
 (what the platform is, parallel work and branches, path ownership and the
@@ -30,7 +30,7 @@ Grok need beyond it.
 - Before GitHub work, check `command -v gh`, `gh --version` and `gh auth status --hostname github.com`. Diagnose and repair executable, PATH, authentication or network failures. Report the exact failing command and error if `gh` remains blocked before using a fallback; attribute a failure to the sandbox only when the error establishes that cause.
 - Use `uv` for Python dependency management and Python command execution: `uv sync`, `uv pip install` for deliberate one-off installs, or `uv run --with <package>` for transient tools, never bare `pip`.
 - Common setup: `uv sync --extra s3 --extra mdm-runtime`.
-- Project dependency source is PyPI. Declare only the libraries the code imports; `edgartools` is not a dependency (operator, 2026-10-28: "Remove it entirely").
+- Project dependency source is PyPI. Declare only the libraries the code imports.
 - Docker images use AWS ECR for deployable artifacts. Use the Docker context already configured on the machine. Leave `DOCKER_HOST` unset. The one image is built by the Loader image workflow from `main` (`.github/workflows/loader-image.yml`) and published to ECR by the same workflow; a load only reads it.
 - After a local image build, inspect `docker system df` and clear unused build cache with `docker builder prune`. Keep named volumes unless the operator names a volume to remove. If `docker info` cannot reach the daemon, report that blocker.
 - OpenMetadata UI is permitted only for login and personal access token
@@ -47,14 +47,14 @@ Grok need beyond it.
 
 ## Data and parser notes
 
-- Raw provider download (capture) and bronze persistence are implemented by this repo, not by `edgartools`: a capture is a Bookkeeping worker (`edgar_warehouse/workers/provider_capture.py`).
+- Raw provider download (capture) and bronze persistence are implemented by this repo: a capture is a Bookkeeping worker (`edgar_warehouse/workers/provider_capture.py`).
 - Every feed is read by the source engine from its rules (`sources/<source>/`), with zero provider requests at read time; the old per-form parsers are deleted. The data skills (`skills/data-platform/`, `skills/data-onboarding/`) hold the how-to.
 - Retain immutable captures for verification and replay.
 
 ## Safety rules
 
 - Do not commit local secrets, `.tfvars` with live values, generated Terraform state, or application JSON containing sensitive values.
-- Do not put image digests, workflow rollout, schedules, or EDGAR identity values into AWS Terraform inputs.
+- Do not put image digests, workflow rollout, schedules, or a provider's identity values into AWS Terraform inputs.
 - Do not broaden IAM policies casually. Keep runner roles service-assumed and scoped.
 - Do not remove S3 object/versioning/encryption/public-access protections.
 - Do not destroy prod bronze storage without an explicit operator request and a reviewed migration plan.
