@@ -99,47 +99,17 @@ The native API objects are domains, glossaries, glossary terms, quality test
 definitions, logical test suites and test cases. Verify their supported schema
 against the pinned server before implementation; never guess a payload.
 
-## Test first, reset the approved scope, then deploy
+## Catalog publication handoff
 
-Starting, resetting, and calling the OpenMetadata API are the openmetadata
-skill. Do not copy those steps here.
+Use [Data Catalog's shared rules](../data-catalog/SKILL.md#shared-rules)
+and [connected qualification](../data-catalog/SKILL.md#qualify-one-connected-example-first).
+Hand off the selected configuration version, checked Mapping Documents,
+expected object and association coverage, and existing proof and gaps. A
+merged implementation PR does not authorize publishing or resetting a catalog.
 
-Before first deployment or a publisher change, qualify the pinned real API using
-invented metadata in a separate task-owned namespace. Test all required object
-types and associations, representative descriptions, real drift detection and
-repair, stale cleanup, unrelated-object preservation and unchanged repeat.
-Mocks and publish counts do not replace this proof.
-
-The existing Python publishing API is
-`bezalel.rules.catalog.publish(plan, call)` and its readback is
-`verify(plan, call)`, with `call = connect(url, token)`. Use the actual supported
-plan shape, not invented extension keys. Keep credentials outside the plan.
-
-When the operator requests a reset, settle the target first. Reset only the
-explicitly authorized metadata and synthetic assets. Preserve accounts, volumes,
-shared stores, captures and business records. Verify the scope is empty before
-deployment and retain a separate reset receipt.
-
-After the implementation PR is merged, publish the selected committed rules:
-
-```bash
-bezalel rules catalog publish --root <rules>
-bezalel rules catalog check --root <rules>
-```
-
-Verify business and technical coverage separately through the API. A green
-technical check remains partial when it does not cover the required native
-business objects. Read back display names, meanings, domain links, glossary
-associations, quality definitions, tasks and lineage. Repeat publication and
-readback; unchanged metadata must retain its versions.
-
-Native bot PUTs can preserve descriptions; reconcile only owned metadata after
-identity checks. Request pipeline tasks explicitly on readback. Markdown fields
-may be HTML-escaped in transport: qualify exact one-level decoding, including
-literal entity text and genuine negative cases. Do not strip meaningful text or
-normalize identifiers, hashes or rule parameters to make a check pass.
-
-Report counts and outcomes per object type, configuration digest and tested code
-revision. Name missing owners, unreviewed definitions and unsupported publication
-or verification paths. A technically populated service with no domains,
-glossaries or meaningful labels is an incomplete business catalog.
+The [selected destination skill](../data-catalog/SKILL.md#choose-the-catalogs-own-skill)
+owns authorized publication, reset and native reconciliation. Keep program
+status distinct from [the evidence of publication](../data-catalog/SKILL.md#report-publication-as-separate-outcomes).
+A green technical check does not complete business coverage when required
+objects or associations have no native readback. Route each uncovered
+dimension to its owner.

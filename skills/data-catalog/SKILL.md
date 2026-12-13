@@ -10,6 +10,16 @@ terms, assets and associations a steward should see, with stable logical
 identities and criteria for confirmation. Carry the same meaning to every
 catalog or renderer.
 
+## Shared rules
+
+Follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops)
+for approval, activation, provider requests and private connections, and
+[Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops) for
+configuration-only work and public evidence. Use approved configuration and
+retained evidence. The publication contract grants no permission: a plan,
+proof, merge or readback does not authorize publication, reset, deployment,
+source processing or switch-on.
+
 ## Know the data, then the catalog
 
 The catalog is a projection of the data. It is not a second model. Read the
@@ -251,40 +261,30 @@ An unexecuted definition remains a definition.
 
 ## Qualify one connected example first
 
-Use APIs/CLI only. Never use computer use or browser automation on this project.
-Use an existing authorized account and private credentials. Authorization to
-publish metadata does not authorize provider requests, source processing,
-deployment, account changes or pipeline activation.
+Use APIs or CLI for catalog qualification, not computer use or browser
+automation. Reuse matching proof for the selected destination version,
+configuration and scope. For new proof, follow [Testing](../testing/SKILL.md)
+and get operator approval of each proposed scenario before writing its test
+code or executing it. The destination skill owns authorized test writes and
+cleanup.
 
-Before publishing real metadata, test an isolated invented example that connects
-the business model to technical assets and pipeline/field lineage. Read back
-associations, fields and dependency direction through the actual native API;
-verify identities and meanings, not just HTTP success or counts. Make an
-incorrect expected mapping fail. Repeat publication to check stable identities
-and relevant versions. A screenshot or renderer alone is not native API proof.
+Use a small isolated invented example connecting the model to assets and
+pipeline or field lineage. Compare native readback by identity, association
+and direction; require a wrong expected mapping to fail. Verify unchanged
+repeat and exact test-owned cleanup without touching shared assets. Keep any
+incomplete cleanup visible and stop further test writes until it is reconciled.
 
-Track exact created identities. Remove test-owned objects in dependency order;
-verify removal without recursive deletion of shared objects. An interrupted
-cleanup needs explicit remaining-object accounting before another test starts.
-Preserve other people's curation and assets. Reset only the reviewed task scope.
-
-Then ask the operator to check the one understandable example before expanding
-the presentation. Clearly distinguish tested native behavior, a separate visual
-preview and pending implementation. Keep this first proof small.
+Have the operator review the first connected example before expanding a new
+presentation. Reconciliation within the approved scope needs no new
+presentation approval. Keep native proof distinct from a visual preview.
 
 ## Report publication as separate outcomes
 
-Keep these stages distinct in every run report:
+For the selected scope, record:
 
-1. **Plan:** what the selected configuration describes. The destination's plan command is
-   side-effect free. Count configured domains, glossaries and terms, assets,
-   quality definitions, products, pipelines and lineage from its output.
-2. **Publish:** what the publisher sent, including any removals inside the
-   catalog's owned scope. The publish command runs a readback after sending;
-   its structured result keeps the send and readback stages separate.
-3. **Readback:** what the native API confirms. The destination's check command repeats
-   the check independently and is read-only. Only a matching readback supports
-   the status **confirmed** for the dimensions that check covers.
+1. **Plan:** what the approved configuration describes, without writing.
+2. **Publish:** what the destination sent, including any authorized removals.
+3. **Readback:** what a separate native read confirms for the same scope.
 
 Use **pending** when only a plan exists, **partial** when a publish may have
 partly applied or an API request/readback failed or drifted, **failed** when
@@ -294,21 +294,16 @@ the cause and state the next action. Do not call planned counts sent counts.
 Report created and updated counts only when the publisher or API provides
 reliable evidence for them; otherwise mark those counts unavailable.
 
-Identify the destination by its host, never by a credential-bearing URL. Keep
-tokens, user info, query strings, response bodies that may echo credentials, and
-private endpoint paths out of reports. Do not create a shared glossary, a domain
-named `Shared`, or a `Shared` tag. Metadata publication describes processing and
-does not load data, run a source pipeline, or activate one.
+Use the destination's logical name and version in public evidence. Apply
+[Data Platform's secret rules](../data-platform/SKILL.md#hard-stops).
+Do not create a shared glossary, a domain named `Shared`, or a `Shared` tag.
 
 ## Completion
 
-Report the configured inventory against native readback: domain/term membership,
-layer classification, asset/field meaning, pipeline and column lineage, quality
-definitions, actual ownership and review states. Publish quality definitions
-without invented results. Catalog metadata ingestion is not source-data loading.
-
-Retain counts, outcomes, configuration references, destination version and scope;
-keep source records and credentials private. A future destination remains
-unqualified until its own connected example passes. When all mappings and
-readback pass, retain the neutral description and destination identity mapping
-so the catalog and visualization can be rebuilt independently.
+Compare the logical inventory with native readback for domains and terms,
+layer and asset meaning, pipeline and field lineage, quality definitions,
+ownership and review state. Name required gaps and their next owner. A
+quality definition establishes no result; use matching verified execution
+evidence from [Data Operations](../data-operations/SKILL.md) for result claims.
+Retain counts, configuration references, scope and the identity mapping so
+the projection can be rebuilt. A different destination needs its own proof.
