@@ -127,6 +127,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [refining-rules: Reconcile shared rules](issues/32-refining-rules-consistent-rules.md): Keep provider access, exact-version switch-on and local proof separate from workbook review; hand the checked revision and pinned evidence to Data Operations.
 - [refining-rules: Make the entrypoint executable](issues/33-refining-rules-entrypoint.md): Route one configured part from pinned evidence through a scoped Rules and workbook check to Data Operations' exact-version proof.
 - [refining-rules: Make progress resumable](issues/34-refining-rules-resume.md): Keep baseline and candidate proof separate in the shared source log; reopen the first affected action and route unchanged checked work to its next owner.
+- [refining-rules: Specify generic verification](issues/35-refining-rules-generic-verification.md): One pinned capture proved the mapping and quality delta, issued-identifier review on a miss, and zero-work replay of both candidates on their original stores.
 
 ## Not yet specified
 

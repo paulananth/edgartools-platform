@@ -349,6 +349,15 @@ that covers each changed case. Data Operations runs the authorized load on
 a disposable store and reconciles exact stored outcomes. Record the before
 and after with their version, scope and limits in the refining log.
 
+To measure a rule delta, run the same pinned capture against the baseline
+and candidate in separately seeded disposable stores. Compare by source
+key and issued identifier, not by master IDs generated in different
+stores. Verify both the intended stored changes and the controls that
+must stay unchanged. Reconcile quality evidence and processed-file
+receipts separately from row and binding readback. Replay the candidate
+without force in its original store generation: require zero newly
+processed files or runs and unchanged stored evidence.
+
 A test of a source prepares with the keys the source itself declares for its
 `mdm.prepare` step, read from the rules file, never keys the test writes. A
 test that dates its own records passes while a real load, using the declared
