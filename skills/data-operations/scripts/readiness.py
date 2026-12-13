@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The gate before a load: the live stores, logins and mirror are ready for this load, or nothing starts.
 
-    python readiness.py            # reads every fact, prints PASS or FAIL per check, writes readiness.json on a full pass
+    python readiness.py --stores <folder>   # reads every fact, prints PASS or FAIL per check, writes readiness.json on a full pass
+    python readiness.py --stores <folder> --disposable   # a disposable store: no hardened loader role, mirror or reader login to ask for
     python readiness.py --list     # the checks, without reading anything
     python readiness.py --gold     # init's proof as well: every Gold view the configuration renders exists in Snowflake
     python readiness.py --build-engine   # rebuild the compiled engine from this checkout and record what it was built from
@@ -53,7 +54,10 @@ INIT_CHECKS = {
 ALL_CHECKS = {**CHECKS, **INIT_CHECKS}
 GOLD_READER = config_home() / "gold-analysis-reader" / "gold-analysis-reader.env"
 MIRROR_OPERATOR = config_home() / "mirror-operator" / "mirror-operator.env"
-DUTY_FILES = ("worker.env", "governance.env", "reader.env")  # each connects to every store database; owner.env to `postgres`
+# The databases each duty file's login connects to (owner.env connects to `postgres`): the loader and the reader every store
+# database, governance only the two it deploys and registers rules in.
+DUTY_DATABASES = {"worker.env": ("data", "control", "config"), "governance.env": ("data", "config"),
+                  "reader.env": ("data", "control", "config")}
 
 
 def now() -> datetime:
@@ -97,25 +101,27 @@ def next_record(previous: dict | None, results: list[dict], generation: str, at:
             "checks": {r["id"]: r["ok"] for r in results}}
 
 
-def evaluate(facts: dict, *, include_mirror: bool = True, include_gold: bool = False) -> list[dict]:
-    """Grade the load-readiness facts; a clear preflight defers only the mirror gate, and init's proof adds Gold."""
+def evaluate(facts: dict, *, include_mirror: bool = True, include_gold: bool = False, hosted: bool = True) -> list[dict]:
+    """Grade the load-readiness facts; a clear preflight defers only the mirror gate, init's proof adds Gold, and a
+    disposable store (`hosted` false) has no Snowflake account or mirror to ask."""
     def check(cid, ok, evidence):
         return {"id": cid, "title": ALL_CHECKS[cid], "ok": bool(ok), "evidence": evidence}
     loader, ref = facts["loader"], facts["reference"]
     logins, state = facts["logins"], facts["state"]
     reg = facts["registered"]
     results = [
-        check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
-              None if loader is None else {"connection_limit": loader["limit"], "guards_set": sorted(k for k in GUARDS if k in loader["settings"])}),
         check("REFERENCE", ref is not None and ref["codes"] > 0 and ref["silver_tables"] >= ref["specs"] > 0, ref),
-        check("QUIET", facts["loads_running"] == 0 and facts["loader_sessions"] == 0,
+        check("QUIET", facts["loads_running"] == 0 and facts["loader_sessions"] == 0,  # None: the sessions were not read
               {"loads_running": facts["loads_running"], "loader_sessions": facts["loader_sessions"]}),
         check("LOGINS", bool(logins) and all(v == "answers" for v in logins.values()), logins),
         check("STATE", state is not None and state["verdict"] in ("fresh", "set aside", "same"), state),
         check("REGISTERED", reg is not None and reg["policies"] > 0 and reg["datasets"] > 0 and reg["profiles_granted"] >= reg["profiles"] > 0, reg),
-        check("ACCOUNT", facts["account"] == "this account", {"store": facts["account"]}),
     ]
-    if include_mirror:
+    if hosted:  # the loader's role hardening, its Snowflake account and the mirror exist only on the hosted deployment
+        results.insert(0, check("GUARDS", loader is not None and (loader["limit"] or -1) > 0 and all(k in loader["settings"] for k in GUARDS),
+                                None if loader is None else {"connection_limit": loader["limit"], "guards_set": sorted(k for k in GUARDS if k in loader["settings"])}))
+        results.append(check("ACCOUNT", facts["account"] == "this account", {"store": facts["account"]}))
+    if hosted and include_mirror:
         results.append(check("MIRRORED", facts["mirror"] == "exact", {"mirror": facts["mirror"]}))
     if include_gold:
         results.append(check("GOLD", facts["gold"] == "built", {"gold": facts["gold"]}))
@@ -177,7 +183,7 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
         loader = {"limit": limit, "settings": dict(item.split("=", 1) for item in (config[0] if config else []))}
     except Exception as unreadable:  # noqa: BLE001  a driver error can quote the address: the kind of error alone is said
         print(f"loader facts unreadable: {type(unreadable).__name__}", flush=True)
-        return None, None, 1
+        return None, None, None
     try:
         def count(database: str, sql: str) -> int:
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(env), database), connect_timeout=10) as conn, conn.cursor() as cur:
@@ -220,7 +226,7 @@ def loads_running() -> int:
     return sum(1 for line in listing.splitlines() if re.search(r"load_jobs\.py|bezalel load ", line) and "readiness.py" not in line)
 
 
-def login_facts(stores: Path) -> dict:
+def login_facts(stores: Path, hosted: bool = True) -> dict:
     """Each duty file's login against each database of its duty, by the URL the file names for it: "answers", or the kind of
     failure. A duty file that names no URL for a store database is unreadable, so the gate never opens on a load that would
     stop at its first store call. A driver's error text can hold the address and the password, so only its class is kept."""
@@ -230,7 +236,7 @@ def login_facts(stores: Path) -> dict:
     from bezalel.database_connections import DATABASES, store_url
 
     found = {}
-    for name in ("owner.env", *DUTY_FILES):
+    for name in ("owner.env", *(n for n in DUTY_DATABASES if hosted or (stores / n).exists())):
         try:
             env = load_jobs.load_env(stores / name)
             url = load_jobs.data_url(env)
@@ -238,7 +244,7 @@ def login_facts(stores: Path) -> dict:
                 raise KeyError("no data database")
             urls = [load_jobs.in_database(url, "postgres")] if name == "owner.env" else [
                 store_url(group[0], env).set(drivername="postgresql").render_as_string(hide_password=False)
-                for group in DATABASES.values()]
+                for database, group in DATABASES.items() if database in DUTY_DATABASES[name]]
         except Exception as exc:  # noqa: BLE001
             found[name] = f"unreadable ({type(exc).__name__})"
             continue
@@ -369,18 +375,20 @@ def gold_fact(listing=None) -> str:
     return "built" if not missing else f"missing: {len(missing)} of {len(expected)} views"
 
 
-def gather(stores: Path, *, include_mirror: bool = True, include_gold: bool = False) -> dict:
+def gather(stores: Path, *, include_mirror: bool = True, include_gold: bool = False, hosted: bool = True) -> dict:
     sys.path.insert(0, str(HERE))
     import load_jobs
     env = {**os.environ, **load_jobs.load_env(stores / "worker.env")}
-    reader = load_jobs.load_env(stores / "reader.env") if (stores / "reader.env").exists() else {}
+    # A disposable store has no reader login: the owner's reads what the reader reads (roles, sessions, memberships).
+    reader_file = next((stores / n for n in ("reader.env", *(() if hosted else ("owner.env",))) if (stores / n).exists()), None)
+    reader = load_jobs.load_env(reader_file) if reader_file else {}
     loader, reference, sessions = sql_facts(reader, env)
     return {"loader": loader, "reference": reference,
             "loads_running": loads_running(), "loader_sessions": sessions,
-            "logins": login_facts(stores), "state": state_facts(env),
+            "logins": login_facts(stores, hosted), "state": state_facts(env),
             "registered": registration_facts(reader, env),
-            "account": worker_account_fact(env),
-            "mirror": mirror_fact() if include_mirror else "deferred until the mirror is restarted",
+            "account": worker_account_fact(env) if hosted else "not asked",
+            "mirror": mirror_fact() if hosted and include_mirror else "not asked",
             "gold": gold_fact() if include_gold else "not asked"}
 
 
@@ -388,7 +396,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--build-engine", action="store_true", help="rebuild the compiled engine from this checkout and record what it was built from")
-    parser.add_argument("--stores", default=os.environ.get("STORES") or str(config_home() / "hosted"))
+    parser.add_argument("--stores", default=os.environ.get("STORES"), help="the stores folder to read (or STORES); there is no default, so a run never reads the hosted folder by chance")
+    parser.add_argument("--disposable", action="store_true", help="a disposable store: it has no hardened loader role, Snowflake mirror or reader login, so GUARDS, ACCOUNT and MIRRORED are not asked")
     parser.add_argument("--gold", action="store_true", help="init's proof: also require every rendered Gold view to exist")
     parser.add_argument("--progress-run-id", help="Publish check events to a hosted-clear progress run")
     parser.add_argument("--progress-step", choices=("preflight", "readiness"), default="readiness")
@@ -399,6 +408,8 @@ def main(argv: list[str] | None = None) -> int:
         for cid, title in ALL_CHECKS.items():
             print(f"{cid:10} {title}")
         return 0
+    if not args.stores:
+        parser.error("--stores <folder> is required (or set STORES): readiness never picks the hosted folder by itself")
     preflight = args.progress_step == "preflight"
     if preflight and not args.progress_run_id:
         parser.error("--progress-step preflight requires --progress-run-id")
@@ -407,14 +418,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.progress_run_id:
         from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
         progress = (record_unit, set_step_state, set_step_total)
-        total = len(CHECKS) - int(preflight) + int(args.gold and not preflight)
+        total = len(CHECKS) - (3 if args.disposable else int(preflight)) + int(args.gold and not preflight)
         set_step_total(args.progress_run_id, args.progress_step, total, stores)
         set_step_state(args.progress_run_id, args.progress_step, "running", stores)
     sys.path.insert(0, str(HERE))
     import load_jobs
     try:
         gold = args.gold and not preflight
-        results = evaluate(gather(stores, include_mirror=not preflight, include_gold=gold), include_mirror=not preflight, include_gold=gold)
+        hosted = not args.disposable
+        results = evaluate(gather(stores, include_mirror=not preflight, include_gold=gold, hosted=hosted),
+                           include_mirror=not preflight, include_gold=gold, hosted=hosted)
     except Exception:
         if progress:
             progress[1](args.progress_run_id, args.progress_step, "failed", stores)
