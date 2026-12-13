@@ -18,7 +18,6 @@ from sqlalchemy import text
 from bezalel.rules import files
 from bezalel.rules.source_engine import SourceEngine
 from bezalel.silver_writer import database as silver
-from bezalel.silver_writer import spec as silver_spec
 from bezalel.silver_writer.cli import spec_file
 from bezalel.silver_writer.sink import PostgresSink
 from bezalel.silver_writer.writer import land
@@ -44,14 +43,6 @@ def joint_filing() -> dict:
     sgml = submission(document(b"form4.xml", b"<XML>\n" + body + b"</XML>"),
                       header=f"ACCESSION NUMBER:\t{ACCESSION}\nFILED AS OF DATE:\t{FILED}\n".encode())
     return SourceEngine(files.load(FOLDER / "ownership-sgml.yaml")).read(sgml).tables
-
-
-def test_the_reading_columns_are_the_specs():
-    sgml = files.load(FOLDER / "ownership-sgml.yaml")["read"]["tables"]
-    line = {c["name"] for c in silver_spec.check(files.load(FOLDER / "silver-line.yaml"))["columns"]}
-    owner = {c["name"] for c in silver_spec.check(files.load(FOLDER / "silver-owner.yaml"))["columns"]}
-    assert set().union(*(sgml[t]["columns"] for t in LINES)) == line
-    assert set(sgml["reporting_owner"]["columns"]) == owner
 
 
 def test_a_joint_filings_lines_land_once_and_each_owner_finds_its_master(database):

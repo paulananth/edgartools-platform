@@ -13,7 +13,6 @@ import zipfile
 from copy import deepcopy
 from uuid import uuid4
 
-import pytest
 
 from bezalel.bookkeeping.clean.database import grant_profile
 from bezalel.bookkeeping.clean.engine import Bookkeeping

@@ -2,7 +2,7 @@
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.rules import frozen
 from copy import deepcopy
-from uuid import uuid4, uuid5, UUID
+from uuid import uuid5, UUID
 
 import pytest
 from sqlalchemy.exc import DBAPIError

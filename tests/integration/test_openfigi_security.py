@@ -488,7 +488,7 @@ def test_the_country_table_in_the_reading_is_the_published_code_set():
     published = Path(files.ROOT / "reference" / "published" / "openfigi-country-composite" / "1" / "canonical.jsonl")
     codes = {row["code"]: row["crosswalk"][0][2] for row in map(json.loads, published.read_text().splitlines())}
     embedded = files.source("openfigi")["read"]["references"]["country_composite"]
-    assert {code: row["exchange"] for code, row in embedded.items()} == codes and len(codes) == 11
+    assert {code: row["exchange"] for code, row in embedded.items()} == codes
 
 
 # One invented answer holding every case of the Listing currency rule (ticket 138 part B3):

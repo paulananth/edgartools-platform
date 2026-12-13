@@ -4,7 +4,6 @@ superuser, as a hosted instance's is not. Every name is invented."""
 
 from __future__ import annotations
 
-import copy
 import importlib.util
 from pathlib import Path
 from uuid import uuid4

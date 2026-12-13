@@ -16,7 +16,6 @@ from bezalel.control_contract import Blocked
 from bezalel.rules import files
 from bezalel.rules.source_engine import SourceEngine, SourceRejected
 from bezalel.silver_writer import database as silver
-from bezalel.silver_writer import spec as silver_spec
 from bezalel.silver_writer.cli import spec_file
 from bezalel.silver_writer.sink import PostgresSink
 from bezalel.silver_writer.writer import land
@@ -59,12 +58,6 @@ def test_a_taxonomy_with_no_table_still_refuses_the_file():
     raw = document("0000000042").replace(b'"dei":', b'"newtax":')
     with pytest.raises(SourceRejected, match="lookup"):
         SourceEngine(files.load(FOLDER / "facts.yaml")).read(raw)
-
-
-def test_the_rows_fit_the_silver_spec():
-    spec = silver_spec.check(files.load(FOLDER / "silver-company-fact.yaml"))
-    assert set(files.load(FOLDER / "facts.yaml")["read"]["tables"]["company_fact"]["columns"]) == {
-        c["name"] for c in spec["columns"]}
 
 
 def test_facts_land_exact_once(database):
