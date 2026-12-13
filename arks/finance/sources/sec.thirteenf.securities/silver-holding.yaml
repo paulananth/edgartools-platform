@@ -1,4 +1,4 @@
-# The silver table of Form 13F holdings (ticket 183, from 158): `edgar-warehouse silver
+# The silver table of Form 13F holdings (ticket 183, from 158): `bezalel silver
 # register` reads this spec (docs/specs/profiling/findings.md, section 6).
 # One row per holding of one information table: the manager's position in a Security, as filed.
 # Rows are the `sec_thirteenf_holding` table of source.yaml, with the filing's accession number

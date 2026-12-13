@@ -6,8 +6,8 @@ reaches MDM is every document unchanged, and normalizing it gives the outcome
 the in-process reading gives. The merge step needs a registered MDM; the
 installed proof covers it.
 """
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -15,11 +15,11 @@ from uuid import uuid4
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.mdm.target_manifest import write_manifest
-from edgar_warehouse.rules import files
-from edgar_warehouse.workers import mdm_prepare, source_read
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.mdm.target_manifest import write_manifest
+from bezalel.rules import files
+from bezalel.workers import mdm_prepare, source_read
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support.memory_journal import MemoryJournal
 from tests.support.bookkeeping_protocol import drive

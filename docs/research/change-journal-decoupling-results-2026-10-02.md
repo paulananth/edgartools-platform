@@ -31,7 +31,7 @@ supported correcting ownership and composition without a new class hierarchy.
 
 All executable imports and test patch targets were updated. The old module
 paths and journal skill orchestration script have no compatibility wrappers.
-The workflow helper is now `edgar-warehouse plan workflow`.
+The workflow helper is now `bezalel plan workflow`.
 It remains application composition, not proof of Bookkeeping independence.
 
 Canonical JSON, hashing, reference validation and `Blocked` were extracted
@@ -49,10 +49,10 @@ without a domain registry or configuration change.
 
 ## Independent installation
 
-`packages/change-journal/pyproject.toml` builds `edgartools-change-journal` from
+`packages/change-journal/pyproject.toml` builds `bezalel-change-journal` from
 the canonical repository files. The wheel contains only the seven required
 warehouse source/SQL files and distribution metadata. Its direct dependencies
-are SQLAlchemy 2.0 and psycopg2-binary. It provides `edgar-change-journal`
+are SQLAlchemy 2.0 and psycopg2-binary. It provides `bezalel-change-journal`
 init/migrate/status/events/verify. The full warehouse CLI composes the existing
 Bookkeeping/MDM recovery commands in the application layer.
 

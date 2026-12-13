@@ -16,6 +16,92 @@ wheels = [
 ]
 
 [[package]]
+name = "bezalel"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "httpx" },
+    { name = "pyyaml" },
+]
+
+[package.optional-dependencies]
+engine = [
+    { name = "bezalel-control-core" },
+    { name = "source-contract" },
+]
+mdm = [
+    { name = "boto3" },
+    { name = "bezalel-control-core" },
+    { name = "openpyxl" },
+    { name = "psycopg2-binary" },
+    { name = "source-contract" },
+    { name = "sqlalchemy" },
+]
+mdm-runtime = [
+    { name = "boto3" },
+    { name = "bezalel-control-core" },
+    { name = "psycopg2-binary" },
+    { name = "source-contract" },
+    { name = "sqlalchemy" },
+]
+mirror = [
+    { name = "snowflake-connector-python" },
+]
+s3 = [
+    { name = "boto3" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "duckdb" },
+    { name = "ijson" },
+    { name = "lxml" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pyarrow" },
+    { name = "pymssql" },
+    { name = "pymysql", extra = ["rsa"] },
+    { name = "pytest" },
+    { name = "pytest-testmon" },
+    { name = "pytest-xdist" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "boto3", marker = "extra == 'mdm'", specifier = ">=1.34.0" },
+    { name = "boto3", marker = "extra == 'mdm-runtime'", specifier = ">=1.34.0" },
+    { name = "boto3", marker = "extra == 's3'", specifier = ">=1.42.91" },
+    { name = "bezalel-control-core", marker = "extra == 'engine'", directory = "crates/control-contract" },
+    { name = "bezalel-control-core", marker = "extra == 'mdm'", directory = "crates/control-contract" },
+    { name = "bezalel-control-core", marker = "extra == 'mdm-runtime'", directory = "crates/control-contract" },
+    { name = "httpx", specifier = ">=0.25.0" },
+    { name = "openpyxl", marker = "extra == 'mdm'", specifier = ">=3.1" },
+    { name = "psycopg2-binary", marker = "extra == 'mdm'", specifier = ">=2.9.9" },
+    { name = "psycopg2-binary", marker = "extra == 'mdm-runtime'", specifier = ">=2.9.9" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
+    { name = "snowflake-connector-python", marker = "extra == 'mirror'", specifier = ">=5.2" },
+    { name = "source-contract", marker = "extra == 'engine'", directory = "crates/source-contract" },
+    { name = "source-contract", marker = "extra == 'mdm'", directory = "crates/source-contract" },
+    { name = "source-contract", marker = "extra == 'mdm-runtime'", directory = "crates/source-contract" },
+    { name = "sqlalchemy", marker = "extra == 'mdm'", specifier = ">=2.0.0" },
+    { name = "sqlalchemy", marker = "extra == 'mdm-runtime'", specifier = ">=2.0.0" },
+]
+provides-extras = ["s3", "mdm", "mdm-runtime", "mirror", "engine"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "duckdb", specifier = ">=1.1" },
+    { name = "ijson", specifier = ">=3.3,<4" },
+    { name = "lxml", specifier = ">=5.3" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pyarrow", specifier = ">=17.0.0" },
+    { name = "pymssql", specifier = ">=2.3,<3" },
+    { name = "pymysql", extras = ["rsa"], specifier = ">=1.1,<2" },
+    { name = "pytest", specifier = ">=9.0.3" },
+    { name = "pytest-testmon", specifier = ">=2.2.0" },
+    { name = "pytest-xdist", specifier = ">=3.6.0" },
+]
+
+[[package]]
 name = "boto3"
 version = "1.42.91"
 source = { registry = "https://pypi.org/simple" }
@@ -300,95 +386,9 @@ wheels = [
 ]
 
 [[package]]
-name = "edgartools-control-core"
+name = "bezalel-control-core"
 version = "0.1.0"
 source = { directory = "crates/control-contract" }
-
-[[package]]
-name = "edgartools-platform"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "httpx" },
-    { name = "pyyaml" },
-]
-
-[package.optional-dependencies]
-engine = [
-    { name = "edgartools-control-core" },
-    { name = "source-contract" },
-]
-mdm = [
-    { name = "boto3" },
-    { name = "edgartools-control-core" },
-    { name = "openpyxl" },
-    { name = "psycopg2-binary" },
-    { name = "source-contract" },
-    { name = "sqlalchemy" },
-]
-mdm-runtime = [
-    { name = "boto3" },
-    { name = "edgartools-control-core" },
-    { name = "psycopg2-binary" },
-    { name = "source-contract" },
-    { name = "sqlalchemy" },
-]
-mirror = [
-    { name = "snowflake-connector-python" },
-]
-s3 = [
-    { name = "boto3" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "duckdb" },
-    { name = "ijson" },
-    { name = "lxml" },
-    { name = "psycopg", extra = ["binary"] },
-    { name = "pyarrow" },
-    { name = "pymssql" },
-    { name = "pymysql", extra = ["rsa"] },
-    { name = "pytest" },
-    { name = "pytest-testmon" },
-    { name = "pytest-xdist" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "boto3", marker = "extra == 'mdm'", specifier = ">=1.34.0" },
-    { name = "boto3", marker = "extra == 'mdm-runtime'", specifier = ">=1.34.0" },
-    { name = "boto3", marker = "extra == 's3'", specifier = ">=1.42.91" },
-    { name = "edgartools-control-core", marker = "extra == 'engine'", directory = "crates/control-contract" },
-    { name = "edgartools-control-core", marker = "extra == 'mdm'", directory = "crates/control-contract" },
-    { name = "edgartools-control-core", marker = "extra == 'mdm-runtime'", directory = "crates/control-contract" },
-    { name = "httpx", specifier = ">=0.25.0" },
-    { name = "openpyxl", marker = "extra == 'mdm'", specifier = ">=3.1" },
-    { name = "psycopg2-binary", marker = "extra == 'mdm'", specifier = ">=2.9.9" },
-    { name = "psycopg2-binary", marker = "extra == 'mdm-runtime'", specifier = ">=2.9.9" },
-    { name = "pyyaml", specifier = ">=6.0.2" },
-    { name = "snowflake-connector-python", marker = "extra == 'mirror'", specifier = ">=5.2" },
-    { name = "source-contract", marker = "extra == 'engine'", directory = "crates/source-contract" },
-    { name = "source-contract", marker = "extra == 'mdm'", directory = "crates/source-contract" },
-    { name = "source-contract", marker = "extra == 'mdm-runtime'", directory = "crates/source-contract" },
-    { name = "sqlalchemy", marker = "extra == 'mdm'", specifier = ">=2.0.0" },
-    { name = "sqlalchemy", marker = "extra == 'mdm-runtime'", specifier = ">=2.0.0" },
-]
-provides-extras = ["s3", "mdm", "mdm-runtime", "mirror", "engine"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "duckdb", specifier = ">=1.1" },
-    { name = "ijson", specifier = ">=3.3,<4" },
-    { name = "lxml", specifier = ">=5.3" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
-    { name = "pyarrow", specifier = ">=17.0.0" },
-    { name = "pymssql", specifier = ">=2.3,<3" },
-    { name = "pymysql", extras = ["rsa"], specifier = ">=1.1,<2" },
-    { name = "pytest", specifier = ">=9.0.3" },
-    { name = "pytest-testmon", specifier = ">=2.2.0" },
-    { name = "pytest-xdist", specifier = ">=3.6.0" },
-]
 
 [[package]]
 name = "et-xmlfile"

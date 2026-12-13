@@ -5,8 +5,8 @@ from urllib.parse import urlparse
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_combine
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_combine
 from tests.engine.test_source_combine import envelope, reading
 from tests.support.patching import checked
 
@@ -103,7 +103,7 @@ def test_most_runs_through_the_worker_and_a_tie_keeps_none(tmp_path):
 
 
 def test_large_input_uses_incremental_state_not_materializing_loader(tmp_path, monkeypatch):
-    from edgar_warehouse.workers import source_readings
+    from bezalel.workers import source_readings
     store = Artifacts()
     chunks = [{"rows": [{"key": "a", "holder": str(i % 7)} for i in range(25001)]} for _ in range(4)]
     ref = partitioned(store, tmp_path, chunks)
@@ -148,7 +148,7 @@ def test_union_tables_deduplicate_before_legal_subtraction(tmp_path):
 
 
 def test_codec_dependency_is_pinned_without_relocating_on_wrapper_mutation(tmp_path, monkeypatch):
-    import edgar_warehouse.bookkeeping.clean.artifacts as artifact_store
+    import bezalel.bookkeeping.clean.artifacts as artifact_store
     expected = source_combine.ARTIFACT_CODEC_FILE
     assert expected.is_file() and expected in source_combine.runtime_files()
     monkeypatch.setattr(artifact_store, "__file__", str(tmp_path / "wrapped.py"))
@@ -279,7 +279,7 @@ def test_lookup_scope_changes_identity_even_when_reduced_values_agree(tmp_path):
 def test_a_reduction_streamed_in_batches_writes_the_bytes_of_its_whole_output(tmp_path, monkeypatch, index_bytes):
     """Small enough, one whole reading; past the index bound, pieces: in each
     case the bytes the whole output made, though rows arrive a batch at a time."""
-    from edgar_warehouse.workers import source_readings, source_reduction
+    from bezalel.workers import source_readings, source_reduction
     monkeypatch.setattr(source_combine, "OUTPUT_BYTES", index_bytes)
     monkeypatch.setattr(source_readings, "PART_ROWS", 3)
     monkeypatch.setattr(source_reduction, "TAKE_ROWS", 2)

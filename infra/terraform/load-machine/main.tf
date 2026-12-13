@@ -92,7 +92,7 @@ locals {
   run_lanes = merge(local.machine.States["Run lanes"], { MaxConcurrency = 0 }) # every lane at once
 
   logs_dir = "/data/load-logs"
-  errors   = "${local.home}/.config/edgartools/hosted/load-errors.log"
+  errors   = "${local.home}/.config/bezalel/hosted/load-errors.log"
 
   run_arn = "arn:aws:states:${var.aws_region}:${var.expected_aws_account_id}:stateMachine:${local.name}-run"
 
@@ -101,7 +101,7 @@ locals {
     [
       "set -eu",
       "umask 077",
-      "config=${local.home}/.config/edgartools",
+      "config=${local.home}/.config/bezalel",
       "mkdir -p $config/hosted $config/mirror-operator ${local.logs_dir} /data/manifests",
     ],
     [for key, file in local.logins : "printf '%s' \"$${${key}}\" | base64 -d > $config/${file}"],
@@ -334,7 +334,7 @@ resource "aws_ecs_task_definition" "load" {
       stopTimeout     = 120
       environment = [for name, value in {
         HOME               = local.home
-        STORES             = "${local.home}/.config/edgartools/hosted"
+        STORES             = "${local.home}/.config/bezalel/hosted"
         CAPTURES           = "${local.s3}/captures" # read where they are: the task copies none
         LOGS               = local.logs_dir
         LOAD_STORE         = "hosted"
@@ -355,7 +355,7 @@ resource "aws_ecs_task_definition" "load" {
       portMappings = [{ containerPort = local.exporter_port, protocol = "tcp" }]
       environment = [for name, value in {
         HOME       = local.home
-        STORES     = "${local.home}/.config/edgartools/hosted"
+        STORES     = "${local.home}/.config/bezalel/hosted"
         LOGS       = local.logs_dir
         CAPACITY   = "local"
         LOAD_STORE = "hosted"

@@ -18,9 +18,9 @@ from pathlib import Path
 
 from lxml import etree
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine
 from scripts.qualification.qualify_json_archive_parity import canonical, equal, implementation_evidence
 
 

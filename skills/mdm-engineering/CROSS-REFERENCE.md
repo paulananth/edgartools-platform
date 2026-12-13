@@ -41,7 +41,7 @@ reached once per batch; the save repeats that read under the lock, and a
 change makes the proposal stale. An excluded pair goes to review.
 
 **Which values a record gives its master** is decided in one place,
-`edgar_warehouse/mdm/withholding.py`. Every reader that answers
+`bezalel/mdm/withholding.py`. Every reader that answers
 "which master holds this value" or "which values does this master hold"
 runs its own query, then asks it: both stores' holder lookups, the portable
 carrier read, name matching's held values, the agent lookup, the planner's

@@ -249,7 +249,7 @@ def repository_reference_blockers(
     selected = {name: approved[name] for name in names if name in approved}
     references = {name: [] for name in selected}
     script_path = Path(__file__).resolve()
-    for relative_root in ("scripts", "infra/scripts", "edgar_warehouse"):
+    for relative_root in ("scripts", "infra/scripts", "bezalel"):
         root = repo_root / relative_root
         if not root.exists():
             raise RuntimeError(f"repository reference root is missing: {root}")

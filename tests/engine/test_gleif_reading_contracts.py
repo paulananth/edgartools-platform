@@ -6,10 +6,10 @@ from xml.etree import ElementTree as ET
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceRejected
-from edgar_warehouse.workers import source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceRejected
+from bezalel.workers import source_read
 from tests.engine.test_source_stream_worker import task
 
 LEI_A = "5493001KJTIIGC8Y1R12"

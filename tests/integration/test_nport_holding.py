@@ -18,13 +18,13 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer import spec as silver_spec
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.silver_writer.sink import PostgresSink
-from edgar_warehouse.silver_writer.writer import land
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer import spec as silver_spec
+from bezalel.silver_writer.cli import spec_file
+from bezalel.silver_writer.sink import PostgresSink
+from bezalel.silver_writer.writer import land
 from tests.support import masters
 from tests.integration import test_mdm_postgres as core
 from tests.integration import test_nport_isin_link as isin
@@ -127,7 +127,7 @@ SECURITY, FUND, REGISTRANT = "sec.nport.security.v2", "sec.nport.fund.v1", "sec.
 
 def bound(database, source_code: str, key: str) -> str | None:
     """The master a source key finds in the binding silver joins: `master_binding` is built from these stored records."""
-    from edgar_warehouse.mastering.store import open_store
+    from bezalel.mastering.store import open_store
     store = open_store(database.application)
     try:
         return {(code, k): entity for code, k, _, entity in store.bindings()}.get((source_code, key))
@@ -223,7 +223,7 @@ def test_the_holdings_land_through_their_own_silver_target_with_no_merge_before_
 def test_the_land_step_lands_every_holding_once_and_its_verifier_confirms(database, tmp_path, monkeypatch):
     import json
 
-    from edgar_warehouse.workers import silver_land
+    from bezalel.workers import silver_land
 
     rows = holding_rows(tmp_path / "rows")
 
@@ -262,7 +262,7 @@ def test_the_land_step_lands_every_holding_once_and_its_verifier_confirms(databa
 
 
 def test_a_landing_holds_one_piece_of_a_reading_at_a_time(monkeypatch):
-    from edgar_warehouse.workers import silver_land, source_readings
+    from bezalel.workers import silver_land, source_readings
 
     pieces = [{"tables": {"holding": [{"holding_id": str(n)}]}, "deferred": []} for n in range(3)]
     checked(monkeypatch, source_readings, "_index", lambda *a: ({"version": 2}, 0))
@@ -274,7 +274,7 @@ def test_a_landing_holds_one_piece_of_a_reading_at_a_time(monkeypatch):
 def test_every_figure_lands_as_filed_to_twelve_decimal_places():
     """Operator, 2026-11-08: "Scale 12, as filed". SEC's holdings file a percentage with up to 12 decimal
     places (3,863,454 of 5,347,869 holdings in one quarter have more than 10), and the writer never rounds."""
-    from edgar_warehouse.silver_writer.tables import data_table
+    from bezalel.silver_writer.tables import data_table
 
     table = data_table(spec_file(FOLDER / "silver-holding.yaml", None), "postgresql")
     for column in ("balance", "currency_value", "exchange_rate", "percentage"):

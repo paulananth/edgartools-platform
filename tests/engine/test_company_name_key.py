@@ -6,15 +6,15 @@ import pytest
 
 from functools import partial
 
-from edgar_warehouse.mdm.names import legal_form_key
+from bezalel.mdm.names import legal_form_key
 
 sec_name_key = partial(legal_form_key, remove_tag=True)
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules import files
 
 @pytest.fixture(autouse=True)
 def no_custom_steps(monkeypatch):
-    monkeypatch.setattr('edgar_warehouse.rules.source_engine.STEPS', {})
+    monkeypatch.setattr('bezalel.rules.source_engine.STEPS', {})
 
 
 SAMPLES = [None, '', False, 123, ['THE Inc'], {'name': 'A&B'},

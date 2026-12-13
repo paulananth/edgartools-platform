@@ -19,7 +19,7 @@ def test_installed_reference_lifecycle_and_search(installed, database_factory):
         out = root / "reference-published"
         program = '''
 import json, sys
-from edgar_warehouse.cli import main
+from bezalel.cli import main
 sys.exit(main(json.load(sys.stdin)))
 '''
         def command(parts):

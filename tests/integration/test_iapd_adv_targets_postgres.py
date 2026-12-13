@@ -4,8 +4,8 @@ An invented monthly file runs through Bookkeeping's claim, lease and verify path
 preparation (read, combine, record, prepare; the merge and the Change Journal have their own
 tests): the filings carry their custodians, and the custodians are one record each however
 many advisers name them. Every name and number is invented."""
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
 import hashlib
 import io
 import json
@@ -15,10 +15,10 @@ from uuid import uuid4
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.mdm import target_manifest
-from edgar_warehouse.workers import mdm_prepare, source_combine, source_read
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.mdm import target_manifest
+from bezalel.workers import mdm_prepare, source_combine, source_read
 from tests.integration.test_adv_custodian_link import BASE, BD, CUSTODY, LEI, csv_text, custody, filing
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support.bookkeeping_protocol import drive

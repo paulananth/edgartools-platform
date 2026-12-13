@@ -5,12 +5,12 @@ from contextlib import contextmanager
 
 import pytest
 
-from edgar_warehouse import context
-from edgar_warehouse.context import Context, ContextError
-from edgar_warehouse.mastering import links, lookups, merge, reads
-from edgar_warehouse.mastering import store as stores
-from edgar_warehouse.mastering.store import open_store
-from edgar_warehouse.mdm.evidence import assertion
+from bezalel import context
+from bezalel.context import Context, ContextError
+from bezalel.mastering import links, lookups, merge, reads
+from bezalel.mastering import store as stores
+from bezalel.mastering.store import open_store
+from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import COMPANY, FIGI, SEC, SECURITY, figi, record
 
 

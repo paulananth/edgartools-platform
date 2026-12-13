@@ -27,7 +27,7 @@ services:
       AWS_SECRET_ACCESS_KEY: local
     volumes:
       # Read: the logins and identity files, the captures. Written: the stores folder (the readiness record), the run documents, the run's state and logs.
-      - ${HOME}/.config/edgartools:${HOME}/.config/edgartools:ro
+      - ${CONFIG_HOME}:${CONFIG_HOME}:ro
       - ${STORES}:${STORES}
       - ${LOGS}:${LOGS}
       - ${MANIFESTS:?load.sh names the run documents' folder}:${MANIFESTS}

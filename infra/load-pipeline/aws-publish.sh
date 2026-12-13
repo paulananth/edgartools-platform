@@ -14,7 +14,8 @@ export AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 account=690839588395
 [ "$(aws sts get-caller-identity --query Account --output text)" = "$account" ] || { echo "not the platform's AWS account" >&2; exit 2; }
 bucket="edgartools-prod-bronze-$account"
-config="${CONFIG_HOME:-$HOME/.config/edgartools}"
+. "$here/../scripts/config-home.sh"
+config="$CONFIG_HOME"
 data="${DATA_HOME:-$HOME/.local/share/edgartools/mdm}"
 
 if [ "$what" = captures ]; then
@@ -43,7 +44,7 @@ CONFIG="$config" python3 - "$private/logins.json" <<'PY'
 import base64, json, os, re, sys
 from pathlib import Path
 
-config, task = Path(os.environ["CONFIG"]), "/data/home/.config/edgartools"
+config, task = Path(os.environ["CONFIG"]), "/data/home/.config/bezalel"
 paths = {"WORKER_ENV": ("BOOKKEEPING_MANIFEST_ROOT", "file:///data/manifests"),
          "MIRROR_ENV": ("MIRROR_SNOWFLAKE_PRIVATE_KEY_PATH", f"{task}/mirror-operator/mirror-operator.p8")}
 files = {"OWNER_ENV": "hosted/owner.env", "WORKER_ENV": "hosted/worker.env", "GOVERNANCE_ENV": "hosted/governance.env",

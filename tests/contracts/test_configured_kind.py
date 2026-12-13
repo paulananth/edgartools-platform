@@ -6,8 +6,8 @@ import subprocess
 import shutil
 import sys
 
-from edgar_warehouse.mdm import catalog
-from edgar_warehouse.rules import files
+from bezalel.mdm import catalog
+from bezalel.rules import files
 from tests.support.kinds import write_catalog
 
 
@@ -18,13 +18,13 @@ def test_invented_kind_and_profile_are_loaded_without_engine_edits(tmp_path):
     shutil.copytree(files.ROOT, tmp_path, dirs_exist_ok=True)
     write_catalog(tmp_path, body)
     program = '''
-from edgar_warehouse.mdm.evidence import KINDS, PROFILE_KINDS, assertion, validate_assertion
+from bezalel.mdm.evidence import KINDS, PROFILE_KINDS, assertion, validate_assertion
 assert "invented-kind" in KINDS
 assert PROFILE_KINDS["invented-profile"] == {"invented-kind"}
 body = assertion(source_code="invented-source", record_key="invented-key", publication_key="invented-delivery",
                  revision=1, effective_at=None, kind="invented-kind", fields={})
 validate_assertion(body)
 '''
-    result = subprocess.run([sys.executable, "-c", program], env={**os.environ, "EDGAR_RULES_ROOT": str(tmp_path)},
+    result = subprocess.run([sys.executable, "-c", program], env={**os.environ, "BEZALEL_RULES_ROOT": str(tmp_path)},
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr

@@ -21,10 +21,10 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer.sink import PostgresSink
-from edgar_warehouse.silver_writer.writer import land
+from bezalel.control_contract import Blocked
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer.sink import PostgresSink
+from bezalel.silver_writer.writer import land
 from tests.support import masters
 from tests.integration import test_entity_context_postgres as entity_context
 from tests.integration import test_mdm_postgres as core
@@ -269,8 +269,8 @@ def test_a_flagged_row_lands_with_its_failed_checks_and_a_refused_row_does_not(s
 
 def test_a_merged_masters_records_bind_to_the_survivor(database):
     """p and q land apart, then a record holding both FIGIs merges them: both source keys then bind to one master."""
-    from edgar_warehouse.mastering import reads
-    from edgar_warehouse.mastering.store import open_store
+    from bezalel.mastering import reads
+    from bezalel.mastering.store import open_store
     p_, q_ = member("p"), member("q")
     found = masters.seed(database.application, [p_]) | masters.seed(database.application, [q_])
     left, right = found["p"], found["q"]
@@ -303,8 +303,8 @@ def test_a_name_with_symbols_is_quoted_everywhere(stores):
 def test_an_agent_reads_a_table_spec_through_context(stores):
     import json
 
-    from edgar_warehouse.context import LIMIT_BYTES, ContextError, store_for
-    from edgar_warehouse.silver_writer.context import TableContext
+    from bezalel.context import LIMIT_BYTES, ContextError, store_for
+    from bezalel.silver_writer.context import TableContext
 
     owner, runtime = stores
     silver.register(owner, visit_spec(), runtime_role=RUNTIME)
@@ -493,7 +493,7 @@ def test_a_delivery_costs_one_statement_a_batch_and_returns_no_key_it_already_ho
     owner, runtime = stores
     silver.register(owner, visit_spec(load_mode=load_mode), runtime_role=RUNTIME)
     sink = PostgresSink(runtime)
-    from edgar_warehouse.silver_writer import relational
+    from bezalel.silver_writer import relational
 
     rows = _many_visits(2 * relational.POSTGRES_BATCH + 500)
     assert land(sink, "visit", rows)["inserted"] == len(rows)

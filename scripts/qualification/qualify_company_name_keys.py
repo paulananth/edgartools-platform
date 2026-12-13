@@ -10,8 +10,8 @@ from pathlib import Path
 import time
 
 import yaml
-from edgar_warehouse.mdm import names
-from edgar_warehouse.rules import files, source_engine
+from bezalel.mdm import names
+from bezalel.rules import files, source_engine
 
 
 def sha(path):

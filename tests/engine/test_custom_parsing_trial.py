@@ -4,10 +4,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from edgar_warehouse.mdm.evidence import instant
-from edgar_warehouse.rules.mapdoc import custom_parsing
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.rules.steps import epoch_microseconds
+from bezalel.mdm.evidence import instant
+from bezalel.rules.mapdoc import custom_parsing
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules.steps import epoch_microseconds
 
 
 def release_sequence(value: str) -> int:

@@ -123,7 +123,7 @@ Scope: for each non-SEC data source and reference set we load, the provider's ow
 
 **Terms (fetched, item 11).** Terms "last updated and became effective on August 30, 2018." Site content is "owned by or licensed to InfoReach or other authorized third parties." Downloadable material is licensed on a "limited, revocable, worldwide, royalty-free right" to use and reproduce "solely for your own internal business purposes." Commercial exploitation, resale and redistribution are barred without written agreement. The terms say any licence that comes with specific materials overrides them. They do not mention third-party data such as exchange codes.
 
-**Repo use.** No file in `sources/`, `rules/`, `docs/`, `skills/`, `scripts/` or `edgar_warehouse/` names Inforeach or this mapping. The MIC crosswalk for OpenFIGI uses `iso-10383-mic`, not this file (`sources/openfigi/source.yaml`, lines 200-206). Our use of the Inforeach file is therefore not recorded in the repo.
+**Repo use.** No file in `sources/`, `rules/`, `docs/`, `skills/`, `scripts/` or `bezalel/` names Inforeach or this mapping. The MIC crosswalk for OpenFIGI uses `iso-10383-mic`, not this file (`sources/openfigi/source.yaml`, lines 200-206). Our use of the Inforeach file is therefore not recorded in the repo.
 
 **How to learn what changed.** The page gives no change notice. Compare the downloaded file with the held copy at each use.
 

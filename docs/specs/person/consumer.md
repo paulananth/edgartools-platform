@@ -24,7 +24,7 @@ Two terms this spec uses precisely:
 ## Source authority
 
 Four SEC sources carry a natural person. Verified complete against
-`edgar_warehouse/silver_schema.py` (2026-09-19): no other silver table does.
+`bezalel/silver_schema.py` (2026-09-19): no other silver table does.
 
 | Source | Grain | Person identifier | Person fields | Authority |
 | --- | --- | --- | --- | --- |
@@ -173,7 +173,7 @@ same-issuer homonym CIK pairs — 1 of 11 becomes 0 of 11), `V` wrongly read as
 a generational suffix (discarding 241 middle initials), and `DATE`/`BANK`
 missing from the eligibility vocabulary. None touches the key.
 
-The repairs exist: `edgar_warehouse/domain/policy/person_name.py`,
+The repairs exist: `bezalel/domain/policy/person_name.py`,
 **`person-name@v2`** (`parse_conformed` for EDGAR `LAST FIRST MIDDLE`,
 `parse_western` for free text, `is_person_name_candidate` for eligibility,
 `PersonName.key_mi` and `.generational` for ticket 20's key and veto). Tier B
@@ -216,7 +216,7 @@ From [ticket 04](../../../.scratch/person-consumer-contract/issues/04-decide-per
 | Field | Content | Rule |
 | --- | --- | --- |
 | `legal_name` | survived verbatim | `select_by_source_rank`: SEC-registered name for an `owner_cik` > ADV `Full Legal Name` > 8-K `person_name` > proxy `exec_name` |
-| `display_name` | "First Middle Last" | derived from `legal_name` by a versioned reorder rule (`name_shape@v`). EDGAR conforms names to `Last First Middle`; the rule lives once in the Mastering Policy, never in a reader — the parse is `person-name@v2` (`edgar_warehouse/domain/policy/person_name.py`); the reorder must reuse it, not re-parse |
+| `display_name` | "First Middle Last" | derived from `legal_name` by a versioned reorder rule (`name_shape@v`). EDGAR conforms names to `Last First Middle`; the rule lives once in the Mastering Policy, never in a reader — the parse is `person-name@v2` (`bezalel/domain/policy/person_name.py`); the reorder must reuse it, not re-parse |
 | `name_variants[]` | every name seen: value, source, last observed | retained **on the projection** so any seen name is searchable without a join |
 | identifiers | `owner_cik`s, `OwnerID`s — each with source, validity | cross-references; a Person holds any number |
 | kind evidence | rule id, version, step (C-J) | separate from source category and asserted legal form |

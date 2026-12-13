@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from edgar_warehouse.gold import views
+from bezalel.gold import views
 
 def body(entity, kind, name, canonical=None, status="active", listings=()):
     return json.dumps({"entity_id": entity, "canonical_id": canonical or entity, "kind": kind, "status": status,

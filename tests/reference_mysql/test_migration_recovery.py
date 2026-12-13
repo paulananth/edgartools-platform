@@ -4,10 +4,10 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rdm import mysql_migration
-from edgar_warehouse.rdm.database import migrate
-from edgar_warehouse.rdm.store import RDM
+from bezalel.control_contract import Blocked
+from bezalel.rdm import mysql_migration
+from bezalel.rdm.database import migrate
+from bezalel.rdm.store import RDM
 from tests.support.patching import checked
 
 
@@ -94,8 +94,8 @@ def test_checksum_change_is_refused_without_disabling_installed_store(store, tmp
 @pytest.mark.parametrize("interrupt_before", ["ALTER TABLE code_label ADD COLUMN", "UPDATE /* reference-search-tokens */"])
 def test_populated_word_index_upgrade_recovers_without_changing_published_pin(store, monkeypatch, tmp_path, interrupt_before):
     from argparse import Namespace
-    from edgar_warehouse.rdm import storage
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm import storage
+    from bezalel.rdm.context import CodeContext
 
     owner, runtime, arguments = store
     # Install the frozen v1 schema and populate it through its normal caller.
@@ -198,7 +198,7 @@ def test_interrupted_value_migration_resumes_and_keeps_published_pins(store, mon
 
 def test_value_migration_on_a_published_store_keeps_its_pin(store, monkeypatch, tmp_path):
     """A version published before the value migration verifies after it, and reads no value."""
-    from edgar_warehouse.rdm import store as store_module
+    from bezalel.rdm import store as store_module
 
     owner, runtime, arguments = store
     with monkeypatch.context() as patch:
@@ -223,7 +223,7 @@ def test_value_migration_on_a_published_store_keeps_its_pin(store, monkeypatch, 
 def test_properties_migration_on_a_published_store_keeps_its_pin(store, monkeypatch, tmp_path):
     """A version published before the properties migration verifies after it, and
     a version drafted after it carries its properties."""
-    from edgar_warehouse.rdm import store as store_module
+    from bezalel.rdm import store as store_module
 
     owner, runtime, arguments = store
     with monkeypatch.context() as patch:
@@ -247,7 +247,7 @@ def test_properties_migration_on_a_published_store_keeps_its_pin(store, monkeypa
 
 def test_approval_refresh_is_set_based_and_unchanged_refresh_writes_nothing(store):
     from sqlalchemy import event
-    from edgar_warehouse.rdm.storage import refresh_search_tokens, transaction
+    from bezalel.rdm.storage import refresh_search_tokens, transaction
 
     owner, runtime, arguments = store
     migrate(owner, **arguments)

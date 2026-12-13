@@ -8,9 +8,9 @@ from uuid import uuid4
 
 from sqlalchemy import create_engine, text
 
-from edgar_warehouse.mdm import store
-from edgar_warehouse.mdm.store import migrate, register_policy
-from edgar_warehouse.rules.db import migrate as rules_migrate
+from bezalel.mdm import store
+from bezalel.mdm.store import migrate, register_policy
+from bezalel.rules.db import migrate as rules_migrate
 from tests.support.relationship_types import with_relationship_types
 from tests.support.rules_authority import register_dataset
 
@@ -97,7 +97,7 @@ def initialize_database(admin, app):
     return Database(admin, app, policy, version)
 
 
-from edgar_warehouse.mdm.evidence import assertion
+from bezalel.mdm.evidence import assertion
 
 AS_OF = "2026-09-18T00:00:00+00:00"
 AT = "2026-01-01T00:00:00+00:00"

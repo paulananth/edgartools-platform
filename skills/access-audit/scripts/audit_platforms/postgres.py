@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import sys
 
-from edgar_warehouse.database_connections import DATABASES, instance_url
+from bezalel.database_connections import DATABASES, instance_url
 
 from .base import control
 
@@ -16,7 +16,7 @@ PLATFORM_LOGINS = PLATFORM_SUPERUSERS | {"application"}
 
 
 def configured(env) -> bool:
-    from edgar_warehouse.database_connections import configured as named
+    from bezalel.database_connections import configured as named
 
     return named("mdm", env)
 

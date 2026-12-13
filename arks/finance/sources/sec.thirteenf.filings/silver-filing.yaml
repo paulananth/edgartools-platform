@@ -1,5 +1,5 @@
 # The silver table of Form 13F filings: one row per 13F report, linked to the manager
-# Company by CIK. `edgar-warehouse silver register` reads this spec. Rows are the `filing` table of
+# Company by CIK. `bezalel silver register` reads this spec. Rows are the `filing` table of
 # source.yaml. The manager's name and the filer facts are the Company's, in MDM, read
 # through `master_binding`; the CIK stays as the link key. A holding of the report is a row of
 # `thirteenf_holding` with the same accession number: join them on `accession_number`

@@ -10,7 +10,7 @@ Invented values only.
 
 from __future__ import annotations
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 from tests.integration import test_mdm_postgres as core
 from tests.integration.test_openfigi_security import bound, securities
 from tests.support import policy_layers

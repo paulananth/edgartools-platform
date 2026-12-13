@@ -6,7 +6,7 @@ never by the caller. Every name and number here is invented.
 """
 import pytest
 
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 CONTRACT = {"read": {
     "format": "xml", "container": "sgml", "envelope": {"start": "SAMPLE-DOCUMENT", "header": "SAMPLE-HEADER"},

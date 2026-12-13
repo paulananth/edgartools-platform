@@ -10,14 +10,14 @@ import json
 import time
 from uuid import uuid4
 
-import edgar_control
+import bezalel_control
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.bookkeeping.clean import run_storage, storage
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.control_contract import canonical
+from bezalel.bookkeeping.clean import run_storage, storage
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.control_contract import canonical
 from tests.storage_adapters.test_bookkeeping_reads import control_tables, add_run, add_work
 
 
@@ -59,7 +59,7 @@ def ready_run(completion):
 
 
 def prepared(runtime, rid, checks=None):
-    return edgar_control.prepare_run_completion(canonical({
+    return bezalel_control.prepare_run_completion(canonical({
         **storage.completion_observations(runtime, rid), "run_id": rid,
         "checks": {"work.accounting": True} if checks is None else checks,
     }))

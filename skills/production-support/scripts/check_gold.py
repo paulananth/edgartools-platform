@@ -80,10 +80,10 @@ def main(argv: list[str] | None = None) -> int:
     import snowflake.connector
     from sqlalchemy import text
 
-    from edgar_warehouse.database_connections import store_engine
+    from bezalel.database_connections import store_engine
 
-    from edgar_warehouse.gold import views
-    from edgar_warehouse.mdm import identifier_types
+    from bezalel.gold import views
+    from bezalel.mdm import identifier_types
 
     config = views.load()
     destination, mask = config["destination"], config["mask"]

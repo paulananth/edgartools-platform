@@ -8,8 +8,8 @@ import os
 
 from sqlalchemy import create_engine
 
-from edgar_warehouse.change_journal.database import migrate
-from edgar_warehouse.database_connections import owner_url
+from bezalel.change_journal.database import migrate
+from bezalel.database_connections import owner_url
 
 
 def main():

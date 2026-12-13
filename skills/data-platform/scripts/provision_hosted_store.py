@@ -4,9 +4,9 @@
     python <this skill>/scripts/provision_hosted_store.py --service <pg service>            # lists what it would do
     python <this skill>/scripts/provision_hosted_store.py --service <pg service> --confirm  # does it
 
-A duty is one login and one file in the stores folder (default ~/.config/edgartools/hosted/), each holding one URL of that login a
+A duty is one login and one file in the stores folder (default the configuration folder's hosted/, `bezalel.config_home`), each holding one URL of that login a
 database: the data database (mdm, rdm, silver), the control database (bookkeeping, change_journal) and the config database (rules), as
-`edgar_warehouse.database_connections` names them. The files: `owner.env` (the instance's administrator), `worker.env` (the loader, `edgar_loader`), `governance.env` (the governance
+`bezalel.database_connections` names them. The files: `owner.env` (the instance's administrator), `worker.env` (the loader, `edgar_loader`), `governance.env` (the governance
 login), `reader.env` (the diagnostic login, `ops_reader`) and `deployer.env` (the deployment login, `deployer`, which
 changes any store's schema: every store schema and object belongs to the group `store_owner`, which the administrator and the
 deployer are both in). A missing duty file is made with a new password, and a file missing a
@@ -30,7 +30,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 from uuid import uuid4
 
-from edgar_warehouse.database_connections import DATABASES as GROUPS_OF_STORES, url_variable
+from bezalel.database_connections import DATABASES as GROUPS_OF_STORES, url_variable
+from bezalel.config_home import config_home
 
 DATABASES = tuple(GROUPS_OF_STORES)  # data, control, config
 SETTINGS = {url_variable(stores[0]): database for database, stores in GROUPS_OF_STORES.items()}  # each URL and its database
@@ -478,7 +479,7 @@ def provision(conn, held: dict[str, tuple[str, set[str]]], admin: str, confirm: 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--service", required=True, help="The PostgreSQL service the instance's creation saved")
-    parser.add_argument("--stores", type=Path, default=Path.home() / ".config/edgartools/hosted")
+    parser.add_argument("--stores", type=Path, default=config_home() / "hosted")
     parser.add_argument("--confirm", action="store_true", help="Do it (without it, only list it)")
     args = parser.parse_args(argv)
     try:

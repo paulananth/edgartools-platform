@@ -54,7 +54,7 @@ For an already approved and submitted run with profile role grants, use the
 existing commands:
 
 ```bash
-edgar-warehouse workers work provider.capture "$RUN_ID" --reports "$REPORTS_URI" --limit 1
+bezalel workers work provider.capture "$RUN_ID" --reports "$REPORTS_URI" --limit 1
 ```
 
 Source the loader file (its `DATA_URL`, `CONTROL_URL` and `CONFIG_URL`) for the appropriate login: Bookkeeping and the

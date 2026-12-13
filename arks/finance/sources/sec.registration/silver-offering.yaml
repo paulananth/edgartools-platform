@@ -1,5 +1,5 @@
 # The silver table of registration offerings: one row per original S-1 or F-1 main document
-# captured from 2026 on, with the terms its cover states. `edgar-warehouse silver register` reads this spec.
+# captured from 2026 on, with the terms its cover states. `bezalel silver register` reads this spec.
 # Rows are the `offering` table of registration-page.yaml. Rulings: operator, 2026-10-29 ("S-1 + F-1
 # originals, main doc (Recommended)"; "IPO pipeline + offering terms (Recommended)"), 2026-10-30 ("Main doc
 # only (Recommended)": a term the main document does not state is empty, no fee exhibit is requested),

@@ -8,7 +8,7 @@ as the sponsor that runs it?
 ## What company mastering actually joins
 
 A Company is keyed by CIK. The old resolver says CIK is definitive and a
-fuzzy name match is rarely needed (`edgar_warehouse/mdm/resolvers/company.py`).
+fuzzy name match is rarely needed (`bezalel/mdm/resolvers/company.py`).
 The accepted Company policy joins that CIK to a GLEIF LEI. A name change
 alone does not split the Company or suspend the link
 (`docs/specs/mdm/company-policy.md`, Q9). Two published Companies

@@ -26,7 +26,7 @@ uv run python skills/access-audit/scripts/access_remediate.py deployer-config
 uv run python skills/access-audit/scripts/access_remediate.py plan
 ```
 
-The first command puts the deployer settings and key pair in `~/.config/edgartools/deployer/`.
+The first command puts the deployer settings and key pair in `~/.config/bezalel/deployer/`.
 Use `--warehouse` when Terraform uses a warehouse other than `COMPUTE_WH`. The access administrator
 reviews and applies the Terraform plan through the access remediation command.
 

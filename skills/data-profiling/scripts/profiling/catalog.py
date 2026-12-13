@@ -1,6 +1,6 @@
 """What approved findings put in the Data Catalog: `sources/<source>/profile.yaml`.
 
-The catalog is published one way from the rules files (`edgar_warehouse/rules/catalog.py`),
+The catalog is published one way from the rules files (`bezalel/rules/catalog.py`),
 so the findings reach it through a rules file. The repository is public: this
 file keeps names, types and counts only, never a value from the data. Examples,
 top values, distributions, check arguments (a code list's values, a pattern) and

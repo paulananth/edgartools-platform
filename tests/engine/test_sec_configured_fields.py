@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 
 import pytest
-from edgar_warehouse.control_contract import digest
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.rules import files,source_engine
+from bezalel.control_contract import digest
+from bezalel.mdm import adapters
+from bezalel.rules import files,source_engine
 from tests.support import recorded
 
 SOURCES=('sec.company','sec.submissions.person')
@@ -113,7 +113,7 @@ def test_company_json_input_roots_cover_every_declared_value_path():
 
 
 def test_declared_json_input_projection_preserves_missing_versus_explicit_null():
-    from edgar_warehouse.workers.source_mapping import project_record
+    from bezalel.workers.source_mapping import project_record
     configured=contracts(SOURCES[0]);reading=copy.deepcopy(configured['adapter']['reading'])
     reading['read']['tables']['mapped']['columns']['fields']={'object':{'fields':{
         'missing':{'test':{'path':'entity_name','kind':'missing'}}}}}

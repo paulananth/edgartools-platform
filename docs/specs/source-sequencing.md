@@ -9,13 +9,13 @@ to follow the [source-readiness design](source-readiness.md).
 
 ```bash
 # Check the whole processing inventory and print the available target order.
-uv run edgar-warehouse rules sequence check
+uv run bezalel rules sequence check
 
 # Check one source without including its preferred predecessors.
-uv run edgar-warehouse rules sequence check --source sec.submissions.person
+uv run bezalel rules sequence check --source sec.submissions.person
 
 # Explicitly defer a delayed source; still report the independent sources.
-uv run edgar-warehouse rules sequence check --defer gleif
+uv run bezalel rules sequence check --defer gleif
 ```
 
 `--source` and `--defer` can be repeated. `--file` selects a different sequence
@@ -86,7 +86,7 @@ has no committed source document yet and is not added as a runnable source.
 The existing independent submission command remains:
 
 ```bash
-uv run edgar-warehouse rules run --source sec.submissions.person \
+uv run bezalel rules run --source sec.submissions.person \
   --target mastering --input-manifest "$INPUT_MANIFEST" \
   --input-sha256 "$INPUT_SHA256"
 ```

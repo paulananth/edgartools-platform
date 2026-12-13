@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OWNER = ROOT / "edgar_warehouse" / "rules" / "files.py"
+OWNER = ROOT / "bezalel" / "rules" / "files.py"
 # In the package, where the rules folder is a parameter: a path built onto it (`root / "sources"`, `ROOT / 'sources'`, `.glob("sources/...")`).
 BUILT = re.compile(r"""(?:ROOT|root)\s*/\s*['"]sources['"/]|\.glob\(['"]sources/""")
 
@@ -16,12 +16,12 @@ def _lines(folders):
 
 
 def test_no_module_but_the_resolver_builds_a_sources_path():
-    found = [f"{path.relative_to(ROOT)}:{n}" for path, lines in _lines(["edgar_warehouse"])
+    found = [f"{path.relative_to(ROOT)}:{n}" for path, lines in _lines(["bezalel"])
              for n, line in enumerate(lines, 1) if BUILT.search(line)]
     assert found == [], f"call rules.files.sources_root instead: {found}"
 
 
 def test_nothing_still_says_sources_are_under_rules():
-    found = [f"{path.relative_to(ROOT)}:{n}" for path, lines in _lines(["edgar_warehouse", "scripts", "skills", "tests", "infra"])
+    found = [f"{path.relative_to(ROOT)}:{n}" for path, lines in _lines(["bezalel", "scripts", "skills", "tests", "infra"])
              for n, line in enumerate(lines, 1) if "rules/sources" in line]
     assert found == [], found

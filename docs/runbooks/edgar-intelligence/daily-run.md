@@ -37,7 +37,7 @@ Each daily run, in this order:
    needs the operator's permission for that request, given in the run, and it is recorded with its ET time.
 3. **Capture, SEC company first.** Run both commands from the checkout, with `CAPTURES` naming the captures folder the
    load reads (`s3://<bronze>/load/captures`, or a local folder for a test). The SEC capture reads its User-Agent from
-   `EDGAR_IDENTITY`, which must hold an email address: `source ~/.config/edgartools/edgar.env` in the same terminal; no
+   `EDGAR_IDENTITY`, which must hold an email address: `source ~/.config/bezalel/edgar.env` in the same terminal; no
    command prints it. A capture on AWS restores the identity secret (`edgartools-prod-edgar-identity`) only for that
    capture and schedules its deletion again afterwards (30-day window), as for the logins secret. Plan first: a plan
    sends no request.
@@ -232,10 +232,10 @@ Use current CLI help and [Bookkeeping recovery](../../../skills/bookkeeping/RECO
 Representative inspection commands are:
 
 ```bash
-edgar-warehouse bookkeeping runs --limit 20
-edgar-warehouse bookkeeping status <run-id> --limit 100
-edgar-warehouse bookkeeping leases <run-id> --limit 100
-edgar-warehouse change-journal events --run-id <run-id> --limit 20
+bezalel bookkeeping runs --limit 20
+bezalel bookkeeping status <run-id> --limit 100
+bezalel bookkeeping leases <run-id> --limit 100
+bezalel change-journal events --run-id <run-id> --limit 20
 ```
 
 These queries have bounded listings; a short listing does not account for the
@@ -284,12 +284,12 @@ A test proves **Install and enable one source** on the **test** instance from
 not a production container.
 
 Run one source through install, enable and its wired `rules run`. The test
-passes only when `edgar-warehouse bookkeeping status <run_id>` shows
+passes only when `bezalel bookkeeping status <run_id>` shows
 `run.state` `complete` and every declared unit verified. Record the source,
 feed, target, version and run id in the source runbook. Counts only.
 
 Clear the test only after that run is finished, or when the operator asks to
-abandon it. Read `edgar-warehouse bookkeeping leases <run_id> --limit 100`
+abandon it. Read `bezalel bookkeeping leases <run_id> --limit 100`
 first. A live lease held by another run is not yours to clear: stop and
 report it.
 

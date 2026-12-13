@@ -27,12 +27,12 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.mdm.evidence import subject_key
-from edgar_warehouse.rules import files
-from edgar_warehouse.mastering import reads
-from edgar_warehouse.mastering.store import open_store
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm import adapters
+from bezalel.mdm.evidence import subject_key
+from bezalel.rules import files
+from bezalel.mastering import reads
+from bezalel.mastering.store import open_store
 from tests.support import masters
 from tests.integration import test_mdm_postgres as core
 from tests.support import policy_layers
@@ -351,7 +351,7 @@ def test_a_filed_figi_finds_its_security_and_never_becomes_one_of_its_identifier
     filed FIGI finds the Security OpenFIGI gave it to, and its unheld CUSIP
     joins that Security; a filed FIGI no Security holds is never given to the
     Security the record creates."""
-    from edgar_warehouse.mdm.identifier_types import TYPES
+    from bezalel.mdm.identifier_types import TYPES
     unheld_figi = next(f"BBG00TSTXX9{d}" for d in "0123456789" if TYPES["figi"].refusal(f"BBG00TSTXX9{d}")[1] is None)
     records, _ = prepared_records(tmp_path, ("cusip",))
     load(database, [

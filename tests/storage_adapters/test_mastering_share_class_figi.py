@@ -1,7 +1,7 @@
 """A share class FIGI finds its Security unless the Security holds another CUSIP or ISIN (step 3), on each engine under the
 real rules. Invented records."""
 
-from edgar_warehouse.mastering import merge
+from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import FIGI, SECURITY, live, opened, record
 from tests.support.masters import figi
 

@@ -57,7 +57,7 @@ If the source log's `## Resume` record covers this governed target,
 [resume that graph](LINEAGE.md#resume-the-governed-graph) before tracing it again.
 
 1. If the source contract needs validation, run
-   `edgar-warehouse rules check --source <source>` (add `--root <rules-folder>`
+   `bezalel rules check --source <source>` (add `--root <rules-folder>`
    only for a non-default rules folder). Its JSON should give
    `"source:<source>": "ok"`. A refused or missing source is a configuration
    gap, not a lineage decision; hand it to [Data Onboarding](../data-onboarding/SKILL.md)

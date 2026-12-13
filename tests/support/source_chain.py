@@ -13,10 +13,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.rules import files
-from edgar_warehouse.workers import mdm_prepare, source_combine, source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm import adapters
+from bezalel.rules import files
+from bezalel.workers import mdm_prepare, source_combine, source_read
 
 
 def read(store: Artifacts, root: Path, body: dict, artifacts: list[dict], version: int) -> dict:

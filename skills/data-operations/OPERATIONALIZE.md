@@ -96,14 +96,14 @@ the whole list.
 3. **RDM, per domain.** For an authorized restore to an empty RDM store,
    `scripts/rdm_restore_published.py` restores only published versions from
    Git and checks their `pin.json` hashes. The standing restore ruling covers
-   those exact versions, not a new or changed code set. Use `edgar-warehouse rdm list`
-   and `edgar-warehouse rdm describe <code set>` to read back the required
+   those exact versions, not a new or changed code set. Use `bezalel rdm list`
+   and `bezalel rdm describe <code set>` to read back the required
    pin. A missing or draft pin blocks the dependent domain; route a new
    version to the [RDM procedure](../data-profiling/CODE-SETS.md#reference-data-a-draft-code-set-in-rdm).
    Retirement and pruning are separate store actions.
 4. **Check the silver tables.** Data-onboarding registers each part's approved spec
    ([TARGETS.md](../data-onboarding/TARGETS.md)); this skill creates none. For each part,
-   `edgar-warehouse silver created <spec>` then `edgar-warehouse silver describe <table>` with the runtime login.
+   `bezalel silver created <spec>` then `bezalel silver describe <table>` with the runtime login.
    Report a table only after its registry entry, comments and restricted grants read back. A part with no
    approved spec, a table not created, or a pipeline silver step
    with no worker, stays blocked and is reported. A source whose target has a
@@ -125,7 +125,7 @@ own words or where its codes came from. An empty RDM database is reloaded from t
 `PYTHONPATH=. uv run python scripts/dev/reload_rdm.py` (the RDM login from the environment). It
 drafts each version, approves it under the operator's reload words, publishes it into a temporary
 folder and refuses unless the bytes equal the file and its pin; a version already held is left
-alone. Each set's words and source are in `WORDS` in that script, and in RDM itself (`edgar-warehouse
+alone. Each set's words and source are in `WORDS` in that script, and in RDM itself (`bezalel
 rdm describe <code set>`: its authority and the evidence of its first version). Publishing a code set
 adds its entry in `WORDS` in the same change; a skill whose domain uses the set names its source (the
 skills of the domain carry a section "RDM code sets and their sources").

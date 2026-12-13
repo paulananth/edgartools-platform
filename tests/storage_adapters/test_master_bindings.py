@@ -1,6 +1,6 @@
 """A silver row finds its master by a join on the binding of its source key, never by a written id."""
 
-from edgar_warehouse.mastering import merge
+from bezalel.mastering import merge
 
 from tests.storage_adapters.test_mastering import COMPANY, SEC, live, opened, record
 

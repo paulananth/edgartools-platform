@@ -137,8 +137,8 @@ Write it to the secret `<prefix>/mdm/postgres_dsn` with `aws secretsmanager put-
 MDM CLI commands (MDM only):
 
 ```bash
-edgar-warehouse mdm init --application-role <runtime-role>
-edgar-warehouse mdm prepare-capture --source <source> ...
+bezalel mdm init --application-role <runtime-role>
+bezalel mdm prepare-capture --source <source> ...
 ```
 
 **One-time backfill CLIs must expose a `--limit`/bounded-sample mode, not just `--dry-run`.**

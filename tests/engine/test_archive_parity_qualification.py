@@ -4,8 +4,8 @@ import zipfile
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.config import Blocked
-from edgar_warehouse.rules.source_engine import SourceRejected
+from bezalel.bookkeeping.clean.config import Blocked
+from bezalel.rules.source_engine import SourceRejected
 from scripts.qualification import qualify_json_archive_parity as parity
 
 
@@ -122,7 +122,7 @@ def test_xml_content_date_is_independent_of_api_publication_slot(tmp_path, membe
 
 
 def test_qualification_evidence_hashes_actual_native_extension():
-    from edgar_warehouse.rules import source_engine
+    from bezalel.rules import source_engine
     evidence = {item["path"]: item["sha256"] for item in parity.implementation_evidence()}
     for path in source_engine.runtime_files():
         assert evidence[str(path.resolve())] == hashlib.sha256(path.read_bytes()).hexdigest()

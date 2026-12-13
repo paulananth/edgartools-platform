@@ -15,13 +15,13 @@ import copy
 
 from sqlalchemy import text
 
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer import spec as silver_spec
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.silver_writer.sink import PostgresSink
-from edgar_warehouse.silver_writer.writer import land
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer import spec as silver_spec
+from bezalel.silver_writer.cli import spec_file
+from bezalel.silver_writer.sink import PostgresSink
+from bezalel.silver_writer.writer import land
 from tests.support import masters
 from tests.engine.test_ownership_readings import ACCESSION, FILED, filing
 from tests.engine.test_ownership_readings import document, submission

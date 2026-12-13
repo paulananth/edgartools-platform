@@ -28,6 +28,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from bezalel.config_home import config_home
+
 READY = "readiness.json"
 MAX_AGE = timedelta(hours=24)
 HERE = Path(__file__).resolve().parent
@@ -49,8 +51,8 @@ INIT_CHECKS = {
     "GOLD": "Every Gold view the configuration renders exists, so the init build left no view out (a load needs no Gold, so a load's gate never asks)",
 }
 ALL_CHECKS = {**CHECKS, **INIT_CHECKS}
-GOLD_READER = Path.home() / ".config" / "edgartools" / "gold-analysis-reader" / "gold-analysis-reader.env"
-MIRROR_OPERATOR = Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.env"
+GOLD_READER = config_home() / "gold-analysis-reader" / "gold-analysis-reader.env"
+MIRROR_OPERATOR = config_home() / "mirror-operator" / "mirror-operator.env"
 DUTY_FILES = ("worker.env", "governance.env", "reader.env")  # each connects to every store database; owner.env to `postgres`
 
 
@@ -181,7 +183,7 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(env), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        specs = len(list(Path(os.environ.get("EDGAR_RULES_ROOT") or REPO / "install" / "rules").parent.joinpath("sources").glob("*/silver-*.yaml")))
+        specs = len(list(Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules").parent.joinpath("sources").glob("*/silver-*.yaml")))
         reference = {"codes": count("data", "select count(*) from rdm.published_code"), "specs": specs,
                      "silver_tables": count("data", "select count(*) from information_schema.tables where table_schema = 'silver'")}
     except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address
@@ -198,7 +200,7 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
 
     try:
         import psycopg2
-        from edgar_warehouse.workers import PROFILES
+        from bezalel.workers import PROFILES
 
         def one(source: dict, database: str, sql: str) -> int:
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(source), database), connect_timeout=10) as conn, conn.cursor() as cur:
@@ -215,7 +217,7 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
 
 def loads_running() -> int:
     listing = subprocess.run(["ps", "-Ao", "args"], capture_output=True, text=True, check=False).stdout
-    return sum(1 for line in listing.splitlines() if re.search(r"load_jobs\.py|edgar-warehouse load ", line) and "readiness.py" not in line)
+    return sum(1 for line in listing.splitlines() if re.search(r"load_jobs\.py|bezalel load ", line) and "readiness.py" not in line)
 
 
 def login_facts(stores: Path) -> dict:
@@ -225,7 +227,7 @@ def login_facts(stores: Path) -> dict:
     import psycopg2
     sys.path.insert(0, str(HERE))
     import load_jobs
-    from edgar_warehouse.database_connections import DATABASES, store_url
+    from bezalel.database_connections import DATABASES, store_url
 
     found = {}
     for name in ("owner.env", *DUTY_FILES):
@@ -352,7 +354,7 @@ def gold_fact(listing=None) -> str:
     """"built" when every view the Gold configuration renders is in the Gold schema; else how many are missing, or why it was not
     read. Names and counts only: the link tests are `dbt test`'s, not this gate's."""
     sys.path.insert(0, str(REPO))
-    from edgar_warehouse.gold import views
+    from bezalel.gold import views
     try:
         config = views.load()
         expected = {name.removesuffix(".sql").upper() for name in views.render_models(config)}
@@ -386,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--build-engine", action="store_true", help="rebuild the compiled engine from this checkout and record what it was built from")
-    parser.add_argument("--stores", default=os.environ.get("STORES") or str(Path.home() / ".config/edgartools/hosted"))
+    parser.add_argument("--stores", default=os.environ.get("STORES") or str(config_home() / "hosted"))
     parser.add_argument("--gold", action="store_true", help="init's proof: also require every rendered Gold view to exist")
     parser.add_argument("--progress-run-id", help="Publish check events to a hosted-clear progress run")
     parser.add_argument("--progress-step", choices=("preflight", "readiness"), default="readiness")
@@ -403,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
     stores = Path(args.stores)
     progress = None
     if args.progress_run_id:
-        from edgar_warehouse.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
+        from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
         progress = (record_unit, set_step_state, set_step_total)
         total = len(CHECKS) - int(preflight) + int(args.gold and not preflight)
         set_step_total(args.progress_run_id, args.progress_step, total, stores)

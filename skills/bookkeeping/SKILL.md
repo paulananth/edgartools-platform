@@ -6,14 +6,14 @@ description: Initialize Bookkeeping, or plan, validate, run, inspect and recover
 # Bookkeeping
 
 > Part of the **data-platform** skill, installed as one package with its
-> commands. Start there for setup (install, stores, `edgar-warehouse doctor`)
+> commands. Start there for setup (install, stores, `bezalel doctor`)
 > and for the whole flow; this skill holds one step's detail.
 
 **Modes:** init, plan, validate, run, status, recover. Bookkeeping
 owns work control and verified completion. Workers, each in its own process,
-own the work itself. `edgar-warehouse rules run` submits the approved versions;
-workers then pull the work (`edgar-warehouse workers work`), each checking
-its own result once, and `edgar-warehouse bookkeeping finalize`
+own the work itself. `bezalel rules run` submits the approved versions;
+workers then pull the work (`bezalel workers work`), each checking
+its own result once, and `bezalel bookkeeping finalize`
 delivers control's events and records the run's checks. There is no
 `bookkeeping run` command. Plan,
 validate and recover are steps you follow with the existing commands; they are
@@ -67,21 +67,21 @@ completed. It does not interpret source data or perform destination checks.
 
 See the [ownership index](../data-platform/OWNERSHIP.md) for both sides of each handoff.
 
-Use the shared engine in `edgar_warehouse/bookkeeping/clean/`. It retains
+Use the shared engine in `bezalel/bookkeeping/clean/`. It retains
 control references and evidence; source records stay in their owning stores.
 The currently implemented protocol and supported boundaries are in
 [the specification](SPEC.md).
 The design is linked from INDEPENDENCE.md; its status there says which gates
 have run. Existing CLI syntax is not proof of loader independence.
-`edgar-warehouse` is the installed data skill bundle (see the **data-platform** skill, Setup). In a checkout of the repository, put `uv run --extra mdm --extra s3` in front of it instead.
-Run `edgar-warehouse doctor` first; it checks that every command here exists.
+`bezalel` is the installed data skill bundle (see the **data-platform** skill, Setup). In a checkout of the repository, put `uv run --extra mdm --extra s3` in front of it instead.
+Run `bezalel doctor` first; it checks that every command here exists.
 
 ## Start here: plan, verify or continue a declared target
 
 1. **Resolve the work.** Read the source's [registered target and step graph](#source-registration-and-pipeline-discovery).
    Record the source, target, declared grain, environment and input bounds.
-   Use `edgar-warehouse rules check --source <source>` to check the declaration,
-   and `edgar-warehouse workers describe <profile>` for every step's profile.
+   Use `bezalel rules check --source <source>` to check the declaration,
+   and `bezalel workers describe <profile>` for every step's profile.
    A missing or inventory-only target goes back to Data Onboarding (Refining
    Rules for a live-rule change). An unsupported profile or a worker runtime
    that cannot match the frozen run goes to the worker owner; stop execution.
@@ -91,7 +91,7 @@ Run `edgar-warehouse doctor` first; it checks that every command here exists.
    [Resume from the source log](RECOVERY.md#resume-from-the-source-log) to match
    the frozen run before selecting its first unfinished action.
    A captured-file load has no `--feed`. For acquisition only, use
-   `edgar-warehouse plan resolve-feed --source <source> --feed <feed>` to
+   `bezalel plan resolve-feed --source <source> --feed <feed>` to
    resolve the binding; stop before capture without permission for each request.
 3. **Choose the permitted action.** [Plan](#plan-mode) produces the bounded
    execution bundle; a plan alone proves no effects. [Validate](#validate-mode)
@@ -101,19 +101,19 @@ Run `edgar-warehouse doctor` first; it checks that every command here exists.
    bounds is missing. Neither planning nor validation switches Rules on.
 4. **Use the configured grain.**
    - **Run:** use Data Operations' [configured load path](../data-operations/SKILL.md#load-a-capture).
-     The job calls `edgar-warehouse load --source <source> --target <target> --capture <capture> --capture-run <capture-run-id> --stores <stores>`
+     The job calls `bezalel load --source <source> --target <target> --capture <capture> --capture-run <capture-run-id> --stores <stores>`
      with any declared run inputs. Use the configured pipeline for operational
      loads. The loader continues the same frozen run from its first step;
      there are no unit claims or leases.
    - **Unit:** for authorized work, follow [RUN.md](RUN.md):
-     `edgar-warehouse rules run --source <source> --target <target> --input-manifest <uri> --input-sha256 <hash>`
+     `bezalel rules run --source <source> --target <target> --input-manifest <uri> --input-sha256 <hash>`
      returns a run ID; add `--feed <feed>` only for approved acquisition.
-     Work each profile in step order with `edgar-warehouse workers work <profile> <run-id> --reports <uri>`,
-     then `edgar-warehouse bookkeeping finalize <run-id>`. For interrupted work,
-     follow [Recovery decisions](RECOVERY.md) before `edgar-warehouse bookkeeping resume <run-id>`.
+     Work each profile in step order with `bezalel workers work <profile> <run-id> --reports <uri>`,
+     then `bezalel bookkeeping finalize <run-id>`. For interrupted work,
+     follow [Recovery decisions](RECOVERY.md) before `bezalel bookkeeping resume <run-id>`.
 5. **Verify and hand off.** Read bounded status. At run grain require a
    completed run plus worker readback and required destination/Journal receipts;
-   at unit grain also require admitted reports and checks (`edgar-warehouse bookkeeping checks <run-id>`)
+   at unit grain also require admitted reports and checks (`bezalel bookkeeping checks <run-id>`)
    and no pending control delivery. A successful status command is not completion.
    [Record the handoff in the source log](RECOVERY.md#resume-from-the-source-log),
    with the run ID and first unfinished action for its owner.
@@ -147,7 +147,7 @@ when the repository identifies its source document unambiguously. Resolve
 acquisition with permission for the exact provider requests. A run over
 retained files names no feed. In either case, use the applicable validation
 and existing authorization for the environment, target and bounds. Read
-documents through `edgar_warehouse.rules.files`.
+documents through `bezalel.rules.files`.
 
 ### Source registration and pipeline discovery
 
@@ -161,7 +161,7 @@ report it as runnable through Bookkeeping. The sequence's `after` value is
 preferred ordering, not a step dependency or a request to run that source.
 
 A target is written in one shape, and the steps follow from it
-(`edgar_warehouse/rules/shape.py`):
+(`bezalel/rules/shape.py`):
 
 ```yaml
 <target>:
@@ -211,7 +211,7 @@ this skill's **Validate**, **Run** and **Result** modes.
 For live acquisition only, resolve the feed binding deterministically first:
 
 ```bash
-edgar-warehouse plan resolve-feed --source <source> --feed <feed>
+bezalel plan resolve-feed --source <source> --feed <feed>
 ```
 
 This read-only helper returns the Rules digest, exact dataset/member set and
@@ -225,8 +225,8 @@ uses `--source <resolved-rules-name>` and `--target`, and an explicit `--feed`
 only for a live acquisition run.
 Recover a run only after its retained manifest proves the same source/feed.
 
-Confirm live commands with `edgar-warehouse bookkeeping --help` and
-`edgar-warehouse rules run --help`.
+Confirm live commands with `bezalel bookkeeping --help` and
+`bezalel rules run --help`.
 
 ### The task protocol
 
@@ -245,10 +245,10 @@ reach Bookkeeping only through these commands, which print JSON:
 A worker connects as its own login, with the restricted control runtime grants.
 A profile no login was granted cannot claim or complete anything. A profile
 group records authenticated membership; it carries no SQL object privileges.
-Control is also packaged alone: `packages/bookkeeping` (`edgar-bookkeeping`).
+Control is also packaged alone: `packages/bookkeeping` (`bezalel-bookkeeping`).
 
-`edgar-warehouse workers work <profile> <run> --reports <uri>` runs a worker. The profiles built are the keys of `PROFILES` in
-`edgar_warehouse/workers/__init__.py`; `edgar-warehouse workers describe <profile>`
+`bezalel workers work <profile> <run> --reports <uri>` runs a worker. The profiles built are the keys of `PROFILES` in
+`bezalel/workers/__init__.py`; `bezalel workers describe <profile>`
 shows one. A step whose profile is not there has no worker yet: report its
 execution as unsupported; never route it through an in-process callback.
 
@@ -306,7 +306,7 @@ rate, and renews its own lease before each request. It runs by the unit, and the
 
 **Run a provider capture by the unit**, after the operator permits each request it makes (the request files name them):
 `rules run --source <source> --target capture --feed <feed> --input-manifest <uri> --input-sha256 <hash>` starts the run,
-`edgar-warehouse workers work provider.capture <run> --reports <uri>` works its units under the lease, and
+`bezalel workers work provider.capture <run> --reports <uri>` works its units under the lease, and
 `bookkeeping finalize <run>` completes it once every unit is verified. Write the capture's `receipts.jsonl` with
 [capture_receipts.py](../data-operations/scripts/capture_receipts.py) before a target reads it.
 
@@ -334,7 +334,7 @@ selected command and verify the returned migration checksums, five control
 tables, runtime privileges and zero imported run/work rows:
 
 ```bash
-edgar-warehouse bookkeeping init --runtime-role <role>
+bezalel bookkeeping init --runtime-role <role>
 ```
 
 The database defaults to `bookkeeping`. An explicitly approved different name
@@ -435,10 +435,10 @@ run request and independently qualified.
 ## Status mode
 
 ```bash
-edgar-warehouse bookkeeping runs --limit 20
-edgar-warehouse bookkeeping status <run-id> --limit 100
-edgar-warehouse bookkeeping checks <run-id>
-edgar-warehouse bookkeeping leases <run-id> --limit 100
+bezalel bookkeeping runs --limit 20
+bezalel bookkeeping status <run-id> --limit 100
+bezalel bookkeeping checks <run-id>
+bezalel bookkeeping leases <run-id> --limit 100
 ```
 
 Use the runtime connection selected through the central connection section.

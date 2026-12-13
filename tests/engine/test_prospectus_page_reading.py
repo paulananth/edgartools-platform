@@ -4,9 +4,9 @@ underwriters with their shares. Every name and number here is invented."""
 
 import yaml
 
-from edgar_warehouse.rules.source_engine import SourceEngine
+from bezalel.rules.source_engine import SourceEngine
 from tests.engine.test_registration_page_reading import snapshot
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 
 CONTRACT = yaml.safe_load((files.sources_root() / "sec.prospectus" / "prospectus-page.yaml").read_text())
 

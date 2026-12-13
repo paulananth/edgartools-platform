@@ -41,7 +41,7 @@ and observation time in ET, and identify estimated charges and tax.
 | **Bronze** | S3 (`s3://<bucket>/`) and local captures | Provider files as captured, one receipt per file. Never mutated. |
 | **Merge Stage and MDM** | PostgreSQL (local, or Snowflake Postgres when hosted) | Pre-merge records wait in the Merge Stage; the golden record is in MDM. |
 | **RDM** | PostgreSQL | Code sets and their versions. |
-| **Silver** | PostgreSQL, written by `edgar_warehouse/silver_writer/` | Every detail of each source, typed and keyed. |
+| **Silver** | PostgreSQL, written by `bezalel/silver_writer/` | Every detail of each source, typed and keyed. |
 | **Mirror** | Snowflake mirror database (named in `rules/snowflake.yaml`) | One managed Postgres mirror database with Snowflake-managed Iceberg tables for approved final MDM, RDM and Silver outputs. Consumers read it; the mirror owns writes. |
 | **Gold** | Snowflake writable destination (database and schema named in `rules/snowflake.yaml`) | Use dbt when consumption requirements need transformations of approved mirror inputs. Direct mirror reads do not need dbt. Gold writes outside the managed mirror database. |
 
@@ -170,7 +170,7 @@ front of it silently orders by the wrong one, so order by the alias instead.
 - **Reachability through a network policy** is decided by the policy's network rules of mode `POSTGRES_INGRESS`;
   `ALLOWED_IP_LIST` does not apply to an instance. A checker that reads only the IP list reports every rule-based
   policy as denied: resolve the rules before concluding an address is blocked, and change no policy on that report.
-- Its connection files live in `~/.config/edgartools/hosted/` (`owner.env` the owner login, `worker.env`,
+- Its connection files live in `~/.config/bezalel/hosted/` (`owner.env` the owner login, `worker.env`,
   `governance.env`; folder and files owner-only), beside the other private env files, never in a repo `.env` (each
   worktree is a checkout of a public repository) nor among the disposable local stores, whose folders are deleted when
   unused. This is the one folder: `load --stores` takes it, and a second copy elsewhere goes stale. Source `worker.env`
@@ -222,14 +222,14 @@ front of it silently orders by the wrong one, so order by the alias instead.
   (`infra/terraform/access/snowflake`), applied by a dedicated access-admin service identity ([Fixing an access
   finding](#fixing-an-access-finding)), not by hand. The [access-audit](../access-audit/SKILL.md) skill grades them.
 - Analytical skills share the Gold reader service identity `EDGARTOOLS_GOLD_ANALYSIS_READER`. Its private connection settings live in
-  `~/.config/edgartools/gold-analysis-reader/gold-analysis-reader.env`; its key pair stays in that owner-only folder. The role has
+  `~/.config/bezalel/gold-analysis-reader/gold-analysis-reader.env`; its key pair stays in that owner-only folder. The role has
   `USAGE` on the warehouse and configured Gold database/schema and `SELECT` on current and future Gold tables/views; it has no persistent
   write grants or access to the mirror/other databases. Snowflake allowed a session-scoped temporary table in validation; closing the
   connection removes it. Data-science, data-storytelling and other analysis skills share this connection.
 - The server log quotes the data a failed statement held: read it only through the monitoring script, which drops those lines.
 - The Snowflake deployer is the key-pair service user for explicitly requested agent deployments. Its connection settings live in
-  `~/.config/edgartools/deployer/deployer.env`. The access administrator provisions and revokes the deployer through the access root.
-  The hosted PostgreSQL deployer is another login with its own file, `~/.config/edgartools/hosted/deployer.env`
+  `~/.config/bezalel/deployer/deployer.env`. The access administrator provisions and revokes the deployer through the access root.
+  The hosted PostgreSQL deployer is another login with its own file, `~/.config/bezalel/hosted/deployer.env`
   ([connection setup](../data-platform/CONNECTIONS.md)); `deploy-silver.sh` takes that one, never this file.
   GitHub Actions validates repository changes.
 - The deployer uses the platform owner role for DDL and the Gold role to build views from the approved mirror.
@@ -241,7 +241,7 @@ front of it silently orders by the wrong one, so order by the alias instead.
   link test passed, and `readiness.py --gold` lists the views as the Gold reader (`PASS GOLD`).
 - For mirror lifecycle and membership changes, `mirror_run.py` connects as the deployer under the mirror operator role. That role holds
   `SNOWFLAKE.POSTGRES_MIRROR_ADMIN` and owns the Postgres instance for `CREATE_MIRROR`. The loader uses its mirror operator login
-  from `~/.config/edgartools/mirror-operator/mirror-operator.env` for refresh and readiness.
+  from `~/.config/bezalel/mirror-operator/mirror-operator.env` for refresh and readiness.
 - An access change made by an account owner's SQL, before the access-admin identity exists, is the same objects as the Terraform
   and is written there too; import them (`terraform import`) before the first apply, or the plan tries to create them again.
 

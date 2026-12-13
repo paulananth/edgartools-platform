@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm.names import reference_code
-from edgar_warehouse.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm.names import reference_code
+from bezalel.rules import files
 from tests.support import place_codes
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers import source_read, mdm_prepare
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers import source_read, mdm_prepare
 
 CONTRACT = files.load(Path(__file__).parent / 'fixtures/company-address.yaml')
 
@@ -106,8 +106,3 @@ def test_nontext_place_keys_refuse_without_destination_write(tmp_path):
         source_read.execute(work, store)
     assert not (tmp_path / 'output.json').exists()
 
-
-def test_executable_address_derivation_is_retired():
-    import importlib.util
-    # The landed Company reader and its address derivation are gone (Issue 20 L4).
-    assert importlib.util.find_spec("edgar_warehouse.mdm.company_source") is None

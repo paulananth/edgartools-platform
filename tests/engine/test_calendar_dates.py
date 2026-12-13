@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 
 # A filing date reads its first ten characters as an ISO date, as the old
@@ -50,8 +50,8 @@ def test_default_instant_dates_keep_timezone_and_reject_calendar_input():
 
 
 def test_calendar_reading_survives_immutable_worker_and_independent_reparse(tmp_path):
-    from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-    from edgar_warehouse.workers import source_read
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.workers import source_read
 
     store = Artifacts()
     fixture = Path(__file__).parent / 'fixtures' / 'filing-text-calendar.yaml'

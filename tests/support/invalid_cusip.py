@@ -1,7 +1,7 @@
 """Filed identifiers with valid and invalid checksums for the adapter matrix."""
 
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.rules import files
+from bezalel.mdm import adapters
+from bezalel.rules import files
 
 
 SOURCE, CODE = "sec.nport.security", "sec.nport.security.v2"

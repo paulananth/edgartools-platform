@@ -43,7 +43,7 @@ own access records is no request to a data provider.
 
 1. **Decide applicability.** Name each platform where the change adds or alters a role, login, grant, credential, connection or
    audited setting. None: record the gate as not applicable with that reason, never PASS, and stop; nothing runs.
-2. **Prepare.** Use a Python where `edgar_warehouse` imports (the installed package, or a checkout's `uv` environment): the
+2. **Prepare.** Use a Python where `bezalel` imports (the installed package, or a checkout's `uv` environment): the
    postgres adapter imports it on every command, `--list` included. Work in this skill's folder and pass `--repo` the checkout
    root (`../..` in a checkout): CHG reads tickets under `.scratch/` and Terraform under `infra/` there, and finds none
    anywhere else. Set only each touched platform's variable, and check it is set without printing it:
@@ -51,7 +51,7 @@ own access records is no request to a data provider.
 | Platform | Set | Evidence | The read-only identity holds |
 |---|---|---|---|
 | Snowflake | none to set: the `edgartools-audit` SnowCLI connection of the auditor role (`AUDIT_SNOWFLAKE_CONNECTION` overrides it) | `ACCOUNT_USAGE` views, `SHOW` of parameters, warehouses and monitors | the security, usage and governance viewer database roles and `MONITOR USAGE ON ACCOUNT` |
-| PostgreSQL | the stores folder's `reader.env` (a hosted store's is `~/.config/edgartools/hosted/`), sourced | catalogs and settings | the diagnostic login (`pg_monitor`) |
+| PostgreSQL | the stores folder's `reader.env` (a hosted store's is `~/.config/bezalel/hosted/`), sourced | catalogs and settings | the diagnostic login (`pg_monitor`) |
 | AWS | `AUDIT_AWS_PROFILE`: a read-only audit profile; an ambient `AWS_PROFILE` or `AWS_ACCESS_KEY_ID` also counts as set | IAM account summary and credential report, CloudTrail, S3 public-access block, budgets | the `SecurityAudit` managed policy (plus `iam:GenerateCredentialReport`) |
 | GitHub | `AUDIT_GITHUB_REPO`: `owner/name`, read with the `gh` CLI | branch protection, secret scanning, the caller's permission | a token with read access to the repository |
 | Workstation | nothing; it always runs | client credential files: counts of plain-text passwords and loose file modes | the operator's own account; values are never read out |

@@ -3,8 +3,8 @@ a Bookkeeping list slot fills one name with many units' readings, so a rules fil
 names one source, not one per unit."""
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_combine
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_combine
 from tests.engine import test_source_combine as combine_case
 from tests.engine.test_source_reduction import member, partitioned, plan
 

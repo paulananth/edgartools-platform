@@ -14,7 +14,7 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.artifacts import Artifacts
 from tests.integration import test_nport_link_start as chain
 
 COLUMNS = [*chain.COLUMNS, "ASSET_CAT", "ISSUER_TYPE", "INVESTMENT_COUNTRY", "CURRENCY_CODE",

@@ -1,6 +1,6 @@
 # Journal dependency boundary
 
-The core is `edgar_warehouse/change_journal`: store, database migrations,
+The core is `bezalel/change_journal`: store, database migrations,
 envelope/receipt exports and the standalone journal CLI. Its only warehouse
 dependency is `control_contract.py`, which contains pure canonical JSON, hash,
 reference validation and the shared control exception. No runtime owner is
@@ -52,13 +52,13 @@ from this repository and install it in a dedicated environment:
 uv build --wheel packages/change-journal --out-dir <wheel-dir>
 uv venv <journal-venv>
 uv pip install --python <journal-venv>/bin/python <wheel-path>
-<journal-venv>/bin/edgar-change-journal --help
+<journal-venv>/bin/bezalel-change-journal --help
 ```
 
 The wheel bounds SQLAlchemy below 2.1: that release makes a plain `postgresql://` URL default to psycopg 3, while the wheel declares psycopg2.
 A clean installation is the proof, since an unbounded resolve picks the newest release.
 
-The independent and full warehouse wheels share the `edgar_warehouse`
+The independent and full warehouse wheels share the `bezalel`
 namespace: do not install both distributions in the same environment. Only
 the wheel built from the repository is supported here; no standalone source
 distribution, container rollout or PyPI publication is qualified by this task.

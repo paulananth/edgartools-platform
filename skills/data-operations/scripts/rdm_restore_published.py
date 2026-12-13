@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 
 PUBLISHED = files.ROOT / "reference" / "published"
 CODE_KEYS = ("code", "label", "definition", "parent_code", "valid_from", "valid_to", "status", "invalid_reason")
@@ -43,7 +43,7 @@ def draft_body(name: str, version: str) -> dict:
 
 
 def cli(*args: str) -> str:
-    done = subprocess.run([sys.executable, "-c", "from edgar_warehouse.cli import main; raise SystemExit(main())", *args],
+    done = subprocess.run([sys.executable, "-c", "from bezalel.cli import main; raise SystemExit(main())", *args],
                           capture_output=True, text=True)
     if done.returncode:
         raise SystemExit(f"rdm {args[0]} failed: {done.stderr.strip()[-300:]}")
@@ -65,7 +65,7 @@ def main() -> int:
     code_sets = [path for path in sorted(PUBLISHED.iterdir()) if path.is_dir()]
     record = set_total = set_state = None
     if args.progress_run_id:
-        from edgar_warehouse.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
+        from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
         record, set_state, set_total = record_unit, set_step_state, set_step_total
         if not code_sets:
             set_total(args.progress_run_id, "rdm", 1)

@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.mdm.store import migrate
+from bezalel.mdm.store import migrate
 
 
 def _uncommented(conn) -> list[str]:

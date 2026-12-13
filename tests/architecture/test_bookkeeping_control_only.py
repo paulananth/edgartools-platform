@@ -15,10 +15,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Domain code and parser libraries the control process must never load.
 BLOCKED = ("edgar", "pyarrow", "lxml", "bs4", "source_contract",
-           "edgar_warehouse.mdm", "edgar_warehouse.loaders", "edgar_warehouse.parsers",
-           "edgar_warehouse.serving", "edgar_warehouse.application", "edgar_warehouse.acquisition",
-           "edgar_warehouse.silver_landing_store", "edgar_warehouse.silver_schema",
-           "edgar_warehouse.workers")
+           "bezalel.mdm", "bezalel.loaders", "bezalel.parsers",
+           "bezalel.serving", "bezalel.application", "bezalel.acquisition",
+           "bezalel.silver_landing_store", "bezalel.silver_schema",
+           "bezalel.workers")
 
 GUARD = f'''
 import importlib.abc, sys
@@ -40,7 +40,7 @@ def run_guarded(code: str) -> subprocess.CompletedProcess:
 
 def test_control_package_imports_no_domain_code():
     offenders = []
-    for path in (ROOT / "edgar_warehouse/bookkeeping").rglob("*.py"):
+    for path in (ROOT / "bezalel/bookkeeping").rglob("*.py"):
         package = ".".join(path.relative_to(ROOT).with_suffix("").parts[:-1])
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Import):
@@ -57,8 +57,8 @@ def test_control_package_imports_no_domain_code():
 
 def test_control_starts_and_builds_every_command_with_domains_blocked():
     result = run_guarded('''
-from edgar_warehouse.cli import main
-from edgar_warehouse.bookkeeping.clean import cli, config, database, engine, feeds, artifacts
+from bezalel.cli import main
+from bezalel.bookkeeping.clean import cli, config, database, engine, feeds, artifacts
 for command in ("claim", "renew", "report", "fail", "status", "resume", "finalize"):
     try:
         main(["bookkeeping", command, "--help"])
@@ -71,24 +71,24 @@ print("control ready")
 
 
 def test_the_guard_catches_a_reintroduced_dependency():
-    result = run_guarded("import edgar_warehouse.bookkeeping.clean.engine\nimport edgar_warehouse.mdm.store")
+    result = run_guarded("import bezalel.bookkeeping.clean.engine\nimport bezalel.mdm.store")
     assert result.returncode != 0
-    assert "Bookkeeping control loaded a domain package: edgar_warehouse.mdm" in result.stderr
+    assert "Bookkeeping control loaded a domain package: bezalel.mdm" in result.stderr
 
 
 def test_workers_never_reach_into_control_internals():
     """Workers speak only through the commands: no engine, database or SQL."""
     offenders = []
-    for path in (ROOT / "edgar_warehouse/workers").rglob("*.py"):
+    for path in (ROOT / "bezalel/workers").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("edgar_warehouse.bookkeeping"):
-                if node.module != "edgar_warehouse.bookkeeping.clean.artifacts":
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("bezalel.bookkeeping"):
+                if node.module != "bezalel.bookkeeping.clean.artifacts":
                     offenders.append((path.name, node.module))
             if isinstance(node, ast.Import) and any(a.name.startswith("sqlalchemy") for a in node.names):
                 offenders.append((path.name, "sqlalchemy"))
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    if (alias.name.startswith("edgar_warehouse.bookkeeping")
-                            and alias.name != "edgar_warehouse.bookkeeping.clean.artifacts"):
+                    if (alias.name.startswith("bezalel.bookkeeping")
+                            and alias.name != "bezalel.bookkeeping.clean.artifacts"):
                         offenders.append((path.name, alias.name))
     assert not offenders

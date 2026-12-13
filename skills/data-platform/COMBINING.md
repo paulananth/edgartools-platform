@@ -276,7 +276,7 @@ has its own output lease. Preparation takes the combine step's output through
 its `from` reference. Use the same submitted run ID and, in dependency order:
 
 ```bash
-edgar-warehouse workers work source.combine <run_id> --reports <uri> --limit 100
+bezalel workers work source.combine <run_id> --reports <uri> --limit 100
 ```
 
 Repeat until every combination unit is verified, then continue preparation

@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.mastering import links, merge, store as stores
-from edgar_warehouse.mastering.store import open_store
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.control_contract import Blocked
+from bezalel.mastering import links, merge, store as stores
+from bezalel.mastering.store import open_store
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer.cli import spec_file
+from bezalel.control_contract import Blocked
 from tests.storage_adapters.test_mastering import COMPANY, SEC, record
 
 SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-master-binding.yaml"

@@ -69,8 +69,8 @@ jobs:
       - name: Smoke the image
         run: |
           docker run --rm --entrypoint sh "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}" -c \
-            'set -e; test "$(cat /app/COMMIT)" = "${{ steps.names.outputs.commit }}"; edgar-warehouse --help >/dev/null
-             python -c "import source_contract, psycopg2, boto3, snowflake.connector, edgar_warehouse.mdm.raw_capture, edgar_warehouse.rules.files, edgar_warehouse.workers"
+            'set -e; test "$(cat /app/COMMIT)" = "${{ steps.names.outputs.commit }}"; bezalel --help >/dev/null
+             python -c "import source_contract, psycopg2, boto3, snowflake.connector, bezalel.mdm.raw_capture, bezalel.rules.files, bezalel.workers"
              cd /app/skills/data-operations/scripts; python readiness.py --list >/dev/null; python load_jobs.py --list >/dev/null
              ps -o pid= -p 1 >/dev/null; pgrep -f . >/dev/null'
 
@@ -80,10 +80,10 @@ jobs:
           docker run --rm -i --entrypoint python "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}" - /app/install/rules <<'PY'
           import sys
           from pathlib import Path
-          from edgar_warehouse.rules.files import check_builds, sources_root
-          from edgar_warehouse.rules.source_engine import DerivationEngine
-          from edgar_warehouse.silver_writer import derived
-          from edgar_warehouse.silver_writer.cli import spec_file
+          from bezalel.rules.files import check_builds, sources_root
+          from bezalel.rules.source_engine import DerivationEngine
+          from bezalel.silver_writer import derived
+          from bezalel.silver_writer.cli import spec_file
 
           root = Path(sys.argv[1])
           checked = check_builds(root=root)

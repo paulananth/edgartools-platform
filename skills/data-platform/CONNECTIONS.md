@@ -61,7 +61,7 @@ consumers read and one mirror carries), the **control database** holds `bookkeep
 platform: runs, leases, receipts), and the **config database** holds `rules` (what says how data is processed). A duty is one
 login and one file in the stores folder, and every file holds one URL a database and no more: `DATA_URL`, `CONTROL_URL` and
 `CONFIG_URL`, each naming its database. Each store takes the URL of its group in one place
-(`edgar_warehouse.database_connections.store_url`); a missing URL or one that names no database is refused by name, never
+(`bezalel.database_connections.store_url`); a missing URL or one that names no database is refused by name, never
 guessed. A script that needs the instance and no store (monitoring, role guards, the reset, the audit) uses `DATA_URL`. Nothing
 in the product is called a migration: a store has one `init`, which makes its schema or brings it to current.
 
@@ -90,7 +90,9 @@ configuration stays apart from both, so a reset of the data or the control datab
 
 A store's schemas and objects belong to the group `store_owner`: only the deployer (and the administrator) creates in them. `provision_hosted_store.py` takes CREATE on every schema of the administrator or the group from PUBLIC (PUBLIC's right is what gives every login the right) and checks the loader against those schemas. The platform's own schemas (another owner) are never changed and never checked.
 
-The selected stores folder is authoritative (a hosted store's is `~/.config/edgartools/hosted/`, the only copy of its files).
+The selected stores folder is authoritative (a hosted store's is `~/.config/bezalel/hosted/`, the only copy of its files).
+The configuration folder is `CONFIG_HOME` when set, else `~/.config/bezalel`, or `~/.config/edgartools` while only
+that folder exists (`bezalel.config_home`; `infra/scripts/config-home.sh` for the shell).
 Every load uses the one loader login, which `provision_hosted_store.py --loader` makes and checks; only the deployment login
 changes a schema of a store the group owns, and a setup there by the administrator is refused: it would run the
 group's triggers and functions with the administrator's rights. The administrator never runs a function of a store. No agent, reviewer or subagent opens the stores folder or prints a connection URL: a reviewer that
@@ -124,7 +126,7 @@ than granting administrative rights to runtimes.
 `BOOKKEEPING_MANIFEST_ROOT` is the manifest folder written as a `file://`
 URI (a plain path is refused), or the authorized S3 prefix on AWS. The role
 files carry these non-URL settings too; a URL-only catalog does not replace
-them. Check configuration with `edgar-warehouse doctor`, then the requested
+them. Check configuration with `bezalel doctor`, then the requested
 read-only connectivity command; report presence and outcomes, not addresses.
 
 ## Snowflake and catalog services

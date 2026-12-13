@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.control_contract import digest
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers import source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.control_contract import digest
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers import source_read
 from tests.support.sec_rows import filing_row
 
 CONTRACT = Path(__file__).parent / 'fixtures/filing-complete.yaml'

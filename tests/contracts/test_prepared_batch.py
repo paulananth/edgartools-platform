@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import mdm_prepare
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import mdm_prepare
 
 
 def test_preparation_chunks_rows_and_verifies_every_records_file(tmp_path):

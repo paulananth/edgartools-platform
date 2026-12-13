@@ -8,9 +8,9 @@ field-name conversion is used.
 from pathlib import Path
 import json
 
-from edgar_warehouse.mdm.adapters import normalize
-from edgar_warehouse.mdm.store import digest
-from edgar_warehouse.rules import files
+from bezalel.mdm.adapters import normalize
+from bezalel.mdm.store import digest
+from bezalel.rules import files
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = "2026-10-01T14:00:00+00:00"

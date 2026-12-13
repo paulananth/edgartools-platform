@@ -7,8 +7,8 @@ import zipfile
 
 import yaml
 
-from edgar_warehouse.rules.source_engine import SourceEngine
-from edgar_warehouse.rules import files
+from bezalel.rules.source_engine import SourceEngine
+from bezalel.rules import files
 
 CONTRACT = yaml.safe_load((files.sources_root() / "sec.registration" / "registration-page.yaml").read_text())
 

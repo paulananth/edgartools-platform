@@ -5,7 +5,7 @@ from functools import partial
 import httpx
 import pytest
 
-from edgar_warehouse.workers import provider_transport as transport
+from bezalel.workers import provider_transport as transport
 
 
 URL = 'https://data.sec.gov/submissions/CIK0000000001.json'

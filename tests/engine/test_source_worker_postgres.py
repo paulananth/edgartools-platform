@@ -1,15 +1,15 @@
 """Real PG16 task lifecycle with a restricted worker login."""
-from edgar_warehouse.rules import frozen
+from bezalel.rules import frozen
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.cli import main
-from edgar_warehouse.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.cli import main
+from bezalel.rules import files
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 
 
@@ -43,9 +43,9 @@ def test_rules_submitted_13f_work_is_completed_by_its_worker(
         assert result.returncode == 0, result.stderr
         return result.stdout
 
-    command("edgar_warehouse.workers", "work", "source.read", run_id,
+    command("bezalel.workers", "work", "source.read", run_id,
             "--reports", (tmp_path / "reports").as_uri())
-    state = json.loads(command("edgar_warehouse.bookkeeping", "finalize", run_id))
+    state = json.loads(command("bezalel.bookkeeping", "finalize", run_id))
     assert state["counts"] == {"verified": 1} and state["run"]["state"] == "complete"
     assert json.loads((tmp_path / "holdings.json").read_bytes())["artifacts"][0]["tables"][
         "holding"][0]["quantity_type"] == "SH"

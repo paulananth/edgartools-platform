@@ -27,17 +27,19 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from bezalel.config_home import config_home
+
 PROTECTED_USERS = {"ANANP11"}
 ROOT = Path("infra/terraform/access/snowflake/accounts/prod")
 ADMIN_ROLE = "EDGARTOOLS_PROD_ACCESS_ADMIN"
 KEY = Path.home() / ".snowflake" / "keys" / "edgartools_access_admin.p8"
-DEPLOYER_PUBLIC_KEY = Path.home() / ".config" / "edgartools" / "deployer" / "deployer.pub"
+DEPLOYER_PUBLIC_KEY = config_home() / "deployer" / "deployer.pub"
 PUBLIC_KEYS = {"TF_VAR_deployer_public_key": DEPLOYER_PUBLIC_KEY,
                "TF_VAR_log_reader_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_log_reader.pub",
                "TF_VAR_auditor_public_key": Path.home() / ".snowflake" / "keys" / "edgartools_auditor.pub",
-               "TF_VAR_mirror_operator_public_key": Path.home() / ".config" / "edgartools" / "mirror-operator" / "mirror-operator.pub",
-               "TF_VAR_gold_writer_public_key": Path.home() / ".config" / "edgartools" / "gold-writer" / "gold-writer.pub",
-               "TF_VAR_gold_analysis_reader_public_key": Path.home() / ".config" / "edgartools" / "gold-analysis-reader" / "gold-analysis-reader.pub"}
+               "TF_VAR_mirror_operator_public_key": config_home() / "mirror-operator" / "mirror-operator.pub",
+               "TF_VAR_gold_writer_public_key": config_home() / "gold-writer" / "gold-writer.pub",
+               "TF_VAR_gold_analysis_reader_public_key": config_home() / "gold-analysis-reader" / "gold-analysis-reader.pub"}
 
 
 def bootstrap_sql(public_key: str) -> str:

@@ -1,7 +1,7 @@
 # Rules file reference
 
 What a `sources/<source>/source.yaml` file may say, and how MDM
-reads it (`edgar_warehouse/mdm/adapters.py`, `normalize`).
+reads it (`bezalel/mdm/adapters.py`, `normalize`).
 
 ## The file
 
@@ -95,7 +95,7 @@ require it to equal `adapter.version`. So:
   approves it. A change to a record key, the publication key or the
   identifiers needs a new source code instead: the engine refuses it within
   one source code (`PROTECTED_ADAPTER_PARTS` in
-  `edgar_warehouse/mdm/store.py`). Cross-references never decide which
+  `bezalel/mdm/store.py`). Cross-references never decide which
   record is which, so adding one is a new version, not a new source code.
 
 ## Optional envelope keys
@@ -131,7 +131,7 @@ source's parser produces it, not from the raw file, when a parser exists.
 |---|---|
 | `version` | The mapping's own version name, e.g. `acme-firm-record-v1`. |
 | `record_key` | A list of paths that together identify one record. |
-| `record_key_format` | A named format, checked and normalized: a declared identifier type ("Identifier types", below) or one written in code (`FORMATS`, `edgar_warehouse/mdm/adapters.py`). |
+| `record_key_format` | A named format, checked and normalized: a declared identifier type ("Identifier types", below) or one written in code (`FORMATS`, `bezalel/mdm/adapters.py`). |
 | `kind` | Every record is this kind (from `KINDS`). |
 | `kind_field`, `kind_values` | The path holding the source's category, and the kind for each category the source accepts, e.g. `CORP: <kind>`. |
 | `probable_kind_values` | What a record in another category probably is. It sorts the record without making an identity. |
@@ -197,7 +197,7 @@ Write the declaration from the profiling finding: its shape gives `parts` and
 `case`, its check-digit family gives `check_digit`, and its stand-ins say
 whether to refuse runs. A declaration the build cannot run (an unknown key or
 family) stops the import, so a test run catches it. They are read from the
-rules folder the process runs with (`EDGAR_RULES_ROOT`), not from a `--root`
+rules folder the process runs with (`BEZALEL_RULES_ROOT`), not from a `--root`
 passed to one command, and an export of the Rules Database carries them.
 
 ## Publication proof
@@ -263,16 +263,16 @@ parent chain through `mdm.relationship_chain(entity, type, max_hops)`.
 
 ## Reading MDM's context
 
-`edgar-warehouse context` reads what MDM already holds, read only, as JSON of
+`bezalel context` reads what MDM already holds, read only, as JSON of
 at most 8 KB. Use it before proposing a kind, an identifier or a relationship
 type, and cite what it showed in your question to the operator.
 
-- `edgar-warehouse context <kind> --search "<words>"`: entities whose name
+- `bezalel context <kind> --search "<words>"`: entities whose name
   matches, best first.
-- `edgar-warehouse context <kind> <namespace>:<value>`: the one entity carrying
+- `bezalel context <kind> <namespace>:<value>`: the one entity carrying
   that identifier (or cross-reference id, lookup only), with its fields, each
   field's winning source, and its source records.
-- `edgar-warehouse context relationship <entity id> --hops 2`: its links, both
+- `bezalel context relationship <entity id> --hops 2`: its links, both
   ways.
 - `--as-of <time>` reads what was true then; `--as-at <time>` what MDM had
   recorded by then, for entities and for relationships (links as recorded
@@ -324,7 +324,7 @@ is a data quality fix (`blank_values@1`, below).
 
 `sources/<source>/quality.yaml` holds the checks and fixes run on each
 record after the mapping and before the merge
-(`edgar_warehouse/mdm/quality.py`):
+(`bezalel/mdm/quality.py`):
 
 ```yaml
 version: <quality version name>       # e.g. acme-firm-quality-v1; a change is a new name
@@ -379,7 +379,7 @@ or fix not in these tables is new code: log it for a ticket.
 
 ## Mapping Documents
 
-`edgar-warehouse rules mapdoc write|diff|check [--only <source, kind, pipeline or relationships>]`
+`bezalel rules mapdoc write|diff|check [--only <source, kind, pipeline or relationships>]`
 generates Mapping Documents from rules and pinned published RDM rows alone,
 with no database. They describe configured mappings, not landed facts or
 mastered relationship evidence. Supported steward edits still use the existing
@@ -403,7 +403,7 @@ cell, and `check` fails on any.
 
 ## The Data Catalog
 
-`edgar-warehouse rules catalog plan|publish|check [--root <rules>]` works from
+`bezalel rules catalog plan|publish|check [--root <rules>]` works from
 the rules files alone. `plan` prints the catalog as JSON; `publish` makes
 the OpenMetadata catalog equal to it, using
 [Data Platform connection setup](../data-platform/SKILL.md#connection-urls-and-environment).

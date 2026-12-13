@@ -4,7 +4,7 @@ The source fixture tests exercise configured control, not SEC/GLEIF business
 parsing or production cutover. No network source requests are made.
 """
 from __future__ import annotations
-from edgar_warehouse.rules import frozen
+from bezalel.rules import frozen
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -19,15 +19,15 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.bookkeeping.clean import quality
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.config import Blocked, canonical, digest
-from edgar_warehouse.bookkeeping.clean.database import grant_profile, migrate
-from edgar_warehouse.change_journal import ChangeJournal, JournalConflict
-from edgar_warehouse.change_journal.database import migrate as migrate_journal
-from edgar_warehouse.bookkeeping.clean.engine import CONTENTION, Bookkeeping
-from edgar_warehouse.rules.db import Rules, migrate as migrate_rules
-from edgar_warehouse.workers import copy
+from bezalel.bookkeeping.clean import quality
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.config import Blocked, canonical, digest
+from bezalel.bookkeeping.clean.database import grant_profile, migrate
+from bezalel.change_journal import ChangeJournal, JournalConflict
+from bezalel.change_journal.database import migrate as migrate_journal
+from bezalel.bookkeeping.clean.engine import CONTENTION, Bookkeeping
+from bezalel.rules.db import Rules, migrate as migrate_rules
+from bezalel.workers import copy
 from tests.support import pg16
 from tests.support.bookkeeping_protocol import RUNTIME, check_report, complete, drive, finish
 
@@ -147,7 +147,7 @@ def test_exact_five_tables_restricted_runtime_and_migrations(databases):
 
 
 def test_bookkeeping_cli_init_and_migrate_use_owner_and_preserve_empty_control(monkeypatch, capsys):
-    from edgar_warehouse.cli import main
+    from bezalel.cli import main
 
     # This test asserts emptiness, so it owns an empty store. Selective runs
     # may schedule it after tests that populate the module-scoped store.
@@ -531,7 +531,7 @@ def test_renewal_takeover_and_stale_completion(databases, tmp_path):
 
 def test_worker_renews_during_execution(databases, tmp_path, monkeypatch):
     """The worker runner keeps its lease alive while slow work runs."""
-    from edgar_warehouse.workers import __main__ as runner, control
+    from bezalel.workers import __main__ as runner, control
     book, rid, _, _ = submit(databases, tmp_path, count=1, body=config(seconds=2, resource="automatic:renewal"))
     monkeypatch.setattr(control, "renew", book.renew)
     envelope = book.envelope(book.claim(rid, "s0", "0"))
@@ -634,7 +634,7 @@ def test_a_run_completed_while_another_command_reads_it_stays_complete(databases
 
 
 def test_a_worker_runtime_is_pinned_for_the_run(databases, tmp_path):
-    from edgar_warehouse.workers.control import report_document
+    from bezalel.workers.control import report_document
     book, rid, _, _ = submit(databases, tmp_path, count=2)
     complete(book, rid, "0")
     envelope = book.envelope(book.claim(rid, "s0", "1"))
@@ -843,7 +843,7 @@ def test_compaction_retains_receipts_checkpoints_and_tokens(databases, tmp_path)
 
 
 def test_unseen_source_configuration_only(databases, tmp_path):
-    from edgar_warehouse.rules.files import loads
+    from bezalel.rules.files import loads
     body = loads('''source: unseen.calendar\nbookkeeping:\n  version: 1\n  targets:\n    silver:\n      steps:\n        - name: archive\n          operation: artifact.copy\n          requires: []\n          key: "{id}"\n          leases: ["calendar:{destination}"]\n          checks: [input.hash, output.receipt]\n      checks: [manifest.hash, work.accounting, journal.delivered]\n''')
     book, rid, _, _ = submit(databases, tmp_path, body=body)
     assert drive(book, rid, databases.ledger)["run"]["state"] == "complete"
@@ -851,13 +851,13 @@ def test_unseen_source_configuration_only(databases, tmp_path):
 
 GUARD = """
 import importlib.abc, sys
-BLOCKED = ("edgar", "pyarrow", "lxml", "bs4", "source_contract", "edgar_warehouse.mdm", "edgar_warehouse.loaders",
-           "edgar_warehouse.parsers", "edgar_warehouse.serving", "edgar_warehouse.application",
-           "edgar_warehouse.acquisition", "edgar_warehouse.workers")
+BLOCKED = ("edgar", "pyarrow", "lxml", "bs4", "source_contract", "bezalel.mdm", "bezalel.loaders",
+           "bezalel.parsers", "bezalel.serving", "bezalel.application",
+           "bezalel.acquisition", "bezalel.workers")
 
 class Guard(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path=None, target=None):
-        control = bool(sys.argv) and sys.argv[0].endswith("edgar_warehouse/bookkeeping/__main__.py")
+        control = bool(sys.argv) and sys.argv[0].endswith("bezalel/bookkeeping/__main__.py")
         if control and any(name == b or name.startswith(b + ".") for b in BLOCKED):
             raise ImportError("Bookkeeping control loaded a domain package: " + name)
         return None
@@ -871,7 +871,7 @@ def test_two_workers_in_their_own_processes_complete_a_cli_submitted_run(databas
     different workers finish the run through the commands alone."""
     import os
     import sys
-    from edgar_warehouse.cli import main
+    from bezalel.cli import main
     body = config(2)
     second = body["bookkeeping"]["targets"]["silver"]["steps"][1]
     second.update(operation="jsonl.count", checks=["input.hash", "output.receipt", "count.readback"])
@@ -891,7 +891,7 @@ def test_two_workers_in_their_own_processes_complete_a_cli_submitted_run(databas
                    "BOOKKEEPING_MANIFEST_ROOT": (tmp_path / "cli-manifests").as_uri()}
     for key, value in environment.items():
         monkeypatch.setenv(key, value)
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
     (tmp_path / "sources").mkdir(exist_ok=True)
     (tmp_path / "sources" / files.PROVIDERS).write_text("providers:\n  fixture.invalid:\n    hosts: [fixture.invalid]\n")
     files.write_source(body, tmp_path / "sources" / name)
@@ -914,16 +914,16 @@ def test_two_workers_in_their_own_processes_complete_a_cli_submitted_run(databas
 
     reports = (tmp_path / "reports").as_uri()
     for profile in ("artifact.copy", "jsonl.count"):
-        process("-m", "edgar_warehouse.workers", "work", profile, rid, "--reports", reports)
-    finished = json.loads(process("-m", "edgar_warehouse.bookkeeping", "finalize", rid))
+        process("-m", "bezalel.workers", "work", profile, rid, "--reports", reports)
+    finished = json.loads(process("-m", "bezalel.bookkeeping", "finalize", rid))
     assert finished["run"]["state"] == "complete" and finished["counts"] == {"verified": 4}
     assert json.loads(Path(tmp_path / "count-1").read_text()) == {"lines": 1}
-    runtimes = {p: json.loads(process("-m", "edgar_warehouse.workers", "describe", p))["runtime"]
+    runtimes = {p: json.loads(process("-m", "bezalel.workers", "describe", p))["runtime"]
                 for p in ("artifact.copy", "jsonl.count")}
     assert book.status(rid)["run"]["runtimes"] == runtimes
 
     # The guard is live: control refuses to start once a domain import creeps in.
-    refused = subprocess.run([sys.executable, "-c", GUARD + "\nsys.argv=['edgar_warehouse/bookkeeping/__main__.py']\nimport edgar_warehouse.mdm"],
+    refused = subprocess.run([sys.executable, "-c", GUARD + "\nsys.argv=['bezalel/bookkeeping/__main__.py']\nimport bezalel.mdm"],
                              env=env, cwd=root, capture_output=True, text=True)
     assert "Bookkeeping control loaded a domain package" in refused.stderr
 
@@ -936,8 +936,8 @@ def test_two_workers_in_their_own_processes_complete_a_cli_submitted_run(databas
 
 
 def test_source_configs_use_same_control_contract():
-    from edgar_warehouse.rules.files import source
-    from edgar_warehouse.bookkeeping.clean.config import validate
+    from bezalel.rules.files import source
+    from bezalel.bookkeeping.clean.config import validate
     for name in ("sec.company",):
         selected = validate(source(name), "capture")
         assert selected["lease_seconds"] == 120 and selected["heartbeat_seconds"] == 30
@@ -995,7 +995,7 @@ def test_a_capture_runs_only_with_its_feed(databases, tmp_path):
 def test_rules_run_submits_a_source_with_acquisition_over_captured_files(databases, tmp_path, monkeypatch, capsys):
     """`rules run` with no `--feed` binds the run to its source, so a switched-on source that
     declares acquisition runs over captured files (ticket 114; the first real run found it unbound)."""
-    from edgar_warehouse.cli import main
+    from bezalel.cli import main
     book = Bookkeeping(databases.runtime)
     body = config()
     name = f"pipes-{uuid4().hex}"
@@ -1008,7 +1008,7 @@ def test_rules_run_submits_a_source_with_acquisition_over_captured_files(databas
     for key, value in {**databases.loader,
                        "BOOKKEEPING_MANIFEST_ROOT": (tmp_path / "cli-manifests").as_uri()}.items():
         monkeypatch.setenv(key, value)
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
     (tmp_path / "sources").mkdir(exist_ok=True)
     (tmp_path / "sources" / files.PROVIDERS).write_text("providers:\n  fixture.invalid:\n    hosts: [fixture.invalid]\n")
     files.write_source(body, tmp_path / "sources" / name)

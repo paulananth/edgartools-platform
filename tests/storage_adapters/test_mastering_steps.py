@@ -3,7 +3,7 @@
 Each test states the step it checks. A test that fails against the engine is a finding, never softened to pass.
 """
 
-from edgar_warehouse.mdm.evidence import assertion
+from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import COMPANY, GLEIF, opened, record, merge
 
 CUSTODIANS = "iapd.adv.custodians.v1"

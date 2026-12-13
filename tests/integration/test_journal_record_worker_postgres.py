@@ -7,9 +7,9 @@ from uuid import uuid4
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm import changed_files
-from edgar_warehouse.workers import journal_record
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm import changed_files
+from bezalel.workers import journal_record
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 
 FILES = [{"key": f"warehouse/bronze/a/{n}.json", "uri": f"file:///capture/{n}.json", "sha256": f"{n}" * 64}

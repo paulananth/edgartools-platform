@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.database_connections import connect
+from bezalel.database_connections import connect
 from tests.support.principals import provision_runtime
 
 

@@ -5,8 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from edgar_warehouse.mdm import catalog
-from edgar_warehouse.rules import files
+from bezalel.mdm import catalog
+from bezalel.rules import files
 
 
 def write_catalog(root: Path, body: dict) -> None:

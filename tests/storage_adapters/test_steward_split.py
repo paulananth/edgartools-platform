@@ -2,7 +2,7 @@
 
 import pytest
 
-from edgar_warehouse.mastering import merge, reads, steward
+from bezalel.mastering import merge, reads, steward
 from tests.storage_adapters.test_mastering import FIGI, SECURITY, live, opened, record
 from tests.support.masters import figi
 

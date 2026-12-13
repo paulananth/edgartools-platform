@@ -6,7 +6,7 @@ arbitrary programming language. This primer explains the supported families
 and gives invented examples; linked references own the complete argument and
 limit contracts.
 
-To open an interactive, local page for one rule, run `edgar-warehouse rules try --family <name> --serve`.
+To open an interactive, local page for one rule, run `bezalel rules try --family <name> --serve`.
 The server listens on loopback and runs until stopped; `--family <name>` without `--serve` prints the page HTML. [The family guides](rules-try/) list each word and its stored key.
 
 ## Find the function you need
@@ -136,7 +136,7 @@ from `test`, `equal`, `member`, typed context or `value` for conditions.
 
 References: [expression validator and evaluator](../crates/source-contract/src/lib.rs),
 [typed JSON](../crates/source-contract/src/value.rs),
-[registered custom steps](../edgar_warehouse/rules/steps.py).
+[registered custom steps](../bezalel/rules/steps.py).
 
 ## 3. Normalizing text
 
@@ -334,7 +334,7 @@ even when supported in an earlier source-reading step. Adding an engine
 expression does not make it valid in every configuration location.
 
 Reference: [Dataset Contract reference](../skills/data-onboarding/REFERENCE.md#adapter),
-[adapter implementation](../edgar_warehouse/mdm/adapters.py).
+[adapter implementation](../bezalel/mdm/adapters.py).
 
 ## 8. MDM data quality
 
@@ -377,7 +377,7 @@ that reason in the contract's nonblocking list. `withhold` retains a value but
 excludes it from matching; `flag` only counts the failure. None means “silently
 fix it.” Silver has a distinct specification/check path; do not assume MDM input
 checks automatically govern all Silver rows.
-Authority: [quality checks and fixes](../edgar_warehouse/mdm/quality.py).
+Authority: [quality checks and fixes](../bezalel/mdm/quality.py).
 
 ## 9. Classification and identity matching
 
@@ -446,7 +446,7 @@ raise review. Binding a record to a master, consolidating two existing masters
 and choosing field winners are separate permissions. A lookup-only identifier
 or name similarity never grants consolidation by itself.
 
-References: [primitive registry](../edgar_warehouse/mdm/primitives.py),
+References: [primitive registry](../bezalel/mdm/primitives.py),
 [identifier declarations](../skills/data-onboarding/REFERENCE.md#identifier-types),
 [mastering semantics](../skills/mdm-engineering/MASTERING-STANDARD.md).
 

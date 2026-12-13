@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.config import Blocked
-from edgar_warehouse.rules.source_engine import SourceRejected
-from edgar_warehouse.workers import profile, source_read
-from edgar_warehouse.workers.__main__ import main, runtime
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.config import Blocked
+from bezalel.rules.source_engine import SourceRejected
+from bezalel.workers import profile, source_read
+from bezalel.workers.__main__ import main, runtime
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "crates/source-contract/contracts/holdings/contract.yaml"
@@ -96,7 +96,7 @@ def test_manifest_cannot_expand_the_bounded_worklist(tmp_path):
 
 def test_one_reading_reads_up_to_512_documents_and_no_more(tmp_path):
     """A reading is one unit for many documents, not one per document or two."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
     store = Artifacts()
     body = files.load(CONTRACT)
 

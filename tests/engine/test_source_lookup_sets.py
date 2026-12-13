@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 
 def contract():

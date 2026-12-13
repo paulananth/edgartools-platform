@@ -1,12 +1,12 @@
 # Fresh configured Bookkeeping
 
 Current acquisition status: the active feeds are those a source document
-declares under `acquisition.feeds` (`edgar-warehouse plan resolve-feed`); see
+declares under `acquisition.feeds` (`bezalel plan resolve-feed`); see
 Examples.
 
 ## Implemented boundary
 
-`edgar_warehouse.bookkeeping.clean` uses only its own control-store connection;
+`bezalel.bookkeeping.clean` uses only its own control-store connection;
 configure it through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
 The PostgreSQL control schema has exactly
@@ -45,11 +45,11 @@ source or operation name.
   and completes the profile's units; a database trigger refuses any other
   completion, whichever finish function commits it.
 - **Package:** `packages/bookkeeping` builds the control alone
-  (`edgartools-bookkeeping`, with the `edgartools-change-journal` wheel).
+  (`bezalel-bookkeeping`, with the `bezalel-change-journal` wheel).
 - **Events:** control emits only `work.verified`. Domain events go through the
   worker's own Journal intent.
 
-Workers built are the keys of `PROFILES` in `edgar_warehouse/workers/__init__.py`.
+Workers built are the keys of `PROFILES` in `bezalel/workers/__init__.py`.
 The acquisition, source-evidence and per-source capabilities are not in-process
 callbacks; each is a worker under its own ticket. Journal delivery uses the
 shared Change Journal adapter.
@@ -59,7 +59,7 @@ shared Change Journal adapter.
 The Rules integration (schema, resolver and runner) extends the single
 rules documents with the `pipeline` document kind. No other
 configuration table is created. The implementation lives in the existing
-`edgar_warehouse.rules` package; the parse engine, proof runner and skill
+`bezalel.rules` package; the parse engine, proof runner and skill
 commands reuse it rather than implement another store.
 
 Files are the authoring surface. `Rules.save` stores a draft and its case by
@@ -304,14 +304,14 @@ the five-table control boundary; see
 [Change Journal](../change-journal/SPEC.md) for their transaction/recovery contract.
 
 ```bash
-edgar-warehouse rules check --source <source>
-edgar-warehouse rules register --source <source>
-edgar-warehouse rules run --source <source> --target <merge target> --input-manifest <URI> --input-sha256 <SHA256> --limit 100
-edgar-warehouse rules run --source <source> --target <merge target> --resume-run-id <UUID> --limit 100
-edgar-warehouse bookkeeping status <UUID>
-edgar-warehouse bookkeeping runs --state waiting --limit 100
-edgar-warehouse bookkeeping checks <UUID>
-edgar-warehouse bookkeeping leases <UUID>
+bezalel rules check --source <source>
+bezalel rules register --source <source>
+bezalel rules run --source <source> --target <merge target> --input-manifest <URI> --input-sha256 <SHA256> --limit 100
+bezalel rules run --source <source> --target <merge target> --resume-run-id <UUID> --limit 100
+bezalel bookkeeping status <UUID>
+bezalel bookkeeping runs --state waiting --limit 100
+bezalel bookkeeping checks <UUID>
+bezalel bookkeeping leases <UUID>
 ```
 
 `bookkeeping status` includes a safe `failed_steps` summary: distinct step

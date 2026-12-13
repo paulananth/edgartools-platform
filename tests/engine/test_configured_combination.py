@@ -1,6 +1,6 @@
 """Native generic combination preserves opaque Python payloads and exact keys."""
-from edgar_warehouse.rules import source_engine
-from edgar_warehouse.control_contract import canonical
+from bezalel.rules import source_engine
+from bezalel.control_contract import canonical
 from tests.engine.test_source_combine import group, table, join
 
 
@@ -39,8 +39,8 @@ def test_native_natural_integer_order_supports_unbounded_signed_integers():
 
 def test_worker_preserves_first_failure_before_later_check_and_has_no_publication(tmp_path):
     import pytest
-    from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-    from edgar_warehouse.workers import source_combine
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.workers import source_combine
     from tests.engine.test_source_combine import reading, envelope, plan
     store = Artifacts()
     refs = {'raw': reading(store, tmp_path, {'rows': [{'id': True, 'value': 1, 'fence': 'ok'},
@@ -54,8 +54,8 @@ def test_worker_preserves_first_failure_before_later_check_and_has_no_publicatio
 
 def test_worker_keeps_escaped_surrogate_metadata_until_unused_columns_are_dropped(tmp_path):
     import json
-    from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-    from edgar_warehouse.workers import source_combine
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.workers import source_combine
     store = Artifacts()
     captured = store.put(tmp_path.as_uri(), {'fixture': 'escaped metadata'})
     rows = [{'id': '\ud800', 'rank': '\ud900', 'fence': '\udfff', 'value': 'B'},

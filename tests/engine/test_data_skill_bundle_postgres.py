@@ -8,7 +8,7 @@ then runs from that installation, in isolated mode, from a folder outside
 the repository, so nothing here can stand in for a missing file.
 
 - G1: no file ships in two wheels; every shipped module imports; no domain
-  library (edgartools, spaCy) is installed; `doctor` passes on PG16 stores.
+  library (edgartools, spaCy) is installed; `doctor` passes on PostgreSQL stores.
 - G2: the rules creator runs from the bundle against an empty Rules Database.
 - G3 (parse): a Rules-submitted run is read by the configured engine and
   completed by worker processes, all from the bundle.
@@ -28,20 +28,20 @@ from uuid import uuid4
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.rules import files
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support.journal_isolation import ROOT
 from tests.support.reading import reading as mapped_reading
 from tests.support.source_order import committed_sources, unmet
 
 WHEELS = {
-    "edgartools-data": "packages/data-skill",
-    "edgartools-bookkeeping": "packages/bookkeeping",
-    "edgartools-change-journal": "packages/change-journal",
+    "bezalel-data": "packages/data-skill",
+    "bezalel-bookkeeping": "packages/bookkeeping",
+    "bezalel-change-journal": "packages/change-journal",
     "source-contract": "crates/source-contract",
-    "edgartools-control-core": "crates/control-contract",
+    "bezalel-control-core": "crates/control-contract",
 }
 DOMAIN = ("edgartools", "spacy", "pandas", "streamlit", "snowflake-connector-python")
 
@@ -55,9 +55,9 @@ def waterfall_entity(row, waterfall_spec, wanted):
     """One Level 1 record as the waterfall reads it (ticket 21): through the GLEIF
     contract and its quality rule, with its legal and other names; None when it
     is not GENERAL or the contract sets it aside."""
-    from edgar_warehouse.mdm import waterfall_passes
-    from edgar_warehouse.mdm.adapters import UnsupportedRecord, mapped_values
-    from edgar_warehouse.mdm.primitives import NORMALIZERS
+    from bezalel.mdm import waterfall_passes
+    from bezalel.mdm.adapters import UnsupportedRecord, mapped_values
+    from bezalel.mdm.primitives import NORMALIZERS
     entity = row.get("Entity") or {}
     lei = _text(row.get("LEI"))
     if not lei or _text(entity.get("EntityCategory")) != "GENERAL":
@@ -84,8 +84,8 @@ def waterfall_entity(row, waterfall_spec, wanted):
 def test_complete_name_count_general_projection_matches_active_waterfall_without_install(case):
     """Bounded projection proof; no install or database population gate."""
     import copy
-    from edgar_warehouse.mdm import waterfall_passes, quality
-    from edgar_warehouse.rules.source_engine import SourceEngine
+    from bezalel.mdm import waterfall_passes, quality
+    from bezalel.rules.source_engine import SourceEngine
     from tests.engine.test_gleif_configured_fields import raw
 
     row = copy.deepcopy(raw())
@@ -104,7 +104,7 @@ def test_complete_name_count_general_projection_matches_active_waterfall_without
     if case == "bad_lines": entity["LegalAddress"]["AdditionalAddressLine"] = [42]
     if case == "branch": entity["EntityCategory"] = {"$": "BRANCH"}
     # The passes that act, as preparation takes them: a declared pass the policy has not switched on does not (ticket 250).
-    from edgar_warehouse.mdm.activation import activated
+    from bezalel.mdm.activation import activated
 
     policy = files.policy()
     body = policy["kinds"]["company"]
@@ -126,7 +126,7 @@ def test_complete_name_count_general_projection_matches_active_waterfall_without
     fields = ("street", "street2", "city", "postcode", "country")
     assert ({f: projected["place"].get(f) or None for f in fields}
             == {f: expected.place.get(f) or None for f in fields})
-    from edgar_warehouse.mdm.adapters import mapped_values
+    from bezalel.mdm.adapters import mapped_values
     _, _, original_quality = mapped_values(row, contract)
     record = {"provenance": {"quality": original_quality}}
     assert projected["legal_withheld"] == quality.withheld(record, "matching.address")
@@ -138,9 +138,9 @@ def test_name_key_recipes_run_from_installed_bundle(installed):
     result = _run(python, "-c", '''
 import hashlib, json
 from pathlib import Path
-from edgar_warehouse.rules import files, source_engine
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_read
+from bezalel.rules import files, source_engine
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_read
 assert files.ROOT == files.BUNDLED and files.ROOT.is_dir()
 source_engine.STEPS = {}
 store = Artifacts()
@@ -186,23 +186,17 @@ def installed(tmp_path_factory):
     env = {**os.environ, "UV_TOOL_DIR": str(root / "tools"), "UV_TOOL_BIN_DIR": str(root / "bin")}
     done = subprocess.run(command, capture_output=True, text=True, env=env)
     assert done.returncode == 0, done.stderr
-    python = root / "tools" / "edgartools-data" / "bin" / "python"
-    assert (root / "bin" / "edgar-warehouse").is_file() and python.is_file()
-    retired = subprocess.run([str(python), "-I", "-c",
-                              "import importlib.util; "
-                              "assert importlib.util.find_spec('edgar_warehouse.loaders') is None; "
-                              "assert importlib.util.find_spec('edgar_warehouse.silver_landing_store') is None"],
-                             capture_output=True, text=True)
-    assert retired.returncode == 0, retired.stderr
-    ark = subprocess.run([str(root / "bin" / "edgar-warehouse"), "ark", "install", str(ROOT / "arks" / "finance")],
+    python = root / "tools" / "bezalel-data" / "bin" / "python"
+    assert (root / "bin" / "bezalel").is_file() and python.is_file()
+    ark = subprocess.run([str(root / "bin" / "bezalel"), "ark", "install", str(ROOT / "arks" / "finance")],
                          capture_output=True, text=True, env=env)
     assert ark.returncode == 0, ark.stdout + ark.stderr
     return python, root
 
 
 def _run(python, *arguments, env=None, cwd=None, document=None):
-    if arguments[:2] == ("-m", "edgar_warehouse.cli"):  # the `edgar-warehouse` entry point
-        arguments = ("-c", "import sys; from edgar_warehouse.cli import main; sys.exit(main(sys.argv[1:]))",
+    if arguments[:2] == ("-m", "bezalel.cli"):  # the `bezalel` entry point
+        arguments = ("-c", "import sys; from bezalel.cli import main; sys.exit(main(sys.argv[1:]))",
                      *arguments[2:])
     return subprocess.run([str(python), "-I", *arguments], capture_output=True, text=True, cwd=cwd,
                           env={**os.environ, **(env or {})},
@@ -215,8 +209,8 @@ def test_configured_pair_profile_runs_from_installed_bundle(installed):
     program = '''
 import copy, os, shutil, sys, tempfile
 from pathlib import Path
-from edgar_warehouse.rules import files
-from edgar_warehouse.mdm import catalog
+from bezalel.rules import files
+from bezalel.mdm import catalog
 
 folder = Path(tempfile.mkdtemp(dir=".")) / "rules"
 shutil.copytree(files.ROOT, folder)
@@ -239,9 +233,9 @@ body["kinds"] = {"code_set": "mdm-kinds", "version": "test", "sha256": hashlib.s
 (folder / catalog.RELATIVE).write_text(files.dumps(body))
 for part in files.part_files(folder / catalog.RELATIVE)[1:]:
     part.unlink()
-env = {**os.environ, "EDGAR_RULES_ROOT": str(folder.resolve())}
+env = {**os.environ, "BEZALEL_RULES_ROOT": str(folder.resolve())}
 code = """
-from edgar_warehouse.mdm.matching import compare_candidate_records, candidate_paths, candidate_value
+from bezalel.mdm.matching import compare_candidate_records, candidate_paths, candidate_value
 rule = {"pair_comparison": "bundle-invented", "when": [{"primitive": "right_record_eligible@1",
     "args": {"categories": ["INVENTED"], "entity_statuses": ["ACCEPTED"],
              "refused_registration_statuses": ["REFUSED"]}}]}
@@ -265,12 +259,12 @@ os.execve(sys.executable, [sys.executable, "-I", "-c", code], env)
 def test_the_bundle_installs_whole_with_no_file_in_two_wheels(installed):
     python, root = installed
     result = _run(python, "-c", f'''
-import importlib, importlib.metadata as m, json, pkgutil, edgar_warehouse
+import importlib, importlib.metadata as m, json, pkgutil, bezalel
 names = {{d.metadata["Name"].lower() for d in m.distributions()}}
 assert not names & set({DOMAIN!r}), names & set({DOMAIN!r})
 shipped = [str(p) for dist in {list(WHEELS)!r} for p in m.files(dist)
-           if str(p).startswith("edgar_warehouse/") and not str(p).endswith(".pyc")]
-modules = [info.name for info in pkgutil.walk_packages(edgar_warehouse.__path__, "edgar_warehouse.")
+           if str(p).startswith("bezalel/") and not str(p).endswith(".pyc")]
+modules = [info.name for info in pkgutil.walk_packages(bezalel.__path__, "bezalel.")
            if not info.name.endswith(".__main__")]  # a __main__ runs its command line on import
 for name in modules:
     importlib.import_module(name)
@@ -279,12 +273,12 @@ import ast, importlib.util, pathlib
 named = {{}}
 for dist in {list(WHEELS)!r}:
     for p in m.files(dist):
-        if str(p).startswith("edgar_warehouse/") and str(p).endswith(".py"):
+        if str(p).startswith("bezalel/") and str(p).endswith(".py"):
             for node in ast.walk(ast.parse(pathlib.Path(p.locate()).read_text())):
                 found = ([node.module] if isinstance(node, ast.ImportFrom) and not node.level else
                          [a.name for a in node.names] if isinstance(node, ast.Import) else [])
                 for module in found:
-                    if module and module.startswith("edgar_warehouse."):
+                    if module and module.startswith("bezalel."):
                         named.setdefault(module, str(p))
 absent = {{module: where for module, where in named.items() if importlib.util.find_spec(module) is None}}
 print(json.dumps({{"shipped": shipped, "modules": modules, "absent": absent}}))
@@ -294,9 +288,9 @@ print(json.dumps({{"shipped": shipped, "modules": modules, "absent": absent}}))
     twice = [path for path, count in Counter(found["shipped"]).items() if count > 1]
     assert twice == []
     assert found["absent"] == {}  # every module a shipped module imports ships in the bundle
-    assert {"edgar_warehouse.cli", "edgar_warehouse.workers.source_read", "edgar_warehouse.mastering.merge",
-            "edgar_warehouse.rules.cli", "edgar_warehouse.database_connections", "edgar_warehouse.database_types",
-            "edgar_warehouse.rdm.storage", "edgar_warehouse.rdm.mysql_migration"} <= set(found["modules"])
+    assert {"bezalel.cli", "bezalel.workers.source_read", "bezalel.mastering.merge",
+            "bezalel.rules.cli", "bezalel.database_connections", "bezalel.database_types",
+            "bezalel.rdm.storage", "bezalel.rdm.mysql_migration"} <= set(found["modules"])
     assert any(p.endswith("bundle_data/skills/data-onboarding/SKILL.md") for p in found["shipped"])
     sources = sorted(p.split("bundle_data/sources/", 1)[1] for p in found["shipped"] if "bundle_data/sources/" in p)
     assert sources == ["managed-mirror.yaml"]  # the bundle ships the core: every source is an ark's
@@ -314,7 +308,7 @@ def test_source_sequence_runs_from_installed_bundle_without_checkout(installed):
     python, root = installed
     # The installed CLI must discover both its module and bundled sequence YAML.
     # No database or source activation is needed for this configuration check.
-    single = _run(python, "-m", "edgar_warehouse.cli", "rules", "sequence", "check",
+    single = _run(python, "-m", "bezalel.cli", "rules", "sequence", "check",
                   "--source", "sec.submissions.person", cwd=root)
     assert single.returncode == 0, single.stderr
     report = json.loads(single.stdout)
@@ -322,7 +316,7 @@ def test_source_sequence_runs_from_installed_bundle_without_checkout(installed):
     assert set(report["sources"]) == {"sec.submissions.person"}
     assert report["runtime_readiness"] == "not_checked"
 
-    delayed = _run(python, "-m", "edgar_warehouse.cli", "rules", "sequence", "check",
+    delayed = _run(python, "-m", "bezalel.cli", "rules", "sequence", "check",
                    "--defer", "gleif", cwd=root)
     assert delayed.returncode == 3, delayed.stderr
     report = json.loads(delayed.stdout)
@@ -333,7 +327,7 @@ def test_source_sequence_runs_from_installed_bundle_without_checkout(installed):
 def test_rules_try_page_renders_from_the_installed_bundle(installed):
     _, root = installed
     result = subprocess.run(
-        [str(root / "bin" / "edgar-warehouse"), "rules", "try", "--family", "prepare_record"],
+        [str(root / "bin" / "bezalel"), "rules", "try", "--family", "prepare_record"],
         capture_output=True,
         text=True,
         cwd=root,
@@ -348,7 +342,7 @@ def test_store_migrations_run_from_installed_bundle(installed):
     python, root = installed
     result = _run(python, "-c", '''
 from pathlib import Path
-from edgar_warehouse.mdm import store
+from bezalel.mdm import store
 assert (Path(store.__file__).parent/"migrations"/store.BASELINE).is_file()
 assert all((Path(store.__file__).parent/"migrations"/name).is_file() for name in store.MIGRATIONS)
 print("publication preparation installed")
@@ -362,8 +356,8 @@ def test_streaming_boundary_runs_from_installed_bundle_without_checkout(installe
     result = _run(python, "-c", '''
 import hashlib, json
 from pathlib import Path
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules.source_engine import stream_json_array, SourceRejected
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules.source_engine import stream_json_array, SourceRejected
 body = b'{"records":[{"n":9007199254740993,"flag":true,"nested":{"z":1,"a":2}},{"float":-3.1163038337286385e203}]}'
 path = Path("captured.json")
 path.write_bytes(body)
@@ -398,8 +392,8 @@ def test_configured_stream_worker_runs_from_installed_bundle(installed):
     result = _run(python, "-c", '''
 import json
 from pathlib import Path
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_read, source_readings, source_combine, mdm_prepare
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_read, source_readings, source_combine, mdm_prepare
 store = Artifacts()
 root = Path("configured-stream").resolve()
 root.mkdir()
@@ -473,8 +467,8 @@ print("configured stream passed")
 def test_doctor_passes_from_the_installed_bundle(installed, databases):
     python, root = installed
     # The console script itself, as an agent runs it; nothing from this checkout.
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV", "EDGAR_RULES_ROOT"))}
-    result = subprocess.run([str(root / "bin" / "edgar-warehouse"), "doctor"], capture_output=True, text=True,
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "VIRTUAL_ENV", "BEZALEL_RULES_ROOT"))}
+    result = subprocess.run([str(root / "bin" / "bezalel"), "doctor"], capture_output=True, text=True,
                             cwd=root, env={**env, **_stores(databases)})
     report = json.loads(result.stdout)
     assert result.returncode == 0, report
@@ -483,15 +477,15 @@ def test_doctor_passes_from_the_installed_bundle(installed, databases):
     assert report["rules_root"]["bundled_read_only"] is True
     assert report["stores"] == {"rules": "answers", "bookkeeping": "answers", "change_journal": "answers", "mdm": "answers"}
     # The bundled rules are read, never written: a write names the way out.
-    refused = subprocess.run([str(root / "bin" / "edgar-warehouse"), "rules", "mapdoc", "write"],
+    refused = subprocess.run([str(root / "bin" / "bezalel"), "rules", "mapdoc", "write"],
                              capture_output=True, text=True, cwd=root, env=env)
-    assert refused.returncode == 2 and "EDGAR_RULES_ROOT" in refused.stderr
+    assert refused.returncode == 2 and "BEZALEL_RULES_ROOT" in refused.stderr
 
 
 def test_doctor_names_a_command_no_skill_may_write(installed, tmp_path):
     python, root = installed
     home = tmp_path / "home"
-    install = lambda *extra: _run(python, "-m", "edgar_warehouse.cli", "skill", "install", "--home", str(home),
+    install = lambda *extra: _run(python, "-m", "bezalel.cli", "skill", "install", "--home", str(home),
                                   *extra, cwd=root)
     assert install().returncode == 0
     skills = home / ".agents/skills"
@@ -499,23 +493,23 @@ def test_doctor_names_a_command_no_skill_may_write(installed, tmp_path):
     assert install().returncode == 0  # its own unchanged copy is replaced
     page = skills / "data-onboarding" / "SKILL.md"
     page.write_text("\n".join([
-        "Run `edgar-warehouse rules invent --root x`.",
-        "Run `edgar-warehouse change-journal recover bookkeeping <run-id> --nope 1`.",
-        "Run `edgar-warehouse workers work|invent <profile> <run>`.",
-        "Run `python -m edgar_warehouse.workers work`.",
+        "Run `bezalel rules invent --root x`.",
+        "Run `bezalel change-journal recover bookkeeping <run-id> --nope 1`.",
+        "Run `bezalel workers work|invent <profile> <run>`.",
+        "Run `python -m bezalel.workers work`.",
         "See [the steps](../missing/STEPS.md).",
     ]))
     probe = _run(python, "-c", f"""
 import json, pathlib
-from edgar_warehouse import bundle, cli
+from bezalel import bundle, cli
 print(json.dumps(bundle.unresolved(cli.build_parser(), pathlib.Path({str(skills)!r}))))
 """, cwd=root)
     assert probe.returncode == 0, probe.stderr
     assert json.loads(probe.stdout) == [
-        "data-onboarding/SKILL.md: checkout-only command 'python -m edgar_warehouse'",
-        "data-onboarding/SKILL.md: edgar-warehouse change-journal recover bookkeeping --nope",
-        "data-onboarding/SKILL.md: edgar-warehouse rules invent",
-        "data-onboarding/SKILL.md: edgar-warehouse workers invent",
+        "data-onboarding/SKILL.md: bezalel change-journal recover bookkeeping --nope",
+        "data-onboarding/SKILL.md: bezalel rules invent",
+        "data-onboarding/SKILL.md: bezalel workers invent",
+        "data-onboarding/SKILL.md: checkout-only command 'python -m bezalel'",
         "data-onboarding/SKILL.md: link ../missing/STEPS.md",
     ]
     # A changed copy is never overwritten, and a refusal writes nothing.
@@ -560,7 +554,7 @@ def test_the_rules_creator_runs_from_the_bundle_on_an_empty_rules_database(insta
     python, root = installed
     url = empty_rules_database
     env = {"CONFIG_URL": url}
-    cli = lambda *a: _run(python, "-m", "edgar_warehouse.cli", *a, env=env, cwd=root)
+    cli = lambda *a: _run(python, "-m", "bezalel.cli", *a, env=env, cwd=root)
     folder = tmp_path / "rules"
     assert cli("skill", "install", "--home", str(tmp_path / "home"), "--rules", str(folder)).returncode == 0
     for command in (("rules", "init"), ("rules", "init")):
@@ -588,7 +582,7 @@ def test_parsing_runs_through_the_installed_bundle(installed, databases, tmp_pat
                           (contract_path.parent / "fixtures/one-row.xml").read_bytes())
     input_ref = store.put(tmp_path.as_uri(), {"version": 1, "contract": contract, "artifacts": [xml]})
     if reading_mode == 'company-main':
-        probe = _run(python, '-c', 'import json; from edgar_warehouse.rules import files; print(json.dumps(files.source("sec.company")))', cwd=root)
+        probe = _run(python, '-c', 'import json; from bezalel.rules import files; print(json.dumps(files.source("sec.company")))', cwd=root)
         assert probe.returncode == 0, probe.stderr
         contract = store.put(tmp_path.as_uri(), json.loads(probe.stdout))
         raw = store.put_bytes((tmp_path / 'company.json').as_uri(), b'{"name":"Example","addresses":{"business":{"stateOrCountry":"DE"}}}')
@@ -597,7 +591,7 @@ def test_parsing_runs_through_the_installed_bundle(installed, databases, tmp_pat
             'recent_limit': None, 'last_synced_at': '2026-10-04T00:00:00Z'}})
         input_ref = store.put(tmp_path.as_uri(), {'version': 2, 'contract': contract, 'artifacts': [{'input': raw, 'context': context}]})
     if reading_mode == 'company-page':
-        probe = _run(python, '-c', 'import json; from edgar_warehouse.rules import files; print(json.dumps(files.load(files.sources_root() / "sec.company/pagination.yaml")))', cwd=root)
+        probe = _run(python, '-c', 'import json; from bezalel.rules import files; print(json.dumps(files.load(files.sources_root() / "sec.company/pagination.yaml")))', cwd=root)
         assert probe.returncode == 0, probe.stderr
         contract = store.put(tmp_path.as_uri(), json.loads(probe.stdout))
         raw = store.put_bytes((tmp_path / 'page.json').as_uri(), b'{"accessionNumber":["old","older"],"form":["20-F","10-K"],"size":["1234","1,234"]}')
@@ -605,7 +599,7 @@ def test_parsing_runs_through_the_installed_bundle(installed, databases, tmp_pat
             'cik': 1, 'sync_run_id': 'capture', 'raw_object_id': '0' * 64, 'load_mode': 'default'}})
         input_ref = store.put(tmp_path.as_uri(), {'version': 2, 'contract': contract, 'artifacts': [{'input': raw, 'context': context}]})
     if reading_mode in ('company-catalog', 'company-dictionary'):
-        probe = _run(python, '-c', 'import json; from edgar_warehouse.rules import files; print(json.dumps(files.load(files.sources_root() / "sec.company/catalog.yaml")))', cwd=root)
+        probe = _run(python, '-c', 'import json; from bezalel.rules import files; print(json.dumps(files.load(files.sources_root() / "sec.company/catalog.yaml")))', cwd=root)
         assert probe.returncode == 0, probe.stderr
         contract = store.put(tmp_path.as_uri(), json.loads(probe.stdout))
         payload = (b'{"fields":["ticker","exchange","cik"],"data":[["A","NYSE",1],["A-B",null,1]]}'
@@ -618,22 +612,22 @@ def test_parsing_runs_through_the_installed_bundle(installed, databases, tmp_pat
     manifest = store.put(tmp_path.as_uri(), {"version": 1, "units": [{
         "keys": {"batch_id": "sample"}, "input": input_ref, "output": output, "cursor": {"offset": 0}}]})
     folder = tmp_path / "rules"
-    assert _run(python, "-m", "edgar_warehouse.cli", "skill", "install", "--home", str(tmp_path / "home"),
+    assert _run(python, "-m", "bezalel.cli", "skill", "install", "--home", str(tmp_path / "home"),
                 "--rules", str(folder), cwd=root).returncode == 0
     files.LAYOUT["pipeline"][1](body, folder / "pipelines" / pipeline_name / "pipeline.yaml")
     env = {**_stores(databases), "BOOKKEEPING_MANIFEST_ROOT": (tmp_path / "control").as_uri(),
-           "EDGAR_RULES_ROOT": str(folder)}
+           "BEZALEL_RULES_ROOT": str(folder)}
 
     def command(*args, **extra):
         done = _run(python, "-m", *args, env={**env, **extra}, cwd=root)
         assert done.returncode == 0, done.stderr
         return done.stdout
 
-    submitted = command("edgar_warehouse.cli", "rules", "run", "--pipeline", pipeline_name, "--target", "extract",
+    submitted = command("bezalel.cli", "rules", "run", "--pipeline", pipeline_name, "--target", "extract",
                         "--input-manifest", manifest["uri"], "--input-sha256", manifest["sha256"])
     run_id = json.loads(submitted)["run"]["run_id"]
-    command("edgar_warehouse.cli", "workers", "work", "source.read", run_id, "--reports", (tmp_path / "reports").as_uri())
-    state = json.loads(command("edgar_warehouse.cli", "bookkeeping", "finalize", run_id))
+    command("bezalel.cli", "workers", "work", "source.read", run_id, "--reports", (tmp_path / "reports").as_uri())
+    state = json.loads(command("bezalel.cli", "bookkeeping", "finalize", run_id))
     assert state["counts"] == {"verified": 1} and state["run"]["state"] == "complete"
     tables = json.loads((tmp_path / "holdings.json").read_bytes())["artifacts"][0]["tables"]
     if reading_mode == '13f':
@@ -705,7 +699,7 @@ def test_parse_then_master_runs_through_the_installed_bundle(installed, database
     """G3: captured records, read by the engine, prepared and merged into Clean
     MDM in one Rules run, every step by a worker from
     the installed bundle."""
-    from edgar_warehouse.mdm.store import migrate, register_policy
+    from bezalel.mdm.store import migrate, register_policy
     from sqlalchemy import create_engine, text
     from tests.integration import test_mdm_postgres as core
     from tests.support.rules_authority import register_dataset
@@ -922,7 +916,7 @@ read:
     worker = {"MDM_APPLICATION_ROLE": "clean_application"}
 
     def cli(*args, **extra):
-        done = _run(python, "-m", "edgar_warehouse.cli", *args, env={**env, **extra}, cwd=root)
+        done = _run(python, "-m", "bezalel.cli", *args, env={**env, **extra}, cwd=root)
         assert done.returncode == 0, done.stderr
         return done.stdout
 
@@ -943,7 +937,7 @@ read:
         bad_units = store.put(tmp_path.as_uri(), bad_units_body)
         bad_run = json.loads(cli("rules", "run", "--pipeline", pipeline_name, "--target", "master", "--root", str(rules_root),
             "--input-manifest", bad_units["uri"], "--input-sha256", bad_units["sha256"]))["run"]["run_id"]
-        rejected = _run(python, "-m", "edgar_warehouse.cli", "workers", "work", "source.read", bad_run, "--reports", (tmp_path / "reports").as_uri(),
+        rejected = _run(python, "-m", "bezalel.cli", "workers", "work", "source.read", bad_run, "--reports", (tmp_path / "reports").as_uri(),
                         env={**env, **worker}, cwd=root)
         assert rejected.returncode == 1 and "pinned-count" in rejected.stderr, rejected.stderr
         for downstream in ("mdm.prepare", "mastering.merge"):
@@ -963,7 +957,7 @@ read:
         unavailable = tmp_path / "temporarily-unavailable.xml"
         captured.rename(unavailable)
         try:
-            rejected = _run(python, "-m", "edgar_warehouse.cli", "workers", "work", "source.read", run_id, "--reports", (tmp_path / "reports").as_uri(),
+            rejected = _run(python, "-m", "bezalel.cli", "workers", "work", "source.read", run_id, "--reports", (tmp_path / "reports").as_uri(),
                             env={**env, **worker}, cwd=root)
             assert rejected.returncode == 1 and "Artifact missing or unreadable" in rejected.stderr, rejected.stderr
             assert filers["uri"] in rejected.stderr
@@ -1008,7 +1002,7 @@ read:
         prepared = json.loads((out / "mdm/manifest.json").read_bytes())
         assert [json.loads(line) for line in (out / "mdm" / prepared["batches"][0]["input"]["path"]).read_text().splitlines()] == rows
     if custom_trial:
-        from edgar_warehouse.rules.steps import epoch_microseconds
+        from bezalel.rules.steps import epoch_microseconds
         reading = json.loads((out / "reading.json").read_bytes())
         assert [row["release_sequence"] for row in reading["artifacts"][0]["tables"]["filers"]] == [
             epoch_microseconds("2026-10-03T08:30:00.123456-04:00")] * 2
@@ -1046,12 +1040,10 @@ def test_all_gleif_member_contracts_read_from_installed_bundle(installed):
 import hashlib, io, json, zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
-from edgar_warehouse.rules import files
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_read
-from edgar_warehouse.mdm.publication import attest_publication
-import importlib.util
-assert importlib.util.find_spec("edgar_warehouse.mdm.gleif_source") is None
+from bezalel.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_read
+from bezalel.mdm.publication import attest_publication
 store = Artifacts()
 lei = "5493001KJTIIGC8Y1R12"
 date = "2026-09-11T16:00:00+00:00"
@@ -1124,9 +1116,9 @@ def test_company_combination_blueprint_runs_from_installed_bundle(installed):
     result = _run(python, '-c', '''
 import json
 from pathlib import Path
-from edgar_warehouse.rules import files
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_read, source_combine, mdm_prepare
+from bezalel.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_read, source_combine, mdm_prepare
 store = Artifacts()
 folder = Path("company-composition").resolve()
 folder.mkdir()
@@ -1202,8 +1194,8 @@ def test_active_company_preparation_caller_runs_from_installed_bundle(installed,
                  "--all"]
     run = _run(python, "-c", """
 import sys
-from edgar_warehouse.rules import source_engine
-from edgar_warehouse.cli import main
+from bezalel.rules import source_engine
+from bezalel.cli import main
 source_engine.STEPS = {}
 sys.exit(main(sys.argv[1:]))
 """, *arguments, cwd=root)
@@ -1218,29 +1210,29 @@ sys.exit(main(sys.argv[1:]))
     assert units(report["manifest"]) == units(original["manifest"])
     frozen = _run(python, "-c", """
 import json,sys
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.config import validate, worklist
-from edgar_warehouse.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.config import validate, worklist
+from bezalel.rules import files
 config = validate(files.source("sec.company"), "mastering")
 items = worklist(Artifacts().json(json.load(sys.stdin)["manifest"]), config)
 print(json.dumps(sorted({i["step"] for i in items})))
 """, cwd=root, document=report)
     assert frozen.returncode == 0, frozen.stderr
     assert json.loads(frozen.stdout) == ["catalog", "combine", "main", "merge", "processed", "records"]
-    repeated = _run(python,"-m","edgar_warehouse.cli",*arguments,cwd=root)
+    repeated = _run(python,"-m","bezalel.cli",*arguments,cwd=root)
     assert repeated.returncode == 0,repeated.stderr
     assert json.loads(repeated.stdout)==report
 
 from pathlib import Path
 from urllib.parse import urlparse
-from edgar_warehouse.control_contract import canonical
-from edgar_warehouse.workers import source_read
+from bezalel.control_contract import canonical
+from bezalel.workers import source_read
 from tests.engine.test_artifact_context import task, VALUES
 
 
 def test_complete_name_count_projection_keeps_global_duplicates_and_pair_scoped_last_updates():
     import io
-    from edgar_warehouse.workers.source_traversal import Traversal
+    from bezalel.workers.source_traversal import Traversal
     from tests.engine.test_gleif_configured_fields import raw
     records = [copy.deepcopy(raw()) for _ in range(5)]
     for row in records:

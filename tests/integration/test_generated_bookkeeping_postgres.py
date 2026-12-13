@@ -1,15 +1,15 @@
 """PG16 generated work is sealed atomically within the original root."""
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
 from copy import deepcopy
 from uuid import uuid4, uuid5, UUID
 
 import pytest
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.bookkeeping.clean.config import Blocked, canonical
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.workers import copy
+from bezalel.bookkeeping.clean.config import Blocked, canonical
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.workers import copy
 from tests.integration.test_configured_bookkeeping_postgres import databases, expire
 from tests.support.bookkeeping_protocol import check_report, drive
 

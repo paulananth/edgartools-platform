@@ -1,7 +1,7 @@
 # The Data Catalog server on a laptop (Colima): OpenMetadata 2.0.7, its
 # Postgres and its search, from the 2.0.7 release's docker-compose-postgres.yml,
 # trimmed to what a catalog published from the rules needs. No ingestion
-# (Airflow) container: nothing is ingested, `edgar-warehouse rules catalog
+# (Airflow) container: nothing is ingested, `bezalel rules catalog
 # publish` writes the catalog. Only the server's port reaches the host, on
 # 127.0.0.1, so it clashes with no local Postgres.
 #

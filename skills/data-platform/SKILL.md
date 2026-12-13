@@ -5,7 +5,7 @@ description: Guide data work from current readiness to verified operation. Use f
 
 # Data Platform
 
-One installed package, `edgartools-data`, holds everything this skill runs:
+One installed package, `bezalel-data`, holds everything this skill runs:
 the rules creator, the configured engine, the workers, Bookkeeping, the
 Change Journal, MDM, and these skills. Feed work uses the installed package.
 Persistent local testing and custom parsing steps (Mode 6) use a repository
@@ -32,14 +32,14 @@ Inputs: the requested source and work, its configuration and retained run eviden
 skills index (`skills/README.md` in a checkout; an installed copy is already the chosen skill) and the variable names in [Connection setup](CONNECTIONS.md). Output: one next action, its owner
 and the environment checks it needs. A route grants no approval, provider request or switch-on.
 
-1. **Find the state.** With no `edgar-warehouse` on the path, the next action is [Setup](#0-setup), step 1. A source is
-   configured when the rules folder (`EDGAR_RULES_ROOT`, else the bundle's read-only copy, else a checkout's `install/`) holds `sources/<source>/source.yaml`;
+1. **Find the state.** With no `bezalel` on the path, the next action is [Setup](#0-setup), step 1. A source is
+   configured when the rules folder (`BEZALEL_RULES_ROOT`, else the bundle's read-only copy, else a checkout's `install/`) holds `sources/<source>/source.yaml`;
    a run id with Bookkeeping status is retained run evidence; a log's `## Resume` record is checked by [Resume](RESUME.md).
-2. **Route** with `edgar-warehouse plan route --request <file>` (or `--request -`). Supply booleans for source configuration, delivery change and live-rule change, derived from retained evidence. No config routes to Data Onboarding; for configured sources, a live-rule change routes to Refining Rules, a changed delivery or repeat run to Data Operations, and both change flags to operator clarification.
+2. **Route** with `bezalel plan route --request <file>` (or `--request -`). Supply booleans for source configuration, delivery change and live-rule change, derived from retained evidence. No config routes to Data Onboarding; for configured sources, a live-rule change routes to Refining Rules, a changed delivery or repeat run to Data Operations, and both change flags to operator clarification.
    For `resume`, supply ordered phases (`owner`, `action`, `complete`, `hashes_match`); skip matching completed phases and choose the first unfinished/invalidated. The command only selects a route; it performs no load, provider request, approval or switch-on. Hand off to its owner/action; include no identifiers, data values or secrets.
 3. **Name the duty** in the [duty table](CONNECTIONS.md#database-connections-and-duties) (none to read captured files; a load
    or a worker: Loader, `worker.env`). Check, without printing a value, that its file exists and sets `DATA_URL`, `CONTROL_URL` and `CONFIG_URL`.
-4. **Run `edgar-warehouse doctor`**, with that file, if any, sourced in a command-scoped subshell. Expected: exit 0 with `"ok": true`,
+4. **Run `bezalel doctor`**, with that file, if any, sourced in a command-scoped subshell. Expected: exit 0 with `"ok": true`,
    `unresolved` empty, `engine` `loads`, `rules_root.exists` true, and `answers` for each of `rules`, `bookkeeping`,
    `change_journal` and `mdm` under `stores` (`not set` passes for a store the action does not use; RDM and silver are not probed).
 5. **Hand off** the existing artifact and its location to the owner; never recreate it to cross a skill boundary.
@@ -199,33 +199,33 @@ checks and points to the repository lifecycle script.
    ```bash
    REF=<commit>
    REPO=git+https://github.com/paulananth/edgartools-platform@$REF
-   uv tool install --python 3.12 "edgartools-data @ $REPO#subdirectory=packages/data-skill" \
-     --with "edgartools-bookkeeping @ $REPO#subdirectory=packages/bookkeeping" \
-     --with "edgartools-change-journal @ $REPO#subdirectory=packages/change-journal" \
-     --with "edgartools-control-core @ $REPO#subdirectory=crates/control-contract" \
+   uv tool install --python 3.12 "bezalel-data @ $REPO#subdirectory=packages/data-skill" \
+     --with "bezalel-bookkeeping @ $REPO#subdirectory=packages/bookkeeping" \
+     --with "bezalel-change-journal @ $REPO#subdirectory=packages/change-journal" \
+     --with "bezalel-control-core @ $REPO#subdirectory=crates/control-contract" \
      --with "source-contract @ $REPO#subdirectory=crates/source-contract"
    ```
 
    Building the engine takes about two minutes. It worked when
-   `edgar-warehouse --help` lists `rules`, `load`, `bookkeeping`, `mdm`,
+   `bezalel --help` lists `rules`, `load`, `bookkeeping`, `mdm`,
    `workers`, `plan` and `doctor`. On Windows run `skills\install.ps1` (prerequisites, this, step 2).
 
    Each wheel ships a list of files, not a folder:
    `packages/<wheel>/pyproject.toml`'s `force-include`. When you add a
    module that the command line imports, add it to its wheel's list too.
-   Otherwise the installed `edgar-warehouse` fails on import, though every
+   Otherwise the installed `bezalel` fails on import, though every
    test run from a checkout passes. The bundle tests
    (`tests/engine/test_data_skill_bundle_postgres.py`) install from the
    committed head and catch it.
 
-2. **Skills and rules folder.** `edgar-warehouse skill install --rules <new folder>`
+2. **Skills and rules folder.** `bezalel skill install --rules <new folder>`
    copies these skills into `~/.agents/skills` and `~/.claude/skills`, and the
    rules the bundle was built with into the new folder. It refuses to replace
    a skill it did not install (an older `link.sh` link): remove that link first, or keep using the linked copy. Then
-   `export EDGAR_RULES_ROOT=<that folder>`; without it, the bundle reads its own read-only copy. An ark (a domain's
-   kinds, or a provider's sources) goes in with `edgar-warehouse ark install <ark folder>`, which refuses a missing
+   `export BEZALEL_RULES_ROOT=<that folder>`; without it, the bundle reads its own read-only copy. An ark (a domain's
+   kinds, or a provider's sources) goes in with `bezalel ark install <ark folder>`, which refuses a missing
    domain ark or a file already there; `ark remove <name>` takes out exactly the files `rules/arks.yaml` records. A
-   checkout reads `install/`: its core with every ark under `arks/`, built by `edgar-warehouse ark assemble` (run it after pulling or editing an ark).
+   checkout reads `install/`: its core with every ark under `arks/`, built by `bezalel ark assemble` (run it after pulling or editing an ark).
 
 3. **Engine and container.** Use the operator's selected database, one
    each store runs on ([STORES.md](STORES.md), "Which database each store
@@ -306,14 +306,14 @@ checks and points to the repository lifecycle script.
    an authorized owner with `CREATEDB`; create only missing databases and
    preserve existing data.
 
-5. **Check.** `edgar-warehouse doctor` must print `"ok": true`. It lists any
+5. **Check.** `bezalel doctor` must print `"ok": true`. It lists any
    command a skill names that does not exist, whether the engine loads, the
    rules folder in use, and which stores answer (`not set` is fine for a store
    the task does not use).
 
 6. **Local test server.** For loads on a machine, initialize the one local store
    all sources load into: the `local-test-server`. Its name is configuration
-   (`EDGARTOOLS_LOCAL_TEST_SERVER`, default `local-test-server`), never typed into
+   (`BEZALEL_LOCAL_TEST_SERVER`, default `local-test-server`), never typed into
    a command or a rules file:
 
    ```bash
@@ -332,19 +332,19 @@ tables and the records set aside. Nothing feed-specific runs. Read
 complete JSON records, column arrays, exact source text and frozen references.
 
 1. The changed pipeline document passes the local changed-document guard; CI checks the full Rules tree.
-2. Submit: `edgar-warehouse rules run --pipeline <name> --target <target> --input-manifest <uri> --input-sha256 <sha256>`.
+2. Submit: `bezalel rules run --pipeline <name> --target <target> --input-manifest <uri> --input-sha256 <sha256>`.
    Keep the `run_id` it prints.
 3. Work, as the worker login:
-   `edgar-warehouse workers work source.read <run_id> --reports <uri> --limit 100`.
+   `bezalel workers work source.read <run_id> --reports <uri> --limit 100`.
    The worker checks each unit it wrote and completes it.
 4. Repeat until every read unit is verified; the limit bounds
    one invocation. For a read-only target, finish with
-   `edgar-warehouse bookkeeping finalize <run_id>` and check `run.state` is
+   `bezalel bookkeeping finalize <run_id>` and check `run.state` is
    `complete` with every unit `verified`. For a combined target, continue the
    **same run_id** through Master; finalize after all declared steps verify.
 
 A step whose profile has no worker yet is a blocker to report, never a reason
-to run the step some other way. `edgar-warehouse workers describe <profile>`
+to run the step some other way. `bezalel workers describe <profile>`
 says whether a profile exists.
 
 ## 3. Master
@@ -420,38 +420,38 @@ step:
 A unit's input names the step before it (`{"from": {"step": "read", "key": ...}}`
 in a version-2 input manifest), so one run goes read → prepare → merge.
 
-Before the first run, once per MDM database: `edgar-warehouse mdm init`. Then, for each profile in step order, as in Parse:
+Before the first run, once per MDM database: `bezalel mdm init`. Then, for each profile in step order, as in Parse:
 
 For an existing MDM store, before starting the new publication runtime,
-rerun `edgar-warehouse mdm init --application-role <MDM application role>`
+rerun `bezalel mdm init --application-role <MDM application role>`
 with the owner file's `DATA_URL` and `CONTROL_URL`. This applies the checksummed
 publication-input schema change and preserves existing publication readers' SELECT
 grants. Already frozen runs retain their original code/native binary; their
 SQL claim and delivery APIs remain compatible.
 
 For a source's target over a captured delivery, one command does steps 1–4
-for every bundle and is safe to rerun: `edgar-warehouse load`
+for every bundle and is safe to rerun: `bezalel load`
 ([data-operations, Load a capture](../data-operations/SKILL.md#load-a-capture)).
 The steps below are what it runs, for a run you drive by hand.
 
 1. For a combined run already submitted in Parse, retain its `run_id` and
    continue its declared steps. Otherwise submit:
-   `edgar-warehouse rules run --source <name> --target <merge target> --input-manifest <uri> --input-sha256 <sha256>`.
+   `bezalel rules run --source <name> --target <merge target> --input-manifest <uri> --input-sha256 <sha256>`.
    A source with a `dataset_contracts` section is registered in MDM first (`rules register`; `load` does it). A merge rule is never registered by a load: `rules deploy` deploys it on purpose, and a run whose files' policy is not deployed stops.
 2. Work **each declared profile in dependency order**: `source.read`,
    `mdm.prepare`, `mastering.merge`. For example:
-   `edgar-warehouse workers work mdm.prepare <run_id> --reports <uri> --limit 100`.
+   `bezalel workers work mdm.prepare <run_id> --reports <uri> --limit 100`.
    For merge, source the loader file (its `DATA_URL`)
    (`MDM_APPLICATION_ROLE` names its role).
 3. Repeat for each profile until its units are verified.
    `--limit 100` bounds one invocation; it does not prove the whole step ran.
-4. Finish: `edgar-warehouse bookkeeping finalize <run_id>`. Done when
-   `edgar-warehouse bookkeeping status <run_id>` shows the run complete and
+4. Finish: `bezalel bookkeeping finalize <run_id>`. Done when
+   `bezalel bookkeeping status <run_id>` shows the run complete and
    every declared unit verified.
 
 A lost acknowledgement is harmless: the worker resumes the same MDM run, and
 MDM never merges or publishes a batch twice. After a stop, run the same
-`edgar-warehouse load` again; by hand, use `edgar-warehouse bookkeeping resume
+`bezalel load` again; by hand, use `bezalel bookkeeping resume
 <run_id>` and run the workers again.
 
 ## 6. Custom parsing
@@ -465,7 +465,7 @@ onboarding, write the ticket and ask first (configuration only,
 [data-onboarding hard stops](../data-onboarding/SKILL.md#hard-stops)). It needs
 a checkout on your own branch and is reviewed in a PR.
 
-1. Write one plain function of one value in `edgar_warehouse/rules/steps.py`,
+1. Write one plain function of one value in `bezalel/rules/steps.py`,
    registered in `STEPS` as `<name>@<version>`. It names no source or kind
    (`epoch_microseconds@1` is the reviewed-trial pattern).
 2. Test it alone in `tests/engine/test_source_engine.py`: every value shape it
@@ -475,7 +475,7 @@ a checkout on your own branch and is reviewed in a PR.
    engine refuses a contract that names a step not in `STEPS`.
 4. List the step in the feed's Mapping Document (the generated **Custom Parsing**
    sheet lists every custom expression and its rules path):
-   `edgar-warehouse rules mapdoc write --only <source>`.
+   `bezalel rules mapdoc write --only <source>`.
 5. Run the feed's test run (Mode 4's evidence) with the step.
 6. Open a PR with the step, its tests and the evidence. **Stop.** The operator
    reviews and approves the code and the rules version; never switch it on
@@ -492,7 +492,7 @@ verifier. This is a review trial; no active source version names the step.
 
 ## 7. Self-check
 
-`edgar-warehouse doctor` is the skill checking itself. When it lists an
+`bezalel doctor` is the skill checking itself. When it lists an
 unresolved command, either the skill text or the command line is wrong: fix
 the one that is wrong, in a PR, never by guessing a replacement. The same
 check runs in CI (`tests/engine/test_data_skill_bundle_postgres.py`), so a

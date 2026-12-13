@@ -9,7 +9,8 @@ from .base import control
 
 NAME = "workstation"
 FILES = [Path(".snowflake/connections.toml"), Path(".aws/credentials")]
-FOLDERS = [Path(".snowflake/keys"), Path(".config/edgartools"), Path(".config/edgartools/hosted")]  # every private file in them
+FOLDERS = [Path(".snowflake/keys"), Path(".config/bezalel"), Path(".config/bezalel/hosted"),
+           Path(".config/edgartools"), Path(".config/edgartools/hosted")]  # every private file in them
 
 
 def configured(env) -> bool:

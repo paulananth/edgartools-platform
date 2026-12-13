@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 
-from edgar_warehouse.control_contract import Blocked
+from bezalel.control_contract import Blocked
 from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
@@ -18,9 +18,9 @@ from tests.support.local_test_stores import local
 
 def test_five_store_initialization_runs_separate_workers_and_keeps_their_evidence(tmp_path):
     """The generated connections really run work; silver is never created."""
-    from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-    from edgar_warehouse.rules import files
-    from edgar_warehouse.workers import PROFILES
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.rules import files
+    from bezalel.workers import PROFILES
     from tests.integration.test_configured_bookkeeping_postgres import config
 
     stores = local.LocalStores(tmp_path / "stores", tmp_path / "worktree")
@@ -45,7 +45,7 @@ def test_five_store_initialization_runs_separate_workers_and_keeps_their_evidenc
         return values
 
     def cli(duty, *args, success=True):
-        result = subprocess.run([sys.executable, "-c", "from edgar_warehouse.cli import main; raise SystemExit(main())", *args],
+        result = subprocess.run([sys.executable, "-c", "from bezalel.cli import main; raise SystemExit(main())", *args],
                                 env=environment(duty + ".env"), capture_output=True, text=True, timeout=30)
         # Driver errors may include connection details: never print output here.
         assert (result.returncode == 0) == success, f"CLI status {result.returncode} for {args[0]}"
@@ -80,7 +80,7 @@ def test_five_store_initialization_runs_separate_workers_and_keeps_their_evidenc
                                    {"p": profile})
         # Governance registers an invented policy and a source's Dataset Contracts from a rules folder,
         # while workers cannot insert master state directly.
-        from edgar_warehouse.rules import frozen
+        from bezalel.rules import frozen
         root = tmp_path / "rules-root"
         files.write_policy({"version": 1, "required_consumers": ["export", "graph"], "automatic_rules": []}, root)
         # A source that declares no feed of its own (it reads files another source's feed captures)
@@ -209,9 +209,9 @@ def test_two_agents_keep_their_data_and_restore_all_six_stores(tmp_path):
         finally:
             rdm.dispose()
         # A real silver row retains its looked-up MDM id and an exact BIGINT.
-        from edgar_warehouse.silver_writer import database as silver
-        from edgar_warehouse.silver_writer.sink import PostgresSink
-        from edgar_warehouse.silver_writer.writer import land
+        from bezalel.silver_writer import database as silver
+        from bezalel.silver_writer.sink import PostgresSink
+        from bezalel.silver_writer.writer import land
         from tests.support.silver_spec import a_spec
         owner = first.engine(one, "data")
         @event.listens_for(owner, "connect")

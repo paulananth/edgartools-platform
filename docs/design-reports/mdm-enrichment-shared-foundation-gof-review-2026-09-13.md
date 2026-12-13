@@ -223,19 +223,19 @@ The design is ready for `docs/specs/mdm-enrichment/shared-foundation.md` after t
 | `.scratch/mdm-enrichment-program/plan.md:188` | Universal inventory, lineage, replay, rollback, parity, and cost gates |
 | `docs/adr/0010-independent-source-grained-mdm-enrichment-consumers.md:5` | Accepted source-capture / domain-publication separation |
 | `docs/adr/0007-bind-mdm-commit-evidence-to-originating-run.md:1` | Existing immutable-origin MDM run identity contract |
-| `edgar_warehouse/acquisition/facade.py:1` | Existing non-bypassable capture Facade and its invariant responsibilities |
-| `edgar_warehouse/acquisition/facade.py:60` | Narrow `SourceFamilyPolicy` Strategy protocol |
-| `edgar_warehouse/acquisition/registry_ledger.py:436` | Six registry-selected policy factories and fail-closed mode validation |
-| `edgar_warehouse/acquisition/models.py:45` | Durable fetch decisions and disposition constraints |
-| `edgar_warehouse/acquisition/models.py:248` | Ordered source revision lineage and immutable Bronze reference |
-| `edgar_warehouse/acquisition/models.py:500` | Versioned active source registry with activation gates |
-| `edgar_warehouse/mdm/database.py:209` | Current source-reference identity shape |
-| `edgar_warehouse/mdm/database.py:524` | Current attribute-stage provenance limits |
-| `edgar_warehouse/mdm/database.py:571` | Current entity-pair match-review scope |
-| `edgar_warehouse/mdm/database.py:608` | Run-bound MDM change evidence |
-| `edgar_warehouse/mdm/database.py:888` | Temporal relationship evidence and immutable origin run |
-| `edgar_warehouse/mdm/relationship_checkpoint.py:1` | Existing monotonic and resumable relationship checkpoint behavior |
-| `edgar_warehouse/infrastructure/dataset_path_catalog.py:112` | Validated path catalog boundary |
+| `bezalel/acquisition/facade.py:1` | Existing non-bypassable capture Facade and its invariant responsibilities |
+| `bezalel/acquisition/facade.py:60` | Narrow `SourceFamilyPolicy` Strategy protocol |
+| `bezalel/acquisition/registry_ledger.py:436` | Six registry-selected policy factories and fail-closed mode validation |
+| `bezalel/acquisition/models.py:45` | Durable fetch decisions and disposition constraints |
+| `bezalel/acquisition/models.py:248` | Ordered source revision lineage and immutable Bronze reference |
+| `bezalel/acquisition/models.py:500` | Versioned active source registry with activation gates |
+| `bezalel/mdm/database.py:209` | Current source-reference identity shape |
+| `bezalel/mdm/database.py:524` | Current attribute-stage provenance limits |
+| `bezalel/mdm/database.py:571` | Current entity-pair match-review scope |
+| `bezalel/mdm/database.py:608` | Run-bound MDM change evidence |
+| `bezalel/mdm/database.py:888` | Temporal relationship evidence and immutable origin run |
+| `bezalel/mdm/relationship_checkpoint.py:1` | Existing monotonic and resumable relationship checkpoint behavior |
+| `bezalel/infrastructure/dataset_path_catalog.py:112` | Validated path catalog boundary |
 | `tests/acquisition/test_facade.py:78` | Content-addressed capture and ledger finalization proof |
 | `tests/acquisition/test_registry_ledger.py:190` | Registry activation and policy construction gates |
 | `tests/mdm/test_run_identity.py:39` | Run identity columns, propagation, and immutable-origin proof |

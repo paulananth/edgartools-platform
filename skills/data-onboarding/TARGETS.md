@@ -233,12 +233,12 @@ Every step says what differs for each target.
   skill (a new source's tables) and data-platform (store setup) create tables.
   Use the owner and runtime connections from [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
   On PostgreSQL the schema owner runs
-  `edgar-warehouse silver init --runtime-role <runtime login>` once, and
-  `edgar-warehouse silver register sources/<source>/silver-<table>.yaml --runtime-role <runtime login>`
+  `bezalel silver init --runtime-role <runtime login>` once, and
+  `bezalel silver register sources/<source>/silver-<table>.yaml --runtime-role <runtime login>`
   for the table (or `register <findings.yaml> --part <part>`). A spec changed
   only in its links or words is recorded over the held one; any other changed
   spec is refused for a registered table: register it as a new table.
-  `edgar-warehouse load` creates no table: it checks each table it writes
+  `bezalel load` creates no table: it checks each table it writes
   (`silver created <spec>`, with the runtime login) and stops when one is missing
   or holds another spec. Register a new source's tables once, before its first load.
   MySQL uses the same spec. A store `silver register` refuses runs on
@@ -247,14 +247,14 @@ Every step says what differs for each target.
      and the merge whose masters the rows link to; `input: {keys: {table, silver}}`;
      the Change Journal's `journal.record` requires it), as a source's transaction rows do.
      Otherwise the runtime, with MDM read access configured through the central
-     connection section, runs `edgar-warehouse silver land <table> <rows file>` with the
+     connection section, runs `bezalel silver land <table> <rows file>` with the
      part's rows as a flat CSV, Parquet or JSON Lines file. A rerun of the same
      delivery changes nothing; a row keeps its source key and finds its master
      through `master_binding`, built at the finish, so a master onboarded later
      needs no rewrite of rows already landed.
-  3. `edgar-warehouse context silver <table>` shows an agent what the table holds.
+  3. `bezalel context silver <table>` shows an agent what the table holds.
 
   Scheduled landing through the declared pipeline still needs a verified
-  output worker (`edgar-warehouse workers describe <profile>`); Bookkeeping
+  output worker (`bezalel workers describe <profile>`); Bookkeeping
   owns orchestration. A missing profile is unfinished implementation: record
   the gap.

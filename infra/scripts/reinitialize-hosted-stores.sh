@@ -12,7 +12,7 @@ progress() {
   uv run --no-sync python - "$stores" "$run_id" "$@" <<'PY'
 from pathlib import Path
 import sys
-from edgar_warehouse.hosted_store_clear_progress import record_unit, require_steps_complete, snapshot
+from bezalel.hosted_store_clear_progress import record_unit, require_steps_complete, snapshot
 
 folder, run_id, *event = sys.argv[1:]
 folder = Path(folder)
@@ -25,7 +25,7 @@ else:
 PY
 }
 
-run() { uv run --no-sync edgar-warehouse "$@"; }
+run() { uv run --no-sync bezalel "$@"; }
 store_step() {
   local store=$1
   shift
@@ -41,7 +41,7 @@ store_step() {
 bookkeeping_init() {
   local profiles profile
   run bookkeeping init --runtime-role bookkeeping_control || return
-  profiles=$(uv run --no-sync python -c 'from edgar_warehouse.workers import PROFILES; print(*PROFILES)') || return
+  profiles=$(uv run --no-sync python -c 'from bezalel.workers import PROFILES; print(*PROFILES)') || return
   for profile in $profiles; do
     run bookkeeping grant-profile --profile "$profile" --worker bookkeeping_runtime || return
   done

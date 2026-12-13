@@ -1,14 +1,14 @@
 """Step 1 of mastering: no source writes a golden record directly (CONTEXT.md, "Mastering").
 
 A golden record is a row of `mastering_master`. Only the mastering store writes it, and only the merge calls the store's
-writer. The scan reads the source text, so a second writer anywhere in `edgar_warehouse` fails here, and the scan is
+writer. The scan reads the source text, so a second writer anywhere in `bezalel` fails here, and the scan is
 itself tested on a made tree with a rogue writer.
 """
 
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2] / "edgar_warehouse"
+ROOT = Path(__file__).resolve().parents[2] / "bezalel"
 WRITE = re.compile(r"(insert\s+into|update|delete\s+from|merge\s+into)\s+mastering_master\b|"
                    r"mastering_master\.\w+\s*<>\s*excluded|mastering_master\.\w+\s*=\s*new\.", re.IGNORECASE)
 STORE, MERGE = "mastering/store.py", "mastering/merge.py"

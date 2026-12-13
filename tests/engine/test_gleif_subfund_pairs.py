@@ -11,9 +11,9 @@ import io
 import json
 import zipfile
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
-from edgar_warehouse.workers import source_read, source_readings
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
+from bezalel.workers import source_read, source_readings
 
 FUND, UMBRELLA, OTHER = "9999000000EXAMPLE016", "9999000000EXAMPLE113", "9999000000EXAMPLE210"
 

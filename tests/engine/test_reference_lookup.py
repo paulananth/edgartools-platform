@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 from tests.support import place_codes
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.mdm.names import reference_code
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_read
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.mdm.names import reference_code
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_read
 
 
 def contract():

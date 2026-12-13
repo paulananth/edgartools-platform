@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PACKAGE_ROOT = REPO_ROOT / "edgar_warehouse"
+PACKAGE_ROOT = REPO_ROOT / "bezalel"
 
 
 def _python_sources() -> list[Path]:

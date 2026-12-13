@@ -13,8 +13,8 @@ import sys
 
 import pytest
 
-from edgar_warehouse.workers import copy
-from edgar_warehouse.workers.control import report_document
+from bezalel.workers import copy
+from bezalel.workers.control import report_document
 from tests.integration.test_configured_bookkeeping_postgres import config, databases, submit
 from tests.support.bookkeeping_protocol import RUNTIME
 from tests.support.journal_isolation import ROOT
@@ -43,21 +43,21 @@ def test_the_control_wheel_holds_control_alone(control_python):
 import importlib.metadata, json
 names = {{d.metadata["Name"].lower() for d in importlib.metadata.distributions()}}
 assert not names & set({DOMAIN!r}), names & set({DOMAIN!r})
-files = {{str(p) for p in importlib.metadata.files("edgartools-bookkeeping") if str(p).startswith("edgar_warehouse/")}}
-assert not any(f.startswith(("edgar_warehouse/mdm", "edgar_warehouse/workers", "edgar_warehouse/loaders",
-                              "edgar_warehouse/parsers", "edgar_warehouse/application")) for f in files), files
+files = {{str(p) for p in importlib.metadata.files("bezalel-bookkeeping") if str(p).startswith("bezalel/")}}
+assert not any(f.startswith(("bezalel/mdm", "bezalel/workers", "bezalel/loaders",
+                              "bezalel/parsers", "bezalel/application")) for f in files), files
 print(json.dumps(sorted(f for f in files if "/migrations/" in f)))
 '''], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     shipped = json.loads(result.stdout)
     expected = sorted(p.relative_to(ROOT).as_posix()
-                      for p in (ROOT / "edgar_warehouse/bookkeeping/clean/migrations").glob("*.sql"))
+                      for p in (ROOT / "bezalel/bookkeeping/clean/migrations").glob("*.sql"))
     assert shipped == expected  # every migration ships; none is listed by hand
 
 
 def test_installed_control_runs_a_whole_run(control_python, databases, tmp_path):
     def control(url, *arguments, document=None):
-        done = subprocess.run([str(control_python), "-I", "-m", "edgar_warehouse.bookkeeping", *arguments],
+        done = subprocess.run([str(control_python), "-I", "-m", "bezalel.bookkeeping", *arguments],
                               input=None if document is None else json.dumps(document), capture_output=True, text=True,
                               env={**os.environ, "CONTROL_URL": url}, cwd=tmp_path)
         assert done.returncode == 0, done.stderr

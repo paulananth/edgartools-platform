@@ -8,10 +8,10 @@ from sqlalchemy import inspect, text
 
 from tests.integration.test_bookkeeping_wheel_postgres import control_python, DOMAIN  # noqa: F401
 from tests.integration.test_configured_bookkeeping_postgres import config
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.control_contract import digest
-from edgar_warehouse.workers import copy, count
-from edgar_warehouse.workers.control import report_document
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.control_contract import digest
+from bezalel.workers import copy, count
+from bezalel.workers.control import report_document
 
 pytestmark = pytest.mark.skipif(os.environ.get("SKILL_ADAPTER_TEST_ENGINE") == "mssql",
                                 reason="Full SQL Server control lifecycle follows PostgreSQL/MySQL")
@@ -34,7 +34,7 @@ assert not names & set({DOMAIN!r})
                 if owner.dialect.name == "mysql":
                     wheel = next((root / "dist").glob("edgartools_bookkeeping-*.whl"))
                     added = subprocess.run(["uv", "pip", "install", "--python", str(python),
-                                            "edgartools-bookkeeping[mysql] @ " + wheel.as_uri()],
+                                            "bezalel-bookkeeping[mysql] @ " + wheel.as_uri()],
                                            capture_output=True, text=True, timeout=60)
                     assert added.returncode == 0, "Declared MySQL control extra failed to install"
                 control = prefix + "control"
@@ -44,7 +44,7 @@ assert not names & set({DOMAIN!r})
                 environment = {k: v for k, v in os.environ.items() if k not in ("DATA_URL", "CONTROL_URL")}
                 journal_owner, journal_runtime, journal_role = stores[mine[-1]], worker, role
                 reader_url = url(reader)
-                def invoke(*arguments, document=None, verifier=False, expected=0, module="edgar_warehouse.bookkeeping"):
+                def invoke(*arguments, document=None, verifier=False, expected=0, module="bezalel.bookkeeping"):
                     owner_command = arguments[0] in {"init", "grant-profile"}
                     owner_login = url(owner)
                     result = subprocess.run([str(python), "-I", "-m", module, *arguments],
@@ -58,7 +58,7 @@ assert not names & set({DOMAIN!r})
                 invoke("init", "--runtime-role", role)
                 invoke("init", "--runtime-role", reader_role)
                 invoke("init", "--runtime-role", journal_role,
-                       module="edgar_warehouse.change_journal.cli")
+                       module="bezalel.change_journal.cli")
                 granted = []
                 with owner.connect() as conn:
                     known = set(conn.scalars(text("SELECT User FROM mysql.user" if owner.dialect.name == "mysql" else "SELECT rolname FROM pg_roles")))
@@ -79,8 +79,8 @@ assert not names & set({DOMAIN!r})
                         "body": body, "digest": digest(body)})
                     start = subprocess.run([str(python), "-I", "-c", '''
 import json,sys
-from edgar_warehouse.bookkeeping.clean.database import get_engine
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
+from bezalel.bookkeeping.clean.database import get_engine
+from bezalel.bookkeeping.clean.engine import Bookkeeping
 rules,inputs=json.load(sys.stdin)
 book=Bookkeeping(get_engine())
 try: print(json.dumps(book.start(rules_ref=rules,inputs_ref=inputs,target="silver",scope={})))
@@ -110,7 +110,7 @@ finally: book.close()
                     invoke("init", "--runtime-role", role)
                     with journal_owner.begin() as conn:
                         conn.execute(text("DROP TABLE journal.event CASCADE" if owner.dialect.name == "postgresql" else "DROP TABLE journal_event"))
-                    refused = subprocess.run([str(python), "-I", "-m", "edgar_warehouse.change_journal.cli", "init",
+                    refused = subprocess.run([str(python), "-I", "-m", "bezalel.change_journal.cli", "init",
                         "--runtime-role", journal_role],
                         capture_output=True, text=True, cwd=tmp_path, timeout=30, env={**environment, "CONTROL_URL": url(owner)})
                     assert refused.returncode != 0, "Installed Journal recreated missing history"

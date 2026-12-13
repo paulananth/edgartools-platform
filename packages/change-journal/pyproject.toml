@@ -3,34 +3,34 @@ requires = ["hatchling>=1.26.3"]
 build-backend = "hatchling.build"
 
 [project]
-name = "edgartools-change-journal"
+name = "bezalel-change-journal"
 version = "0.1.0"
 description = "Independent Change Journal and durable event receipts"
 requires-python = ">=3.12"
 # Preserve plain postgresql:// DSNs with psycopg2, as in the warehouse lock.
 # SQLAlchemy 2.1 changes the default driver to psycopg 3.
-dependencies = ["edgartools-control-core", "SQLAlchemy>=2.0.0,<2.1", "psycopg2-binary>=2.9.9"]
+dependencies = ["bezalel-control-core", "SQLAlchemy>=2.0.0,<2.1", "psycopg2-binary>=2.9.9"]
 
 [project.optional-dependencies]
 mysql = ["PyMySQL[rsa]>=1.1,<2"]
 sqlserver = ["pymssql>=2.3,<3"]
 
 [project.scripts]
-edgar-change-journal = "edgar_warehouse.change_journal.cli:main"
+bezalel-change-journal = "bezalel.change_journal.cli:main"
 
 [tool.hatch.build.targets.wheel]
 bypass-selection = true
 
 # Package the canonical implementation; do not maintain a second source copy.
 [tool.hatch.build.targets.wheel.force-include]
-"../../edgar_warehouse/__init__.py" = "edgar_warehouse/__init__.py"
-"../../edgar_warehouse/control_contract.py" = "edgar_warehouse/control_contract.py"
-"../../edgar_warehouse/change_journal/__init__.py" = "edgar_warehouse/change_journal/__init__.py"
-"../../edgar_warehouse/change_journal/cli.py" = "edgar_warehouse/change_journal/cli.py"
-"../../edgar_warehouse/change_journal/database.py" = "edgar_warehouse/change_journal/database.py"
-"../../edgar_warehouse/change_journal/store.py" = "edgar_warehouse/change_journal/store.py"
-"../../edgar_warehouse/change_journal/migrations/schema.sql" = "edgar_warehouse/change_journal/migrations/schema.sql"
-"../../edgar_warehouse/change_journal/storage.py" = "edgar_warehouse/change_journal/storage.py"
-"../../edgar_warehouse/change_journal/storage_sql.py" = "edgar_warehouse/change_journal/storage_sql.py"
-"../../edgar_warehouse/change_journal/storage_migrations.py" = "edgar_warehouse/change_journal/storage_migrations.py"
-"../../edgar_warehouse/change_journal/migrations/native" = "edgar_warehouse/change_journal/migrations/native"
+"../../bezalel/__init__.py" = "bezalel/__init__.py"
+"../../bezalel/control_contract.py" = "bezalel/control_contract.py"
+"../../bezalel/change_journal/__init__.py" = "bezalel/change_journal/__init__.py"
+"../../bezalel/change_journal/cli.py" = "bezalel/change_journal/cli.py"
+"../../bezalel/change_journal/database.py" = "bezalel/change_journal/database.py"
+"../../bezalel/change_journal/store.py" = "bezalel/change_journal/store.py"
+"../../bezalel/change_journal/migrations/schema.sql" = "bezalel/change_journal/migrations/schema.sql"
+"../../bezalel/change_journal/storage.py" = "bezalel/change_journal/storage.py"
+"../../bezalel/change_journal/storage_sql.py" = "bezalel/change_journal/storage_sql.py"
+"../../bezalel/change_journal/storage_migrations.py" = "bezalel/change_journal/storage_migrations.py"
+"../../bezalel/change_journal/migrations/native" = "bezalel/change_journal/migrations/native"

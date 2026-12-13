@@ -5,8 +5,8 @@ import zipfile
 
 import pytest
 
-from edgar_warehouse.rules.source_engine import SourceRejected
-from edgar_warehouse.workers import source_read
+from bezalel.rules.source_engine import SourceRejected
+from bezalel.workers import source_read
 from tests.engine.test_source_stream_worker import Artifacts, contract, task
 
 
@@ -130,7 +130,7 @@ def test_too_small_header_bound_yields_no_candidate(tmp_path):
 
 @pytest.mark.parametrize("maximum", [True, 0, -1, "4096", 2**63])
 def test_facade_validates_separate_header_bound(maximum):
-    from edgar_warehouse.rules.source_engine import SourceEngine
+    from bezalel.rules.source_engine import SourceEngine
     rules = xml_contract()
     spec = rules["read"].pop("stream")
     engine = SourceEngine(rules)

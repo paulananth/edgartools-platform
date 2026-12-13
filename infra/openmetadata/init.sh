@@ -2,10 +2,11 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$repo_root/infra/scripts/config-home.sh"
 if [[ -n "${OPENMETADATA_ENV_FILE:-}" ]]; then
   env_file="$OPENMETADATA_ENV_FILE"
-elif [[ -f "$HOME/.config/edgartools/openmetadata.env" ]]; then
-  env_file="$HOME/.config/edgartools/openmetadata.env"
+elif [[ -f "$CONFIG_HOME/openmetadata.env" ]]; then
+  env_file="$CONFIG_HOME/openmetadata.env"
 else
   env_file="$repo_root/.env"
 fi

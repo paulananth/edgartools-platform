@@ -31,17 +31,17 @@ can finish ("Pinned worker runtime changed; start a new run").
   open and runs the later steps. Driving `workers work`
   yourself skips the later steps, and a bare `--reports`
   path (it needs a `file://` address) marks the unit `waiting`.
-- **Leave worker code alone** (`edgar_warehouse/workers/*`). A run pins its
+- **Leave worker code alone** (`bezalel/workers/*`). A run pins its
   worker runtime and stops on a change ("Pinned worker runtime changed;
   start a new run"). Change code between loads.
 
 ## Quality results in the catalog
 
 For a completed run whose frozen steps requested version-2 silver quality evidence,
-`edgar-warehouse rules catalog publish --bookkeeping-run <run-id>` sends only
+`bezalel rules catalog publish --bookkeeping-run <run-id>` sends only
 verified per-unit outcomes with stable run, step and opaque unit references,
 then requires exact timestamped OpenMetadata readback. Use
-`edgar-warehouse rules catalog check --bookkeeping-run <run-id>` for a
+`bezalel rules catalog check --bookkeeping-run <run-id>` for a
 read-only confirmation later. An incomplete run remains unknown and cannot
 publish. The publish reconciles the whole catalog plan, not only the quality
 results: run it from a checkout at current `origin/main`, or it removes

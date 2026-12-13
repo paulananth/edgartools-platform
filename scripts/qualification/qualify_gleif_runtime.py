@@ -13,9 +13,9 @@ import time
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from edgar_warehouse.mdm import publication, evidence as evidence_module, store as store_module
-from edgar_warehouse.rules import source_engine, files
-from edgar_warehouse.workers import source_attestation
+from bezalel.mdm import publication, evidence as evidence_module, store as store_module
+from bezalel.rules import source_engine, files
+from bezalel.workers import source_attestation
 
 MEMBERS = {"level1": "lei2", "relationships": "rr", "reporting_exceptions": "repex"}
 

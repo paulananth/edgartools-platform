@@ -249,32 +249,32 @@ The existing MDM architecture already has useful generic seams:
 
 - `mdm_source_ref` binds any `(source_system, source_id)` pair to an entity with
   priority, confidence, and match time
-  ([schema](../../edgar_warehouse/mdm/migrations/001_initial_schema.sql#L38-L45),
-  [ORM](../../edgar_warehouse/mdm/database.py#L210-L230)).
+  ([schema](../../bezalel/mdm/migrations/001_initial_schema.sql#L38-L45),
+  [ORM](../../bezalel/mdm/database.py#L210-L230)).
 - `mdm_entity_attribute_stage`, source-priority rules, and field-survivorship
   rules support source-ranked candidate attributes
-  ([schema](../../edgar_warehouse/mdm/migrations/001_initial_schema.sql#L126-L155),
-  [attribute stage](../../edgar_warehouse/mdm/migrations/001_initial_schema.sql#L180-L192)).
+  ([schema](../../bezalel/mdm/migrations/001_initial_schema.sql#L126-L155),
+  [attribute stage](../../bezalel/mdm/migrations/001_initial_schema.sql#L180-L192)).
 - Generic temporal relationship types, properties, source mappings, and
   relationship instances can preserve source-specific evidence rather than
   flattening it
-  ([relationship schema](../../edgar_warehouse/mdm/migrations/001_initial_schema.sql#L230-L289)).
+  ([relationship schema](../../bezalel/mdm/migrations/001_initial_schema.sql#L230-L289)).
 - The current `mdm_company` golden record is CIK-centered. It has canonical
   name, incorporation state, and a single parent pointer, but no LEI, legal and
   headquarters addresses, legal jurisdiction/form, entity status, LEI status,
   or GLEIF provenance fields
-  ([company schema](../../edgar_warehouse/mdm/migrations/001_initial_schema.sql#L52-L67)).
+  ([company schema](../../bezalel/mdm/migrations/001_initial_schema.sql#L52-L67)).
 - The company resolver matches exact CIK first and fuzzy name second. It also
   logs that the SEC source currently has no parent-CIK column
-  ([resolver](../../edgar_warehouse/mdm/resolvers/company.py#L1-L63),
-  [parent behavior](../../edgar_warehouse/mdm/resolvers/company.py#L230-L258)).
+  ([resolver](../../bezalel/mdm/resolvers/company.py#L1-L63),
+  [parent behavior](../../bezalel/mdm/resolvers/company.py#L230-L258)).
 - `GOLD.COMPANY` remains keyed by CIK and adds MDM entity ID, display name,
   tracking status, and the existing parent pointer
   ([dbt model](../../infra/snowflake/dbt/edgartools_gold/models/gold/company.sql#L1-L48)).
 - The MDM already models advisers, securities with `isin`, and funds with
   adviser and jurisdiction fields, creating possible non-company integration
   surfaces
-  ([domain tables](../../edgar_warehouse/mdm/migrations/001_initial_schema.sql#L70-L120)).
+  ([domain tables](../../bezalel/mdm/migrations/001_initial_schema.sql#L70-L120)).
 
 ### Proposed integration inferences
 

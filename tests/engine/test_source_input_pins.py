@@ -1,8 +1,8 @@
 """Approved content identity is enforced at the worker and verifier boundary."""
 from copy import deepcopy
 import pytest
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_read
 
 
 def task(root,store,version=1,pins=None):

@@ -6,7 +6,7 @@ Bookkeeping target. A contract with no entity type is silver only and is named b
 one means removing it here.
 """
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 
 # Dataset Contracts that name an entity type and never reach mastering. FINDING (ticket 204, 2026-11-09, step 1):
 # GLEIF's relationship and reporting-exception files describe links and exceptions between entities, not entities;

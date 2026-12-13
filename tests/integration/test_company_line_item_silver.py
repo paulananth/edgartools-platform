@@ -10,12 +10,12 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.rules import files
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer import derived
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.silver_writer.sink import PostgresSink
-from edgar_warehouse.silver_writer.writer import land
+from bezalel.rules import files
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer import derived
+from bezalel.silver_writer.cli import spec_file
+from bezalel.silver_writer.sink import PostgresSink
+from bezalel.silver_writer.writer import land
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database
 
 FOLDER = files.sources_root() / "sec.company-facts"

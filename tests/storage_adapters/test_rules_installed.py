@@ -18,14 +18,14 @@ def test_installed_rules_cli_records_and_reports_the_rules_a_run_used(installed,
         runtime_env = {"CONFIG_URL": duty_url(runtime, "rules").replace(runtime.url.drivername, runtime.dialect.name, 1)}
         init = '''
 import sys
-from edgar_warehouse.cli import main
+from bezalel.cli import main
 assert main(["rules", "init", "--agent-role", sys.argv[1], "--registrar-role", sys.argv[1]]) == 0
 '''
         use = '''
 import json, sys
-from edgar_warehouse.cli import main
-from edgar_warehouse.rules import frozen
-from edgar_warehouse.rules.db import Rules, get_engine
+from bezalel.cli import main
+from bezalel.rules import frozen
+from bezalel.rules.db import Rules, get_engine
 body = json.load(sys.stdin)
 engine = get_engine()
 try:

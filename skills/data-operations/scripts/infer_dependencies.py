@@ -23,7 +23,7 @@ from collections import defaultdict
 
 import yaml
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 
 ROOT = files.ROOT
 

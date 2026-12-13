@@ -31,13 +31,13 @@ and finalize. For **run grain**, use the [configured loader path](SKILL.md#grain
 which drives workers from the frozen run without claims or unit leases.
 
 ```bash
-edgar-warehouse rules run \
+bezalel rules run \
   --source "$RULES_SOURCE_NAME" --target "$BOOKKEEPING_TARGET" \
   --input-manifest "$INPUT_MANIFEST_URI" --input-sha256 "$INPUT_MANIFEST_SHA256"
 # Add --feed "$SOURCE_FEED" only for acquisition with permission for each provider request.
-edgar-warehouse workers work <profile> "$RUN_ID" \
+bezalel workers work <profile> "$RUN_ID" \
   --reports "$REPORT_ROOT_URI" --limit 100
-edgar-warehouse bookkeeping finalize "$RUN_ID"
+bezalel bookkeeping finalize "$RUN_ID"
 ```
 
 `finalize` delivers the run's control outbox events, then records the run's

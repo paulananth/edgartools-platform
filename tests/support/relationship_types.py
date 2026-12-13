@@ -1,7 +1,7 @@
 """A test policy's relationship types: the RDM code set the repo policy pins
 (ticket 132). A policy without them is refused when it masters."""
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 
 
 def with_relationship_types(body: dict) -> dict:
@@ -24,23 +24,23 @@ def codes_of(types: dict) -> list[dict]:
 
 def read_types(types: dict) -> dict:
     """The types as the Rust engine reads them from code rows; ValueError names a refusal."""
-    from edgar_warehouse.mdm.evidence import KINDS
-    from edgar_warehouse.rules.source_engine import prepare_relationship_types
+    from bezalel.mdm.evidence import KINDS
+    from bezalel.rules.source_engine import prepare_relationship_types
 
     return prepare_relationship_types(codes_of(types), sorted(KINDS))
 
 
 def pinned_types(types: dict, code_set: str = "invented-relationship-types", root=None) -> dict:
     """Invented types published as an RDM code set under a configured rules
-    root (`root`, else EDGAR_RULES_ROOT; never the repo's), and the policy parts
+    root (`root`, else BEZALEL_RULES_ROOT; never the repo's), and the policy parts
     that pin it. Each content is its own version, so scenarios never overwrite another's."""
     import hashlib
     import os
     from pathlib import Path
 
-    from edgar_warehouse.rdm.store import canonical
+    from bezalel.rdm.store import canonical
 
-    assert root or os.environ.get("EDGAR_RULES_ROOT"), "invented types are published only into a configured rules root"
+    assert root or os.environ.get("BEZALEL_RULES_ROOT"), "invented types are published only into a configured rules root"
     data = canonical([{**row, "label": row["code"]} for row in codes_of(types)], {})
     sha256 = hashlib.sha256(data).hexdigest()
     version = sha256[:16]

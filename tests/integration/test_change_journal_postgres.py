@@ -12,10 +12,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.bookkeeping.clean.config import Blocked, canonical
-from edgar_warehouse.change_journal import JournalConflict, envelope
-from edgar_warehouse.change_journal.database import migrate
-from edgar_warehouse.change_journal.store import FOUND_LIMIT
+from bezalel.bookkeeping.clean.config import Blocked, canonical
+from bezalel.change_journal import JournalConflict, envelope
+from bezalel.change_journal.database import migrate
+from bezalel.change_journal.store import FOUND_LIMIT
 from tests.integration.test_configured_bookkeeping_postgres import databases
 
 
@@ -155,7 +155,7 @@ def test_the_journal_shares_the_control_database_with_the_other_stores(databases
 def test_cli_inspection_and_receipt_verification(
     databases, tmp_path, monkeypatch, capsys
 ):
-    from edgar_warehouse.cli import main
+    from bezalel.cli import main
 
     for key, value in databases.loader.items():
         monkeypatch.setenv(key, value)
@@ -186,7 +186,7 @@ def test_cli_inspection_and_receipt_verification(
 
 
 def test_journal_cli_init_uses_the_owner_and_preserves_events(databases, monkeypatch, capsys):
-    from edgar_warehouse.cli import main
+    from bezalel.cli import main
 
     with databases.ledger_admin.connect() as conn:
         before = conn.scalar(text("SELECT count(*) FROM journal.event"))
@@ -203,7 +203,7 @@ def test_journal_cli_init_uses_the_owner_and_preserves_events(databases, monkeyp
 
 
 def test_the_journal_uses_only_its_own_connection(monkeypatch):
-    from edgar_warehouse.change_journal.store import get_engine
+    from bezalel.change_journal.store import get_engine
 
     monkeypatch.delenv("CONTROL_URL", raising=False)
     monkeypatch.setenv("CHANGE_LEDGER_DATABASE_URL", "postgresql://other/ledger")
@@ -214,14 +214,14 @@ def test_the_journal_uses_only_its_own_connection(monkeypatch):
 def test_canonical_unicode_timezone_and_direct_noncanonical_rejection(databases):
     value = event(scope={"unicode": "café 🧭", "quoted": '"line\nkey'})
     first = databases.ledger.append(value)
-    import edgar_control
+    import bezalel_control
     import json
-    from edgar_warehouse.change_journal.storage import transport_row
+    from bezalel.change_journal.storage import transport_row
     with databases.ledger.engine.begin() as conn:
         conn.execute(text("SET LOCAL TIME ZONE 'America/New_York'"))
         stored = conn.execute(text("SELECT * FROM journal.event_records WHERE producer=:p AND event_key=:k"),
                               {"p":value["producer"],"k":value["event_key"]}).mappings().one()
-        assert json.loads(edgar_control.prepare_journal_receipt(canonical(transport_row(stored)))) == first
+        assert json.loads(bezalel_control.prepare_journal_receipt(canonical(transport_row(stored)))) == first
     import json
 
     body = json.dumps(event(), indent=2, ensure_ascii=False)
@@ -237,7 +237,7 @@ def test_canonical_unicode_timezone_and_direct_noncanonical_rejection(databases)
 def test_a_run_submitted_without_the_journal_is_refused_and_left_unchanged(
     databases, tmp_path
 ):
-    from edgar_warehouse.bookkeeping.clean.config import digest
+    from bezalel.bookkeeping.clean.config import digest
     from tests.integration.test_configured_bookkeeping_postgres import submit
 
     book, rid, _, _ = submit(databases, tmp_path, count=1)
@@ -267,7 +267,7 @@ def test_a_run_submitted_without_the_journal_is_refused_and_left_unchanged(
 def test_cli_delivery_recovery_reports_pending_without_executing_work(
     databases, tmp_path, monkeypatch, capsys
 ):
-    from edgar_warehouse.cli import main
+    from bezalel.cli import main
     from tests.integration.test_configured_bookkeeping_postgres import complete, submit
 
     book, rid, _, _ = submit(databases, tmp_path, count=1)
@@ -280,12 +280,12 @@ def test_cli_delivery_recovery_reports_pending_without_executing_work(
         raise ConnectionError("offline")
 
     monkeypatch.setattr(
-        "edgar_warehouse.change_journal.store.ChangeJournal.append", unavailable
+        "bezalel.change_journal.store.ChangeJournal.append", unavailable
     )
     assert main(["change-journal", "recover", "bookkeeping", rid, "--limit", "1"]) == 3
     assert book.status(rid)["pending_deliveries"] == 1
     monkeypatch.setattr(
-        "edgar_warehouse.change_journal.store.ChangeJournal.append",
+        "bezalel.change_journal.store.ChangeJournal.append",
         lambda self, value: original(value),
     )
     assert main(["change-journal", "recover", "bookkeeping", rid, "--limit", "1"]) == 0
@@ -298,7 +298,7 @@ def test_bookkeeping_producer_timezone_retains_identical_retry_receipt(
     databases, tmp_path
 ):
     from sqlalchemy import create_engine
-    from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
+    from bezalel.bookkeeping.clean.engine import Bookkeeping
     from tests.integration.test_configured_bookkeeping_postgres import complete, submit
 
     timezone_engine = create_engine(
@@ -353,10 +353,10 @@ def test_found_names_only_the_recorded_keys_of_its_producer_by_the_index(databas
         databases.ledger.found("fixture", ["k"] * (FOUND_LIMIT + 1))
     # The bound now belongs to the native preparation shared by all engines.
     assert databases.ledger.found("fixture", ["k"] * FOUND_LIMIT) == set()
-    import edgar_control
+    import bezalel_control
     with pytest.raises(ValueError, match="at most"):
-        edgar_control.prepare_journal_read(canonical({"operation":"found","producer":"fixture","keys":["k"]*(FOUND_LIMIT+1)}))
-    from edgar_warehouse.change_journal.storage import find_keys_statement
+        bezalel_control.prepare_journal_read(canonical({"operation":"found","producer":"fixture","keys":["k"]*(FOUND_LIMIT+1)}))
+    from bezalel.change_journal.storage import find_keys_statement
     with databases.ledger_admin.begin() as conn:
         # Explain the same statement the live transport executes, rather than a copy.
         query = find_keys_statement(databases.ledger.engine,"fixture",keys)

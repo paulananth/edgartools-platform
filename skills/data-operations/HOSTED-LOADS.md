@@ -29,10 +29,10 @@ operator, so a worker file or logins secret naming a former account's instance s
 policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed tables. A fact that
 cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
 - **`REFERENCE` fails (silver holds fewer tables than specs):** a spec merged to `main` is registered in the hosted store by
-  `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/deployer.env` (it prints table names only; an unchanged spec prints
+  `bash infra/scripts/deploy-silver.sh ~/.config/bezalel/hosted/deployer.env` (it prints table names only; an unchanged spec prints
   `unchanged`). Run it from a worktree synced with `uv sync --extra mdm --extra s3`.
 - **A load stops with `silver.<table> holds another spec`:** a changed silver spec (a column or a definition) is registered before the
-  load by the same `deploy-silver.sh ~/.config/edgartools/hosted/deployer.env`; a load creates and changes no table.
+  load by the same `deploy-silver.sh ~/.config/bezalel/hosted/deployer.env`; a load creates and changes no table.
 - **`MIRRORED` fails with `missing:` tables:** the record lists tables the mirror lacks. Register their specs first (they must exist
   in `data`), then add them by [Add a table to the existing mirror](../data-platform/HOSTED-MIRRORING.md#add-a-table-to-the-existing-mirror).
   A source that adds specs therefore ends with both steps before its hosted load.
@@ -44,7 +44,7 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   method or an unknown normalizer on today's `main` is a stale engine, not a data fault: rebuild, then run the gate again.
 - **A load that ends at once after a reset has read a stale state file.** The state file's `chain store` line names the store and the database's
   generation; a file with an old marker, or none, is set aside (kept, renamed). A load that ran no subpipeline and printed `chain done` is the sign.
-- **`EDGAR_WAREHOUSE` names the executable** (`.venv/bin/edgar-warehouse`), never its folder ("Permission denied" on every subpipeline).
+- **`BEZALEL` names the executable** (`.venv/bin/bezalel`), never its folder ("Permission denied" on every subpipeline).
 - **Mount every folder a run's documents live in.** A run driven again reads its frozen rules and input manifests from the manifest root
   (`BOOKKEEPING_MANIFEST_ROOT` in `worker.env`); unmounted, the engine says "Corrupt control document": check the mounts first. The logins and
   captures are mounted read-only; the stores folder, `LOGS` and the manifest root are written. A forced or killed load leaves unfinished

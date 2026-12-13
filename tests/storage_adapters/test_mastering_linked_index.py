@@ -7,9 +7,9 @@ from contextlib import contextmanager
 
 import pytest
 
-from edgar_warehouse.mastering import links, merge, store as stores
-from edgar_warehouse.mdm.evidence import assertion, subject_key
-from edgar_warehouse.mastering.store import open_store
+from bezalel.mastering import links, merge, store as stores
+from bezalel.mdm.evidence import assertion, subject_key
+from bezalel.mastering.store import open_store
 from tests.storage_adapters.test_mastering import AS_OF, COMPANY, NPORT, POLICY, SECURITY, SEC, record
 
 

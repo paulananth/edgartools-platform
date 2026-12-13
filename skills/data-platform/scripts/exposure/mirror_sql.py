@@ -31,7 +31,7 @@ from pathlib import Path
 
 import yaml
 
-RULES = Path(os.environ.get("EDGAR_RULES_ROOT") or Path(__file__).resolve().parents[4] / "install" / "rules")
+RULES = Path(os.environ.get("BEZALEL_RULES_ROOT") or Path(__file__).resolve().parents[4] / "install" / "rules")
 SOURCES = RULES.parent / "sources"  # the managed mirror record is part of the source mapping
 MANAGED = SOURCES / "managed-mirror.yaml"
 EXPOSURE = SOURCES.parent / "destination" / "authorised_data_sharing.yaml"
@@ -45,7 +45,7 @@ def load(path: Path) -> dict:
 
 def load_list(path: Path) -> dict:
     """A shared list with each ark's part (`<name>.<ark>.yaml` beside it)."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     return files.combined(path)
 

@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.mastering import links, store as stores
-from edgar_warehouse.mastering.store import open_store
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer.cli import spec_file
+from bezalel.mastering import links, store as stores
+from bezalel.mastering.store import open_store
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer.cli import spec_file
 
 SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-set-aside.yaml"
 HELD = "select namespace, value, source_code, reason, probable_kind from {table} order by 1, 2, 3"

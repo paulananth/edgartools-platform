@@ -4,9 +4,9 @@ from copy import deepcopy
 
 import pytest
 
-from edgar_warehouse.mdm.activation import activated, check_policy
-from edgar_warehouse.mdm.primitives import UnknownPrimitive
-from edgar_warehouse.mdm.store import Conflict
+from bezalel.mdm.activation import activated, check_policy
+from bezalel.mdm.primitives import UnknownPrimitive
+from bezalel.mdm.store import Conflict
 
 
 RULE = {

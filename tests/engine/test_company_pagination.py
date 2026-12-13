@@ -3,10 +3,10 @@ import json
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers import source_read, source_combine, mdm_prepare
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers import source_read, source_combine, mdm_prepare
 from tests.support.exact import require_tables
 from tests.engine.test_company_preparation import filing_row
 from tests.engine.test_source_combine import envelope, group, join, plan, table

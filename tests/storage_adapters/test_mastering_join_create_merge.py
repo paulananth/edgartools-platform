@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from edgar_warehouse.mastering import merge
+from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import (AS_OF, COMPANY, FIGI, GLEIF, NPORT, POLICY, SECURITY, SEC, figi, live,
                                                    masters, opened, record)
 

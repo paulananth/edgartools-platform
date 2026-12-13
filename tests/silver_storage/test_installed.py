@@ -25,7 +25,7 @@ def test_installed_normal_silver_caller(installed, database_factory, mode):
         environment = {"DATA_URL": duty_url(runtime, "silver")}
         program = '''
 import json, sys
-from edgar_warehouse.cli import main
+from bezalel.cli import main
 command = json.load(sys.stdin)
 sys.exit(main(command))
 '''
@@ -48,9 +48,9 @@ import json, sys
 from datetime import timedelta
 from decimal import Decimal
 from sqlalchemy import inspect, select
-from edgar_warehouse.database_connections import store_engine
-from edgar_warehouse.silver_writer.relational import DatabaseSink
-from edgar_warehouse.silver_writer.tables import data_table
+from bezalel.database_connections import store_engine
+from bezalel.silver_writer.relational import DatabaseSink
+from bezalel.silver_writer.tables import data_table
 engine = store_engine("silver")
 try:
     spec = DatabaseSink(engine).spec("invented_installed_rows")

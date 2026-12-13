@@ -45,7 +45,7 @@ layers:
 # A load mode of append keeps every row (history); the others hold the current rows. A silver row finds
 # its master by a join on master_binding.
 #
-# MDM: its two final tables (edgar_warehouse/mastering/schema/postgresql.sql), which carry no comments,
+# MDM: its two final tables (bezalel/mastering/schema/postgresql.sql), which carry no comments,
 # so their definitions are here. The other mastering_* tables are working tables: source records,
 # reviews, decisions, lookups and progress.
 tables:

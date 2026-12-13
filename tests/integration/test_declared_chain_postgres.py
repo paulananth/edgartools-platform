@@ -13,13 +13,13 @@ from uuid import uuid4
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.mdm.target_manifest import write_manifest
-from edgar_warehouse.rules import files
-from edgar_warehouse.workers import mdm_prepare, source_combine, source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.mdm.target_manifest import write_manifest
+from bezalel.rules import files
+from bezalel.workers import mdm_prepare, source_combine, source_read
 from tests.integration import test_openfigi_security as figi
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support import source_chain as chain
@@ -134,7 +134,7 @@ def test_the_declared_chain_gives_the_hand_built_chains_records(databases, tmp_p
     # The SEC's ticker file names one CIK for EXA, two for EXD and one for EX-J, which the record writes EXJ
     # (ticket 248): the Securities of EXA and EXJ are issued by that SEC Company from the file's date, the one of EXD
     # by none, and no other Security states an issuer.
-    from edgar_warehouse.mdm.evidence import subject_key
+    from bezalel.mdm.evidence import subject_key
 
     def ticker(record):
         value = record["identifiers"].get("ticker")

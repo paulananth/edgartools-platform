@@ -3,8 +3,8 @@
 import copy
 from datetime import UTC, datetime
 
-from edgar_warehouse.mdm.adapters import normalize as _normalize
-from edgar_warehouse.rules import files as rules_files
+from bezalel.mdm.adapters import normalize as _normalize
+from bezalel.rules import files as rules_files
 
 
 SOURCE_CODE = "sec.company.v1"

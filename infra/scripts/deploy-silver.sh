@@ -23,7 +23,7 @@ set -a; . "$env_file"; set +a
 # A file without the data database's URL stops at `silver init`, which names the setting.
 
 cd "$root"
-run() { uv run --no-sync edgar-warehouse "$@"; }
+run() { uv run --no-sync bezalel "$@"; }
 
 run silver init --runtime-role silver_runtime >/dev/null
 run ark assemble >/dev/null  # the install: the core's specs and every ark's

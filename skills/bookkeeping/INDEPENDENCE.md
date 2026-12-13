@@ -23,7 +23,7 @@ Control holds no callback registry, per-source, MDM or source-input modules,
 acquisition or source-evidence callbacks, or Journal branches on operation
 names. Control hands out task envelopes and accepts workers' check
 reports (`bookkeeping claim`, `renew`, `report`, `fail`, `finalize`); workers run as their own processes
-(`edgar-warehouse workers`).
+(`bezalel workers`).
 
 | Gate | State |
 | --- | --- |
@@ -33,7 +33,7 @@ reports (`bookkeeping claim`, `renew`, `report`, `fail`, `finalize`); workers ru
 | 4. Recovery: lost acknowledgement, crash after commit, lease expiry, changed runtime, Journal outage | Lost acknowledgement, crash after commit, Journal outage, a changed runtime and resource checkpoints across runs are covered. A lease lapsing before the report refuses it, and the next attempt completes the unit (`test_a_lease_lapsing_*`) |
 
 A kind or source whose step has no worker profile yet (no key in `PROFILES`,
-`edgar_warehouse/workers/__init__.py`) is reported unsupported, naming the
+`bezalel/workers/__init__.py`) is reported unsupported, naming the
 ticket that builds it; never add a callback back into control.
 
 ## Audit and qualification
@@ -42,7 +42,7 @@ Inspect actual construction and transitive imports, not only operation names:
 
 ```bash
 rg -n 'loaders|parsers|silver|mdm|<each source or kind module name>|Capability|registry|importlib|__import__' \
-  edgar_warehouse/bookkeeping skills/bookkeeping
+  bezalel/bookkeeping skills/bookkeeping
 ```
 
 Search matches guide inspection; absence of a match is not proof. Before

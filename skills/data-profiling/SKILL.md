@@ -155,7 +155,7 @@ database location; retain the capture hashes. Bring the existing `mdm-kinds`,
 the declared identifier types (`rules/identifiers/*.yaml`, the only place an
 identifier's format is written) to check against measured identifier shapes, and the
 intended `--limit-gb`, `--sample` and `--seed` settings. Read the kinds with
-`edgar-warehouse context mdm-kinds`. Hashes are recorded by `run` in
+`bezalel context mdm-kinds`. Hashes are recorded by `run` in
 `dataset.profiled_with`; do not substitute a provider lookup for a missing
 capture.
 
@@ -346,12 +346,12 @@ uv run --with duckdb --with pyyaml python profile_data.py --help
   one is read once into a seeded sample, then read again in full for its key
   candidates. The run prints the estimate before it starts.
 - **Kinds:** pass the master kinds that already exist, read from the RDM code
-  set `mdm-kinds` (`edgar-warehouse context mdm-kinds`), and check a few of the
-  part's names with `edgar-warehouse context <kind> --search "<words>"`, so a
+  set `mdm-kinds` (`bezalel context mdm-kinds`), and check a few of the
+  part's names with `bezalel context <kind> --search "<words>"`, so a
   matching part is not proposed as new. See "Identify an MDM kind" below.
 - **Code sets:** before proposing a code list as new reference data, look for
-  it: `edgar-warehouse rdm list`, then
-  `edgar-warehouse context <code set> --search "<a label>"` on a few of its
+  it: `bezalel rdm list`, then
+  `bezalel context <code set> --search "<a label>"` on a few of its
   values.
 
 ## Identify an MDM kind
@@ -443,7 +443,7 @@ that matter most:
   proposed set, with every column that uses it (see "Reference data", below).
 - **catalog:** once approved, `profile_data.py catalog --findings <folder>/findings.yaml
   --out sources/<source>/profile.yaml` writes the public summary; the
-  Data Catalog (`edgar-warehouse rules catalog`) shows it as the `silver` and
+  Data Catalog (`bezalel rules catalog`) shows it as the `silver` and
   `rdm` databases. It holds names, types and counts only: never an example, a
   top value or a check's values, since the repository is public.
   A table onboarding registers (`sources/<source>/silver-*.yaml`, what

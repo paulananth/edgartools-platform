@@ -1,4 +1,4 @@
-"""Real PG16: `rdm.code_context` and `edgar-warehouse context <code_set>` (profiling ticket 05, RDM part).
+"""Real PG16: `rdm.code_context` and `bezalel context <code_set>` (profiling ticket 05, RDM part).
 
 The view's migration (002) upgrades a populated RDM database. A code comes
 back named, with its meaning, its place in the hierarchy, the code sets it
@@ -17,12 +17,12 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse import context
-from edgar_warehouse.context import LIMIT_BYTES, ContextError
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rdm import database
-from edgar_warehouse.rdm.context import CodeContext
-from edgar_warehouse.rdm.store import RDM
+from bezalel import context
+from bezalel.context import LIMIT_BYTES, ContextError
+from bezalel.control_contract import Blocked
+from bezalel.rdm import database
+from bezalel.rdm.context import CodeContext
+from bezalel.rdm.store import RDM
 from tests.integration.test_rdm_postgres import OPERATOR, _import, server
 
 
@@ -109,7 +109,7 @@ def test_a_code_comes_back_named_with_its_path_crosswalk_and_pin(published):
     assert deep["used_in"] == [] and "used_in" not in ask(engine, "test-sector", "F11")
     with pytest.raises(ContextError, match="no code 'ZZ'") as error:
         ask(engine, "sec-place-codes", "ZZ")
-    assert error.value.command == "edgar-warehouse context sec-place-codes --search ZZ"
+    assert error.value.command == "bezalel context sec-place-codes --search ZZ"
     with pytest.raises(ContextError, match="--hops and --type are for relationships"):
         ask(engine, "sec-place-codes", "DE", hops=2)
 
@@ -153,7 +153,7 @@ def test_the_command_reads_a_code_set_from_rdm_and_never_prints_the_address(publ
     out = capsys.readouterr().out
     assert json.loads(out)["name"] == "DELAWARE" and "test@" not in out
     assert context._handle(args("no-such-set", "X")) == 2
-    assert json.loads(capsys.readouterr().out)["try"] == "edgar-warehouse rdm list"
+    assert json.loads(capsys.readouterr().out)["try"] == "bezalel rdm list"
     monkeypatch.delenv("DATA_URL")
     assert context._handle(args("compnay", "X")) == 2
     error = json.loads(capsys.readouterr().out)["error"]

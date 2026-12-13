@@ -17,12 +17,12 @@ from pathlib import Path
 
 import ijson
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules.source_engine import stream_json_array
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules.source_engine import stream_json_array
 
 
 def implementation_evidence():
-    from edgar_warehouse.rules import source_engine
+    from bezalel.rules import source_engine
     paths = [Path(__file__), *source_engine.runtime_files()]
     return [{"path": str(path.resolve()), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()} for path in paths]
 

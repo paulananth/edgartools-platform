@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import create_engine
 
-from edgar_warehouse.mdm.store import register_policy
+from bezalel.mdm.store import register_policy
 from tests.integration import test_mdm_postgres as core
 from tests.support.relationship_types import with_relationship_types
 

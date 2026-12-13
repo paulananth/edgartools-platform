@@ -12,6 +12,6 @@ def test_the_context_defines_silver_landing_beside_the_source_extract():
 
 
 def test_the_landing_worker_names_no_reading_apart_from_its_module_import():
-    text = (ROOT / "edgar_warehouse" / "workers" / "silver_land.py").read_text(encoding="utf-8")
+    text = (ROOT / "bezalel" / "workers" / "silver_land.py").read_text(encoding="utf-8")
     prose = text.replace("source_readings", "")
     assert "reading" not in prose.lower(), "a Source Extract, never a reading (CONTEXT.md)"

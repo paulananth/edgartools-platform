@@ -7,8 +7,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from edgar_warehouse.mastering import lookups, merge, store as stores
-from edgar_warehouse.mastering.store import open_store
+from bezalel.mastering import lookups, merge, store as stores
+from bezalel.mastering.store import open_store
 from tests.storage_adapters.test_mastering import FIGI, SECURITY, record
 from tests.support.masters import figi
 

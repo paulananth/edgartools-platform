@@ -53,12 +53,12 @@ The current `mdm_company` record contains:
 | `valid_from`, `valid_to` | Current golden-record validity |
 
 These fields are defined by the
-[`mdm_company` schema](../../edgar_warehouse/mdm/migrations/001_initial_schema.sql)
+[`mdm_company` schema](../../bezalel/mdm/migrations/001_initial_schema.sql)
 and ORM
-([`MdmCompany`](../../edgar_warehouse/mdm/database.py)). The resolver matches
+([`MdmCompany`](../../bezalel/mdm/database.py)). The resolver matches
 CIK exactly before its existing fuzzy-name fallback and notes that the SEC
 company source has no parent-CIK field today
-([`CompanyResolver`](../../edgar_warehouse/mdm/resolvers/company.py)).
+([`CompanyResolver`](../../bezalel/mdm/resolvers/company.py)).
 
 Use the following existing evidence without changing its authority:
 
@@ -76,9 +76,9 @@ Use the following existing evidence without changing its authority:
   quarantine state, and per-run identity.
 
 The existing run binding is defined in
-[`019_mdm_run_identity.sql`](../../edgar_warehouse/mdm/migrations/019_mdm_run_identity.sql),
+[`019_mdm_run_identity.sql`](../../bezalel/mdm/migrations/019_mdm_run_identity.sql),
 and the relationship temporal contract is defined in
-[`006_relationship_temporal_contract.sql`](../../edgar_warehouse/mdm/migrations/006_relationship_temporal_contract.sql).
+[`006_relationship_temporal_contract.sql`](../../bezalel/mdm/migrations/006_relationship_temporal_contract.sql).
 
 ### Exact GLEIF comparison fields
 
@@ -449,7 +449,7 @@ The production candidate stays within the repository's active AWS path:
 
 ```text
 GLEIF Golden Copy full + deltas
-  -> edgar-warehouse CLI in an operator-deployed ECS Fargate task
+  -> bezalel CLI in an operator-deployed ECS Fargate task
   -> immutable S3 bronze objects + checksum/source manifest
   -> validated normalized snapshot artifacts
   -> read-only comparison / candidate generation
