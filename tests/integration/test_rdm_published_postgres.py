@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.rdm import database
-from edgar_warehouse.rdm.store import RDM
+from bezalel.rdm import database
+from bezalel.rdm.store import RDM
 from tests.integration.test_rdm_postgres import OPERATOR, server
 
 CODES = [{"code": "F", "label": "Finance"}, {"code": "F1", "label": "Banks", "parent_code": "F"}]

@@ -7,9 +7,9 @@ with that reason, and creates no golden record; a decidable record of the same s
 
 import pytest
 
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.mdm.evidence import deferred_record
-from edgar_warehouse.rules import files
+from bezalel.mdm import adapters
+from bezalel.mdm.evidence import deferred_record
+from bezalel.rules import files
 from tests.storage_adapters.test_mastering import AS_OF, POLICY, opened, merge
 
 PUBLICATION = {"publication_key": "invented", "revision": 1, "artifact_sha256": "a" * 64, "member": "invented"}

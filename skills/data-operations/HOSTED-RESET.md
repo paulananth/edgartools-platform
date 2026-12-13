@@ -63,18 +63,18 @@ unchanged.
 - Rehearsal: before first production use, qualify on a disposable source and mirror ([isolated qualification](../data-platform/SINGLE-DATABASE-ICEBERG.md)), or record the operator's waiver. If the scripts cannot be pointed at the disposable target, say so and ask for the waiver. A waiver never skips preflight, plan review, suspension or readback.
 
 ```bash
-STORES_DIR="$HOME/.config/edgartools/hosted"
+STORES_DIR="$HOME/.config/bezalel/hosted"
 export STORES="$STORES_DIR" STORES_FOLDER="$STORES_DIR"
 set +x; set -a; . "$STORES_DIR/owner.env"; set +a
 OPS="<data-operations skill>/scripts"          # installed skill folders; in a checkout, skills/data-operations and skills/data-platform
 EXPO="<data-platform skill>/scripts/exposure"
 MS="uv run --no-sync python $EXPO/mirror_sql.py"      # prints SQL
 MR="uv run --no-sync python $EXPO/mirror_run.py"      # runs SQL from stdin as the mirror operator
-CLEAR="uv run --no-sync edgar-warehouse hosted-store-clear-progress"
+CLEAR="uv run --no-sync bezalel hosted-store-clear-progress"
 ```
 
 Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
-`uv run --no-sync edgar-warehouse hosted-store-clear-preview --run-id "$RUN_ID" --stores-folder "$STORES_DIR"`.
+`uv run --no-sync bezalel hosted-store-clear-preview --run-id "$RUN_ID" --stores-folder "$STORES_DIR"`.
 
 ## Steps
 

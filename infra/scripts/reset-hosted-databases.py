@@ -35,6 +35,8 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
+from bezalel.config_home import config_home
+
 # The data database (mdm, rdm, silver) and the control database (bookkeeping, change_journal). The config database (rules) is
 # never reset: it says how the data is processed, and a reload needs it.
 DATABASES = ("data", "control")
@@ -68,7 +70,7 @@ def sign_off(path: Path, words: str, dropped: dict, sessions_to_disconnect: dict
 
 
 def approvals_log() -> Path:
-    folder = os.environ.get("STORES_FOLDER") or Path.home() / ".config" / "edgartools" / "hosted"
+    folder = os.environ.get("STORES_FOLDER") or config_home() / "hosted"
     return Path(folder) / "reinit-approvals.log"
 
 
@@ -119,7 +121,7 @@ def main() -> int:
     if args.words is not None and not args.words.strip():
         print("--words must hold the operator's exact approval.", file=sys.stderr)
         return 2
-    from edgar_warehouse.database_connections import instance_url
+    from bezalel.database_connections import instance_url
 
     try:
         url = instance_url()

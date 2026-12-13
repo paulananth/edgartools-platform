@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 
 import pytest
-from edgar_warehouse.control_contract import digest
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.rules import files, source_engine
+from bezalel.control_contract import digest
+from bezalel.mdm import adapters
+from bezalel.rules import files, source_engine
 from tests.support import recorded
 
 
@@ -146,9 +146,9 @@ def test_unused_mapping_expressions_are_validated_before_fields_projection():
 @pytest.mark.parametrize('part',['adapter','mapping','engine','steps','native','identity','survivorship','evidence'])
 def test_mdm_worker_runtime_pins_configured_mapping_dependencies(part,monkeypatch):
     from pathlib import Path
-    from edgar_warehouse.workers import mastering_merge,source_mapping
-    from edgar_warehouse.workers.__main__ import runtime
-    from edgar_warehouse.mdm import identity, survivorship, evidence
+    from bezalel.workers import mastering_merge,source_mapping
+    from bezalel.workers.__main__ import runtime
+    from bezalel.mdm import identity, survivorship, evidence
     paths={**{m.__name__.rsplit('.',1)[1]:Path(m.__file__) for m in (identity,survivorship,evidence)},
            'adapter':Path(adapters.__file__),'mapping':Path(source_mapping.__file__),
            **dict(zip(('engine','steps','native'),source_engine.runtime_files(),strict=True))}

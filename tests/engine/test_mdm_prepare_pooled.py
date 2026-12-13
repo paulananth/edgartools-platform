@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
-from edgar_warehouse.workers import mdm_prepare, source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
+from bezalel.workers import mdm_prepare, source_read
 
 CONTRACT = files.load(Path(__file__).parent / "fixtures/object-records.yaml")
 KEYS = {"table": "rows", "record_column": "record", "dataset": "fixture.objects", "policy": "0" * 64, "processing": "p" * 64,

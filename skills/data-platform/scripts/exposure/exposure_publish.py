@@ -36,8 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # the sibling exposure
 
 from exposure_manifest import validate_manifest  # noqa: E402
 
-from edgar_warehouse.rules import catalog  # noqa: E402
-from edgar_warehouse.rules.catalog import fqn  # noqa: E402
+from bezalel.rules import catalog  # noqa: E402
+from bezalel.rules.catalog import fqn  # noqa: E402
 
 QUALIFIED_VERSIONS = frozenset({"2.0.7"})
 EXPOSURE = "exposure"

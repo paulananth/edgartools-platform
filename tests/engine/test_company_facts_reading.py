@@ -11,8 +11,8 @@ from decimal import Decimal
 
 import pytest
 
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 CONTRACT = files.load(files.sources_root() / "sec.company-facts" / "facts.yaml")
 TAXONOMIES = ["cef", "dei", "ecd", "ffd", "fnd", "ifrs-full", "invest", "rxp", "srt", "us-gaap", "us-gaap-ebp", "vip"]

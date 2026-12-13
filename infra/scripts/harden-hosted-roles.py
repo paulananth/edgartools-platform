@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--confirm", action="store_true", help="Apply the differences (without it, only list them)")
     args = parser.parse_args(argv)
-    from edgar_warehouse.database_connections import instance_url
+    from bezalel.database_connections import instance_url
 
     try:
         url = instance_url()

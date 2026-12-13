@@ -14,10 +14,10 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
-from edgar_warehouse import ark
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.mdm.store import Conflict, protected_change
-from edgar_warehouse.rules import files
+from bezalel import ark
+from bezalel.control_contract import Blocked
+from bezalel.mdm.store import Conflict, protected_change
+from bezalel.rules import files
 
 
 def installed_path(path: str) -> str:

@@ -352,7 +352,7 @@ source key (`columns: [<source_key>]`); a key column is never empty
 that two sources share never resolves to the wrong master (ticket 06; added
 2026-10-08, a change to the approved spec).
 
-The writer (`edgar-warehouse silver`) adds a `loaded_at` column when `as_at` is
+The writer (`bezalel silver`) adds a `loaded_at` column when `as_at` is
 `loaded_at`, and lands each delivery as its load mode says: `append` refuses a
 changed row under a landed key, `upsert` updates changed rows, `snapshot` also
 removes rows the delivery no longer holds. A rerun of the same delivery changes

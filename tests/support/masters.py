@@ -6,10 +6,10 @@ import json
 from collections import defaultdict
 from contextlib import contextmanager
 
-from edgar_warehouse.mastering import links as link_builder, lookups, merge, reads
-from edgar_warehouse.mastering.store import open_store
-from edgar_warehouse.mdm.identifier_types import TYPES
-from edgar_warehouse.rules import files
+from bezalel.mastering import links as link_builder, lookups, merge, reads
+from bezalel.mastering.store import open_store
+from bezalel.mdm.identifier_types import TYPES
+from bezalel.rules import files
 
 AS_OF = "2026-11-06T12:00:00+00:00"
 

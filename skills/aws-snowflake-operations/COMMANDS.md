@@ -24,8 +24,8 @@ export AWS_DEFAULT_REGION=us-east-1  # infra is us-east-1, not the default us-ea
 uv sync --extra s3 --extra mdm-runtime
 
 # CLI: start with doctor (the data-platform skill, Setup)
-edgar-warehouse --help
-edgar-warehouse doctor
+bezalel --help
+bezalel doctor
 
 # Terraform — AWS infra
 cd infra/terraform/accounts/prod

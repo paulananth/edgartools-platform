@@ -14,8 +14,8 @@ import zipfile
 from pathlib import Path
 
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
 from tests.integration import test_nport_link_start as nport
 from tests.support import masters, source_chain as chain
 

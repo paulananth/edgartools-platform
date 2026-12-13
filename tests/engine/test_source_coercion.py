@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 from tests.support.sec_rows import filing_row
 
 CONTRACT = Path(__file__).parent / 'fixtures/filing-complete.yaml'

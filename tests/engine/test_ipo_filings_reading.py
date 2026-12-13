@@ -5,8 +5,8 @@ import json
 
 import yaml
 
-from edgar_warehouse.rules.source_engine import SourceEngine
-from edgar_warehouse.rules import files
+from bezalel.rules.source_engine import SourceEngine
+from bezalel.rules import files
 
 FOLDER = files.sources_root() / "sec.ipo"
 CONTRACT = yaml.safe_load((FOLDER / "ipo-filings.yaml").read_text())

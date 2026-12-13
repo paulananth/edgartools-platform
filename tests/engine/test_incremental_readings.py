@@ -5,8 +5,8 @@ from urllib.parse import urlparse
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_readings
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_readings
 from tests.engine.test_partitioned_reading_consumers import stream
 
 
@@ -91,7 +91,7 @@ def test_incremental_index_cap_does_not_tighten_materialized_loader(tmp_path):
     ref = stream(store, tmp_path / "source")
     inline, _ = source_readings.load(ref, store, max_bytes=32 * 1024**2, max_rows=2000)
     # Whitespace is valid JSON and makes the old caller budget observable.
-    from edgar_warehouse.control_contract import canonical
+    from bezalel.control_contract import canonical
     data = canonical(inline).encode() + b" " * source_readings.INDEX_BYTES
     large = store.put_bytes((tmp_path / "large.json").as_uri(), data)
     loaded, size = source_readings.load(large, store, max_bytes=len(data), max_rows=2000)

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "skills" / "data-platform" / "scripts"))
 
-from edgar_warehouse.gold import views  # noqa: E402
+from bezalel.gold import views  # noqa: E402
 
 
 def measure(measures: dict, run) -> list[dict]:

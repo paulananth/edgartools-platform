@@ -11,14 +11,14 @@ import json
 import pytest
 from sqlalchemy import create_engine, text
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rules import files
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer import derived
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.silver_writer.sink import PostgresSink
-from edgar_warehouse.silver_writer.writer import land
-from edgar_warehouse.workers import silver_derive
+from bezalel.control_contract import Blocked
+from bezalel.rules import files
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer import derived
+from bezalel.silver_writer.cli import spec_file
+from bezalel.silver_writer.sink import PostgresSink
+from bezalel.silver_writer.writer import land
+from bezalel.workers import silver_derive
 from tests.integration import test_company_line_item_silver as line_tests
 from tests.integration import test_company_measure_silver as measure_tests
 from tests.integration.test_silver_land_worker_postgres import Artifacts
@@ -154,7 +154,7 @@ def test_a_snapshot_delivery_of_some_companies_removes_the_others(silver_store):
 
 def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, monkeypatch):
     """`silver links`: the table built whole from the stored records, each build given the last one's links."""
-    from edgar_warehouse.mastering import links, store as stores
+    from bezalel.mastering import links, store as stores
 
     admin, _ = postgres
     edge = {"relationship_id": "invented", "type": "ISSUED_BY", "scope": "invented", "source_id": "a", "target_id": "b",
@@ -174,8 +174,8 @@ def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, 
         stores.install(owner, runtime_role=RUNTIME)  # the binding is built by a statement over the mdm tables (none hold a record here)
         monkeypatch.setattr(links, "portions", portions)
         monkeypatch.setattr(stores, "open_store", lambda engine: Master2())
-        monkeypatch.setattr("edgar_warehouse.rules.registry.engine", lambda: Rules())
-        monkeypatch.setattr("edgar_warehouse.rules.registry.policy", lambda conn, digest: {"relationships": {}})
+        monkeypatch.setattr("bezalel.rules.registry.engine", lambda: Rules())
+        monkeypatch.setattr("bezalel.rules.registry.policy", lambda conn, digest: {"relationships": {}})
         progress = []
         first = links.build(runtime, MasterPolicy(), "invented", "2026-11-06T00:00:00+00:00", progress=progress.append)
         phases = [line.split(" (elapsed", 1)[0] for line in progress]
@@ -192,7 +192,7 @@ def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, 
 
 def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full_one_is_never_emptied(postgres, monkeypatch):
     """A first load can make no link (its links wait for other sources): its binding is still built."""
-    from edgar_warehouse.mastering import links, store as stores
+    from bezalel.mastering import links, store as stores
 
     admin, _ = postgres
     edge = {"relationship_id": "invented", "type": "ISSUED_BY", "scope": "invented", "source_id": "a", "target_id": "b",
@@ -207,8 +207,8 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
         stores.install(owner, runtime_role=RUNTIME)
         monkeypatch.setattr(links, "portions", lambda db, policy, as_of, last, spool, *, report: iter([(list(made), {"unresolved_endpoint": 1})]))
         monkeypatch.setattr(stores, "open_store", lambda engine: Master2())
-        monkeypatch.setattr("edgar_warehouse.rules.registry.engine", lambda: Rules())
-        monkeypatch.setattr("edgar_warehouse.rules.registry.policy", lambda conn, digest: {"relationships": {}})
+        monkeypatch.setattr("bezalel.rules.registry.engine", lambda: Rules())
+        monkeypatch.setattr("bezalel.rules.registry.policy", lambda conn, digest: {"relationships": {}})
         build = lambda: links.build(runtime, MasterPolicy(), "invented", "2026-11-06T00:00:00+00:00")
         assert build() == {"table": "relationship", "links": 0, "rows": 0, "bindings": 0, "set_aside": 0,
                            "waiting": {"unresolved_endpoint": 1}}
@@ -224,8 +224,8 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
 def test_a_links_build_whose_inputs_and_tables_are_unchanged_does_nothing_and_any_change_builds_again(postgres, monkeypatch):
     """The second build over the same stored records, policy and day reads nothing and writes nothing; a new record or an
     altered table builds again."""
-    from edgar_warehouse.mastering import links, merge, store as stores
-    from edgar_warehouse.mastering.store import open_store
+    from bezalel.mastering import links, merge, store as stores
+    from bezalel.mastering.store import open_store
     from tests.storage_adapters.test_mastering import COMPANY, SEC, record
 
     admin, _ = postgres
@@ -245,8 +245,8 @@ def test_a_links_build_whose_inputs_and_tables_are_unchanged_does_nothing_and_an
             silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
         stores.install(owner, runtime_role=RUNTIME)
         monkeypatch.setattr(links, "portions", portions)
-        monkeypatch.setattr("edgar_warehouse.rules.registry.engine", lambda: Rules())
-        monkeypatch.setattr("edgar_warehouse.rules.registry.policy", lambda conn, digest: {"relationships": {}})
+        monkeypatch.setattr("bezalel.rules.registry.engine", lambda: Rules())
+        monkeypatch.setattr("bezalel.rules.registry.policy", lambda conn, digest: {"relationships": {}})
         day = "2026-11-06T00:00:00+00:00"
 
         def build(when=day):

@@ -8,11 +8,11 @@ record is mastered, the link resolves and the golden records are still two, each
 
 import pytest
 
-from edgar_warehouse.mdm.evidence import subject_key
+from bezalel.mdm.evidence import subject_key
 from tests.integration import test_mdm_postgres as core
 from tests.support import gleif_relationship as relationship_fixture
 from tests.support import policy_layers
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 from tests.support import masters
 
 AT = "2026-06-01T00:00:00+00:00"

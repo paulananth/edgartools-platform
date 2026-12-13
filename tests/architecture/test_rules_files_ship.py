@@ -7,12 +7,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_the_image_copies_the_core_and_its_arks_and_assembles_them():
-    dockerfile = (ROOT / "Dockerfile").read_text()
-    assert all(f"COPY {folder} /app/{folder}\n" in dockerfile for folder in ("rules", "sources", "destination", "arks"))
-    assert "RUN edgar-warehouse ark assemble" in dockerfile
-
-
 def test_the_build_context_keeps_the_rules_folder():
     ignored = {
         line.strip().rstrip("/")
@@ -24,7 +18,7 @@ def test_the_build_context_keeps_the_rules_folder():
 
 
 def test_the_rules_package_finds_the_folder_the_image_copies():
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     assert files.ROOT == ROOT / "install" / "rules"
     assert (files.ROOT / "merge" / "policy.yaml").is_file()

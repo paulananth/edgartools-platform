@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers import source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers import source_read
 
 CONTRACT = Path(__file__).parent / "fixtures" / "parallel-filings.yaml"
 

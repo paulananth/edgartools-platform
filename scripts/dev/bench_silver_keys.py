@@ -18,7 +18,7 @@ if mode == "set":
     seen = set(); seen.update(rows())
     digest = hashlib.sha256(json.dumps(sorted(seen), separators=(",", ":")).encode()).hexdigest(); count = len(seen)
 else:
-    from edgar_warehouse.silver_writer.keyset import KeySet
+    from bezalel.silver_writer.keyset import KeySet
     with KeySet() as seen:
         seen.add(rows()); count, digest = seen.summary()
 print(f"{mode:7} {n:>9,} keys  peak {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1048576:7.0f} MB  {time.time()-t:5.1f} s  {digest[:12]}")

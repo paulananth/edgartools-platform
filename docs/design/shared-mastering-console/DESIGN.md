@@ -25,7 +25,7 @@ Each screen shows which question a rule answers.
 
 | Part | Code | The console does |
 | --- | --- | --- |
-| Authoring | `rules/` files, `edgar_warehouse/rules/files.py` | Reads and writes through it |
+| Authoring | `rules/` files, `bezalel/rules/files.py` | Reads and writes through it |
 | Rules in force | `automatic_rules` in `rules/merge/policy.yaml`; a rule listed there with its kind, family, id, version and verdict is allowed | Shows whether each rule is listed. A change in the console never alters a running policy |
 | Check and digest | `files.check_document`, `frozen.of` | Calls them; the browser never decides a file is valid |
 | Registration | `frozen.register` through `rules register` | Nothing; registering stays a command |

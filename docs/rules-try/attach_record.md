@@ -1,6 +1,6 @@
 # Source record binding: attach a source record
 
-This is the "Attach a source record" page of `edgar-warehouse rules try attach_record`. It is about source record binding: a record from a source is attached to a master that already holds one of its identifier values, becomes a new master when none holds it, or goes to review when the choice is not clear. It does not group rows (that page is "Group and attach rows", where "attach" means grouped rows are joined to a row), and it does not combine two existing masters (that decision stays on `rules test`).
+This is the "Attach a source record" page of `bezalel rules try attach_record`. It is about source record binding: a record from a source is attached to a master that already holds one of its identifier values, becomes a new master when none holds it, or goes to review when the choice is not clear. It does not group rows (that page is "Group and attach rows", where "attach" means grouped rows are joined to a row), and it does not combine two existing masters (that decision stays on `rules test`).
 
 Type a short policy, press Show the full rule to see the stored keys beside your words, and press Try to see what each record does. The invented examples below were run on the try page's "Attach a source record" family.
 

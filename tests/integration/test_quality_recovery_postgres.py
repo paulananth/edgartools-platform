@@ -11,8 +11,8 @@ No provider data is read: every document here is invented, and every store is a
 disposable PostgreSQL 16 container.
 """
 from __future__ import annotations
-from edgar_warehouse.rules import frozen
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
 
 import hashlib
 import json
@@ -23,14 +23,14 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.bookkeeping.clean.quality import aggregate
-from edgar_warehouse.mdm import target_manifest
-from edgar_warehouse.rules import files
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.workers import silver_land, source_read
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.bookkeeping.clean.quality import aggregate
+from bezalel.mdm import target_manifest
+from bezalel.rules import files
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer.cli import spec_file
+from bezalel.workers import silver_land, source_read
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.integration.test_silver_writer_postgres import RUNTIME as SILVER_RUNTIME, silver_database
 from tests.support.bookkeeping_protocol import finish

@@ -5,8 +5,8 @@ read (one unit a file), then the five silver landings, with no merge and an empt
 MDM. What is proven is that the silver path needs no MDM run: every landing lands
 its rows, and no master id is written on a row.
 Every name and number is invented."""
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
 import hashlib
 import json
 from copy import deepcopy
@@ -15,13 +15,13 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.mdm import target_manifest
-from edgar_warehouse.rules import files
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.workers import silver_land, source_read
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.mdm import target_manifest
+from bezalel.rules import files
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer.cli import spec_file
+from bezalel.workers import silver_land, source_read
 from tests.engine.test_ownership_readings import filing
 from tests.engine.test_ownership_readings import document, submission
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401

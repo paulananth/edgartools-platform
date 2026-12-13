@@ -3,15 +3,15 @@ requires = ["hatchling>=1.26.3"]
 build-backend = "hatchling.build"
 
 [project]
-name = "edgartools-bookkeeping"
+name = "bezalel-bookkeeping"
 version = "0.1.0"
 description = "Bookkeeping control alone: frozen runs, leases, task envelopes and verified completion"
 requires-python = ">=3.12"
 # Control only (mastering to-do 20b): no loader, parser, Silver, MDM or SEC
 # library. The Change Journal ships as its own wheel.
-# `edgar_warehouse/__init__.py` and `control_contract.py` come with the Journal
+# `bezalel/__init__.py` and `control_contract.py` come with the Journal
 # wheel, so no file belongs to both.
-dependencies = ["edgartools-change-journal", "SQLAlchemy>=2.0.0,<2.1", "psycopg2-binary>=2.9.9", "PyYAML>=6.0.2"]
+dependencies = ["bezalel-change-journal", "SQLAlchemy>=2.0.0,<2.1", "psycopg2-binary>=2.9.9", "PyYAML>=6.0.2"]
 
 [project.optional-dependencies]
 mysql = ["PyMySQL[rsa]>=1.1,<2"]
@@ -19,30 +19,30 @@ mysql = ["PyMySQL[rsa]>=1.1,<2"]
 s3 = ["boto3>=1.34"]
 
 [project.scripts]
-edgar-bookkeeping = "edgar_warehouse.bookkeeping.clean.cli:main"
+bezalel-bookkeeping = "bezalel.bookkeeping.clean.cli:main"
 
 [tool.hatch.build.targets.wheel]
 bypass-selection = true
 
 # Package the canonical implementation; do not keep a second source copy.
 [tool.hatch.build.targets.wheel.force-include]
-"../../edgar_warehouse/bookkeeping/__init__.py" = "edgar_warehouse/bookkeeping/__init__.py"
-"../../edgar_warehouse/bookkeeping/__main__.py" = "edgar_warehouse/bookkeeping/__main__.py"
-"../../edgar_warehouse/bookkeeping/clean/__init__.py" = "edgar_warehouse/bookkeeping/clean/__init__.py"
-"../../edgar_warehouse/bookkeeping/clean/artifacts.py" = "edgar_warehouse/bookkeeping/clean/artifacts.py"
-"../../edgar_warehouse/bookkeeping/clean/cli.py" = "edgar_warehouse/bookkeeping/clean/cli.py"
-"../../edgar_warehouse/bookkeeping/clean/config.py" = "edgar_warehouse/bookkeeping/clean/config.py"
-"../../edgar_warehouse/bookkeeping/clean/compose.py" = "edgar_warehouse/bookkeeping/clean/compose.py"
-"../../edgar_warehouse/bookkeeping/clean/database.py" = "edgar_warehouse/bookkeeping/clean/database.py"
-"../../edgar_warehouse/bookkeeping/clean/engine.py" = "edgar_warehouse/bookkeeping/clean/engine.py"
-"../../edgar_warehouse/bookkeeping/clean/quality.py" = "edgar_warehouse/bookkeeping/clean/quality.py"
-"../../edgar_warehouse/bookkeeping/clean/storage.py" = "edgar_warehouse/bookkeeping/clean/storage.py"
-"../../edgar_warehouse/bookkeeping/clean/run_storage.py" = "edgar_warehouse/bookkeeping/clean/run_storage.py"
-"../../edgar_warehouse/bookkeeping/clean/lifecycle.py" = "edgar_warehouse/bookkeeping/clean/lifecycle.py"
-"../../edgar_warehouse/bookkeeping/clean/mysql.py" = "edgar_warehouse/bookkeeping/clean/mysql.py"
-"../../edgar_warehouse/bookkeeping/clean/feeds.py" = "edgar_warehouse/bookkeeping/clean/feeds.py"
-"../../edgar_warehouse/bookkeeping/clean/migrations" = "edgar_warehouse/bookkeeping/clean/migrations"
-"../../edgar_warehouse/rules/__init__.py" = "edgar_warehouse/rules/__init__.py"
-"../../edgar_warehouse/rules/files.py" = "edgar_warehouse/rules/files.py"
-"../../edgar_warehouse/rules/shape.py" = "edgar_warehouse/rules/shape.py"
-"../../edgar_warehouse/rules/acquisition_authority.py" = "edgar_warehouse/rules/acquisition_authority.py"
+"../../bezalel/bookkeeping/__init__.py" = "bezalel/bookkeeping/__init__.py"
+"../../bezalel/bookkeeping/__main__.py" = "bezalel/bookkeeping/__main__.py"
+"../../bezalel/bookkeeping/clean/__init__.py" = "bezalel/bookkeeping/clean/__init__.py"
+"../../bezalel/bookkeeping/clean/artifacts.py" = "bezalel/bookkeeping/clean/artifacts.py"
+"../../bezalel/bookkeeping/clean/cli.py" = "bezalel/bookkeeping/clean/cli.py"
+"../../bezalel/bookkeeping/clean/config.py" = "bezalel/bookkeeping/clean/config.py"
+"../../bezalel/bookkeeping/clean/compose.py" = "bezalel/bookkeeping/clean/compose.py"
+"../../bezalel/bookkeeping/clean/database.py" = "bezalel/bookkeeping/clean/database.py"
+"../../bezalel/bookkeeping/clean/engine.py" = "bezalel/bookkeeping/clean/engine.py"
+"../../bezalel/bookkeeping/clean/quality.py" = "bezalel/bookkeeping/clean/quality.py"
+"../../bezalel/bookkeeping/clean/storage.py" = "bezalel/bookkeeping/clean/storage.py"
+"../../bezalel/bookkeeping/clean/run_storage.py" = "bezalel/bookkeeping/clean/run_storage.py"
+"../../bezalel/bookkeeping/clean/lifecycle.py" = "bezalel/bookkeeping/clean/lifecycle.py"
+"../../bezalel/bookkeeping/clean/mysql.py" = "bezalel/bookkeeping/clean/mysql.py"
+"../../bezalel/bookkeeping/clean/feeds.py" = "bezalel/bookkeeping/clean/feeds.py"
+"../../bezalel/bookkeeping/clean/migrations" = "bezalel/bookkeeping/clean/migrations"
+"../../bezalel/rules/__init__.py" = "bezalel/rules/__init__.py"
+"../../bezalel/rules/files.py" = "bezalel/rules/files.py"
+"../../bezalel/rules/shape.py" = "bezalel/rules/shape.py"
+"../../bezalel/rules/acquisition_authority.py" = "bezalel/rules/acquisition_authority.py"

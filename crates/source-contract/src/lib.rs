@@ -4,7 +4,7 @@
 //! container, the document checks that fail it, the tables it yields, each
 //! table's columns, and the record checks that set a record aside. The grammar
 //! grew from `docs/specs/source-contract/spec.md` §8. Python calls this
-//! through `edgar_warehouse/rules/source_engine.py`; nothing else does.
+//! through `bezalel/rules/source_engine.py`; nothing else does.
 //!
 //! - A failed artifact is a `Rejected`, with a stable `code`.
 //! - A record a check refuses with `on_fail: defer` is `Deferred`, with the

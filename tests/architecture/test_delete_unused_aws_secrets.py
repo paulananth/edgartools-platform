@@ -172,7 +172,7 @@ def test_repository_reference_scan_finds_stale_operational_lookup(
 ) -> None:
     (tmp_path / "scripts").mkdir()
     (tmp_path / "infra" / "scripts").mkdir(parents=True)
-    (tmp_path / "edgar_warehouse").mkdir()
+    (tmp_path / "bezalel").mkdir()
     stale = tmp_path / "scripts" / "stale.py"
     stale.write_text('secret = "edgartools-prod/mdm/neo4j"\n')
 

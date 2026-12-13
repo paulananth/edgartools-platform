@@ -1,5 +1,5 @@
 # The relationships between masters, one row per dated period (ticket 199). A silver.derive step
-# calculates them after mastering from the records MDM stores (edgar_warehouse/mastering/links.py).
+# calculates them after mastering from the records MDM stores (bezalel/mastering/links.py).
 table: relationship
 definition: "One dated period of a relationship between two masters, with the stored records that state it."
 grain: "one row per relationship and period start"

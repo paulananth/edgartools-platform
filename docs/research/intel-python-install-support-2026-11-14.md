@@ -35,7 +35,7 @@ For the deployable Linux image, the repository's script defaults to `--platform 
 
 ## Confirmed repository facts
 
-- [`pyproject.toml`](../../pyproject.toml): `requires-python = ">=3.12"`; runtime extras `mdm`, `mdm-runtime`, and `engine` include local path packages `source-contract` and `edgartools-control-core`; `.python-version` is `3.12`.
+- [`pyproject.toml`](../../pyproject.toml): `requires-python = ">=3.12"`; runtime extras `mdm`, `mdm-runtime`, and `engine` include local path packages `source-contract` and `bezalel-control-core`; `.python-version` is `3.12`.
 - [`crates/source-contract/pyproject.toml`](../../crates/source-contract/pyproject.toml) and [`crates/control-contract/pyproject.toml`](../../crates/control-contract/pyproject.toml): Maturin/PyO3 build backends and Python `>=3.12`.
 - Both Rust crate manifests select PyO3 `abi3-py312`. This gives Python ABI compatibility from 3.12 upward for a compatible built wheel; it does **not** make a Linux wheel usable on macOS/Windows or make x86_64 binaries usable on ARM.
 - [`uv.lock`](../../uv.lock): locked x86_64 CPython 3.12 wheels are present for compiled dependencies including `pyarrow`, `psycopg2-binary`, `numpy`, `pandas`, `cryptography`, `cffi`, `greenlet`, `duckdb`, `lxml`, `pymssql`, and PyYAML on the relevant Intel platforms. Wheel metadata is dependency artifact evidence; it does not prove the local project extensions or complete environment install on those targets.

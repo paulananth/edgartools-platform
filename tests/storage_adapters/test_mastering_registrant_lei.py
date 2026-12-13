@@ -1,6 +1,6 @@
 """An N-PORT registrant's LEI is searched like any identifier (step 3), on each engine under the real rules. Invented records."""
 
-from edgar_warehouse.mastering import merge
+from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import COMPANY, live, opened, record
 
 CUSTODIANS, REGISTRANT = "iapd.adv.custodians.v1", "sec.nport.registrant.v2"

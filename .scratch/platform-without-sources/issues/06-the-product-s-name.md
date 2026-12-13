@@ -29,6 +29,25 @@ branches are open; the loader image is deployed again before the next hosted loa
 - [x] The operator's decision: the product is named Bezalel, under the datasciencestore brand; never shortened to DSS,
   which another data science product uses (2026-12-12 13:40 ET)
 - [x] The rename's scope and when it lands, decided with the operator (2026-12-12 13:40 ET)
-- [ ] The package, command and configuration folder renamed in one pull request; every test passes
-- [ ] The loader image deployed again, and its command checked, before the next hosted load
-- [ ] Learning → skill
+- [x] The package `edgar_warehouse` is `bezalel` and the command `edgar-warehouse` is `bezalel`, in every file but
+  `.scratch/` and one frozen proof record; the mapping workbooks written again (the company workbook's Notes sheet,
+  the stewards' own text kept by `mapdoc write`, still names a command that no longer exists); architecture, contract and engine tests
+  pass locally (103 and 953), CI runs the rest (2026-12-13 13:22 ET)
+- [x] What follows from the ruling, each name checked: the env vars `BEZALEL` (the executable), `BEZALEL_RULES_ROOT`,
+  `BEZALEL_LOCAL_TEST_SERVER`; the wheels `bezalel`, `bezalel-data`, `bezalel-bookkeeping`, `bezalel-change-journal`,
+  `bezalel-control-core`; the commands `bezalel-bookkeeping`, `bezalel-change-journal`; the Rust module
+  `bezalel_control`; the install marker `.installed-by-bezalel` (2026-12-13 13:22 ET)
+- [x] The configuration folder: `bezalel.config_home` and `infra/scripts/config-home.sh` give `CONFIG_HOME`, else
+  `~/.config/bezalel`, or `~/.config/edgartools` while only that folder exists; every reader uses them; the hosted
+  task's own folder is `/data/home/.config/bezalel` (test `tests/contracts/test_config_home.py`) (2026-12-13 13:22 ET)
+- [x] Trivial tests retired (operator, 2026-12-13: "retire trival tests"): a Dockerfile text check (the loader image
+  job builds and runs it), and the checks that a removed module stays absent (one test, two lines of the bundle
+  tests); the folder test runs the Python helper and the shell file on the same folders (2026-12-13 13:22 ET)
+- [ ] ~~Live resource names~~ kept: AWS (`edgartools-prod-*`, tags, buckets, the state machine), Snowflake databases and
+  roles (`EDGARTOOLS_*`), store logins (`edgar_loader`, `edgartools_acquisition_*`), the image registry and repository
+  name, `~/.local/share/edgartools` and the `edgar-intelligence` runbook folder: renaming one recreates or moves live
+  infrastructure or data, a decision of its own
+- [ ] The loader image deployed again, and its command checked, before the next hosted load: apply the load machine
+  (its task folder is `/data/home/.config/bezalel`), then `aws-publish.sh logins` again, since the secret names the
+  mirror key's path in that folder
+- [x] Learning → skill: `skills/data-platform/CONNECTIONS.md` names the configuration folder and how it is found (2026-12-13 13:22 ET)

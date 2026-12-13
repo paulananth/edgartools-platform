@@ -25,7 +25,7 @@ The rule box holds the link one stating record makes. Five inputs hold everythin
 | as_of | The as-of time, with its time zone. |
 | types | The link types, as JSON: a type code and the kinds it joins (`from`, `to`). |
 
-Try calls `edgar_warehouse.mdm.relationships.project` with those and returns the links and the reviews. A link does not create a master: an end that is not an accepted master waits.
+Try calls `bezalel.mdm.relationships.project` with those and returns the links and the reviews. A link does not create a master: an end that is not an accepted master waits.
 
 ## An emitted link
 

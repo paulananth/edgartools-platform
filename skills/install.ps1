@@ -6,8 +6,8 @@
 #   Step 2  uv, which brings Python 3.12          (uv's installer, if missing)
 #   Step 3  Visual Studio C++ build tools         (winget, if missing; Rust links with them)
 #   Step 4  Rust                                  (rustup, if missing; the engine is Rust)
-#   Step 5  edgartools-data at -Ref               (uv tool install from GitHub; builds the engine, a few minutes)
-#   Step 6  the skills into ~\.agents\skills and ~\.claude\skills (edgar-warehouse skill install)
+#   Step 5  bezalel-data at -Ref               (uv tool install from GitHub; builds the engine, a few minutes)
+#   Step 6  the skills into ~\.agents\skills and ~\.claude\skills (bezalel skill install)
 #
 # A step whose tool is already there keeps it. Run it again after a failed step: finished steps are skipped.
 param([string]$Ref = "main", [string]$Rules = "")
@@ -50,20 +50,20 @@ if (Get-Command cargo -ErrorAction SilentlyContinue) { Kept (cargo --version) } 
 }
 Refresh-Path
 
-Step 5 "edgartools-data at $Ref (builds the engine: a few minutes)"
+Step 5 "bezalel-data at $Ref (builds the engine: a few minutes)"
 $repo = "git+https://github.com/paulananth/edgartools-platform@$Ref"
-uv tool install --force --python 3.12 "edgartools-data @ $repo#subdirectory=packages/data-skill" `
-    --with "edgartools-bookkeeping @ $repo#subdirectory=packages/bookkeeping" `
-    --with "edgartools-change-journal @ $repo#subdirectory=packages/change-journal" `
-    --with "edgartools-control-core @ $repo#subdirectory=crates/control-contract" `
+uv tool install --force --python 3.12 "bezalel-data @ $repo#subdirectory=packages/data-skill" `
+    --with "bezalel-bookkeeping @ $repo#subdirectory=packages/bookkeeping" `
+    --with "bezalel-change-journal @ $repo#subdirectory=packages/change-journal" `
+    --with "bezalel-control-core @ $repo#subdirectory=crates/control-contract" `
     --with "source-contract @ $repo#subdirectory=crates/source-contract"
-if ($LASTEXITCODE -ne 0) { throw "uv could not install edgartools-data at $Ref" }
+if ($LASTEXITCODE -ne 0) { throw "uv could not install bezalel-data at $Ref" }
 Refresh-Path
 
 Step 6 "the skills"
 $install = @("skill", "install")
 if ($Rules) { $install += @("--rules", $Rules) }
-edgar-warehouse @install
-if ($LASTEXITCODE -ne 0) { throw "edgar-warehouse could not install the skills (it names any skill folder it will not replace)" }
+bezalel @install
+if ($LASTEXITCODE -ne 0) { throw "bezalel could not install the skills (it names any skill folder it will not replace)" }
 
-Write-Host "`nDone. Open a new terminal (the PATH changed), then run: edgar-warehouse doctor" -ForegroundColor Green
+Write-Host "`nDone. Open a new terminal (the PATH changed), then run: bezalel doctor" -ForegroundColor Green

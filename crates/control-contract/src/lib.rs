@@ -347,7 +347,7 @@ mod python {
         Ok(py.allow_threads(|| super::calculate_hash(value.as_bytes())))
     }
     #[pymodule]
-    fn edgar_control(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    fn bezalel_control(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(canonicalize, m)?)?;
         m.add_function(wrap_pyfunction!(canonicalize_opaque, m)?)?;
         m.add_function(wrap_pyfunction!(hash_text, m)?)?;

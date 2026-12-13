@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.control_contract import digest
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.control_contract import digest
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 
 VALUES = [None, '', 0, 1, -1, 0.9, -0.9, 1.9, -1.9, 9007199254740993,
@@ -72,7 +72,7 @@ def test_existing_number_text_and_custom_boolean_return_behavior_stays_unchanged
         'constant': {'const': {'value': True}}}}}}}
     assert SourceEngine(c).read(b'{"value":true}').tables['rows'][0] == {
         'text': 'true', 'number': None, 'constant': 'true'}
-    from edgar_warehouse.rules.steps import STEPS
+    from bezalel.rules.steps import STEPS
     monkeypatch.setitem(STEPS, 'test_boolean@1', lambda value: bool(value))
     c['read']['tables']['rows']['columns']['constant'] = {'custom': {
         'step': 'test_boolean@1', 'inputs': {'value': {'integer': {'path': 'value', 'as': 'boolean'}}}}}
@@ -81,8 +81,8 @@ def test_existing_number_text_and_custom_boolean_return_behavior_stays_unchanged
 
 
 def test_complete_filing_content_worker_and_verifier_without_source_loader(tmp_path):
-    from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-    from edgar_warehouse.workers import source_read
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.workers import source_read
     fixture = Path(__file__).parent / 'fixtures' / 'filing-content.yaml'
     payload = {'filings': {'recent': {'accessionNumber': ['a', 'b'], 'size': [9007199254740993],
         'isXBRL': [0.9, True], 'isInlineXBRL': ['bad'], 'filingDate': ['2024-02-29T00:00:00Z']}}}

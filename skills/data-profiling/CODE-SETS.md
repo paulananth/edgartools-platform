@@ -9,8 +9,8 @@ A part classed reference data becomes a code set version in RDM
 
 Except a part whose codes are a licensed or personal identifier: RDM is stored in full, published to git and mirrored, so that part lands in silver with the identifier column `personal` ([data-modeling](../data-modeling/SKILL.md)).
 
-1. **Look first:** `edgar-warehouse rdm list`, then
-   `edgar-warehouse rdm describe <code set>` for what a code set means, where
+1. **Look first:** `bezalel rdm list`, then
+   `bezalel rdm describe <code set>` for what a code set means, where
    its values live and how to compare them. A code set that already exists
    gets a new version that names the current one in `supersedes`, never a
    second code set. Publishing it replaces the current version in RDM: a code set
@@ -51,12 +51,12 @@ Except a part whose codes are a licensed or personal identifier: RDM is stored i
      `scripts/dev/reload_rdm.py` first: it loads every published version and
      checks each against its pin, so `rdm diff` has the version the draft
      supersedes. Then add the new version's words to its `WORDS` entry.
-3. **Draft:** `edgar-warehouse rdm draft --file <draft file>`.
+3. **Draft:** `bezalel rdm draft --file <draft file>`.
 4. **Ask for approval.** Show the operator the draft and
-   `edgar-warehouse rdm diff <code set> <current> <draft>`. Record their
+   `bezalel rdm diff <code set> <current> <draft>`. Record their
    approval only in their words:
-   `edgar-warehouse rdm approve <code set> <version> --by "<operator>" --words "<their exact words>"`.
-5. **Publish:** `edgar-warehouse rdm publish <code set> <version> --out <folder>`.
+   `bezalel rdm approve <code set> <version> --by "<operator>" --words "<their exact words>"`.
+5. **Publish:** `bezalel rdm publish <code set> <version> --out <folder>`.
    It writes `<folder>/<code set>/<version>/`. A repo code set keeps only
    `canonical.jsonl` and `pin.json` under `rules/reference/published/<code
    set>/<version>/`: publish to a scratch folder and copy those two, then check
@@ -66,6 +66,6 @@ Except a part whose codes are a licensed or personal identifier: RDM is stored i
    `pin.json` there holds `{code_set, version, sha256}`, which a consumer pins.
 
 A table kept as a map of code to fields drafts with
-`edgar-warehouse rdm import-reference <name> --label <field> --crosswalk <field>=<code set>@<version>:<match type>`.
+`bezalel rdm import-reference <name> --label <field> --crosswalk <field>=<code set>@<version>:<match type>`.
 Every field must find a place (the label or a crosswalk), and the draft must
 rebuild the table exactly, or nothing is written.

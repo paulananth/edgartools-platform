@@ -27,7 +27,7 @@ settings or adjust workers.
 ## Setup
 
 ```bash
-set -a; . ~/.config/edgartools/hosted/reader.env; set +a   # the stores folder; never print it
+set -a; . ~/.config/bezalel/hosted/reader.env; set +a   # the stores folder; never print it
 python scripts/db_monitor.py summary   # from this skill's folder
 ```
 

@@ -13,8 +13,10 @@ from pathlib import Path
 
 import yaml
 
+from bezalel.config_home import config_home
+
 ROOT = Path(__file__).resolve().parents[3]
-CONFIG = Path.home() / ".config" / "edgartools" / "deployer" / "deployer.env"
+CONFIG = config_home() / "deployer" / "deployer.env"
 USER = "EDGARTOOLS_PROD_DEPLOYER"
 ROLES = {"mirror": "EDGARTOOLS_MIRROR_OPERATOR", "gold": "EDGARTOOLS_GOLD_WRITER"}
 sys.path.insert(0, str(ROOT / "skills" / "data-operations" / "scripts"))
@@ -82,7 +84,7 @@ def build_gold(config_path: Path) -> None:
     with verified_cursor(config, role):
         pass
     project = ROOT / "infra" / "dbt" / "gold"
-    from edgar_warehouse.gold.views import write_project
+    from bezalel.gold.views import write_project
 
     write_project(project)
     artifacts = Path(tempfile.mkdtemp(prefix="gold-", dir=config_path.parent))

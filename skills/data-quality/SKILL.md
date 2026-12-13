@@ -95,7 +95,7 @@ identifier type), `in_set`, `one_value` (one value per group, which carries
 a reference hierarchy's rule), `not_after` (a start is not after its end) and
 `reason_if_empty` (a value is empty exactly when its reason column is filled). A row failing a `flag` check lands with the
 check's id in its `quality` column; `exception` keeps it out. Measure each check on the delivery first,
-with the writer's own code (`edgar_warehouse.silver_writer.checks.run`), and
+with the writer's own code (`bezalel.silver_writer.checks.run`), and
 write each count in the check's comment; a check that flags rows the source
 gives on purpose is no check. A rule none of the three carries is new code:
 log it for a ticket.
@@ -338,8 +338,8 @@ differs), and a fix with its evidence, or `needs_steward: true`.
   or reject it.
 - A value meant to be a code of a published code set: look it up, or search
   the code set's labels and synonyms, with
-  `edgar-warehouse context <code set> <code>` or
-  `edgar-warehouse context <code set> --search "<words>"`. A unique match is
+  `bezalel context <code set> <code>` or
+  `bezalel context <code set> --search "<words>"`. A unique match is
   evidence for a fix; several matches, or none, go to the steward.
 - Rows with no evidence go to the steward as they are.
 - The rows stay marked, never dropped. The plan does not write a hierarchy

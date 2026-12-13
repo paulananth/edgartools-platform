@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 
-from edgar_warehouse.workers import __main__ as runner, control
+from bezalel.workers import __main__ as runner, control
 from tests.support.patching import checked
 
 ENVELOPE = {"heartbeat_seconds": 0.01, "claim": {"proof": [{"expires_at": "x"}], "step": "s", "key": "k"}}

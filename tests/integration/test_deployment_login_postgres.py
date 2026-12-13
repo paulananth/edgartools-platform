@@ -14,10 +14,10 @@ import pytest
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.silver_writer import database as silver
-from edgar_warehouse.silver_writer.sink import PostgresSink
-from edgar_warehouse.silver_writer.writer import land
+from bezalel.control_contract import Blocked
+from bezalel.silver_writer import database as silver
+from bezalel.silver_writer.sink import PostgresSink
+from bezalel.silver_writer.writer import land
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("provision_for_deployer",
@@ -108,11 +108,11 @@ def test_a_second_hand_over_moves_nothing(stores):
 
 def initialisers(name: str, runtime: str):
     """Each store's setup, by schema: what a deployment runs."""
-    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
-    from edgar_warehouse.change_journal import database as journal
-    from edgar_warehouse.mdm import store as mdm
-    from edgar_warehouse.rdm import database as rdm
-    from edgar_warehouse.rules import db as rules
+    from bezalel.bookkeeping.clean import database as bookkeeping
+    from bezalel.change_journal import database as journal
+    from bezalel.mdm import store as mdm
+    from bezalel.rdm import database as rdm
+    from bezalel.rules import db as rules
 
     return {"silver": lambda engine: silver.init(engine, runtime_role=runtime),
             "mdm": lambda engine: mdm.migrate(engine, application_role=runtime),
@@ -151,7 +151,7 @@ def test_the_administrator_registers_no_table_once_the_group_owns_silver(stores)
 def test_a_function_the_deployer_rewrites_never_runs_as_the_administrator(stores):
     """The administrator grants a worker its profile role. The function that spells the role's name is the group's, so
     the deployer can rewrite it; rewritten to give the deployer a right, it must not be run by that grant."""
-    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
+    from bezalel.bookkeeping.clean import database as bookkeeping
 
     owner, runtime = stores["owner"], stores["role"]
     bookkeeping.migrate(owner, runtime_role=runtime, database_name=owner.url.database)
@@ -234,7 +234,7 @@ def booby_trap(stores) -> None:
 
 
 def test_nothing_the_deployer_plants_runs_with_the_administrator_s_rights(stores):
-    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
+    from bezalel.bookkeeping.clean import database as bookkeeping
 
     owner, runtime = stores["owner"], stores["role"]
     setups = initialisers(owner.url.database, runtime)
@@ -276,7 +276,7 @@ def test_a_schema_with_one_object_that_is_not_the_administrator_s_is_refused(sto
 ])
 def test_the_administrator_s_own_statements_resolve_in_the_catalog_alone(stores, lookalike):
     """Whatever is on the search path, the grant and the hand over call PostgreSQL's own functions."""
-    from edgar_warehouse.bookkeeping.clean import database as bookkeeping
+    from bezalel.bookkeeping.clean import database as bookkeeping
 
     owner, runtime = stores["owner"], stores["role"]
     boss, (signature, answer) = owner.url.username, lookalike

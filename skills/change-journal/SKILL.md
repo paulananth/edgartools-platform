@@ -8,7 +8,7 @@ description: Initialize the independent Change Journal, plan or validate journal
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
 > Part of the **data-platform** skill, installed as one package with its
-> commands. Start there for setup (install, stores, `edgar-warehouse doctor`)
+> commands. Start there for setup (install, stores, `bezalel doctor`)
 > and for the whole flow; this skill holds one step's detail.
 
 **Modes:** init, plan, validate, deploy, status, recover-delivery.
@@ -36,17 +36,17 @@ records the producer's evidence without granting authority.
    ([file selection](#skipping-and-forcing)). Confirm the original Journal
    destination and [connection duty](../data-platform/CONNECTIONS.md#database-connections-and-duties).
    Stop if the identity, destination or required authority is missing.
-2. **Inspect and verify.** Use `edgar-warehouse change-journal status` for
-   counts and `edgar-warehouse change-journal events --run-id <run-id> --limit 20`
+2. **Inspect and verify.** Use `bezalel change-journal status` for
+   counts and `bezalel change-journal events --run-id <run-id> --limit 20`
    for bounded receipt inspection. Compare the receipt with the producer's
-   exact event before `edgar-warehouse change-journal verify <receipt.json>`.
+   exact event before `bezalel change-journal verify <receipt.json>`.
    Success returns the verified receipt. The loader uses exact processed-file
    lookup; an aggregate or a missing page entry cannot establish it.
 3. **Recover only committed intent.** For a stopped session, start from the
    [source log](SPEC.md#resume-from-the-source-log). Read [Recovery](#recover-delivery)
    and its independence boundary. The owning producer retries the same envelope
    at the same destination. For Bookkeeping's outbox only, use
-   `edgar-warehouse change-journal recover bookkeeping <run-id> --limit 20`.
+   `bezalel change-journal recover bookkeeping <run-id> --limit 20`.
    Exit 3, a delivery error or mismatched evidence leaves delivery unresolved.
    Stop and name the owner and blocker; do not restart source work.
 4. **Hand off the result.** Give the producer the verified receipt or blocked
@@ -112,7 +112,7 @@ Use the independent wheel in a dedicated virtual environment as described in
 [INDEPENDENCE.md](INDEPENDENCE.md). For repository development, the same CLI is:
 
 ```bash
-edgar-warehouse change-journal --help
+bezalel change-journal --help
 ```
 
 The standalone CLI exposes init, status, events and verify. The warehouse
@@ -130,7 +130,7 @@ Confirm the exact database, engine version and roles.
 Journal connections never fall back to Bookkeeping, Rules or MDM.
 
 ```bash
-edgar-warehouse change-journal init --runtime-role <role>
+bezalel change-journal init --runtime-role <role>
 ```
 
 The database defaults to `change_journal`. On either command, an explicitly
@@ -159,8 +159,8 @@ Use bounded retained envelopes or fixtures. Plan mode performs no provider
 request, Rules approval, Bookkeeping execution or live event append.
 
 Producer workflow planning is outside the journal. The pipeline-evidence
-helper is `edgar-warehouse plan workflow` (in
-`edgar_warehouse.application.journal_evidence`); it is not a journal operation or
+helper is `bezalel plan workflow` (in
+`bezalel.application.journal_evidence`); it is not a journal operation or
 proof that Bookkeeping itself is decoupled. Use it only for an explicitly
 requested producer workflow under that workflow's authorization and qualification.
 

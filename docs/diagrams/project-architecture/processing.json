@@ -27,7 +27,7 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/workers/provider_capture.py",
+          "path": "bezalel/workers/provider_capture.py",
           "line": 287,
           "end_line": 326
         }
@@ -48,7 +48,7 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/workers/provider_capture.py",
+          "path": "bezalel/workers/provider_capture.py",
           "line": 287,
           "end_line": 328
         }
@@ -69,12 +69,12 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/bookkeeping/clean/artifacts.py",
+          "path": "bezalel/bookkeeping/clean/artifacts.py",
           "line": 42,
           "end_line": 75
         },
         {
-          "path": "edgar_warehouse/workers/provider_capture.py",
+          "path": "bezalel/workers/provider_capture.py",
           "line": 315,
           "end_line": 328
         }
@@ -95,12 +95,12 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/workers/source_read.py",
+          "path": "bezalel/workers/source_read.py",
           "line": 1,
           "end_line": 18
         },
         {
-          "path": "edgar_warehouse/rules/source_engine.py",
+          "path": "bezalel/rules/source_engine.py",
           "line": 1,
           "end_line": 13
         }
@@ -121,12 +121,12 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/workers/mastering_merge.py",
+          "path": "bezalel/workers/mastering_merge.py",
           "line": 77,
           "end_line": 108
         },
         {
-          "path": "edgar_warehouse/mastering/merge.py",
+          "path": "bezalel/mastering/merge.py",
           "line": 1,
           "end_line": 22
         }
@@ -147,12 +147,12 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/mastering/store.py",
+          "path": "bezalel/mastering/store.py",
           "line": 26,
           "end_line": 55
         },
         {
-          "path": "edgar_warehouse/mastering/merge.py",
+          "path": "bezalel/mastering/merge.py",
           "line": 75,
           "end_line": 135
         }
@@ -173,12 +173,12 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/workers/silver_land.py",
+          "path": "bezalel/workers/silver_land.py",
           "line": 1,
           "end_line": 17
         },
         {
-          "path": "edgar_warehouse/workers/silver_derive.py",
+          "path": "bezalel/workers/silver_derive.py",
           "line": 1,
           "end_line": 35
         }
@@ -199,12 +199,12 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/silver_writer/relational.py",
+          "path": "bezalel/silver_writer/relational.py",
           "line": 34,
           "end_line": 103
         },
         {
-          "path": "edgar_warehouse/silver_writer/writer.py",
+          "path": "bezalel/silver_writer/writer.py",
           "line": 31,
           "end_line": 80
         }
@@ -225,7 +225,7 @@
       ],
       "sources": [
         {
-          "path": "edgar_warehouse/context.py",
+          "path": "bezalel/context.py",
           "line": 247,
           "end_line": 301
         }

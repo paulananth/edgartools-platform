@@ -1365,7 +1365,7 @@ projected to the names of the SEC Companies in the store, and `gleif/name-count-
 projects one record for bounded comparisons. Preserve the caller order: category, LEI, legal key,
 wanted-key timestamp, other names. Empty falsey containers yield no names; truthy non-object
 containers refuse. Skipped records must not evaluate names or registration. The passes and the fold of
-the reading are in `edgar_warehouse/mdm/waterfall.py` and `waterfall_passes.py`.
+the reading are in `bezalel/mdm/waterfall.py` and `waterfall_passes.py`.
 
 ## Bounded Parquet framing and sparse object entries
 

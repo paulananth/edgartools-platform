@@ -1,8 +1,8 @@
 """Configured header-driven catalog evidence: rows, rank and refusals, as the old ticker parser read them."""
 import json
 import pytest
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 from tests.support.exact import require_tables
 
 CONTRACT = files.load(files.sources_root() / 'sec.company' / 'catalog.yaml')

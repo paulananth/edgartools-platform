@@ -1,13 +1,13 @@
 """Drive Bookkeeping's task protocol in-process, for control tests.
 
-Production workers are separate processes (`python -m edgar_warehouse.workers`)
+Production workers are separate processes (`python -m bezalel.workers`)
 and are tested end to end; these helpers call the same protocol methods a
 worker's commands call, so a control test stays fast and exact.
 """
 from __future__ import annotations
 
-from edgar_warehouse.workers import copy
-from edgar_warehouse.workers.control import report_document
+from bezalel.workers import copy
+from bezalel.workers.control import report_document
 
 RUNTIME = "a" * 64
 WORKERS = {"artifact.copy": copy}

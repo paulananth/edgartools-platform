@@ -5,9 +5,9 @@ by an exact name, a merge, a steward's resolution. A join by an identifier is no
 
 import json
 
-from edgar_warehouse.mastering import merge
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.mdm.evidence import assertion
+from bezalel.mastering import merge
+from bezalel.mdm import adapters
+from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import SEC, SECURITY, joined, live, opened
 
 FORM4 = "sec.ownership.security.v2"
@@ -58,7 +58,7 @@ def test_a_surviving_value_traces_to_the_source_record_that_supplied_it(database
 
 
 def test_every_bound_record_is_explained_and_one_moved_by_hand_is_not(database_factory):
-    from edgar_warehouse.mastering import reads
+    from bezalel.mastering import reads
 
     with opened(database_factory) as db:
         joined(db)  # a creation, and a name match with its decision
@@ -81,7 +81,7 @@ def test_every_bound_record_is_explained_and_one_moved_by_hand_is_not(database_f
 def test_a_file_of_only_set_aside_records_is_merged_with_nothing_released(database_factory):
     """A bundle whose every document is set aside (not a listed operating company) has no kind: the merge records the
     set-aside records and the file is done. It raised KeyError('') on the empty kind (hosted SEC company load)."""
-    from edgar_warehouse.mastering import merge as merge_module
+    from bezalel.mastering import merge as merge_module
     from tests.storage_adapters.test_mastering import AS_OF, POLICY, SEC
 
     aside = {"deferred_id": "d1", "source_code": SEC, "reason": "not_listed_operating", "record_locator": "x:1"}

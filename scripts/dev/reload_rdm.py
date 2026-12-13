@@ -13,7 +13,7 @@ into the repository. A version RDM already holds is left alone.
 
 A new version of a published code set is drafted from its newest published rows plus the added codes
 (each a row in the published shape: code, label, definition, parent_code, level, properties), for
-`edgar-warehouse rdm draft --file`; a code already held is refused. Reload first, so the version it
+`bezalel rdm draft --file`; a code already held is refused. Reload first, so the version it
 supersedes is in RDM for `rdm diff`:
 
     uv run python scripts/dev/reload_rdm.py next <code set> <version> --add <codes.yaml> --out <draft.yaml>
@@ -27,10 +27,10 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.database_connections import store_engine
-from edgar_warehouse.rdm.store import RDM
-from edgar_warehouse.rules import files
+from bezalel.control_contract import Blocked
+from bezalel.database_connections import store_engine
+from bezalel.rdm.store import RDM
+from bezalel.rules import files
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLISHED = files.ROOT / "reference" / "published"

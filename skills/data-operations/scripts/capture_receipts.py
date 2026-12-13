@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Give a capture folder the receipts file `edgar-warehouse load` reads.
+"""Give a capture folder the receipts file `bezalel load` reads.
 
 `provider.capture` leaves one snapshot file per document and no `receipts.jsonl`. A load takes its documents from
 that file: one row per file, `{"file": <path inside the folder>, "sha256": <of the file's bytes>}`. This writes it

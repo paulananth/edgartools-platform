@@ -7,7 +7,7 @@ import struct
 
 import pytest
 
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 from tests.support.exact import ordered
 
 

@@ -133,7 +133,7 @@ def config_sha256(path: Path, root: Path | None = None) -> str:
 def load_config(path: Path) -> dict:
     import yaml
 
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     config = files.combined(Path(path))
     target = config.get("target")

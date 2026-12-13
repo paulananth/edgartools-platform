@@ -8,7 +8,7 @@ description: Turn approved profiling findings and model decisions for a new sour
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value. Find the root cause of a failure or surprise by the [five whys](../data-platform/ROOT-CAUSE.md), silently.
 
 > Part of the **data-platform** skill, installed as one package with its
-> commands. Start there for setup (install, stores, `edgar-warehouse doctor`)
+> commands. Start there for setup (install, stores, `bezalel doctor`)
 > and for the whole flow; this skill holds one step's detail.
 
 Onboarding is the one-time setup and qualification of a new feed or domain.
@@ -61,15 +61,15 @@ onboarding log as well.
 
 Returning to a stopped source? [Resume from its log](#the-log) before starting step 1.
 
-1. **Start with a new feed or kind.** Use [identify](#identify-name-the-feed-and-find-out-whether-it-is-new) if its status is unclear; route changes to existing mappings to Refining Rules. Run `edgar-warehouse doctor` to confirm the working Rules tree.
+1. **Start with a new feed or kind.** Use [identify](#identify-name-the-feed-and-find-out-whether-it-is-new) if its status is unclear; route changes to existing mappings to Refining Rules. Run `bezalel doctor` to confirm the working Rules tree.
    Continue offline if a store is unavailable, but stop before an affected write or proof. Use [init](#init-create-the-rules-database-schema) or [migrate](#migrate-upgrade-the-rules-database-schema) only for the corresponding schema need.
 2. **Discover and plan.** Start from retained captures and declared publication facts: delivery coverage, timing and restatements. Reuse approved `findings.yaml` for the same inputs and profiler; use [discover](#discover-profile-the-whole-data-set-first) if missing or stale.
    Stop before mapping without approved findings and an accepted model decision for the part. Use [plan-parts](#plan-parts-one-onboarding-per-part-in-dependency-order) and the [target table](TARGETS.md#which-target-a-source-goes-to) to record destinations and dependencies in [the log](#the-log).
 3. **Configure one part at a time.** Read [the part's findings](#profile-read-the-parts-findings). Use [MAP.md](MAP.md) for the reader and Dataset Contract, [REFERENCE.md](REFERENCE.md) for syntax as needed, and [TARGETS.md](TARGETS.md#two-targets-mdm-and-silver) for the destination declaration and any Silver specs.
    Hand execution configuration to Bookkeeping. If a reader, rule or worker is unsupported, record the refusal and route the gap; do not substitute code or claim equivalence. Apply the approved [quality configuration](#quality-the-first-data-quality-checks-and-fixes) for the mapped fields.
-4. **Check and register.** Run `edgar-warehouse rules check --source <source>` to validate configuration.
-   Generate `MAPPING.xlsx` with `edgar-warehouse rules mapdoc write --only <source>`; follow [metadata](#metadata-the-mapping-document-and-the-data-catalog) for review and consistency checking. Resolve refusals before proof.
-   Verify declared worker profiles (`edgar-warehouse workers describe <profile>`) and [create and verify source-specific Silver tables](TARGETS.md#two-targets-mdm-and-silver) where required. A declaration or offline check does not prove registration, loading or activation.
+4. **Check and register.** Run `bezalel rules check --source <source>` to validate configuration.
+   Generate `MAPPING.xlsx` with `bezalel rules mapdoc write --only <source>`; follow [metadata](#metadata-the-mapping-document-and-the-data-catalog) for review and consistency checking. Resolve refusals before proof.
+   Verify declared worker profiles (`bezalel workers describe <profile>`) and [create and verify source-specific Silver tables](TARGETS.md#two-targets-mdm-and-silver) where required. A declaration or offline check does not prove registration, loading or activation.
 5. **Prove and hand off.** Use [LOAD.md](LOAD.md#prepare-a-new-source-for-handoff) to hand Data Operations the checked configuration, verified registrations, reviewed Mapping Documents and retained capture.
    Record its local load, reconciliation, repeat check and blockers per [Operational handoff](HANDOFF.md). Report completion only with [the required evidence](#the-files-are-the-rules); hosted loading and activation have separate gates.
 
@@ -111,19 +111,19 @@ not evidence that its workers exist; check every profile before submitting.
 
 ## How to run commands
 
-- Use the installed `edgar-warehouse` command (see [Data Platform setup](../data-platform/SKILL.md#0-setup)); in a repository checkout, prefix it with `uv run --extra mdm --extra s3`. The optional `edgar-warehouse source-onboarding-guide --source <source>` opens a read-only local workflow guide, not live progress.
-- Run the `edgar-warehouse` command, never the `edgar_warehouse.cli` module
+- Use the installed `bezalel` command (see [Data Platform setup](../data-platform/SKILL.md#0-setup)); in a repository checkout, prefix it with `uv run --extra mdm --extra s3`. The optional `bezalel source-onboarding-guide --source <source>` opens a read-only local workflow guide, not live progress.
+- Run the `bezalel` command, never the `bezalel.cli` module
   through Python. The module prints nothing and exits 0,
   so a missing command looks like success.
-- Read rules files only through `edgar_warehouse.rules.files` (`load`,
+- Read rules files only through `bezalel.rules.files` (`load`,
   `source`), which refuses YAML that would change a value silently (`yes`,
   `010`, a date). Write a new file with `files.dumps` or
   `files.write_source`. Change an existing file as text instead, since those
   functions drop its comments, which hold decisions. Either way, check it
-  with `edgar-warehouse rules check --source <source>`.
+  with `bezalel rules check --source <source>`.
 - **Where you write.** On your own branch, write a source into its domain's ark, `arks/<ark>/sources/<source>/`, and
   the ark's shared rules into `arks/<ark>/rules/`; the core's `rules/` names no domain. The paths in these skills are
-  the install's: run `edgar-warehouse ark assemble`, then read `install/`. The PR is the review. To draft without touching the repo (a
+  the install's: run `bezalel ark assemble`, then read `install/`. The PR is the review. To draft without touching the repo (a
   trial, a sandbox), copy `rules/` to a folder and pass that folder:
   - to Python: `root=<folder>` in `files.source`, `files.mdm_contract` and
     `files.policy`;
@@ -221,7 +221,7 @@ onboarding log under "The source":
   identifiers, stand-in values such as all-zero ids, how often it publishes,
   full files or changes only), only with the operator's permission for that
   request (Hard stops);
-- what MDM already holds: `mdm-kinds` and `edgar-warehouse context <kind> --search "<words>"`.
+- what MDM already holds: `mdm-kinds` and `bezalel context <kind> --search "<words>"`.
 
 Then pass what it gives to the run: the existing kinds (`--kinds`), and each
 known stand-in and identifier type, named in the log, so a finding that
@@ -278,7 +278,7 @@ uv run --with duckdb --with pyyaml python <data-profiling>/scripts/profile_data.
   --findings <folder>/findings.yaml --out sources/<source>/profile.yaml
 ```
 
-`edgar-warehouse rules catalog plan` then shows them in its `silver` and `rdm`
+`bezalel rules catalog plan` then shows them in its `silver` and `rdm`
 databases.
 
 **Output:** the ordered list of parts, in the log; `profile.yaml`.
@@ -286,7 +286,7 @@ databases.
 ### init: create the Rules Database schema
 
 ```bash
-edgar-warehouse rules init
+bezalel rules init
 ```
 
 - **Before you run it:** provision the Rules database, roles and owner connection
@@ -297,7 +297,7 @@ edgar-warehouse rules init
 ### migrate: upgrade the Rules Database schema
 
 ```bash
-edgar-warehouse rules migrate
+bezalel rules migrate
 ```
 
 This runs the same schema setup as **init** after a schema change; it does not activate rules.
@@ -319,7 +319,7 @@ This runs the same schema setup as **init** after a schema change; it does not a
      rules) **but it has no rules file:** carry on here, and keep every name
      the repo uses.
 3. Check registration:
-   `edgar-warehouse rules status --source <name>`.
+   `bezalel rules status --source <name>`.
    - An empty list `[]` means no run has used it yet.
    - `KeyError` naming `DATA_URL`, `CONTROL_URL` or `CONFIG_URL` means no database is configured. Log
      it and go on; it is only needed at **load**.
@@ -391,7 +391,7 @@ Use [Business catalog](CATALOG.md) for platform-wide regeneration, restoration, 
 
 1. Generate the Mapping Document:
    ```bash
-   edgar-warehouse rules mapdoc write --only <source>
+   bezalel rules mapdoc write --only <source>
    ```
    For a new kind, run it again with `--only <kind>`. It writes
    `MAPPING.xlsx`, and its Notes sheet starts with your comments.
@@ -399,12 +399,12 @@ Use [Business catalog](CATALOG.md) for platform-wide regeneration, restoration, 
    ("change-mapping"), and repeat until the review is done. Record the reviewers' agreement as given; ask again
    only for a new kind or a matching-rule switch-on. Only a reviewed mapping goes on to **load**.
 3. Check that it matches the rules:
-   `edgar-warehouse rules mapdoc check --only <source>` exits 0 on a match.
+   `bezalel rules mapdoc check --only <source>` exits 0 on a match.
    Check the new kind with `--only <kind>` if you generated its workbook.
-   Commit the workbook with the rules. The installed `edgartools-data` bundle includes
+   Commit the workbook with the rules. The installed `bezalel-data` bundle includes
    these workbooks; for changes to catalog identities or merge rules, verify
    the installed bundle sees the committed Mapping Documents as well.
-4. If catalog publication is in scope, run `edgar-warehouse rules catalog plan`
+4. If catalog publication is in scope, run `bezalel rules catalog plan`
    offline and hand the plan to Data Catalog. Follow its publication procedure
    after merge; publication does not run or activate a pipeline.
 
@@ -461,7 +461,7 @@ These name today's sources only as examples; nothing above depends on them.
   grain and each step's input).
 - **Platform facts the SEC Company chain needs:** its code reads the
   switched-on `sec-company-candidate` from the policy when it loads; its
-  preparation (`edgar-warehouse mdm prepare-capture --source sec.company`) reads the
+  preparation (`bezalel mdm prepare-capture --source sec.company`) reads the
   main documents and the exchange catalog; no file is needed (the waterfall pass pairs the stored
   Companies with GLEIF after the load).
 - **Source checks in code:** for Company,

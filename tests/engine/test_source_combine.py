@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import mdm_prepare, source_combine, source_readings
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import mdm_prepare, source_combine, source_readings
 
 
 def group(source, table, key, value, *, mode="collect", order_by=(), distinct=False, where=None, checks=None):
@@ -46,7 +46,7 @@ def test_flat_collections_preserve_one_level_types_and_missing_keys(tmp_path):
     work = envelope(store, tmp_path, plan({'values': spec}, {'company': table('main', 'companies', {'values': join('values')})}), refs)
     result = source_combine.execute(work, store)
     assert source_combine.check({**work, 'candidate': result}, store) == ({source_combine.CHECK: True}, [])
-    from edgar_warehouse.control_contract import canonical
+    from bezalel.control_contract import canonical
     expected = ['8-K', '10-K', False, 0, ['nested'], '20-F', 0.0]
     assert canonical(store.json(result)['artifacts'][0]['tables']['company'][0]['values']) == canonical(expected)
     assert [r['values'] for r in store.json(result)['artifacts'][0]['tables']['company'][1:]] == [[], []]
@@ -322,7 +322,7 @@ def test_empty_text_collection_filter_preserves_types_order_and_element_budget(t
     work = envelope(store, tmp_path, plan({'values': spec}, {'rows': table('main', 'rows', {'values': join('values')})}, limit=10), refs)
     result = source_combine.execute(work, store)
     assert source_combine.check({**work, 'candidate': result}, store) == ({source_combine.CHECK: True}, [])
-    from edgar_warehouse.control_contract import canonical
+    from bezalel.control_contract import canonical
     assert canonical(store.json(result)['artifacts'][0]['tables']['rows'][0]['values']) == canonical([False, 0, 0.0, ' ', 'A'])
     bounded = envelope(store, tmp_path, plan({'values': spec}, {'rows': table('main', 'rows', {'values': join('values')})}, limit=6), refs)
     with pytest.raises(ValueError, match='element budget'):

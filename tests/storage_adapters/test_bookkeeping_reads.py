@@ -7,13 +7,13 @@ they do not establish migration, lease-write or worker authorization support.
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-import edgar_control
+import bezalel_control
 import pytest
 from sqlalchemy import Index, MetaData, PrimaryKeyConstraint, Text, Unicode, select, text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.bookkeeping.clean import storage
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
+from bezalel.bookkeeping.clean import storage
+from bezalel.bookkeeping.clean.engine import Bookkeeping
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +62,7 @@ def add_run(owner, models, *, name=None, capture="invented-capture", state="comp
     at = at or datetime.now(UTC)
     body = {"kind": "source", "name": name, "target": "reading", "capture": capture,
             "large": 10**50, "nullable": None, "empty": ""}
-    document_hash = bytes.fromhex(edgar_control.hash_text(f"source:{name}:reading"))
+    document_hash = bytes.fromhex(bezalel_control.hash_text(f"source:{name}:reading"))
     with owner.begin() as conn:
         conn.execute(models["pipeline_run"].insert(), dict(
             run_id=rid, submission=body, submission_hash="a" * 64, expected_count=3,

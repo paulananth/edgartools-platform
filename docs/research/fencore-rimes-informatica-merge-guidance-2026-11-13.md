@@ -45,7 +45,7 @@ captured source → configured reading → source assertion(kind, evidence, revi
 
 This is a conceptual boundary, not a proposed reorder of the current engine. A source assertion attaching to one existing master and two existing masters consolidating are different business actions. A rule that permits the first must not implicitly grant the second. An issuer relationship is not evidence that Company and Security are the same entity.
 
-The existing worker already groups assertions by kind and calls one merge function ([worker](../../edgar_warehouse/workers/mastering_merge.py#L90)). The shared identifier path reads configured contracts, retrieves holders and filters by kind ([merge](../../edgar_warehouse/mastering/merge.py#L260)); consolidation follows its configured decision rather than a separate entity-specific merge class.
+The existing worker already groups assertions by kind and calls one merge function ([worker](../../bezalel/workers/mastering_merge.py#L90)). The shared identifier path reads configured contracts, retrieves holders and filters by kind ([merge](../../bezalel/mastering/merge.py#L260)); consolidation follows its configured decision rather than a separate entity-specific merge class.
 
 ### 2. Finish configuration before adding engine code
 
@@ -65,11 +65,11 @@ These priorities review the committed [Company](../../rules/merge/kinds/company.
 
 ### 4. Extend only the specialized boundary that needs reuse
 
-The current name-pair path explicitly reads and writes LEIs ([merge.py](../../edgar_warehouse/mastering/merge.py#L351)). If another required matching workflow needs the same operation for a different identifier, extend the existing matching profile to carry the namespace, evidence paths and conflict check. Keep the current LEI behavior as the first compatibility fixture. Do not create CompanyMerge, PersonMerge and SecurityMerge implementations, or a general-purpose plugin framework without a demonstrated need.
+The current name-pair path explicitly reads and writes LEIs ([merge.py](../../bezalel/mastering/merge.py#L351)). If another required matching workflow needs the same operation for a different identifier, extend the existing matching profile to carry the namespace, evidence paths and conflict check. Keep the current LEI behavior as the first compatibility fixture. Do not create CompanyMerge, PersonMerge and SecurityMerge implementations, or a general-purpose plugin framework without a demonstrated need.
 
 ### 5. Make results explainable and reversible
 
-For each selected field, expose its source assertion, effective time and selection policy; show why alternatives lost. For a merge/review/override decision, retain the rule version, evidence, actor where applicable and reason. Ordinary identifier joins may remain represented by the existing source-to-master binding: auditability does not require reinstating a separate decision row for every plain join ([current binding behavior](../../edgar_warehouse/mastering/merge.py#L312)).
+For each selected field, expose its source assertion, effective time and selection policy; show why alternatives lost. For a merge/review/override decision, retain the rule version, evidence, actor where applicable and reason. Ordinary identifier joins may remain represented by the existing source-to-master binding: auditability does not require reinstating a separate decision row for every plain join ([current binding behavior](../../bezalel/mastering/merge.py#L312)).
 
 Prove reversal after later source updates, not only immediate undo. Define redistribution of assertions, identifiers, relationships and aliases, plus consumer notifications. A data steward's deliberate split must not be silently undone by the next automated match. These are our acceptance obligations, not publicly established cross-vendor guarantees.
 

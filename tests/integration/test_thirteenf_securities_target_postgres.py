@@ -4,18 +4,18 @@ Invented information tables run through Bookkeeping's claim, lease and verify
 path: read (one unit per file), reduce over every unit, combine, record and
 prepare. No MDM here, so the merge and journal steps are left out; the plan
 test covers them. Every name and number is invented."""
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
 import hashlib
 import json
 from copy import deepcopy
 from uuid import uuid4
 
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.mdm import target_manifest
-from edgar_warehouse.rules import files
-from edgar_warehouse.workers import mdm_prepare, source_combine, source_read
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.mdm import target_manifest
+from bezalel.rules import files
+from bezalel.workers import mdm_prepare, source_combine, source_read
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.support.bookkeeping_protocol import drive
 from tests.support.memory_journal import MemoryJournal

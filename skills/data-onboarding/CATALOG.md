@@ -50,7 +50,7 @@ name is not semantic enrichment.
 | Pipelines | Every source and standalone target, its purpose, declared tasks, operations and dependencies; definitions do not imply enabled execution |
 | Relationships | Type definitions stay vocabulary; show actual links only after data-catalog's confirmed-relationship evidence check |
 | Data quality | Named native test cases for configured checks, preserving semantics and failure action; corrections and proposals remain distinct |
-| Mapping Documents | Preserve each source's full source-to-final mapping in its versioned `MAPPING.xlsx`, with steward Notes. The operator deferred publishing the document to OpenMetadata; publish native lineage only. New source pipeline records and links are discovered from YAML, with no per-source code. Give each source its own `PipelineService`. Each configured target is represented by a `Pipeline`; Bookkeeping defines its workflow stages and is not a separate Pipeline or PipelineService. Use `edgar-warehouse rules catalog status --bookkeeping-run RUN_ID` to report the target's latest outcome on that Pipeline. Bookkeeping holds current work-item state and attempt count; a retry can replace its previous error, so do not promise durable per-attempt history. Follow the [OpenMetadata skill](../openmetadata/SKILL.md) for service-view aggregation, pipeline/table readback, failure status, the 512-character property limit and Silver-only field-map gap. |
+| Mapping Documents | Preserve each source's full source-to-final mapping in its versioned `MAPPING.xlsx`, with steward Notes. The operator deferred publishing the document to OpenMetadata; publish native lineage only. New source pipeline records and links are discovered from YAML, with no per-source code. Give each source its own `PipelineService`. Each configured target is represented by a `Pipeline`; Bookkeeping defines its workflow stages and is not a separate Pipeline or PipelineService. Use `bezalel rules catalog status --bookkeeping-run RUN_ID` to report the target's latest outcome on that Pipeline. Bookkeeping holds current work-item state and attempt count; a retry can replace its previous error, so do not promise durable per-attempt history. Follow the [OpenMetadata skill](../openmetadata/SKILL.md) for service-view aggregation, pipeline/table readback, failure status, the 512-character property limit and Silver-only field-map gap. |
 | Ownership | Existing authorized business owners where specified; otherwise an explicit unassigned responsibility, never the ingestion bot as a fabricated business owner |
 | Data product | Three named packages: the mastered legal entity, the mastered instrument, and fundamental measures. Each takes that subject's domain. The test is in `skills/data-catalog/references/MODEL.md` |
 | Classification | Data class from the data-modeling skill, and the built-in certification that marks the store: Gold on the master and reference stores, Silver on the prepared store. A proposed prepared-store table is Silver and has no data class. A source dataset has no certification and no data class |
@@ -63,9 +63,9 @@ publish source samples or personal values in descriptions, terms or evidence.
 Inventory first, then use the existing commands:
 
 ```bash
-edgar-warehouse rules mapdoc write --root <rules>
-edgar-warehouse rules mapdoc check --root <rules>
-edgar-warehouse rules catalog plan --root <rules>
+bezalel rules mapdoc write --root <rules>
+bezalel rules mapdoc check --root <rules>
+bezalel rules catalog plan --root <rules>
 ```
 
 Omit `--only` for platform-wide work. Source workbooks include targets and steps;
@@ -116,7 +116,7 @@ repair, stale cleanup, unrelated-object preservation and unchanged repeat.
 Mocks and publish counts do not replace this proof.
 
 The existing Python publishing API is
-`edgar_warehouse.rules.catalog.publish(plan, call)` and its readback is
+`bezalel.rules.catalog.publish(plan, call)` and its readback is
 `verify(plan, call)`, with `call = connect(url, token)`. Use the actual supported
 plan shape, not invented extension keys. Keep credentials outside the plan.
 
@@ -128,8 +128,8 @@ deployment and retain a separate reset receipt.
 After the implementation PR is merged, publish the selected committed rules:
 
 ```bash
-edgar-warehouse rules catalog publish --root <rules>
-edgar-warehouse rules catalog check --root <rules>
+bezalel rules catalog publish --root <rules>
+bezalel rules catalog check --root <rules>
 ```
 
 Verify business and technical coverage separately through the API. A green

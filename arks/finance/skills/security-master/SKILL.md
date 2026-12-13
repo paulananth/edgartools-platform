@@ -211,7 +211,7 @@ their Identifier Contract is verified (the source's `merge.yaml`, `automatic`,
 Every field any source supplies reaches the Security (a kind-level
 `defaults` rule, operator): a field only one source gives comes from
 it; the priority decides only where several give it. For each field
-(`edgar_warehouse/mdm/survivorship.py`, ranked by the engine's
+(`bezalel/mdm/survivorship.py`, ranked by the engine's
 `survivorship::rank`):
 
 1. **A steward's override wins.** A source that disagrees with it opens an

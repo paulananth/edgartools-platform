@@ -152,7 +152,7 @@ Use this for a claim about MDM behaviour, storage or an engine. A rule the confi
 
 Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the kind's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL or MySQL), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
 
-1. **Check the rules.** Read the current answer with `edgar-warehouse context <kind or code set> [entity id or namespace:value]` and check the rules offline with `edgar-warehouse rules check`. If the configuration already gives the claimed answer, or a rule change expresses it, stop: that is configuration, not engine work.
+1. **Check the rules.** Read the current answer with `bezalel context <kind or code set> [entity id or namespace:value]` and check the rules offline with `bezalel rules check`. If the configuration already gives the claimed answer, or a rule change expresses it, stop: that is configuration, not engine work.
 2. **Demonstrate the gap.** A gap is a reproducible case the configuration cannot express and the engine gets wrong or refuses. Write the case and the assertion it breaks. Without one, stop and make no code change. A gap this change does not fix becomes its own capability-gap ticket with that case.
 3. **Pick the proof.** Take the row of [Choose the cheapest proof](#choose-the-cheapest-proof) that matches the claim, at its smallest cohort. Storage or a claim across engines runs `ADAPTER_ENGINES="postgresql mysql mssql" bash scripts/dev/adapter_test.sh <tests>`; an engine is supported only after its full caller path passes.
 4. **Hand back** the measured configuration change, or the engine change with its tests, counts and any [migration](#migrations). Name what stays unchecked.
@@ -179,7 +179,7 @@ identifier exists. The save then checks the proposal again under the save
 lock, and a proposal another run has overtaken is proposed again (a few
 tries, then the run stops).
 
-**A wrong consolidation is split by a steward, never edited**. `edgar-warehouse mdm steward split
+**A wrong consolidation is split by a steward, never edited**. `bezalel mdm steward split
 --merge <decision id> --by <name> --reason <words> --policy-digest <digest>` previews, and `--confirm` writes one
 `reverse` decision that names the merge, in one transaction with the replay of both masters' records. Both masters
 return with their listings and links, and the reversed pair is a Match Exclusion (a later record reaching both goes
@@ -382,7 +382,7 @@ Name the claim in one sentence, then take the smallest cohort that can falsify i
 | A storage adapter or a change claimed to work across databases | The shared per-engine behavior checks above for every affected kind and source; preserve restricted-role, transaction and recovery guarantees |
 | A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: they build the bundle from the last commit, and the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker. Run the full local set after the last edit, not before it |
 | Speed | Time per batch over a whole feed: flat, not growing with the store. Each worker's process time is in the run's progress lines; `mastering.merge` gives one total a file. |
-| A version whose rules moved since its last proof, each change proven by its own merged PR at the level this table names for it | No new run when each rules change has its own merged PR at this table's level, but no supported command records that carry-forward (`edgar-warehouse rules` has none). Until one exists, the version gets its own row's proof |
+| A version whose rules moved since its last proof, each change proven by its own merged PR at the level this table names for it | No new run when each rules change has its own merged PR at this table's level, but no supported command records that carry-forward (`bezalel rules` has none). Until one exists, the version gets its own row's proof |
 
 **Compare two stores** by what they hold, never by the ids each store makes. Records: each body without its
 assertion id and publication key. Silver rows: column by column, without the load time; `master_binding` by
@@ -418,7 +418,7 @@ from the installed bundle.
 
 - **The name rules (`name_binding`) serve one pair of sources only**: they need a Name Matching and a place test, so
   a Form ADV custodian named only by its name cannot use them. The rule for it is the `exact_name_binding`
-  family (`edgar_warehouse/mdm/matching.py`): a source, its `holder_sources`, `key: name_id@1`, finds
+  family (`bezalel/mdm/matching.py`): a source, its `holder_sources`, `key: name_id@1`, finds
   and never creates (`on_no_match: wait`, `on_several: review`).
 - **Both sides must carry the name id as a cross-reference** (`name_id@1`, one fold for every source);
   a holder source that does not map it cannot be found. Adding it is a new contract version, not a new
@@ -481,9 +481,9 @@ failed.
 
 ## Examples
 
-- The Merge Stage is `edgar_warehouse/mastering/merge.py` and its store `edgar_warehouse/mastering/store.py`; what a
-  batch reads is `edgar_warehouse/mdm/scope.py`; the input cut is `edgar_warehouse/mdm/limits.py` (1,000 records and
-  1 MiB a batch); the migrations are registered in `edgar_warehouse/mdm/store.py` (`MIGRATIONS`).
+- The Merge Stage is `bezalel/mastering/merge.py` and its store `bezalel/mastering/store.py`; what a
+  batch reads is `bezalel/mdm/scope.py`; the input cut is `bezalel/mdm/limits.py` (1,000 records and
+  1 MiB a batch); the migrations are registered in `bezalel/mdm/store.py` (`MIGRATIONS`).
 - `tests/contracts/test_prepared_batch.py` verifies worker batches and rejects altered members.
 - Database portability runs the same pinned Company and Person fixtures and policies on every engine, plus every
   other affected kind and source. They are test cohorts, not limits on the shared merge algorithm.

@@ -8,10 +8,10 @@ from pathlib import Path
 import tempfile
 import time
 
-from edgar_warehouse import control_contract
-from edgar_warehouse.bookkeeping.clean import artifacts as artifact_store
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_readings
+from bezalel import control_contract
+from bezalel.bookkeeping.clean import artifacts as artifact_store
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_readings
 
 
 def sha(path):

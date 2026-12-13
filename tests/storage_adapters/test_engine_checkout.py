@@ -1,7 +1,7 @@
 """MDM's engine does not ping every checkout: on a hosted store each ping is three round trips (BEGIN, SELECT 1, ROLLBACK)."""
 from sqlalchemy import event
 
-from edgar_warehouse.database_connections import connect
+from bezalel.database_connections import connect
 
 
 def test_a_checkout_sends_no_ping(server_connection):

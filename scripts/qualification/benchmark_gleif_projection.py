@@ -12,8 +12,8 @@ import statistics
 import time
 from pathlib import Path
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected, stream_json_array
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules.source_engine import SourceEngine, SourceRejected, stream_json_array
 
 
 def benchmark(archive, sha256, *, sample_records=1000, rounds=5):

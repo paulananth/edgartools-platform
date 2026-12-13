@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm.evidence import subject_key
-from edgar_warehouse.rules import files
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm.evidence import subject_key
+from bezalel.rules import files
 from tests.integration import test_mdm_postgres as core
 from tests.support import policy_layers
 from tests.support import masters, source_chain as chain

@@ -1,8 +1,8 @@
 """Capture document checks execute in the native configured reader."""
 import pytest
 
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers.provider_capture import _complete
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers.provider_capture import _complete
 
 
 def configuration(**changes):

@@ -8,8 +8,8 @@ def _assemble():
     if os.environ.get("PYTEST_XDIST_WORKER"):  # a test worker: the controller assembled before starting it
         return
     try:
-        from edgar_warehouse import ark
-        from edgar_warehouse.rules import files
+        from bezalel import ark
+        from bezalel.rules import files
     except ImportError:  # a run with no project environment (skills, tickets and docs) reads no rules
         return
     ark.assemble(files.CHECKOUT, files.INSTALL)

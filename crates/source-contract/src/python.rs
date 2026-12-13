@@ -1,5 +1,5 @@
 //! The Python binding (`--features python`, built by maturin). Python reaches
-//! the engine only through `edgar_warehouse/rules/source_engine.py`.
+//! the engine only through `bezalel/rules/source_engine.py`.
 
 use pyo3::create_exception;
 use pyo3::exceptions::PyException;

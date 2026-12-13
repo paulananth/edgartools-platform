@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from tests.engine.test_data_skill_bundle_postgres import installed, _run  # noqa: F401
 from tests.integration.test_configured_bookkeeping_postgres import config
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.artifacts import Artifacts
 
 pytestmark = pytest.mark.skipif(os.environ.get("SKILL_ADAPTER_TEST_ENGINE") == "mssql",
                                 reason="Full SQL Server control lifecycle follows PostgreSQL/MySQL")
@@ -31,7 +31,7 @@ def test_installed_rules_and_real_workers_complete_and_resume_one_run(installed,
                 selected = {**env, **urls(owner)}
             else:
                 selected = {**env, **urls(reader if verifier else worker)}
-            result = _run(python, "-m", "edgar_warehouse.cli", *args, env=selected, cwd=root)
+            result = _run(python, "-m", "bezalel.cli", *args, env=selected, cwd=root)
             if result.returncode:
                 (root / "private-control-pipeline.log").write_text(result.stdout + "\n" + result.stderr)
             assert result.returncode == 0, "Installed pipeline failed; private diagnostic retained"
@@ -49,7 +49,7 @@ def test_installed_rules_and_real_workers_complete_and_resume_one_run(installed,
                 groups += [item["role"] for item in granted.values() if item["role"] not in known]
             body = config(steps=2)
             body["bookkeeping"]["targets"]["silver"]["steps"][1]["operation"] = "jsonl.count"
-            from edgar_warehouse.rules import files
+            from bezalel.rules import files
             (root / "sources").mkdir(exist_ok=True)  # beside the rules folder
             files.LAYOUT["pipeline"][1](body, root / "rules-root" / "pipelines" / "invented.installed-control" / "pipeline.yaml")
             artifacts = Artifacts()

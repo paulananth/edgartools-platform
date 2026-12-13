@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import copy
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 from tests.integration import test_mdm_postgres as core
 from tests.integration.test_openfigi_security import bound
 from tests.support import policy_layers
@@ -143,7 +143,7 @@ def test_a_rule_keyed_on_its_own_cross_reference_creates_only_for_records_that_c
 
 
 def test_the_review_lookup_is_asked_once_for_a_batch_however_many_records_it_holds(database, monkeypatch):
-    from edgar_warehouse.mastering.store import Store
+    from bezalel.mastering.store import Store
 
     asked, lookup = [], Store.in_review
 

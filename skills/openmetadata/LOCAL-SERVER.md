@@ -14,7 +14,7 @@ volumes. It is the one local instance (the operator's word): no `edgartools-cata
 Docker runs a copy of the compose file kept in `~/.local/share/edgartools/openmetadata/` (`compose-file.sh` refreshes it at every
 start), so no container depends on a checkout and a worktree can be deleted while the server runs.
 
-The private env file is `OPENMETADATA_ENV_FILE`, else `~/.config/edgartools/openmetadata.env` when it exists, else the
+The private env file is `OPENMETADATA_ENV_FILE`, else `~/.config/bezalel/openmetadata.env` when it exists, else the
 repository-root `.env` (ignored by Git); it must remain mode `0600`. The load's catalog status reads the same file.
 `bash infra/openmetadata/init.sh` reads it without printing values. On a fresh
 2.0.7 instance, initialization changes the default administrator password to a

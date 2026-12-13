@@ -1,8 +1,8 @@
 """Generic nested composition keeps evidence immutable and ambiguity explicit."""
 from copy import deepcopy
 import pytest
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_combine
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_combine
 from tests.engine.test_source_combine import reading,group,table,join,plan,envelope
 
 

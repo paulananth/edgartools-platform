@@ -46,11 +46,11 @@ existing Bookkeeping profile-grant command. Keep their logins separate, and use
 AWS S3 output/report roots for AWS runs. Submit a frozen worklist:
 
 ```bash
-uv run --extra engine edgar-warehouse rules run --pipeline sec.thirteenf.extract --target extract \
+uv run --extra engine bezalel rules run --pipeline sec.thirteenf.extract --target extract \
   --input-manifest s3://YOUR-BUCKET/manifests/WORKLIST.json --input-sha256 ACTUAL_SHA256
-uv run --extra engine python -m edgar_warehouse.workers work source.read RUN_ID \
+uv run --extra engine python -m bezalel.workers work source.read RUN_ID \
   --reports s3://YOUR-BUCKET/check-reports/ --limit 1
-uv run --extra engine edgar-warehouse bookkeeping finalize RUN_ID
+uv run --extra engine bezalel bookkeeping finalize RUN_ID
 ```
 
 The worker renews its lease while parsing. A successful write is only a

@@ -29,16 +29,16 @@ authorization for the exact environment, target, delivery and action.
 1. **Match the scope.** Take the checked source, declared target or subpipeline,
    readable capture receipts and [configured store duty](../data-platform/CONNECTIONS.md#database-connections-and-duties).
    Stop on a missing prerequisite or authorization; route it to the [owning skill](#decisions-artifacts-and-handoffs).
-2. **Check readiness.** `edgar-warehouse doctor` must pass for the selected duty.
-   `edgar-warehouse rules sequence check --source <source>` checks the wiring,
+2. **Check readiness.** `bezalel doctor` must pass for the selected duty.
+   `bezalel rules sequence check --source <source>` checks the wiring,
    not live readiness. Confirm active Rules, pinned references, registered tables
    and supported workers. Read current runs; inspect leases only at unit grain.
-3. **Choose the path.** For [disposable qualification](../data-onboarding/LOAD.md#prove-the-configured-path), use [`edgar-warehouse load`](#load-a-capture).
+3. **Choose the path.** For [disposable qualification](../data-onboarding/LOAD.md#prove-the-configured-path), use [`bezalel load`](#load-a-capture).
    Operational loads use the [pipeline and loader image](HOSTED-LOADS.md#where-a-load-runs);
    pick the first or recurring [procedure](#operate-an-onboarded-source) for that environment.
    [Resume from the source log](OPERATIONALIZE.md#resume-from-the-source-log) before repeating work.
 4. **Verify and hand off.** Keep the loader's file and bundle accounting.
-   For each run use `edgar-warehouse bookkeeping status <run-id>` and the
+   For each run use `bezalel bookkeeping status <run-id>` and the
    [grain-specific completion evidence](../bookkeeping/RUN.md#verify-or-continue).
    Independently reconcile applicable MDM and Silver keys and counts, and
    confirm required [Journal delivery](../change-journal/SKILL.md#start-here-verify-a-receipt-or-recover-delivery).
@@ -168,7 +168,7 @@ For an approved provider capture already underway, follow [Watch an in-flight ca
 One command loads a captured delivery through one source's target, from start to finish. It knows no source, target or store by name. Everything comes from the rules files and the stores folder you give it. `--capture` is a folder or `s3://bucket/prefix`, read where it is: never copy a capture to load it.
 
 ```bash
-edgar-warehouse load \
+bezalel load \
   --source <source> --target <target> \
   --capture <capture folder> --capture-run <capture run id> \
   --stores <stores folder> \
@@ -423,7 +423,7 @@ A second target stays only where it is a second publication or lands another tab
    resources wait. Size divides the whole backlog into work, never drops records.
    A proof is not this step: [Choose the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)
    stops once every new case is shown. A load still takes every file.
-4. **Submit or resume.** Run `edgar-warehouse load` (**Load a capture**): it
+4. **Submit or resume.** Run `bezalel load` (**Load a capture**): it
    resumes an open run before submitting. Underneath, use [Bookkeeping run](../bookkeeping/RUN.md) and
    [recovery](../bookkeeping/RECOVERY.md) for the existing task protocol. Keep the
    source-owned steps, original input/rule/reference/runtime pins and authoritative

@@ -12,11 +12,11 @@ def test_installed_capture_with_offline_http(installed, setup, databases):
     script = '''
 import functools, importlib.metadata, json, sys
 import httpx
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import control, provider_capture as capture, provider_transport as transport, profile
-from edgar_warehouse.workers.__main__ import runtime
-from edgar_warehouse.change_journal import ChangeJournal
-from edgar_warehouse.change_journal.store import get_engine
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import control, provider_capture as capture, provider_transport as transport, profile
+from bezalel.workers.__main__ import runtime
+from bezalel.change_journal import ChangeJournal
+from bezalel.change_journal.store import get_engine
 assert profile("provider.capture") is capture
 assert "site-packages" in capture.__file__
 assert not {"edgartools", "spacy"} & {d.metadata["Name"].lower() for d in importlib.metadata.distributions()}

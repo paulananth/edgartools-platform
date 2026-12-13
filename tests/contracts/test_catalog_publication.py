@@ -3,7 +3,7 @@
 from copy import deepcopy
 from urllib.parse import unquote
 
-from edgar_warehouse.rules import catalog, files
+from bezalel.rules import catalog, files
 
 
 class CatalogServer:

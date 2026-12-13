@@ -4,8 +4,8 @@ Fixtures are approved fixture Rules, never production SEC acquisition proof.
 Worker renewal invokes public control commands with its restricted login;
 the worker reads its own durable evidence back before it reports.
 """
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
 from copy import deepcopy
 import io
 import zipfile
@@ -17,11 +17,11 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.workers import control, provider_capture as capture, provider_transport as transport
-from edgar_warehouse.workers.__main__ import runtime
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.control_contract import Blocked
+from bezalel.workers import control, provider_capture as capture, provider_transport as transport
+from bezalel.workers.__main__ import runtime
 from tests.integration.test_configured_bookkeeping_postgres import databases, expire, config, fixture_feed
 
 
@@ -164,7 +164,7 @@ def test_journal_outage_blocks_get_then_recovers(setup, monkeypatch):
 
 
 def test_lease_expiring_during_journal_acknowledgement_blocks_get(setup, databases, monkeypatch):
-    from edgar_warehouse.change_journal import ChangeJournal
+    from bezalel.change_journal import ChangeJournal
     book, start, _ = setup
     envelope = start()
     original = ChangeJournal.append
@@ -252,7 +252,7 @@ def test_an_empty_text_document_is_refused(setup, monkeypatch):
 
 @pytest.mark.parametrize('setup', ['invalid_native_contract'], indirect=True)
 def test_approved_but_invalid_native_contract_refuses_before_get(setup, monkeypatch):
-    from edgar_warehouse.rules.source_engine import SourceRejected
+    from bezalel.rules.source_engine import SourceRejected
     book, start, _ = setup
     calls = []
     http(monkeypatch, lambda request: calls.append(request) or httpx.Response(200, content=b'{"ok":true}'))
@@ -282,7 +282,7 @@ def test_lease_loss_after_get_cannot_persist_but_retry_can_refetch(setup, databa
 
 @pytest.mark.parametrize('damage', ['authorization', 'outcome', 'candidate', 'snapshot'])
 def test_the_check_rejects_disagreeing_durable_evidence(setup, databases, monkeypatch, damage):
-    from edgar_warehouse.change_journal import ChangeJournal
+    from bezalel.change_journal import ChangeJournal
     book, start, _ = setup
     envelope = start()
     calls = []
@@ -341,7 +341,7 @@ def test_lost_acknowledgement_reuses_durable_snapshot_after_takeover(setup, data
                 return result
             patch.setattr(book.artifacts, 'put_bytes', put)
         else:
-            from edgar_warehouse.change_journal import ChangeJournal
+            from bezalel.change_journal import ChangeJournal
             original = ChangeJournal.append
             def append(self, event):
                 result = original(self, event)
@@ -452,7 +452,7 @@ def test_post_refusals(setup, monkeypatch, case):
     envelope = start() if case == 'no_body' else start(body=JOBS)
     called = []
     http(monkeypatch, lambda request: called.append(request) or httpx.Response(200, content=b'{"ok":true}'))
-    from edgar_warehouse.rules.source_engine import SourceRejected
+    from bezalel.rules.source_engine import SourceRejected
     with pytest.raises((ValueError, SourceRejected)) as refused:  # an object back fails its array completeness
         capture.execute(envelope, book.artifacts)
     assert SECRET not in str(refused.value)

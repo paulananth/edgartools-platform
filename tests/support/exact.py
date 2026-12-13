@@ -1,7 +1,7 @@
 """Exact JSON comparison for engine output: Python's `==` takes True for 1 and 0 for 0.0,
 and ignores key order."""
 
-from edgar_warehouse.control_contract import digest
+from bezalel.control_contract import digest
 
 
 def require_tables(actual, expected):

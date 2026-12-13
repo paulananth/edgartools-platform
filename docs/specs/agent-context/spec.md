@@ -8,7 +8,7 @@ decisions 22–25.
 
 Agents are the main users of master data, reference data, relationships and
 silver. They need small, self-explaining answers they can trust, through what
-already exists: Postgres views and the `edgar-warehouse` command bundle. There
+already exists: Postgres views and the `bezalel` command bundle. There
 is no MCP server, no new service, no graph database and no embeddings.
 
 Everything here is generic: any kind, any code set, any relationship type.
@@ -66,7 +66,7 @@ Each view and each of its columns has a `COMMENT ON` in plain English. Ticket
   projections in `mdm.batch.effects` with its `generation` and `created_at`.
   A kind with its own versioned table (with `valid_from`, `valid_to`,
   `from_generation`, `to_generation`) is read from that table instead.
-- The existing reader `ContractReader` (`edgar_warehouse/mdm/consumer.py`)
+- The existing reader `ContractReader` (`bezalel/mdm/consumer.py`)
   already rebuilds an entity at any generation, follows `canonical_id`, and
   returns `field_provenance` (each field's winning source). The command reads
   every entity lookup through it (at the generation `--as-at` or `--as-of`
@@ -93,8 +93,8 @@ Each view and each of its columns has a `COMMENT ON` in plain English. Ticket
 ## 3. The command
 
 ```
-edgar-warehouse context <kind|code_set|relationship|silver> <key>
-edgar-warehouse context <kind|code_set> --search "<words>" [--limit 5]
+bezalel context <kind|code_set|relationship|silver> <key>
+bezalel context <kind|code_set> --search "<words>" [--limit 5]
     [--as-of <ISO time>] [--as-at <ISO time>] [--hops N] [--detail brief|full] [--page <token>]
 ```
 
@@ -199,7 +199,7 @@ returns an actionable error; no output contains a database address.
 
 Examples only; nothing above depends on them.
 
-- `edgar-warehouse context company cik:0000320193` (a kind and an identifier).
-- `edgar-warehouse context us_state DE`, `--search "state banks"` (a code set).
+- `bezalel context company cik:0000320193` (a kind and an identifier).
+- `bezalel context us_state DE`, `--search "state banks"` (a code set).
 - Today's company-specific table `mdm.company` feeds `mdm.current_entity`, which
   is why `entity_context` reads through the reader, not kind tables.

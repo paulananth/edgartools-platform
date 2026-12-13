@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.rules import driving, loading
+from bezalel.rules import driving, loading
 
 
 READING = {

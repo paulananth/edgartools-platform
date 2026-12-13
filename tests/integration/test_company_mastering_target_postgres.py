@@ -10,8 +10,8 @@ The merge step needs a registered MDM; the installed proof covers it.
 The target is planned by the generic `write_manifest` (ticket 177, slice 5): the same rules, run facts and
 Name Count file the dedicated writer took, with no Company-specific code.
 """
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.rules import frozen
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.rules import frozen
 import json
 import re
 import pytest
@@ -19,13 +19,13 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.mdm.target_manifest import write_manifest
-from edgar_warehouse.rules import files
-from edgar_warehouse.workers import mdm_prepare, source_combine, source_read
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.mdm.target_manifest import write_manifest
+from bezalel.rules import files
+from bezalel.workers import mdm_prepare, source_combine, source_read
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
-from edgar_warehouse.mdm import limits
+from bezalel.mdm import limits
 from tests.support.company_preparation import ACME, APPLE, CATALOG_ROWS, MSFT, PINS, company_capture, documents
 from tests.support import recorded
 from tests.support.memory_journal import MemoryJournal

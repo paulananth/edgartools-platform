@@ -16,7 +16,7 @@ earlier gate, and every load subpipeline then stopped within seconds at "permiss
 
 Run this sequence only after the operator explicitly requests hosted initialization. The agent runs the PostgreSQL steps with the store owner and the Snowflake steps with the deployer.
 
-The stores folder is `~/.config/edgartools/hosted/`, one folder for the store: `owner.env` (the owner login, `DATA_URL`, `CONTROL_URL` and `CONFIG_URL`),
+The stores folder is `~/.config/bezalel/hosted/`, one folder for the store: `owner.env` (the owner login, `DATA_URL`, `CONTROL_URL` and `CONFIG_URL`),
 `worker.env` (the runtime logins and the manifest root), `governance.env` (the registration login). `load --stores`
 takes it. A second copy of these files elsewhere goes stale, and a stale copy fails `doctor` with a login error.
 
@@ -27,7 +27,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    never print them): the operator flushes the cache (`sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`
    on macOS). A rotation of a login's password needs the operator's word, and nothing below needs one.
    Run every command below from a checkout of today's `main` with its environment built
-   (`uv sync --extra mdm --extra s3`) or a bundle installed from it: an older `edgar-warehouse`
+   (`uv sync --extra mdm --extra s3`) or a bundle installed from it: an older `bezalel`
    creates older schemas.
 1a. **Existing hosted stores.** For a fresh reload, use the
    [hosted reset](../../../skills/data-operations/HOSTED-RESET.md).
@@ -64,12 +64,12 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    the roles, which a reset of the databases keeps, so the step is safe to run again. Read [HOSTED-LOAD-ONETIME.md](../../../skills/data-operations/HOSTED-LOAD-ONETIME.md) before the first load.
 3. **Schemas** (data-platform's step, [STORES.md](../../../skills/data-platform/STORES.md)), each by the owner login, in one shell that holds `owner.env`, on a store the deployment group does not own yet (a fresh or reset store; later changes use `deployer.env`). Each command finds its store's database by its group: `DATA_URL` for mdm, rdm and silver, `CONTROL_URL` for bookkeeping and the change journal, `CONFIG_URL` for rules:
    ```bash
-   edgar-warehouse mdm init --application-role mdm_runtime
-   edgar-warehouse rdm init --runtime-role rdm_runtime
-   edgar-warehouse bookkeeping init --runtime-role bookkeeping_control
-   edgar-warehouse change-journal init --runtime-role change_journal_runtime
-   edgar-warehouse silver init --runtime-role silver_runtime
-   edgar-warehouse rules init --agent-role rules_agent
+   bezalel mdm init --application-role mdm_runtime
+   bezalel rdm init --runtime-role rdm_runtime
+   bezalel bookkeeping init --runtime-role bookkeeping_control
+   bezalel change-journal init --runtime-role change_journal_runtime
+   bezalel silver init --runtime-role silver_runtime
+   bezalel rules init --agent-role rules_agent
    ```
    `init` is the whole step, on a fresh store and again when a later schema file arrives. Done when
    each prints its schema file's checksum. RDM's `init` also creates `rdm.published_code`, the codes of each code set's one published version as a table
@@ -79,16 +79,16 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    A half-restored RDM cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and, with `owner.env`, run `rdm init` again. Once the group owns the stores, drop it with `deployer.env` (the group creates no schema, so `init` stays the owner login's), then hand the new schema over: `provision_hosted_store.py --service <pg service> --confirm`.
    Run it once: a second run is refused at its first insert, since every version exists, and changes nothing; to check, count `rdm.code_set_version` (one per pin) and `rdm.published_code`. Done when every pin reads `pin ok` and
    `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
-5. **Registration login.** With `owner.env` sourced on a fresh store (`deployer.env` once the group owns it), `edgar-warehouse rules init` (its `--registrar-role`, `rules_governance`, may add to
+5. **Registration login.** With `owner.env` sourced on a fresh store (`deployer.env` once the group owns it), `bezalel rules init` (its `--registrar-role`, `rules_governance`, may add to
    the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role rules_policy_deployer` (named where provisioning made the group) may add to
    `rules.policy` and read it, and nothing else; the loader's role reads it).
-6. **Source configurations.** `edgar-warehouse rules check` (every source, offline), then, with `governance.env`
-   sourced, `edgar-warehouse rules register`. Done when it prints a digest for the merge rules and every Dataset Contract.
+6. **Source configurations.** `bezalel rules check` (every source, offline), then, with `governance.env`
+   sourced, `bezalel rules register`. Done when it prints a digest for the merge rules and every Dataset Contract.
    A merge rule changed later is deployed on purpose, never by a load: with `rules-deployer.env` sourced (the `rules_deployer` login, which
-   may add to `rules.policy` and read it, and nothing else), `edgar-warehouse rules deploy` adds the rules files' policy under its digest
+   may add to `rules.policy` and read it, and nothing else), `bezalel rules deploy` adds the rules files' policy under its digest
    (`rules deploy --check` says whether it is deployed, and writes nothing). A run whose files' policy is not deployed stops.
    Then apply the approved Silver specs with Data Platform's generic deployment:
-   `bash infra/scripts/deploy-silver.sh ~/.config/edgartools/hosted/deployer.env`.
+   `bash infra/scripts/deploy-silver.sh ~/.config/bezalel/hosted/deployer.env`.
    For a new source, Data Onboarding owns its Silver spec and first-time table
    registration ([TARGETS.md](../../../skills/data-onboarding/TARGETS.md)).
    If a table holds another spec, stop and hand the change to Data Onboarding;
@@ -96,15 +96,15 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    `silver.table_spec` during store initialization.
 7. **Worker grants**, with `owner.env` sourced, one per worker profile:
    ```bash
-   for p in $(python -c "from edgar_warehouse.workers import PROFILES; print(*PROFILES)"); do
-     edgar-warehouse bookkeeping grant-profile --profile "$p" --worker bookkeeping_runtime
+   for p in $(python -c "from bezalel.workers import PROFILES; print(*PROFILES)"); do
+     bezalel bookkeeping grant-profile --profile "$p" --worker bookkeeping_runtime
    done
    ```
    Done when `doctor` prints `"ok": true` under `worker.env` (it checks MDM, Rules, Bookkeeping and the Change Journal; steps
    4 and 6 prove RDM and Silver) and `load --plan` reads a capture.
 8. **Catalog (its own step, no gate of a load).** A catalog (the [openmetadata skill](../../../skills/openmetadata/SKILL.md)) describes the rules, so a reset of the stores
    changes none of it, but its text may have moved since it was last published. With the catalog's private file sourced:
-   `edgar-warehouse rules catalog --root rules publish`, then `... check`. Done when `check` prints `confirmed` with no differences.
+   `bezalel rules catalog --root rules publish`, then `... check`. Done when `check` prints `confirmed` with no differences.
    The statuses it already holds for the subpipelines are the previous load's history; the new load's statuses supersede them (see
    [data-operations](../../../skills/data-operations/SKILL.md#publish-a-subpipelines-quality-results-and-status-to-the-catalog)).
 
@@ -181,13 +181,13 @@ check, never on a tighter loop.
 ### The derived tables, the links tables and `master_binding` are built once
 
 The links tables and `master_binding` (each source key's master) are built whole from every stored record
-(`edgar-warehouse silver links`), so no target carries a step for them. No master id is written on a silver row. A `load` run alone builds it after its last bundle when it mastered anything; a load that is one of several
+(`bezalel silver links`), so no target carries a step for them. No master id is written on a silver row. A `load` run alone builds it after its last bundle when it mastered anything; a load that is one of several
 passes `--defer-builds` and the load's `--finish` builds them. A newly mastered record can be the end a
 stored link waited for, so any load that masters builds, whatever its source states.
 
 A derived table (a company's line items and measures) is built from its spec's declared build, for the companies the
 change list names. A measure reads each filer's Company master, which another subpipeline masters, so a load that is one
-of several defers it the same way (`edgar-warehouse silver derive` builds all of them, once every master is in). Until the finish runs, the derived
+of several defers it the same way (`bezalel silver derive` builds all of them, once every master is in). Until the finish runs, the derived
 tables hold what the last finish built: a load that fails, or runs named steps without a finish, leaves them so.
 
 ### Dependencies between loads

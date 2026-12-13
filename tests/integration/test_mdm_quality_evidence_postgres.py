@@ -13,14 +13,14 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import create_engine, text
 
-from edgar_warehouse.bookkeeping.clean import quality as bookkeeping_quality
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.database import grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.mdm.store import migrate as migrate_mdm, register_policy
-from edgar_warehouse.mastering import reads, store as mastering_store
-from edgar_warehouse.rules import frozen
-from edgar_warehouse.workers import mastering_merge
+from bezalel.bookkeeping.clean import quality as bookkeeping_quality
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.database import grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.mdm.store import migrate as migrate_mdm, register_policy
+from bezalel.mastering import reads, store as mastering_store
+from bezalel.rules import frozen
+from bezalel.workers import mastering_merge
 from tests.integration.test_configured_bookkeeping_postgres import databases  # noqa: F401
 from tests.integration.test_run_pins_postgres import CODE, FIXTURE
 from tests.support.bookkeeping_protocol import check_report

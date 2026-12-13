@@ -3,9 +3,9 @@
 ## Executable paths
 
 Read the CLI parser and capability registry before running an older command.
-The CLI entry is `edgar_warehouse/cli.py`; configured execution is
-`edgar_warehouse/bookkeeping/clean/`; mastering is
-`edgar_warehouse/mdm/`; source and domain declarations are `rules/`.
+The CLI entry is `bezalel/cli.py`; configured execution is
+`bezalel/bookkeeping/clean/`; mastering is
+`bezalel/mdm/`; source and domain declarations are `rules/`.
 
 | Domain | Input and rules | Boundary |
 | --- | --- | --- |

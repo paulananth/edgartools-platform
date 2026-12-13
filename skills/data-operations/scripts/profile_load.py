@@ -144,7 +144,7 @@ def sample(url: str, seconds: int, top: int) -> None:
 
 def in_database(store: str) -> str:
     """The sourced duty file's database for a store (`postgres`: the instance), with the plain driver."""
-    from edgar_warehouse.database_connections import instance_url, store_url
+    from bezalel.database_connections import instance_url, store_url
 
     url = instance_url() if store == "postgres" else store_url(store)
     return url.set(drivername="postgresql").render_as_string(hide_password=False)

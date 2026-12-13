@@ -28,7 +28,8 @@ docker pull -q "$image" >/dev/null || {
   echo "no loader image for main's commit ${commit:0:8} yet: wait for CI and the Loader image workflow on it" >&2; exit 2; }
 
 export COMMIT="$commit"
-export STORES="${STORES:-$HOME/.config/edgartools/hosted}"
+. "$here/../scripts/config-home.sh"
+export STORES="${STORES:-$CONFIG_HOME/hosted}"
 export CAPTURES="${CAPTURES:-$HOME/.local/share/edgartools/mdm/captures}"
 export LOGS="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
 mkdir -p "$LOGS"

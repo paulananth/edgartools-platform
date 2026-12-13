@@ -40,7 +40,7 @@ Download = Callable[[str, Path, int], None]
 
 def full_file_names() -> tuple[str, re.Pattern]:
     """The files the GLEIF load reads as one full publication: its `files` glob and its `full_filename` pattern."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     for step in files.source("gleif")["bookkeeping"]["targets"]["mastering"].get("preparation", []):
         options = step.get("options") or {}
@@ -83,8 +83,8 @@ def capture(captures: str, get: Get, download: Download, clock: Callable[[], dat
 def gleif_requests(*, before_request: Callable[[], None] = lambda: None) -> tuple[Get, Download]:
     """A GET of the listing and a streamed download, through the platform's request code, to URLs the GLEIF golden copy
     feed approves."""
-    from edgar_warehouse.rules import files
-    from edgar_warehouse.workers import provider_transport as transport
+    from bezalel.rules import files
+    from bezalel.workers import provider_transport as transport
 
     feed = files.source("gleif")["acquisition"]["feeds"]["golden_copy"]
 

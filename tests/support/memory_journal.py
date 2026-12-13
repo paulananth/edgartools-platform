@@ -8,7 +8,7 @@ class MemoryJournal:
         self.events: dict[tuple[str, str], dict] = {}
 
     def append(self, value: dict) -> dict:
-        from edgar_warehouse.change_journal import JournalConflict
+        from bezalel.change_journal import JournalConflict
 
         key = (value["producer"], value["event_key"])
         if self.events.setdefault(key, value) != value:

@@ -7,8 +7,8 @@ import struct
 
 import pytest
 
-from edgar_warehouse.control_contract import canonical, digest
-from edgar_warehouse.rules.source_engine import SourceRejected, stream_json_array
+from bezalel.control_contract import canonical, digest
+from bezalel.rules.source_engine import SourceRejected, stream_json_array
 from tests.support.exact import ordered
 
 LIMITS = {"max_bytes": 1024**2, "max_record": 4096, "max_records": 100, "max_depth": 64}

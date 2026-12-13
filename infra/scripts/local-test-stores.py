@@ -26,7 +26,7 @@ from sqlalchemy.engine import URL
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from edgar_warehouse.database_connections import DATABASES, database_of, url_variable  # noqa: E402
+from bezalel.database_connections import DATABASES, database_of, url_variable  # noqa: E402
 
 # Three databases, each store a schema under its own owner (skills/data-platform/CONNECTIONS.md).
 STORES = ("mdm", "rdm", "rules", "bookkeeping", "change_journal")
@@ -217,12 +217,12 @@ class LocalStores:
             private_write(self.folder(name) / filename, "\n".join(lines) + "\n")
 
     def provision(self, name: str, *, migrate=True, include_silver=False):
-        from edgar_warehouse.mdm.store import migrate as mdm
-        from edgar_warehouse.rdm.database import migrate as rdm
-        from edgar_warehouse.silver_writer.database import init as silver
-        from edgar_warehouse.rules.db import migrate as rules
-        from edgar_warehouse.bookkeeping.clean.database import migrate as bookkeeping
-        from edgar_warehouse.change_journal.database import migrate as journal
+        from bezalel.mdm.store import migrate as mdm
+        from bezalel.rdm.database import migrate as rdm
+        from bezalel.silver_writer.database import init as silver
+        from bezalel.rules.db import migrate as rules
+        from bezalel.bookkeeping.clean.database import migrate as bookkeeping
+        from bezalel.change_journal.database import migrate as journal
         selected = ALL_STORES if include_silver else STORES
         admin = self.engine(name)
         quote = admin.dialect.identifier_preparer.quote
@@ -283,8 +283,8 @@ class LocalStores:
             admin.dispose()
 
     def execution_access(self, name: str):
-        from edgar_warehouse.bookkeeping.clean.database import grant_profile
-        from edgar_warehouse.workers import PROFILES
+        from bezalel.bookkeeping.clean.database import grant_profile
+        from bezalel.workers import PROFILES
 
         book = self.engine(name, database_of("bookkeeping"))
         try:
@@ -418,7 +418,7 @@ class LocalStores:
                 self.docker("stop", "--time", "5", container)
 
 
-SERVER_ENV = "EDGARTOOLS_LOCAL_TEST_SERVER"
+SERVER_ENV = "BEZALEL_LOCAL_TEST_SERVER"
 DEFAULT_SERVER = "local-test-server"
 
 
@@ -442,7 +442,7 @@ def error_text(exc: Exception) -> str:
 
 def server_name(argument: str | None, environ=os.environ) -> str:
     """The store a command works on: the name given, else the one the machine's configuration names
-    (`EDGARTOOLS_LOCAL_TEST_SERVER`), else `local-test-server`. No other name is built in (ticket 192)."""
+    (`BEZALEL_LOCAL_TEST_SERVER`), else `local-test-server`. No other name is built in (ticket 192)."""
     return argument or environ.get(SERVER_ENV) or DEFAULT_SERVER
 
 

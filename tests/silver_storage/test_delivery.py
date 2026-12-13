@@ -8,12 +8,12 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
 from tests.support.duty import duty_url
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.silver_writer.database import init, register
-from edgar_warehouse.silver_writer.context import TableContext
-from edgar_warehouse.silver_writer.relational import DatabaseSink
-from edgar_warehouse.silver_writer.tables import data_table
-from edgar_warehouse.silver_writer.writer import land
+from bezalel.control_contract import Blocked
+from bezalel.silver_writer.database import init, register
+from bezalel.silver_writer.context import TableContext
+from bezalel.silver_writer.relational import DatabaseSink
+from bezalel.silver_writer.tables import data_table
+from bezalel.silver_writer.writer import land
 from tests.support.silver_spec import a_spec
 
 
@@ -297,7 +297,7 @@ def test_out_of_range_delivery_never_commits(silver):
 
 def test_normal_cli_reads_configured_connection(silver, tmp_path, monkeypatch, capsys):
     import json
-    from edgar_warehouse.cli import main
+    from bezalel.cli import main
     owner, runtime, role = silver
     config = spec()
     path = tmp_path / "spec.json"
@@ -419,7 +419,7 @@ def test_configured_partition_index_exists_and_is_used(silver):
 
 def test_json_file_and_nested_decimals_keep_exact_digits(silver, tmp_path):
     from decimal import Decimal
-    from edgar_warehouse.silver_writer.rows import records
+    from bezalel.silver_writer.rows import records
     owner, runtime, role = silver
     config = spec(columns=[{"name": "visit_id", "type": "BIGINT", "nullable": False},
                            {"name": "amount", "type": "DECIMAL(30,8)", "nullable": True},

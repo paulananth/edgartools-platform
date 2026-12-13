@@ -5,10 +5,11 @@ set -euo pipefail
 # Credentials stay in the two private .env files; this script never sources or prints them.
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$repo_root/infra/scripts/config-home.sh"
 if [[ -n "${OPENMETADATA_ENV_FILE:-}" ]]; then
   platform_env="$OPENMETADATA_ENV_FILE"
-elif [[ -f "$HOME/.config/edgartools/openmetadata.env" ]]; then
-  platform_env="$HOME/.config/edgartools/openmetadata.env"
+elif [[ -f "$CONFIG_HOME/openmetadata.env" ]]; then
+  platform_env="$CONFIG_HOME/openmetadata.env"
 else
   platform_env="$repo_root/.env"
 fi

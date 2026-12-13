@@ -30,13 +30,14 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 import dashboard  # noqa: E402
 import progress_relay  # noqa: E402
+from bezalel.config_home import config_home  # noqa: E402
 
 COMPOSE = ROOT / "infra/monitoring/docker-compose.yml"
 PROJECT = "edgartools-monitoring"
 PORT = "3001"
 GRAFANA = f"http://127.0.0.1:{PORT}"
 EXPORTER_URL = "http://127.0.0.1:9108/metrics"
-PRIVATE = Path.home() / ".config/edgartools/monitoring/grafana.env"
+PRIVATE = config_home() / "monitoring/grafana.env"
 STATE = Path.home() / ".local/share/edgartools/monitoring"
 PID = STATE / "exporter.pid"
 KEY = "MONITORING_ADMIN_PASSWORD"

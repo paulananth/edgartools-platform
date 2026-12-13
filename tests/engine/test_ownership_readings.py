@@ -12,9 +12,9 @@ import json
 
 import pytest
 
-from edgar_warehouse.mdm import adapters
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.mdm import adapters
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 from tests.engine.test_sgml_container import document, submission as sample_submission
 
 FOLDER = files.sources_root() / "sec.ownership"

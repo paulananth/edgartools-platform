@@ -63,7 +63,7 @@ def targets_held_by_the_unit(monkeypatch):
     """These tests drive each target through Bookkeeping's unit protocol (claim, work, report) and read the units'
     counts and receipts, so every target is held by the unit here whatever grain its source file names. A run at
     grain `run` is tested where it is worked (`test_bookkeeping_runtime.py`)."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     real = files.load_source
 

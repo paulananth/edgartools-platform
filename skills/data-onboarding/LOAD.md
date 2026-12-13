@@ -11,7 +11,7 @@ content, and the Rules Database records that digest, so the rules a past run use
 For one source, run its scoped offline check:
 
 ```bash
-edgar-warehouse rules check --source <name>
+bezalel rules check --source <name>
 ```
 
 This loads that source as a run would. The unfiltered `rules check` scans the
@@ -102,7 +102,7 @@ needs anything else on the Mac is a gap in the generic scripts: write the ticket
 
 ## Prepare a new source for handoff
 
-Keep the reader, approved Silver specs, inputs and Mapping Document under `sources/<source>/`. For commands accepting `--root`, use `<worktree>/rules` and confirm it in `edgar-warehouse doctor`. Record source dependencies in `rules/source-sequence.yaml` and hand the targets to Bookkeeping for `rules/load-jobs.yaml`. Record provider facts in `sources/providers.yaml` and the [provider registry](../data-operations/PROVIDERS.md). For Silver exposure, follow the [managed-mirror procedure](../data-platform/HOSTED-MIRRORING.md).
+Keep the reader, approved Silver specs, inputs and Mapping Document under `sources/<source>/`. For commands accepting `--root`, use `<worktree>/rules` and confirm it in `bezalel doctor`. Record source dependencies in `rules/source-sequence.yaml` and hand the targets to Bookkeeping for `rules/load-jobs.yaml`. Record provider facts in `sources/providers.yaml` and the [provider registry](../data-operations/PROVIDERS.md). For Silver exposure, follow the [managed-mirror procedure](../data-platform/HOSTED-MIRRORING.md).
 
 Reuse completed captures containing the required files. Declare the initial delivery and recurring folder pattern in `inputs.yaml`. Record approved coverage (recent, date interval, or full history); an uncaptured older page does not count. Reconcile every selected index key and reader count against retained files. Keep keys private and report missing counts. Use `upsert` when later captures restate fields for the same key.
 
@@ -113,7 +113,7 @@ Create and verify the source tables with [TARGETS.md](TARGETS.md) before the fir
 ```bash
 uv run --extra mdm python infra/scripts/local-test-stores.py up <store name>   # a disposable store, first time
 bash infra/scripts/deploy-silver.sh <store name>   # its silver tables, first time: a load creates none
-edgar-warehouse load --source <name> --target <target> --capture <capture folder> \
+bezalel load --source <name> --target <target> --capture <capture folder> \
   --capture-run <run> --as-of <time> \
   --stores ~/.local/share/edgartools/local-tests/environments/<store name>
 ```
@@ -136,7 +136,7 @@ seconds.
   too.
 - **A load that finds nothing to do builds no links.** Its links step runs only after it submits work, so a
   rerun, or a load that stopped before its links step, leaves the links table as it was: build it with
-  `edgar-warehouse silver links` (the store's `worker.env` sourced) before counting links.
+  `bezalel silver links` (the store's `worker.env` sourced) before counting links.
 - **Count the links MDM accepts, not the links a contract writes.** Only the Merge Stage shows that a link
   resolves. A link with no stated start, from a publication that states no effective time, goes to review.
 - **Configuration first.** Before proposing an engine change, find what the rules files already allow (a

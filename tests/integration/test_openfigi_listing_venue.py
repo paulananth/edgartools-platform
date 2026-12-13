@@ -5,7 +5,7 @@ answers of test_openfigi_security."""
 import json
 from pathlib import Path
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 from tests.integration.test_openfigi_security import EQUITY, prepared_records
 
 

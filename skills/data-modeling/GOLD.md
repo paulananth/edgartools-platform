@@ -65,7 +65,7 @@ The Gold modeling method below applies when transformations are needed.
   one Gold fact grain and its dimensions; apply
   [semantic-views](../semantic-views/SKILL.md) for that later stage. A dimension
   view alone does not certify questions or authorize another consumer source.
-- The one generator (`edgar_warehouse/gold/views.py`) is driven by those entries. Adding a domain or entity changes configuration
+- The one generator (`bezalel/gold/views.py`) is driven by those entries. Adding a domain or entity changes configuration
   and its grain, key and join tests, not a copied domain-specific implementation.
 - Link each model to the consumption requirement and its approved input-table
   assignments. Mirroring and direct reads do not depend on dbt readiness.

@@ -23,7 +23,7 @@ ENV PIP_NO_CACHE_DIR=1 UV_COMPILE_BYTECODE=0 UV_LINK_MODE=copy UV_NO_CACHE=1 UV_
 WORKDIR /app
 RUN python -m pip install --upgrade --no-cache-dir pip uv
 COPY pyproject.toml uv.lock README.md /app/
-RUN uv sync --frozen --no-dev --extra s3 --extra mdm-runtime --extra mirror --no-install-project --no-install-package source-contract --no-install-package edgartools-control-core
+RUN uv sync --frozen --no-dev --extra s3 --extra mdm-runtime --extra mirror --no-install-project --no-install-package source-contract --no-install-package bezalel-control-core
 COPY --from=engine /wheels /wheels
 RUN uv pip install --python /opt/edgartools-venv/bin/python --no-deps /wheels/*.whl
 
@@ -44,7 +44,7 @@ ARG COMMIT
 RUN test -n "${COMMIT}"
 
 WORKDIR /app
-COPY edgar_warehouse /app/edgar_warehouse
+COPY bezalel /app/bezalel
 COPY rules /app/rules
 COPY sources /app/sources
 COPY destination /app/destination
@@ -53,11 +53,11 @@ COPY skills /app/skills
 
 # The commit the image was built from, which readiness and the gate read in place of git.
 RUN echo "${COMMIT}" > /app/COMMIT \
-    && printf '#!/bin/sh\nexec python -c "import sys; from edgar_warehouse.cli import main; sys.exit(main())" "$@"\n' > /usr/local/bin/edgar-warehouse \
-    && chmod +x /usr/local/bin/edgar-warehouse
-ENV PYTHONPATH=/app EDGAR_WAREHOUSE=/usr/local/bin/edgar-warehouse
+    && printf '#!/bin/sh\nexec python -c "import sys; from bezalel.cli import main; sys.exit(main())" "$@"\n' > /usr/local/bin/bezalel \
+    && chmod +x /usr/local/bin/bezalel
+ENV PYTHONPATH=/app BEZALEL=/usr/local/bin/bezalel
 # The install loads read: the core with every ark under arks/ installed.
-RUN edgar-warehouse ark assemble >/dev/null && test -f /app/install/rules/merge/policy.yaml \
+RUN bezalel ark assemble >/dev/null && test -f /app/install/rules/merge/policy.yaml \
     && test -f /app/install/rules/arks.yaml
 
 ENTRYPOINT ["python", "/app/skills/data-operations/scripts/activity_worker.py"]

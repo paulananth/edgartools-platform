@@ -39,8 +39,8 @@ freeze the shared MDM database: authoritative identity, constraints, leases and
 fencing still need validation at commit.
 
 Code inspection found a specific issue: `batch_input` in
-`edgar_warehouse/mdm/commands.py` resolves `current_reading` for each batch;
-`reading_at` in `edgar_warehouse/mdm/store.py` exists but has no callers.
+`bezalel/mdm/commands.py` resolves `current_reading` for each batch;
+`reading_at` in `bezalel/mdm/store.py` exists but has no callers.
 Thus a start-of-run readiness check alone would not establish one mapping
 version for every batch of that run. This is code evidence; no new behavior
 test was run for this proposed change. Relevant locations are
@@ -146,7 +146,7 @@ ownership `source.yaml:1-15`, and N-PORT registrant `source.yaml:30-35`, fund
 | Relationships | Unresolved endpoints and invalid relationship evidence retain review reasons (`mdm/relationships.py:253-305`). | Reconciliation must preserve waiting evidence rather than silently dropping links. |
 | Verified processing | Company/Person declare `journal.record` after merge; file identity accounts for rules/policy/shared inputs (`changed_files.py:1-30`, source targets above). | Other sources need equivalent end-to-end wiring and qualification. |
 
-Paths in this table are relative to `edgar_warehouse/` unless otherwise noted.
+Paths in this table are relative to `bezalel/` unless otherwise noted.
 
 ## Implementation handoff
 

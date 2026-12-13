@@ -10,7 +10,7 @@ TEMPORARY = re.compile(r"CREATE\s+(LOCAL\s+|GLOBAL\s+)?TEMP(ORARY)?\s+TABLE|pref
 
 def test_no_run_time_code_creates_a_temporary_table():
     found = [f"{path.relative_to(ROOT)}:{number}"
-             for path in sorted((ROOT / "edgar_warehouse").rglob("*.py"))
+             for path in sorted((ROOT / "bezalel").rglob("*.py"))
              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
              if TEMPORARY.search(line)]
     assert found == [], f"a temporary table is DDL at run time: {found}"

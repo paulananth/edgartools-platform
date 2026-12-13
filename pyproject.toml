@@ -3,7 +3,7 @@ requires = ["hatchling>=1.26.3"]
 build-backend = "hatchling.build"
 
 [project]
-name = "edgartools-platform"
+name = "bezalel"
 version = "0.1.0"
 description = "Data platform for SEC EDGAR and other provider data: source extract, MDM, RDM and silver"
 readme = "README.md"
@@ -26,7 +26,7 @@ s3 = [
 ]
 mdm = [
     "source-contract",
-    "edgartools-control-core",
+    "bezalel-control-core",
     "sqlalchemy>=2.0.0",
     "psycopg2-binary>=2.9.9",
     "boto3>=1.34.0",
@@ -34,7 +34,7 @@ mdm = [
 ]
 mdm-runtime = [
     "source-contract",
-    "edgartools-control-core",
+    "bezalel-control-core",
     "sqlalchemy>=2.0.0",
     "psycopg2-binary>=2.9.9",
     "boto3>=1.34.0",
@@ -49,11 +49,11 @@ mirror = [
 # prebuilt wheel; MDM and engine CI jobs build the binding.
 engine = [
     "source-contract",
-    "edgartools-control-core",
+    "bezalel-control-core",
 ]
 
 [project.scripts]
-edgar-warehouse = "edgar_warehouse.cli:main"
+bezalel = "bezalel.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/paulananth/edgartools-platform"
@@ -61,13 +61,13 @@ Source = "https://github.com/paulananth/edgartools-platform"
 
 [tool.hatch.build]
 include = [
-  "edgar_warehouse/**/*.py",
-  "edgar_warehouse/mastering/schema/*.sql",
-  "edgar_warehouse/mdm/migrations/*.sql",
-  "edgar_warehouse/bookkeeping/clean/migrations/*.sql",
-  "edgar_warehouse/change_journal/migrations/*.sql",
-  "edgar_warehouse/rdm/migrations/*.sql",
-  "edgar_warehouse/silver_writer/schema/*.sql",
+  "bezalel/**/*.py",
+  "bezalel/mastering/schema/*.sql",
+  "bezalel/mdm/migrations/*.sql",
+  "bezalel/bookkeeping/clean/migrations/*.sql",
+  "bezalel/change_journal/migrations/*.sql",
+  "bezalel/rdm/migrations/*.sql",
+  "bezalel/silver_writer/schema/*.sql",
   "rules/**/*.yaml",
   "sources/**/*.yaml",
   "destination/**/*.yaml",
@@ -80,7 +80,7 @@ markers = []
 filterwarnings = []
 
 [tool.uv.sources]
-edgartools-control-core = { path = "crates/control-contract" }
+bezalel-control-core = { path = "crates/control-contract" }
 source-contract = { path = "crates/source-contract" }
 
 [dependency-groups]

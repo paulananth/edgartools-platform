@@ -8,8 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from edgar_warehouse import ark
-from edgar_warehouse.rules import files
+from bezalel import ark
+from bezalel.rules import files
 
 CHECKOUT = files.CHECKOUT
 
@@ -23,16 +23,16 @@ def _core_alone(tmp_path: Path) -> Path:
 
 
 def _run(rules: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(list(args), env={**os.environ, "EDGAR_RULES_ROOT": str(rules)},
+    return subprocess.run(list(args), env={**os.environ, "BEZALEL_RULES_ROOT": str(rules)},
                           capture_output=True, text=True, cwd=CHECKOUT)
 
 
 def test_the_core_alone_checks_its_rules_and_renders_gold_naming_no_source(tmp_path):
     rules = _core_alone(tmp_path)
-    checked = _run(rules, str(Path(sys.executable).parent / "edgar-warehouse"), "rules", "check")
+    checked = _run(rules, str(Path(sys.executable).parent / "bezalel"), "rules", "check")
     assert checked.returncode == 0, checked.stderr
     assert json.loads(checked.stdout) == {"merge:platform": "ok"}
-    rendered = _run(rules, sys.executable, "-m", "edgar_warehouse.gold.views", "write", str(tmp_path / "gold"))
+    rendered = _run(rules, sys.executable, "-m", "bezalel.gold.views", "write", str(tmp_path / "gold"))
     assert rendered.returncode == 0, rendered.stderr
     views = sorted(path.stem for path in (tmp_path / "gold").rglob("*.sql"))
     assert views and not any(view.startswith("code_set") for view in views)

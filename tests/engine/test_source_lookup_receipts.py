@@ -4,16 +4,16 @@ from urllib.parse import urlparse
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.config import Blocked
-from edgar_warehouse.rules.source_engine import SourceRejected
-from edgar_warehouse.workers import source_read, source_readings
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.config import Blocked
+from bezalel.rules.source_engine import SourceRejected
+from bezalel.workers import source_read, source_readings
 from tests.engine.test_source_stream_worker import contract, task
 
 
 @pytest.fixture(autouse=True)
 def no_custom_steps(monkeypatch):
-    monkeypatch.setattr('edgar_warehouse.rules.source_engine.STEPS', {})
+    monkeypatch.setattr('bezalel.rules.source_engine.STEPS', {})
 
 
 def lookup_task(tmp_path, store, *, streamed=True, values=None, parquet=False):
@@ -164,7 +164,7 @@ def test_unqualified_consumer_cannot_silently_ignore_lookup_scope_identity(tmp_p
 
 @pytest.mark.parametrize('streamed', [False, True])
 def test_combined_scope_keeps_distinct_lookup_receipts_in_mdm_publication_identity(tmp_path, streamed):
-    from edgar_warehouse.workers import source_combine, mdm_prepare
+    from bezalel.workers import source_combine, mdm_prepare
     from tests.engine.test_source_combine import envelope as combine_envelope, plan, table
     store = Artifacts()
     read_task, manifest = lookup_task(tmp_path, store, streamed=streamed)
@@ -195,7 +195,7 @@ def test_combined_scope_keeps_distinct_lookup_receipts_in_mdm_publication_identi
 
 
 def test_approved_input_hash_pins_work_with_version_three_and_reject_changed_source(tmp_path):
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
     store = Artifacts()
     envelope, manifest = lookup_task(tmp_path, store)
     rules = files.loads(store.verified(manifest['contract']).decode())
@@ -213,7 +213,7 @@ def test_approved_input_hash_pins_work_with_version_three_and_reject_changed_sou
 def _pair_task(tmp_path, store, ids, *, value_column="isin"):
     """Ticket 91: a streamed TSV of holdings takes each holding's ISIN from a pair set
     derived from another verified reading (the holdings' identifier rows)."""
-    from edgar_warehouse.control_contract import canonical
+    from bezalel.control_contract import canonical
     from tests.engine.test_source_stream_worker import delimited_contract, zipped
     rules = delimited_contract(member="A.tsv")
     rules["read"]["tables"]["rows"]["columns"] = {

@@ -24,7 +24,7 @@ silver; gold and dashboards are later work.
 | Avoid unnecessary reprocessing | Change Journal evidence lets processing skip a file already handled with the same rules and shared inputs. |
 
 **Current scope:** configured reading and mastering run through the
-`edgar-warehouse` command and independent workers. Local PostgreSQL is used
+`bezalel` command and independent workers. Local PostgreSQL is used
 for qualification; hosted PostgreSQL is the operational store target. Source
 qualification, operator activation and cloud deployment are separate gates.
 The configured workers' AWS launch configuration and automated silver pipeline
@@ -281,7 +281,7 @@ gets its own onboarding and source folder.
    files and retain their receipts and hashes. Research what the repository
    already knows about the provider, identifiers and delivery format. Get
    permission before making a new provider request, including for documentation.
-   Run `edgar-warehouse doctor`; credentials stay in the environment.
+   Run `bezalel doctor`; credentials stay in the environment.
 2. **Profile the whole delivery and agree what its parts mean.** Identify
    record boundaries, keys, links, dates, sensitive fields and quality defects.
    Reuse approved findings for unchanged inputs. The operator approves the
@@ -307,17 +307,17 @@ gets its own onboarding and source folder.
    below use an invented source name that you replace with your real folder name:
 
    ```bash
-   edgar-warehouse rules mapdoc write --root rules --only example.register
-   edgar-warehouse rules mapdoc check --root rules
-   edgar-warehouse rules catalog plan --root rules
+   bezalel rules mapdoc write --root rules --only example.register
+   bezalel rules mapdoc check --root rules
+   bezalel rules catalog plan --root rules
    ```
 
-   For an installed bundle, use the writable folder set in `EDGAR_RULES_ROOT`
+   For an installed bundle, use the writable folder set in `BEZALEL_RULES_ROOT`
    instead of `rules`. These commands generate or inspect metadata; they do not
    approve or activate processing. Add the approved profiling summary as
    `profile.yaml` when publishing the part's silver and reference-data metadata.
 6. **Check and load.** The files under `rules/` are the rules: `rules check` accepts them offline, and
-   `edgar-warehouse load` registers them in MDM, then prepares, submits and drives each bundle of a capture.
+   `bezalel load` registers them in MDM, then prepares, submits and drives each bundle of a capture.
    Load into a disposable store first and read the counts
    ([check and load](skills/data-onboarding/LOAD.md)). Nothing is saved, approved or activated before a run.
 7. **Run, verify and expose the result.** Use the declared
@@ -593,7 +593,7 @@ the rules files** into the platform's `edgartools-rules` service.
    stay outside the public repository.
 3. Onboarding or refinement generates the Mapping Document and reconciles
    the reviewed mappings and policies with their Rules files.
-4. `edgar-warehouse rules catalog plan` builds the proposed catalog from
+4. `bezalel rules catalog plan` builds the proposed catalog from
    those files without contacting the catalog server. An explicit
    `rules catalog publish` reconciles the platform's OpenMetadata service
    with the plan, including removal of entries the files no longer name.
@@ -607,11 +607,11 @@ silver enforcement: the current `quality.yaml` execution path checks MDM input
 records, and silver has no corresponding generic quality worker yet.
 
 Changing the catalog does not change processing rules. For a specific live
-record, use **`edgar-warehouse context`**: it reads master fields and winning
+record, use **`bezalel context`**: it reads master fields and winning
 sources, relationship periods, reference meanings or silver table descriptions
 from the appropriate store. The catalog answers what data is described;
 context answers what the stores currently hold, with provenance and time.
-See the [catalog implementation](edgar_warehouse/rules/catalog.py),
+See the [catalog implementation](bezalel/rules/catalog.py),
 [profiling findings contract](docs/specs/profiling/findings.md) and
 [agent-context specification](docs/specs/agent-context/spec.md).
 
@@ -630,7 +630,7 @@ It separates complete source coverage from Change Journal selection and lists
 the remaining source-registration and mastering gaps.
 
 Start with the [data-platform setup guide](skills/data-platform/SKILL.md#0-setup)
-for the packaged `edgartools-data` CLI, Rust engine, skills and pinned rules.
+for the packaged `bezalel-data` CLI, Rust engine, skills and pinned rules.
 Python 3.12+, Rust tooling and the appropriate PostgreSQL stores are needed.
 Credentials and database addresses are supplied through the environment,
 outside Git and chat. The [aws-snowflake-operations](skills/aws-snowflake-operations/SKILL.md) skill
@@ -639,11 +639,11 @@ holds the infrastructure install steps; applying them is an operator action.
 Once installed, these commands let you inspect the interface and metadata plan:
 
 ```bash
-edgar-warehouse --help
-edgar-warehouse doctor
-edgar-warehouse rules catalog plan --root rules
-edgar-warehouse workers describe mdm.prepare
-edgar-warehouse workers describe mastering.merge
+bezalel --help
+bezalel doctor
+bezalel rules catalog plan --root rules
+bezalel workers describe mdm.prepare
+bezalel workers describe mastering.merge
 ```
 
 Run a feed using [Bookkeeping run mode](skills/bookkeeping/RUN.md); resume one
@@ -679,10 +679,10 @@ root is the [load machine](infra/terraform/README.md#the-load-machine). The one 
 | [Runtime responsibility map](docs/architecture/runtime-responsibilities.md) | Current Rust/Python/database ownership and migration prerequisites. |
 | [Combining and reducing extracts](skills/data-platform/COMBINING.md) | Configured joins, collections and complete-set reduction. |
 | [crates/source-contract](crates/source-contract) | Generic Rust engine, reached through Python callers. |
-| [edgar_warehouse/workers](edgar_warehouse/workers) | External workers, each with the check of its own result. |
+| [bezalel/workers](bezalel/workers) | External workers, each with the check of its own result. |
 | [MDM specifications](docs/specs/mdm/README.md) | Identity, evidence, merge, publication and recovery contracts. |
 | [RDM specification](docs/specs/rdm/spec.md) | Code sets, approved versions, hierarchies and crosswalks. |
-| [edgar_warehouse/silver_writer](edgar_warehouse/silver_writer) | PostgreSQL silver landing and MDM-ID links. |
+| [bezalel/silver_writer](bezalel/silver_writer) | PostgreSQL silver landing and MDM-ID links. |
 | [packages](packages) | Separately owned data bundle, Bookkeeping and Change Journal distributions. |
 | [infra/terraform](infra/terraform) | AWS infrastructure and access roots. |
 | [infra/snowflake](infra/snowflake) | The hosted MDM store on Snowflake Postgres. |

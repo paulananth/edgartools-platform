@@ -5,7 +5,7 @@ Part of the `data-platform` skill: [SKILL.md](SKILL.md) says when to read this.
 ## Which database each store runs on
 
 Each store refuses a database it does not run on, by one list in the code (`STORE_ENGINES` in
-`edgar_warehouse/control_contract.py`); this table is that list, and a test holds the two equal. SQLite serves a throwaway Rules Database in tests.
+`bezalel/control_contract.py`); this table is that list, and a test holds the two equal. SQLite serves a throwaway Rules Database in tests.
 
 | Store | PostgreSQL | MySQL | SQL Server | SQLite |
 |---|---|---|---|---|
@@ -16,7 +16,7 @@ Each store refuses a database it does not run on, by one list in the code (`STOR
 | `rdm` | yes | yes | no | no |
 | `silver` | yes | yes | no | no |
 
-A silver column's type is store-neutral (`silver_type` in `edgar_warehouse/silver_writer/spec.py`); each store
+A silver column's type is store-neutral (`silver_type` in `bezalel/silver_writer/spec.py`); each store
 spells it its own way where it differs (PostgreSQL: `double precision`, `bytea`, `jsonb`).
 
 ## Apply store DDL
@@ -66,12 +66,12 @@ including the hosted Bookkeeping control group.
 
 | Schema | Command |
 |---|---|
-| MDM | `edgar-warehouse mdm init --application-role <role>` |
-| RDM | `edgar-warehouse rdm init --runtime-role <role>` |
-| Bookkeeping | `edgar-warehouse bookkeeping init --runtime-role <role>`, in the control database |
-| Change Journal | `edgar-warehouse change-journal init --runtime-role <role>`, in the control database |
-| Rules | `edgar-warehouse rules init --agent-role <role>`, in the config database |
-| Silver | `edgar-warehouse silver init --runtime-role <role>` |
+| MDM | `bezalel mdm init --application-role <role>` |
+| RDM | `bezalel rdm init --runtime-role <role>` |
+| Bookkeeping | `bezalel bookkeeping init --runtime-role <role>`, in the control database |
+| Change Journal | `bezalel change-journal init --runtime-role <role>`, in the control database |
+| Rules | `bezalel rules init --agent-role <role>`, in the config database |
+| Silver | `bezalel silver init --runtime-role <role>` |
 
 `init` is the whole step on a fresh store, and it brings an initialized one to current: it applies a schema file that arrives later and prints the
 same checksums when nothing has. Only the Rules Database also has a `migrate` command.
@@ -82,12 +82,12 @@ made from it, never edited by hand. Read the table's columns there, or in the Da
 
 | Store | Definition |
 |---|---|
-| MDM | `edgar_warehouse/mdm/migrations/schema.sql` (the init stamp, PostgreSQL) and `edgar_warehouse/mastering/schema/<dialect>.sql` (the mastering tables) |
-| RDM | `edgar_warehouse/rdm/migrations/schema.sql` and the numbered `[0-9]*.sql` files beside it, applied by `rdm init` in order (PostgreSQL); on MySQL, `mysql-v1.sql` and the later numbered `mysql-*.sql` files beside it, applied in order |
-| Rules | `rules_used`, the registry (`policy`, `dataset_reading`), and a draft (`draft`), written in Python (`edgar_warehouse/rules/db.py`) so one definition serves every dialect |
-| Bookkeeping | `edgar_warehouse/bookkeeping/clean/migrations/schema.sql`, with `mysql-v1.sql` |
-| Change Journal | `edgar_warehouse/change_journal/migrations/schema.sql`; `native/` holds one file per dialect |
-| Silver, fixed part | `edgar_warehouse/silver_writer/schema/schema.sql`, with `mysql-v1.sql` |
+| MDM | `bezalel/mdm/migrations/schema.sql` (the init stamp, PostgreSQL) and `bezalel/mastering/schema/<dialect>.sql` (the mastering tables) |
+| RDM | `bezalel/rdm/migrations/schema.sql` and the numbered `[0-9]*.sql` files beside it, applied by `rdm init` in order (PostgreSQL); on MySQL, `mysql-v1.sql` and the later numbered `mysql-*.sql` files beside it, applied in order |
+| Rules | `rules_used`, the registry (`policy`, `dataset_reading`), and a draft (`draft`), written in Python (`bezalel/rules/db.py`) so one definition serves every dialect |
+| Bookkeeping | `bezalel/bookkeeping/clean/migrations/schema.sql`, with `mysql-v1.sql` |
+| Change Journal | `bezalel/change_journal/migrations/schema.sql`; `native/` holds one file per dialect |
+| Silver, fixed part | `bezalel/silver_writer/schema/schema.sql`, with `mysql-v1.sql` |
 | Silver, one table per source | `sources/<source>/silver-<table>.yaml` (and `rules/silver/`): a spec stewards review, registered as DDL by `deploy-silver.sh` for every dialect |
 
 Then every committed silver table, with the login that owns silver (a hosted store's `deployer.env`):
@@ -98,7 +98,7 @@ in its links or words is recorded over the held one, and any other changed one i
 The runtime role exists, has no administrative privileges, and is not the
 owner login. Done when the selected engine's recorded schema matches
 the build, required objects and grants read back correctly, and restricted
-runtime operations work. `edgar-warehouse doctor` shows the stores that
+runtime operations work. `bezalel doctor` shows the stores that
 answer; it does not prove complete schemas or database-agnostic merging.
 
 ## Qualify Silver storage

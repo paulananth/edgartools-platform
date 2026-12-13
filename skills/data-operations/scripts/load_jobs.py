@@ -21,7 +21,7 @@ lanes and drain. It decides none of them.
 
 Each subpipeline is the same resumable `load` command, run again until it finishes (a stopped attempt names why in its log and
 the next carries on from where it stopped). The load stops at the first subpipeline that does not finish in its attempts.
-STORES (default ~/.config/edgartools/hosted) is the stores folder, whose worker.env holds the logins; CAPTURES
+STORES (default the configuration folder's hosted/, `bezalel.config_home`) is the stores folder, whose worker.env holds the logins; CAPTURES
 (a folder, or s3://bucket/prefix, read where it is) and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
 capture runs are the load jobs file's `capture_label`). The machine stays awake for all the load jobs
 (a sleep drops a hosted connection). Run it from the checkout whose code should load.
@@ -53,21 +53,22 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # load_limits and capture_folders sit beside this file
 import capture_folders  # noqa: E402
 import load_limits  # noqa: E402
+from bezalel.config_home import config_home  # noqa: E402
 
 ROOT = Path(os.environ.get("ROOT") or Path(__file__).resolve().parents[3])
-# The rules the loads read: `EDGAR_RULES_ROOT`, else the checkout's assembled install (`edgar-warehouse ark assemble`).
-RULES = Path(os.environ.get("EDGAR_RULES_ROOT") or ROOT / "install" / "rules")
+# The rules the loads read: `BEZALEL_RULES_ROOT`, else the checkout's assembled install (`bezalel ark assemble`).
+RULES = Path(os.environ.get("BEZALEL_RULES_ROOT") or ROOT / "install" / "rules")
 HOME = Path.home()
-STORES = Path(os.environ.get("STORES") or HOME / ".config/edgartools/hosted")
+STORES = Path(os.environ.get("STORES") or config_home(HOME) / "hosted")
 CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
 DOCUMENTS = "LOAD_DOCUMENTS"  # set by `--documents`: the file names this load takes, comma-separated, and no other
 FORCE = "LOAD_FORCE"  # set by `--force` to the load's time (UTC) for this process and the subpipelines it starts: a load is forced as a whole
 def engine_command(environ: dict) -> list[str]:
-    """The command that runs `edgar-warehouse`: the executable `EDGAR_WAREHOUSE` names (a checkout whose environment is
+    """The command that runs `bezalel`: the executable `BEZALEL` names (a checkout whose environment is
     built elsewhere), else `uv run --no-sync` in the checkout."""
-    return [environ["EDGAR_WAREHOUSE"]] if environ.get("EDGAR_WAREHOUSE") else ["uv", "run", "--no-sync", "edgar-warehouse"]
+    return [environ["BEZALEL"]] if environ.get("BEZALEL") else ["uv", "run", "--no-sync", "bezalel"]
 
 
 ENGINE = engine_command(os.environ)
@@ -195,7 +196,7 @@ def holding(name: str, found: list[dict], documents: list[str]) -> list[dict]:
 
 def jobs_file(path: Path = RULES / "load-jobs.yaml") -> dict:
     """The load jobs file read with each ark's part beside it."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     return files.combined(path)
 
@@ -738,8 +739,8 @@ def clock() -> datetime:
     return datetime.now(ZoneInfo("America/New_York"))
 
 
-# The `load` command as a process line shows it: `edgar-warehouse load`, or, in the loader image, the same command written as
-# a python one-liner (`from edgar_warehouse.cli import main; sys.exit(main()) load`).
+# The `load` command as a process line shows it: `bezalel load`, or, in the loader image, the same command written as
+# a python one-liner (`from bezalel.cli import main; sys.exit(main()) load`).
 LOAD_COMMAND = re.compile(r"edgar[-_]warehouse(?:\.cli import main; sys\.exit\(main\(\)\))? load ")
 
 
@@ -1193,7 +1194,7 @@ def verdict(elapsed: float, bound: int, log_age: float, cpu: float, lock_waiters
 
 def store_databases() -> tuple[str, ...]:
     """The databases the stores live in, each store a schema of one of them."""
-    from edgar_warehouse.database_connections import DATABASES
+    from bezalel.database_connections import DATABASES
 
     return tuple(DATABASES)
 
@@ -1672,7 +1673,7 @@ def in_database(url: str, database: str) -> str:
 def data_url(env: dict) -> str | None:
     """A duty file's data database URL with the plain driver, or None when the file names none. Its generation names the
     store in the state file."""
-    from edgar_warehouse.database_connections import configured, store_url
+    from bezalel.database_connections import configured, store_url
 
     if not configured("mdm", env):
         return None
@@ -1793,7 +1794,7 @@ def errors_since(path: Path, start, source: str | None = None, target: str | Non
     size, and the position follows it across one rotation), addresses hidden, and, given a source and target, only
     the blocks of that subpipeline's own commands (a block opens with `$ <command> --source X --target Y`): the file is shared
     by every lane and every run, so another lane's errors in the same window are not this subpipeline's."""
-    from edgar_warehouse.rules import error_log
+    from bezalel.rules import error_log
 
     text = error_log.since(path, start)
     if source and target:
@@ -2061,7 +2062,7 @@ def wait_for(subpipeline: dict, state: Path, poll: int = 30, others_run: bool = 
             note(f"{subpipeline['name']} stopped: {why}", state)
             return blocked
         time.sleep(poll)
-    pattern = f"edgar-warehouse load .*--source {re.escape(subpipeline['source'])} --target {re.escape(subpipeline['target'])}( |$)"
+    pattern = f"bezalel load .*--source {re.escape(subpipeline['source'])} --target {re.escape(subpipeline['target'])}( |$)"
     if subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0:
         note(f"{subpipeline['name']} waits for another load of its source and target to end", state)
         while subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0:
@@ -2080,9 +2081,9 @@ def last_run_id(text: str) -> str | None:
 
 def catalog_env_file(environ: dict, home: Path, root: Path) -> Path:
     """Where the catalog's address and token are kept, first that exists: the file `OPENMETADATA_ENV_FILE` names, the private
-    folder outside every checkout (`~/.config/edgartools/openmetadata.env`), then the checkout's own `.env`."""
+    folder outside every checkout (`openmetadata.env` in the configuration folder, `bezalel.config_home`), then the checkout's own `.env`."""
     named = environ.get("OPENMETADATA_ENV_FILE")
-    for path in ([Path(named)] if named else []) + [home / ".config/edgartools/openmetadata.env", root / ".env"]:
+    for path in ([Path(named)] if named else []) + [config_home(home, environ) / "openmetadata.env", root / ".env"]:
         if path.exists():
             return path
     return root / ".env"
@@ -2156,7 +2157,7 @@ SAFE_BASE = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR", "UV_CACHE_DIR",
 def status_env(base: dict, worker: dict, catalog: dict) -> dict:
     """The environment of `rules catalog status`: a short allowlist of the process's own (a path, a home), the Bookkeeping
     login it reads the run with, and the catalog's address and token. No other login, key or password reaches it."""
-    from edgar_warehouse.database_connections import url_variable
+    from bezalel.database_connections import url_variable
 
     given = {key: base[key] for key in SAFE_BASE if key in base}
     for name in {url_variable("bookkeeping"), url_variable("mdm")}:
@@ -2370,7 +2371,7 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
     name, log = subpipeline["name"], LOGS / f"chain-{RUN}-{subpipeline['name']}.log"
     if wait_for(subpipeline, state, others_run=others_run):
         return False
-    from edgar_warehouse.rules import error_log
+    from bezalel.rules import error_log
 
     errors, offset, previous = STORES / "load-errors.log", (0, 0), ""
     attempt, asked_for, attempt_peak = 1, None, 0.0  # the peak of every load of this attempt, moves included

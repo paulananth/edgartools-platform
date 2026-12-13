@@ -29,7 +29,7 @@ def publication_tables(stores: Path, managed: dict) -> list[str]:
     """Read the live source bindings, not Snowflake's last target inventory."""
     import load_jobs
     import psycopg2
-    from edgar_warehouse.database_connections import store_url
+    from bezalel.database_connections import store_url
 
     try:
         url = store_url("mdm", load_jobs.load_env(stores / "reader.env"))
@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("publication apply requires --plan-sha256")
         if not args.apply and args.progress_unit:
             parser.error("publication planning does not record progress")
-        from edgar_warehouse.hosted_store_clear_progress import record_unit, require_steps_complete
+        from bezalel.hosted_store_clear_progress import record_unit, require_steps_complete
         try:
             if args.apply:
                 require_steps_complete(args.progress_run_id, ("mirror_suspend", "reset", "initialize", "rdm"),
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         if expected not in statement.upper():
             print("statement does not match the requested mirror progress check", file=sys.stderr)
             return 2
-        from edgar_warehouse.hosted_store_clear_progress import record_unit, require_steps_complete, snapshot
+        from bezalel.hosted_store_clear_progress import record_unit, require_steps_complete, snapshot
         try:
             prerequisites = {
                 "suspended": ("preflight", "backups", "plans"),

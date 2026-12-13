@@ -11,15 +11,15 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rules import files
-from edgar_warehouse.silver_writer import derived
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.silver_writer.database import init, register
-from edgar_warehouse.silver_writer.relational import DatabaseSink
-from edgar_warehouse.silver_writer.tables import data_table
-from edgar_warehouse.silver_writer.writer import land
-from edgar_warehouse.workers import silver_derive
+from bezalel.control_contract import Blocked
+from bezalel.rules import files
+from bezalel.silver_writer import derived
+from bezalel.silver_writer.cli import spec_file
+from bezalel.silver_writer.database import init, register
+from bezalel.silver_writer.relational import DatabaseSink
+from bezalel.silver_writer.tables import data_table
+from bezalel.silver_writer.writer import land
+from bezalel.workers import silver_derive
 from tests.integration.test_silver_land_worker_postgres import Artifacts
 from tests.support.silver_derived import OPERATIONS, PART, SPEC, aggregate, operation
 
@@ -181,7 +181,7 @@ def test_an_empty_master_field_is_no_value(monkeypatch):
         def close(self):
             pass
 
-    from edgar_warehouse.mastering import reads, store
+    from bezalel.mastering import reads, store
 
     monkeypatch.setattr(store, "open_store", lambda mdm: Store())
     monkeypatch.setattr(reads, "master_ids", lambda s, code, keys: {"a": "m1", "b": "m2"})

@@ -10,12 +10,12 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from edgar_warehouse.silver_writer.cli import spec_file
-from edgar_warehouse.silver_writer.database import init, register
-from edgar_warehouse.silver_writer.relational import DatabaseSink
-from edgar_warehouse.silver_writer.tables import data_table
-from edgar_warehouse.silver_writer.writer import land
-from edgar_warehouse.workers import silver_derive
+from bezalel.silver_writer.cli import spec_file
+from bezalel.silver_writer.database import init, register
+from bezalel.silver_writer.relational import DatabaseSink
+from bezalel.silver_writer.tables import data_table
+from bezalel.silver_writer.writer import land
+from bezalel.workers import silver_derive
 from tests.integration.test_company_line_item_silver import FOLDER, fact
 
 SPLIT_FILED = date(2021, 2, 1)

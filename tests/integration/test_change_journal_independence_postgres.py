@@ -33,17 +33,17 @@ def journal_python(tmp_path_factory):
 import importlib.metadata
 import json
 assert not any(importlib.metadata.packages_distributions().get(name) for name in ("edgar", "pyarrow", "lxml", "ijson", "boto3"))
-files = importlib.metadata.files("edgartools-change-journal")
-assert {str(path) for path in files if str(path).startswith("edgar_warehouse/") and not str(path).endswith(".pyc")} == {
-    "edgar_warehouse/__init__.py", "edgar_warehouse/control_contract.py",
-    "edgar_warehouse/change_journal/__init__.py", "edgar_warehouse/change_journal/cli.py",
-    "edgar_warehouse/change_journal/database.py", "edgar_warehouse/change_journal/store.py",
-    "edgar_warehouse/change_journal/storage.py", "edgar_warehouse/change_journal/storage_sql.py",
-    "edgar_warehouse/change_journal/storage_migrations.py",
-    "edgar_warehouse/change_journal/migrations/schema.sql",
-    "edgar_warehouse/change_journal/migrations/native/postgresql-v1.sql",
-    "edgar_warehouse/change_journal/migrations/native/mysql-v1.sql",
-    "edgar_warehouse/change_journal/migrations/native/mssql-v1.sql",
+files = importlib.metadata.files("bezalel-change-journal")
+assert {str(path) for path in files if str(path).startswith("bezalel/") and not str(path).endswith(".pyc")} == {
+    "bezalel/__init__.py", "bezalel/control_contract.py",
+    "bezalel/change_journal/__init__.py", "bezalel/change_journal/cli.py",
+    "bezalel/change_journal/database.py", "bezalel/change_journal/store.py",
+    "bezalel/change_journal/storage.py", "bezalel/change_journal/storage_sql.py",
+    "bezalel/change_journal/storage_migrations.py",
+    "bezalel/change_journal/migrations/schema.sql",
+    "bezalel/change_journal/migrations/native/postgresql-v1.sql",
+    "bezalel/change_journal/migrations/native/mysql-v1.sql",
+    "bezalel/change_journal/migrations/native/mssql-v1.sql",
 }
 print("minimal wheel installed")
 '''], capture_output=True, text=True, check=True)
@@ -61,7 +61,7 @@ def test_isolated_journal_migrations_append_reconcile_and_cli_with_restricted_ro
         assert conn.scalar(text("SELECT count(*) FROM journal.event")) == 0
         conn.execute(text("DROP SCHEMA journal CASCADE"))
     initialized = run_isolated(root, '''
-from edgar_warehouse.change_journal.cli import main
+from bezalel.change_journal.cli import main
 raise SystemExit(main(["init", "--runtime-role", "ledger_runtime"]))
 ''', environment=owner_env, python=journal_python, installed=True)
     assert initialized.returncode == 0, initialized.stderr
@@ -72,8 +72,8 @@ import json
 import sys
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from edgar_warehouse.change_journal import ChangeJournal, JournalConflict, envelope
-from edgar_warehouse.change_journal.store import get_engine
+from bezalel.change_journal import ChangeJournal, JournalConflict, envelope
+from bezalel.change_journal.store import get_engine
 
 engine = get_engine()
 try:
@@ -115,7 +115,7 @@ finally:
                       ["verify", str(receipt_path)]):
         result = run_isolated(root, '''
 import sys
-from edgar_warehouse.change_journal.cli import main
+from bezalel.change_journal.cli import main
 raise SystemExit(main(sys.argv[1:]))
 ''', arguments=arguments, environment=owner_env if arguments[0] == "init" else environment, python=journal_python, installed=True)
         assert result.returncode == 0, result.stderr

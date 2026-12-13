@@ -1,5 +1,5 @@
 //! A silver table built from other silver tables, evaluated from its spec's `build` (the grammar is described in
-//! `edgar_warehouse/silver_writer/derived.py`). The caller reads the tables the build declares, one partition at a time
+//! `bezalel/silver_writer/derived.py`). The caller reads the tables the build declares, one partition at a time
 //! (`partition`, a column every read holds), and lands the rows this returns; no SQL is written from the declaration.
 //!
 //! A partition is evaluated alone, so a build may not compare rows of two partitions: joining two partitioned sources

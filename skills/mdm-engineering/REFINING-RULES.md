@@ -157,7 +157,7 @@ proposed it by editing a workbook in a PR, capture the changed cells first.
 
 1. For an edited workbook, list the changes:
    ```bash
-   edgar-warehouse rules mapdoc diff --only <source or kind>
+   bezalel rules mapdoc diff --only <source or kind>
    ```
    It prints each changed cell: the sheet, row and column, what the rules
    say, and what the workbook says. A spreadsheet does not show its changes
@@ -325,13 +325,13 @@ record's effective time, not a field of the master.
 
 ### check and load
 
-Run `edgar-warehouse rules check --source <source>` for each affected source.
+Run `bezalel rules check --source <source>` for each affected source.
 A refusal stops this revision; use [the scoped Rules check](../data-onboarding/LOAD.md#check-the-changed-rules-documents)
 and the owning tests for a changed Source Extract.
 
 For each affected source or kind, run
-`edgar-warehouse rules mapdoc write --only <source-or-kind>` and
-`edgar-warehouse rules mapdoc check --only <source-or-kind>`. A field
+`bezalel rules mapdoc write --only <source-or-kind>` and
+`bezalel rules mapdoc check --only <source-or-kind>`. A field
 addition or removal can affect both the source and kind workbooks. Commit
 the regenerated workbooks with the Rules. Use the
 [Mapping Document review](../data-onboarding/SKILL.md#metadata-the-mapping-document-and-the-data-catalog)

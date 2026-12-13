@@ -9,10 +9,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from tests.support.duty import duty_url
-from edgar_warehouse.change_journal import ChangeJournal, JournalConflict, envelope
-from edgar_warehouse.change_journal.database import migrate
-from edgar_warehouse.change_journal import storage
-from edgar_warehouse.control_contract import Blocked
+from bezalel.change_journal import ChangeJournal, JournalConflict, envelope
+from bezalel.change_journal.database import migrate
+from bezalel.change_journal import storage
+from bezalel.control_contract import Blocked
 
 
 def event(**changes):
@@ -26,7 +26,7 @@ def event(**changes):
 
 def test_normal_journal_cli_initializes_the_explicit_configured_database(database_factory, monkeypatch, capsys):
     import json
-    from edgar_warehouse.change_journal.cli import main
+    from bezalel.change_journal.cli import main
     with database_factory(store="change_journal") as (owner, runtime, role):
         monkeypatch.setenv("CONTROL_URL", duty_url(owner, "change_journal"))
         options = ["--runtime-role", role, "--database-name", owner.url.database]
@@ -39,7 +39,7 @@ def test_normal_journal_cli_initializes_the_explicit_configured_database(databas
 
 def test_populated_journal_migration_refuses_to_recreate_missing_event_storage(database_factory):
     from sqlalchemy import inspect
-    from edgar_warehouse.control_contract import Blocked
+    from bezalel.control_contract import Blocked
     with database_factory() as (owner, runtime, role):
         options = dict(runtime_role=role, database_name=owner.url.database)
         migrate(owner, **options)
@@ -162,7 +162,7 @@ def test_direct_writes_base_reads_and_bad_hash_are_rejected(journal):
     # Mutation guards protect existing history even through an owner connection.
     for statement in [f"UPDATE {name} SET feed='bad'",f"DELETE FROM {name}"]:
         with pytest.raises(DBAPIError),owner.begin() as conn:conn.exec_driver_sql(statement)
-    from edgar_warehouse.control_contract import canonical
+    from bezalel.control_contract import canonical
     with pytest.raises(DBAPIError):storage.record_event(runtime,canonical(event()),"b"*64)
     assert journal.status()["events"]==before+1 and journal.verify(receipt)==receipt
     with pytest.raises(Blocked):migrate(runtime,runtime_role=role,database_name=runtime.url.database)
@@ -204,8 +204,8 @@ def test_postgres_populated_original_store_upgrades_without_rewriting_receipts(j
         return
     from pathlib import Path
     import hashlib,json
-    from edgar_warehouse.change_journal import database as migrations
-    from edgar_warehouse.control_contract import canonical
+    from bezalel.change_journal import database as migrations
+    from bezalel.control_contract import canonical
     with owner.begin() as conn:
         # This is a disposable proof database owned exclusively by this fixture.
         conn.exec_driver_sql("DROP SCHEMA IF EXISTS journal CASCADE")

@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm import raw_capture
-from edgar_warehouse.mdm.store import Conflict
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm import raw_capture
+from bezalel.mdm.store import Conflict
 
 
 LETTER = b'{"letter": "a"}'

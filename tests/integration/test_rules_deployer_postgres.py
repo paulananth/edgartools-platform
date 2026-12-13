@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.rules import files, frozen
-from edgar_warehouse.rules.db import migrate
+from bezalel.rules import files, frozen
+from bezalel.rules.db import migrate
 
 GROUP, PASSWORD = "rules_policy_deployer", "invented-" + uuid4().hex
 

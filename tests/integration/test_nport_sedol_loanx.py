@@ -14,7 +14,7 @@ import io
 import zipfile
 from pathlib import Path
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.artifacts import Artifacts
 from tests.integration import test_nport_link_start as cusip
 
 CUSIP, CUSIP_TWO = "ZZ0000013", "ZZ0000021"  # invented, check digits valid

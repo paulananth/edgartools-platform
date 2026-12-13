@@ -8,7 +8,7 @@ Part of the `data-onboarding` skill: [SKILL.md](SKILL.md) says when to read this
 source first"); read here only what it left out. If a document named here is
 missing, go on and log it.
 - `CONTEXT.md`: the words MDM uses.
-- What MDM and RDM already hold: `edgar-warehouse context <kind|relationship|code set> <key|--search words>`
+- What MDM and RDM already hold: `bezalel context <kind|relationship|code set> <key|--search words>`
   (read only, at most 8 KB; [REFERENCE.md](REFERENCE.md), "Reading MDM's context").
   Check a kind's existing records, a relationship type's links, or a code set's
   codes before you map onto them.
@@ -19,9 +19,9 @@ missing, go on and log it.
   type comes from, in `adapter`: `kind` when the source states one type, `classification` when a measured rule
   decides it, or `kind_field` with `kind_values` when the source's own category field does. A record whose type cannot
   be decided is set aside, never mastered. `rules check` refuses a contract that states none; the Mapping Document's
-  `kind` row on the Source sheet shows each contract's entity type, and `edgar-warehouse rules entity-types`
+  `kind` row on the Source sheet shows each contract's entity type, and `bezalel rules entity-types`
   lists it per saved source version, the same on every database.
-- The fields MDM keeps for a kind: `edgar-warehouse context <kind> --search`
+- The fields MDM keeps for a kind: `bezalel context <kind> --search`
   shows a live record's fields; the kind's field list in code, or, for a kind
   with none, its consumer spec's projection. Use these names; a new field is
   a question for the operator.
@@ -148,8 +148,8 @@ Do not ask:
 When a supported family applies, run Rules Try **in the current conversation** once the rule meaning is agreed. Use invented inputs and an independently specified expected result. Use `prepare_record` for fixed-type contract mapping, `prepare_by_type_rule` for mapping with a classification rule, `entity_type` for classification, or `check_record` for a quality check. Other families and examples are in the checkout's `docs/rules-try/`.
 
 1. **Start the trial.** Use [Agent Progress](../agent-progress/SKILL.md) for in-chat updates. Give the family, the behavior being tested, and the expected outcome.
-2. **Show the full rule.** If using short words, run `edgar-warehouse rules try --family <family> --button 'Show the full rule' --rule "$SHORT_RULE"`. When it succeeds, post the relevant word-to-key changes and pass the returned `document` directly to Try as JSON. If it returns only vocabulary, use it to write the full rule. If it refuses, report the refusal and stop the trial until corrected. Skip expansion if the rule already uses stored keys.
-3. **Try and compare.** Run `edgar-warehouse rules try --family <family> --button Try --rule "$FULL_RULE" --input "name=$INPUT" --expected "$EXPECTED"`; repeat `--input` for each family field. When field names are unclear, inspect `edgar-warehouse rules try --family <family>` as text for its input labels. Report the actual result beside the expected result for each case. A mismatch or refusal is not a pass; preserve the reason.
+2. **Show the full rule.** If using short words, run `bezalel rules try --family <family> --button 'Show the full rule' --rule "$SHORT_RULE"`. When it succeeds, post the relevant word-to-key changes and pass the returned `document` directly to Try as JSON. If it returns only vocabulary, use it to write the full rule. If it refuses, report the refusal and stop the trial until corrected. Skip expansion if the rule already uses stored keys.
+3. **Try and compare.** Run `bezalel rules try --family <family> --button Try --rule "$FULL_RULE" --input "name=$INPUT" --expected "$EXPECTED"`; repeat `--input` for each family field. When field names are unclear, inspect `bezalel rules try --family <family>` as text for its input labels. Report the actual result beside the expected result for each case. A mismatch or refusal is not a pass; preserve the reason.
 
 **Interactive trial:** When the user asks to try the rule, use Agent Progress's [native in-chat form](../agent-progress/CHAT-FORMS.md). Collect only the relevant invented family input, describe the expected behavior before running Try, and pass the submission as input to the same rule. For `check_record`'s required-name example, a submitted blank means `fields={}`; a nonblank name goes in `fields.name`. Report the actual check or holdout reason.
 
@@ -164,7 +164,7 @@ starting from its "Defaults".
   `quality.yaml` is written. Then add short YAML comments by hand,
   between keys, wherever a choice needs a reason: an operator's answer, a
   field left out, a surprising path.
-- Check it: `edgar-warehouse rules check --source <source>` loads it as
+- Check it: `bezalel rules check --source <source>` loads it as
   a run would, offline. Each file says `ok`, or `refused` with the
   error's kind; it checks that the file loads (the loader refuses a value
   YAML would guess), that each Bookkeeping target and the acquisition hold,

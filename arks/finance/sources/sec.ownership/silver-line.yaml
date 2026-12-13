@@ -1,5 +1,5 @@
 # The lines of Forms 3, 4 and 5 for silver (rebuild priorities ticket 25):
-# `edgar-warehouse silver register` reads this spec (docs/specs/profiling/findings.md,
+# `bezalel silver register` reads this spec (docs/specs/profiling/findings.md,
 # section 6). Rulings it rests on (operator, 2026-10-22): "Agreed Remove HOLDS from
 # MDM's relationship types", "Re-scope ticket 25 to land Form 4 holdings in silver",
 # "Don't we need a as of date for holdings", "Lines + owners, as SEC (Recommended)".

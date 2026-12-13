@@ -6,8 +6,8 @@ from urllib.parse import urlparse
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import mdm_prepare, source_combine, source_read, source_readings
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import mdm_prepare, source_combine, source_read, source_readings
 from tests.engine.test_source_stream_worker import contract, task
 from tests.engine.test_source_combine import envelope, plan, table
 

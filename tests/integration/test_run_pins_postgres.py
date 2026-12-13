@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.mdm.store import register_policy
+from bezalel.mdm.store import register_policy
 from tests.support.rules_authority import register_dataset
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "clean_mdm" / "v1"

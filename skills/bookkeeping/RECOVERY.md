@@ -69,26 +69,26 @@ re-executed after a lost report therefore writes the same bytes to the same
 immutable output, and the evidence a resumed load carries is the evidence the
 first attempt produced.
 
-1. Read bounded status: `edgar-warehouse bookkeeping status <run-id>`. A
+1. Read bounded status: `bezalel bookkeeping status <run-id>`. A
    `running` unit's worker stopped only once its lease expires; a live lease
    still holds the unit.
-2. Reopen the run: `edgar-warehouse bookkeeping resume <run-id>`. Completed
+2. Reopen the run: `bezalel bookkeeping resume <run-id>`. Completed
    units stay complete and are not checked again. Exit 3 means the run is not
    complete yet, which is expected here.
 3. Run the workers for the run's profiles again, in step order:
-   `edgar-warehouse workers work <profile> <run-id> --reports <report-root>
+   `bezalel workers work <profile> <run-id> --reports <report-root>
    --limit 100`. Repeat until the run's units are all verified. A unit whose
    attempt ended is reclaimed only after its lease expires (the default is 120
    seconds); a re-execution reconciles with the receipt it already wrote.
-4. Finish: `edgar-warehouse bookkeeping finalize <run-id>`. It delivers control's
+4. Finish: `bezalel bookkeeping finalize <run-id>`. It delivers control's
    events and records the run's checks; exit 3 means the run is not complete
    yet.
-5. Read the admitted quality evidence with `edgar-warehouse rules catalog
+5. Read the admitted quality evidence with `bezalel rules catalog
    check --bookkeeping-run <run-id>`. It is read-only: its report carries the
    run's admitted quality summary and it never publishes. An incomplete run
    returns a pending report before OpenMetadata is contacted, so it stays
    unknown and is never published as a load's quality result. Publish with
-   `edgar-warehouse rules catalog publish --bookkeeping-run <run-id>` only
+   `bezalel rules catalog publish --bookkeeping-run <run-id>` only
    when the result is wanted in the catalog.
 
 **Measurement.** A disposable resume was measured (ET) over

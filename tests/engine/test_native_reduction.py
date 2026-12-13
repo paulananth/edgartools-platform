@@ -3,10 +3,10 @@ import random
 
 import pytest
 
-from edgar_warehouse.control_contract import canonical
-from edgar_warehouse.rules import source_engine
-from edgar_warehouse.rules.source_engine import ReductionEngine
-from edgar_warehouse.workers import source_combine
+from bezalel.control_contract import canonical
+from bezalel.rules import source_engine
+from bezalel.rules.source_engine import ReductionEngine
+from bezalel.workers import source_combine
 from tests.engine.test_source_reduction import member, plan
 
 

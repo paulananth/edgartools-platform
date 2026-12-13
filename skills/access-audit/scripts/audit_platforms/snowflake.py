@@ -56,7 +56,7 @@ def lower(rows):
 def places() -> dict[str, str]:
     """Each platform database that keeps exactly one schema, with that schema (the blocks of snowflake.yaml that name one)."""
     import yaml
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     names = yaml.safe_load((files.ROOT / "snowflake.yaml").read_text(encoding="utf-8"))
     return {b["database"].upper(): b["schema"].upper() for b in names.values() if isinstance(b, dict) and "schema" in b}

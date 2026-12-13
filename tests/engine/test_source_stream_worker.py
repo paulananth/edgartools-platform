@@ -6,10 +6,10 @@ import zipfile
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.bookkeeping.clean.config import Blocked
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers import source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.bookkeeping.clean.config import Blocked
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers import source_read
 
 
 def contract():
@@ -336,7 +336,7 @@ def test_a_ragged_row_refuses_the_whole_stream_before_any_piece_is_published(tmp
 
 
 def test_each_piece_locates_its_tables_and_a_reader_decodes_only_those_it_uses(tmp_path):
-    from edgar_warehouse.workers import source_readings
+    from bezalel.workers import source_readings
     store = Artifacts()
     rules = contract()
     rules["read"]["tables"]["texts"] = {"each": ".", "columns": {"text": {"value": {"path": "text"}}}}

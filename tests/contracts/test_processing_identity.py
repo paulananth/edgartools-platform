@@ -1,6 +1,6 @@
 """A source's processing identity holds only what its files are read and merged under."""
 
-from edgar_warehouse.mdm import changed_files
+from bezalel.mdm import changed_files
 
 PINS = {"place-codes": {"code_set": "place-codes", "version": "1", "sha256": "a" * 64},
         "link-types": {"code_set": "link-types", "version": "3", "sha256": "b" * 64}}
@@ -40,7 +40,7 @@ def test_a_named_pin_or_the_catalog_moves_the_identity():
 
 
 def test_a_merge_batch_is_keyed_by_the_processing_identity_its_files_were_read_under():
-    from edgar_warehouse.workers.mastering_merge import _identity
+    from bezalel.workers.mastering_merge import _identity
 
     spec = {"source_code": "fixture.rows", "publication": {"publication_key": "p", "revision": 1}}
     known = {"fixture.rows": 3}  # the source's reading, already looked up
@@ -55,7 +55,7 @@ def test_a_merge_batch_is_keyed_by_the_processing_identity_its_files_were_read_u
 def test_a_merge_manifest_without_a_processing_identity_is_refused():
     import pytest
 
-    from edgar_warehouse.workers.mastering_merge import _identity
+    from bezalel.workers.mastering_merge import _identity
 
     spec = {"source_code": "fixture.rows", "publication": {"publication_key": "p", "revision": 1}}
     with pytest.raises(ValueError, match="prepare its batches again"):

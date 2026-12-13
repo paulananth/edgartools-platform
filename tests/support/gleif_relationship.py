@@ -1,7 +1,7 @@
 """Invented GLEIF relationship records read through the configured contract."""
 
-from edgar_warehouse.mdm.adapters import normalize
-from edgar_warehouse.rules.files import mdm_contract
+from bezalel.mdm.adapters import normalize
+from bezalel.rules.files import mdm_contract
 
 
 CHILD, PARENT = "HWUPKR0MPOU8FGXBT394", "5493001KJTIIGC8Y1R12"

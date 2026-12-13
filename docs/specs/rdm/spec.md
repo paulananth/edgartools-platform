@@ -73,7 +73,7 @@ The last two are the semantic layer an agent reads before using a code set
 (operator, 2026-10-07: "make rdm be friendly to agents need semantic layer
 hints"). They are frozen with the version, like its codes, but are not in the
 canonical form: a consumer's values do not depend on them.
-`edgar-warehouse rdm describe <code_set>` returns them with the definition,
+`bezalel rdm describe <code_set>` returns them with the definition,
 the version and its pin, counts, the code sets it maps to and a few codes,
 in at most 8 KB.
 
@@ -107,7 +107,7 @@ Integrity:
 | Step | Who | What happens |
 |---|---|---|
 | draft | an agent (profiling, data-quality, refining-rules) or a steward | creates a `draft` version: codes, labels, levels, crosswalks, invalid-row fixes, with `evidence` and `created_by` |
-| review | the operator or a steward | reads the draft through `edgar-warehouse context` and the version diff (§5) |
+| review | the operator or a steward | reads the draft through `bezalel context` and the version diff (§5) |
 | approve | the operator only | records exact words and time (`approved_by`, `approved_words`, `approved_at`). Agents never approve |
 | publish | a command, after approval | computes `code_path` and `sha256`, writes `published_code`, sets `published`, then deletes the version it replaces: its rows in every table, in the same transaction; writes the silver copy (§6) |
 | retire | the operator | removes the code set's version: its rows in every table, in one transaction |
@@ -157,20 +157,20 @@ A consumer pins `{code_set, version, sha256}`:
 
 ## 5. Agent access
 
-Read: `rdm.code_context` (agent-context spec) through `edgar-warehouse context
+Read: `rdm.code_context` (agent-context spec) through `bezalel context
 <code_set> <code>` and `--search`. Each answer carries the definition, the
 `label_path`, the version, `sha256`, the valid dates and the status.
 
 Write: agents create drafts only (`created_by` names the agent and skill).
 Publishing and approval are the operator's. A version diff
-(`edgar-warehouse rdm diff <code_set> <from> <to>`, built in plan row 2) lists
+(`bezalel rdm diff <code_set> <from> <to>`, built in plan row 2) lists
 added, removed, relabelled and moved codes.
 
-Commands (`edgar-warehouse rdm`, JSON out): `init` (the schema
+Commands (`bezalel rdm`, JSON out): `init` (the schema
 owner, `DATA_URL` of the owner file); `list`, `describe`, `draft --file`,
 `import-reference`, `approve`, `publish --out`, `retire`, `verify` and `diff` (the runtime
 login, `DATA_URL` of the loader file). Lookup and search of codes are
-`rdm.code_context` and `edgar-warehouse context` (agent-context spec, profiling
+`rdm.code_context` and `bezalel context` (agent-context spec, profiling
 ticket 05, RDM part).
 
 ## 6. Publishing to silver
@@ -181,7 +181,7 @@ Each publish writes the version to silver as three tables keyed by
 canonical JSON Lines files beside the version: `<out>/<code_set>/<version>/`
 holds `canonical.jsonl` (the pinned bytes), `rdm_code.jsonl`,
 `rdm_code_label.jsonl`, `rdm_crosswalk.jsonl` and `pin.json`. The silver writer
-(plan row 6, `edgar-warehouse silver`) lands them: the three tables' specs are
+(plan row 6, `bezalel silver`) lands them: the three tables' specs are
 registered once, then `silver land` reads each file. RDM does not write to the
 silver database itself, so publishing never depends on it (ticket 06, 2026-10-08).
 

@@ -68,13 +68,13 @@ def pg_url(value):
     return urlunsplit(("postgresql", parsed.netloc, parsed.path, parsed.query, ""))
 
 
-EXPOSURE = (Path(os.environ.get("EDGAR_RULES_ROOT") or Path(__file__).resolve().parents[3] / "install" / "rules").parent
+EXPOSURE = (Path(os.environ.get("BEZALEL_RULES_ROOT") or Path(__file__).resolve().parents[3] / "install" / "rules").parent
             / "destination" / "authorised_data_sharing.yaml")
 
 
 def exposed(path, layer):
     """(schema, tables) of the exposure list's final tables of one store, in the store's own schema."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     document = files.combined(Path(path))
     tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer)
@@ -123,8 +123,8 @@ def verify(url, expected=None):
 
 
 def owner_url(owner, store):
-    """The owner file's URL of the database that holds the source's store (edgar_warehouse.database_connections)."""
-    from edgar_warehouse.database_connections import store_url
+    """The owner file's URL of the database that holds the source's store (bezalel.database_connections)."""
+    from bezalel.database_connections import store_url
 
     return store_url(store, owner).render_as_string(hide_password=False)
 

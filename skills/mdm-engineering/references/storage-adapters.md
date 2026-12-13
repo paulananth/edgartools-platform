@@ -1,8 +1,8 @@
 # Storage on each database engine
 
-MDM has one engine: the mastering tables (`edgar_warehouse/mastering/`, `mastering/schema/<dialect>.sql`), which every
+MDM has one engine: the mastering tables (`bezalel/mastering/`, `mastering/schema/<dialect>.sql`), which every
 merge writes on PostgreSQL and MySQL, and the rules it runs by, registered in the Rules Database
-(`edgar_warehouse/rules/registry.py`). `mdm init` installs the mastering tables and, on PostgreSQL, one init stamp
+(`bezalel/rules/registry.py`). `mdm init` installs the mastering tables and, on PostgreSQL, one init stamp
 (`mdm.migration`, the checksum of `mdm/migrations/schema.sql`). Nothing else is installed, and a table nothing reads or
 writes is deleted from init with its code.
 
@@ -17,7 +17,7 @@ connection dialect before applying DDL or running a load:
 | PostgreSQL | `postgresql` |
 | MySQL | `mysql` |
 
-`edgar_warehouse.database_connections.connect` builds an engine for one URL; with a runtime role, PostgreSQL sets it,
+`bezalel.database_connections.connect` builds an engine for one URL; with a runtime role, PostgreSQL sets it,
 and MySQL must have logged in as it. A working connection proves reachability; the full caller path
 proves storage and merge support. Record a dialect refusal as the exact missing operation.
 

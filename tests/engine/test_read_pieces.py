@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.workers import source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.workers import source_read
 from tests.support.source_chain import read
 
 
@@ -73,7 +73,7 @@ def test_more_pieces_than_the_contract_allows_are_refused(tmp_path, monkeypatch)
 
 def test_a_combination_is_read_in_pieces(tmp_path):
     """The case it exists for: the step after a combine (ticket 111)."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
     from tests.engine.test_source_combine import group, join, table
     from tests.support.source_chain import combine
 

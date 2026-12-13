@@ -2,7 +2,7 @@
 
 
 def duty_url(engine, store: str) -> str:
-    """On MySQL a store's database is the URL's plus `_<store>` (edgar_warehouse.database_connections.own_database), so the
+    """On MySQL a store's database is the URL's plus `_<store>` (bezalel.database_connections.own_database), so the
     duty file names the database without it; every other engine names the store's database itself."""
     url = engine.url
     if url.get_backend_name() == "mysql":

@@ -1,5 +1,5 @@
 """What the committed source sequence says an order must be, read from rules/source-sequence.yaml."""
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 
 
 def declared() -> dict[str, dict]:

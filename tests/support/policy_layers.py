@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from edgar_warehouse.mdm.store import canonical
+from bezalel.mdm.store import canonical
 
 
 def _copy(policy: dict) -> dict:

@@ -6,9 +6,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from tests.support.duty import duty_url
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rules import frozen
-from edgar_warehouse.rules.db import TABLE, Rules, migrate
+from bezalel.control_contract import Blocked
+from bezalel.rules import frozen
+from bezalel.rules.db import TABLE, Rules, migrate
 from tests.support.rules_authority import register_dataset
 
 
@@ -45,7 +45,7 @@ def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypa
         target = f"rules.{TABLE}" if owner.dialect.name == "postgresql" else TABLE
         with pytest.raises(DBAPIError), runtime.begin() as conn:
             conn.execute(text(f"DELETE FROM {target}"))
-        from edgar_warehouse.cli import main
+        from bezalel.cli import main
 
         monkeypatch.setenv("CONFIG_URL", duty_url(runtime, "rules"))
         assert main(["rules", "status", "--pipeline", "invented.pipeline"]) == 0
@@ -86,8 +86,8 @@ def test_a_draft_is_stored_once_and_the_runtime_cannot_change_it(database_factor
 def test_the_registry_keeps_each_policy_and_each_reading_and_the_runtime_only_reads_it(database_factory):
     """The merge rules and the Dataset Contracts MDM runs by, registered in the Rules Database: a policy under its
     digest, each reading numbered from 1, nothing changed in place, a rolled-back registration leaving nothing."""
-    from edgar_warehouse.mdm.store import current_reading, reading_at, register_policy
-    from edgar_warehouse.rules import registry
+    from bezalel.mdm.store import current_reading, reading_at, register_policy
+    from bezalel.rules import registry
 
     with database_factory(store="rules") as (owner, runtime, role):
         if owner.dialect.name == "mssql":

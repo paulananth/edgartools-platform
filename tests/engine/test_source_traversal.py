@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.rules.source_engine import SourceRejected
-from edgar_warehouse.workers import source_attestation, source_read
-from edgar_warehouse.workers.__main__ import runtime
-from edgar_warehouse.workers import source_traversal
-from edgar_warehouse.workers.source_traversal import Traversal
+from bezalel.rules.source_engine import SourceRejected
+from bezalel.workers import source_attestation, source_read
+from bezalel.workers.__main__ import runtime
+from bezalel.workers import source_traversal
+from bezalel.workers.source_traversal import Traversal
 from tests.engine.test_source_stream_worker import contract, delimited_contract, zipped
 from tests.engine.test_xml_stream_worker import xml_contract, document
 

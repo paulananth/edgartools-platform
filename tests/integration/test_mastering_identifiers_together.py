@@ -4,7 +4,7 @@ Invented records under the real rules on PostgreSQL 16. The limits of each Ident
 reverse) run in the mastering adapter matrix.
 """
 
-from edgar_warehouse.mdm import adapters
+from bezalel.mdm import adapters
 from tests.integration import test_mdm_postgres as core
 from tests.support import masters
 

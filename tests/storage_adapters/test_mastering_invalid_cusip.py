@@ -1,6 +1,6 @@
 """A record whose CUSIP fails its check digit joins the Security its ISIN names, on each engine under the real rules."""
 
-from edgar_warehouse.mastering import merge
+from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import NPORT, SECURITY, live, opened, record
 from tests.support.invalid_cusip import BAD, GOOD, read, read_thirteenf
 

@@ -269,15 +269,15 @@ Read [READBACK.md](READBACK.md) before trusting any read from the API as proof o
 
 Keep configuration, send and confirmation as three separate facts:
 
-1. `edgar-warehouse rules catalog plan --root <rules>` describes the configured
+1. `bezalel rules catalog plan --root <rules>` describes the configured
    inventory and makes no API request. Count domains, glossaries, terms,
    tables, products, quality definitions/cases, pipelines, PipelineServices and
    each lineage family from this plan.
-2. `edgar-warehouse rules catalog publish --root <rules>` sends the plan and
+2. `bezalel rules catalog publish --root <rules>` sends the plan and
    reconciles only its owned scope, then runs a readback. Its report keeps the
    send and confirmation stages distinct. A successful HTTP response alone
    does not confirm publication.
-3. `edgar-warehouse rules catalog check --root <rules>` repeats the readback
+3. `bezalel rules catalog check --root <rules>` repeats the readback
    independently and is read-only. A matching readback is required before
    calling the checked scope confirmed.
 
@@ -323,7 +323,7 @@ different jobs:
   is the control/run-evidence stage within that target pipeline, not a separate
   Pipeline or PipelineService. Report its execution outcome on the matching
   target Pipeline; do not create a Bookkeeping Pipeline.
-  `edgar-warehouse rules catalog status --bookkeeping-run RUN_ID` resolves the
+  `bezalel rules catalog status --bookkeeping-run RUN_ID` resolves the
   run's frozen source and target to the configured Pipeline, writes
   `PUT /api/v1/pipelines/{fqn}/status`, and reads `pipelineStatus` back. Publish
   the catalog plan first if the target Pipeline does not exist.
@@ -433,7 +433,7 @@ opens an incident. Only silver checks write this file; MDM source
 quality rules use Bookkeeping-admitted evidence instead of this latest-only
 file. Source identifier limits are mastering invariants, not catalog cases.
 
-For Bookkeeping runs, publish with `edgar-warehouse rules catalog publish
+For Bookkeeping runs, publish with `bezalel rules catalog publish
 --bookkeeping-run RUN_ID`; follow the [recovery gate](../bookkeeping/RECOVERY.md)
 and shared [adapter contract](references/QUALITY-RESULT-HISTORY.md#mdm-quality-evidence).
 

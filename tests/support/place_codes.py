@@ -3,7 +3,7 @@ published RDM version the Mastering Policy pins (`sec-place-codes` 1). The
 YAML it was imported from is removed (profiling ticket 02); this is the same
 map, code for code."""
 
-from edgar_warehouse.rules import files
+from bezalel.rules import files
 
 
 def table() -> dict[str, dict]:

@@ -8,8 +8,8 @@ on:
       - skills/install.ps1
       - .github/workflows/windows-install.yml
       - packages/**
-      - edgar_warehouse/rules/driving.py
-      - edgar_warehouse/rules/error_log.py
+      - bezalel/rules/driving.py
+      - bezalel/rules/error_log.py
   workflow_dispatch:
 
 jobs:
@@ -27,8 +27,8 @@ jobs:
         shell: pwsh
         run: |
           $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
-          edgar-warehouse --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "edgar-warehouse does not start" }
+          bezalel --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "bezalel does not start" }
           foreach ($base in "$env:USERPROFILE\.agents\skills", "$env:USERPROFILE\.claude\skills") {
             if (-not (Test-Path "$base\data-platform\SKILL.md")) { throw "no skills in $base" }
           }

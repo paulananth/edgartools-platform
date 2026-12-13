@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from edgar_warehouse.control_contract import digest
-from edgar_warehouse.mdm.store import register_dataset as register_from_rules
+from bezalel.control_contract import digest
+from bezalel.mdm.store import register_dataset as register_from_rules
 
 
 def authority(code: str, body: dict, version: str) -> dict:

@@ -38,7 +38,7 @@ def main() -> None:
     parser.add_argument("--count", required=True, help="SQL returning one number that grows as the job works")
     parser.add_argument("--seconds", type=int, default=120)
     args = parser.parse_args()
-    from edgar_warehouse.database_connections import owner_url
+    from bezalel.database_connections import owner_url
 
     engine = create_engine(owner_url(args.database), hide_parameters=True, isolation_level="AUTOCOMMIT")
     every = 0.25

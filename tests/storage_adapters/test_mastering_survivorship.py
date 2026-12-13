@@ -6,7 +6,7 @@ import copy
 
 import pytest
 
-from edgar_warehouse.mastering import merge
+from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import AS_OF, COMPANY, FIGI, NPORT, POLICY, SECURITY, SEC, live, opened, record
 
 ADV = "iapd.adv.filings.v2"

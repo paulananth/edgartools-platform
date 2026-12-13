@@ -3,7 +3,7 @@ requires = ["hatchling>=1.26.3"]
 build-backend = "hatchling.build"
 
 [project]
-name = "edgartools-data"
+name = "bezalel-data"
 version = "0.1.0"
 description = "The data skill, installed whole: rules creator, configured engine, workers, Bookkeeping, Change Journal and MDM, with the skills themselves"
 requires-python = ">=3.12"
@@ -11,9 +11,9 @@ requires-python = ">=3.12"
 # wheels and are dependencies; no file belongs to two wheels
 # (tests/engine/test_data_skill_bundle_postgres.py checks it). The engine is
 # built from crates/source-contract, which needs Rust (cargo) and maturin.
-dependencies = ["edgartools-control-core",
-    "edgartools-bookkeeping",
-    "edgartools-change-journal",
+dependencies = ["bezalel-control-core",
+    "bezalel-bookkeeping",
+    "bezalel-change-journal",
     "source-contract",
     "SQLAlchemy>=2.0.0,<2.1",
     "psycopg2-binary>=2.9.9",
@@ -30,7 +30,7 @@ dependencies = ["edgartools-control-core",
 s3 = ["boto3>=1.34"]
 
 [project.scripts]
-edgar-warehouse = "edgar_warehouse.cli:main"
+bezalel = "bezalel.cli:main"
 
 [tool.hatch.build.targets.wheel]
 bypass-selection = true
@@ -38,41 +38,42 @@ bypass-selection = true
 # Package the canonical implementation; do not keep a second source copy.
 # A folder that belongs wholly to this wheel is included whole.
 [tool.hatch.build.targets.wheel.force-include]
-"../../edgar_warehouse/cli.py" = "edgar_warehouse/cli.py"
-"../../edgar_warehouse/hosted_store_clear_preview.py" = "edgar_warehouse/hosted_store_clear_preview.py"
-"../../edgar_warehouse/hosted_store_clear_progress.py" = "edgar_warehouse/hosted_store_clear_progress.py"
-"../../edgar_warehouse/source_onboarding_preview.py" = "edgar_warehouse/source_onboarding_preview.py"
-"../../edgar_warehouse/bundle.py" = "edgar_warehouse/bundle.py"
-"../../edgar_warehouse/ark.py" = "edgar_warehouse/ark.py"
-"../../edgar_warehouse/context.py" = "edgar_warehouse/context.py"
-"../../edgar_warehouse/database_connections.py" = "edgar_warehouse/database_connections.py"
-"../../edgar_warehouse/database_types.py" = "edgar_warehouse/database_types.py"
-"../../edgar_warehouse/application" = "edgar_warehouse/application"
-"../../edgar_warehouse/gold" = "edgar_warehouse/gold"
-"../../edgar_warehouse/mastering" = "edgar_warehouse/mastering"
-"../../edgar_warehouse/mdm" = "edgar_warehouse/mdm"
-"../../edgar_warehouse/rdm" = "edgar_warehouse/rdm"
-"../../edgar_warehouse/silver_writer" = "edgar_warehouse/silver_writer"
-"../../edgar_warehouse/workers" = "edgar_warehouse/workers"
-"../../edgar_warehouse/rules/catalog.py" = "edgar_warehouse/rules/catalog.py"
-"../../edgar_warehouse/rules/cli.py" = "edgar_warehouse/rules/cli.py"
-"../../edgar_warehouse/rules/try_page.py" = "edgar_warehouse/rules/try_page.py"
-"../../edgar_warehouse/rules/bench_keep.py" = "edgar_warehouse/rules/bench_keep.py"
-"../../edgar_warehouse/rules/bench_store.py" = "edgar_warehouse/rules/bench_store.py"
-"../../edgar_warehouse/rules/bench_families" = "edgar_warehouse/rules/bench_families"
-"../../edgar_warehouse/rules/db.py" = "edgar_warehouse/rules/db.py"
-"../../edgar_warehouse/rules/frozen.py" = "edgar_warehouse/rules/frozen.py"
-"../../edgar_warehouse/rules/registry.py" = "edgar_warehouse/rules/registry.py"
-"../../edgar_warehouse/rules/driving.py" = "edgar_warehouse/rules/driving.py"
-"../../edgar_warehouse/rules/error_log.py" = "edgar_warehouse/rules/error_log.py"
-"../../edgar_warehouse/rules/loading.py" = "edgar_warehouse/rules/loading.py"
-"../../edgar_warehouse/rules/preparation.py" = "edgar_warehouse/rules/preparation.py"
-"../../edgar_warehouse/rules/local.py" = "edgar_warehouse/rules/local.py"
-"../../edgar_warehouse/rules/mapdoc.py" = "edgar_warehouse/rules/mapdoc.py"
-"../../edgar_warehouse/rules/sequence.py" = "edgar_warehouse/rules/sequence.py"
-"../../edgar_warehouse/rules/source_engine.py" = "edgar_warehouse/rules/source_engine.py"
-"../../edgar_warehouse/rules/steps.py" = "edgar_warehouse/rules/steps.py"
-"../../skills" = "edgar_warehouse/bundle_data/skills"
-"../../rules" = "edgar_warehouse/bundle_data/rules"
-"../../sources" = "edgar_warehouse/bundle_data/sources"
-"../../destination" = "edgar_warehouse/bundle_data/destination"
+"../../bezalel/cli.py" = "bezalel/cli.py"
+"../../bezalel/hosted_store_clear_preview.py" = "bezalel/hosted_store_clear_preview.py"
+"../../bezalel/hosted_store_clear_progress.py" = "bezalel/hosted_store_clear_progress.py"
+"../../bezalel/source_onboarding_preview.py" = "bezalel/source_onboarding_preview.py"
+"../../bezalel/bundle.py" = "bezalel/bundle.py"
+"../../bezalel/ark.py" = "bezalel/ark.py"
+"../../bezalel/context.py" = "bezalel/context.py"
+"../../bezalel/config_home.py" = "bezalel/config_home.py"
+"../../bezalel/database_connections.py" = "bezalel/database_connections.py"
+"../../bezalel/database_types.py" = "bezalel/database_types.py"
+"../../bezalel/application" = "bezalel/application"
+"../../bezalel/gold" = "bezalel/gold"
+"../../bezalel/mastering" = "bezalel/mastering"
+"../../bezalel/mdm" = "bezalel/mdm"
+"../../bezalel/rdm" = "bezalel/rdm"
+"../../bezalel/silver_writer" = "bezalel/silver_writer"
+"../../bezalel/workers" = "bezalel/workers"
+"../../bezalel/rules/catalog.py" = "bezalel/rules/catalog.py"
+"../../bezalel/rules/cli.py" = "bezalel/rules/cli.py"
+"../../bezalel/rules/try_page.py" = "bezalel/rules/try_page.py"
+"../../bezalel/rules/bench_keep.py" = "bezalel/rules/bench_keep.py"
+"../../bezalel/rules/bench_store.py" = "bezalel/rules/bench_store.py"
+"../../bezalel/rules/bench_families" = "bezalel/rules/bench_families"
+"../../bezalel/rules/db.py" = "bezalel/rules/db.py"
+"../../bezalel/rules/frozen.py" = "bezalel/rules/frozen.py"
+"../../bezalel/rules/registry.py" = "bezalel/rules/registry.py"
+"../../bezalel/rules/driving.py" = "bezalel/rules/driving.py"
+"../../bezalel/rules/error_log.py" = "bezalel/rules/error_log.py"
+"../../bezalel/rules/loading.py" = "bezalel/rules/loading.py"
+"../../bezalel/rules/preparation.py" = "bezalel/rules/preparation.py"
+"../../bezalel/rules/local.py" = "bezalel/rules/local.py"
+"../../bezalel/rules/mapdoc.py" = "bezalel/rules/mapdoc.py"
+"../../bezalel/rules/sequence.py" = "bezalel/rules/sequence.py"
+"../../bezalel/rules/source_engine.py" = "bezalel/rules/source_engine.py"
+"../../bezalel/rules/steps.py" = "bezalel/rules/steps.py"
+"../../skills" = "bezalel/bundle_data/skills"
+"../../rules" = "bezalel/bundle_data/rules"
+"../../sources" = "bezalel/bundle_data/sources"
+"../../destination" = "bezalel/bundle_data/destination"

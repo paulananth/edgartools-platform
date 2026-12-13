@@ -9,10 +9,10 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
 from tests.support.duty import duty_url
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rdm.database import migrate
-from edgar_warehouse.rdm.storage import scope
-from edgar_warehouse.rdm.store import RDM, read_published
+from bezalel.control_contract import Blocked
+from bezalel.rdm.database import migrate
+from bezalel.rdm.storage import scope
+from bezalel.rdm.store import RDM, read_published
 
 
 @pytest.fixture(scope="module")
@@ -209,7 +209,7 @@ def test_long_common_prefix_crosswalks_stay_distinct(reference):
 
 def test_context_reads_published_values_and_history(reference, tmp_path):
     from argparse import Namespace
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
 
     store, *_ = reference
     name = draft(store, labels=[{"code": "a", "label": "Alternate Ω", "kind": "synonym"}])
@@ -258,8 +258,8 @@ def test_approval_waits_for_an_admitted_content_edit(reference):
 
 def test_normal_cli_and_read_only_context_use_the_selected_connection(reference, tmp_path, monkeypatch, capsys):
     from argparse import Namespace
-    from edgar_warehouse import context
-    from edgar_warehouse.rdm import cli
+    from bezalel import context
+    from bezalel.rdm import cli
 
     store, *_ = reference
     name = draft(store)
@@ -299,7 +299,7 @@ def test_instants_remain_utc_in_another_session_timezone(reference, tmp_path):
 ])
 def test_context_search_words_phrases_and_literal_fallback(reference, tmp_path, words, expected, method):
     from argparse import Namespace
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
 
     store, *_ = reference
     name = draft(store, codes=[{"code": "a", "label": "First reference"},
@@ -325,10 +325,10 @@ def test_context_search_words_phrases_and_literal_fallback(reference, tmp_path, 
     ("first second", "first second first second", 0.3),
 ])
 def test_native_search_density_matches_the_postgres_reference(reference, words, label, expected):
-    import edgar_control
+    import bezalel_control
 
     store, owner, _ = reference
-    found = json.loads(edgar_control.prepare_reference_search(json.dumps({
+    found = json.loads(bezalel_control.prepare_reference_search(json.dumps({
         "words": words, "position_weight": 0.1, "synonym_weight": 0.9, "limit": 5,
         "rows": [{"code": "a", "label": label, "label_path": label, "search_text": label,
                   "matched_by": "label", "rank": 0}]})))[0]["rank"]
@@ -342,7 +342,7 @@ def test_native_search_density_matches_the_postgres_reference(reference, words, 
 
 def test_multilingual_synonyms_keep_language_then_full_label_order(reference, tmp_path):
     from argparse import Namespace
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
     store, *_ = reference
     labels = [{"code": "a", "language": language, "label": label, "kind": "synonym"}
               for language, label in [("fr", "Alpha"), ("en", "Zulu"), ("en", "Ω"), ("en-US", "American")]]
@@ -357,7 +357,7 @@ def test_multilingual_synonyms_keep_language_then_full_label_order(reference, tm
 
 def test_context_child_and_word_candidates_use_their_indexes(reference, tmp_path):
     from sqlalchemy import event
-    from edgar_warehouse.rdm.storage import code_context, search_candidates, transaction
+    from bezalel.rdm.storage import code_context, search_candidates, transaction
     store, owner, _ = reference
     codes = [{"code": "r" + str(n).zfill(4), "label": "Ordinary reference value " + str(n)} for n in range(5000)]
     codes.append({"code": "sought", "label": "AI Needleword direct"})
@@ -419,7 +419,7 @@ def test_context_child_and_word_candidates_use_their_indexes(reference, tmp_path
 ])
 def test_search_edge_cases_through_normal_context(reference, tmp_path, words, expected):
     from argparse import Namespace
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
 
     store, *_ = reference
     name = draft(store, codes=[
@@ -444,7 +444,7 @@ def test_search_edge_cases_through_normal_context(reference, tmp_path, words, ex
 ])
 def test_search_punctuation_keeps_token_boundaries(reference, tmp_path, words, expected):
     from argparse import Namespace
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
 
     store, *_ = reference
     name = draft(store, codes=[
@@ -468,8 +468,8 @@ def test_search_punctuation_keeps_token_boundaries(reference, tmp_path, words, e
 
 def test_approval_searches_the_latest_draft_labels(reference, tmp_path):
     from argparse import Namespace
-    from edgar_warehouse.rdm.context import CodeContext
-    from edgar_warehouse.rdm.storage import refresh_search_tokens, tables, transaction
+    from bezalel.rdm.context import CodeContext
+    from bezalel.rdm.storage import refresh_search_tokens, tables, transaction
 
     store, *_ = reference
     name = draft(store, codes=[{"code": "a", "label": "Oldword"}],
@@ -504,7 +504,7 @@ def test_approval_searches_the_latest_draft_labels(reference, tmp_path):
 ])
 def test_search_operators_and_literal_stop_words(reference, tmp_path, words, expected):
     from argparse import Namespace
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
     store, *_ = reference
     name = draft(store, codes=[{"code": "a", "label": "OR first"},
                               {"code": "b", "label": "First ignored second or"}])

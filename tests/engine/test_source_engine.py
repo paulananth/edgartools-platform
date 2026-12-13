@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from edgar_warehouse.rules import steps
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules import steps
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 CRATE = Path(__file__).resolve().parents[2] / "crates" / "source-contract"
 FIXTURES = CRATE / "tests" / "fixtures"

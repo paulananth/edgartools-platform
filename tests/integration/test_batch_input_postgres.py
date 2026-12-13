@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from edgar_warehouse.mdm.execution import batch_input
-from edgar_warehouse.mdm.store import Conflict
+from bezalel.mdm.execution import batch_input
+from bezalel.mdm.store import Conflict
 from tests.integration.test_run_pins_postgres import manifest, registered  # noqa: F401
 
 

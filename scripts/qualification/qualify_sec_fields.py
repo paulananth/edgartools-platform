@@ -10,10 +10,10 @@ import hashlib
 import json
 import time
 from pathlib import Path
-from edgar_warehouse.control_contract import digest
-from edgar_warehouse.mdm import adapters,classification,quality
-from edgar_warehouse.rules import files,source_engine
-from edgar_warehouse.workers import source_mapping
+from bezalel.control_contract import digest
+from bezalel.mdm import adapters,classification,quality
+from bezalel.rules import files,source_engine
+from bezalel.workers import source_mapping
 
 
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()

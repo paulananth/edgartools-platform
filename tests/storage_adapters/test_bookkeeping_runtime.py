@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from tests.support.duty import duty_url
-from edgar_warehouse.bookkeeping.clean.database import migrate, grant_profile
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.control_contract import digest
+from bezalel.bookkeeping.clean.database import migrate, grant_profile
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.control_contract import digest
 from tests.integration.test_configured_bookkeeping_postgres import config
 from tests.support.bookkeeping_protocol import complete
 
@@ -76,8 +76,8 @@ def test_normal_control_initialization_start_and_unchanged_retry(control, tmp_pa
 
 
 def test_normal_control_renew_report_verify_complete_and_deliver(control, database_factory, tmp_path):
-    from edgar_warehouse.change_journal import ChangeJournal
-    from edgar_warehouse.change_journal.database import migrate as migrate_journal
+    from bezalel.change_journal import ChangeJournal
+    from bezalel.change_journal.database import migrate as migrate_journal
     _, _, _, book, _ = control
     run_id, _, _ = submission(book, tmp_path)
     claim = book.claim(run_id, "s0", "0")
@@ -99,8 +99,8 @@ def test_normal_control_renew_report_verify_complete_and_deliver(control, databa
 
 
 def test_normal_cli_uses_configured_database_and_default_driver(control, monkeypatch, capsys):
-    from edgar_warehouse.cli import main
-    from edgar_warehouse.bookkeeping.clean.database import get_engine
+    from bezalel.cli import main
+    from bezalel.bookkeeping.clean.database import get_engine
     owner, role, _, book, _ = control
     bare = book.engine.url.set(drivername=book.engine.dialect.name)
     engine = get_engine(bare.render_as_string(hide_password=False))
@@ -117,8 +117,8 @@ def test_normal_cli_uses_configured_database_and_default_driver(control, monkeyp
 def test_real_duties_fencing_and_report_bindings(control, tmp_path):
     from dataclasses import replace
     from sqlalchemy.exc import DBAPIError
-    from edgar_warehouse.control_contract import Blocked
-    from edgar_warehouse.workers import copy
+    from bezalel.control_contract import Blocked
+    from bezalel.workers import copy
     from tests.support.bookkeeping_protocol import check_report
     owner, worker_role, _, book, _ = control
     run_id, _, _ = submission(book, tmp_path, count=1)
@@ -143,7 +143,7 @@ def test_real_duties_fencing_and_report_bindings(control, tmp_path):
 
 def test_exact_cursor_and_journal_time_survive_completion(control, tmp_path):
     from datetime import UTC, datetime
-    from edgar_warehouse.bookkeeping.clean import storage
+    from bezalel.bookkeeping.clean import storage
     _, _, _, book, _ = control
     cursor = {"position": 10**50, "label": "Invented clé 雪  ", "nullable": None}
     run_id, _, _ = submission(book, tmp_path, count=1, cursor=lambda _: cursor)
@@ -201,7 +201,7 @@ def test_generated_children_and_parent_intent_commit_together(control, tmp_path)
 def test_concurrent_claim_and_cross_run_takeover_preserve_fencing(control, tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from sqlalchemy.exc import DBAPIError
-    from edgar_warehouse.bookkeeping.clean import storage
+    from bezalel.bookkeeping.clean import storage
     owner, _, _, book, _ = control
     resource = "invented.shared." + uuid4().hex
     first, _, _ = submission(book, tmp_path / "first", count=1, body=config(resource=resource))
@@ -240,7 +240,7 @@ def test_a_claim_that_loses_every_retry_reports_not_claimed(control, tmp_path, m
 
 def test_mysql_expiry_during_completion_rolls_back_every_effect(control, tmp_path):
     from sqlalchemy.exc import DBAPIError
-    from edgar_warehouse.workers import copy
+    from bezalel.workers import copy
     from tests.support.bookkeeping_protocol import check_report, finish
     owner, _, _, book, _ = control
     if owner.dialect.name != "mysql":
@@ -306,7 +306,7 @@ def test_mysql_pending_migration_denies_cached_normal_mutation(control, tmp_path
 
 def test_mysql_populated_interruption_revokes_both_cached_duties_and_recovers(control, tmp_path, monkeypatch):
     from sqlalchemy.exc import DBAPIError
-    from edgar_warehouse.bookkeeping.clean import run_storage
+    from bezalel.bookkeeping.clean import run_storage
     owner, worker_role, verifier_role, book, checksums = control
     if owner.dialect.name != "mysql":
         pytest.skip("MySQL nontransactional DDL only")
@@ -348,7 +348,7 @@ def test_mysql_populated_interruption_revokes_both_cached_duties_and_recovers(co
 @pytest.mark.parametrize("drift", ["procedure", "index", "table", "trigger"])
 def test_mysql_completed_control_refuses_drift_without_recreating_storage(control, drift):
     from sqlalchemy.exc import DBAPIError
-    from edgar_warehouse.control_contract import Blocked
+    from bezalel.control_contract import Blocked
     owner, role, _, book, _ = control
     if owner.dialect.name != "mysql":
         pytest.skip("MySQL completed owner readback only")
@@ -370,7 +370,7 @@ def test_mysql_completed_control_refuses_drift_without_recreating_storage(contro
 @pytest.mark.parametrize("altered", [False, True])
 def test_mysql_initial_marker_recovery_requires_original_metadata(database_factory, monkeypatch, altered):
     from sqlalchemy.engine import Connection
-    from edgar_warehouse.control_contract import Blocked
+    from bezalel.control_contract import Blocked
     if os.environ.get("SKILL_ADAPTER_TEST_ENGINE") != "mysql":
         pytest.skip("MySQL first-DDL interruption only")
     with database_factory() as (owner, _, role):
@@ -393,8 +393,8 @@ def test_mysql_initial_marker_recovery_requires_original_metadata(database_facto
 
 
 def test_failed_journal_verification_retains_intent_and_retries_the_same_event(control, database_factory, tmp_path, monkeypatch):
-    from edgar_warehouse.change_journal import ChangeJournal
-    from edgar_warehouse.change_journal.database import migrate as migrate_journal
+    from bezalel.change_journal import ChangeJournal
+    from bezalel.change_journal.database import migrate as migrate_journal
     _, _, _, book, _ = control
     run_id, _, _ = submission(book, tmp_path, count=1)
     complete(book, run_id, "0", profile=book.profile)
@@ -418,7 +418,7 @@ def test_failed_journal_verification_retains_intent_and_retries_the_same_event(c
 
 def test_a_worker_runtime_change_rolls_back_without_repinning(control, tmp_path):
     from sqlalchemy.exc import DBAPIError
-    from edgar_warehouse.workers import copy
+    from bezalel.workers import copy
     from tests.support.bookkeeping_protocol import check_report
     _, _, _, book, _ = control
     run_id, _, _ = submission(book, tmp_path)
@@ -437,7 +437,7 @@ def test_a_worker_runtime_change_rolls_back_without_repinning(control, tmp_path)
 
 def test_mysql_uses_the_existing_host_restricted_runtime_account(database_factory, tmp_path):
     from sqlalchemy.exc import DBAPIError
-    from edgar_warehouse.control_contract import Blocked
+    from bezalel.control_contract import Blocked
     if os.environ.get("SKILL_ADAPTER_TEST_ENGINE") != "mysql":
         pytest.skip("MySQL authenticated account host only")
     with database_factory() as (_, reader, reader_role):
@@ -485,8 +485,8 @@ def test_mysql_uses_the_existing_host_restricted_runtime_account(database_factor
 def test_a_target_at_grain_run_holds_its_start_and_completion_only(control, tmp_path):
     """Bookkeeping records that the run started and that it completed, and no unit between: the loader's own
     process does every step, each unit under the run's id and checked by its worker module."""
-    from edgar_warehouse.rules import local
-    from edgar_warehouse.workers import copy
+    from bezalel.rules import local
+    from bezalel.workers import copy
 
     _, _, _, book, _ = control
     body = config(steps=2)
@@ -516,9 +516,9 @@ def test_a_target_at_grain_run_holds_its_start_and_completion_only(control, tmp_
 
 
 def test_a_run_at_grain_run_whose_check_fails_stays_open_and_is_worked_again(control, tmp_path):
-    from edgar_warehouse.control_contract import Blocked
-    from edgar_warehouse.rules import local
-    from edgar_warehouse.workers import copy
+    from bezalel.control_contract import Blocked
+    from bezalel.rules import local
+    from bezalel.workers import copy
 
     _, _, _, book, _ = control
     body = config()
@@ -544,9 +544,9 @@ def test_a_run_at_grain_run_whose_check_fails_stays_open_and_is_worked_again(con
 def test_a_run_at_grain_run_refused_for_good_is_abandoned_and_never_worked_again(control, tmp_path):
     """A refusal the same frozen inputs always give (contradictory publications) can never finish: the run is closed as
     abandoned, so a later load does not drive it again and no guard waits on it. A run that can still finish never is."""
-    from edgar_warehouse.control_contract import Blocked
-    from edgar_warehouse.rules import local
-    from edgar_warehouse.workers import copy
+    from bezalel.control_contract import Blocked
+    from bezalel.rules import local
+    from bezalel.workers import copy
 
     _, _, _, book, _ = control
     body = config()

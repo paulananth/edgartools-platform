@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers import mdm_prepare, source_read
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.control_contract import Blocked
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers import mdm_prepare, source_read
 from tests.support.sec_rows import filing_row
 
 CONTRACT = Path(__file__).parent / 'fixtures/filing-complete.yaml'
@@ -134,7 +134,7 @@ def test_context_identity_survives_prepare_and_verification(tmp_path):
 
 
 def test_context_decoder_is_part_of_the_pinned_worker_runtime(tmp_path, monkeypatch):
-    from edgar_warehouse.workers.__main__ import runtime
+    from bezalel.workers.__main__ import runtime
     decoder = tmp_path / 'decoder.py'
     decoder.write_bytes(Path(source_read.artifact_store.__file__).read_bytes())
     monkeypatch.setattr(source_read.artifact_store, '__file__', str(decoder))

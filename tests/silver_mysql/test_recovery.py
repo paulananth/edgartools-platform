@@ -3,11 +3,11 @@ import pytest
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.silver_writer import mysql
-from edgar_warehouse.silver_writer.database import init, register
-from edgar_warehouse.silver_writer.relational import DatabaseSink
-from edgar_warehouse.silver_writer.writer import land
+from bezalel.control_contract import Blocked
+from bezalel.silver_writer import mysql
+from bezalel.silver_writer.database import init, register
+from bezalel.silver_writer.relational import DatabaseSink
+from bezalel.silver_writer.writer import land
 from tests.support.silver_spec import a_spec
 
 
@@ -88,7 +88,7 @@ def test_metadata_write_grants_are_refused(store, table, column):
 
 def test_partition_index_recovers_after_interrupted_create_and_populated_upgrade(store, monkeypatch):
     from sqlalchemy import inspect, select
-    from edgar_warehouse.silver_writer.tables import data_table
+    from bezalel.silver_writer.tables import data_table
     owner, runtime, role = store
     init(owner, runtime_role=role)
     config = a_spec(links=[], master_through="member")

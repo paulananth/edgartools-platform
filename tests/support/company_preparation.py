@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from edgar_warehouse.mdm.target_manifest import write_manifest
+from bezalel.mdm.target_manifest import write_manifest
 from tests.support.memory_journal import MemoryJournal
 from tests.support.sec_capture import CATALOG, address, catalog, document, key, write_capture
 

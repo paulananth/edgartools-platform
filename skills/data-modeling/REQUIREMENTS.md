@@ -1,7 +1,7 @@
 # Data modeling requirements
 
 The boundary of the data-modeling skill. Decided from `CONTEXT.md`, the kinds
-(RDM code set `mdm-kinds`), `PROFILE_KINDS` (`edgar_warehouse/mdm/evidence.py`), the kinds'
+(RDM code set `mdm-kinds`), `PROFILE_KINDS` (`bezalel/mdm/evidence.py`), the kinds'
 Identifier Contracts (`rules/merge/kinds/`), the relationship types
 (RDM code set `mdm-relationship-types`), and the approved specs
 (`docs/specs/rdm/spec.md`, `docs/specs/agent-context/spec.md`,
@@ -87,8 +87,8 @@ approved findings exist, or to say that they do not.
 
 - The RDM spec is approved and built: the `rdm`
   database, the policy's pin of its reference data.
-- `edgar-warehouse context <code set>` reads `rdm.code_context`;
-  `edgar-warehouse rdm list` and `rdm describe` give a code set's meaning,
+- `bezalel context <code set>` reads `rdm.code_context`;
+  `bezalel rdm list` and `rdm describe` give a code set's meaning,
   version, usage and hints.
 - Name-based matching is built: an id made from a name, a
   cross-reference, only where no id exists.

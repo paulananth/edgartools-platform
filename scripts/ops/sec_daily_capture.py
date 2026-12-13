@@ -31,7 +31,7 @@ An index 404 leaves the date open. An unreadable index, or a document the rule s
 stops the capture without completing the date; a document marked `on_missing: skip` is counted and skipped.
 Each completed folder keeps its index and `delivery.json` (observation time and revision). Receipts are written last.
 
-Every request carries the EDGAR identity (`EDGAR_IDENTITY`, from ~/.config/edgartools/edgar.env; never printed), at most
+Every request carries the EDGAR identity (`EDGAR_IDENTITY`, from edgar.env in the configuration folder, `bezalel.config_home`; never printed), at most
 9 a second. stdout holds counts only: one JSON line a date, then the run's total.
 """
 from __future__ import annotations
@@ -52,6 +52,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
 from capture_progress import CaptureProgress  # noqa: E402
+from bezalel.config_home import config_home  # noqa: E402
 
 DEFAULT_SOURCE = "sec.company"
 DATED = re.compile(r"daily-(\d{8})(?:-\d+)?")  # a day captured again takes the next number
@@ -159,7 +160,7 @@ def window(held: set[date], since: date | None, until: date | None, most: int | 
 
 def load_capture(source: str, root: Path | None = None) -> dict:
     """The capture file of a source, refused unless it holds only the keys this command reads."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     path = files.sources_root(root) / source / "capture.yaml"
     if not path.is_file():
@@ -195,7 +196,7 @@ def dated_folders(captures: str, source: str) -> dict[str, date]:
 
 def excepted(source: str) -> set[str]:
     """The folder names the source's inputs leave out of its load (`except`): what they hold is not loaded."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     path = files.sources_root() / source / "inputs.yaml"
     inputs = (files.load(path).get("inputs") or {}) if path.is_file() else {}
@@ -468,7 +469,7 @@ def prefixes(source: str = DEFAULT_SOURCE) -> list[str]:
 
 def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
     """The hosts the capture file's provider answers on (`sources/providers.yaml`)."""
-    from edgar_warehouse.rules import files
+    from bezalel.rules import files
 
     name = load_capture(source)["provider"]
     registry = files.providers(files.sources_root() / files.PROVIDERS)
@@ -480,7 +481,7 @@ def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
 def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_request: Callable[[], None] = lambda: None) -> Get:
     """A GET to the SEC through the platform's request code: an approved URL, the identity, at most `rate` a second; None
     for a 404."""
-    from edgar_warehouse.workers import provider_transport as transport
+    from bezalel.workers import provider_transport as transport
 
     approved, allowed = prefixes(source), hosts(source)
 
@@ -507,7 +508,7 @@ def main_listing(args, spec: dict, progress: CaptureProgress | None) -> int:
     """A listing capture: one request for the listing, then each delivery it names that has no complete folder."""
     identity = os.environ.get("EDGAR_IDENTITY")
     if not identity:
-        print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
+        print(f"EDGAR_IDENTITY is not set: source {config_home() / 'edgar.env'} in your own terminal", file=sys.stderr)
         return 2
     get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
     body = get(spec["listing"]["url"])
@@ -534,7 +535,7 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
     if not identity:
-        print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
+        print(f"EDGAR_IDENTITY is not set: source {config_home() / 'edgar.env'} in your own terminal", file=sys.stderr)
         return 2
     get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
     try:
@@ -551,7 +552,7 @@ def main_named(args, progress: CaptureProgress | None) -> int:
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
     if not identity:
-        print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
+        print(f"EDGAR_IDENTITY is not set: source {config_home() / 'edgar.env'} in your own terminal", file=sys.stderr)
         return 2
     get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
     capture_named(args.captures, ciks, get, now, source=args.source)
@@ -595,7 +596,7 @@ def run(args, progress: CaptureProgress | None = None) -> int:
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
     if not identity:
-        print("EDGAR_IDENTITY is not set: source ~/.config/edgartools/edgar.env in your own terminal", file=sys.stderr)
+        print(f"EDGAR_IDENTITY is not set: source {config_home() / 'edgar.env'} in your own terminal", file=sys.stderr)
         return 2
     get = sec_get(identity, args.rate, source=args.source, before_request=progress.request if progress else lambda: None)
     done = capture(args.captures, dates, get, now, source=args.source)

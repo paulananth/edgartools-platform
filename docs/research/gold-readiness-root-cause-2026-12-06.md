@@ -10,7 +10,7 @@ deployer's Terraform was never applied, so the first build was also the first ru
 ## Five whys
 
 1. **Why did 27 of 75 link tests fail?** The test requires `found >= share * n`, with `share` the link's `inclusion` or 1.0
-   (`edgar_warehouse/gold/views.py:383-386`). The 22 links that declare a share resolve 98.9% to 99.98% and fail only at 1.0 (PR #2446,
+   (`bezalel/gold/views.py:383-386`). The 22 links that declare a share resolve 98.9% to 99.98% and fail only at 1.0 (PR #2446,
    open); the five large-gap parts are real gaps.
 2. **Why were most links tested at 1.0 against gaps nobody had measured?** Their Silver specs name a master link with no share:
    on `main` 5 of the 52 `source_key` links in `sources/*/silver-*.yaml` carry an `inclusion`, and `fund_feeder_link.fund_id` and

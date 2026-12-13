@@ -99,7 +99,7 @@ infra/dbt/gold/target/
 infra/dbt/gold/logs/
 infra/dbt/gold/.user.yml
 
-# The checkout's assembled install (`edgar-warehouse ark assemble`)
+# The checkout's assembled install (`bezalel ark assemble`)
 /install/
 /install.building-*/
 /install.previous-*/

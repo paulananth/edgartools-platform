@@ -4,9 +4,9 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import create_engine, text
 
-from edgar_warehouse.bookkeeping.clean.database import migrate
-from edgar_warehouse.bookkeeping.clean.engine import Bookkeeping
-from edgar_warehouse.control_contract import Blocked, canonical
+from bezalel.bookkeeping.clean.database import migrate
+from bezalel.bookkeeping.clean.engine import Bookkeeping
+from bezalel.control_contract import Blocked, canonical
 from tests.support import pg16
 
 
@@ -48,8 +48,8 @@ def test_init_adds_the_abandoned_state_to_a_populated_store_that_holds_the_schem
     from pathlib import Path
 
     import hashlib
-    from edgar_warehouse.bookkeeping.clean import database
-    from edgar_warehouse.bookkeeping.clean.run_storage import execute_ddl
+    from bezalel.bookkeeping.clean import database
+    from bezalel.bookkeeping.clean.run_storage import execute_ddl
 
     with pg16.server() as server:
         admin = create_engine(server.url("postgres", driver="postgresql"))

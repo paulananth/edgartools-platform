@@ -60,7 +60,7 @@ commands or an implemented API.
 
 | Existing path | Proposed change | Safety condition |
 | --- | --- | --- |
-| [`engine.py`, `_frozen`](../../edgar_warehouse/bookkeeping/clean/engine.py#L63) | Retain its complete audit; separate a small `_run_context` from `_audit_run` | Context rechecks the pinned Rules identity and validated configuration but never decodes the whole input manifest or enumerates all work. |
+| [`engine.py`, `_frozen`](../../bezalel/bookkeeping/clean/engine.py#L63) | Retain its complete audit; separate a small `_run_context` from `_audit_run` | Context rechecks the pinned Rules identity and validated configuration but never decodes the whole input manifest or enumerates all work. |
 | `start`, `start_run` | Fully authenticate Rules and input manifest, compile work once, and atomically admit/seal the exact definitions | The accepted definition set must be tied to the validated manifest/Rules identities through a protected admission path. A self-generated row hash is not that tie. |
 | `tasks`, `claim`, `envelope`, `renew`, `report`, `verifications`, `admit` | Use `_run_context` plus the indexed `_row` and relevant prerequisite receipts | Keep `_same_work`, exact candidate/report binding, issuer checks, live leases and destination verification. Preserve acquisition authority checks in `_run_context`. |
 | `_context`, `_receipt`, `_compose` | Supply one validated immutable context within a command; authenticate only its prerequisite closure | Preserve receipt bytes/hashes and the entire referenced chain. Bounded ordinary calls do not imply bounded cost for arbitrarily wide/deep fan-in. |

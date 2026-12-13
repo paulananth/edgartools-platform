@@ -114,8 +114,8 @@ def stated_and_held(columns: list[str]) -> tuple[list[str], set[str]]:
 
 def poster() -> Callable[[bytes], bytes]:
     """A POST to OpenFIGI's mapping API as the OpenFIGI feed's acquisition authority allows it."""
-    from edgar_warehouse.rules import files
-    from edgar_warehouse.workers import provider_capture, provider_transport as transport
+    from bezalel.rules import files
+    from bezalel.workers import provider_capture, provider_transport as transport
 
     feed = files.source("openfigi")["acquisition"]["feeds"]["mapping"]
     url = transport.approved_url(MAPPING, feed["url_prefixes"], feed["provider"]["hosts"])

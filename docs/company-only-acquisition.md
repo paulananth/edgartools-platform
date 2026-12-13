@@ -9,7 +9,7 @@ checked by a separate verifier. Nothing makes a request to SEC here.
    `bronze/` documents it names):
 
    ```bash
-   uv run --extra mdm --extra s3 edgar-warehouse mdm prepare-clean-company \
+   uv run --extra mdm --extra s3 bezalel mdm prepare-clean-company \
      --capture <capture folder> --documents <documents.json> \
      --catalog <ticker catalog receipt key> \
      --capture-run <run id> --catalog-run <run id> --observed-at <instant> \
@@ -24,7 +24,7 @@ checked by a separate verifier. Nothing makes a request to SEC here.
 2. **Run the target** with that manifest:
 
    ```bash
-   uv run --extra mdm --extra s3 edgar-warehouse rules run \
+   uv run --extra mdm --extra s3 bezalel rules run \
      --source sec.company --target mastering \
      --input-manifest <URI> --input-sha256 <SHA256>
    ```

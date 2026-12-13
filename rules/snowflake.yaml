@@ -1,5 +1,5 @@
 # The Snowflake settings of each part, in this one file. Everything else reads them from here: the exposure list and
-# its scripts, the Gold views, the dbt profile (written by `python -m edgar_warehouse.gold.views write infra/dbt/gold`)
+# its scripts, the Gold views, the dbt profile (written by `python -m bezalel.gold.views write infra/dbt/gold`)
 # and the Terraform access grants. A renamed database is a change to one line here. Logins, roles and warehouses are
 # never here: they come from the private environment.
 owner: EDGARTOOLS              # the role that owns every database the platform creates (a managed mirror's target excepted: the Snowflake application owns it while the mirror replicates)

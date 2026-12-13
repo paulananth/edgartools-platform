@@ -3,12 +3,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm.adapters import normalize
-from edgar_warehouse.mdm.relationships import project, types_of
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceRejected
-from edgar_warehouse.workers.source_readings import iter_artifacts
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm.adapters import normalize
+from bezalel.mdm.relationships import project, types_of
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceRejected
+from bezalel.workers.source_readings import iter_artifacts
 from tests.support import source_chain
 
 

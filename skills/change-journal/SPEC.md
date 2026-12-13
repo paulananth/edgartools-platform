@@ -1,7 +1,7 @@
 # Change Journal and Change Propagation
 
 Current acquisition status: the active feeds are those a source document
-declares under `acquisition.feeds` (`edgar-warehouse plan resolve-feed`). See Examples.
+declares under `acquisition.feeds` (`bezalel plan resolve-feed`). See Examples.
 
 Change Propagation is the canonical name for diff processing. Ownership is:
 
@@ -19,7 +19,7 @@ Change Propagation is the canonical name for diff processing. Ownership is:
 The journal core contains only `store.py`, `database.py`, `cli.py`, exports and
 checksummed SQL migrations. Its warehouse dependency is the pure
 `control_contract.py` module. It imports no Bookkeeping, Rules, MDM, acquisition,
-Silver, loader or parser implementation. Standalone `edgar-change-journal`
+Silver, loader or parser implementation. Standalone `bezalel-change-journal`
 provides init, status, events and verify. The warehouse CLI adds
 owner-controlled delivery recovery outside the core.
 
@@ -34,7 +34,7 @@ the core does not import or instantiate their owners.
 Independent-package architecture and PostgreSQL acceptance tests prove this
 boundary. `packages/change-journal` builds the independent journal wheel with
 SQLAlchemy and the PostgreSQL driver as its only direct dependencies. Install
-it in a dedicated virtual environment; its `edgar_warehouse` namespace overlaps
+it in a dedicated virtual environment; its `bezalel` namespace overlaps
 the full warehouse distribution. See the
 [installation and verification boundary](INDEPENDENCE.md).
 The full warehouse distribution still carries its other commands' dependencies.
@@ -51,7 +51,7 @@ Select the journal's own connection and separate duties through
 Neither duty falls back to Bookkeeping, Rules or MDM. Apply with:
 
 ```bash
-edgar-warehouse change-journal init --runtime-role <role>
+bezalel change-journal init --runtime-role <role>
 ```
 
 For an already initialized, checksummed schema, run `change-journal init
@@ -227,10 +227,10 @@ and qualify the exact source/feed plan before deployment.
 ## Commands and shared skill
 
 ```bash
-edgar-warehouse change-journal status --source <source> --feed <feed>
-edgar-warehouse change-journal events --run-id <root> --limit 100
-edgar-warehouse change-journal verify <receipt.json>
-edgar-warehouse change-journal recover bookkeeping <root> --limit 100
+bezalel change-journal status --source <source> --feed <feed>
+bezalel change-journal events --run-id <root> --limit 100
+bezalel change-journal verify <receipt.json>
+bezalel change-journal recover bookkeeping <root> --limit 100
 ```
 
 The [owner-controlled recovery path](SKILL.md#recover-delivery) replays
@@ -240,7 +240,7 @@ Configured Rules submission supports an exact `--feed` binding. Install the
 shared source/feed skill with `bash skills/link.sh change-journal` (or a
 temporary `--home` for installation tests). Both runtimes use one skill file.
 
-Producer workflow qualification in `edgar-warehouse plan workflow`
+Producer workflow qualification in `bezalel plan workflow`
 reads back the actual completed validation root, exact frozen
 submission, verified work counts, checks, zero delivery backlog and journal
 receipts. An edited validation report cannot replace that authority. When

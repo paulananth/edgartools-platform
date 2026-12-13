@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from edgar_warehouse.rules import files
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
-from edgar_warehouse.workers import source_readings, source_read, mdm_prepare
-from edgar_warehouse.bookkeeping.clean.artifacts import Artifacts
-from edgar_warehouse.mdm import limits
-from edgar_warehouse.mdm.adapters import normalize, UnsupportedRecord
+from bezalel.rules import files
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.workers import source_readings, source_read, mdm_prepare
+from bezalel.bookkeeping.clean.artifacts import Artifacts
+from bezalel.mdm import limits
+from bezalel.mdm.adapters import normalize, UnsupportedRecord
 
 PERSON = files.source("sec.submissions.person")
 

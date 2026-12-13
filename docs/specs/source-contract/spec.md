@@ -411,7 +411,7 @@ lookups:
   "not found". This is repeatable, because
   bronze only gains later-dated captures. The capture date is the date in the
   bronze path, which is the fetch date by construction
-  (`edgar_warehouse/infrastructure/dataset_path_catalog.py:215-219`). S3
+  (`bezalel/infrastructure/dataset_path_catalog.py:215-219`). S3
   object times are **never** capture times: every submissions object carries
   2026-07-19, the account-migration copy.
 - **Result record:** `{found, artifact_sha256, payload, selected}`, read with
@@ -533,7 +533,7 @@ dataset:
 
 The `contract` is MDM's own Dataset Contract. Its `adapter` block is
 read by MDM's `normalize`
-(`edgar_warehouse/mdm/adapters.py:49-158`), one silver row to one
+(`bezalel/mdm/adapters.py:49-158`), one silver row to one
 assertion. The prototype carried the then fixture `publication_v1/dataset.json` (deleted, ticket 88) into
 a contract verbatim (JSON is YAML 1.2), and `normalize` mapped it as
 expected.
@@ -569,7 +569,7 @@ validator checks it. Literal keys (`role`, `authority`, `type`,
   fan-out.
 - **Within one publication, a record key may appear only once.** MDM
   stores one assertion per `(source_code, record_key, publication_key)`
-  (`edgar_warehouse/mdm/migrations/023_clean_mdm.sql:50`). Round 3 of the
+  (`bezalel/mdm/migrations/023_clean_mdm.sql:50`). Round 3 of the
   trial keyed Form ADV silver by `filing_id` but the adapter by `crd`, and one
   adviser filed 15 times in March. Its merge case passed only because those
   filings carried the same mapped value, so their assertions were identical
@@ -868,7 +868,7 @@ with no network, plus an explicit loopback allowance for the test Postgres.
 ## 20. Mapping Document
 
 The Mapping Document is a spreadsheet (`MAPPING.xlsx` per source, `<kind>.xlsx`
-per kind), generated from the rules (`edgar-warehouse rules mapdoc write`) and
+per kind), generated from the rules (`bezalel rules mapdoc write`) and
 then changed by stewards. A steward's change becomes rules only when Claude
 applies it to the rules files and a rules version with it is approved; the
 steward approves their own change. The Notes sheet is the stewards' own.
@@ -897,7 +897,7 @@ OpenMetadata.
 This is the complete contract, 93 lines. It reads real Golden Copy JSON
 records, maps them into Company, and proves over 316 real records with one
 declared exception. The Form 3/4/5 contract (227 lines, 2 Custom Steps,
-equal to `edgar_warehouse/parsers/ownership.py` on 5,356 of 5,356 artifacts)
+equal to `bezalel/parsers/ownership.py` on 5,356 of 5,356 artifacts)
 is at
 [`prototype/sources/form345/`](../../../.scratch/source-contract/prototype/sources/form345/contract.yaml).
 
@@ -999,7 +999,7 @@ gate:
 The lifecycle in §4.2 **works only for the first version of each source**
 today:
 - MDM stores one Dataset Contract body per `source_code`, forever
-  (`edgar_warehouse/mdm/store.py:217-224`: "Dataset contract is
+  (`bezalel/mdm/store.py:217-224`: "Dataset contract is
   immutable; register a new versioned contract").
 - `adapter.version` enters every `assertion_id`, and the store is unique on
   `(source_code, record_key, publication_key)`.

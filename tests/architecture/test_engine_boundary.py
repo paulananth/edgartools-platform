@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2] / "edgar_warehouse"
+ROOT = Path(__file__).resolve().parents[2] / "bezalel"
 FACADE = ROOT / "rules" / "source_engine.py"
 
 

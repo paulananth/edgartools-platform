@@ -17,11 +17,11 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from edgar_warehouse.control_contract import Blocked
-from edgar_warehouse.rdm import cli, store
-from edgar_warehouse.rdm.database import migrate
-from edgar_warehouse.rdm.store import RDM
-from edgar_warehouse.rules import files
+from bezalel.control_contract import Blocked
+from bezalel.rdm import cli, store
+from bezalel.rdm.database import migrate
+from bezalel.rdm.store import RDM
+from bezalel.rules import files
 from tests.support import pg16
 
 OPERATOR = {"by": "operator", "words": "approved"}
@@ -277,7 +277,7 @@ def test_a_code_carries_an_exact_value_for_its_period(rdm, tmp_path):
     for bad in ("2.5e1", "twenty"):
         with pytest.raises(DBAPIError, match="check constraint"):
             _rates(rdm, "bad", value=bad)
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
     asked = argparse.Namespace(subject="test-rates", key="XA:2025", as_of=None, as_at=None, hops=1,
                                relationship_type=None, search=None, detail="brief", page=None, limit=5)
     answer = CodeContext(rdm.engine).answer(asked)
@@ -314,7 +314,7 @@ def test_a_code_carries_named_properties(rdm, tmp_path):
     with pytest.raises(DBAPIError, match="check constraint"):
         rdm.draft({"code_set": "test-links"}, "list", [{"code": "X", "label": "X", "properties": ["x"]}],
                   created_by="test")
-    from edgar_warehouse.rdm.context import CodeContext
+    from bezalel.rdm.context import CodeContext
     asked = argparse.Namespace(subject="test-links", key="LINKS", as_of=None, as_at=None, hops=1,
                                relationship_type=None, search=None, detail="brief", page=None, limit=5)
     assert CodeContext(rdm.engine).answer(asked)["properties"] == {"from": ["company", "person"], "hierarchy": True}

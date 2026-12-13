@@ -9,10 +9,10 @@ from threading import Barrier
 
 import pytest
 
-from edgar_warehouse.mastering import links, lookups, merge, reads, store as stores
-from edgar_warehouse.mdm.evidence import assertion, decision, subject_key
-from edgar_warehouse.rules import files
-from edgar_warehouse.mastering.store import open_store
+from bezalel.mastering import links, lookups, merge, reads, store as stores
+from bezalel.mdm.evidence import assertion, decision, subject_key
+from bezalel.rules import files
+from bezalel.mastering.store import open_store
 from tests.support.masters import figi
 from tests.support.patching import checked
 
@@ -624,7 +624,7 @@ def test_a_link_reads_only_the_kind_status_and_profiles_of_its_golden_records(da
 
 def test_every_master_assembles_to_what_survivorship_gave_through_create_join_change_merge_and_split(database_factory, monkeypatch):
     """MASTER-FIELDS.md: the store keeps a master in columns, rows and text; assembled, it is the body survivorship wrote."""
-    from edgar_warehouse.mastering import master_row
+    from bezalel.mastering import master_row
 
     written, split = {}, master_row.split
 
@@ -722,7 +722,7 @@ def placed_filer(*, revision=1, name="INVENTED CO"):
 
 def right(entity, spec):
     """The right record as the passes read it, holding one invented name."""
-    from edgar_warehouse.mdm import waterfall_passes
+    from bezalel.mdm import waterfall_passes
 
     return waterfall_passes.right_of(entity, frozenset({"INVENTED CO"}), spec["comparison"],
                                      waterfall_passes.normalizer(spec["right_normalizer"]), eligible=True)
@@ -740,7 +740,7 @@ def joined(db, *, gleif_first=False):
     """Merge the invented filer and GLEIF entity, then give the merge the waterfall pass's pair: the two records
     are one golden record. Answers (filer, entity)."""
     from collections import Counter
-    from edgar_warehouse.mdm import waterfall_passes, waterfall
+    from bezalel.mdm import waterfall_passes, waterfall
 
     spec = waterfall_passes.spec(POLICY)
     filer, entity = placed_filer(), placed_entity()
@@ -762,7 +762,7 @@ def test_the_pass_pairs_and_the_merge_joins_the_company_when_the_pair_comes_firs
     rule holds a pair for wait, and the rule joins it. A GLEIF record that came before its filer was paired created its
     own Company, which a name rule cannot join afterwards: a known limit, kept here so it is seen."""
     from collections import Counter
-    from edgar_warehouse.mdm import waterfall_passes, waterfall
+    from bezalel.mdm import waterfall_passes, waterfall
 
     spec = waterfall_passes.spec(POLICY)
     with opened(database_factory) as db:
@@ -793,7 +793,7 @@ def test_the_pass_pairs_and_the_merge_joins_the_company_when_the_pair_comes_firs
 def test_a_name_rule_finds_its_waiting_record_by_the_identifier_its_pair_comparison_names(database_factory, monkeypatch):
     """The Stage finds a record the name matching pairs by the namespace the pair comparison names, whatever it is."""
     from collections import Counter
-    from edgar_warehouse.mdm import matching, waterfall_passes, waterfall
+    from bezalel.mdm import matching, waterfall_passes, waterfall
 
     comparison = matching.CATALOG["pair_comparisons"][matching.CATALOG["default_pair_comparison"]]
     monkeypatch.setitem(comparison, "identifier_namespace", "invented_reference")
@@ -816,7 +816,7 @@ def test_a_name_rule_finds_its_waiting_record_by_the_identifier_its_pair_compari
 @pytest.mark.parametrize("historical", [False, True])
 def test_configured_preparation_pairs_and_merges_through_the_stage(
         database_factory, tmp_path, monkeypatch, gleif_first, historical):
-    from edgar_warehouse.rules import preparation
+    from bezalel.rules import preparation
     from tests.support.waterfall import capture, native
 
     with opened(database_factory) as db:
@@ -847,7 +847,7 @@ def test_configured_preparation_pairs_and_merges_through_the_stage(
             latest_body = json.loads(db.rows("select body from mastering_record where assertion_id=%s",
                                             [filer["assertion_id"]])[0][0])
             assert latest_body["fields"] == filer["fields"]
-        from edgar_warehouse.mdm import matching
+        from bezalel.mdm import matching
         staged_filer = json.loads(db.rows("select body from mastering_record where assertion_id=%s", [filer["assertion_id"]])[0][0])
         rule = next(r for r in POLICY["kinds"]["company"]["rules"] if r["family"] == "name_binding")
         if not historical:
@@ -870,7 +870,7 @@ def test_changed_pair_evidence_is_retained_when_its_lookup_key_already_exists(da
         filer = placed_filer()
         merge.merge_file(db, COMPANY, [filer])
         from collections import Counter
-        from edgar_warehouse.mdm import waterfall_passes, waterfall
+        from bezalel.mdm import waterfall_passes, waterfall
         entity = placed_entity()
         spec = waterfall_passes.spec(POLICY)
         [answer] = waterfall.assignments(waterfall.lefts_from_records([filer], spec), [right(entity, spec)], spec,

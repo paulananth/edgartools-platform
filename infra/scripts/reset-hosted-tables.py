@@ -22,6 +22,8 @@ from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
 
+from bezalel.config_home import config_home
+
 # The stores of the data and control databases. Rules, in the config database, is never reset: a reload needs it.
 STORE_SCHEMAS = {
     "mdm": "mdm",
@@ -156,7 +158,7 @@ def reset_tables(store: str, rows: list[dict]) -> list[dict]:
 
 
 def approval_log() -> Path:
-    folder = Path(os.environ.get("STORES_FOLDER") or Path.home() / ".config/edgartools/hosted")
+    folder = Path(os.environ.get("STORES_FOLDER") or config_home() / "hosted")
     return folder / "table-reset-approvals.jsonl"
 
 
@@ -275,12 +277,12 @@ def main(argv: list[str] | None = None) -> int:
         return fail("--with-suspended-mirror requires --apply")
     if not args.apply and (args.words is not None or args.plan_sha256 is not None):
         return fail("--words and --plan-sha256 require --apply")
-    from edgar_warehouse.database_connections import store_engine
+    from bezalel.database_connections import store_engine
 
-    stores_folder = Path(os.environ.get("STORES_FOLDER") or Path.home() / ".config" / "edgartools" / "hosted")
+    stores_folder = Path(os.environ.get("STORES_FOLDER") or config_home() / "hosted")
     try:
         if args.progress_run_id:
-            from edgar_warehouse.hosted_store_clear_progress import record_unit, snapshot
+            from bezalel.hosted_store_clear_progress import record_unit, snapshot
             snapshot(args.progress_run_id, stores_folder)
         engine = store_engine(args.store)
         try:
@@ -298,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
                     show_plan(plan)
                     print("Plan only; nothing changed")
                     return 0
-                from edgar_warehouse.hosted_store_clear_progress import require_steps_complete, snapshot as clear_snapshot
+                from bezalel.hosted_store_clear_progress import require_steps_complete, snapshot as clear_snapshot
                 try:
                     require_steps_complete(args.progress_run_id, ("preflight", "backups", "plans"), stores_folder)
                     progress = clear_snapshot(args.progress_run_id, stores_folder)

@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from edgar_warehouse.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 PAGE = (b"<html><head><title>Invented Co. registration</title><script>var x = '<p>no</p>';</script></head>"
         b"<body><div><p><b>Invented Co.</b></p><p>1,000,000 Shares of Common&nbsp;Stock"
