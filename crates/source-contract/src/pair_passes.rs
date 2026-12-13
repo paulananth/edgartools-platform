@@ -3,7 +3,7 @@
 //! Each pass compares the name and a list of address parts; it takes only the records no earlier pass paired, and
 //! pairs a left record with a right one only when the left agrees with exactly one right record and that record with
 //! exactly one left record. What an address is, what each part compares and how, and which flags a pair carries are
-//! the vocabulary the rules declare (`rules/mastering/engine-v1.yaml`, `pair_passes`); no source is named here.
+//! the vocabulary the rules declare (`rules/mastering/engine-v1.<ark>.yaml`, `pair_passes`); no source is named here.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

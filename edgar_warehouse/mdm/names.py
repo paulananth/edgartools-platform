@@ -44,7 +44,7 @@ def load_reference_tables(declarations: dict) -> dict[str, dict[str, str]]:
 
 
 REFERENCE_TABLES = load_reference_tables(CATALOG["reference_tables"])
-JURISDICTIONS = REFERENCE_TABLES[CATALOG["default_jurisdiction_table"]]
+JURISDICTIONS = REFERENCE_TABLES.get(CATALOG["default_jurisdiction_table"], {})
 
 
 def reference_code(code: Any, table: str | None = None) -> str | None:

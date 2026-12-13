@@ -233,6 +233,8 @@ kinds = "".join(json.dumps({"code": kind, "definition": "Invented."}) + "\\n" fo
 (folder / "reference/published/mdm-kinds/test/canonical.jsonl").write_bytes(kinds)
 body["kinds"] = {"code_set": "mdm-kinds", "version": "test", "sha256": hashlib.sha256(kinds).hexdigest()}
 (folder / catalog.RELATIVE).write_text(files.dumps(body))
+for part in files.part_files(folder / catalog.RELATIVE)[1:]:
+    part.unlink()
 env = {**os.environ, "EDGAR_RULES_ROOT": str(folder.resolve())}
 code = """
 from edgar_warehouse.mdm.matching import compare_candidate_records, candidate_paths, candidate_value

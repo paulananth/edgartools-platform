@@ -13,7 +13,7 @@ order cannot change a result: the Name Count carries its answer per left record
 (`name_count.py`) and the Merge Stage re-checks each pair on its own rows
 (`matching.py`). The proof calls this same function, so it measures what runs.
 
-Which field holds each value is the rules' pair comparison (`rules/mastering/engine-v1.yaml`, `pair_comparisons`):
+Which field holds each value is the rules' pair comparison (`rules/mastering/engine-v1.<ark>.yaml`, `pair_comparisons`):
 the name, the addresses in the order tried, the jurisdictions, the right side's identifier and last update, the
 reading that counts the right side's names, and the answer's version. What a pass compares, an address and its key,
 what an address more than `over_shared` records use keeps, and the flags are the waterfall's vocabulary
@@ -158,11 +158,13 @@ def spec(policy: dict, kind: str = "company") -> dict:
     if (len({p["pass"] for p in passes}) != len(passes) or len(shared) > 1 or len(eligibility) > 1
             or len(compared) > 1):
         raise Conflict("Waterfall passes must be unique and state one threshold, comparison, normalizers and eligibility")
-    statuses, refused = next(iter(eligibility)) if eligibility else ((), ())
-    name, left, right = next(iter(compared)) if compared else (CATALOG["default_pair_comparison"], None, None)
+    if not passes:
+        return {"passes": []}
+    statuses, refused = next(iter(eligibility))
+    name, left, right = next(iter(compared))
     comparison = CATALOG["pair_comparisons"][name]
     return {"version": comparison["waterfall_version"], "comparison": comparison, "passes": passes,
-            "over_shared": next(iter(shared)) if shared else None, "left_normalizer": left, "right_normalizer": right,
+            "over_shared": next(iter(shared)), "left_normalizer": left, "right_normalizer": right,
             "entity_statuses": list(statuses), "refused_registration_statuses": list(refused)}
 
 

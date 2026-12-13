@@ -72,7 +72,7 @@ currency).
   ticker) and from (MIC, ticker) to the Security on every store (PostgreSQL, MySQL). It follows the
   Security's own history and merges: a merged-away or retired Security leaves
   it; a listing a later answer drops leaves it. No new kind of row. Built as
-  configuration: `detail_lookups` in `rules/mastering/engine-v1.yaml` (kind
+  configuration: `detail_lookups` in `rules/mastering/engine-v1.finance.yaml` (kind
   `security`, detail `listings`, keys `mic` and `exchange`, each with
   `ticker`); the engine's `detail_lookups.py` names no kind or field, and its keys are tokens in the one lookup
   table the name search uses (`mastering_lookup`).
