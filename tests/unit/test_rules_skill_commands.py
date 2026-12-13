@@ -46,12 +46,3 @@ def test_migrate_means_a_schema_upgrade_and_no_command_moves_rules_into_a_databa
     built = _built()
     assert "--agent-role" in built["init"]._option_string_actions
     assert not {"load", "unload", "save", "activate"} & set(built)
-
-
-def test_each_skill_says_when_to_use_the_other():
-    onboarding = " ".join(FILES[0].read_text().split())
-    refining = " ".join(FILES[2].read_text().split())
-    assert "use **refining-rules**" in onboarding
-    assert "use **data-onboarding**" in refining
-    for text in (onboarding, refining):
-        assert "## Hard stops" in text

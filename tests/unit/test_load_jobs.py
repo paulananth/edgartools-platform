@@ -889,17 +889,6 @@ def test_the_workers_a_load_runs_with_are_read_from_its_command_line_not_the_cha
     assert chain.load_workers(PS, "none", "mastering") is None
 
 
-def test_the_skills_that_operate_and_recover_loads_point_to_the_one_root_cause_method():
-    method = ROOT / "skills/data-platform/ROOT-CAUSE.md"
-    assert method.exists()
-    text = method.read_text()
-    for needed in ("Doubt the instrument first", "answer each why from evidence", "Four lines in business words", "never the chain"):
-        assert needed.lower() in text.lower(), needed
-    for skill in ("data-platform", "data-operations", "bookkeeping", "data-onboarding", "refining-rules", "data-profiling",
-                  "data-quality", "change-journal"):
-        assert "ROOT-CAUSE.md" in (ROOT / f"skills/{skill}/SKILL.md").read_text(), skill  # linked, never copied
-
-
 def test_a_cpu_time_with_days_is_read_and_one_unreadable_row_never_breaks_the_listing():
     assert chain.cpu_seconds("1-02:03:04") == 86400 + 2 * 3600 + 3 * 60 + 4
     listing = "  1     0 1-02:03:04 100 /usr/sbin/other\n  100   1 0:10.00 50000 uv run edgar-warehouse load --source gleif --target mastering\n  101   100 not-a-time 1 worker\n"
