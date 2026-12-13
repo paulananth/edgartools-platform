@@ -29,7 +29,7 @@ from tests.support import masters
 from tests.integration import test_entity_context_postgres as entity_context
 from tests.integration import test_mdm_postgres as core
 from tests.support import pg16
-from tests.unit.test_silver_writer import a_spec
+from tests.support.silver_spec import a_spec
 
 RUNTIME = "silver_runtime"
 

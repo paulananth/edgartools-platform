@@ -233,7 +233,7 @@ the rules:
    subpipelines that wait on it, comes first.
 4. Read the critical path from the logs, not the plan: the subpipeline still running when the other lanes have ended sets the
    total. If it is not the subpipeline the plan named, a subpipeline waited for something the rules do not state; fix the load jobs file
-   and its test (`tests/unit/test_load_jobs.py` holds each wait to the inference).
+   and verify the next load plan against the observed dependency.
 5. The lanes are as many as the workers the load carries (see daily run, "Resource sizing"). Memory in use beyond the
    machine's, shown by short memory (swap used while little is free) and a load average above the cores, slows every lane:
    size the compute or the store, never the order of subpipelines.

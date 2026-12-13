@@ -1179,7 +1179,7 @@ def test_active_company_preparation_caller_runs_from_installed_bundle(installed,
     """The installed CLI (`mdm prepare-capture`) writes the Company `mastering` target's input manifest from a raw capture,
     as the checkout does, and the installed Bookkeeping control freezes it against the installed
     target; neither can use the checkout (Issue 20 slice 20c)."""
-    from tests.mdm.test_mdm_company_preparation import CATALOG_ROWS, PINS, company_capture, documents, prepare
+    from tests.support.company_preparation import CATALOG_ROWS, PINS, company_capture, documents, prepare
     from tests.support.sec_capture import CATALOG
     python, root = installed
     capture = company_capture(tmp_path, documents(), CATALOG_ROWS)

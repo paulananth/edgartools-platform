@@ -21,7 +21,7 @@ from edgar_warehouse.silver_writer.tables import data_table
 from edgar_warehouse.silver_writer.writer import land
 from edgar_warehouse.workers import silver_derive
 from tests.integration.test_silver_land_worker_postgres import Artifacts
-from tests.unit.test_silver_derived_build import OPERATIONS, PART, SPEC, aggregate, operation
+from tests.support.silver_derived import OPERATIONS, PART, SPEC, aggregate, operation
 
 ROWS = [{"pair_key": "a", "line": 1, "amount": Decimal("2")}, {"pair_key": "a", "line": 2, "amount": Decimal("4")},
         {"pair_key": "b", "line": 1, "amount": Decimal("10")}, {"pair_key": "c", "line": 1, "amount": Decimal("7")}]

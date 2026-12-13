@@ -132,7 +132,7 @@ Moving SQL text into a Python module still executes that computation in SQL.
 2. Compare exact values/types, ordering, null/missing behavior, rejection codes,
    canonical bytes/hashes, provenance and receipts. Exercise duplicate keys,
    ties, Unicode, integer/decimal edges, every bound and malformed final input.
-   Reuse [engine tests](../../tests/engine) and [MDM tests](../../tests/mdm);
+   Reuse [engine tests](../../tests/engine) and [mastering adapter tests](../../tests/storage_adapters);
    include original SQL versus code on fixed inputs for SQL extraction.
 3. Use real PostgreSQL and restricted worker/verifier roles for stale
    assessments, simultaneous writers, replaced/expired leases, duplicate

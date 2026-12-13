@@ -49,10 +49,12 @@ merging or closing. Stop test containers when a run ends, however it ends.
   pytest's cache, so never add `-p no:cacheprovider`). It cannot see non-Python inputs: after a change to a migration
   `.sql`, a rules `.yaml` or another data file, also run that area's test files by name. The full suite runs in CI on
   every PR, and nothing merges until it is green.
-- **A change to skills, tickets or docs only** needs no project environment, so never `uv sync` a new worktree for it
-  (several minutes, Rust engine included). The genericity lint reads files only: `uv run --no-project --with pytest --
-  pytest -q -p no:cacheprovider tests/unit/test_profiling_genericity.py` (under 1 s), and after an edit to CLAUDE.md or
-  AGENTS.md, `tests/unit/test_guides_name_existing_paths.py` the same way. CI runs the rest.
+- **Architecture and core contracts** run with `uv run --no-sync pytest tests/architecture/ tests/contracts/`.
+  Each core contract catches a distinct failure in a configured read or load, mastering, a durable write or
+  migration, or published data. Reuse the engine and database acceptance suites where they already prove the
+  failure. Add uncovered database behavior to integration or the relevant storage matrix. Check each individual
+  source during onboarding with `rules check`, `rules mapdoc check` and `rules sequence check`.
+- **A change to skills, tickets or docs only** needs no project environment.
 - **A change to the Rust engine** (`crates/source-contract/`) reaches Python only after `uv sync --all-extras --group dev
   --reinstall-package source-contract`; until then Python tests run the old engine. testmon then reruns nearly every
   test, so name the area's test files instead. Run `cargo test --locked` from `crates/source-contract`, not the
@@ -61,7 +63,7 @@ merging or closing. Stop test containers when a run ends, however it ends.
   pytest tests/storage_adapters/...` (the database clients are in the `dev` group); remove the `skill-adapter-proof-*`
   containers after.
 - **A script or a delegated agent that imports load or capture code** runs with AWS pointed at nothing, since reading the
-  load jobs lists the captures folder, S3 included, and the unit tests' guard covers only the unit tests. Put this in the
+  load jobs lists the captures folder, S3 included, and the core contracts' guard covers only `tests/contracts/`. Put this in the
   agent's brief: `export AWS_ENDPOINT_URL=http://127.0.0.1:9 AWS_ACCESS_KEY_ID=invalid AWS_SECRET_ACCESS_KEY=invalid
   AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true; unset AWS_PROFILE`.
 

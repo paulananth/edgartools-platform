@@ -120,8 +120,7 @@ test for it. A `-` is a gap in the audit, not a clean platform: close it by exte
 Add `audit_platforms/<name>.py` with `NAME`, `configured(env)`, `collect(env, as_admin)` (read-only; counts and names only;
 refuse an administrator identity), `principals(evidence)` (the roles and users to check for a change record) and
 `controls(evidence)` returning `base.control(NAME, objective, ok, evidence, fix, tested=...)` for each objective it can
-test; list it in `PLATFORMS` in `access_audit.py`, then add its clean case and one weakness per objective to
-`tests/unit/test_access_audit.py`. Databricks, OpenMetadata and any further cloud follow this contract.
+test; list it in `PLATFORMS` in `access_audit.py`, then exercise its clean case and one weakness per objective with read-only evidence. Databricks, OpenMetadata and any further cloud follow this contract.
 
 **Credential policies on Snowflake.** A role sees only the policies it holds a privilege on, so `SHOW` lists none to the auditor;
 the audit counts them in the usage views instead (`PASSWORD_POLICIES`, and an authentication policy by its attachments in

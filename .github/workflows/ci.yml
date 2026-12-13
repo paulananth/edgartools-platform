@@ -11,9 +11,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ── Unit, architecture and MDM tests (no external services) ──────────────
-  unit:
-    name: Unit and MDM tests
+  # ── Architecture and core contracts (no external services) ──────────────
+  architecture-contracts:
+    name: Architecture and core contracts
     runs-on: ubuntu-latest
 
     steps:
@@ -40,8 +40,8 @@ jobs:
             fi
           done
 
-      - name: Run unit, architecture and MDM tests
-        run: uv run --no-sync pytest tests/unit/ tests/architecture/ tests/mdm/ --tb=short --durations=30 -n auto
+      - name: Run architecture and core contracts
+        run: uv run --no-sync pytest tests/architecture/ tests/contracts/ --tb=short --durations=30 -n auto
 
   # ── Integration tests (real Postgres via Docker, no mocks) ─────────────────
   # Fresh Bookkeeping, Rules, Change Journal, and MDM integration tests use
@@ -215,13 +215,13 @@ jobs:
   ci-gate:
     name: CI gate
     if: always()
-    needs: [unit, integration, engine, shellcheck, storage-adapters, reference-storage, silver-storage]
+    needs: [architecture-contracts, integration, engine, shellcheck, storage-adapters, reference-storage, silver-storage]
     runs-on: ubuntu-latest
     steps:
       - name: Check all jobs passed
         run: |
           results=( \
-            "${{ needs.unit.result }}" \
+            "${{ needs.architecture-contracts.result }}" \
             "${{ needs.integration.result }}" \
             "${{ needs.engine.result }}" \
             "${{ needs.shellcheck.result }}" \

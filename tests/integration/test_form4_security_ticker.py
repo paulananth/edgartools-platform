@@ -17,7 +17,7 @@ from edgar_warehouse.mdm import adapters
 from edgar_warehouse.rules import files
 from tests.integration import test_mdm_postgres as core
 from tests.integration.test_openfigi_security import bound, securities
-from tests.mdm import policy_layers
+from tests.support import policy_layers
 from tests.support import masters
 
 OPENFIGI = "openfigi.security.v4"
