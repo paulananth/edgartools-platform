@@ -393,11 +393,11 @@ mod tests {
               "bindings": {{"s1": "e1", "s2": "e1"}},
               "quarantined": {{}},
               "claims": {{
-                "s1": {{"kind": "security", "identifiers": {{"isin": ["LEFT", "MIDDLE"]}}}},
-                "s2": {{"kind": "security", "identifiers": {{"isin": "RIGHT"}}}}
+                "s1": {{"kind": "security", "identifiers": {{"listing_code": ["LEFT", "MIDDLE"]}}}},
+                "s2": {{"kind": "security", "identifiers": {{"listing_code": "RIGHT"}}}}
               }},
               "policy": {{"kinds": {{"security": {{"version": "t", "defaults": {{"sources": []}},
-                "identifiers": {{"isin": {{"claim": {{"forward": 1, "reverse": {reverse}}}}}}}}}}}}},
+                "identifiers": {{"listing_code": {{"claim": {{"forward": 1, "reverse": {reverse}}}}}}}}}}}}},
               "overrides": [],
               "decisions": [{{"operation": "bind", "entity_id": "e1"}}],
               "as_of": "2026-10-24T00:00:00Z",
@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn a_master_holds_every_value_when_the_contract_sets_no_reverse_limit() {
         let prepared = prepare_master_records(&command("null")).expect("no limit");
-        assert!(prepared.contains("\"isin\":[\"LEFT\",\"MIDDLE\",\"RIGHT\"]"));
+        assert!(prepared.contains("\"listing_code\":[\"LEFT\",\"MIDDLE\",\"RIGHT\"]"));
         assert!(!prepared.contains("authoritative_identifier_conflict"));
     }
 

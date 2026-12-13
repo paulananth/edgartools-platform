@@ -20,7 +20,7 @@ def test_rules_submitted_13f_work_is_completed_by_its_worker(
     grant_profile(databases.admin, profile="source.read", worker="bk_runtime")
     body = files.pipeline("sec.thirteenf.extract")
     saved = frozen.of("pipeline", "sec.thirteenf.extract", body)
-    contract_path = root / "crates/source-contract/contracts/thirteenf/contract.yaml"
+    contract_path = root / "crates/source-contract/contracts/holdings/contract.yaml"
     contract = store.put_bytes((tmp_path / "contract.yaml").as_uri(), contract_path.read_bytes())
     xml = store.put_bytes((tmp_path / "filing.xml").as_uri(),
                           (contract_path.parent / "fixtures/one-row.xml").read_bytes())
@@ -48,4 +48,4 @@ def test_rules_submitted_13f_work_is_completed_by_its_worker(
     state = json.loads(command("edgar_warehouse.bookkeeping", "finalize", run_id))
     assert state["counts"] == {"verified": 1} and state["run"]["state"] == "complete"
     assert json.loads((tmp_path / "holdings.json").read_bytes())["artifacts"][0]["tables"][
-        "sec_thirteenf_holding"][0]["share_type"] == "SH"
+        "holding"][0]["quantity_type"] == "SH"

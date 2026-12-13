@@ -194,7 +194,7 @@ def rule_version_conflicts(body: dict, registered: Iterable[dict]) -> list[tuple
 
 
 # The namespaces an identifier rule may name: the keys source evidence stores
-# (`cik`, not the spec's `sec.cik`) that an Identifier Contract in the policy
+# (the namespace itself, never a name qualified by its source) that an Identifier Contract in the policy
 # declares (operator, 2026-10-09: "Read the list from the rules"), so a rule
 # can never name a namespace no source issues and silently match nothing, and
 # a new identifier needs no code. Each is lower-case words: binding reads it as

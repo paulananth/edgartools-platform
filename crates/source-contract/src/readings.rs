@@ -339,9 +339,9 @@ mod tests {
 
     #[test]
     fn a_reading_keeps_its_figi_cross_reference() {
-        let raw = r#"[{"assertion_id":"a","subject":"record","source_code":"example","record_key":"r","publication_key":"p","revision":1,"effective_at":null,"kind":"security","fields":{},"identifiers":{"isin":"LEFT"},"cross_references":{"share_class_figi":"BBG000000001"},"profiles":[],"relationships":[]}]"#;
+        let raw = r#"[{"assertion_id":"a","subject":"record","source_code":"example","record_key":"r","publication_key":"p","revision":1,"effective_at":null,"kind":"security","fields":{},"identifiers":{"listing_code":"LEFT"},"cross_references":{"class_code":"EX000000001"},"profiles":[],"relationships":[]}]"#;
         let output = prepare_current_records(raw, "2026-10-24T00:00:00+00:00", &[]).unwrap();
-        assert!(output.contains(r#""share_class_figi":"BBG000000001""#));
+        assert!(output.contains(r#""class_code":"EX000000001""#));
     }
 
     #[test]

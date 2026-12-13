@@ -112,24 +112,24 @@ const ZIPPED: &str = "read:
   container: zip
   member: payload
   context:
-    accession: {type: text, zip_json: {member: metadata.json, path: scope.accession}}
+    document_id: {type: text, zip_json: {member: metadata.json, path: scope.document_id}}
   limits: {max_bytes: 100000, max_records: 100}
   tables:
     filing:
       each: .
       columns:
-        accession: {context: {name: accession}}
+        document_id: {context: {name: document_id}}
 ";
 
 #[test]
 fn a_context_field_is_filled_from_a_json_member_of_the_zip_and_never_by_the_caller() {
     let engine = engine(ZIPPED).unwrap();
-    let good = capture(r#"{"scope": {"accession": "0000000000-26-000001", "cik": "1"}}"#);
+    let good = capture(r#"{"scope": {"document_id": "0000000000-26-000001", "entity_id": "1"}}"#);
     let rows = engine.read(&good, &Lookups::new()).unwrap().tables.remove("filing").unwrap();
-    assert_eq!(rows[0]["accession"], Val::Str("0000000000-26-000001".into()));
-    let lacking = capture(r#"{"scope": {"cik": "1"}}"#);
+    assert_eq!(rows[0]["document_id"], Val::Str("0000000000-26-000001".into()));
+    let lacking = capture(r#"{"scope": {"entity_id": "1"}}"#);
     assert_eq!(engine.read(&lacking, &Lookups::new()).unwrap_err().code, "zip_json");
-    let caller: source_contract::Row = [("accession".to_string(), Val::Str("x".into()))].into_iter().collect();
+    let caller: source_contract::Row = [("document_id".to_string(), Val::Str("x".into()))].into_iter().collect();
     assert_eq!(engine.read_with_context(&good, &Lookups::new(), &caller).unwrap_err().code, "invalid_context");
     let unzipped = ZIPPED.replace("  container: zip\n  member: payload\n", "");
     assert!(engine_error(&unzipped).contains("zip_json"));

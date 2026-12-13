@@ -469,7 +469,7 @@ def _hold_conflicts(store, settings: Settings, plan: dict, records, found: dict)
     """A record whose identifier finds a golden record that holds another value of an identifier its contract names,
     or whose file-mate states another value, does not join by that identifier. Under `conflicts_with` (an identifier whose
     golden record holds another value of the one it conflicts with) it joins nothing and goes to review (step 4). Under
-    `yields_to` (a value one filer shares with others, held by a golden record with another value of the identifier it
+    `yields_to` (a value several records share, held by a golden record with another value of the identifier it
     yields to) it joins by its other identifiers alone, and is created by them when none finds a golden record; the value it gave way on is
     withheld, so its golden record never holds it beside the one that does."""
     contracts = ((settings.policy.get("kinds") or {}).get(settings.kind) or {}).get("identifiers") or {}

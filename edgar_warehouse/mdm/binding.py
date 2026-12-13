@@ -147,8 +147,8 @@ def _merged(automatic: dict) -> set[str]:
 def _contracts(policy: dict, namespace: str) -> list[tuple[dict, dict]]:
     """Every kind's Identifier Contract for the namespace, with its kind block.
 
-    One authority issues each value once, whichever kind reads it: SEC gives a
-    CIK to a Company or a Person, never both (platform validation 05a).
+    One authority issues each value once, whichever kind reads it: a value
+    issued to one kind is never issued to another.
     `check_policy` refuses contracts that disagree on authority or normalizer.
     """
     return [
@@ -159,7 +159,7 @@ def _contracts(policy: dict, namespace: str) -> list[tuple[dict, dict]]:
 
 
 def _issuers(policy: dict, namespace: str) -> list[str]:
-    """The sources whose records hold the namespace, across every kind. A CIK
+    """The sources whose records hold the namespace, across every kind. A value
     one kind holds therefore sends another kind's record to review
     (`incompatible_identifier_kind`) instead of creating a second entity."""
     return sorted({s for contract, _ in _contracts(policy, namespace) for s in contract["sources"]})

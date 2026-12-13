@@ -207,8 +207,7 @@ def _refuse(row: dict, mapping: dict) -> None:
 def mapped_values(row: dict, contract: dict) -> tuple[dict, dict, dict | None]:
     """A row's mapped fields and matching values, after the feed's data
     quality rule: what `normalize` puts on a record, read by the same parts,
-    and what the waterfall's name count reads for every filer and entity, a Company
-    or not (ticket 21), so the two cannot differ."""
+    and what the waterfall's name count reads for every record, of whatever kind, so the two cannot differ."""
     _refuse(row, contract["adapter"])
     fields = _fields(row, contract["adapter"])
     matching = _matching_values(row, contract["adapter"])
@@ -288,7 +287,7 @@ def normalize(
 ) -> dict:
     """Consume approved mapping metadata and a pinned source publication.
 
-    No name-based kind inference, role creation from 13F manager status, or
+    No name-based kind inference, role creation from a stated status, or
     automatic attachment to an existing master. Conditional domains retain
     their source artifact until a registered adapter contract supports them.
 
@@ -431,7 +430,7 @@ def normalize(
 def _details(row: dict, mapping: dict) -> dict[str, list[dict]]:
     """A record's detail lists (ticket 120): the reading's `details` column, an
     object of lists, each row an object keyed by the field `detail_keys` names
-    (a Security's listings, keyed by FIGI). A row without its key, a key held
+    (a master's listings, each keyed by its own identifier). A row without its key, a key held
     twice, or a field named `key` or `sources` sets the record aside; an empty
     list is left out."""
     keys = mapping.get("detail_keys")
@@ -519,7 +518,7 @@ def _scopes(row: dict, spec: dict):
 def _time(item, spec: dict):
     """A link's time as the mapping writes it: as read, `time_format: instant` as
     an ISO 8601 instant, or `time_format: date` a calendar date (YYYY-MM-DD) as
-    the instant its day starts in UTC (a Form 4's event date has no time or zone);
+    the instant its day starts in UTC (a date stated with no time or zone);
     a time that is not one sets the record aside."""
     form = spec.get("time_format")
     if item is None or form not in ("instant", "date"):

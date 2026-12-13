@@ -162,9 +162,9 @@ fn a_choice_between_a_decimal_and_a_whole_number_is_a_decimal() {
 fn text_patterns_joined_text_and_the_parts_of_a_date() {
     let text = |t: &str| json!({"text": t});
     let like = |a: Value, b: Value| one(json!({"like": [a, b]}), "BOOLEAN");
-    assert_eq!(like(text("10-K/A"), text("10-K/%")), json!(true));
-    assert_eq!(like(text("10-K"), text("10-K/%")), json!(false));
-    assert_eq!(like(text("10-K"), text("10-K")), json!(true)); // no wildcard: the same text
+    assert_eq!(like(text("AB-1/A"), text("AB-1/%")), json!(true));
+    assert_eq!(like(text("AB-1"), text("AB-1/%")), json!(false));
+    assert_eq!(like(text("AB-1"), text("AB-1")), json!(true)); // no wildcard: the same text
     assert_eq!(like(text("USD/shares"), text("%/shares")), json!(true));
     assert_eq!(like(text("abc"), text("a_c")), json!(true)); // _ is one character
     assert_eq!(like(text("ac"), text("a_c")), json!(false));

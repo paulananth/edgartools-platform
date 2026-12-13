@@ -27,6 +27,12 @@ source's identity hold only what it reads, and how does a change that cannot cha
 - [ ] Links rebuild only when what links read changes (the relationship types and their pin), not on any policy change
 - [ ] Lifting a quarantine is not refused by a policy change the quarantined record does not read (`check_lifts`)
 - [ ] The slice's test fixtures name no provider (from ticket 19)
+- [ ] The step names `normalize_text@edgar-conformed-v1` and `normalize_text@sec-legal-form-kept-v1` name no provider,
+  with the one identity move (from ticket 19)
+- [ ] The place-tag quality fix takes the places it accepts as its rule's argument, not US subdivisions in code (from
+  ticket 19)
+- [ ] The merge stage's batch identity holds the source's slice, not the whole policy's digest
+  (`mastering_merge._identity`), so another source's rule change merges no batch again
 - [ ] A change proved equal on a sample carries the Change Journal's receipts to the new identity, once the journal's
   boundary allows it; the sample follows refining-rules' delta method, and the carry records the run that proved it
 - [ ] Learning → skill

@@ -14,7 +14,7 @@ read:
         record:
           object:
             fields:
-              cik: {integer: {path: cik}}
+              entity_id: {integer: {path: entity_id}}
               evidence: {value: {path: evidence}}
               business_address:
                 object:
@@ -32,9 +32,9 @@ read:
 fn nested_records_keep_exact_values_context_and_reference_results() {
     let engine = Engine::from_yaml(CONTRACT, Steps::new()).unwrap();
     let context = [("run".into(), Val::Str("trial".into()))].into();
-    let result = engine.read_with_context(br#"{"cik":9007199254740993,"street":"  x  ","code":"DE","evidence":[true,null,18446744073709551615]}"#, &Lookups::new(), &context).unwrap();
+    let result = engine.read_with_context(br#"{"entity_id":9007199254740993,"street":"  x  ","code":"DE","evidence":[true,null,18446744073709551615]}"#, &Lookups::new(), &context).unwrap();
     let Val::Map(record) = &result.tables["rows"][0]["record"] else { panic!() };
-    assert_eq!(record["cik"], Val::Int(9007199254740993));
+    assert_eq!(record["entity_id"], Val::Int(9007199254740993));
     assert_eq!(record["evidence"], Val::List(vec![Val::Bool(true), Val::Null, Val::UInt(u64::MAX)]));
     assert_eq!(record["empty"], Val::Map(Default::default()));
     assert_eq!(record["business_address"], Val::Map([("street".into(), Val::Str("  x  ".into())), ("country".into(), Val::Str("US".into()))].into()));
@@ -59,7 +59,7 @@ fn nested_contract_calls_are_validated_before_reading() {
 fn nested_refusals_propagate_without_partial_records() {
     let engine = Engine::from_yaml(CONTRACT, Steps::new()).unwrap();
     let context = [("run".into(), Val::Str("trial".into()))].into();
-    assert_eq!(engine.read_with_context(br#"{"cik":1,"evidence":18446744073709551616}"#, &Lookups::new(), &context).unwrap_err().code, "value_number_range");
+    assert_eq!(engine.read_with_context(br#"{"entity_id":1,"evidence":18446744073709551616}"#, &Lookups::new(), &context).unwrap_err().code, "value_number_range");
     let strict = Engine::from_yaml(&CONTRACT.replace("column: country", "column: country, on_missing: error"), Steps::new()).unwrap();
     assert_eq!(strict.read_with_context(b"{}", &Lookups::new(), &context).unwrap_err().code, "lookup_missing");
 }

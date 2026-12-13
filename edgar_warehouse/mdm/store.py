@@ -25,7 +25,7 @@ class Conflict(ValueError):
 
 def identifier_values(item: Any) -> list[str]:
     """The values one identifier holds: a text value, or a nonempty list of
-    them (a FIGI per listing, ticket 138). `None` holds none. The source
+    them (one per listing). `None` holds none. The source
     engine reads them by the same rule (`read_identifier_values`)."""
     if item is None:
         return []
@@ -224,7 +224,7 @@ def _check_cross_references(adapter: dict, issued: frozenset[str]) -> None:
     master's identifier. A namespace that is also one of the contract's
     identifiers is refused, and so is one the dataset itself issues
     (`issued`), whose value belongs among its identifiers. A namespace another
-    source issues is the filer's copy: a matching rule on it finds the master
+    source issues is a copy: a matching rule on it finds the master
     holding it, never gives it (Design 5, operator 2026-10-26: "Lookup only")."""
     from .activation import NAMESPACE
 
