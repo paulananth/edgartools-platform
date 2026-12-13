@@ -101,6 +101,8 @@ def _identity(rules, manifest: dict, spec: dict, known: dict) -> str:
         with rules.connect() as conn:
             found = current_reading(conn, code)
         known[code] = None if found is None else found[0]
+    if "processing" not in manifest:
+        raise ValueError("The merge manifest names no processing identity: prepare its batches again")
     return digest({"processing": manifest["processing"], "reading": known[code], "publication": spec["publication"]})
 
 

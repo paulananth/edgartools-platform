@@ -24,10 +24,14 @@ source's identity hold only what it reads, and how does a change that cannot cha
 - [x] The slice holds a source's own kinds, rules and contracts only; each reference pin its rules or the engine
   catalog name joins its identity as a shared input, and so does the engine catalog the merge reads; the name,
   `lists`, `reference_pins`, `relationships` and `required_consumers` leave it. Evidence, each shared section changed
-  alone over the 23 sources: before, every one moved all 23; now `lists`, `relationships`, `required_consumers` and
-  the relationship-types pin move none (links read the types, no file does), the place-codes pin moves all 23 because
+  alone over the 23 sources: before, every one moved all 23; now the top-level `lists`, `relationships`,
+  `required_consumers` and the relationship-types pin move none (links read the types, no file does; a shared list a
+  kind's rules take still moves that kind's sources, through the kind's own copy), the place-codes pin moves all 23 because
   the engine catalog names it, and a catalog change moves all 23 (before, none: a catalog change reprocessed nothing).
-  `policy_slice` tests and `tests/contracts/test_processing_identity.py` (2026-12-13 11:43 ET)
+  Counted by computing each source's identity with one section changed (the PR names the script); a real source's
+  rules name the pin it reads (`sec.company` takes `sec-place-codes` with no catalog). A pin joins by its name or its
+  code set, named in the source's rules, the kinds its rules act in or the catalog. `policy_slice` tests and
+  `tests/contracts/test_processing_identity.py` (2026-12-13 11:43 ET)
 - [ ] ~~Links rebuild only when what links read changes~~ deferred: the links build runs once a load and no
   measurement shows its cost (seven wastes, over-production; operator, 2026-12-13: "yes")
 - [ ] ~~Lifting a quarantine is not refused by a policy change it does not read (`check_lifts`)~~ dropped: nothing
@@ -39,10 +43,12 @@ source's identity hold only what it reads, and how does a change that cannot cha
   second case exists (seven wastes, over-production)
 - [x] A Merge Stage batch is keyed by the processing identity its files were read under, carried in the prepare
   unit's keys and the merge manifest (`processing`), not the whole policy's digest: another source's rule change merges
-  no batch again. `test_a_merge_batch_is_keyed_by_the_processing_identity_its_files_were_read_under` fails on the old
-  key; the merge integration tests pass (30) (2026-12-13 11:43 ET)
-- [x] A full hosted reread's cost: the whole hosted load measured 4 h 35 min (2026-11-19 to 11-20, hosted-mirroring
-  ticket 04), unattended on AWS, within one load's window (2026-12-13 11:43 ET)
+  no batch again; a manifest without it is refused ("prepare its batches again"), not merged under a guessed key.
+  `test_a_merge_batch_is_keyed_by_the_processing_identity_its_files_were_read_under` fails on the old key; the merge
+  integration tests pass (30) (2026-12-13 11:43 ET)
+- [x] A full hosted reread's cost, estimated: about 4 h 35 min, the measured time of the whole hosted load from empty
+  stores (2026-11-19 to 11-20, hosted-mirroring ticket 04); a reread over loaded stores is not measured. It runs
+  unattended on AWS, within one load's window (2026-12-13 11:43 ET)
 - [ ] ~~A change proved equal on a sample carries the Change Journal's receipts to the new identity~~ dropped by the
   rule agreed with the operator (2026-12-13: "yes"): one 4 h 35 min reread costs less than a command that re-keys
   receipts, and a wrong re-key would skip files silently (seven wastes, over-production and defects)

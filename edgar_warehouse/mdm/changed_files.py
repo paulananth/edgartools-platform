@@ -43,14 +43,17 @@ def _strings(value) -> set[str]:
     return set()
 
 
-def read_inputs(rules, policy: dict, catalog: dict) -> list[dict]:
+def read_inputs(rules, policy: dict, catalog: dict, dataset: str = "") -> list[dict]:
     """The shared inputs a source's files are merged under beyond its rules and its slice of the policy: the engine
-    catalog the Merge Stage reads, and each reference pin the source's rules or the catalog name (a pin no one names
-    moves no identity)."""
-    named = _strings(rules) | _strings(catalog)
+    catalog the Merge Stage reads, and each reference pin, by its name or its code set, that the source's rules, the
+    kinds its matching rules act in or the catalog name (a pin no one names moves no identity)."""
+    kinds = [kind for kind in (policy.get("kinds") or {}).values()
+             if any(rule.get("source") == dataset for rule in kind.get("rules") or [])]
+    named = _strings(rules) | _strings(kinds) | _strings(catalog)
     pins = policy.get("reference_pins") or {}
     return [{"name": "catalog", "sha256": digest(catalog)},
-            *({"name": f"pin:{name}", "sha256": pin["sha256"]} for name, pin in sorted(pins.items()) if name in named)]
+            *({"name": f"pin:{name}", "sha256": pin["sha256"]} for name, pin in sorted(pins.items())
+              if name in named or pin.get("code_set") in named)]
 
 
 KEY_BYTES = 2048  # the journal's bound on an event key
