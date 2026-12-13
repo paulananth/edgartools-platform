@@ -33,7 +33,7 @@
         },
         {
           "path": "bezalel/rules/loading.py",
-          "line": 103,
+          "line": 99,
           "end_line": 124
         }
       ]
@@ -80,7 +80,7 @@
         },
         {
           "path": "bezalel/rules/files.py",
-          "line": 355,
+          "line": 346,
           "end_line": 362
         }
       ]
@@ -179,7 +179,7 @@
       "sources": [
         {
           "path": "bezalel/change_journal/store.py",
-          "line": 67,
+          "line": 47,
           "end_line": 104
         },
         {

@@ -555,9 +555,12 @@ Ambiguous records stay unbound or go to a steward for review.
    approved name rules follow where applicable. The proposal names the
    evidence and pinned policy it relies on.
 3. **Merge.** `mastering.merge` takes the prepared records one file at a
-   time under the kind's database lock, finds or creates each master, and
-   commits the file with its masters, identifiers and reviews. A retry skips a
-   file already committed, and the Change Journal records each merged batch.
+   time under the kind's database lock (shared, so merges of one kind run beside
+   each other; a part falls back to the exclusive lock only when contended),
+   finds or creates each master, and commits the file with its masters,
+   identifiers and reviews. A large batch is cut into parts, each its own file
+   and transaction. A retry skips a file already committed, and the Change
+   Journal records each merged batch.
 4. **Check and read what changed.** The worker's check reads the committed rows
    back and compares them with the receipt. A reader pulls the masters changed
    after its own checkpoint. Nothing is pushed or stored for delivery.
@@ -603,7 +606,7 @@ the rules files** into the platform's `edgartools-rules` service.
 | Catalog area | What a reader can discover | Metadata input |
 | --- | --- | --- |
 | **Sources and datasets** | Feeds, record meaning, source paths, identifier use, mappings and critical data elements. | `source.yaml` and its Dataset Contracts. |
-| **Master fields** | Master kinds, their fields, the datasets that fill each field in priority order, and column-level source-to-master lineage. | Source mappings, `rules/merge/kinds/*.yaml` and each source's `merge.yaml`. |
+| **Master fields** | Master kinds, their fields, the datasets that fill each field in priority order, and column-level source-to-master lineage. | Source mappings, `arks/<ark>/rules/merge/kinds/*.yaml` and each source's `merge.yaml`. |
 | **Silver** | A table specification per profiled part, every field's logical type, nullability and sensitivity, and the quality rules it needs with failed-row counts from that profiled delivery. | Approved profiling findings summarized in `profile.yaml`. |
 | **Reference data** | Code sets the profiled data needs, whether existing or proposed, and lineage to the silver tables that use them. | Code-set metadata in the same approved profile summary. |
 
@@ -613,7 +616,7 @@ the rules files** into the platform's `edgartools-rules` service.
    the profiled data passes them, reference code-set needs and silver fields
    for every part, including master-data parts.
 2. After approval, profiling's `catalog` mode produces
-   `sources/<source>/profile.yaml`. This public summary carries schema
+   `arks/<ark>/sources/<source>/profile.yaml`. This public summary carries schema
    names, types, classifications and counts; samples and actual source values
    stay outside the public repository.
 3. Onboarding or refinement generates the Mapping Document and reconciles

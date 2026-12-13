@@ -2,7 +2,7 @@
 flowchart TD
   EXTRACT["Source extract + Dataset Contract"] --> STAGE["Prepare evidence<br/>Newest source-record readings"]
   STAGE --> PROPOSE["Propose identity bindings<br/>Approved identifiers, then eligible name rules"]
-  PROPOSE --> TX["Merge Stage: one file, one transaction, under the kind's lock<br/>Resolve identities; select fields and profiles<br/>Validate relationships; retain decisions and history"]
+  PROPOSE --> TX["Merge Stage: one file (a large batch in parts), one transaction, under the kind's lock<br/>Resolve identities; select fields and profiles<br/>Validate relationships; retain decisions and history"]
   TX --> MASTER["Stable master identities<br/>Fields, provenance and relationship periods"]
   TX --> REVIEW["Unresolved cases<br/>Unbound records or steward review"]
   TX --> RECORD["Change Journal<br/>One merged-batch record; a retry skips committed files"]
