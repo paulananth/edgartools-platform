@@ -46,8 +46,10 @@ def stored(runtime, config):
 def test_normal_modes_repeat_and_populated_init(silver, mode):
     owner, runtime, role = silver
     config = spec(load_mode=mode)
-    assert register(owner, config, runtime_role=role)["created"]
-    assert not register(owner, config, runtime_role=role)["created"]
+    assert {k: v for k, v in register(owner, config, runtime_role=role).items() if k in ("created", "same")} == \
+        {"created": True, "same": False}
+    assert {k: v for k, v in register(owner, config, runtime_role=role).items() if k in ("created", "same")} == \
+        {"created": False, "same": True}
     sink = DatabaseSink(runtime)
     first = land(sink, config["table"], rows())
     assert (first["inserted"], first["changed"], first["deleted"]) == (2, 0, 0)
@@ -168,12 +170,14 @@ def test_a_spec_changed_only_in_links_or_wording_keeps_its_table_and_a_changed_s
     link = {"columns": ["member_id"], "kinds": ["person", "company"], "identifier": "invented-id", "source_key": "member_id"}
     relinked = {**first, "links": [link], "why": "Invented wording, changed",
                 "columns": [{**c, "definition": "Invented, reworded."} for c in first["columns"]]}
-    assert register(owner, relinked, runtime_role=role)["created"] is False
+    recorded = register(owner, relinked, runtime_role=role)
+    assert (recorded["created"], recorded["same"]) == (False, False)   # recorded over the held spec, not unchanged
     assert TableContext(runtime).table(first["table"])["links"][0]["identifier"] == "invented-id"
     assert land(sink, first["table"], rows())["inserted"] == 0   # the same table, its rows kept, under the new spec
     assert len(stored(runtime, first)) == 2
     other = "snapshot" if relinked["load_mode"] != "snapshot" else "upsert"
-    assert register(owner, {**relinked, "load_mode": other}, runtime_role=role)["created"] is False
+    recorded = register(owner, {**relinked, "load_mode": other}, runtime_role=role)
+    assert (recorded["created"], recorded["same"]) == (False, False)
     assert TableContext(runtime).table(first["table"])["load_mode"] == other
     assert len(stored(runtime, first)) == 2
     relinked = {**relinked, "load_mode": other}

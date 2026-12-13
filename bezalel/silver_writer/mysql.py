@@ -160,4 +160,4 @@ def register(engine, spec, *, runtime_role):
         for physical in (table, stage):
             target = q(engine.url.database) + "." + q(physical.name)
             conn.execute(text("GRANT SELECT,INSERT,UPDATE,DELETE ON " + target + " TO " + account))
-    return {"table": name, "sha256": checksum, "created": not bool(held)}
+    return {"table": name, "sha256": checksum, "created": not bool(held), "same": bool(held) and held.sha256 == checksum}

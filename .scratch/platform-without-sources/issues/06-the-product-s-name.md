@@ -59,5 +59,5 @@ branches are open; the loader image is deployed again before the next hosted loa
     `bezalel --help` lists every group and `bezalel doctor` passes
 - [ ] ~~`deploy-silver.sh` says when it records a changed spec over the held one~~ deferred: `silver register` returns
   `created: false` both for an unchanged spec and for one recorded over the held spec (PostgreSQL and MySQL), so the
-  script printed "unchanged" for the 6 it recorded; a ticket of its own
+  script printed "unchanged" for the 6 it recorded; deferred to 23-deploy-says-what-it-recorded
 - [x] Learning → skill: `skills/data-platform/CONNECTIONS.md` names the configuration folder and how it is found (2026-12-13 13:22 ET)
