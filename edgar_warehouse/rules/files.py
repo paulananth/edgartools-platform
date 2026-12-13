@@ -25,12 +25,14 @@ import yaml
 
 # The rules folder: `EDGAR_RULES_ROOT` when set. Else, in an installed data
 # skill bundle (mastering to-do 21), the rules it was built with, read only:
-# `BUNDLED` exists only beside an installed copy of this file. Else this
-# repository's `rules/`.
+# `BUNDLED` exists only beside an installed copy of this file. Else, in a
+# checkout, its assembled install: the core's `rules/`, `sources/` and
+# `destination/` with every ark under `arks/` installed (`edgar-warehouse ark assemble`).
 BUNDLE_DATA = Path(__file__).resolve().parents[1] / "bundle_data"
 BUNDLED = BUNDLE_DATA / "rules"
-ROOT = Path(os.environ.get("EDGAR_RULES_ROOT")
-            or (BUNDLED if BUNDLED.is_dir() else Path(__file__).resolve().parents[2] / "rules"))
+CHECKOUT = Path(__file__).resolve().parents[2]
+INSTALL = CHECKOUT / "install"
+ROOT = Path(os.environ.get("EDGAR_RULES_ROOT") or (BUNDLED if BUNDLED.is_dir() else INSTALL / "rules"))
 
 
 INPUTS = "inputs.yaml"  # a source's deliveries by name: where its files are, not how they are read, so no rules version holds it
@@ -60,6 +62,13 @@ def kinds(root: Path | None = None) -> list[dict]:
 def context_subjects(root: Path | None = None) -> frozenset[str]:
     """Configured context namespace, independent of any store implementation."""
     return frozenset({*(code["code"] for code in kinds(root)), "relationship"})
+
+
+def assembled_or_refuse() -> None:
+    """A checkout's commands read its assembled install; before it is assembled there is nothing to read."""
+    if not ROOT.is_dir():
+        raise RulesFileError(f"No rules folder at {ROOT} (EDGAR_RULES_ROOT)" if os.environ.get("EDGAR_RULES_ROOT")
+                             else f"No rules folder at {ROOT}: run `edgar-warehouse ark assemble`")
 
 
 def writable(root: Path) -> Path:

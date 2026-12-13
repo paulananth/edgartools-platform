@@ -1,4 +1,4 @@
-"""The image carries `rules/`: production loads its MDM rules from there."""
+"""The image carries the core and its arks, assembled into `install/`: production loads its MDM rules from there."""
 
 from __future__ import annotations
 
@@ -7,8 +7,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_the_image_copies_the_rules_folder():
-    assert "COPY rules /app/rules\n" in (ROOT / "Dockerfile").read_text()
+def test_the_image_copies_the_core_and_its_arks_and_assembles_them():
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    assert all(f"COPY {folder} /app/{folder}\n" in dockerfile for folder in ("rules", "sources", "destination", "arks"))
+    assert "RUN edgar-warehouse ark assemble" in dockerfile
 
 
 def test_the_build_context_keeps_the_rules_folder():
@@ -17,13 +19,14 @@ def test_the_build_context_keeps_the_rules_folder():
         for line in (ROOT / ".dockerignore").read_text().splitlines()
         if line.strip() and not line.startswith("#")
     }
-    assert not ignored & {"rules", "rules/*", "rules/**"}
+    assert not ignored & {f"{folder}{suffix}" for folder in ("rules", "sources", "destination", "arks")
+                          for suffix in ("", "/*", "/**")}
 
 
 def test_the_rules_package_finds_the_folder_the_image_copies():
     from edgar_warehouse.rules import files
 
-    assert files.ROOT == ROOT / "rules"
+    assert files.ROOT == ROOT / "install" / "rules"
     assert (files.ROOT / "merge" / "policy.yaml").is_file()
 
 

@@ -181,7 +181,7 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(env), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        specs = len(list((REPO / "sources").glob("*/silver-*.yaml")))
+        specs = len(list(Path(os.environ.get("EDGAR_RULES_ROOT") or REPO / "install" / "rules").parent.joinpath("sources").glob("*/silver-*.yaml")))
         reference = {"codes": count("data", "select count(*) from rdm.published_code"), "specs": specs,
                      "silver_tables": count("data", "select count(*) from information_schema.tables where table_schema = 'silver'")}
     except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address

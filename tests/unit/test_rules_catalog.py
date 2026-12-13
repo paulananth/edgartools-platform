@@ -1421,7 +1421,7 @@ def test_a_provider_entry_missing_its_authority_is_refused(tmp_path):
 
 
 def test_every_source_with_a_provider_entry_has_its_row_in_the_registry():
-    registry = (Path(catalog.files.ROOT).parent / "skills/data-operations/PROVIDERS.md").read_text()
+    registry = (catalog.files.CHECKOUT / "skills/data-operations/PROVIDERS.md").read_text()
     entries = catalog.files.combined(catalog.files.sources_root() / "providers.yaml")["sources"]
     for name, entry in entries.items():
         row = next((line for line in registry.splitlines() if line.startswith(f"| {name} ")), None)

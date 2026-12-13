@@ -53,3 +53,7 @@ transferring
 
 # Rust build output (the engine's wheel is built inside the image)
 crates/*/target
+
+install
+install.building-*
+install.previous-*
