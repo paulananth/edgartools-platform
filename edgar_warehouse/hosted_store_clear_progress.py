@@ -40,7 +40,9 @@ def _waive_backups(args) -> int:
 
 
 def _start(args) -> int:
-    published = Path(__file__).resolve().parents[1] / "rules" / "reference" / "published"
+    from edgar_warehouse.rules import files
+
+    published = files.ROOT / "reference" / "published"
     rdm_total = sum(path.is_dir() for path in published.iterdir()) if published.is_dir() else 0
     totals = {"rdm": rdm_total} if rdm_total else None
     print(start_run(stores_folder=args.stores_folder, totals=totals))

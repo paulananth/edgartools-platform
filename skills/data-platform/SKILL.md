@@ -33,7 +33,7 @@ skills index (`skills/README.md` in a checkout; an installed copy is already the
 and the environment checks it needs. A route grants no approval, provider request or switch-on.
 
 1. **Find the state.** With no `edgar-warehouse` on the path, the next action is [Setup](#0-setup), step 1. A source is
-   configured when the rules folder (`EDGAR_RULES_ROOT`, else the bundle's read-only copy) holds `sources/<source>/source.yaml`;
+   configured when the rules folder (`EDGAR_RULES_ROOT`, else the bundle's read-only copy, else a checkout's `install/`) holds `sources/<source>/source.yaml`;
    a run id with Bookkeeping status is retained run evidence; a log's `## Resume` record is checked by [Resume](RESUME.md).
 2. **Route** with `edgar-warehouse plan route --request <file>` (or `--request -`). Supply booleans for source configuration, delivery change and live-rule change, derived from retained evidence. No config routes to Data Onboarding; for configured sources, a live-rule change routes to Refining Rules, a changed delivery or repeat run to Data Operations, and both change flags to operator clarification.
    For `resume`, supply ordered phases (`owner`, `action`, `complete`, `hashes_match`); skip matching completed phases and choose the first unfinished/invalidated. The command only selects a route; it performs no load, provider request, approval or switch-on. Hand off to its owner/action; include no identifiers, data values or secrets.
@@ -221,11 +221,11 @@ checks and points to the repository lifecycle script.
 2. **Skills and rules folder.** `edgar-warehouse skill install --rules <new folder>`
    copies these skills into `~/.agents/skills` and `~/.claude/skills`, and the
    rules the bundle was built with into the new folder. It refuses to replace
-   a skill it did not install (an older `link.sh` link): remove that link
-   first, or keep using the linked copy. Then
+   a skill it did not install (an older `link.sh` link): remove that link first, or keep using the linked copy. Then
    `export EDGAR_RULES_ROOT=<that folder>`; without it, the bundle reads its own read-only copy. An ark (a domain's
    kinds, or a provider's sources) goes in with `edgar-warehouse ark install <ark folder>`, which refuses a missing
-   domain ark or a file already there; `ark remove <name>` takes out exactly the files `rules/arks.yaml` records.
+   domain ark or a file already there; `ark remove <name>` takes out exactly the files `rules/arks.yaml` records. A
+   checkout reads `install/`: its core with every ark under `arks/`, built by `edgar-warehouse ark assemble` (run it after pulling or editing an ark).
 
 3. **Engine and container.** Use the operator's selected database, one
    each store runs on ([STORES.md](STORES.md), "Which database each store

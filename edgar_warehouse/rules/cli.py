@@ -125,9 +125,21 @@ def _mapdoc(args):
         except ValueError as error:
             print(error, file=sys.stderr)
             return 2
+        from edgar_warehouse import ark
+
+        assembled = Path(args.root).resolve() == (files.INSTALL / "rules").resolve()
+        # The checkout's install is rebuilt from the core and the arks: each document is written where it came from too.
+        try:
+            kept = {path: ark.origin(path, files.INSTALL, files.CHECKOUT) if assembled else None for path in found}
+        except ark.ArkError as error:
+            print(error, file=sys.stderr)
+            return 2
         for path, (_, sheets, sources) in found.items():
             mapdoc.write(path, sheets, sources)
-            print(path)
+            if kept[path]:
+                kept[path].parent.mkdir(parents=True, exist_ok=True)
+                kept[path].write_bytes(path.read_bytes())
+            print(kept[path] or path)
         return 0
     changed = {path: mapdoc.differences(path, sheets) for path, (_, sheets, _) in found.items()}
     for path, lines in changed.items():

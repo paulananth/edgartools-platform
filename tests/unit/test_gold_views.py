@@ -211,7 +211,7 @@ def test_each_database_is_named_once_and_the_committed_dbt_profile_follows_it():
     assert config["mirror"]["database"] == MIRROR
     assert "database" not in files.load(views.CONFIG)["mirror"] and "destination" not in files.load(views.CONFIG)
     assert "database" not in files.combined(files.ROOT.parent / "destination" / "authorised_data_sharing.yaml")["target"]
-    committed = (files.ROOT.parent / "infra" / "dbt" / "gold" / "profiles.yml").read_text()
+    committed = (files.CHECKOUT / "infra" / "dbt" / "gold" / "profiles.yml").read_text()
     assert views.profile(committed) == committed
     assert f"database: {DEST}" in committed
     renamed = views.profile(committed, {"destination": {"database": "RENAMED_GOLD", "schema": "RENAMED"}})
@@ -220,7 +220,7 @@ def test_each_database_is_named_once_and_the_committed_dbt_profile_follows_it():
 
 def test_the_exposure_scripts_take_the_mirror_name_from_the_same_file():
     import sys
-    sys.path.insert(0, str(files.ROOT.parent / "skills" / "data-platform" / "scripts" / "exposure"))
+    sys.path.insert(0, str(files.CHECKOUT / "skills" / "data-platform" / "scripts" / "exposure"))
     import exposure_manifest
     assert exposure_manifest.load_config(files.ROOT.parent / "destination" / "authorised_data_sharing.yaml")["target"]["database"] == MIRROR
 

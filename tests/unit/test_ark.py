@@ -125,3 +125,135 @@ def test_an_ark_cannot_overwrite_the_record(home):
 
     with pytest.raises(ark.ArkError, match="record of installed arks"):
         ark.install(home / "arks" / "finance", home / "install" / "rules")
+
+
+@pytest.fixture
+def checkout(home):
+    """A checkout: the core in rules/, sources/ and destination/, its arks under arks/, no install yet."""
+    for top in ("rules", "sources"):
+        (home / "install" / top).rename(home / top)
+    (home / "install").rmdir()
+    return home
+
+
+def test_assemble_installs_the_core_and_every_ark_each_after_the_arks_it_needs(checkout):
+    report = ark.assemble(checkout, checkout / "install")
+
+    assert report["arks"] == ["finance", "invented"]
+    assert installed(checkout) == {"rules/merge/policy.yaml", "sources/providers.yaml", "rules/arks.yaml",
+                                   "rules/merge/kinds/company.yaml", "sources/invented.one/source.yaml",
+                                   "sources/providers.invented.yaml", "destination/gold/gold.invented.yaml"}
+    assert (checkout / "rules" / "merge" / "policy.yaml").is_file()  # the core stays where it is
+
+
+def test_assemble_again_replaces_the_install(checkout):
+    ark.assemble(checkout, checkout / "install")
+    (checkout / "arks" / "invented" / "sources" / "providers.invented.yaml").unlink()
+
+    ark.assemble(checkout, checkout / "install")
+
+    assert "sources/providers.invented.yaml" not in installed(checkout)
+    assert [p.name for p in checkout.iterdir() if p.name.startswith("install")] == ["install"]
+
+
+def test_a_refused_ark_leaves_the_install_as_it_was(checkout):
+    ark.assemble(checkout, checkout / "install")
+    before = installed(checkout)
+    write(checkout / "arks" / "invented" / "rules" / "merge" / "policy.yaml", "version: 2\n")  # the core's file
+
+    with pytest.raises(ark.ArkError, match="exists"):
+        ark.assemble(checkout, checkout / "install")
+
+    assert installed(checkout) == before
+    assert [p.name for p in checkout.iterdir() if p.name.startswith("install")] == ["install"]
+
+
+@pytest.mark.parametrize("change, refusal", [
+    ("name: other\nversion: 1\nlayer: domain\nneeds: []\n", "not its folder"),
+    ("name: finance\nversion: 1\nlayer: domain\nneeds: [invented]\n", "need each other"),
+])
+def test_assemble_refuses_an_ark_misnamed_or_needing_in_a_circle(checkout, change, refusal):
+    write(checkout / "arks" / "finance" / "ark.yaml", change)
+
+    with pytest.raises(ark.ArkError, match=refusal):
+        ark.assemble(checkout, checkout / "install")
+
+    assert not (checkout / "install").exists()
+
+
+def test_origin_names_the_checkout_file_an_installed_file_came_from(checkout):
+    install = checkout / "install"
+    ark.assemble(checkout, install)
+
+    assert ark.origin(install / "rules/merge/kinds/company.yaml", install, checkout) == (
+        checkout / "arks/finance/rules/merge/kinds/company.yaml")
+    assert ark.origin(install / "sources/invented.one/MAPPING.xlsx", install, checkout) == (
+        checkout / "arks/invented/sources/invented.one/MAPPING.xlsx")  # a new file beside the ark's own
+    assert ark.origin(install / "rules/merge/policy.yaml", install, checkout) == checkout / "rules/merge/policy.yaml"
+
+
+def test_origin_refuses_a_new_file_in_a_folder_two_arks_share(checkout):
+    install = checkout / "install"
+    write(checkout / "arks" / "finance" / "sources" / "providers.finance.yaml", "providers: {}\n")
+    ark.assemble(checkout, install)
+
+    with pytest.raises(ark.ArkError, match="no one ark owns it"):
+        ark.origin(install / "sources" / "providers.new.yaml", install, checkout)
+
+
+def test_a_checkout_with_no_install_refuses_every_command_but_ark(tmp_path):
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    from edgar_warehouse.rules import files
+
+    shutil.copytree(files.CHECKOUT / "edgar_warehouse", tmp_path / "edgar_warehouse",
+                    ignore=shutil.ignore_patterns("__pycache__", "bundle_data"))
+    main = [sys.executable, "-c", "import sys; from edgar_warehouse.cli import main; sys.exit(main())"]
+    env = {key: value for key, value in os.environ.items() if key != "EDGAR_RULES_ROOT"}
+    env["PYTHONPATH"] = str(tmp_path)
+
+    refused = subprocess.run([*main, "rules", "check"], env=env, cwd=tmp_path, capture_output=True, text=True,
+                             timeout=60)
+    assert refused.returncode == 2 and "run `edgar-warehouse ark assemble`" in refused.stderr
+
+    named = subprocess.run([*main, "rules", "check"], env={**env, "EDGAR_RULES_ROOT": str(tmp_path / "absent")},
+                           cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert named.returncode == 2 and "(EDGAR_RULES_ROOT)" in named.stderr
+
+    built = subprocess.run([*main, "ark", "assemble"], env=env, cwd=tmp_path, capture_output=True, text=True,
+                           timeout=60)
+    assert built.returncode == 0 and (tmp_path / "install" / "rules").is_dir()
+
+
+def test_assemble_puts_the_glossary_beside_the_rules(checkout):
+    write(checkout / "CONTEXT.md", "# Invented glossary\n")
+
+    ark.assemble(checkout, checkout / "install")
+
+    assert (checkout / "install" / "CONTEXT.md").read_text() == "# Invented glossary\n"
+
+
+def test_an_unchanged_assemble_leaves_the_install_in_place(checkout):
+    ark.assemble(checkout, checkout / "install")
+    before = (checkout / "install").stat().st_ino
+
+    ark.assemble(checkout, checkout / "install")
+
+    assert (checkout / "install").stat().st_ino == before
+
+
+def test_the_checkout_assembled_with_no_ark_is_its_own_core(tmp_path):
+    from edgar_warehouse.rules import files
+
+    if list((files.CHECKOUT / "arks").glob("*/ark.yaml")):
+        pytest.skip("the checkout carries an ark")
+    ark.assemble(files.CHECKOUT, tmp_path / "install")
+
+    for top in ark.FOLDERS:
+        core = {p.relative_to(files.CHECKOUT / top): p.read_bytes() for p in (files.CHECKOUT / top).rglob("*") if p.is_file()}
+        built = {p.relative_to(tmp_path / "install" / top): p.read_bytes()
+                 for p in (tmp_path / "install" / top).rglob("*") if p.is_file()}
+        assert built == core, top

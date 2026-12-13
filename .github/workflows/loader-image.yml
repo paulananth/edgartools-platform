@@ -77,7 +77,7 @@ jobs:
       # Every silver build the image carries is checked by its engine, and each is evaluated through `Derivation`.
       - name: Smoke the derived-table engine
         run: |
-          docker run --rm -i --entrypoint python "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}" - /app/rules <<'PY'
+          docker run --rm -i --entrypoint python "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}" - /app/install/rules <<'PY'
           import sys
           from pathlib import Path
           from edgar_warehouse.rules.files import check_builds, sources_root

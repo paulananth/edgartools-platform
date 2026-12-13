@@ -48,6 +48,7 @@ COPY edgar_warehouse /app/edgar_warehouse
 COPY rules /app/rules
 COPY sources /app/sources
 COPY destination /app/destination
+COPY arks /app/arks
 COPY skills /app/skills
 
 # The commit the image was built from, which readiness and the gate read in place of git.
@@ -55,5 +56,7 @@ RUN echo "${COMMIT}" > /app/COMMIT \
     && printf '#!/bin/sh\nexec python -c "import sys; from edgar_warehouse.cli import main; sys.exit(main())" "$@"\n' > /usr/local/bin/edgar-warehouse \
     && chmod +x /usr/local/bin/edgar-warehouse
 ENV PYTHONPATH=/app EDGAR_WAREHOUSE=/usr/local/bin/edgar-warehouse
+# The install loads read: the core with every ark under arks/ installed.
+RUN edgar-warehouse ark assemble >/dev/null && test -f /app/install/rules/merge/policy.yaml
 
 ENTRYPOINT ["python", "/app/skills/data-operations/scripts/activity_worker.py"]

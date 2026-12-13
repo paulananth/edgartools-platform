@@ -55,6 +55,8 @@ import capture_folders  # noqa: E402
 import load_limits  # noqa: E402
 
 ROOT = Path(os.environ.get("ROOT") or Path(__file__).resolve().parents[3])
+# The rules the loads read: `EDGAR_RULES_ROOT`, else the checkout's assembled install (`edgar-warehouse ark assemble`).
+RULES = Path(os.environ.get("EDGAR_RULES_ROOT") or ROOT / "install" / "rules")
 HOME = Path.home()
 STORES = Path(os.environ.get("STORES") or HOME / ".config/edgartools/hosted")
 CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix
@@ -191,14 +193,14 @@ def holding(name: str, found: list[dict], documents: list[str]) -> list[dict]:
     return [{**found[at], "documents": taken_from[at]} for at in sorted(taken_from)]
 
 
-def jobs_file(path: Path = ROOT / "rules/load-jobs.yaml") -> dict:
+def jobs_file(path: Path = RULES / "load-jobs.yaml") -> dict:
     """The load jobs file read with each ark's part beside it."""
     from edgar_warehouse.rules import files
 
     return files.combined(path)
 
 
-def load_jobs(path: Path = ROOT / "rules/load-jobs.yaml", sources: Path = ROOT / "sources") -> list[dict]:
+def load_jobs(path: Path = RULES / "load-jobs.yaml", sources: Path = RULES.parent / "sources") -> list[dict]:
     """The configured subpipelines with the file's defaults and each one's resolved deliveries."""
     chain = jobs_file(path)
     definitions = chain["subpipelines"] if "subpipelines" in chain else chain["steps"]
@@ -505,7 +507,7 @@ def admit(want: int, worker_gb: float, lock: Path, free=free_gb, running=load_ru
 STORE = "LOAD_STORE"  # the name of the database the load writes to, a `stores:` entry of the load jobs file
 
 
-def store_workers(path: Path = ROOT / "rules/load-jobs.yaml", name: str | None = None) -> int | None:
+def store_workers(path: Path = RULES / "load-jobs.yaml", name: str | None = None) -> int | None:
     """The workers the named store carries at once across every running subpipeline (`LOAD_STORE` unless named): the limit stated for
     the running load (`load_limits`), else four to a core within half its memory in work_mem shares. None when the load
     names no store."""
@@ -539,7 +541,7 @@ def workers_in_use(listing: str, charges: dict[tuple[str, str], int] | None = No
     return sum(charges.get(load, declared) for load, declared in loads.items())
 
 
-def priority_extra(carried: int, path: Path = ROOT / "rules/load-jobs.yaml") -> int:
+def priority_extra(carried: int, path: Path = RULES / "load-jobs.yaml") -> int:
     """The workers past `carried` a priority 1 subpipeline may take: the loaded store's `priority_extra_percent` of it, 0 unsaid."""
     store = (jobs_file(path).get("stores") or {}).get(os.environ.get(STORE)) or {}
     return carried * int(store.get("priority_extra_percent", 0)) // 100
@@ -627,7 +629,7 @@ def store_note(memory: "Memory", reader_url: str | None, in_use: int, waiters: i
     return f"store {os.environ.get(STORE)}: {in_use} of {limit} workers in use; rows written a minute: {rows}; {locks}"
 
 
-def capacity_profiles(path: Path = ROOT / "rules/load-jobs.yaml") -> dict[str, dict]:
+def capacity_profiles(path: Path = RULES / "load-jobs.yaml") -> dict[str, dict]:
     """The named compute sizes of the load jobs file (the AWS ECS task sizes the state machines run on)."""
     return jobs_file(path).get("capacity") or {}
 
@@ -1563,7 +1565,7 @@ def plan(subpipeline: dict, env: dict) -> str:
 
 def dataset_codes(source: str) -> list[str]:
     """The Dataset Contracts a source states: the codes its records carry in the Stage."""
-    body = yaml.safe_load((ROOT / "sources" / source / "source.yaml").read_text()) or {}
+    body = yaml.safe_load((RULES.parent / "sources" / source / "source.yaml").read_text()) or {}
     return sorted(body.get("dataset_contracts") or {})
 
 
@@ -2208,7 +2210,7 @@ def publish_catalog_status(subpipeline: dict) -> str:
     if not env:
         return "not published: no catalog address and token configured"
     answer, error = run_catalog_status(
-        [*ENGINE, "rules", "catalog", "status", "--bookkeeping-run", run, "--root", str(ROOT / "rules")],
+        [*ENGINE, "rules", "catalog", "status", "--bookkeeping-run", run, "--root", str(RULES)],
         status_env(os.environ, worker_env(), env))
     return catalog_outcome(answer, error)
 
@@ -2226,7 +2228,7 @@ def publish_catalog_quality(subpipeline: dict) -> str:
     if not env:
         return "not published: no catalog address and token configured"
     answer, error = run_catalog_status(
-        [*ENGINE, "rules", "catalog", "publish", "--bookkeeping-run", run, "--root", str(ROOT / "rules")],
+        [*ENGINE, "rules", "catalog", "publish", "--bookkeeping-run", run, "--root", str(RULES)],
         status_env(os.environ, worker_env(), env), timeout=QUALITY_TIMEOUT)
     outcome = catalog_outcome(answer, error)
     return "quality results confirmed" if outcome.startswith("confirmed") else outcome

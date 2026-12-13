@@ -68,7 +68,8 @@ def pg_url(value):
     return urlunsplit(("postgresql", parsed.netloc, parsed.path, parsed.query, ""))
 
 
-EXPOSURE = Path(__file__).resolve().parents[3] / "destination" / "authorised_data_sharing.yaml"
+EXPOSURE = (Path(os.environ.get("EDGAR_RULES_ROOT") or Path(__file__).resolve().parents[3] / "install" / "rules").parent
+            / "destination" / "authorised_data_sharing.yaml")
 
 
 def exposed(path, layer):
