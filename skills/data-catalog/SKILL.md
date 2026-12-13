@@ -1,14 +1,14 @@
 ---
 name: data-catalog
-description: Model, qualify and publish understandable business domains, glossaries, assets and lineage through a replaceable catalog or visualization destination. Use for catalog work on any destination (a catalog's own mechanics are that catalog's skill, OpenMetadata's the openmetadata skill), catalog portability and missing semantic or lineage coverage.
+description: Define business domains, glossary projections, asset meaning and publication evidence for a replaceable catalog or renderer. Use for catalog semantics, portability or missing metadata coverage; the destination skill owns native publication and readback.
 ---
 
 # Data catalog
 
-Start with business meaning, not the destination's screens or object names.
-Keep one configuration-derived description of the data; a catalog and a separate
-visualization can project it at the same time. Changing a destination must not
-change the business meaning, processing rules or stable logical identities.
+Data Catalog owns the publication contract: the approved domains, glossary
+terms, assets and associations a steward should see, with stable logical
+identities and criteria for confirmation. Carry the same meaning to every
+catalog or renderer.
 
 ## Know the data, then the catalog
 
@@ -194,8 +194,8 @@ its Bookkeeping registration, worker support and run evidence are verified.
 
 ## Choose the catalog's own skill
 
-This skill is the top of the catalog work: the business meaning, the model and the publication outcomes, the same for every
-catalog. What it publishes to, and how, belongs to the destination's own skill, so more than one catalog can be supported:
+Give the selected destination the same business inventory and evidence
+requirements. Its skill owns native mapping, publication and readback:
 
 | Destination | Its skill (its API, native objects, publication, local server) |
 |---|---|
@@ -205,10 +205,12 @@ catalog. What it publishes to, and how, belongs to the destination's own skill, 
 Keep a catalog's mechanics out of this skill and its meaning out of the catalog's skill. Two catalogs side by side each keep
 their own mapping from a logical key to their native identity (PORTABILITY.md): neither is the sole place a definition lives.
 
-## Use the skill that owns the decision
+## Decisions, artifacts and handoffs
 
-The catalog projects meaning. It does not author it. Before writing a term, a
-class or a layer tag, read the owner and use its words:
+Take the approved model and vocabulary, checked source and quality
+configuration, and the [governed path and evidence gaps](../data-governance/SKILL.md#decisions-evidence-and-handoffs).
+Return a scoped inventory of logical identities, meanings, associations
+and required evidence. Resolve meaning in its owning configuration:
 
 - The words are `CONTEXT.md`. Changing a word is domain modeling.
 - Class, kind, code set and relationship type are
@@ -223,8 +225,10 @@ class or a layer tag, read the owner and use its words:
 - A load, a recovery or a resource limit is
   [data-operations](../data-operations/SKILL.md).
 
-Do not copy those skills into this one. A term the owner has not written stays
-unprojected. A class the data-modeling skill does not name stays untagged.
+Hand the inventory and its evidence limits to the selected destination.
+It returns what it sent and what native readback confirmed; Data Catalog
+judges which publication requirements that covers. An unwritten term stays
+unprojected and an undeclared class stays untagged.
 
 ## Show the flow without operational clutter
 
@@ -240,10 +244,10 @@ Keep data movement, transformation and control interactions visibly distinct.
 
 Give control links their own action labels; do not repeat data-stage names in
 the control lanes. Derive those actions from configuration and verified behavior.
-Show recorded evidence only when it exists and maps to the configured flow;
-label an unexecuted definition honestly. Route mismatches, execution checks,
-publication blocking, failures, retries, recovery and resource/log diagnostics to
-`data-operations`. The catalog explains the work; it does not become its runner.
+Show recorded evidence only when it matches the configured flow. Route
+execution gaps and recovery to [Data Operations](../data-operations/SKILL.md);
+route native mapping, publishing or readback gaps to the destination skill.
+An unexecuted definition remains a definition.
 
 ## Qualify one connected example first
 
