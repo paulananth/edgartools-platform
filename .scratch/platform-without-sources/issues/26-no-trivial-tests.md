@@ -24,5 +24,5 @@ grant to the administrator role) and is kept.
 
 - [x] Six trivial tests removed; `tests/architecture` and `test_ownership_readings.py` pass (101 tests) (2026-12-13 17:00 ET)
 - [x] `pyflakes` reports no unused import in the changed files (2026-12-13 17:00 ET)
-- [ ] ~~Audit the 303 Rust tests under `crates/`~~ deferred: not scanned; a different tool and a risky-reviewer diff
+- [x] The 303 Rust tests under `crates/` audited in ticket 27: none removed (2026-12-13 17:26 ET)
 - [x] Learning → skill: none
