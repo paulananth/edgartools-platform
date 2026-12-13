@@ -2,7 +2,7 @@
 # reported concept gives each line item. Rulings: ticket 38 (research 01
 # section 6, with the Fundamental Accounting Concepts' Try Order for cost of
 # revenue), ticket 42 (an `ifrs-full` list beside each `us-gaap` list; research
-# 04), skills/company-financials "Standard line items".
+# 04), arks/finance/skills/company-financials "Standard line items".
 #
 # The codes are RDM's `financial-line-items` (label, definition, period): its
 # periods are held equal to this file by company_line_item's refusals, its

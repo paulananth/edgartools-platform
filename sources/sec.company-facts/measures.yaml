@@ -1,5 +1,5 @@
 # The fundamental measures (ticket 47; the rulings of tickets 39 and 42 in
-# skills/company-financials/SKILL.md, "Measures"), built over silver's
+# arks/finance/skills/company-financials/SKILL.md, "Measures"), built over silver's
 # company_line_item into company_measure: one row per company, measure, fiscal
 # year and window. company_measure's spec reads each list below as a table.
 #

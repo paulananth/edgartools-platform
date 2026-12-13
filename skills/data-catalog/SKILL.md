@@ -218,8 +218,7 @@ class or a layer tag, read the owner and use its words:
   [refining-rules](../refining-rules/SKILL.md).
 - A check or a fix is [data-quality](../data-quality/SKILL.md).
 - Filed figures and fundamental measures are the financials skill. An
-  instrument's identifiers and listings are
-  [security-master](../security-master/SKILL.md).
+  instrument's identifiers and listings are the domain ark's security skill.
 - How a merge decides is [mdm-engineering](../mdm-engineering/SKILL.md).
 - A load, a recovery or a resource limit is
   [data-operations](../data-operations/SKILL.md).

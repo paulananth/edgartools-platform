@@ -22,7 +22,7 @@ commands over 368 filers once, with its final checks: every filed line item equa
 to a fact of its filing, every measure's inputs stored line items, no empty value
 without a reason, the hand-checked answer key equal. A rule changed after that
 proof is live only once its own change is proved
-([mdm-engineering](../mdm-engineering/SKILL.md), "Choose the cheapest proof").
+([mdm-engineering](../../../../skills/mdm-engineering/SKILL.md), "Choose the cheapest proof").
 
 ## Hard stops
 

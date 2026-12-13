@@ -339,7 +339,7 @@ every view the render names exists and every link test passes, or a test still f
 | Silver grain | Fact on the bus | Why it is its own fact |
 |---|---|---|
 | `company_fact`: one row per filed fact (company, taxonomy, concept, unit, period, filing). `sources/sec.company-facts/silver-company-fact.yaml` | Transaction fact. Every filed copy stays. | The event grain. Line items and measures are built from it and do not replace it. |
-| `company_line_item`: one row per company, line item and fiscal year. | Periodic snapshot. | Latest-filed standard line item. A different grain from the filed fact, and a different grain from a registration page's stated lines. Definitions stay in the company-financials skill. |
+| `company_line_item`: one row per company, line item and fiscal year. | Periodic snapshot. | Latest-filed standard line item. A different grain from the filed fact, and a different grain from a registration page's stated lines. Definitions stay in the domain ark's financials skill. |
 | `company_line_item_input`: one row per company, line item, fiscal year and input number. | Child of `company_line_item`. | The terms a computed figure was made from, or the cover-page count at its date. |
 | `company_measure`: one row per company, measure, fiscal year and window. | Periodic snapshot. | A measure over the line items, including a multi-year window. Semi-additive: one period at a time. |
 | `company_measure_input`: one row per company, measure, fiscal year, window, role and part. | Child of `company_measure`. | The figures a measure read. |

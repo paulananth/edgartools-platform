@@ -89,6 +89,22 @@ def test_a_file_outside_the_install_folders_is_refused(home):
         ark.install(home / "arks" / "finance", home / "install" / "rules")
 
 
+def test_an_arks_skills_are_read_where_they_are_and_never_installed(home):
+    write(home / "arks" / "finance" / "skills" / "invented-skill" / "SKILL.md", "---\nname: invented-skill\n---\n")
+
+    ark.install(home / "arks" / "finance", home / "install" / "rules")
+
+    assert installed(home) == {"rules/merge/policy.yaml", "sources/providers.yaml", "rules/arks.yaml",
+                               "rules/merge/kinds/company.yaml"}
+
+
+def test_a_file_named_skills_is_refused(home):
+    write(home / "arks" / "finance" / "skills", "")
+
+    with pytest.raises(ark.ArkError, match="skills sits outside"):
+        ark.install(home / "arks" / "finance", home / "install" / "rules")
+
+
 def test_an_ark_another_needs_and_an_unknown_ark_are_not_removed(home):
     rules = home / "install" / "rules"
     ark.install(home / "arks" / "finance", rules)
