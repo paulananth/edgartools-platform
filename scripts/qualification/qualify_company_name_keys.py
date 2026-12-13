@@ -11,7 +11,7 @@ import time
 
 import yaml
 from edgar_warehouse.mdm import names
-from edgar_warehouse.rules import source_engine
+from edgar_warehouse.rules import files, source_engine
 
 
 def sha(path):
@@ -50,7 +50,7 @@ def main():
     refs = refs[:args.limit]
     if len(refs) != args.limit or len({ref['key'] for ref in refs}) != args.limit:
         raise ValueError('Need requested distinct receipt-pinned main captures')
-    paths = [root / 'sources/sec.company/name-key.yaml', root / 'sources/gleif/name-key.yaml']
+    paths = [files.sources_root() / 'sec.company/name-key.yaml', files.sources_root() / 'gleif/name-key.yaml']
     contracts = [yaml.safe_load(path.read_text()) for path in paths]
     engines = [source_engine.SourceEngine(contract) for contract in contracts]
     pinned = [Path(__file__), Path(names.__file__), *source_engine.runtime_files(), *paths, receipts]

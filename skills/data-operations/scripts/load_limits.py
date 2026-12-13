@@ -182,14 +182,14 @@ def rules() -> tuple[int, dict[str, int]]:
 
     from edgar_warehouse.rules import files
 
-    store = files.combined(ROOT / "rules/load-jobs.yaml")["stores"][STORE]
+    store = files.combined(files.ROOT / "load-jobs.yaml")["stores"][STORE]
     return load_jobs.rule_workers(store), {step["name"]: step["workers"] for step in load_jobs.load_jobs()}
 
 
 def jobs() -> list[dict]:
     from edgar_warehouse.rules import files
 
-    rules = files.combined(ROOT / "rules/load-jobs.yaml")
+    rules = files.combined(files.ROOT / "load-jobs.yaml")
     return rules["subpipelines"] if "subpipelines" in rules else rules["steps"]
 
 

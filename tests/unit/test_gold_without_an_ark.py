@@ -9,7 +9,7 @@ from edgar_warehouse.rules import files
 
 
 def test_the_core_alone_renders_the_platform_facts_and_the_code_set_views(tmp_path, monkeypatch):
-    repo = files.ROOT.parent
+    repo = files.CHECKOUT
     shutil.copytree(repo / "rules", tmp_path / "rules")
     (tmp_path / "destination" / "gold").mkdir(parents=True)
     shutil.copyfile(repo / "destination" / "gold" / "gold.yaml", tmp_path / "destination" / "gold" / "gold.yaml")

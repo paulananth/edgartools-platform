@@ -30,9 +30,10 @@ from pathlib import Path
 from edgar_warehouse.control_contract import Blocked
 from edgar_warehouse.database_connections import store_engine
 from edgar_warehouse.rdm.store import RDM
+from edgar_warehouse.rules import files
 
 ROOT = Path(__file__).resolve().parents[2]
-PUBLISHED = ROOT / "rules" / "reference" / "published"
+PUBLISHED = files.ROOT / "reference" / "published"
 RELOAD = "load rdm use skills (operator, 2026-11-03, ticket 189)"
 
 # Per code set: the words that never change, and per version who made it, from what, and the words

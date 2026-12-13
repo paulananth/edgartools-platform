@@ -13,7 +13,7 @@ def _selected_path(root=None):
     if root is not None: return Path(root) / RELATIVE
     selected = files.ROOT / RELATIVE
     if selected.is_file(): return selected
-    shipped = files.BUNDLED if files.BUNDLED.is_dir() else Path(files.__file__).resolve().parents[2] / "rules"
+    shipped = files.BUNDLED if files.BUNDLED.is_dir() else files.INSTALL / "rules"
     return shipped / RELATIVE
 
 

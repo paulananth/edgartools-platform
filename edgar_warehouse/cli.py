@@ -51,6 +51,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["ark"]:
+        # An ark command starts alone: assembling runs before there is a rules folder to read.
+        from edgar_warehouse.ark import main as ark
+        return ark(argv[1:])
+    from edgar_warehouse.rules import files
+    try:
+        files.assembled_or_refuse()
+    except files.RulesFileError as error:
+        print(error, file=sys.stderr)
+        return 2
     if argv[:1] == ["bookkeeping"]:
         # Control starts alone: building the full parser would import MDM and
         # the other domains, which Bookkeeping must never load (to-do 20a).

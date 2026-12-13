@@ -25,12 +25,13 @@ from __future__ import annotations
 
 import argparse
 import re
+import os
 import sys
 from pathlib import Path
 
 import yaml
 
-RULES = Path(__file__).resolve().parents[4] / "rules"
+RULES = Path(os.environ.get("EDGAR_RULES_ROOT") or Path(__file__).resolve().parents[4] / "install" / "rules")
 SOURCES = RULES.parent / "sources"  # the managed mirror record is part of the source mapping
 MANAGED = SOURCES / "managed-mirror.yaml"
 EXPOSURE = SOURCES.parent / "destination" / "authorised_data_sharing.yaml"
