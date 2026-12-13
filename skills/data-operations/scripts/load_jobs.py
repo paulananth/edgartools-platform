@@ -1489,7 +1489,7 @@ def status_inputs() -> tuple[Path, str | None, str]:
 
 def forced_at() -> str:
     """The time (UTC, the engine's `--as-of` form) a forced load is named by: taken once, so every attempt of it names one run."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def carried(subpipelines: list[dict], capacity: str = "local") -> tuple[int, str]:
@@ -1535,7 +1535,7 @@ def arguments(subpipeline: dict) -> list[str]:
         # source's quarters each publish their own), so each delivery's revision is the forced time and its place in the
         # file (`capture_folders.revision`). The place has a fixed width, so a later forced load ranks above an earlier one
         # however many dated folders add deliveries, and a folder captured after a forced load ranks above it.
-        at = datetime.strptime(os.environ[FORCE], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        at = datetime.fromisoformat(os.environ[FORCE]).astimezone(timezone.utc)
         args += ["--force", "--as-of", os.environ[FORCE], "--revision", str(capture_folders.revision(at, subpipeline.get("position", 0)))]
     return args
 
