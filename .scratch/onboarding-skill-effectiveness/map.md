@@ -128,6 +128,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [refining-rules: Make the entrypoint executable](issues/33-refining-rules-entrypoint.md): Route one configured part from pinned evidence through a scoped Rules and workbook check to Data Operations' exact-version proof.
 - [refining-rules: Make progress resumable](issues/34-refining-rules-resume.md): Keep baseline and candidate proof separate in the shared source log; reopen the first affected action and route unchanged checked work to its next owner.
 - [refining-rules: Specify generic verification](issues/35-refining-rules-generic-verification.md): One pinned capture proved the mapping and quality delta, issued-identifier review on a miss, and zero-work replay of both candidates on their original stores.
+- [refining-rules: Measure effectiveness](issues/36-refining-rules-effectiveness.md): Both guidance revisions met the four decision bars; revised responses missed the timing guardrail on two of three matched cases. Live execution and rollback were not measured.
 
 ## Not yet specified
 
