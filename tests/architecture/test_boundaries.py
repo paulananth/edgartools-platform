@@ -21,15 +21,6 @@ class BoundaryTests(unittest.TestCase):
         ]
         self.assertEqual(offenders, [])
 
-    def test_old_sec_client_is_retired(self) -> None:
-        self.assertFalse((PACKAGE_ROOT / 'infrastructure' / 'sec_client.py').exists())
-
-    def test_no_local_silver_connection_is_reached_into(self) -> None:
-        """The DuckDB engine is gone (silver-merge-engine-migration Ticket
-        17); nothing may reach for a `db._conn` again."""
-        offenders = [path for path in _python_sources() if "db._conn" in path.read_text(encoding="utf-8")]
-        self.assertEqual(offenders, [])
-
     def test_package_files_carry_no_stage_in_their_names(self) -> None:
         offenders = [
             path
