@@ -9,7 +9,7 @@ staffing, deployment or a new approval hierarchy. The lifecycle and skills
 coverage are explained in the repository README.
 
 Skill availability follows the maintained [role map](../../../skills/README.md#lifecycle-role-map)
-at `369b09f3ff4054a5dc02a61b1d1f8556c382939d`; the candidate pins that evidence.
+at `15965afcbe0d51b16a878bf58e4957279c9f7966`; the candidate pins that evidence.
 The Data Engineer branch contains MDM Engineering, which contains the refining
 rules subworkflow. These two nested entries describe skill ownership, not
 additional employee reporting lines.

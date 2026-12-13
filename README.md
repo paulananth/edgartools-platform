@@ -1,16 +1,18 @@
-# EdgarTools Platform
+# Bezalel data platform
 
 **Turn captured financial data into consistent identities, traceable facts and
-discoverable datasets.** EdgarTools Platform helps people and agents understand
+discoverable datasets.** Bezalel helps people and agents understand
 what a source contains, agree how to interpret it, and produce data whose origin
 and processing decisions can be explained.
 
 The platform combines **master data management (MDM)**, **reference data
-management (RDM)**, source-shaped **silver tables**, and a **Data Catalog**.
-Source definitions cover SEC EDGAR, IAPD Form ADV and GLEIF, with captured
-OpenFIGI answers supporting security-identifier enrichment. The engine and
-workflows are configured through versioned rules. The platform ends at
-silver; gold and dashboards are later work.
+management (RDM)**, source-shaped **silver tables**, a **Data Catalog** and
+**Gold**, the views consumers read in Snowflake. The engine and workflows are
+configured through versioned rules. The platform itself is the **core**, which
+names no domain; a domain is an **ark** installed beside it. The one ark in this
+repository is the **finance ark**: its sources cover SEC EDGAR, IAPD Form ADV and
+GLEIF, with captured OpenFIGI answers supporting security-identifier enrichment
+([the core and its arks](CONTEXT.md#the-core-and-its-arks)).
 
 ## For executives: what this delivers
 
@@ -23,12 +25,14 @@ silver; gold and dashboards are later work.
 | Recover interrupted processing | Bookkeeping freezes the work, manages leases and retries, and requires independent read-back verification. |
 | Avoid unnecessary reprocessing | Change Journal evidence lets processing skip a file already handled with the same rules and shared inputs. |
 
-**Current scope:** configured reading and mastering run through the
-`bezalel` command and independent workers. Local PostgreSQL is used
-for qualification; hosted PostgreSQL is the operational store target. Source
-qualification, operator activation and cloud deployment are separate gates.
-The configured workers' AWS launch configuration and automated silver pipeline
-landing remain integration work.
+**Current scope:** configured reading, mastering and silver landing run through
+the `bezalel` command and independent workers. Local PostgreSQL is used for
+qualification; the hosted operational store is PostgreSQL on Snowflake (Snowflake
+Postgres or Databricks Lakebase), loaded on AWS. One managed mirror copies the
+MDM, RDM and silver tables its record lists into Snowflake, and Gold is dbt views
+over that mirror ([hosted mirroring](skills/data-platform/HOSTED-MIRRORING.md)).
+Source qualification, operator activation and cloud deployment are separate
+gates.
 
 **Reading paths:** [Sources](#sources-in-the-repository) · [Architecture](#architecture) · [Roles and skills](#data-organization-and-skills-by-role) · [Skills](#how-the-skills-work)
 · [Onboard a source](#onboard-a-brand-new-data-source) · [Rules guide](#rules-an-easy-guide) · [MDM implementation](#implementing-and-operating-mdm)
@@ -37,28 +41,34 @@ landing remain integration work.
 
 ## Sources in the repository
 
-These definitions make up the **finance ark**, the collection of kinds and sources installed beside the core ([the core and its arks](CONTEXT.md#the-core-and-its-arks)). There are **nine source definitions and 13 Dataset Contracts**. A source folder
-describes a feed; a Dataset Contract describes one record type mapped from it.
-One provider or captured delivery can therefore support several contracts.
+These definitions make up the **finance ark**, the collection of kinds and sources installed beside the core. There are **23 source definitions and 22 Dataset Contracts**
+under [arks/finance/sources](arks/finance/sources). A source folder describes a feed; a
+Dataset Contract describes one record type mapped from it. One provider or
+captured delivery can therefore support several contracts, and a source that only
+fills silver tables (company facts, filings, IPOs, prospectuses, registrations
+and 13F filings) declares none.
 
 | Source definition | What its rules describe |
 | --- | --- |
-| [SEC Company submissions](sources/sec.company/source.yaml) | Company evidence and identity from SEC submissions documents. |
-| [SEC Person submissions](sources/sec.submissions.person/source.yaml) | Person evidence from the same submissions family, under separate classification and mapping rules. |
-| [GLEIF](sources/gleif/source.yaml) | Legal-entity evidence, accounting-parent relationships and reporting exceptions. |
-| [IAPD Form ADV](sources/iapd.adv/source.yaml) | Adviser filings and custodians mapped to Company identities; custody amounts remain separate facts. |
-| [SEC ownership, Forms 3/4/5](sources/sec.ownership/source.yaml) | Reporting-owner identities and dated links to issuers. Transaction-table and pipeline work have separate qualification requirements. |
-| [SEC 13F information tables](sources/sec.thirteenf.securities/source.yaml) | Security evidence keyed by CUSIP, keeping the filed issuer name and security title. |
-| [SEC N-PORT registrants](sources/sec.nport.registrant/source.yaml) | Filing registrants mapped to Company by CIK, retaining the latest filing's name and address together. |
-| [SEC N-PORT securities](sources/sec.nport.security/source.yaml) | Security evidence through separate CUSIP and ISIN-only Dataset Contracts. |
-| [SEC N-PORT fund series](sources/sec.nport.fund/source.yaml) | Fund Structure evidence by SEC series ID and eligible LEI, keeping the registrant CIK as a lookup reference. |
+| [SEC Company submissions](arks/finance/sources/sec.company/source.yaml) | Company evidence and identity from SEC submissions documents. |
+| [SEC Person submissions](arks/finance/sources/sec.submissions.person/source.yaml) | Person evidence from the same submissions family, under separate classification and mapping rules. |
+| [GLEIF](arks/finance/sources/gleif/source.yaml) | Legal-entity evidence, accounting-parent relationships and reporting exceptions. |
+| [IAPD Form ADV](arks/finance/sources/iapd.adv/source.yaml) | Adviser filings and custodians mapped to Company identities; custody amounts remain separate facts. |
+| [SEC ownership, Forms 3/4/5](arks/finance/sources/sec.ownership/source.yaml) | Reporting-owner identities and dated links to issuers. Transaction-table and pipeline work have separate qualification requirements. |
+| [SEC 13F information tables](arks/finance/sources/sec.thirteenf.securities/source.yaml) | Security evidence keyed by CUSIP, keeping the filed issuer name and security title. |
+| [SEC N-PORT registrants](arks/finance/sources/sec.nport.registrant/source.yaml) | Filing registrants mapped to Company by CIK, retaining the latest filing's name and address together. |
+| [SEC N-PORT securities](arks/finance/sources/sec.nport.security/source.yaml) | Security evidence through separate CUSIP and ISIN-only Dataset Contracts. |
+| [SEC N-PORT fund series](arks/finance/sources/sec.nport.fund/source.yaml) | Fund Structure evidence by SEC series ID and eligible LEI, keeping the registrant CIK as a lookup reference. |
+| [SEC N-CEN](arks/finance/sources/sec.ncen.fund/source.yaml) (registrant, fund, adviser, class, director and compliance officer sources) | Fund series, registrants, advisers, share classes and officers reported on Form N-CEN; each source is its own folder. |
+| [IAPD Form ADV funds](arks/finance/sources/iapd.adv.fund/source.yaml) | Private funds an adviser reports. |
+| Silver-only sources: [company facts](arks/finance/sources/sec.company-facts), [filings](arks/finance/sources/sec.filing), [IPOs](arks/finance/sources/sec.ipo), [prospectuses](arks/finance/sources/sec.prospectus), [registrations](arks/finance/sources/sec.registration), [13F filings](arks/finance/sources/sec.thirteenf.filings) | Source-shaped silver tables; they master nothing. |
 
 N-PORT's registrant, fund series and held security describe different subjects.
 They do not become one identity because they appear in the same filing. The
 current Fund rules leave the subfund relationship for later evidence of its
 start date; they do not infer it from the registrant CIK alone.
 
-[OpenFIGI](sources/openfigi/source.yaml) masters Securities from captured
+[OpenFIGI](arks/finance/sources/openfigi/source.yaml) masters Securities from captured
 mapping answers: each answer carries the CUSIP or ISIN asked and every listing's
 FIGI, so N-PORT's and 13F's records join the same Security by any of them.
 
@@ -75,8 +85,9 @@ should happen; workers do the work; stores retain and enforce the result.**
 ![Processing and durable data architecture](docs/diagrams/project-architecture/processing.svg)
 
 The configured processing path starts with captured files.
-Destinations show responsibilities: RDM publication and silver landing are
-explicit workflows, not an automated branch from every reading.
+Destinations show responsibilities: MDM, RDM and silver are the stores a load
+writes; the managed mirror copies their listed tables to Snowflake, where Gold
+is dbt views over the mirror.
 
 ### Project architecture views
 
@@ -86,7 +97,7 @@ or source readiness. Download an HTML viewer and open it locally for interactive
 exploration; GitHub displays the SVG previews below.
 
 **Processing and durable data** — captured evidence, the source engine, mastering,
-relational silver and agent context.
+relational silver, the managed mirror, Gold and agent context.
 
 ![Processing and durable data architecture](docs/diagrams/project-architecture/processing.svg)
 
@@ -120,12 +131,14 @@ load preparation, Bookkeeping, its workers, and the Change Journal.
    produce one record per declared key across a complete input set.
 5. **Land the appropriate result.** MDM holds identities and relationships;
    RDM holds approved code sets, hierarchies and crosswalks; silver holds
-   source-shaped rows with links to MDM where available. A source may need
-   several of these destinations.
+   source-shaped rows with links to MDM where available, and derived silver
+   tables (line items, measures) are built from other silver tables as their
+   specs declare. A source may need several of these destinations.
 6. **Check and expose it.** Each worker reads back what it wrote and reports
    its checks; Bookkeeping then completes the unit. MDM publishes
-   committed changes to consumers. The Data Catalog exposes metadata, and
-   the `context` command exposes bounded answers from the data stores.
+   committed changes to consumers, the managed mirror carries the final tables
+   to Snowflake for Gold, the Data Catalog exposes metadata, and the `context`
+   command exposes bounded answers from the data stores.
 
 ### Control and storage
 
@@ -137,9 +150,10 @@ transformation steps. Their PostgreSQL stores have separate ownership and roles.
 | **Rules** | Versioned contracts and policies, test evidence, approval and activation records. A YAML file alone grants no execution authority. |
 | **Bookkeeping** | Frozen work manifests, dependencies, leases, retries, verification and run completion. A worker report alone cannot complete a unit. |
 | **Change Journal** | Durable processing and delivery evidence. Application code uses it to decide whether a file needs processing; the journal does not interpret source fields or schedule work. |
-| **MDM** | Source evidence, stable identities, bindings, field provenance, relationships, decisions, history and publication intent. |
+| **MDM** | Source evidence, stable identities, bindings, field provenance, relationships, decisions and history. |
 | **RDM** | Code meanings, published versions, code hierarchies and crosswalks. Readings can pin an exact published version. |
 | **Silver** | Registered table specifications and source-shaped rows. Unmastered rows retain their source key and an empty MDM link; links can be refreshed later. |
+| **Managed mirror and Gold** | One Snowflake copy of the final MDM, RDM and silver tables its record lists, kept current by Snowflake; Gold is the dbt views consumers read, built only over mirrored tables. |
 
 Bookkeeping answers **“Where did this run stop?”** Change Journal evidence
 helps answer **“Has this file already been processed under these inputs?”**
@@ -153,7 +167,7 @@ A changed reading or shared input requires processing again; an explicit
 | **Rust** | Generic configured computation. Implemented native paths include reading, projection, coercion, validation, combination, reduction, accepted identity replay and field-ranking kernels. |
 | **Python** | CLI, orchestration, integrations, database clients, retries, verification and custom functions. Some matching, relationship and value-materialization work remains Python; the responsibility map distinguishes current owners from proposed ports. |
 | **PostgreSQL** | Durable storage, indexed retrieval, constraints, transactions, lease/freshness checks and history. It validates conditions against authoritative shared state before committing. |
-| **AWS S3** | Immutable captured objects and warehouse/export objects for the AWS path. |
+| **AWS** | Captured objects in S3; a hosted load runs on AWS Step Functions with one Fargate task from the one loader image in ECR. |
 
 The rule is **prepare in code; validate and commit at the destination**.
 See the [runtime responsibility map](docs/architecture/runtime-responsibilities.md)
@@ -208,7 +222,7 @@ required evidence, outputs and approval gates. The agent follows the guide;
 the CLI and workers execute the processing. Skills make the workflow repeatable
 without giving an agent authority to approve its own findings or activate rules.
 
-The repository provides **26 skill entry points**. The descriptions below
+The repository provides **34 skills**: 32 core skills in [skills](skills) and 2 domain skills in the finance ark. The descriptions below
 summarize when to use each guide; the linked skill owns its detailed procedure
 and boundaries. `refining-rules` is the compatible entry point for the procedure
 inside MDM Engineering.
@@ -225,6 +239,8 @@ inside MDM Engineering.
 | [mdm-engineering](skills/mdm-engineering/SKILL.md) | Owns MDM implementation and refinement: configuration-first changes, shared merge behavior, storage adapters, migrations and qualification. Adds engine code only for a demonstrated capability gap. |
 | [MDM Engineering → refining-rules](skills/refining-rules/SKILL.md) | An MDM Engineering subworkflow for existing feeds: measure mapping, quality, matching and survivorship changes on pinned evidence, regenerate Mapping Documents and follow testing, approval and activation gates. |
 | [sql-writer](skills/sql-writer/SKILL.md) | Renders portable table definitions, migrations and queries for the selected database using SQLAlchemy or SQLGlot. Keeps dialect differences out of copied business logic. |
+| [adaptive-profiling](skills/adaptive-profiling/SKILL.md) | Chooses how deeply to profile a data set and when to stop, reporting each number as measured, sampled or estimated. Data profiling, data science and data engineering call it. |
+| [testing](skills/testing/SKILL.md) | Chooses and writes the tests a change needs, starts watchers and copies files safely. |
 
 ### Execution, operations and access
 
@@ -235,6 +251,8 @@ inside MDM Engineering.
 | [bookkeeping](skills/bookkeeping/SKILL.md) | Controls declared work, frozen inputs, leases, checkpoints, retries and verified completion. Workers execute and verify their own work; Bookkeeping does not interpret source data. |
 | [change-journal](skills/change-journal/SKILL.md) | Maintains durable event and receipt evidence, including processing identity used to recognize unchanged inputs. Guides initialization, migration, delivery inspection and producer-controlled recovery; does not schedule work. |
 | [database-monitoring](skills/database-monitoring/SKILL.md) | Reads hosted PostgreSQL performance, locks, long transactions, costly statements and sanitized server logs. Reports bottlenecks through diagnostic logins without changing settings or stopping sessions. |
+| [load-monitoring](skills/load-monitoring/SKILL.md) | Watches a running load and reports its progress and failures. |
+| [performance-tuning](skills/performance-tuning/SKILL.md) | Estimates how long a load, build or query will take before it starts, and speeds up a slow one from measurements. |
 | [production-support](skills/production-support/SKILL.md) | Produces bounded incident and efficiency diagnoses from run evidence, telemetry and logs, with architecture and security consultation. Recommends recovery or optimization without inventing a continuously running agent. |
 | [aws-snowflake-operations](skills/aws-snowflake-operations/SKILL.md) | Guides this platform's AWS and Snowflake administration: target selection, Terraform, hosted stores, credit usage, ECR images and deployment procedures. Required before related infrastructure commands. |
 | [access-audit](skills/access-audit/SKILL.md) | Independently assesses permissions and access controls using read-only evidence. Produces PASS/FAIL/NOT_TESTED findings and a coverage matrix; remediation belongs to the platform's operations owner. |
@@ -246,11 +264,13 @@ inside MDM Engineering.
 | [data-governance](skills/data-governance/SKILL.md) | Defines which evidence, processing steps and checks belong on a trusted source-to-output lineage path. Separates configured intent from completed, verified processing. |
 | [data-catalog](skills/data-catalog/SKILL.md) | Organizes business domains, glossary terms, assets and lineage into understandable, configuration-derived descriptions. Keeps business meaning independent of the chosen catalog or visualization destination. |
 | [openmetadata](skills/openmetadata/SKILL.md) | Publishes, repairs and reads back the platform's catalog in OpenMetadata. Owns destination-specific API mechanics; business definitions remain with Data Catalog and lineage policy with Data Governance. |
+| [openmetadata-deploy](skills/openmetadata-deploy/SKILL.md) | Deploys the OpenMetadata server the catalog is published to. |
+| [mdm-data-publication](skills/mdm-data-publication/SKILL.md) | Selects and verifies the exact governed MDM outputs for operational and analytical consumers. |
 | [auto-ontology](skills/auto-ontology/SKILL.md) | Guides AutoOntology setup, reset and qualification as a read-only semantic consumer of permitted MDM, RDM and Silver tables. Preserves store authority, table-scope controls and existing inference permissions. |
 | [auto-ontology-product-query](skills/auto-ontology-product-query/SKILL.md) | Builds and qualifies business-question workflows over configured data products in AutoOntology Chat/MCP. Checks product scope, definitions, joins, generated SQL, answers and unsupported-question behavior. |
 | [semantic-views](skills/semantic-views/SKILL.md) | Drafts, certifies and deploys Explore-only Snowflake semantic views for one approved Gold fact grain. Defines dimensions, joins, facts, metrics and verified questions without multiplying that grain. |
 
-### Domain rules and learning
+### Domain rules, progress reporting and learning
 
 | Skill | Description |
 | --- | --- |
@@ -258,6 +278,8 @@ inside MDM Engineering.
 | [company-financials](arks/finance/skills/company-financials/SKILL.md) | Defines reported financial figures, fiscal-year identity, year-end changes, standard line items and fundamental measures. Consult before changing financial mappings, calculations or interpretation. |
 | [data-engineering-fundamentals](skills/data-engineering-fundamentals/SKILL.md) | Teaches pipeline, ETL, storage, SQL, batch/streaming, scheduling and parallel/cloud computing concepts. A learning guide for understanding data engineering rather than an operational runbook. |
 | [data-scientist](skills/data-scientist/SKILL.md) | Guides dataset preparation, exploration, visualization, experimentation and prediction, including A/B tests, forecasting and clustering. General analysis guidance rather than a production ML deployment workflow. |
+| [agent-progress](skills/agent-progress/SKILL.md) | Reports verified milestones and results in the conversation for any workflow. |
+| [agent-progress-visuals](skills/agent-progress-visuals/SKILL.md) | Designs clear, accessible visual feedback for AI-agent activity. |
 
 In practice, a new feed follows **profile → model → map and check → test →
 approve → activate → run and verify**. The Mapping Document is a generated
@@ -289,7 +311,7 @@ gets its own onboarding and source folder.
    order: master data first, then required reference data, then transaction
    tables and separate relationships in silver. Metadata parts go to Bookkeeping.
 3. **Name the feed and define its contracts.** Create
-   `sources/<source>/source.yaml`. Declare how to read the capture and
+   `arks/<ark>/sources/<source>/source.yaml`. Declare how to read the capture and
    how each record type maps to a master kind: record key, identity identifiers,
    cross-references, fields, relationships and source time. State whether
    the delivery is full or incremental; absence from a later file does not by
@@ -303,20 +325,22 @@ gets its own onboarding and source folder.
 5. **Make the rules readable to stewards.** Generate the source's Mapping
    Document, and the kind's workbook when its rules changed. Reconcile steward
    feedback with the YAML and regenerate the workbook. Preview the Data Catalog
-   from the files. From a checkout, after writing the new contract, the commands
-   below use an invented source name that you replace with your real folder name:
+   from the files. From a checkout, first run `bezalel ark assemble`, which
+   builds the install from the core and every ark. The commands below use an
+   invented source name that you replace with your real folder name:
 
    ```bash
-   bezalel rules mapdoc write --root rules --only example.register
-   bezalel rules mapdoc check --root rules
-   bezalel rules catalog plan --root rules
+   bezalel ark assemble
+   bezalel rules mapdoc write --only example.register
+   bezalel rules mapdoc check
+   bezalel rules catalog plan
    ```
 
-   For an installed bundle, use the writable folder set in `BEZALEL_RULES_ROOT`
-   instead of `rules`. These commands generate or inspect metadata; they do not
+   For an installed bundle, the writable folder set in `BEZALEL_RULES_ROOT` is
+   the rules root. These commands generate or inspect metadata; they do not
    approve or activate processing. Add the approved profiling summary as
    `profile.yaml` when publishing the part's silver and reference-data metadata.
-6. **Check and load.** The files under `rules/` are the rules: `rules check` accepts them offline, and
+6. **Check and load.** The files of the install are the rules: `rules check` accepts them offline, and
    `bezalel load` registers them in MDM, then prepares, submits and drives each bundle of a capture.
    Load into a disposable store first and read the counts
    ([check and load](skills/data-onboarding/LOAD.md)). Nothing is saved, approved or activated before a run.
@@ -348,11 +372,11 @@ They answer different questions; one rule should not silently answer another.
 | How do we read this file? | The source's `read:` block or accompanying reading YAML | Locate records and extract typed fields from the captured format. |
 | What does a row mean? | Dataset Contracts under `dataset_contracts:` in `source.yaml` | Name its kind, record key, identifiers, fields, links and time. |
 | Is a value usable? | `quality.yaml` | Apply declared fixes, check the result and report what was set aside or withheld. |
-| Do records describe the same subject? | The source's `merge.yaml` (its matching rules), under the kind in `rules/merge/kinds/<kind>.yaml` | Approved matching rules use identity evidence; lookup references alone do not join records. |
-| Which source supplies a field? | Each source's `rank` in its `merge.yaml` (the lower wins), which `rules/ranking.yaml` may override | Rank eligible source values after identity has been resolved. |
-| Is an identifier well formed, and may it decide identity? | `rules/identifiers/` and the kind's Identifier Contracts | Format validation and identity authority are separate requirements. |
-| What do codes and links mean? | `rules/reference/`, pinned reference versions, including the relationship types (RDM code set `mdm-relationship-types`) | Give values and relationship types a shared, explicit meaning. |
-| What runs, and when is it complete? | The source's `bookkeeping` section or `rules/pipelines/<pipeline>/pipeline.yaml` | Declare worker steps, dependencies, checks and completion requirements. |
+| Do records describe the same subject? | The source's `merge.yaml` (its matching rules), under the kind in `arks/<ark>/rules/merge/kinds/<kind>.yaml` | Approved matching rules use identity evidence; lookup references alone do not join records. |
+| Which source supplies a field? | Each source's `rank` in its `merge.yaml` (the lower wins), which the install's `ranking.yaml` may override | Rank eligible source values after identity has been resolved. |
+| Is an identifier well formed, and may it decide identity? | `arks/<ark>/rules/identifiers/` and the kind's Identifier Contracts | Format validation and identity authority are separate requirements. |
+| What do codes and links mean? | `arks/<ark>/rules/reference/`, pinned reference versions, including the relationship types (RDM code set `mdm-relationship-types`) | Give values and relationship types a shared, explicit meaning. |
+| What runs, and when is it complete? | The source's `bookkeeping` section or `arks/<ark>/rules/pipelines/<pipeline>/pipeline.yaml` | Declare worker steps, dependencies, checks and completion requirements. |
 
 ### Example: choose a field winner without changing identity
 
@@ -401,9 +425,9 @@ contract's declared reasons; a rejected record must remain visible in the report
   [refining-rules](skills/refining-rules/SKILL.md) for changes to an existing feed.
 
 For a concrete example, read the
-[Company source contract](sources/sec.company/source.yaml),
-its [quality rules](sources/sec.company/quality.yaml) and
-the [Company merge policy](rules/merge/kinds/company.yaml) together. The
+[Company source contract](arks/finance/sources/sec.company/source.yaml),
+its [quality rules](arks/finance/sources/sec.company/quality.yaml) and
+the [Company merge policy](arks/finance/rules/merge/kinds/company.yaml) together. The
 [contract reference](skills/data-onboarding/REFERENCE.md) explains the full language.
 
 ## Implementing and operating MDM
@@ -494,7 +518,7 @@ to MDM. Reference changes retain approval, access controls and version history.
 explainable fields and relationships.** Reading a file, joining tables and
 mastering an identity are different operations.
 
-![Mastering: evidence, identity decisions, field selection and verified publication](docs/diagrams/mastering-flow.svg)
+![Mastering: evidence, identity decisions, field selection and verified read-back](docs/diagrams/mastering-flow.svg)
 
 [PNG](docs/diagrams/mastering-flow.png) ·
 [Mermaid source](docs/diagrams/mastering-flow.mmd) ·
@@ -531,18 +555,19 @@ Ambiguous records stay unbound or go to a steward for review.
    approved name rules follow where applicable. The proposal names the
    evidence and pinned policy it relies on.
 3. **Merge.** `mastering.merge` takes the prepared records one file at a
-   time under one database lock, finds or creates each master, and commits
-   the file with its masters, identifiers and reviews. A retry skips a file
-   already committed.
-4. **Read what changed.** A reader pulls the masters changed after its own
-   checkpoint. Nothing is pushed or stored for delivery.
+   time under the kind's database lock, finds or creates each master, and
+   commits the file with its masters, identifiers and reviews. A retry skips a
+   file already committed, and the Change Journal records each merged batch.
+4. **Check and read what changed.** The worker's check reads the committed rows
+   back and compares them with the receipt. A reader pulls the masters changed
+   after its own checkpoint. Nothing is pushed or stored for delivery.
 
 The Merge Stage is the only writer of master state. It recomputes the affected
 identities and the links requiring revalidation, rather than loading every
-record in a connected network. A durable batch key makes a retry return the
-existing result instead of applying the business effect again. Publication
-intent is committed with the master; delivery is subsequently verified and
-recoverable, rather than a distributed transaction across all stores.
+record in a connected network. Each file commits in one transaction, so a retry
+skips what is already committed and never applies a file's effect twice. The
+Change Journal records each merged batch, and the worker's check reads the
+committed rows back before Bookkeeping completes the unit.
 
 ### The model today
 
@@ -619,10 +644,10 @@ See the [catalog implementation](bezalel/rules/catalog.py),
 
 For local development, use
 [Shared PostgreSQL initialization](docs/local-agent-testing.md). Agents share
-one server containing MDM, RDM, Rules, Bookkeeping and the Change Journal.
-Initialization excludes silver by default and provisions worker
-access. Separate data copies are for disruptive tests
-or recovery; reinitialization preserves existing data.
+one server containing MDM, RDM, Rules, Bookkeeping, the Change Journal and
+silver. Initialization provisions worker access; `--no-silver` leaves silver
+out. Separate data copies are for disruptive tests or recovery;
+reinitialization preserves existing data.
 
 Before loading retained captures, follow the
 [initial and daily source-load sequence](docs/initial-and-daily-source-load.md).
@@ -641,7 +666,8 @@ Once installed, these commands let you inspect the interface and metadata plan:
 ```bash
 bezalel --help
 bezalel doctor
-bezalel rules catalog plan --root rules
+bezalel ark assemble
+bezalel rules catalog plan
 bezalel workers describe mdm.prepare
 bezalel workers describe mastering.merge
 ```
@@ -657,10 +683,10 @@ declared unit to be verified and the run finalized.
 | Area | Implementation and remaining boundary |
 | --- | --- |
 | **Configured source reading** | Rust behind the Python `SourceEngine` facade. XML, JSON, JSON Lines, CSV and Parquet, supported archive/envelope forms, and declared streaming paths; see [READING](skills/data-platform/READING.md). Unsupported formats need a qualified Python custom step. |
-| **Current source definitions** | The [source inventory](#sources-in-the-repository) includes submissions, GLEIF, ADV, ownership, 13F and N-PORT registrant/Security/Fund Structure definitions. Qualification differs by feed; a definition is not activation evidence. |
+| **Current source definitions** | The [source inventory](#sources-in-the-repository) lists the finance ark's 23 sources. Qualification differs by feed; a definition is not activation evidence. |
 | **Live capture** | `provider.capture` has offline HTTPS JSON qualification. Company still selects `artifact.copy`; live acquisition and continuation integration are separate work. See [configured capture](docs/configured-capture.md). |
-| **Silver landing** | Explicit local PostgreSQL registration, landing and MDM-ID refresh commands exist. Automated landing through a declared pipeline still requires a verified worker. |
-| **AWS execution** | A hosted load runs on AWS Step Functions with one Fargate task ([hosted loads](skills/data-operations/HOSTED-LOADS.md#where-a-load-runs)); it is not scheduled. |
+| **Silver landing** | Silver workers land rows and derive tables as a load's steps; `deploy-silver.sh` registers every committed table spec on a store and prints each as created, recorded or unchanged. |
+| **AWS execution** | A hosted load runs on AWS Step Functions with one Fargate task ([hosted loads](skills/data-operations/HOSTED-LOADS.md#where-a-load-runs)); it is not scheduled. The image build publishes to ECR itself. |
 
 Terraform separates passive infrastructure from access control. Administrators
 provision infrastructure; application rollout uses the deployer principal;
@@ -675,17 +701,18 @@ root is the [load machine](infra/terraform/README.md#the-load-machine). The one 
 | --- | --- |
 | [CONTEXT.md](CONTEXT.md) | Business vocabulary, identity and relationship meanings. |
 | [skills](skills) | Versioned agent workflows and operating guides. |
-| [rules](rules) | Source contracts, quality rules, mastering policies and pinned reference data. |
+| [rules](rules) | The core's rules: shared lists and settings that name no domain. |
+| [arks](arks) | Domain arks; [arks/finance](arks/finance) holds the finance sources, kinds, rules, code sets and Gold objects. |
 | [Runtime responsibility map](docs/architecture/runtime-responsibilities.md) | Current Rust/Python/database ownership and migration prerequisites. |
 | [Combining and reducing extracts](skills/data-platform/COMBINING.md) | Configured joins, collections and complete-set reduction. |
 | [crates/source-contract](crates/source-contract) | Generic Rust engine, reached through Python callers. |
 | [bezalel/workers](bezalel/workers) | External workers, each with the check of its own result. |
 | [MDM specifications](docs/specs/mdm/README.md) | Identity, evidence, merge, publication and recovery contracts. |
 | [RDM specification](docs/specs/rdm/spec.md) | Code sets, approved versions, hierarchies and crosswalks. |
-| [bezalel/silver_writer](bezalel/silver_writer) | PostgreSQL silver landing and MDM-ID links. |
+| [bezalel/silver_writer](bezalel/silver_writer) | Silver landing, derived tables and MDM-ID links. |
 | [packages](packages) | Separately owned data bundle, Bookkeeping and Change Journal distributions. |
 | [infra/terraform](infra/terraform) | AWS infrastructure and access roots. |
-| [infra/snowflake](infra/snowflake) | The hosted MDM store on Snowflake Postgres. |
+| [infra/snowflake](infra/snowflake) | The hosted MDM store on Snowflake Postgres and the managed mirror. |
 | [tests](tests) | Unit, architecture, MDM, engine and PostgreSQL acceptance evidence. |
 
 Before contributing, read [AGENTS.md](AGENTS.md). Use a dedicated runtime branch

@@ -2,13 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "EdgarTools — rules, work control and verification",
+    "title": "Bezalel — rules, work control and verification",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "docs/diagrams/project-architecture/work-control.html",
     "repository": {
       "url": "https://github.com/paulananth/edgartools-platform",
-      "revision": "8bbeb9981a695a8baea6cddd520cc6cbb78dd5e8"
+      "revision": "15965afcbe0d51b16a878bf58e4957279c9f7966"
     }
   },
   "components": [
@@ -80,8 +80,8 @@
         },
         {
           "path": "bezalel/rules/files.py",
-          "line": 247,
-          "end_line": 263
+          "line": 355,
+          "end_line": 362
         }
       ]
     },
@@ -154,7 +154,7 @@
         {
           "path": "bezalel/workers/__init__.py",
           "line": 1,
-          "end_line": 23
+          "end_line": 22
         },
         {
           "path": "bezalel/workers/__main__.py",
@@ -184,8 +184,8 @@
         },
         {
           "path": "bezalel/bookkeeping/clean/engine.py",
-          "line": 640,
-          "end_line": 689
+          "line": 514,
+          "end_line": 559
         }
       ]
     },
@@ -206,7 +206,7 @@
         {
           "path": "bezalel/workers/__init__.py",
           "line": 1,
-          "end_line": 12
+          "end_line": 22
         },
         {
           "path": "bezalel/workers/silver_land.py",
@@ -236,8 +236,8 @@
         },
         {
           "path": "bezalel/bookkeeping/clean/artifacts.py",
-          "line": 42,
-          "end_line": 75
+          "line": 102,
+          "end_line": 195
         }
       ]
     }
