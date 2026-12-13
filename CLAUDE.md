@@ -1,6 +1,6 @@
-# EdgarTools Platform
+# Bezalel data platform
 
-The data platform for SEC EDGAR and other provider data: a Rust source engine
+The data platform for provider data: a Rust source engine
 reads captured files, MDM (PostgreSQL) masters them, codes go to RDM and silver
 lands every detail. Gold is published in Snowflake: one managed mirror copies the
 MDM, RDM and silver tables its record lists into Snowflake, and Gold is dbt
@@ -35,8 +35,7 @@ never copies a rule, since copies drift (ticket 63, 2026-11-03; ticket 213).
   [aws-snowflake-operations](skills/aws-snowflake-operations/SKILL.md) (the one
   live AWS account, the hosted MDM store and the deploy recipes).
 - **Before a load, or for delivery readiness, file changes, resource sizing and
-  run recovery**: [data-operations](skills/data-operations/SKILL.md); before
-  SEC, GLEIF or OpenFIGI loads also [the load sequence](docs/initial-and-daily-source-load.md).
+  run recovery**: [data-operations](skills/data-operations/SKILL.md).
 - **A load or pipeline failed, a load must restart, or loaded data looks wrong**:
   [production-support](skills/production-support/SKILL.md) (the one owner: it reads the stores, Gold and the runs, and restarts a failed hosted load).
 - **Choosing or writing tests, starting a watcher, or copying files** (never copy without a check):
@@ -255,8 +254,6 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   representability before publication; preserve and flag an out-of-range
   original for explicit handling instead of wrapping, truncating, or
   converting it through floating point.
-- Captured SEC files are additive and immutable; reprocessing retained bytes is
-  not a provider re-fetch, which needs its own authorization.
 - Each store is written by its own code (SQLAlchemy).
 
 **Debugging**
