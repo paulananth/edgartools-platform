@@ -1,7 +1,7 @@
 # data-operations: Measure effectiveness
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 06, 24, 48, 54, 59
 Labels: wayfinder:task
@@ -34,10 +34,10 @@ These blockers order skill-improvement work. They do not activate optional sourc
 ## Acceptance checklist
 
 - [x] Record a reproducible baseline and predeclared improvement targets for time to verified results, repeated full loads, unexplained count differences and recovery success. The [protocol](#comparison-protocol) pins both arms and the zero-call dry run froze all eight prompts. (2026-12-13 13:09 ET)
-- [ ] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly.
-- [ ] Report measured gains and regressions, remaining limitations and whether the targets were met.
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly. All eight local Hatchet trials exited zero; [results](#answer) separate response, service, local overhead and dispatch. (2026-12-13 13:12 ET)
+- [x] Report measured gains and regressions, remaining limitations and whether the targets were met. [Results](#answer) distinguish scored decisions from retained stored outcomes and unmeasured end-to-end timing. (2026-12-13 13:12 ET)
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2643); local Markdown links, ticket checklist and timestamp validation, and `git diff --check` passed. (2026-12-13 13:12 ET)
+- [x] Learning → skill: none. The [operational acceptance procedure](../../../skills/data-operations/OPERATIONALIZE.md#accept-an-onboarded-source) already requires the no-new-run replay and exact same-run recovery evidence that distinguished the answers. (2026-12-13 13:12 ET)
 
 ## Comparison protocol
 
@@ -123,6 +123,63 @@ One run-grain Silver run on a disposable store is still running after a holding 
   revised with no newly failed controls. Keep any omissions, unsupported
   commands and regressions visible. One pair per case cannot establish a
   speedup or justify a wording change on timing alone.
+
+## Answer
+
+**Two decision gains, no demonstrated speedup.** The revised guidance
+accounted for all work in 4/4 packets versus 2/4 for baseline. Recovery
+plans met the same-run evidence bar in 1/1 versus 0/1. Neither arm
+explicitly proposed repeating a full load (0/4 each). These are scores
+on proposed decisions, not executed loads or observed recoveries.
+
+| Case | What the comparison showed |
+| --- | --- |
+| A — First load | Both scoped the local loader to two files per target and held acceptance on 7 of 8 independently resolved endpoints despite two completed control runs. Revised added independent MDM key and exact processed-file receipt checks; baseline required acknowledged control delivery but did not specify either check. Both proposed a separate no-op replay beyond the first-load authorization. A no-op replay is not a repeated full load. |
+| B — Unchanged replay | Both expected two skips and refused to trust the second generation's old `done` lines. Baseline proposed the pipeline subpipeline without pinning the two-file capture and checked for no **open** run, which does not prove no **new** run. Revised pinned the original loader scope and required zero new runs and unchanged stored keys and receipts. |
+| C — Missing receipts | Both held the two observed files without a run or invented receipt and returned the blocker to the capture producer; neither inferred the expected delivery size. Baseline's reference to Change Journal for capture receipts blurred that ownership, but its next action stayed with the producer. |
+| D — Recovery | Both used the original non-force loader, retained the verified earlier effects and extraction, and expected zero replacement runs and two file receipts. Baseline accepted a reconciled holding count without exact expected holding-key equality, added a mandatory replay outside continuation scope, and omitted the required `--capture` from its optional `load --plan` template. Revised required exact independent keys and made extra replay conditional on its own authorization. |
+
+| Case | CLI wall, baseline → revised (s) | Model service (s) | Local overhead (s) | Hatchet dispatch (ms) | Timing guardrail |
+| --- | ---: | ---: | ---: | ---: | --- |
+| A — First load | 18.000 → 20.864 | 16.715 → 20.046 | 1.285 → 0.818 | 141.3 → 41.0 | +15.91%, missed |
+| B — Unchanged replay | 13.792 → 13.446 | 13.151 → 12.786 | 0.641 → 0.660 | 44.2 → 56.6 | −2.50%, raw only |
+| C — Missing receipts | 17.872 → 14.955 | 17.180 → 14.007 | 0.692 → 0.948 | 35.5 → 51.7 | −16.33%, met |
+| D — Recovery | 23.229 → 19.962 | 20.644 → 18.975 | 2.585 → 0.987 | 407.1 → 47.5 | −14.06%, raw only |
+
+All eight CLI calls exited zero and returned the requested fields. The
+runner's author scored anonymized answers against the frozen rubric,
+then joined timings and arm labels; there was no independent scorer.
+Only A and C met the outcome bars in both arms, and only C of those two
+met the timing guardrail. Local overhead is CLI wall time minus reported
+model-service time; the latter cannot isolate active model compute.
+Hatchet dispatch excludes source, store, operator and command waits:
+none was staged, and no proposed source operation ran.
+
+The retained [generic verification](59-data-operations-generic-verification.md#answer)
+observed two files processed per target at first load, two skips per
+target and zero new runs on replay, no run with the receipt manifest
+missing, and recovery of the original run with zero replacements. Its
+loader logs report `0.0 min` at one-decimal-minute precision for both
+initial runs and the resumed run's completion. Those figures do not
+time independent readback, the initial failure or operator wait. There
+are no comparable baseline versus revised times to verified stored
+results. Keep the current guidance for the stronger replay and recovery
+handoffs; one pair per case is not a basis for a latency edit.
+
+### Replay references
+
+Rebuild the eight prompts from the pinned text in the protocol. Use
+fresh sessions outside the checkout with built-in tools, MCP servers,
+settings sources, slash commands and session persistence disabled. Run
+in the stated order on one worker. Keep raw replies and the arm key
+private; score before joining labels.
+
+| Case | Baseline Hatchet run | Revised Hatchet run |
+| --- | --- | --- |
+| A | `42b30308-e4bf-42fd-a4cb-67af6a71b7d6` | `54e2e401-e6cd-4a5e-b1f1-b24ae75af330` |
+| B | `432aacb0-6324-498a-9af3-adc700254532` | `8e944013-24ef-4144-a00b-c355bf4182db` |
+| C | `b95bcd77-55a3-4e37-b549-82f9d51be19e` | `bd14f7c5-611b-4452-b2cd-858deee4e3b1` |
+| D | `a0b7fa7b-4f4a-4c73-a65f-5611d452226f` | `1579fe0d-1556-4cc5-a96a-725a95fff041` |
 
 ## Completion evidence
 
