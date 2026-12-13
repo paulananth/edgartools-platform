@@ -32,7 +32,8 @@ The operator, 2026-12-13: "Complete the Two follow-ups" (ticket 06's deferred pa
   `test_silver_writer_postgres.py` and `test_deployment_login_postgres.py` pass (2026-12-13 15:13 ET)
 - [x] The ECR push role applied with `-target=module.github_actions_ecr`: 3 added, 0 changed, 0 destroyed (2026-12-13 15:13 ET)
 - [x] `ECR_PUSH_ROLE_ARN` set from the Terraform output; `gh variable list` names it (2026-12-13 15:13 ET)
-- [ ] ~~The rest of the prod access root's plan~~ deferred: a full plan also changes 4 runtime access policies (the
-  Snowflake storage reader's trusted user, the manifest topic's policy, and it drops the loader task's reach to a
-  Bookkeeping secret and to the warehouse bucket). Those are drift of their own, an access decision; not applied
+- [x] The rest of the prod access root's plan applied on the operator's word, 2026-12-13 ("apply them"), with no load
+  running (0 executions on both state machines): the Snowflake storage reader trusts the user Snowflake now names; the
+  manifest topic's policy names the source account and lets that user subscribe; the loader task no longer reaches a
+  Bookkeeping secret or the warehouse bucket. 4 changed, 0 added, 0 destroyed; a second plan shows no changes (2026-12-13 16:12 ET)
 - [x] Learning → skill: `skills/data-onboarding/SKILL.md` says what `deploy-silver.sh` prints for each table (2026-12-13 15:13 ET)
