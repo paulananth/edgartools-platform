@@ -68,7 +68,7 @@ pub(crate) fn has_value(body: &Object, key: &str) -> bool {
 }
 
 /// The values one identifier holds: a text value, or a nonempty list of them
-/// (an OpenFIGI answer's FIGI for each listing). `null` holds none.
+/// (one for each listing). `null` holds none.
 pub(crate) fn read_identifier_values(raw: &RawValue) -> Result<Vec<String>, String> {
     if raw.get() == "null" {
         return Ok(Vec::new());

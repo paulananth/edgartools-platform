@@ -1,6 +1,6 @@
 //! XML reader from the Source Contract spec, §8.
 //!
-//! Contracts address elements by local name (`infoTable`, `cusip`). A
+//! Contracts address elements by local name (`holding`, `securityCode`). A
 //! namespace prefix on the tag is removed before the name is stored; the
 //! root's namespace is kept so a contract can require it. CDATA is text. A
 //! DTD, an unclosed element or a mismatched end tag fails the document.

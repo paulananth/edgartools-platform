@@ -240,11 +240,11 @@ def _named_values(row: dict, paths: dict, formats: dict, *, set_aside: list | No
     """namespace → path into namespace → formatted value; an empty value is left out.
 
     With `set_aside` (a list), a path to a list gives each value once, in
-    order (an identifier a record holds several of, such as a FIGI per
+    order (an identifier a record holds several of, such as one per
     listing). A listed value its format refuses is set aside, never dropped
     (ticket 138): it goes into `set_aside` with its reason, and the record
-    stays, since one bad ISIN filed beside a CUSIP must not set the CUSIP's
-    record aside as a refused single identifier does.
+    stays, since one bad value filed beside another identifier must not set
+    that record aside as a refused single identifier does.
     """
     lists = set_aside is not None
     found = {}
@@ -313,7 +313,7 @@ def normalize(
         kind = mapping["kind_values"].get(source_kind)
         if not kind:
             # A category the contract does not accept may still say what the
-            # record probably is (GLEIF FUND, BRANCH), so the Stage can sort it.
+            # record probably is (a fund, a branch), so the Stage can sort it.
             raise UnsupportedRecord(
                 "unsupported_identity_kind", probable_kind=category_kind(row, mapping)
             )
@@ -409,8 +409,8 @@ def normalize(
         record_key=key,
         publication_key=publication["publication_key"],
         revision=publication["revision"],
-        # A contract may name where each record states its own time (GLEIF's
-        # LastUpdateDate); otherwise the publication states one for all.
+        # A contract may name where each record states its own time (its last
+        # update date); otherwise the publication states one for all.
         effective_at=value(row, mapping["effective_at"]) if mapping.get("effective_at") else publication.get("effective_at"),
         kind=kind,
         fields=fields,
@@ -581,8 +581,8 @@ def _link(scope: dict, spec: dict) -> dict | None:
             raise UnsupportedRecord("unsupported_relationship_type")
     try:
         target = record_key(scope, spec["target_key"])
-        # A link may start at another record (a GLEIF relationship record
-        # starts at its child's Level 1 record), as it ends at one.
+        # A link may start at another record (a relationship record starts
+        # at its child's own record), as it ends at one.
         start = (
             {"source_subject": subject_key(spec["source_source"], record_key(scope, spec["source_key"]))}
             if spec.get("source_key")

@@ -1,9 +1,8 @@
 """Which identifier values a record gives its master (ticket 138 part A2b).
 
-The operator, 2026-10-25: "bind by CUSIP if matches if not then try isin";
-"cusip is a seperate than isin it can never be merges". A filed CUSIP and
-ISIN on two Securities bind by the CUSIP; the bind lists the ISIN the other
-Security holds as `withheld`, and it is never this Security's. Every reader
+A record that states two identifiers held by two masters binds by the
+first its rules try; the bind lists the other master's value as `withheld`,
+and it is never this master's. Every reader
 that answers which master holds a value, or which values a master holds,
 asks here after its own query: the queries differ (by value, by master), the
 rule does not. A withheld value stays withheld until a steward revokes the

@@ -1,21 +1,21 @@
 use source_contract::{Engine, Lookups, Steps};
 
-const CONTRACT: &str = include_str!("../contracts/thirteenf/contract.yaml");
+const CONTRACT: &str = include_str!("../contracts/holdings/contract.yaml");
 
 #[test]
 fn rejects_text_and_cdata_outside_the_xml_root() {
     let engine = Engine::from_yaml(CONTRACT, Steps::new()).unwrap();
     for bytes in [
-        "junk<informationTable/>",
-        "<informationTable/>junk",
-        "<informationTable/>\u{a0}",
-        "<![CDATA[junk]]><informationTable/>",
-        "<informationTable/><![CDATA[junk]]>",
-        "</informationTable>",
+        "junk<holdingsReport/>",
+        "<holdingsReport/>junk",
+        "<holdingsReport/>\u{a0}",
+        "<![CDATA[junk]]><holdingsReport/>",
+        "<holdingsReport/><![CDATA[junk]]>",
+        "</holdingsReport>",
     ] {
         assert_eq!(engine.read(bytes.as_bytes(), &Lookups::new()).unwrap_err().code, "malformed");
     }
-    assert!(engine.read(b" \n<informationTable/> \n", &Lookups::new()).is_ok());
+    assert!(engine.read(b" \n<holdingsReport/> \n", &Lookups::new()).is_ok());
 }
 
 #[test]

@@ -36,8 +36,8 @@ pub(crate) fn json_value(value: serde_json::Value, exact_numbers: bool, python_t
             if python_text { el.json_keys = Some(map.keys().cloned().collect()); }
             for (key, value) in map {
                 match value {
-                    // `$` is the text and `@x` an attribute, as GLEIF's JSON
-                    // writes them and the Python readers read them.
+                    // `$` is the text and `@x` an attribute, as a JSON document
+                    // converted from XML writes them and the Python readers read them.
                     Value::String(text) if key == "$" => el.text = Some(text),
                     Value::String(text) if key.starts_with('@') => {
                         el.attrs.insert(key, text);

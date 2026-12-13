@@ -279,8 +279,8 @@ def check_binding_rule(kind: str, rule: dict, kinds: dict) -> None:
         raise Conflict(f"Binding rule {rule_id}: on_conflict is one of {sorted(ON_CONFLICT)}")
     contract = ((kinds.get(kind) or {}).get("identifiers") or {}).get(namespaces[0]) or {}
     if several == "merge" and contract.get("consolidates") is not True:
-        # Only an identifier stated to consolidate merges masters (ticket 138:
-        # a listing FIGI); a filed CUSIP and ISIN never merge two Securities.
+        # Only an identifier stated to consolidate merges masters; two
+        # identifiers that do not consolidate never merge two masters.
         raise Conflict(
             f"Binding rule {rule_id} merges only by an identifier whose Identifier Contract "
             f"states consolidates: true: {namespaces[0]}"

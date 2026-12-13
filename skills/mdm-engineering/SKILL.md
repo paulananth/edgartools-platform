@@ -138,6 +138,9 @@ authoritative content before approval freezes it.
   schema change spread across files.
 - **No table scans.** Every read is by key, through an index, except a
   table that stays a handful of rows. A test shows it.
+- **The core names no provider.** MDM code, the engine and the core's rules name no provider, source or provider's
+  identifier, not even in a comment's example; those names live in the ark that installs the source. An engine test
+  reads an invented example file with invented values.
 
 Before changing or defending a mastering step, read [MASTERING-STANDARD.md](MASTERING-STANDARD.md): the industry pipeline and
 terms, matching order and outcomes, what a duplicate identifier means, the three separate decisions and what is code against

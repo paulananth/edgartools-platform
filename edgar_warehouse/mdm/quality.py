@@ -163,7 +163,7 @@ CHECKS = {
     "present@1": (_present, set()),
     "in_set@1": (_in_set, {"values"}),
     "pattern@1": (_pattern, {"regex"}),
-    # An identifier's check digit, by its declared type (`identifier`: cusip, isin, sedol ...).
+    # An identifier's check digit, by its declared type (`identifier`: a type the identifier types declare).
     "identifier_check_digit@1": (_identifier_check_digit, {"identifier"}),
     "placeholder@1": (_placeholder, {"values"}),
     "registered_agent_address@1": (_registered_agent, {"markers"}),

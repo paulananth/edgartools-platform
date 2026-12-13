@@ -28,7 +28,7 @@ const KEYS: [&str; 14] = [
 const MADE_KEYS: [&str; 7] = ["identifier", "version", "description", "refusal", "made_from", "hash", "compared_as"];
 const PART_KEYS: [&str; 4] = ["fields", "as", "joined_by", "when_empty"];
 
-/// 0-9, then A-Z as 10-35; `*`, `@` and `#` as 36-38 (CUSIP's private placements).
+/// 0-9, then A-Z as 10-35; `*`, `@` and `#` as 36-38 (as a nine-character security code writes them).
 fn char_value(ch: char) -> u64 {
     match ch {
         '0'..='9' => ch as u64 - '0' as u64,

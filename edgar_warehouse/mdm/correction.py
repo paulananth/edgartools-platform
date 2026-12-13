@@ -2,7 +2,7 @@
 
 Operator, 2026-09-24: a wrong merge is a rule defect: fix the rule, give it
 a new tested version, and re-run the merge on the current Stage rows. A
-wrong SEC-to-GLEIF link is a bind, and a bind never moves, so the correction
+wrong link between two sources' records is a bind, and a bind never moves, so the correction
 is a revocation of that bind, in the journal (`identity.replay`), with the
 Stage following in the same transaction (migration 041).
 

@@ -47,10 +47,9 @@ def holders(
 
     A Company holds a value only through the **latest** version of a bound
     record from that namespace's **issuing source** (the contract's
-    `sources`): an LEI is held through a GLEIF record, a CIK through an SEC
-    record. A record that merely carries both values establishes nothing
-    (Q14: "an LEI does not establish a CIK crosswalk merely because both
-    values exist"), and a value an old revision carried no longer counts.
+    `sources`): each identifier is held through a record of the source that
+    issues it. A record that merely carries both values establishes nothing:
+    two values side by side are no crosswalk, and a value an old revision carried no longer counts.
     A merged-away Company resolves to its survivor, so a consolidation that
     fixed a duplicate does not leave its identifier looking ambiguous.
 
