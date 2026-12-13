@@ -15,7 +15,7 @@ entirely** supplies the verdict; a `when` list is a conjunction. There is no
 `OR` inside a step, no loop, and no document-supplied expression — first-match
 ordering over steps is how an *unless* is written, and each of the others
 would make a pinned digest fail to reproduce its result
-(`policy-language.md` §5-§6).
+(`docs/engine-rules-primer.md` §9).
 """
 
 from __future__ import annotations
@@ -124,7 +124,7 @@ def fired(rule: dict, record: dict, doc: dict) -> tuple[str, str]:
 
     The step is returned because the record keeps it: an assertion's
     provenance names the rule, version and step that labelled it
-    (`policy-language.md` §6), so it explains itself with no lookup elsewhere.
+    (`docs/engine-rules-primer.md` §9), so it explains itself with no lookup elsewhere.
     """
     check_rule(rule)
     from edgar_warehouse.rules.source_engine import apply_record_rules

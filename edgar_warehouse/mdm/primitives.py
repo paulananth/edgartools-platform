@@ -4,7 +4,7 @@ Structure and parameters live in the policy document: steps, order, verdicts,
 thresholds, token lists, field paths and source ranks. Code provides the tests.
 A document names one as `name@version` and the registry **refuses a pair it
 does not hold**, at registration and again per batch, so a pinned digest can
-never reach a test that is not in this build (`policy-language.md` §5).
+never reach a test that is not in this build (`docs/engine-rules-primer.md` §9).
 
 A corrected primitive is a **new version**; the old one is never edited in
 place, because an old batch replays against the implementation it named.
@@ -14,7 +14,7 @@ expressions or SQL, clock or network reads, loops, and `OR` inside a step.
 Each would make a pinned digest fail to reproduce its result.
 
 Behaviour is pinned against the prototype that reproduced research 18's
-measured classification to the row (`policy-language.md` §12).
+measured classification to the row.
 """
 
 from __future__ import annotations

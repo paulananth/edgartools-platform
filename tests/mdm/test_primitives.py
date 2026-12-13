@@ -3,7 +3,7 @@
 Structure and parameters live in the policy document; the tests themselves live
 here. A document names a primitive as `name@version` and the registry refuses a
 pair it does not hold, so a policy can never reach a test that is not in the
-build (`policy-language.md` §5).
+build (`docs/engine-rules-primer.md` §9).
 
 Behaviour is pinned against the throwaway prototype
 (`.scratch/mastering-policy-language/prototype/interpret.mjs`), which reproduced

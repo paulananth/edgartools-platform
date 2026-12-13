@@ -105,7 +105,7 @@ def classify_record(
     never afterwards (company mastering ticket 03, decision 4). A verdict that
     decides no kind, or one the policy has not activated, sets the record aside
     for a Steward with the rule that decided it; it never becomes a kind by
-    default (`policy-language.md` §6, §9).
+    default (`docs/engine-rules-primer.md` §9).
     """
     if policy is None:
         raise Conflict(

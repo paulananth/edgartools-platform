@@ -2,7 +2,7 @@
 
 A Dataset Contract names one classification rule; the Mastering Policy holds
 it. The rule is an ordered list of steps, and the first step whose `when`
-conjunction holds supplies the verdict (`policy-language.md` §6). The decided
+conjunction holds supplies the verdict (`docs/engine-rules-primer.md` §9). The decided
 kind is then stamped on the assertion and hashed into its id, so it is settled
 when the record is read and never afterwards.
 """

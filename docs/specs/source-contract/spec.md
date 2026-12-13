@@ -37,7 +37,7 @@ publication, and the tests that prove it.
 - generating Step Functions from config;
 - retrofitting the existing parsers;
 - the Mastering Policy rules themselves
-  ([policy language](../mdm/policy-language.md)). This document only fixes
+  ([the engine rules primer](../../engine-rules-primer.md), §9). This document only fixes
   their authoring convention (§4.4).
 
 ## 3. Terms
