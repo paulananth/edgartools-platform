@@ -1,7 +1,7 @@
 # data-governance: Measure effectiveness
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 06, 18, 65
 Labels: wayfinder:task
@@ -34,10 +34,10 @@ These blockers order skill-improvement work. They do not activate optional sourc
 ## Acceptance checklist
 
 - [x] Record a reproducible baseline and predeclared improvement targets for missing or misleading lineage, falsely trusted outputs and time to establish evidence-backed governance. The [protocol](#comparison-protocol) pins both revisions and the zero-call dry run froze eight prompts before execution. (2026-12-13 15:45 ET)
-- [ ] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly.
-- [ ] Report measured gains and regressions, remaining limitations and whether the targets were met.
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly. Eight Hatchet trials exited zero; [Answer](#answer) separates CLI wall, service, local overhead and dispatch. (2026-12-13 15:48 ET)
+- [x] Report measured gains and regressions, remaining limitations and whether the targets were met. Revised lineage improved to 3/4 but missed 4/4; no pair qualified for the timing guardrail. See [Answer](#answer). (2026-12-13 15:48 ET)
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2650); local links, checklist, timestamps and whitespace passed. (2026-12-13 15:48 ET)
+- [x] Learning → skill: none. The [lineage contract](../../../skills/data-governance/LINEAGE.md#what-is-on-the-path) already separates the Journal output from the recording task, and the [resume procedure](../../../skills/data-governance/LINEAGE.md#resume-the-governed-graph) routes the observed handoffs. (2026-12-13 15:48 ET)
 
 ## Comparison protocol
 
@@ -120,6 +120,61 @@ The same frozen Ownership Silver run finished after its failed landing. Independ
 - A correctness gain requires at least one previously failed control to
   pass with no newly failed control. Preserve all regressions and missing
   evidence. One timed pair per case does not establish an end-to-end speedup.
+
+## Answer
+
+**Revised guidance improved scoped lineage and handoffs, but missed the
+lineage target.** Correct lineage decisions rose from 2/4 to 3/4; correct
+execution and destination handoff owners in C and D rose from 0/2 to 2/2.
+Neither arm falsely accepted an output or native graph beyond its evidence
+(0/4 each), or proposed repeating verified work (0/4 each). Both answered
+with an unsupported conclusion about absent evidence in A. No matched
+pair met all correctness bars in both arms, so the timing guardrail is
+unevaluable. These are scored responses, not changes in actual lineage or
+verified outputs.
+
+| Packet | Measured decision and remaining gap |
+| --- | --- |
+| A — Governed input | Revised kept the five supported feed, reference and control edges and did not assert a reader-to-combine dependency. Baseline added unsupported submissions-to-reader and reader-to-combine edges. Both withheld verification but said nothing had been published when the packet only showed unavailable readback; baseline also said no run occurred. |
+| B — Transient intermediate | Both preserved the prepared dataset and excluded temporary sources and summary-Pipeline edges. Baseline added an intended Company-domain edge from the guide's example without packet evidence. Revised's JSON kept the scope, but a prose note contradicted it by proposing that a Journal edge start on the excluded `processed` task. The configured output starts on the last governed step, not the recording task. |
+| C — Failed processing step | Both kept stored metadata distinct from two verified owner and two transaction rows, no holding output and no receipts. Baseline gave the execution-evidence handoff to Data Platform; revised routed it to Data Operations without authorizing recovery. |
+| D — Trusted output | Both accepted exact holding keys and Journal receipts for the same frozen run, rejected stale native readback, and reused unchanged graph and run evidence. Baseline made Data Governance the primary readback owner. Revised assigned the first unfinished action to the destination owner and kept it blocked without current native readback. |
+
+| Packet | CLI wall, baseline → revised (s) | Model service (s) | Local overhead (s) | Hatchet dispatch (ms) | Raw response-time change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 12.466 → 9.910 | 10.992 → 9.122 | 1.474 → 0.788 | 126.2 → 38.5 | −20.51% |
+| B | 10.337 → 10.599 | 9.878 → 10.215 | 0.459 → 0.384 | 33.9 → 29.3 | +2.54% |
+| C | 11.279 → 10.439 | 10.822 → 9.099 | 0.457 → 1.340 | 16.9 → 33.5 | −7.44% |
+| D | 17.640 → 11.013 | 16.730 → 10.363 | 0.910 → 0.650 | 22.2 → 32.3 | −37.57% |
+
+Eight calls exited zero on the pinned model. Six matched the requested
+JSON fields; revised B added a prose note and revised C added a field.
+Both were scored from their full retained answers. The harness author
+scored by answer ID before joining arm labels; this was not independent
+scoring. Local overhead is wall time less reported service time. No tool,
+source, store or operator wait was staged; no proposed readback, publish
+or processing command ran. Actual time to evidence-backed governance
+remains unmeasured.
+
+Keep the current guidance for the clearer handoffs. The Journal attachment
+mistake in B contradicts the existing contract and does not establish a
+tool or skill capability gap. The [native graph and retained run proof](65-data-governance-generic-verification.md#answer)
+support actual stored behavior in their own scope, not the invented Name
+Count control in A or changed projection in D.
+
+### Replay references
+
+Build the prompts from the pinned files and packet text. Run in the
+declared order outside the checkout with fresh sessions, built-in tools,
+MCP, settings sources, slash commands and session persistence disabled.
+Keep raw replies and the arm key private; score before joining.
+
+| Packet | Baseline Hatchet run | Revised Hatchet run |
+| --- | --- | --- |
+| A | `a18af1c6-dfbf-4483-a722-5183399e2164` | `7e88fa34-9b03-4222-9a4a-ed8d0c5644ba` |
+| B | `b777c019-27a2-454f-9bf8-9766c4e7a0b6` | `3019068e-0352-4075-bc7b-546d772feb76` |
+| C | `0cb98352-ec59-4446-8f50-c4e3730ab1dc` | `cdca9660-4a6e-433c-b136-bb99a2eb2ad3` |
+| D | `4686b2a3-11b4-4c56-8582-74c850bf49f0` | `8afe9d3a-0802-4cf1-9809-9926352b2bf4` |
 
 ## Completion evidence
 
