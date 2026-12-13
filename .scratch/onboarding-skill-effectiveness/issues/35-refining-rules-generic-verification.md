@@ -1,7 +1,7 @@
 # refining-rules: Specify generic verification
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 05, 23, 29, 34
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record distinct Given–When–Then scenarios before test implementation. The operator approved all three: “approve all three go ahead”. (2026-12-13 06:50 ET)
 - [x] Run the same pinned capture using the normal Ownership `mastering` loader in the baseline and both isolated candidate stores; both unchanged replays selected zero new work. Verified through Hatchet. (2026-12-13 06:56 ET)
 - [x] Record stored outcomes, affected checks and limitations. [Answer](#answer) reconciles source records, Person bindings, published relationship endpoints, open reviews, durable quality evidence and exact Journal receipts. (2026-12-13 06:56 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in [Verify Refining Rules deltas through configured loads](https://github.com/paulananth/edgartools-platform/pull/2633). All 246 scoped Hatchet checks passed, as did the link, checklist and whitespace checks. (2026-12-13 06:58 ET)
 - [x] Learning → skill: [check and load](../../../skills/mdm-engineering/REFINING-RULES.md#check-and-load) compares the same pinned input across independently seeded versions, then checks exact replay within the candidate's original store generation. Verified by the approved cases. (2026-12-13 06:56 ET)
 
 ## Approved scenarios
