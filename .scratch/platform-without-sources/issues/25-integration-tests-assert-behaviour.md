@@ -23,6 +23,6 @@ Two `saved = frozen.of(...)` lines stay: the call validates the document and rai
 
 - [x] Four two-file comparison tests removed; the files' landing tests still cover a column the writer does not take (2026-12-13 16:53 ET)
 - [x] Copied counts removed from the two code-set tests; both pass on a local store (2026-12-13 16:53 ET)
-- [x] Unused imports and the unused `baseline` and `ids` variables removed; `pyflakes` reports none of them; the 12 changed files collect (189 tests) (2026-12-13 16:53 ET)
+- [x] Unused imports and the unused `baseline` and `ids` variables removed; `pyflakes` reports none of them; the 17 changed test files collect (189 tests) (2026-12-13 16:53 ET)
 - [ ] ~~Remove `saved = frozen.of(...)` in two bookkeeping tests~~ deferred: the call is the document check
 - [x] Learning → skill: none
