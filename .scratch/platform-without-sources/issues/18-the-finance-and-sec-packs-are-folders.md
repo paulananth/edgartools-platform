@@ -49,4 +49,7 @@ OpenFIGI are sources in the finance ark. The repository's own install (tests, CI
 - [ ] Ticket 01's steps rerun with no ark: init, rules check, doctor, an empty Gold
 - [x] The core names only what it defines (ticket 16): the master and the date dimension moved with `holdings` to
   the finance ark by ticket 13 (2026-12-12 16:23 ET)
+- [x] The merge policy has no name (operator, 2026-12-13: "decouple policy name and rules"): nothing read its
+  `version`, and every source's slice of the policy copied it into the processing identity; with it gone the
+  identity holds rules only. `rules check`, the rules change guard and `tests/contracts` pass (2026-12-13 10:59 ET)
 - [ ] Learning → skill
