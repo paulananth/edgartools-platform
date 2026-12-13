@@ -1,6 +1,6 @@
 # Ticket 42: the unit tests prove kinds and merging, not every source
 
-Status: open
+Status: resolved
 
 Operator, 2026-12-04 07:58 ET: "why unit and mdm tests take 22 mins not acceptable"; "we dont have to test each source only kinds and merging".
 
@@ -15,7 +15,7 @@ Measured (CI log of the last run, 4184 tests, 965 s): three catalog tests took 1
 - [x] Preserve core checks and extract shared fixtures with offline capture isolation, verified by 93 offline cases and 34 targeted PostgreSQL acceptance cases. (2026-12-13 07:14 ET)
 - [x] Replace the suite directories and update the required gate, commands and skills, verified by the architecture CI inventory test. (2026-12-13 07:14 ET)
 - [x] Prove retained changes with failing faults and restored passes, and verify all fixture imports. The fault evidence below passed and pytest collected 1,870 cases. (2026-12-13 07:14 ET)
-- [ ] Verify required CI checks and compare the replacement job and gate with green run 49063545963 (combined job 8m 43s).
+- [x] Verified all 12 required jobs on implementation head `0183be5ce` in [CI run 49108205350](https://github.com/paulananth/edgartools-platform/actions/runs/49108205350). The replacement job took 1m 37s versus 8m 43s. From workflow start to gate completion, the run took 8m 07s versus 8m 50s (2026-12-13 07:23 ET).
 - [x] Learning → skill: testing, “Which tests to run” records core contracts, real-store acceptance, and onboarding checks. (2026-12-13 07:14 ET)
 
 ## Worktree approval
