@@ -122,9 +122,11 @@ def _record(journal, envelope: dict, manifest: dict, spec: dict, key: str, files
     from bezalel.change_journal import JournalConflict
     from bezalel.change_journal.store import envelope as event
     from bezalel.mdm import changed_files
+    from bezalel.mdm.evidence import instant
 
     value = event(producer=changed_files.PRODUCER, event_key=key, run_id=envelope["claim"]["run_id"],
-                  source=spec["source_code"], feed="mastering", event_type=EVENT_TYPE, occurred_at=manifest["as_of"],
+                  source=spec["source_code"], feed="mastering", event_type=EVENT_TYPE,
+                  occurred_at=instant(manifest["as_of"]).isoformat(),
                   scope={"files": ",".join(f"{f['file']}:{f['records']}" for f in files)},
                   evidence=[{"uri": f"batch:{spec['path']}", "sha256": spec["sha256"]}])
     try:
