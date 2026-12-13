@@ -43,13 +43,10 @@ are instance-specific; verify them before promising native lineage behavior.
 
 ## Qualification for another destination
 
-Choose a small connected invented model from configuration. Publish its domain,
-terms, classifications, technical objects and process/field links; read them
-back and normalize only the documented vendor representations to the logical
-model. Verify typed associations, identity uniqueness and direction, not display
-counts alone. A deliberately wrong expected edge must fail. Repeat for stable
-identities and validate exact test-owned cleanup. Rebuild a separate view from
-the same inventory; compare the underlying objects/links rather than pixels.
+Apply [connected qualification](../SKILL.md#qualify-one-connected-example-first)
+to the selected destination. Normalize only its documented representations
+when comparing the logical model with native readback. For a separate renderer,
+compare the underlying objects and typed links, not pixels.
 
 Keep the old destination until the selected replacement's review and native
 qualification pass. Export/import test evidence is distinct from live adapter
