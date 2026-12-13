@@ -1,7 +1,7 @@
 # The product's name
 
 Type: grilling
-Status: open
+Status: resolved
 Blocked by: none
 
 ## Question
@@ -47,7 +47,17 @@ branches are open; the loader image is deployed again before the next hosted loa
   roles (`EDGARTOOLS_*`), store logins (`edgar_loader`, `edgartools_acquisition_*`), the image registry and repository
   name, `~/.local/share/edgartools` and the `edgar-intelligence` runbook folder: renaming one recreates or moves live
   infrastructure or data, a decision of its own
-- [ ] The loader image deployed again, and its command checked, before the next hosted load: apply the load machine
-  (its task folder is `/data/home/.config/bezalel`), then `aws-publish.sh logins` again, since the secret names the
-  mirror key's path in that folder
+- [x] The loader image deployed again, and its command checked, before the next hosted load (2026-12-13 14:28 ET):
+  - the hosted store holds every committed silver spec (`deploy-silver.sh` with the deployer login; 6 of 97 differed
+    before, 97 of 97 the same after, read back with `silver created`);
+  - the image of main `f2d48816` copied to ECR (`publish_image.py`: the build's ECR step is skipped while the repository
+    variable `ECR_PUSH_ROLE_ARN` is unset);
+  - the load machine planned, read and applied: task definition revision 57 on that image with its folder
+    `/data/home/.config/bezalel`, the state machine starting revision 57; a second plan shows no changes;
+  - `aws-publish.sh logins` wrote the logins again, so the mirror key's path names that folder;
+  - in the image: `/app/COMMIT` is `f2d48816`, `BEZALEL` names `/usr/local/bin/bezalel`, no `edgar-warehouse`,
+    `bezalel --help` lists every group and `bezalel doctor` passes
+- [ ] ~~`deploy-silver.sh` says when it records a changed spec over the held one~~ deferred: `silver register` returns
+  `created: false` both for an unchanged spec and for one recorded over the held spec (PostgreSQL and MySQL), so the
+  script printed "unchanged" for the 6 it recorded; a ticket of its own
 - [x] Learning → skill: `skills/data-platform/CONNECTIONS.md` names the configuration folder and how it is found (2026-12-13 13:22 ET)
