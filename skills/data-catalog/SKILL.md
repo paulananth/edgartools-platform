@@ -53,7 +53,7 @@ Show only real, confirmed relationship facts, never possible relationships.
 Their evidence may be mastered links in MDM, retained source assertions, or
 landed transaction references in Silver. For a fact projection, check each
 relevant layer in the selected environment against its installed storage
-contract rather than a legacy copy. An empty MDM relationship table does not
+contract. An empty MDM relationship table does not
 prove that source-reported associations or transaction connections are absent.
 
 For a mastered link, verify retained endpoint masters, exact type and direction,

@@ -4,7 +4,7 @@ Agents use one permanent PostgreSQL server and the same MDM identities.
 Separate Git worktrees isolate code. A separate data copy is for disruptive
 tests or recovery, rather than routine lookups.
 
-Use PostgreSQL 16 on the Docker runtime already configured on the machine.
+Use PostgreSQL on the Docker runtime already configured on the machine.
 The script uses the existing migrations for six databases by default:
 MDM, RDM, Rules, Bookkeeping, Change Journal and Silver, so a run completes
 MDM and silver together (operator, 2026-11-03). It needs the checkout's

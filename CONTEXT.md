@@ -72,7 +72,7 @@ _Avoid_: Worker success, exit code
 
 MDM is the first scope. It masters identities and the relationships between them. A filing or a GLEIF file is evidence for that mastering. It is not itself a master record. Silver, gold, and the parser are outside this scope.
 
-There is one MDM. It is not called "Clean MDM" (operator, 2026-10-13); the old MDM it replaced is deleted.
+There is one MDM.
 
 **Consumable Data Product**:
 A governed output made available to an approved operational or analytical consumer. It may present authoritative Golden Records, linked analytical views, published reference values, or governed hierarchies and relationships.
@@ -204,7 +204,7 @@ _Avoid_: Company, Government Entity, a new identity for every registry category
 
 **Holdings**:
 A position a Person, a Company, or a Fund Series reports in a Security, for one reported period, as filed: a silver row carrying the MDM ids of the holder and the Security, never a relationship MDM masters. A 13F manager's holding carries its investment discretion and voting authority; a Forms 3/4/5 holding its direct or indirect ownership.
-_Avoid_: HOLDS (no longer an MDM relationship), ISSUED_BY, INVESTMENT_ADVISER_TO, employment, beneficial ownership inferred from a 13F alone
+_Avoid_: HOLDS (not an MDM relationship), ISSUED_BY, INVESTMENT_ADVISER_TO, employment, beneficial ownership inferred from a 13F alone
 
 **AUDITED_BY**:
 The relationship from a Company to the Company that audits it for one engagement.

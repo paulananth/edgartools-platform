@@ -11,7 +11,7 @@ Status: dataset metadata pinned to the existing acquisition authority and a
 configuration-selected JSONL adapter are implemented. The bounded native SEC
 Company adapter and immutable deferred records are implemented; reviewed
 deferred resolution, other native contracts and complete-publication accounting
-remain integration work. See [state of the build](state-of-build.md).
+remain integration work.
 
 ## Extend the existing authority
 

@@ -6,7 +6,7 @@ No hosted qualification or cutover gate has passed.
 
 ## Local PostgreSQL foundation
 
-Use a disposable PostgreSQL 16 instance bound only to loopback, with a unique
+Use a disposable PostgreSQL instance bound only to loopback, with a unique
 database/container owned by this workstream. On this Mac, Docker uses Colima.
 Use `uv` with the repository's locked dependencies and applicable MDM extras.
 The acceptance runner must fail on unavailable PostgreSQL, wrong major version,

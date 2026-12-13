@@ -2,7 +2,7 @@
 
 Status: implemented local commands, bounded Company preparation and opt-in
 read API. Other native adapters, hosted materialization and production
-qualification are pending. See [state of the build](state-of-build.md).
+qualification are pending.
 
 ## Acceptance runner
 
@@ -40,8 +40,7 @@ remain inaccessible to the runtime role. Migration 029 adds independently
 fenced [family checkpoints](family-checkpoints.md) and preserves old unscoped
 commands.
 Migration 030 enforces Dataset Contract dispositions for retained evidence;
-undeclared reasons remain blocking. See [native GLEIF operation](native-gleif.md)
-for authenticated ranges, source consumption and its production throughput limit.
+undeclared reasons remain blocking.
 Mirror installation uses `clean.publication.migrate_mirror` with migration 024
 and a separate owner connection. Runtime commands select
 `MDM_APPLICATION_ROLE` (default `application`) and cannot write the tables

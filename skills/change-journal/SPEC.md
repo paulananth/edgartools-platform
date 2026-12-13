@@ -1,11 +1,9 @@
 # Change Journal and Change Propagation
 
 Current acquisition status: the active feeds are those a source document
-declares under `acquisition.feeds` (`edgar-warehouse plan resolve-feed`). Retired
-acquisition callers keep their historical audit stores separate. See Examples.
+declares under `acquisition.feeds` (`edgar-warehouse plan resolve-feed`). See Examples.
 
-Change Propagation is the canonical name for diff processing. Historical
-artifacts retain their original paths and terminology. Current ownership is:
+Change Propagation is the canonical name for diff processing. Ownership is:
 
 | Owner | Durable responsibility |
 | --- | --- |
@@ -42,7 +40,7 @@ the full warehouse distribution. See the
 The full warehouse distribution still carries its other commands' dependencies.
 No container rollout or package publication is included in this refactor.
 
-On PostgreSQL 16, the `journal` schema contains exactly one append-only
+On PostgreSQL, the `journal` schema contains exactly one append-only
 `event` table. Checksummed migrations
 are recorded in its schema comment. Migration and runtime connections are
 separate. Runtime has only schema usage and bounded append/read functions;
@@ -50,15 +48,14 @@ direct table/sequence privileges and mutation functions are refused.
 
 Select the journal's own connection and separate duties through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
-Neither duty falls back to Bookkeeping, legacy ledger, Rules or MDM. Apply with:
+Neither duty falls back to Bookkeeping, Rules or MDM. Apply with:
 
 ```bash
 edgar-warehouse change-journal init --runtime-role <role>
 ```
 
 For an already initialized, checksummed schema, run `change-journal init
---runtime-role <role>` again with the same separate owner connection (`CONTROL_URL`);
-it never imports legacy events.
+--runtime-role <role>` again with the same separate owner connection (`CONTROL_URL`).
 
 The version 1 envelope contains `producer`, original `event_key`, root
 `run_id`, `source`, `feed`, identifier-only `scope`, `event_type`, UTC
@@ -196,7 +193,7 @@ submission and recovery.
 Acquisition proof must qualify every declared feed and its required producer
 counts. [Rules approval and activation](../data-platform/SKILL.md#hard-stops)
 are separate from Journal evidence. Dataset registration can pin an approved
-Rules envelope without querying legacy registry tables. Unchanged source
+Rules envelope. Unchanged source
 mappings retain their mapping versions and registration evidence.
 
 `source.evidence` verifies immutable source-owned revision, conflict,
@@ -206,8 +203,7 @@ raw/canonical/domain evidence and parser/schema/configuration versions; full
 snapshots require scope-completeness evidence. Imports verify foreign bytes
 before local immutable writes; resolutions and exclusions require operator
 role, reason and authorization evidence. A producer's zero count still needs
-verified scope-completeness evidence. These are artifact contracts, not a
-claim that every legacy caller has migrated.
+verified scope-completeness evidence.
 
 The `source-manifest-v2` capability requires a typed `scope.complete` document
 with exact source, feed, scope and required producer identity. Its member
@@ -250,75 +246,13 @@ submission, verified work counts, checks, zero delivery backlog and journal
 receipts. An edited validation report cannot replace that authority. When
 deploying to different stores, retain the validation databases and select their
 read-only control and journal connections through the central connection section.
-Otherwise the validation root must exist in the selected fresh target stores. There
-is no legacy lookup or history import when validation authority is unavailable.
+Otherwise the validation root must exist in the selected target stores.
 
-## Qualification and cutover status
+## Run marker
 
-Local acceptance covers actual PostgreSQL 16 restricted functions, duplicate
-and conflicting delivery, lost acknowledgements, outages, lease authority,
-resource CAS/holes and bounded capture fixtures across the acquisition
-families. Fixture capture alone does not qualify family parsers, Snowflake
-producer barriers, every legacy acquisition caller or AWS cutover.
-
-Keep old stacks available
-for their runs/backlog; fresh roots are marked `change-journal-v1` and reject
-historical roots. Do not import historical decisions, checkpoints or pending
-delivery. Fresh provisioning never creates legacy source/mirror tables.
-Local fresh-store provisioning is described in the central connection section;
-it imports nothing and removes nothing. Original acquisition connection helpers
-reject a runtime with `CONTROL_URL` configured.
-That marker also restricts the CLI to `rules`, `bookkeeping` and
-`change-journal`, and refuses ungated provider transport. Legacy scheduled commands
-cannot be run with the fresh connections; keep their original task revisions
-until their complete replacement feed qualifies.
-
-Use the [authorized AWS application workflow](../aws-snowflake-operations/SKILL.md)
-for feed promotion. Qualify counts, authorization, durable receipts, completeness,
-destination parity, backlog and recovery for the intended feeds. Review physical
-retirement separately; retain the legacy audit archive by default.
-
-
-## AWS connection wiring and promotion gates
-
-Use [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment)
-for connection selection and owner/runtime duties. The application's execution
-contract requires these three runtime secret ARN flags together:
-
-```text
---bookkeeping-clean-postgres-dsn-secret-arn
---rules-postgres-dsn-secret-arn
---change-journal-postgres-dsn-secret-arn
-```
-
-Separate `journal-large` and `mdm-journal-large` task families receive the three
-runtime DSNs and an S3 `BOOKKEEPING_MANIFEST_ROOT`. They default to read-only
-`change-journal status`, retain the current large CPU/memory envelope and do
-not receive the legacy Bookkeeping connection. Original warehouse/MDM task
-families ignore the fresh secrets and preserve their connections and commands.
-No migration connection is injected.
-Flags/retained application summary are the only resolution sources for fresh
-connections; there is no legacy/MDM/name fallback. Fresh task ARNs are recorded
-under `fresh_control.task_definitions`; existing state machines keep their
-original task ARN bindings and commands. This is connection wiring, not feed
-promotion: it redirects no workflow.
-
-Before rollout, provision the three isolated PostgreSQL 16 databases with
-separate owners/runtime roles, apply checksummed migrations via owner
-connections under explicit authorization, create/populate empty Secrets Manager
-containers out of band, and review execution-role access to exactly those runtime
-secret ARNs. No wildcard IAM expansion or Terraform apply is part of this workstream.
-
-Freeze bounded source/feed baseline manifests and the exact approved Rules
-body, finish complete replacement stages and qualify destination/count parity,
-producer completeness, authorization, duplicate/conflicting receipts, missing
-acknowledgements, lease takeover, configuration drift and zero backlog. Keep
-original task revisions and database archives for rollback. Finish or retain
-legacy runs there and drain historical delivery there; never replay it to the
-fresh journal. Then use the existing application rollout to promote each
-qualified feed with matching retained validation evidence. Revoke old runtime
-access only after the new feed passes its live checks. Physical deletion
-remains separate and legacy audit retention is indefinite by default.
+A run's submission is marked `change-journal-v1`, and Bookkeeping refuses a run without the mark. Feed promotion uses the
+[authorized AWS application workflow](../aws-snowflake-operations/SKILL.md): qualify counts, authorization, durable
+receipts, completeness, destination parity, backlog and recovery for the intended feeds.
 
 ## Examples
 

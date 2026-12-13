@@ -93,7 +93,7 @@ exception subtransaction, then rolls it back even if its caller commits. This
 uses PostgreSQL's documented [exception rollback semantics](https://www.postgresql.org/docs/16/plpgsql-control-structures.html#PLPGSQL-ERROR-TRAPPING).
 The underlying commit implementations are not executable by the runtime role.
 
-Tests run on disposable PostgreSQL 16 with real migrations and the restricted
+Tests run on disposable PostgreSQL with real migrations and the restricted
 application role. They cover separate persistence, rejected evidence, stale
 and unrelated changes, concurrent duplicate delivery, atomic rollback, same-
 transaction bypass attempts, modified effects, preview rollback and immutable

@@ -32,7 +32,7 @@ handler ownership is also checked.
 installs the independent wheel in a clean virtual environment. It checks the
 exact packaged files and absence of domain libraries, then runs actual
 init, append/retry/conflict, event listing and receipt verification
-against PostgreSQL 16. Isolated interpreter mode prevents repository imports;
+against PostgreSQL. Isolated interpreter mode prevents repository imports;
 the import guard also rejects domain dependencies. The runtime role has no
 direct table access. Missing prerequisites fail.
 
@@ -75,6 +75,6 @@ producer-authentication mechanism.
 The journal transaction is separate from destination/control commits. Retry
 the same original key/envelope after lost acknowledgement; conflicting content
 blocks. Preserve required pre-request authorization delivery and current lease
-checks in the acquisition owner. Retain old stacks for old roots/backlogs.
-Do not add domain schemas, mutable work state, fallback connections or legacy
-replay to the journal to satisfy an integration request.
+checks in the acquisition owner.
+Do not add domain schemas, mutable work state, fallback connections or replay
+to the journal to satisfy an integration request.

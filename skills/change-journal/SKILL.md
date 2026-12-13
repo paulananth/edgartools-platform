@@ -117,13 +117,13 @@ of standalone Journal independence.
 
 ## Init
 
-Use init for an empty Journal database on its selected PostgreSQL 16, MySQL 8
-or SQL Server 2022 target, and for an already initialized one to bring its checksummed
+Use init for an empty Journal database on its selected PostgreSQL, MySQL
+or SQL Server target, and for an already initialized one to bring its checksummed
 storage to current. Qualify the actual selected engine and independent installation.
 Select the journal's separate migration-owner and restricted runtime duties
 through the [connection duties](../data-platform/CONNECTIONS.md#database-connections-and-duties).
 Confirm the exact database, engine version and roles.
-Journal connections never fall back to Bookkeeping, legacy ledger, Rules or MDM.
+Journal connections never fall back to Bookkeeping, Rules or MDM.
 
 ```bash
 edgar-warehouse change-journal init --runtime-role <role>
@@ -139,7 +139,6 @@ Checksum drift, the wrong database, or an untracked `journal` schema refuse.
 The journal shares the control database with Bookkeeping, each in its
 own schema ([CONNECTIONS](../data-platform/CONNECTIONS.md)); their tables, and a
 hosted instance's own extension schemas, sit beside it and never refuse it.
-Import no legacy events, checkpoints or pending delivery; preserve old archives.
 An initialized store whose event table disappeared requires restoration;
 rerunning migration must refuse rather than create apparently fresh history.
 Include that refusal in populated owner-recovery and installed-CLI qualification.
@@ -165,7 +164,7 @@ requested producer workflow under that workflow's authorization and qualificatio
 
 For changed Journal behavior, follow [Testing](../testing/SKILL.md) and obtain
 the required scenario approval before writing test code. Use disposable
-PostgreSQL 16 and restricted append/read roles. Run the independent wheel in
+PostgreSQL and restricted append/read roles. Run the independent wheel in
 a clean environment with producer and domain imports blocked. Required tests:
 
 ```bash

@@ -745,8 +745,8 @@ The key is an ordinary expression, including an explicit text transform when
 needed. Membership is exact: no trimming, case change or type coercion. Null
 returns false; nontext keys refuse. The named set must be declared even in a
 branch that is never selected. Both branches validate, while evaluation stays
-lazy. This declaration also bounds supplied sets used by `in_lookup`; legacy
-undeclared eager membership retains its existing semantics.
+lazy. This declaration also bounds supplied sets used by `in_lookup`; undeclared
+membership is eager.
 
 Declare at most 16 sets, with nonempty names of at most 128 UTF-8 bytes.
 Each set declares positive `max_values` (at most 100,000,000), `max_bytes`
@@ -1047,7 +1047,7 @@ and join it in the combine with `mode: one` and `where: {<count>: 1}`; a
 second group without `where` keeps every member for a quality check.
 
 A catalog contract can declare every captured layout of a catalog and its
-legacy skip, fallback and text rules with these generic calls. Receipt context
+skip, fallback and text rules with these generic calls. Receipt context
 supplies catalog run, source name and sync time. Group a repeated value by the
 record key with `order_by: [source_rank]`, `distinct: true`,
 `skip_empty_text: true` and a catalog-run row check; keep the record's own

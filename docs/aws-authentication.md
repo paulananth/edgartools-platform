@@ -9,7 +9,7 @@ This repository uses named AWS CLI profiles so operators must deliberately selec
 | dev | `aws-admin-dev` | `sec_platform_deployer` | `690839588395` | `edgartools-dev-*` resources and dev Terraform state keys |
 | prod | `aws-admin-prod` | `sec_platform_deployer` | `690839588395` | `edgartools-prod-*` resources and prod Terraform state keys |
 
-Dev and prod currently share the canonical AWS account. They are separated by resource names, Terraform state keys, secrets, and deployment inputs—not by AWS account. Account `077127448006` is retired and must never be used for bootstrap, Terraform, image publishing, or deployment.
+Dev and prod currently share the canonical AWS account. They are separated by resource names, Terraform state keys, secrets, and deployment inputs—not by AWS account. Account `077127448006` must never be used for bootstrap, Terraform, image publishing, or deployment.
 
 ## Configure the profiles
 
@@ -108,7 +108,6 @@ aws sts get-caller-identity --profile aws-admin-prod
 
 Always keep the same verified admin profile selected through bootstrap, passive-infrastructure apply, and access apply for one environment. Do not switch from dev to prod merely by changing the Terraform directory while leaving an unverified profile active.
 
-The application deploy script (`deploy-aws-application.sh`) that took this account check was retired (platform validation 2b, 2026-09-30).
 
 ## Bootstrap and backend configuration
 
@@ -149,6 +148,6 @@ Copy the reported bucket name into the matching environment's `backend.hcl`. Nev
 
 ## Failure behavior
 
-The bootstrap Terraform root rejects retired account `077127448006`. The deployment script contains no account IDs; it requires `--aws-account-id` and rejects any mismatch between that operator-supplied value and STS. Never pass a retired account as the expected deployment account. A mismatch is a credential-selection failure, not a reason to weaken the guard or edit an account ID into Terraform variables.
+The bootstrap Terraform root rejects account `077127448006`. The deployment script contains no account IDs; it requires `--aws-account-id` and rejects any mismatch between that operator-supplied value and STS. Never pass that account as the expected deployment account. A mismatch is a credential-selection failure, not a reason to weaken the guard or edit an account ID into Terraform variables.
 
 If application deployment reports missing subnets, buckets, ECR repositories, or roles after the identity gate passes, apply the passive infrastructure and access roots first.

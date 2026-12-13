@@ -27,9 +27,9 @@ reports (`bookkeeping claim`, `renew`, `report`, `fail`, `finalize`); workers ru
 
 | Gate | State |
 | --- | --- |
-| 1. Control starts and builds every command with domain packages blocked | Passed: the control-only wheel (`packages/bookkeeping`) installs with the Journal wheel and no domain distribution, and its own CLI, in isolated mode, makes every control call of a run (init, grant-profile, claim, report, finalize) on PostgreSQL 16; submission is Rules' job (`tests/integration/test_bookkeeping_wheel_postgres.py`); an import guard also covers the repository's control (`tests/architecture/test_bookkeeping_control_only.py`) |
+| 1. Control starts and builds every command with domain packages blocked | Passed: the control-only wheel (`packages/bookkeeping`) installs with the Journal wheel and no domain distribution, and its own CLI, in isolated mode, makes every control call of a run (init, grant-profile, claim, report, finalize) on PostgreSQL; submission is Rules' job (`tests/integration/test_bookkeeping_wheel_postgres.py`); an import guard also covers the repository's control (`tests/architecture/test_bookkeeping_control_only.py`) |
 | 2. Two workers on one protocol, no Bookkeeping change between them | Passed: `artifact.copy` and `jsonl.count`, in their own processes (`test_two_workers_in_their_own_processes_complete_a_cli_submitted_run`) |
-| 3. PostgreSQL 16 restricted roles: issuer authorization, wrong bindings, forged checks, conflicting reports | Wrong bindings, an output outside its intended place, forged or missing checks, a conflicting report and stale or missing fencing are refused (`test_a_report_that_names_other_work_*`, `test_a_candidate_must_be_*`, `test_restricted_functions_*`, `test_renewal_takeover_*`). A run freezes each step's profile; only a login of that profile's worker role claims and completes its units (`test_only_a_profiles_worker_*`) |
+| 3. PostgreSQL restricted roles: issuer authorization, wrong bindings, forged checks, conflicting reports | Wrong bindings, an output outside its intended place, forged or missing checks, a conflicting report and stale or missing fencing are refused (`test_a_report_that_names_other_work_*`, `test_a_candidate_must_be_*`, `test_restricted_functions_*`, `test_renewal_takeover_*`). A run freezes each step's profile; only a login of that profile's worker role claims and completes its units (`test_only_a_profiles_worker_*`) |
 | 4. Recovery: lost acknowledgement, crash after commit, lease expiry, changed runtime, Journal outage | Lost acknowledgement, crash after commit, Journal outage, a changed runtime and resource checkpoints across runs are covered. A lease lapsing before the report refuses it, and the next attempt completes the unit (`test_a_lease_lapsing_*`) |
 
 A kind or source whose step has no worker profile yet (no key in `PROFILES`,
@@ -55,7 +55,7 @@ claiming loader-independent execution, require:
 2. Two distinct external workers using the same protocol without changing
    Bookkeeping code or registering domain callbacks. Domain output tests belong
    to those workers; they must retain existing interpretation assertions.
-3. Mandatory PostgreSQL 16 acceptance with restricted roles for stale fencing,
+3. Mandatory PostgreSQL acceptance with restricted roles for stale fencing,
    issuer authorization, wrong task/input/spec/runtime bindings, missing check
    coverage, corrupt evidence and conflicting completion reports. No skips for
    missing prerequisites.

@@ -61,7 +61,7 @@ Except a part whose codes are a licensed or personal identifier: RDM is stored i
    `canonical.jsonl` and `pin.json` under `rules/reference/published/<code
    set>/<version>/`: publish to a scratch folder and copy those two, then check
    the canonical file's sha256 equals the pin. With no RDM database live, use a
-   disposable PostgreSQL 16 with its own database named `rdm` (`rdm init`
+   disposable PostgreSQL with its own database named `rdm` (`rdm init`
    refuses another) and a runtime login.
    `pin.json` there holds `{code_set, version, sha256}`, which a consumer pins.
 

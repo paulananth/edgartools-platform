@@ -63,7 +63,7 @@ The runtime digest includes the worker, Rules loader, facade,
 value registry and loaded native binary. The YAML itself is pinned in the input.
 
 For qualification only, `file://` references use the same immutable artifact
-adapter offline. The actual PostgreSQL 16 test exercises submission, work,
+adapter offline. The actual PostgreSQL test exercises submission, work,
 separate verification and finalization; no prerequisite is skipped.
 
 ## Performance evidence
