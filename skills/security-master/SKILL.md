@@ -201,9 +201,6 @@ their Identifier Contract is verified (the source's `merge.yaml`, `automatic`,
   - **Compatibility:** the holder must be a Security (`kind_equal@1`).
   - **Verification:** verified on a Proving Run: no identifier
     on two Securities, a second pass changed nothing.
-  - **Tolerance:** after 10,000 decisions, more than 5 violations per 10,000
-    switch the rule off automatically, and its records go to review until a
-    newly verified contract is registered (`docs/specs/mdm/policy-language.md`).
 - **Which identifiers join** (`identifiers.<name>.sources`):
   - CUSIP joins from 13F, N-PORT and OpenFIGI;
   - ISIN joins from both N-PORT datasets and OpenFIGI's ISIN records.

@@ -1,49 +1,7 @@
 # Person — SEC multi-source consumer specification
 
-Owning map: [Person Consumer Contract](../../../.scratch/person-consumer-contract/map.md),
-sixteen resolved decision tickets (2026-09-19 → 09-20), written up here per
-[ticket 08](../../../.scratch/person-consumer-contract/issues/08-write-person-consumer-spec.md).
-
-Status: **decision-complete for the Person consumer; not implementation
-complete.** Every decision below is resolved and cited; the things that are
-not decided are marked *Open* and are not hidden. Nothing here authorizes
-implementation — the [release gates](#release-gates) do.
-
-**Implementation owner.** MDM (`edgar_warehouse/mdm/`,
-`docs/specs/mdm/`, Codex/Grok-owned and read-only from here). Their
-[Company completion gate](../mdm/company-completion.md) line 80 forbids
-starting Person integration until the local Company gate passes; this spec is
-the contract that integration must satisfy when it starts, not a delivery
-plan. Where this spec and an MDM document disagree, the disagreement is a
-defect in one of them, raised by a note under `.scratch/handover/` — never by
-editing their files.
-
-**Person is not GLEIF enrichment.** The MDM Enrichment Program excludes
-human-person enrichment from LEI evidence. This consumer shares that program's
-[Shared Enrichment Foundation](../mdm-enrichment/shared-foundation.md) for
-actors, retention, checkpoints and run evidence, and nothing else.
-
-## Governing directive
-
-Legacy MDM is being decommissioned (operator, 2026-09-19). This consumer
-targets `mdm` and the Merge Stage only. Legacy Person code is cited here
-only as evidence of current behaviour, and its decommissioning is inventoried
-in [ticket 22](../../../.scratch/person-consumer-contract/issues/22-decommission-legacy-person-code-and-tests.md).
-
-**Operator principle (2026-09-20), governing everything below**: *every source
-resolves every entity it carries through MDM — id resolution, de-duplication
-and merging. No local or derived identity key anywhere.* Named consequences:
-gold's owner key, today `party_nk` = `'cik:' || owner_cik` else
-`'name:' || owner_name_norm`, surrogate-hashed into `party_key`
-(`ownership_holdings.sql:63-68`, `:80`), becomes the MDM
-Person id; legacy's per-issuer name stubs are not carried forward; and the far
-endpoints of Person edges (issuers, adviser firms, securities, funds) resolve
-through MDM too, which is why an edge whose endpoint is not yet an accepted
-identity defers rather than publishing a local key.
-
-**Snowflake will not be restored** (operator, 2026-09-19). Every figure in this
-spec was measured from bronze S3, the source-layer export snapshots, or the ADV
-FOIA archive — never from silver or gold.
+The contract the Person kind is mastered under: what makes a reporting owner a Person, what binds a
+record to a Person Identity, the Person projection, its relationships and their time.
 
 ## Vocabulary
 
@@ -51,8 +9,7 @@ Uses `CONTEXT.md` as written; adds nothing. **Person Identity** — "the identit
 of one natural person, distinct from a Company and shared with an applicable
 individual Adviser profile"; *avoid*: employer identity, **role as identity**,
 same name as proof of sameness. **Mastering Policy** and **Identifier
-Contract** are as defined there and in
-[policy-language.md](../mdm/policy-language.md). MDM's own terms —
+Contract** are as defined there. MDM's own terms —
 assertion, decision, projection, deferred record, Steward, Merge Stage,
 candidate assessment — are used in their sense and never redefined.
 
@@ -132,7 +89,7 @@ not classification evidence; rule C-J and the Person normalizer read
 Flags, `entityType = 'other'` and deputization text are **evidence, never
 deciders** — `other` is 71% person and "10%-only" is 72% entity, so neither may
 decide. Category, asserted legal form and inferred kind are recorded separately
-in `source_reading.body` with rule id and version (`domain-model.md:41-44`); a kind
+in `source_reading.body` with rule id and version; a kind
 correction is review plus bounded rebuild, never a merge.
 
 The **entity arm is gated**: its post-hoc guards must be re-measured in
@@ -249,10 +206,8 @@ and CRD are two typed identifiers, not one mergeable key (research 15).
 | Person | `mdm.master_entity` (`kind = 'person'`) + `mdm.current_record` |
 | Relationship | `mdm.current_record` (`object_type = 'relationship'`) |
 | Evidence | `mdm.source_reading` — including compensation, which is never projected |
-| Waiting edge / unclassified owner | `mdm.set_aside_record` (migration 027) |
-| Pre-commit proposal | durable candidate assessment (migration 028, [candidate-assessments.md](../mdm/candidate-assessments.md)) |
-| Checkpoint | `mdm.checkpoint` keyed `(consumer, source_family, publication_family)` (migration 029, [family-checkpoints.md](../mdm/family-checkpoints.md)) |
-| Rules | `mdm.policy` body, per [policy-language.md](../mdm/policy-language.md) |
+| Waiting edge / unclassified owner | `mdm.set_aside_record` |
+| Rules | the Person kind file and each source's `merge.yaml` ([engine rules primer](../../engine-rules-primer.md) §9) |
 
 ### The Person projection
 
@@ -266,7 +221,7 @@ From [ticket 04](../../../.scratch/person-consumer-contract/issues/04-decide-per
 | identifiers | `owner_cik`s, `OwnerID`s — each with source, validity | cross-references; a Person holds any number |
 | kind evidence | rule id, version, step (C-J) | separate from source category and asserted legal form |
 | `roles[]` | one row per (Company/firm identity, capacity, title period): `start_date`, `end_date`, `date_basis`, `last_observed`, `sources[]`; `BENEFICIAL_OWNER_OF` rows carry the percent as filed (`CONTROLS` until profiling ticket 04b) | **derived from the same assertions as the relationship edges, under the same rule version, in the same batch** |
-| `profiles[]` | `{kind: 'adviser', profile_id, crd, status, valid_from, valid_to}` | same-ID profile membership (`domain-model.md:62`); the profile owns its content |
+| `profiles[]` | `{kind: 'adviser', profile_id, crd, status, valid_from, valid_to}` | same-ID profile membership; the profile owns its content |
 | `last_observed` | max over roles and identifier assertions | freshness |
 
 `roles[]` is an operator decision taken against the recommendation (read speed
@@ -290,21 +245,18 @@ Bronze retains the raw artifact unchanged.
 
 From [ticket 05](../../../.scratch/person-consumer-contract/issues/05-decide-person-relationships.md).
 **A relationship is one mastered fact that every form contributes dated
-evidence to — not one edge per form** (operator requirement). Legacy's split of
-`IS_INSIDER` (Form 3/4/5) from `EMPLOYED_BY` (proxy/8-K) asserts two things
-about one relationship and is not carried forward.
+evidence to — not one edge per form** (operator requirement).
 
 | Type | Endpoints | Capacities | Evidence | Status |
 | --- | --- | --- | --- | --- |
 | `EMPLOYED_BY` | Person → Company | `director`, `officer`, `employee` | Form 3/4/5 flags + `officer_title`; DEF 14A `exec_role`; 8-K Item 5.02 | publishes |
-| `BENEFICIAL_OWNER_OF` (replaces `CONTROLS`, profiling ticket 04b) | Person → Company | `ten_percent_owner`, `five_percent_owner` | Form 3/4/5 `is_ten_percent_owner`; Schedules 13D/13G | publishes. ADV owners and control persons are named from Form ADV when its reader exists (ticket 07); who decides is the adviser link's discretion, not ownership |
+| `BENEFICIAL_OWNER_OF` | Person → Company | `ten_percent_owner`, `five_percent_owner` | Form 3/4/5 `is_ten_percent_owner`; Schedules 13D/13G | publishes. ADV owners and control persons are named from Form ADV when its reader exists (ticket 07); who decides is the adviser link's discretion, not ownership |
 | Holdings | Person → Security | beneficial owner / reporting person; reporting period, units, direct/indirect, derivative fields | Form 3/4/5 transaction tables | **deferred** |
-| `INVESTMENT_ADVISER_TO` (was `MANAGES_FUND`) | Person (adviser profile) → Fund Structure | — | ADV | **deferred** |
+| `INVESTMENT_ADVISER_TO` | Person (adviser profile) → Fund Structure | — | ADV | **deferred** |
 
-Split by **meaning**, not by source: a 10% holder is not an employee, and Clean
-MDM already separates ownership from employment at the entity level
-(`domain-model.md:61` vs `:68`). `IS_PERSON_OF` is gone — same-ID Adviser
-profile membership replaces it (`:62`).
+Split by **meaning**, not by source: a 10% holder is not an employee, and MDM
+separates ownership from employment at the entity level. A Person who is an
+Adviser holds that profile under the same id.
 
 **`IS_INSIDER` is not a mastered edge.** It is a published **view** over both
 types filtered to Section 16 capacities, so the graph, the Decision Contract
@@ -315,25 +267,19 @@ mastered fact.
 **Edge identity**: (Person, Company, capacity). **Title is a dated property**,
 not part of the key, so `"President and CEO"` on a Form 4 and `"Chief
 Executive Officer"` in the proxy are one relationship with two title
-assertions. Legacy's `dedup_key_fields ["source_entity_id", "target_entity_id",
-"title"]` (`002_seed_data.sql:240-244`) is not carried forward.
+assertions.
 
 **Holdings publish nothing until both gates pass**: a Security identity with an
-enabled consumer exists (`domain-model.md:63`, `:69`), **and** holdings are
+enabled consumer exists, **and** holdings are
 attributed only where the artifact attributes them. The SEC Ownership XML
 schema gives a transaction no owner reference (`nonDerivativeTransaction` /
 `derivativeTransaction`), so a transaction on a joint filing belongs to the
 filing, not to one reporting owner; the only attribution is free text in
-`natureOfOwnership` ("By DST Global VI, L.P.", "See footnote"). Since
-[ticket 19](../../../.scratch/person-consumer-contract/issues/19-capture-ownership-parser-evidence.md)
-transaction rows carry `reporting_owner_count` and `ownership_nature`. A
+`natureOfOwnership` ("By an invented fund, L.P.", "See footnote"). Transaction rows carry `reporting_owner_count` and `ownership_nature`. A
 holdings edge may be derived only from a filing with `reporting_owner_count =
 1`; joint-filing transactions (4.43% of transaction rows, 110 of 5,356 filings
 in research 18's corpus) stay filing-level assertions with their
-`ownership_nature` text and never publish as a Person holding. Legacy's join
-on `owner_index` (`pipeline.py:1979-1980`) attributed them to owner 1 and is
-not carried forward; gold `ownership_holdings` / `ownership_activity` stopped
-doing so in ticket 19. Fanning a transaction out to every co-filer is ruled
+`ownership_nature` text and never publish as a Person holding. Fanning a transaction out to every co-filer is ruled
 out: it would put a fund's indirect position under a natural person's name.
 Assertions accumulate meanwhile; the edge publishes from history.
 
@@ -367,9 +313,6 @@ conflated.
 (see [cadence](#cadence-and-processing)), because both need a complete later
 filing set.
 
-Legacy closed `IS_INSIDER` only when properties differed
-(`pipeline.py:658-720`) and `HOLDS` on `shares_owned_after == 0`
-(`:582-656`); nothing closed by absence.
 
 ## Conflict and review states
 
@@ -384,11 +327,10 @@ Legacy closed `IS_INSIDER` only when properties differed
   field-level conflict for a Steward, who either rescinds the end or opens a
   new interval. Same-rank disagreement resolves by the later event date.
 - **Deferred, not dropped**: an edge whose far endpoint is not an accepted
-  identity is held as a deferred record (migration 027) naming the endpoint and
+  identity is held as a deferred record naming the endpoint and
   the reason, and publishes from history the first time that endpoint is
   accepted with its consumer enabled. Covers unaccepted issuer Companies,
-  unaccepted ADV firms, holdings and `INVESTMENT_ADVISER_TO` (then `MANAGES_FUND`). Legacy dropped these
-  silently (`pipeline.py:1890`).
+  unaccepted ADV firms, holdings and `INVESTMENT_ADVISER_TO`.
 - **Steward decisions** carry actor and reason; `save_batch` rejects a
   decision without them (foundation).
 
@@ -431,11 +373,8 @@ exactly what a rule change (rule C-J, the Tier B key, the identifier veto)
 alters. The unit of replay is: source assertions → normalization → candidate
 generation → decision → commit → projection.
 
-This makes the durable candidate assessment (migration 028) a **requirement**
-of this contract, not a preference.
-
 **Checkpoints** are per `(consumer, source_family, publication_family)`
-(migration 029), on the durable artifact: `accession_number` for Form 3/4/5,
+on the durable artifact: `accession_number` for Form 3/4/5,
 DEF 14A and 8-K; the archive release month for ADV Schedule A/B. A missed daily
 run needs no special handling — the next run's window widens to the unprocessed
 accessions, since SEC artifacts are additive and immutable. A gap that cannot
@@ -444,8 +383,7 @@ monthly reconciliation, which sees a complete population.
 
 **A policy digest change triggers a bounded rebuild from the pre-merge stage**
 over the identities the changed rules can reach, with the computed scope
-recorded in run evidence rather than defaulting to "everything". This fixes for
-Person what [policy-language.md](../mdm/policy-language.md) §11 leaves Open.
+recorded in run evidence rather than defaulting to "everything".
 
 **Ids survive replay:**
 
@@ -482,8 +420,7 @@ without a backstop run.
 
 ## Security
 
-The foundation's actors and roles, no additions, **no new Postgres role**
-(`shared-foundation.md:248`). Steward for this consumer is a named person while
+MDM's actors and roles, no additions, **no new Postgres role**. Steward for this consumer is a named person while
 Tier B is unactivated; no deterministic rule is authorized as Steward for a
 Person identity decision.
 
@@ -508,7 +445,7 @@ noted, not solved here: see [Open items](#open-items).
 
 ## Retention
 
-The foundation's contract (`shared-foundation.md:270-277`): assertions,
+Assertions,
 decisions, projection history, dispositions, deferred records, run lineage and
 deletion records are permanent; only superseded raw source bytes are deletable.
 
@@ -529,35 +466,6 @@ it the bronze `submissions.json` — 4,831/4,831 owner CIKs already had one.
 *Open*: runtime, memory and storage per wave, and the incremental cost of the
 monthly reconciliation, which are measurable only against MDM's
 implementation. Approved cost is a release gate.
-
-## Migration and rollback
-
-**No legacy Person ID crosswalk**
-([ticket 06](../../../.scratch/person-consumer-contract/issues/06-decide-legacy-person-id-crosswalk.md)).
-Legacy Person ids are dropped, not mapped: legacy MDM Postgres is being
-decommissioned, silver's `mdm_entity_id` and the graph's person nodes live only
-in a Snowflake that will not be restored, the MDM API is undeployed, and gold
-never used them. The ids are not worth carrying on their merits either — the
-legacy fuzzy path's context check can never pass, so `REVIEW` bound anything
-scoring Jaro-Winkler ≥ 0.80 across the whole table with no human gate
-(`resolvers/base.py:268-288`), under a normalizer written for company names.
-
-**What does carry is human judgment, as evidence**: resolved
-`mdm_match_review` rows and `_merge_entities` tombstones are harvested as
-source assertions — "a Steward said these two records are the same person" —
-and re-adjudicated under the current rules. Whether that store is still
-reachable is Open; the table may be empty, since those rows are queued only
-under `reconciliation_mode=True` (`base.py:263-266`).
-
-Silver's `sec_ownership_reporting_owner.mdm_entity_id` and
-`sec_adv_filing.mdm_entity_id` are **frozen as legacy**: never read, never
-rewritten by MDM. Dropping the columns is the silver owner's call
-(ticket 22).
-
-**Rollback**: a wave is reversible because every proposal is a durable
-candidate assessment and every id change is a recorded disposition — revoking a
-wave's bindings restores the prior projection and preserves the decision chain.
-Retired ids stay resolvable, so a rollback never breaks a consumer's reference.
 
 ## Tests
 
@@ -582,95 +490,9 @@ Beyond the foundation's:
 
 Synthetic fixtures are labelled and never count as calibration evidence.
 
-## Release gates
-
-All required:
-
-1. Rule C-J reproduces its measured corpus, and its **entity arm's post-hoc
-   guards are re-measured in production** before entity decisions are automatic.
-2. **Zero** automatic Tier B decisions on any population that has not itself
-   cleared ≥ 99% at a one-sided 97.5% lower bound. 8-K is cleared
-   (research 21, n = 659; re-scored under `person-name@v2`, n = 656,
-   LCB97.5 0.99142 conservative); DEF 14A and every id-bearing source are not, and
-   bind at Tier C or through the identifier veto. Tier B activation requires
-   the ticket 25 normalizer (`person-name@v2`) in the same release.
-3. **Zero** name-only automatic binds; **zero** duplicate active
-   cross-reference bindings.
-4. Complete provenance on every projected value, role row and edge.
-5. Deterministic replay of a frozen cohort **from the pre-merge stage**.
-6. Independent, fail-closed checkpoints per family (migration 029).
-7. Privacy gates 1–3 verified by test; the takedown path exercised end to end.
-8. Holdings publish only after a Security identity with an enabled consumer
-   is in place, and only from single-owner filings (`reporting_owner_count =
-   1`, ticket 19); joint-filing transactions never publish as a Person
-   holding.
-9. Downstream parity for the same generation, including the `IS_INSIDER` view.
-10. Rollback proof, including that a retired id stays resolvable.
-11. Approved runtime / memory / storage / request cost.
-12. Release Owner GO.
-
-Plus the foundation's own gates, inherited.
-
-## Dependencies
-
-| Dependency | State |
-| --- | --- |
-| MDM Company completion gate (`company-completion.md:80`) | Person integration may not start before it passes |
-| Durable candidate assessments (migration 028) | **accepted and implemented** by MDM Q13 — required by this contract's replay rule |
-| Per-family checkpoints (migration 029) | **accepted and implemented** |
-| Rules-as-data policy body + Identifier Contract | **accepted for Company** as Q14 (2026-09-20); Person needs the same activation path for Tier A |
-| Person amendment to Q11 — ≥ 99% at one-sided 97.5%, with the identifier veto | **open with Codex**; Company's Q11 (99.9% at 95%) is explicitly not to be applied to other kinds |
-| Ticket 10 (proxy name parser) | **done** — full bronze re-parse, 99.04% plausible, attribution 60/60; [ticket 26](../../../.scratch/person-consumer-contract/issues/26-strip-footnote-markers-and-title-fragments-from-proxy-names.md) residues block DEF 14A Tier B |
-| Ticket 19 (ownership parser evidence, incl. the joint-filing marker `reporting_owner_count`) | **done** — classification evidence from bronze with zero SEC requests; holdings still wait on Security identity |
-| Ticket 21 (8-K labelling to n ≥ 381) | **done** — research 21 cleared 8-K at n = 659 |
-| [Ticket 25](../../../.scratch/person-consumer-contract/issues/25-fix-person-name-normalizer-defects.md) normalizer repairs | **done** — `person-name@v2` (`edgar_warehouse/domain/policy/person_name.py`); Tier B activation must use it |
-| Security identity + consumer | blocks holdings |
-| Fund Structure identity + consumer | blocks `INVESTMENT_ADVISER_TO` |
-
-## Open items
-
-1. **Graph publication side**: how an interval list and the `IS_INSIDER` view
-   materialize into `MDM_GRAPH_EDGES`, and what graph parity means when an edge
-   has several intervals.
-2. **Agent Query Surface**: ADR 0014 exposes raw SQL with no result-level gate
-   and no person-specific rule. Whether the Person projection needs a surface
-   restriction is a decision for that ADR's owner, named here.
-3. **Legacy steward decisions**: whether legacy MDM Postgres is still reachable
-   and whether any human person decision exists there to harvest.
-4. **Cost** per wave and for the monthly reconciliation.
-5. **Foundation Opens** inherited: IAM for the Temporary Bronze Stage and
-   Source Artifact Archive; metric names and SLO thresholds.
-
 ## Non-goals
 
 - Implementation, migrations, schedules, deployment — MDM's.
-- Any edit to `.scratch/clean-mdm/`, `docs/specs/mdm/` or
-  `edgar_warehouse/mdm/`.
 - Person evidence from GLEIF or any LEI source.
-- Reopening MDM's accepted Q1–Q16 merge policy, beyond the one Person
-  amendment named in Dependencies.
-- Legacy MDM in any form.
 - ADV Part 2B supervised persons and IARs — a capture decision, not this
   contract's.
-
-## Evidence
-
-Every decision above traces to one resolved ticket on the
-[Person Consumer Contract map](../../../.scratch/person-consumer-contract/map.md).
-
-| Decision | Ticket | Measurement |
-| --- | --- | --- |
-| Name-only sources cannot bind on name | 01 | research 01 — 398/10,042 names cross-issuer |
-| Four pipeline code traces | 11, 12, 13, 14 | — |
-| CRD vs CIK are two typed identifiers | 15 | research 15 |
-| `OwnerID` is a CRD individual record id | 16 | research 16 — 5,322/5,322 stable, 110/110 name-exact |
-| What binds a Person; tiers A–D | 02 | — |
-| Reporting-owner classification (rule C-J) | 03 | research 18 — 841/841 person, 1,220 labels |
-| Classification precision study | 18 | research 18 |
-| Projection, privacy, retention | 04 | — |
-| Relationships, intervals, closers | 05 | — |
-| No legacy crosswalk | 06 | verified holders, 2026-09-20 |
-| Cadence, backfill waves, replay, id survival | 07 | — |
-| Tier B calibration | 17 | research 17 — 921 labelled pairs |
-| Tier B qualified for 8-K | 21, 25 | research 21 — 938-pair census, n = 659, LCB97.5 0.99146 conservative; v2 re-score n = 656, 0.99142 (ticket 25) |
-| Tier B redefinition: identifier veto, 97.5%, the key | 20 | research 17 |

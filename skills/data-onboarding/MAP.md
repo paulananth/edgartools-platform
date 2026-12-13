@@ -12,8 +12,8 @@ missing, go on and log it.
   (read only, at most 8 KB; [REFERENCE.md](REFERENCE.md), "Reading MDM's context").
   Check a kind's existing records, a relationship type's links, or a code set's
   codes before you map onto them.
-- `docs/specs/mdm/`: start with `source-evidence.md` and the policy
-  spec of the kind you map onto.
+- `docs/specs/mdm/source-evidence.md`: what a source's evidence must carry; the kind you map onto is its kind file
+  and each source's `merge.yaml`.
 - MDM kinds: the RDM code set `mdm-kinds` ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
 - **Declare the entity type first** (step 0 of mastering). Every Dataset Contract states where its records' entity
   type comes from, in `adapter`: `kind` when the source states one type, `classification` when a measured rule
