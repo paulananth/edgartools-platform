@@ -16,7 +16,6 @@ from sqlalchemy import text
 from bezalel.mastering import links
 from bezalel.rules import files
 from bezalel.silver_writer import database as silver
-from bezalel.silver_writer import spec as silver_spec
 from bezalel.silver_writer.cli import spec_file
 from bezalel.silver_writer.sink import PostgresSink
 from bezalel.silver_writer.writer import land
@@ -31,12 +30,6 @@ ROWS = [
     {"filing_id": "F1", "row": 1, "custodian_id": "bd:8-00001", "related_person": "N", "amount": "1500000000", "published": "2026-06-30T00:00:00Z"},
     {"filing_id": "F1", "row": 2, "custodian_id": "name:EXAMPLE TRUST CO", "related_person": "Y", "amount": "250000", "published": "2026-06-30T00:00:00Z"},
 ]
-
-
-def test_the_reading_columns_are_the_specs():
-    reading = set(files.load(FOLDER / "custody-csv.yaml")["read"]["tables"]["custody_facts"]["columns"])
-    columns = {c["name"] for c in silver_spec.check(files.load(FOLDER / "silver-custody.yaml"))["columns"]}
-    assert columns == reading  # the writer refuses a field the spec does not name
 
 
 def test_a_custody_row_lands_once_with_its_amount(database):

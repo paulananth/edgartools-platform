@@ -40,7 +40,6 @@ def setup(databases, tmp_path, monkeypatch, request):
     if getattr(request, 'param', None) == 'without_provider':
         target['steps'][0]['leases'] = ['output:{destination}']
     name = 'capture-' + uuid4().hex
-    baseline = book.artifacts.put(tmp_path.as_uri() + '/baseline', {'offline': True})
     fixture_feed(body, name, [])
     body['acquisition']['feeds']['fixture']['completeness'].update(required=['ok'], allow_empty=False)
     if getattr(request, 'param', None) == 'with_page':

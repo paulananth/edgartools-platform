@@ -7,7 +7,6 @@ Catalog say what each holds, who writes it and who reads it.
 
 from __future__ import annotations
 
-import pytest
 from sqlalchemy import text
 
 from bezalel.mdm.store import migrate

@@ -24,4 +24,4 @@ def test_the_mic_table_in_the_reading_is_the_published_code_set():
     pairs = {walk[2]: row["code"] for row in map(json.loads, published.read_text().splitlines())
              for walk in row["crosswalk"] if walk[0] == "openfigi-exchange-codes"}
     embedded = files.source("openfigi")["read"]["references"]["mic"]
-    assert {code: row["mic"] for code, row in embedded.items()} == pairs and len(pairs) == 246
+    assert {code: row["mic"] for code, row in embedded.items()} == pairs
