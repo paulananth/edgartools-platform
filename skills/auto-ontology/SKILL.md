@@ -3,7 +3,7 @@ name: auto-ontology
 description: Guides safe NVIDIA AutoOntology initialization, reset, and read-only connection to this platform's MDM, RDM, and Silver stores. Use when installing, cleaning, connecting, or qualifying AutoOntology for edgartools-platform.
 ---
 
-# AutoOntology setup for EdgarTools
+# AutoOntology setup for Bezalel
 
 ## Platform contract
 
