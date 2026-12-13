@@ -31,8 +31,9 @@ always needs separate, explicit operator consent for the exact proven version.
 
 ## Start here: refine one configured part
 
-1. **Pin the starting point.** In the [refining log](#shared-with-data-onboarding),
-   identify the source or kind, target, current approved Rules and Mapping
+1. **Pin the starting point.** For interrupted work, [resume the revision](#resume-a-live-revision).
+   Otherwise, in the [refining log](#shared-with-data-onboarding), identify
+   the source or kind, target, current approved Rules and Mapping
    Document, the requested change, and the capture receipt manifest and
    reference pins. Reuse applicable findings and prior proof. For a new
    delivery, [compare first](../data-profiling/SKILL.md#compare-a-new-delivery).
@@ -78,12 +79,42 @@ A failure, a surprise or two readings that disagree: find the root cause first, 
   when a change needs syntax or a current MDM/RDM lookup. Open
   [How to run commands](../data-onboarding/SKILL.md#how-to-run-commands)
   for checkout and CLI setup.
-- **The log:** `.scratch/onboarding/<source>/refining-log.md` on your
-  branch, never a temporary folder. In a sandbox or trial, keep the log and
-  your draft rules together, as in data-onboarding's "Where you write"
-  (a copy of `rules/`, passed as `root=` / `--root`). When you follow a data-onboarding step,
-  log it here too. Record each question and its answer, each missing
-  command, and each guess.
+- **The log:** `.scratch/onboarding/<source>/refining-log.md` on your branch,
+  or the existing task record if there is no source log. Use this same log
+  for decisions, blockers, and handoffs from other phases.
+
+## Resume a live revision
+
+Use the [shared Data Platform Resume record](../data-platform/RESUME.md#the-record)
+at the top of that log. Record references and hashes, not private values
+or a copy of Bookkeeping or Journal state.
+
+| Resume field | Refining Rules evidence |
+| --- | --- |
+| Source | Record the approved baseline and candidate Rules separately, with their version names, digests and artifact references. Pin the selected target, capture manifest, applicable findings and reference versions. |
+| Phase | Record the measured delta and each changed obligation: the expected effect or non-effect, which inputs it uses, its checked artifact or proof reference, and any uncovered case. Name the earlier proof's exact version and covered cases for each result carried forward. |
+| Owning skill and next action | Name the first unchecked or reopened action, its owner and any blocker. Keep the remaining affected cases unchecked. Refer to an existing load by run ID. |
+
+- **Reuse** a checked result only while the inputs, artifact and scope it
+  actually consumed still match. Hand off completed work without repeating
+  it. Carry proof forward only under [MDM Engineering's proof rules](../mdm-engineering/SKILL.md#choose-the-cheapest-proof);
+  prior proof is not evidence for a changed obligation or consent to switch on.
+- **Reopen** the earliest dependent action when the intended baseline,
+  candidate, capture, reference pin or required case changes. Keep the old
+  evidence attached to its original version and scope. Preserve independent
+  checks that did not consume the change; do not reuse a comparison whose
+  baseline changed or a stored result from another Rules version or store
+  generation as proof of the intended one.
+- **Block** the affected action if a required artifact, digest, approval
+  or run pin is missing, unreadable or damaged in place. Name its owner
+  and leave the action unchecked. Do not substitute a new capture or a new
+  run to reconstruct missing evidence.
+
+Refining Rules resumes configuration and its checks. An independently new
+part goes to Data Onboarding; execution or stored readback goes to
+[Data Operations](../data-operations/OPERATIONALIZE.md#resume-from-the-source-log)
+with the exact revision, affected cases and existing run ID if any. A changed
+candidate does not replace an already frozen run.
 
 ## Two targets: MDM and silver
 

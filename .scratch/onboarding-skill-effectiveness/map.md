@@ -126,6 +126,7 @@ No scenario or test code is approved by creating these tickets. Proposed Givenâ€
 - [refining-rules: Define one responsibility](issues/31-refining-rules-responsibility.md): Version measured revisions to configured parts and retain prior proof; route new parts to Data Onboarding and unchanged deliveries to Data Operations.
 - [refining-rules: Reconcile shared rules](issues/32-refining-rules-consistent-rules.md): Keep provider access, exact-version switch-on and local proof separate from workbook review; hand the checked revision and pinned evidence to Data Operations.
 - [refining-rules: Make the entrypoint executable](issues/33-refining-rules-entrypoint.md): Route one configured part from pinned evidence through a scoped Rules and workbook check to Data Operations' exact-version proof.
+- [refining-rules: Make progress resumable](issues/34-refining-rules-resume.md): Keep baseline and candidate proof separate in the shared source log; reopen the first affected action and route unchanged checked work to its next owner.
 
 ## Not yet specified
 
