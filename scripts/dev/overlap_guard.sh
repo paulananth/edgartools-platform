@@ -59,10 +59,10 @@ if [[ ! -s "$tmp/mine" ]]; then
   exit 0
 fi
 
-if grep -q '^rules/' "$tmp/mine"; then
+if grep -qE '^(arks/[^/]+/)?(rules|sources)/' "$tmp/mine"; then
   python="${TEST_PYTHON:-.venv/bin/python}"
   if [[ -x "$python" ]]; then
-    PYTHONPATH=. "$python" scripts/dev/rules_change_guard.py "$base" "$tmp/mine" --root rules \
+    PYTHONPATH=. "$python" scripts/dev/rules_change_guard.py "$base" "$tmp/mine" \
       || { echo "overlap_guard: STOP. A changed Rules document is refused or changes protected identity (or the check could not run: a ModuleNotFoundError above means set TEST_PYTHON to a Python with the engine's dependencies, such as another worktree's .venv/bin/python)."; exit 1; }
   else
     echo "overlap_guard: rules changed, not checked: no $python (set TEST_PYTHON)" >&2

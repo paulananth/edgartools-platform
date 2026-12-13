@@ -3,13 +3,13 @@ amendments and the SEC's variants of these forms, and each Form 3, 4 and 5 with 
 dates and items; every other form gives none.
 Every name and number here is invented."""
 import json
-from pathlib import Path
 
 import yaml
 
 from edgar_warehouse.rules.source_engine import SourceEngine
+from edgar_warehouse.rules import files
 
-FOLDER = Path(__file__).parents[2] / "sources/sec.filing"
+FOLDER = files.sources_root() / "sec.filing"
 CONTRACT = yaml.safe_load((FOLDER / "filings.yaml").read_text())
 FILINGS = [  # (form, filing date, report date, items)
     ("8-K", "2026-08-20", "2026-08-19", "2.02,9.01"), ("10-Q", "2026-08-10", "2026-06-30", ""),

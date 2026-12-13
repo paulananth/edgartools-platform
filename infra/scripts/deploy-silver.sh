@@ -26,8 +26,9 @@ cd "$root"
 run() { uv run --no-sync edgar-warehouse "$@"; }
 
 run silver init --runtime-role silver_runtime >/dev/null
+run ark assemble >/dev/null  # the install: the core's specs and every ark's
 # Each spec after the tables its build reads (an assignment, so a refused order stops the deploy).
-specs="$(run silver order sources/*/silver-*.yaml rules/silver/silver-*.yaml)"
+specs="$(run silver order install/sources/*/silver-*.yaml install/rules/silver/silver-*.yaml)"
 for spec in $specs; do
   run silver register --runtime-role silver_runtime "$spec" | python3 -c \
     'import json,sys; r=json.load(sys.stdin); print(("created  " if r["created"] else "unchanged ")+r["table"])'

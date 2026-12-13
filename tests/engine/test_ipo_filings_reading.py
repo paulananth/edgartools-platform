@@ -2,13 +2,13 @@
 an IPO registration becomes a row with its stage, date and file number; a company that never filed one gives none.
 Every name and number here is invented."""
 import json
-from pathlib import Path
 
 import yaml
 
 from edgar_warehouse.rules.source_engine import SourceEngine
+from edgar_warehouse.rules import files
 
-FOLDER = Path(__file__).parents[2] / "sources/sec.ipo"
+FOLDER = files.sources_root() / "sec.ipo"
 CONTRACT = yaml.safe_load((FOLDER / "ipo-filings.yaml").read_text())
 REGISTRATIONS = yaml.safe_load((FOLDER / "ipo-registrations.yaml").read_text())
 FILINGS = [  # (form, date, file number), newest first as the SEC lists them

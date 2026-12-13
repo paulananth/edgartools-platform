@@ -57,6 +57,7 @@ RUN echo "${COMMIT}" > /app/COMMIT \
     && chmod +x /usr/local/bin/edgar-warehouse
 ENV PYTHONPATH=/app EDGAR_WAREHOUSE=/usr/local/bin/edgar-warehouse
 # The install loads read: the core with every ark under arks/ installed.
-RUN edgar-warehouse ark assemble >/dev/null && test -f /app/install/rules/merge/policy.yaml
+RUN edgar-warehouse ark assemble >/dev/null && test -f /app/install/rules/merge/policy.yaml \
+    && test -f /app/install/rules/arks.yaml
 
 ENTRYPOINT ["python", "/app/skills/data-operations/scripts/activity_worker.py"]
