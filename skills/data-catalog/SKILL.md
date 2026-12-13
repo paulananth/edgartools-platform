@@ -20,19 +20,32 @@ retained evidence. The publication contract grants no permission: a plan,
 proof, merge or readback does not authorize publication, reset, deployment,
 source processing or switch-on.
 
-## Know the data, then the catalog
+## Start here: prepare a publication handoff
 
-The catalog is a projection of the data. It is not a second model. Read the
-data before changing the catalog, and read the catalog before claiming it
-already holds something.
+Use for new or changed catalog metadata, or to check existing coverage.
+Take the approved model and vocabulary, selected checked Rules folder,
+governed path and gaps, and configured quality definitions. Set the source,
+target and destination scope. Route missing inputs to their
+[owners](#decisions-artifacts-and-handoffs); leave unsupported claims open.
 
-- `CONTEXT.md` holds the words.
-- [data-modeling](../data-modeling/SKILL.md) decides the class, the kind, the
-  code set, the relationship, and which store each class lives in.
-- The catalog plan is the list of assets, fields, lineage, and pipelines
-  that configuration actually emits.
-- The live catalog is what was stored. Read it back. A missing field is not
-  proof a link is absent, and a successful write is not proof the read matches.
+1. **Specify the expected inventory.** Name logical assets, business meanings,
+   associations and required evidence from those inputs. Open [MODEL.md](references/MODEL.md)
+   for a semantic decision or [the source trace](#trace-a-source-and-domain-through-the-pipeline)
+   for an unresolved path. For a relationship fact, use
+   [the fact-evidence gate](#confirm-relationships-before-showing-them).
+2. **Check the configured projection.** For OpenMetadata, run
+   `bezalel rules catalog plan --root <rules-folder>`. Exit zero returns the
+   whole selected Rules root as JSON and reports `PENDING` on stderr; nothing
+   was sent. Compare only the scoped domains, assets, quality definitions and
+   lineage with the expected inventory. Report a refusal or missing mapping
+   to its owner; neither is a completed publication.
+3. **Hand off and reconcile.** Give the logical inventory, configuration and
+   destination versions, scope and known gaps to [the destination owner](#choose-the-catalogs-own-skill).
+   Reuse matching proof or use [connected qualification](#qualify-one-connected-example-first)
+   for new scope. Stop before any write without its own authorization or any
+   claim without [matching evidence](#report-publication-as-separate-outcomes).
+
+## Keep business meaning and storage separate
 
 Three different facts, kept as different tags:
 
