@@ -4,9 +4,9 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
 
 ## Local server
 
-### Edgartools instance and private credentials
+### Local instance and private credentials
 
-The Edgartools local instance is a separate Compose project named
+The local instance is a separate Compose project named
 `edgartools-openmetadata`, bound to `127.0.0.1:8587`, with its own
 `edgartools-openmetadata_db-data` and `edgartools-openmetadata_es-data`
 volumes. It is the one local instance (the operator's word): no `edgartools-catalog` project (port 8585) runs beside it.

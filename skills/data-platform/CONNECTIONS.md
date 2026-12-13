@@ -142,7 +142,7 @@ Do not infer it from the SQL account, rotate access to discover it, or run a
 bootstrap/reset command as a URL lookup.
 
 Hosted OpenMetadata uses `OPENMETADATA_URL` and `OPENMETADATA_TOKEN`, an
-authorized bot token from private configuration. The separate local Edgartools
+authorized bot token from private configuration. The separate local OpenMetadata
 instance is `http://127.0.0.1:8587`; its endpoint, administrator login and PAT
 come from the repository-root `.env` documented in the
 [OpenMetadata skill](../openmetadata/LOCAL-SERVER.md). Retain all credentials

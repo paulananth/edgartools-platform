@@ -1,4 +1,4 @@
-# EdgarTools Platform
+# Bezalel data platform
 
 The shared language for the AWS-first SEC EDGAR data platform: production operator readiness, and the decision-support facts consumed by trading agents (and humans auditing those facts).
 
@@ -437,7 +437,7 @@ _Avoid_: Obsolete CIK, obsolete filing, Bronze deletion candidate
 
 **Runtime System of Engagement**:
 Silver warehouse state (typed tables after parse) is the authoritative published business state against which processors compute Lifecycle Diffs; the Change Ledger decides acquisition and processing eligibility and records completion.
-_Avoid_: Silver as processing ledger, Bronze as business state, edgartools local disk cache as shared state, agent queries against silver
+_Avoid_: Silver as processing ledger, Bronze as business state, a local disk cache as shared state, agent queries against silver
 
 **Agent System of Engagement**:
 Snowflake Decision Contract objects only; agents never read silver or bronze directly. A Mongo Decision Projection is not a second SoE.
@@ -448,7 +448,7 @@ Labeled Explore Mode over Snowflake gold (and related analytics tables), not val
 _Avoid_: Unlabeled explore as agent view
 
 **SecGateway**:
-The exclusive warehouse path for SEC network I/O, implemented with edgartools; every successful response eligible to affect warehouse state is captured as Bronze Persist evidence before processing.
+The exclusive warehouse path for SEC network I/O; every successful response eligible to affect warehouse state is captured as Bronze Persist evidence before processing.
 _Avoid_: Parallel sec_client downloads for the same objects after cutover, parse paths that call SEC
 
 **Verified-Evidence Acquisition Idempotency**:
