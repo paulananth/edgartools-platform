@@ -1,7 +1,7 @@
 # data-catalog: Reconcile shared rules
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 02, 20, 26, 62, 67
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Inventory each duplicated or conflicting instruction with its authoritative source and proposed disposition. [Inventory](#inventory) covers approval, switch-on, provider access, secrets, configuration, proof, scenarios and completion. (2026-12-13 16:48 ET)
 - [x] Align the local phase with the shared rule decision while preserving explicit operator boundaries. [Shared rules](../../../skills/data-catalog/SKILL.md#shared-rules) points to the authoritative gates; the [onboarding handoff](../../../skills/data-onboarding/CATALOG.md#catalog-publication-handoff) no longer treats a merge as publication authority. (2026-12-13 16:48 ET)
 - [x] Trace a routine path and a blocked path; confirm no new approval, provider access or switch-on authority was inferred. Reviewed both [document traces](#traces) against the named gates. No catalog or source operation ran. (2026-12-13 16:48 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2655); Hatchet documentation checks passed for local links, skill size, checklist, timestamps and whitespace. (2026-12-13 16:50 ET)
 - [x] Learning → skill: [Shared rules](../../../skills/data-catalog/SKILL.md#shared-rules) separates authorization from a plan, proof, merge or readback; [Completion](../../../skills/data-catalog/SKILL.md#completion) gives each unverified dimension an owner. Verified in the routine and blocked traces. (2026-12-13 16:48 ET)
 
 ## Inventory
