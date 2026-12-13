@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1030 580" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="--flow-cycle: 5.093s; width: 1030px; height: 580px; min-width: 0px;" width="1030" height="580" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg viewBox="0 0 1030 780" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="--flow-cycle: 5.093s; width: 1030px; height: 780px; min-width: 0px;" width="1030" height="780" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -500,6 +500,39 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
   8.976% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
   26.648%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
+@keyframes archify-relay-comet-9 { 
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.795% { opacity: var(--flow-peak, 0.9); }
+  8.976% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.118%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-9 { 
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  8.976% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  26.648%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-10 { 
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  2.356% { opacity: var(--flow-peak, 0.9); }
+  29.453% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  32.595%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-10 { 
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  29.453% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  47.125%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-11 { 
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  2.356% { opacity: var(--flow-peak, 0.9); }
+  13.324% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  16.466%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-11 { 
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  13.324% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  30.996%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
 @keyframes archify-relay-node-0 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
@@ -544,11 +577,23 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-node-7 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
+  24.264% { filter: var(--ambient-node-base-filter, none); }
+  26.62%, 32.511% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  47.826% { filter: var(--ambient-node-base-filter, none); }
+}
+@keyframes archify-relay-node-8 { 
+  0%, 100% { filter: var(--ambient-node-base-filter, none); }
   39.551% { filter: var(--ambient-node-base-filter, none); }
   41.907%, 47.798% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
   63.114% { filter: var(--ambient-node-base-filter, none); }
 }
-@keyframes archify-relay-node-8 { 
+@keyframes archify-relay-node-9 { 
+  0%, 100% { filter: var(--ambient-node-base-filter, none); }
+  39.551% { filter: var(--ambient-node-base-filter, none); }
+  41.907%, 47.798% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  63.114% { filter: var(--ambient-node-base-filter, none); }
+}
+@keyframes archify-relay-node-10 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   35.203% { filter: var(--ambient-node-base-filter, none); }
   37.56%, 43.45% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
@@ -574,8 +619,8 @@ svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask { rx: 7px; stroke: var(--la
 svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 2px; }
 svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 3px; }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="1030" height="580" fill="#f4f5f7"/>
-        <title id="archify-diagram-title">EdgarTools — processing and durable data</title>
+</style><rect x="0" y="0" width="1030" height="780" fill="#f4f5f7"/>
+        <title id="archify-diagram-title">Bezalel — processing and durable data</title>
         <desc id="archify-diagram-description">An architecture diagram generated by Archify.</desc>
         <!-- Definitions -->
         <defs>
@@ -657,8 +702,20 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
           <path data-edge-from="context" data-edge-to="silver" data-edge-label="Read specs" data-edge-key="7" data-edge-id="context-silver" data-composition-points="230,476;420,476" data-composition-crossover="halo" data-composition-independent="true" d="M 230 476 L 420 476" class="a-default" data-animate="edge" style="--step: 7;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 135 440 L 135 312" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="context" data-edge-to="mdm" data-edge-label="Read identities" data-edge-key="8" data-edge-id="context-mdm" data-composition-points="135,440;135,312" data-composition-crossover="halo" data-composition-independent="true" d="M 135 440 L 135 312" class="a-default" data-animate="edge" style="--step: 8;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 128 440 L 128 312" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="context" data-edge-to="mdm" data-edge-label="Read identities" data-edge-key="8" data-edge-id="context-mdm" data-composition-points="128,440;128,312" data-composition-crossover="halo" data-composition-independent="true" d="M 128 440 L 128 312" class="a-default" data-animate="edge" style="--step: 8;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:9">
+          <path data-graph-role="automatic-crossover-underlay" d="M 522 512 L 522 640" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="silver" data-edge-to="mirror" data-edge-label="Listed tables" data-edge-key="9" data-edge-id="silver-mirror" data-composition-points="522,512;522,640" data-composition-crossover="halo" data-composition-independent="true" d="M 522 512 L 522 640" class="a-default" data-animate="edge" style="--step: 9;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:10">
+          <path data-graph-role="automatic-crossover-underlay" d="M 230 290 L 317 290 Q 325 290 325 298 L 325 668 Q 325 676 333 676 L 420 676" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="mdm" data-edge-to="mirror" data-edge-label="Listed tables" data-edge-key="10" data-edge-id="mdm-mirror" data-composition-points="230,290;325,290;325,676;420,676" data-composition-crossover="halo" data-composition-independent="true" d="M 230 290 L 317 290 Q 325 290 325 298 L 325 668 Q 325 676 333 676 L 420 676" class="a-default" data-animate="edge" style="--step: 10;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:11">
+          <path data-graph-role="automatic-crossover-underlay" d="M 610 676 L 800 676" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="mirror" data-edge-to="gold" data-edge-label="Read only mirrored tables" data-edge-key="11" data-edge-id="mirror-gold" data-composition-points="610,676;800,676" data-composition-crossover="halo" data-composition-independent="true" d="M 610 676 L 800 676" class="a-default" data-animate="edge" style="--step: 11;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
@@ -700,7 +757,7 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <g id="node-reader" data-node-id="reader" data-node-label="Source engine" tabindex="0" role="button" aria-label="Focus Source engine, Rust parsing through Python, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Rust parsing through Python" data-node-context="Architecture component">
           <title>Source engine · Rust parsing through Python · Architecture component</title>
           <rect x="800" y="240" width="190" height="72" rx="8" class="c-mask"/>
-          <rect x="800" y="240" width="190" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
+          <rect x="800" y="240" width="190" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(806 246) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -711,7 +768,7 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <g id="node-master" data-node-id="master" data-node-label="Merge Stage" tabindex="0" role="button" aria-label="Focus Merge Stage, Identity before field selection, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Identity before field selection" data-node-context="Architecture component">
           <title>Merge Stage · Identity before field selection · Architecture component</title>
           <rect x="420" y="240" width="190" height="72" rx="8" class="c-mask"/>
-          <rect x="420" y="240" width="190" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
+          <rect x="420" y="240" width="190" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(426 246) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -734,7 +791,7 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <g id="node-silverworker" data-node-id="silverworker" data-node-label="Silver workers" tabindex="0" role="button" aria-label="Focus Silver workers, Land rows · derive measures, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Land rows · derive measures" data-node-context="Architecture component">
           <title>Silver workers · Land rows · derive measures · Architecture component</title>
           <rect x="800" y="440" width="190" height="72" rx="8" class="c-mask"/>
-          <rect x="800" y="440" width="190" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 6; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
+          <rect x="800" y="440" width="190" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 6; --flow-node-name: archify-relay-node-10;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(806 446) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -768,6 +825,32 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <text x="135" y="490" class="t-muted" font-size="9" text-anchor="middle">Read masters, links and silver</text>
         </g>
 
+        <g id="node-mirror" data-node-id="mirror" data-node-label="Managed mirror" tabindex="0" role="button" aria-label="Focus Managed mirror, Snowflake copy of listed tables, Architecture component" aria-pressed="false" data-node-kind="database" data-node-sublabel="Snowflake copy of listed tables" data-node-context="Architecture component">
+          <title>Managed mirror · Snowflake copy of listed tables · Architecture component</title>
+          <rect x="420" y="640" width="190" height="72" rx="8" class="c-mask"/>
+          <rect x="420" y="640" width="190" height="72" rx="8" class="c-database" data-animate="node" style="--step: 10; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(426 646) scale(0.6875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="515" y="674" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Managed mirror</text>
+        <text x="515" y="690" class="t-muted" font-size="9" text-anchor="middle">Snowflake copy of listed tables</text>
+        </g>
+
+        <g id="node-gold" data-node-id="gold" data-node-label="Gold" tabindex="0" role="button" aria-label="Focus Gold, dbt views over the mirror, Architecture component" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="dbt views over the mirror" data-node-context="Architecture component">
+          <title>Gold · dbt views over the mirror · Architecture component</title>
+          <rect x="800" y="640" width="190" height="72" rx="8" class="c-mask"/>
+          <rect x="800" y="640" width="190" height="72" rx="8" class="c-frontend" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(806 646) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" x="895" y="674" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Gold</text>
+        <text x="895" y="690" class="t-muted" font-size="9" text-anchor="middle">dbt views over the mirror</text>
+        </g>
+
         <!-- Connection labels -->
         <g data-edge-from="capture" data-edge-to="providers" data-edge-label="Authorized fetch" data-edge-key="0" data-edge-id="capture-providers">
           <rect x="281.6" y="56" width="86.8" height="14" rx="3" class="c-mask"/>
@@ -798,12 +881,24 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
           <text x="705" y="466" class="t-edge-default" font-size="8" text-anchor="middle">Land / derive</text>
         </g>
         <g data-edge-from="context" data-edge-to="silver" data-edge-label="Read specs" data-edge-key="7" data-edge-id="context-silver">
-          <rect x="296" y="456" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="325" y="466" class="t-edge-default" font-size="8" text-anchor="middle">Read specs</text>
+          <rect x="248.5" y="486" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="277.5" y="496" class="t-edge-default" font-size="8" text-anchor="middle">Read specs</text>
         </g>
         <g data-edge-from="context" data-edge-to="mdm" data-edge-label="Read identities" data-edge-key="8" data-edge-id="context-mdm">
-          <rect x="94" y="420" width="82" height="14" rx="3" class="c-mask"/>
-          <text x="135" y="430" class="t-edge-default" font-size="8" text-anchor="middle">Read identities</text>
+          <rect x="87" y="420" width="82" height="14" rx="3" class="c-mask"/>
+          <text x="128" y="430" class="t-edge-default" font-size="8" text-anchor="middle">Read identities</text>
+        </g>
+        <g data-edge-from="silver" data-edge-to="mirror" data-edge-label="Listed tables" data-edge-key="9" data-edge-id="silver-mirror">
+          <rect x="443.6" y="569" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="479.8" y="579" class="t-edge-default" font-size="8" text-anchor="middle">Listed tables</text>
+        </g>
+        <g data-edge-from="mdm" data-edge-to="mirror" data-edge-label="Listed tables" data-edge-key="10" data-edge-id="mdm-mirror">
+          <rect x="241.3" y="300" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="277.5" y="310" class="t-edge-default" font-size="8" text-anchor="middle">Listed tables</text>
+        </g>
+        <g data-edge-from="mirror" data-edge-to="gold" data-edge-label="Read only mirrored tables" data-edge-key="11" data-edge-id="mirror-gold">
+          <rect x="640" y="656" width="130" height="14" rx="3" class="c-mask"/>
+          <text x="705" y="666" class="t-edge-default" font-size="8" text-anchor="middle">Read only mirrored tables</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
@@ -811,22 +906,22 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="40" y="544" class="t-primary" font-size="12" font-weight="650">Legend</text>
-          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="564" data-legend-width="93">
-            <rect x="40" y="555" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="564" class="t-muted" font-size="10" font-weight="500">Frontend</text>
+          <text x="40" y="744" class="t-primary" font-size="12" font-weight="650">Legend</text>
+          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="764" data-legend-width="93">
+            <rect x="40" y="755" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
+            <text x="62" y="764" class="t-muted" font-size="10" font-weight="500">Frontend</text>
           </g>
-          <g data-legend-semantic-kind="backend" data-legend-x="155" data-legend-baseline="564" data-legend-width="87">
-            <rect x="155" y="555" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="177" y="564" class="t-muted" font-size="10" font-weight="500">Backend</text>
+          <g data-legend-semantic-kind="backend" data-legend-x="155" data-legend-baseline="764" data-legend-width="87">
+            <rect x="155" y="755" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="177" y="764" class="t-muted" font-size="10" font-weight="500">Backend</text>
           </g>
-          <g data-legend-semantic-kind="database" data-legend-x="264" data-legend-baseline="564" data-legend-width="93">
-            <rect x="264" y="555" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
-            <text x="286" y="564" class="t-muted" font-size="10" font-weight="500">Database</text>
+          <g data-legend-semantic-kind="database" data-legend-x="264" data-legend-baseline="764" data-legend-width="93">
+            <rect x="264" y="755" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
+            <text x="286" y="764" class="t-muted" font-size="10" font-weight="500">Database</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-x="379" data-legend-baseline="564" data-legend-width="93">
-            <rect x="379" y="555" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="401" y="564" class="t-muted" font-size="10" font-weight="500">External</text>
+          <g data-legend-semantic-kind="external" data-legend-x="379" data-legend-baseline="764" data-legend-width="93">
+            <rect x="379" y="755" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="401" y="764" class="t-muted" font-size="10" font-weight="500">External</text>
           </g>
         </g>
       </svg>

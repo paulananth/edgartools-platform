@@ -2,13 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "EdgarTools — processing and durable data",
+    "title": "Bezalel — processing and durable data",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "docs/diagrams/project-architecture/processing.html",
     "repository": {
       "url": "https://github.com/paulananth/edgartools-platform",
-      "revision": "8bbeb9981a695a8baea6cddd520cc6cbb78dd5e8"
+      "revision": "15965afcbe0d51b16a878bf58e4957279c9f7966"
     }
   },
   "components": [
@@ -28,7 +28,7 @@
       "sources": [
         {
           "path": "bezalel/workers/provider_capture.py",
-          "line": 287,
+          "line": 263,
           "end_line": 326
         }
       ]
@@ -49,7 +49,7 @@
       "sources": [
         {
           "path": "bezalel/workers/provider_capture.py",
-          "line": 287,
+          "line": 263,
           "end_line": 328
         }
       ]
@@ -70,12 +70,12 @@
       "sources": [
         {
           "path": "bezalel/bookkeeping/clean/artifacts.py",
-          "line": 42,
-          "end_line": 75
+          "line": 102,
+          "end_line": 195
         },
         {
           "path": "bezalel/workers/provider_capture.py",
-          "line": 315,
+          "line": 294,
           "end_line": 328
         }
       ]
@@ -122,7 +122,7 @@
       "sources": [
         {
           "path": "bezalel/workers/mastering_merge.py",
-          "line": 77,
+          "line": 72,
           "end_line": 108
         },
         {
@@ -148,12 +148,12 @@
       "sources": [
         {
           "path": "bezalel/mastering/store.py",
-          "line": 26,
-          "end_line": 55
+          "line": 813,
+          "end_line": 821
         },
         {
           "path": "bezalel/mastering/merge.py",
-          "line": 75,
+          "line": 70,
           "end_line": 135
         }
       ]
@@ -200,13 +200,13 @@
       "sources": [
         {
           "path": "bezalel/silver_writer/relational.py",
-          "line": 34,
+          "line": 18,
           "end_line": 103
         },
         {
           "path": "bezalel/silver_writer/writer.py",
-          "line": 31,
-          "end_line": 80
+          "line": 29,
+          "end_line": 61
         }
       ]
     },
@@ -226,8 +226,50 @@
       "sources": [
         {
           "path": "bezalel/context.py",
-          "line": 247,
+          "line": 214,
           "end_line": 301
+        }
+      ]
+    },
+    {
+      "id": "mirror",
+      "type": "database",
+      "label": "Managed mirror",
+      "sublabel": "Snowflake copy of listed tables",
+      "pos": [
+        420,
+        640
+      ],
+      "size": [
+        190,
+        72
+      ],
+      "sources": [
+        {
+          "path": "rules/snowflake.yaml",
+          "line": 1,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "gold",
+      "type": "frontend",
+      "label": "Gold",
+      "sublabel": "dbt views over the mirror",
+      "pos": [
+        800,
+        640
+      ],
+      "size": [
+        190,
+        72
+      ],
+      "sources": [
+        {
+          "path": "bezalel/gold/views.py",
+          "line": 1,
+          "end_line": 5
         }
       ]
     }
@@ -295,6 +337,27 @@
       "to": "mdm",
       "label": "Read identities",
       "variant": "default"
+    },
+    {
+      "id": "silver-mirror",
+      "from": "silver",
+      "to": "mirror",
+      "label": "Listed tables",
+      "variant": "default"
+    },
+    {
+      "id": "mdm-mirror",
+      "from": "mdm",
+      "to": "mirror",
+      "label": "Listed tables",
+      "variant": "default"
+    },
+    {
+      "id": "mirror-gold",
+      "from": "mirror",
+      "to": "gold",
+      "label": "Read only mirrored tables",
+      "variant": "default"
     }
   ],
   "cards": [
@@ -320,7 +383,7 @@
       "items": [
         "Current committed main; code/configuration architecture, not live deployment or source readiness.",
         "Company, Person, Security and fund-related domains share the engine. Domain coverage and activation vary by source.",
-        "Continue with work-control.html for governance and serving.html for deployment and publishing."
+        "Continue with work-control.html for governance and verification."
       ]
     }
   ]

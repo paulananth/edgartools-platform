@@ -2,15 +2,15 @@
 flowchart TD
   EXTRACT["Source extract + Dataset Contract"] --> STAGE["Prepare evidence<br/>Newest source-record readings"]
   STAGE --> PROPOSE["Propose identity bindings<br/>Approved identifiers, then eligible name rules"]
-  PROPOSE --> TX["Merge Stage: one transaction<br/>Recheck proposal and live lease<br/>Resolve identities; select fields and profiles<br/>Validate relationships; retain decisions and history"]
+  PROPOSE --> TX["Merge Stage: one file (a large batch in parts), one transaction, under the kind's lock<br/>Resolve identities; select fields and profiles<br/>Validate relationships; retain decisions and history"]
   TX --> MASTER["Stable master identities<br/>Fields, provenance and relationship periods"]
   TX --> REVIEW["Unresolved cases<br/>Unbound records or steward review"]
-  TX --> INTENT["Durable publication intent<br/>Committed with master state"]
-  INTENT --> PUBLISH["Publish in generation order<br/>Changed records to consumers; whole batch to journal"]
-  PUBLISH --> VERIFY["Independent destination read-back<br/>Bookkeeping admits verified completion"]
+  TX --> RECORD["Change Journal<br/>One merged-batch record; a retry skips committed files"]
+  MASTER --> VERIFY["Worker check reads the committed rows back<br/>Bookkeeping admits verified completion"]
+  RECORD --> VERIFY
   classDef storage fill:#e8f1fb,stroke:#32638d,color:#132d46;
   classDef compute fill:#e8f5ee,stroke:#317451,color:#183d2a;
   classDef attention fill:#fff3dd,stroke:#9b6b21,color:#583c14;
-  class STAGE,MASTER,INTENT storage;
-  class PROPOSE,TX,PUBLISH,VERIFY compute;
+  class STAGE,MASTER,RECORD storage;
+  class PROPOSE,TX,VERIFY compute;
   class REVIEW attention;

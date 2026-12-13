@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/paulananth/edgartools-platform.git",
-      "revision": "369b09f3ff4054a5dc02a61b1d1f8556c382939d"
+      "revision": "15965afcbe0d51b16a878bf58e4957279c9f7966"
     }
   },
   "layout": {
@@ -26,8 +26,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 13,
-          "end_line": 15,
+          "line": 15,
+          "end_line": 19,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -40,8 +40,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 17,
-          "end_line": 27,
+          "line": 21,
+          "end_line": 32,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -54,8 +54,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 29,
-          "end_line": 35,
+          "line": 34,
+          "end_line": 40,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -68,8 +68,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 37,
-          "end_line": 43,
+          "line": 42,
+          "end_line": 48,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -82,8 +82,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 19,
-          "end_line": 23,
+          "line": 23,
+          "end_line": 28,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -96,8 +96,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 25,
-          "end_line": 27,
+          "line": 30,
+          "end_line": 32,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -110,8 +110,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 31,
-          "end_line": 32,
+          "line": 36,
+          "end_line": 37,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -124,8 +124,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 34,
-          "end_line": 35,
+          "line": 39,
+          "end_line": 40,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -138,8 +138,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 39,
-          "end_line": 40,
+          "line": 44,
+          "end_line": 45,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -152,8 +152,8 @@
       "sources": [
         {
           "path": "skills/README.md",
-          "line": 42,
-          "end_line": 43,
+          "line": 47,
+          "end_line": 48,
           "label": "Maintained lifecycle role map"
         }
       ]
@@ -201,8 +201,8 @@
       "dot": "cyan",
       "title": "Data Architect — design",
       "items": [
-        "data-platform • data-profiling • data-modeling",
-        "data-governance • data-catalog",
+        "data-platform • data-profiling • adaptive-profiling • data-modeling",
+        "data-governance • data-catalog • mdm-data-publication",
         "Define storage responsibilities, identity, relationships, grain, time and trusted lineage."
       ]
     },
@@ -212,8 +212,8 @@
       "items": [
         "data-onboarding • data-quality • sql-writer",
         "MDM Engineering contains refining rules: mapping, quality, matching and survivorship changes.",
-        "data-operations • pipeline-orchestration • bookkeeping • change-journal",
-        "database-monitoring • production-support • aws-snowflake-operations • access-audit • openmetadata"
+        "data-operations • pipeline-orchestration • bookkeeping • change-journal • testing",
+        "database-monitoring • load-monitoring • performance-tuning • production-support • aws-snowflake-operations • access-audit • openmetadata • openmetadata-deploy"
       ]
     },
     {
@@ -239,7 +239,7 @@
       "title": "Platform boundaries",
       "items": [
         "Captured files = Bronze; MDM = mastered identities; RDM = reference code sets; Silver = source facts.",
-        "Gold transformations and dashboards are downstream work, not universal deployed stages.",
+        "Gold is dbt views over the managed Snowflake mirror of MDM, RDM and silver; dashboards are downstream work, not a universal deployed stage.",
         "Skill availability means an operating guide exists; qualification, authorization and activation remain separate."
       ]
     },

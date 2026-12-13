@@ -1,7 +1,7 @@
 # Project architecture diagrams
 
 The two Archify views describe committed code and configuration at
-`8bbeb9981a695a8baea6cddd520cc6cbb78dd5e8`. Their source citations are pinned to
+`15965afcbe0d51b16a878bf58e4957279c9f7966`. Their source citations are pinned to
 that revision. This is an implementation snapshot, not a live readiness audit.
 
 Each view has an editable JSON candidate, a standalone HTML viewer, and a light
@@ -13,8 +13,8 @@ open it locally; GitHub renders the SVG previews in the repository README.
 | Processing and durable data | [JSON](processing.json) | [HTML](processing.html) | [SVG](processing.svg) |
 | Rules, work control and verification | [JSON](work-control.json) | [HTML](work-control.html) | [SVG](work-control.svg) |
 
-Both views passed Archify validation, provenance and browser checks. A third view, of Snowflake
-serving, was removed with the gold layer.
+Both views passed Archify validation, provenance and browser checks. The processing view ends at the managed
+mirror and Gold; deployment is described in the skills, not in a view.
 
 To regenerate with Archify 3.2, run from the repository root, replacing
 `<archify>` with the installed package directory and `<view>` with a table entry:
