@@ -5,7 +5,7 @@ import pytest
 
 from tests.support.duty import duty_url
 from tests.engine.test_data_skill_bundle_postgres import installed, _run  # noqa: F401
-from tests.unit.test_silver_writer import a_spec
+from tests.support.silver_spec import a_spec
 
 
 @pytest.mark.parametrize("mode", ["append", "upsert", "snapshot"])

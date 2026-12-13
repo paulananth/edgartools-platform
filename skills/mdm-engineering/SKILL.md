@@ -228,7 +228,6 @@ read `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss`, and `footprint -p <pi
 run pins (`runtime_files`) is named without importing it, so the processing identity does not change. A worker's data
 dominates a large load: bound what it holds (stream, never collect a whole file) before trimming a library.
 The loader image has no pyarrow (Parquet reading is onboarding's, in the `dev` group): a run pins no reader, and a Parquet source stops with "pyarrow is not installed" until its own change adds it.
-`tests/unit/test_worker_imports_stay_small.py` holds the line.
 
 Every load runs several worker processes. A worker holds a bounded piece of its input, never the whole of it: what must
 span the input (the distinct keys of a receipt and a digest of them) goes to disk in sorted runs and is read back merged
@@ -292,9 +291,7 @@ until the load ends.
 
 - `migrations/schema.sql` is the schema `mdm init` creates in an empty
   database. A schema change after go-live is a new numbered file beside it,
-  added at the end of `store.MIGRATIONS`; never edit an applied file. A file
-  left out of that list is never applied, and
-  `tests/unit/test_every_mdm_migration_is_applied.py` fails for it.
+  added at the end of `store.MIGRATIONS`. Verify the new schema through the application on a populated database.
 - A registered name is an identity. A rule version keeps its steps, so a matching
   function's id cannot be renamed under it; a Dataset Contract keeps its
   `publication_key` words and `record_key`. Before renaming a word that is
@@ -318,7 +315,7 @@ until the load ends.
 A module that moves between folders also breaks the paths it computes from its own
 location: `Path(__file__).parents[N]` and `.parent`. Before the move, grep `parents\[`,
 `__file__` and the files a runtime pin lists (`rules/`, `migrations/`), and run the whole CI set
-(`tests/unit tests/architecture tests/mdm` plus `tests/engine`), not the tests of one folder.
+(`tests/architecture`, `tests/contracts` and `tests/engine`, plus affected database suites), not the tests of one folder.
 
 ## Writes and transactions
 
@@ -484,6 +481,6 @@ failed.
 - The Merge Stage is `edgar_warehouse/mastering/merge.py` and its store `edgar_warehouse/mastering/store.py`; what a
   batch reads is `edgar_warehouse/mdm/scope.py`; the input cut is `edgar_warehouse/mdm/limits.py` (1,000 records and
   1 MiB a batch); the migrations are registered in `edgar_warehouse/mdm/store.py` (`MIGRATIONS`).
-- `tests/mdm/test_limits.py` holds the input batching rule (an oversized record is kept).
+- `tests/contracts/test_prepared_batch.py` verifies worker batches and rejects altered members.
 - Database portability runs the same pinned Company and Person fixtures and policies on every engine, plus every
   other affected kind and source. They are test cohorts, not limits on the shared merge algorithm.

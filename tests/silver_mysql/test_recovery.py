@@ -8,7 +8,7 @@ from edgar_warehouse.silver_writer import mysql
 from edgar_warehouse.silver_writer.database import init, register
 from edgar_warehouse.silver_writer.relational import DatabaseSink
 from edgar_warehouse.silver_writer.writer import land
-from tests.unit.test_silver_writer import a_spec
+from tests.support.silver_spec import a_spec
 
 
 @pytest.fixture

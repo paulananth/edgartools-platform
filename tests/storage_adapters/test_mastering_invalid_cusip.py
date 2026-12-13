@@ -2,8 +2,7 @@
 
 from edgar_warehouse.mastering import merge
 from tests.storage_adapters.test_mastering import NPORT, SECURITY, live, opened, record
-from tests.unit.test_invalid_cusip import BAD, GOOD, read
-from tests.unit.test_invalid_cusip_thirteenf import read as read_thirteenf
+from tests.support.invalid_cusip import BAD, GOOD, read, read_thirteenf
 
 ISIN = "US0378331005"
 

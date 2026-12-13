@@ -1,0 +1,131 @@
+"""A load recovers its own unfinished work and refuses a blocked run."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from edgar_warehouse.rules import driving, loading
+
+
+READING = {
+    "execution": {"max_artifacts": 2},
+    "bookkeeping": {"targets": {
+        "by_letter": {"steps": [{"name": "read", "operation": "source.read", "input": {"files": "letters/*"}},
+                                {"name": "merge", "operation": "mastering.merge"}]},
+        "everything": {"steps": [{"name": "read", "operation": "source.read", "input": {}}]},
+    }},
+}
+
+
+CURRENT = loading.digest(READING)[:12]  # the version a run of the files as they are carries
+
+
+HELD = Path(__file__).as_uri()  # a frozen file that is on this machine
+
+
+def capture(folder, *keys):
+    folder.mkdir(exist_ok=True)
+    (folder / "receipts.jsonl").write_text("".join(json.dumps({"file": k, "sha256": "0" * 64}) + "\n" for k in keys))
+    return folder
+
+
+class Recorded:
+    """The platform's commands, answered from invented state, and every call kept."""
+
+    def __init__(self, open_runs=(), processed=(), versions=None, pinned=None, gone=()):
+        self.calls, self.open, self.processed, self.submitted = [], list(open_runs), set(processed), 0
+        self.revisions, self.checked, self.prepared = [], [], []
+        self.held = {"created": True, "same": True}
+        self.deadline = float("inf")
+        self.versions, self.pinned, self.gone = versions or {}, pinned or {}, set(gone)
+        self.deployed, self.registrations = True, []
+
+    def __call__(self, duty, *args):
+        self.calls.append(args[:2])
+        if args[:2] == ("mdm", "prepare-capture"):
+            self.revisions.append(args[args.index("--revision") + 1])
+            self.prepared.append(args)
+        if args[:2] == ("silver", "created"):
+            self.checked.append((duty, args[2]))
+            return json.dumps({"table": "invented_letters", **self.held})
+        if args[:2] == ("silver", "links"):
+            return json.dumps({"table": "relationship", "links": 3, "rows": 4, "waiting": {}})
+        if args[:2] == ("workers", "describe"):
+            return json.dumps({"profile": args[2], "runtime": "this-checkout"})
+        if args[:2] == ("rules", "register"):
+            self.registrations.append(args)
+            return "{}"
+        if args[:2] == ("rules", "deploy"):
+            return json.dumps({"policy_digest": "4" * 64, "deployed": self.deployed})
+        if args[:2] == ("bookkeeping", "runs"):
+            state = args[args.index("--state") + 1]
+            return json.dumps([{"run_id": r, "name": n, "target": t, "created_at": r}
+                               for r, n, t, s in self.open if s == state])
+        if args[:2] == ("mdm", "prepare-capture"):
+            bundle = json.loads(open(args[args.index("--documents") + 1]).read())
+            fresh = [k for k in bundle if k not in self.processed]
+            if fresh:
+                made = Path(args[args.index("--output") + 1])
+                (made / "prepare").mkdir(parents=True, exist_ok=True)
+                (made / "prepare" / "records.0.jsonl").write_text("{}\n")
+                (made / "inputs").mkdir(exist_ok=True)
+                (made / "inputs" / ("b" * 64 + ".json")).write_text("{}")
+                (made / "merge.json").write_text("{}")  # a merge step's receipt, which a run's quality evidence reads
+                (made / "land").mkdir(exist_ok=True)
+                (made / "land" / "unit-1.json").write_text("{}")  # a land step's receipt, in a folder of its step
+            return json.dumps({"scope": {"documents": len(fresh)},
+                               "manifest": {"uri": "file:///m", "sha256": "1" * 64} if fresh else None})
+        if args[:2] == ("rules", "run"):
+            self.submitted += 1
+            return json.dumps({"run": {"run_id": f"new-{self.submitted}"}})
+        raise AssertionError(args)
+
+    def status(self, run_id):
+        inputs = f"file:///not-here/{run_id}" if run_id in self.gone else HELD
+        return {"run": {"state": next((state for key, _, _, state in self.open if key == run_id), "running"),
+                        "submission": {"rules": {"uri": HELD, "sha256": "2" * 64},
+                                       "inputs": {"uri": inputs, "sha256": "3" * 64},
+                                       "rule_version": self.versions.get(run_id, CURRENT)},
+                        "runtimes": self.pinned.get(run_id, {"source.read": "this-checkout"})}}
+
+    def drive(self, run_id, steps):
+        self.calls.append(("drive", run_id, tuple(step["name"] for step in steps)))
+        return {"run": {"state": "complete"}, "counts": {"verified": 2}}
+
+
+def loader(tmp_path, monkeypatch, commands, at_a_time=1):
+    for duty in driving.DUTIES:
+        (tmp_path / f"{duty}.env").write_text("export BOOKKEEPING_MANIFEST_ROOT=file://%s/m\n" % tmp_path)
+    monkeypatch.setattr(loading.files, "source", lambda name: READING)
+    # Each run's frozen rules: an older version, whose target had one step only.
+    frozen = {"body": {"bookkeeping": {"targets": {"by_letter": {"steps": [{"name": "read"}]}}}}}
+    monkeypatch.setattr(loading, "Artifacts", lambda: type("Frozen", (), {"json": lambda self, ref: frozen})())
+    found = loading.Loader(source="example", target="by_letter", stores=tmp_path, workers=2, minutes=1,
+                           at_a_time=at_a_time, say=lambda line: None)
+    found.commands = commands
+    return found
+
+
+def test_a_run_left_open_is_finished_before_anything_new(tmp_path, monkeypatch):
+    commands = Recorded(open_runs=[("old-1", "example", "by_letter", "waiting"),
+                                   ("other-1", "example", "everything", "running")],
+                        processed={"letters/a.json"})
+    folder = capture(tmp_path / "c", "letters/a.json")
+
+    result = loader(tmp_path, monkeypatch, commands).load(
+        capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+
+    assert result["finished_open_runs"] == ["old-1"]
+    assert commands.calls.index(("drive", "old-1", ("read",))) < commands.calls.index(("mdm", "prepare-capture"))
+    assert not [c for c in commands.calls if c[:2] == ("drive", "other-1")]
+
+
+def test_a_blocked_run_stops_the_load_before_anything_is_submitted(tmp_path, monkeypatch):
+    commands = Recorded(open_runs=[("stuck-1", "example", "by_letter", "blocked")])
+    folder = capture(tmp_path / "c", "letters/a.json")
+
+    with pytest.raises(driving.RunStopped, match="Run stuck-1 of example by_letter is blocked"):
+        loader(tmp_path, monkeypatch, commands).load(
+            capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+    assert ("mdm", "prepare-capture") not in commands.calls

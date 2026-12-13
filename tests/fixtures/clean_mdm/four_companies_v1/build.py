@@ -3,7 +3,7 @@ two other entity types) and two individual filers.
 
 Every name, identifier and figure here is invented (the repository is public): nothing is recorded from a provider.
 The two operating companies are the ones the offline mastering cohort reads (tests/support/fresh_mastering.py); the
-pinned hash of its records is in tests/mdm/test_fresh_mastering_cohort.py, so a change here changes that hash once.
+records are deterministic for local mastering checks.
 
 Usage: python build.py
 """

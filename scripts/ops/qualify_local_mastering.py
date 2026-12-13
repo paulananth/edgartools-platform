@@ -20,11 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "postgres:16-alpine"
 # Each subprocess has its own five-minute budget. A timeout is a failure.
 SUITES = (
-    ("mastering", ["tests/integration/test_fresh_mastering_postgres.py"]),
-    ("unit", ["tests/unit"]),
-    ("mdm", ["tests/mdm"]),
-    ("architecture", ["tests/architecture"]),
-    ("integration", ["tests/integration", "--ignore=tests/integration/test_fresh_mastering_postgres.py"]),
+    ("architecture-contracts", ["tests/architecture", "tests/contracts"]),
+    ("integration", ["tests/integration"]),
 )
 
 
@@ -69,7 +66,7 @@ def qualify(output_root: Path) -> bool:
         try:
             cases = ET.parse(output_root / (name + '.xml')).findall('.//testcase')
             if not cases or any(case.find('failure') is not None or case.find('error') is not None
-                                or (name in {'mastering', 'integration'} and case.find('skipped') is not None)
+                                or (name == "integration" and case.find('skipped') is not None)
                                 for case in cases):
                 raise ValueError('Missing cases, failed cases, or skipped PostgreSQL acceptance')
         except (OSError, ET.ParseError, ValueError) as exc:

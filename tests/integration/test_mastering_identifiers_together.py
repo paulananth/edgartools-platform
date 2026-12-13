@@ -1,7 +1,7 @@
 """Step 3 of mastering: every identifier a record states is searched together, and a name only when no identifier finds.
 
 Invented records under the real rules on PostgreSQL 16. The limits of each Identifier Contract (issuer, forward,
-reverse) are proved in tests/mdm/test_identifier_lists.py and tests/mdm/test_cik_contract.py.
+reverse) run in the mastering adapter matrix.
 """
 
 from edgar_warehouse.mdm import adapters

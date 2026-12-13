@@ -1,7 +1,7 @@
 """SEC's place-code table as `{code: {place, type, iso}}`, rebuilt from the
 published RDM version the Mastering Policy pins (`sec-place-codes` 1). The
 YAML it was imported from is removed (profiling ticket 02); this is the same
-map, code for code (tests/mdm/test_sec_place_codes.py)."""
+map, code for code."""
 
 from edgar_warehouse.rules import files
 

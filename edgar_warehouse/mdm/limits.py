@@ -3,8 +3,7 @@
 The Merge Stage refuses nothing by size (operator, 2026-10-14: "merge stage
 should have no limit"; migration 019): its closure, save request and match
 proposal have no cap. These numbers only divide the input: `mdm.prepare` cuts
-a run's records into batches, and `write_batch` states the same record count
-(`tests/mdm/test_limits.py` holds them equal). The file bounds are what
+a run's records into batches, and `write_batch` states the same record count. The file bounds are what
 the workers read back of one batch's records and manifest; a batch is cut at
 BATCH_RECORD_BYTES, so only one record larger than RECORDS_FILE_BYTES is refused.
 """

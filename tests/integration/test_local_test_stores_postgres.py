@@ -13,7 +13,7 @@ from edgar_warehouse.control_contract import Blocked
 from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
-from tests.unit.test_local_test_stores import local
+from tests.support.local_test_stores import local
 
 
 def test_five_store_initialization_runs_separate_workers_and_keeps_their_evidence(tmp_path):
@@ -212,7 +212,7 @@ def test_two_agents_keep_their_data_and_restore_all_six_stores(tmp_path):
         from edgar_warehouse.silver_writer import database as silver
         from edgar_warehouse.silver_writer.sink import PostgresSink
         from edgar_warehouse.silver_writer.writer import land
-        from tests.unit.test_silver_writer import a_spec
+        from tests.support.silver_spec import a_spec
         owner = first.engine(one, "data")
         @event.listens_for(owner, "connect")
         def silver_owner(connection, _):

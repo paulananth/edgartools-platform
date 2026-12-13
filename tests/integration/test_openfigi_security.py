@@ -35,7 +35,7 @@ from edgar_warehouse.mastering import reads
 from edgar_warehouse.mastering.store import open_store
 from tests.support import masters
 from tests.integration import test_mdm_postgres as core
-from tests.mdm import policy_layers
+from tests.support import policy_layers
 from tests.support import source_chain as chain
 
 FOLDER = files.sources_root() / "openfigi"
