@@ -123,7 +123,7 @@ def test_context_identity_survives_prepare_and_verification(tmp_path):
     envelope['input'] = store.put(tmp_path.as_uri(), manifest)
     reading = source_read.execute(envelope, store)
     prepare = {'input': reading, 'output': (tmp_path / 'mdm/manifest.json').as_uri(), 'checks': ['mdm.prepared'], 'keys': {
-        'table': 'filings', 'dataset': 'qualification.filings', 'policy': '0' * 64, 'consumer': 'test/filings', 'batch_id': 'trial', 'as_of': '2026-10-03T00:00:00Z'}}
+        'table': 'filings', 'dataset': 'qualification.filings', 'policy': '0' * 64, 'processing': 'p' * 64, 'consumer': 'test/filings', 'batch_id': 'trial', 'as_of': '2026-10-03T00:00:00Z'}}
     receipt = mdm_prepare.execute(prepare, store)
     assert mdm_prepare.check({**prepare, 'candidate': receipt}, store) == ({'mdm.prepared': True}, [])
     batches = store.json(receipt)['batches']
@@ -156,7 +156,7 @@ def test_an_artifact_that_selects_no_rows_prepares_no_batch(tmp_path):
     reading = source_read.execute(envelope, store)
     assert [len(a['tables']['filings']) for a in store.json(reading)['artifacts']] == [2, 0]
     prepare = {'input': reading, 'output': (tmp_path / 'mdm/manifest.json').as_uri(), 'checks': ['mdm.prepared'], 'keys': {
-        'table': 'filings', 'dataset': 'qualification.filings', 'policy': '0' * 64, 'consumer': 'test/filings',
+        'table': 'filings', 'dataset': 'qualification.filings', 'policy': '0' * 64, 'processing': 'p' * 64, 'consumer': 'test/filings',
         'batch_id': 'trial', 'as_of': '2026-10-03T00:00:00Z'}}
     receipt = mdm_prepare.execute(prepare, store)
     assert mdm_prepare.check({**prepare, 'candidate': receipt}, store) == ({'mdm.prepared': True}, [])

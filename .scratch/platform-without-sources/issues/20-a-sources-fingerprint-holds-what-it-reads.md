@@ -37,8 +37,11 @@ source's identity hold only what it reads, and how does a change that cannot cha
 - [ ] ~~Lifting a quarantine is not refused by a policy change it does not read (`check_lifts`)~~ dropped: nothing
   shows a lift was ever refused (seven wastes, over-production)
 - [x] The slice's test fixtures name no provider (from ticket 19) (2026-12-13 11:43 ET)
-- [ ] The step names `normalize_text@edgar-conformed-v1` and `normalize_text@sec-legal-form-kept-v1` name no provider,
-  with the one identity move (from ticket 19)
+- [x] The step names name no provider (from ticket 19; operator, 2026-12-13: "Rename in #2641 (Recommended)"):
+  `normalize_text@conformed-name-v1` and `normalize_text@legal-form-kept-place-tag-removed-v1`. The two GLEIF
+  name-matching rules take new versions (`2026-12-13.…`), so a match refused under the old versions comes back for
+  review once; the company mapping workbook is rewritten (`rules mapdoc check` passes); `cargo test` for
+  `source-contract`, `tests/engine` and the mastering integration tests pass (2026-12-13 11:59 ET)
 - [ ] ~~The place-tag quality fix takes its places as an argument~~ dropped: "US" names a country, no provider, and no
   second case exists (seven wastes, over-production)
 - [x] A Merge Stage batch is keyed by the processing identity its files were read under, carried in the prepare

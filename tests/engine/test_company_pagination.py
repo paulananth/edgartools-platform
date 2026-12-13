@@ -79,7 +79,7 @@ def test_recent_and_raw_pages_combine_prepare_and_keep_capture_scope(tmp_path):
     scope = store.json(store.json(result)['artifacts'][0]['input'])
     assert scope['readings'] == {'main': main, 'page': page}
     prepare = {'input': result, 'output': (tmp_path / 'mdm/manifest.json').as_uri(), 'checks': ['mdm.prepared'],
-        'keys': {'table': 'company', 'dataset': 'sec.company.v1', 'policy': '0' * 64,
+        'keys': {'table': 'company', 'dataset': 'sec.company.v1', 'policy': '0' * 64, 'processing': 'p' * 64,
                  'consumer': 'trial', 'batch_id': 'page', 'as_of': '2026-10-04T00:00:00Z'}}
     prepared = mdm_prepare.execute(prepare, store)
     assert mdm_prepare.check({**prepare, 'candidate': prepared}, store) == ({'mdm.prepared': True}, [])

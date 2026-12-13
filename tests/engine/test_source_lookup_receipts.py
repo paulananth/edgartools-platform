@@ -187,7 +187,7 @@ def test_combined_scope_keeps_distinct_lookup_receipts_in_mdm_publication_identi
         scopes.append(scope['sha256'])
         prep = {'input':combined, 'output':(tmp_path/f'mdm-{trial}/manifest.json').as_uri(),
                 'checks':['mdm.prepared'], 'keys':{'table':'rows','dataset':'fixture',
-                  'policy':'0'*64,'consumer':'trial','batch_id':'lookup','as_of':'2026-10-08T00:00:00Z'}}
+                  'policy':'0'*64,'processing':'p'*64,'consumer':'trial','batch_id':'lookup','as_of':'2026-10-08T00:00:00Z'}}
         prepared = mdm_prepare.execute(prep, store)
         assert mdm_prepare.check({**prep,'candidate':prepared}, store) == ({'mdm.prepared':True}, [])
         publications.append(store.json(prepared)['batches'][0]['input']['publication']['publication_key'])

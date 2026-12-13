@@ -61,11 +61,11 @@ def _conformed(text: Any) -> str:
 
 
 NORMALIZERS: dict[str, Callable[[Any], str]] = {
-    "normalize_text@edgar-conformed-v1": _conformed,
+    "normalize_text@conformed-name-v1": _conformed,
     # A name with its legal form kept, for a name-matching rule; the second also drops the trailing state tag a
     # conformed name carries.
     "normalize_text@legal-form-kept-v1": legal_form_key,
-    "normalize_text@sec-legal-form-kept-v1": partial(legal_form_key, remove_tag=True),
+    "normalize_text@legal-form-kept-place-tag-removed-v1": partial(legal_form_key, remove_tag=True),
 }
 # Ticket 81: each declared identifier type's normalizer, by its versioned name;
 # a declared name never replaces a hand-written one.

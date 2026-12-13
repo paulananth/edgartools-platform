@@ -80,7 +80,7 @@ def test_receipt_bound_main_read_combine_prepare_and_repeat(tmp_path):
     company = company_row(context, entity_name='Example', forms=['10-K', '8-K'],
                           business_address=retained_address(payload))
     assert store.json(combined)['artifacts'][0]['tables']['company'] == [company]
-    keys = {'table': 'company', 'dataset': 'sec.company.v1', 'policy': '0' * 64,
+    keys = {'table': 'company', 'dataset': 'sec.company.v1', 'policy': '0' * 64, 'processing': 'p' * 64,
             'consumer': 'trial', 'batch_id': 'main', 'as_of': CONTEXT['last_synced_at']}
     prepare = {'input': combined, 'output': (tmp_path / 'mdm/manifest.json').as_uri(), 'keys': keys, 'checks': ['mdm.prepared']}
     prepared = mdm_prepare.execute(prepare, store)

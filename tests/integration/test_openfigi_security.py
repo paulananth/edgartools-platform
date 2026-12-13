@@ -200,7 +200,7 @@ def prepared_all(root: Path, words: tuple[str, ...] = ("cusip", "isin"),
                              {"counts": counts, "answers": readings, "listings": [listing_rows]})
     records = read_pieces(store, root / "record", combined, "record.yaml")
     prepared = chain.prepare(store, root / "mdm", records, {
-        "table": "security", "record_column": "record", "dataset": CODE, "policy": "0" * 64,
+        "table": "security", "record_column": "record", "dataset": CODE, "policy": "0" * 64, "processing": "p" * 64,
         "consumer": "check", "batch_id": "check-openfigi", "as_of": "2026-10-17T00:00:00+00:00"})
     refused: dict[str, str] = {}
     out = chain.records(store, root / "mdm", prepared, CODE, files.source("openfigi")["dataset_contracts"][CODE]["contract"],
