@@ -91,6 +91,7 @@ def _prepared_manifest(artifacts, root: Path, policy_digest: str) -> dict:
         }],
         "contract_version": 2,
         "policy_digest": policy_digest,
+        "processing": "p" * 64,
     }
     return artifacts.put(root.as_uri(), manifest)
 

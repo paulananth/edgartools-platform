@@ -9,7 +9,7 @@ from edgar_warehouse.rules import files
 from edgar_warehouse.workers import mdm_prepare, source_read
 
 CONTRACT = files.load(Path(__file__).parent / "fixtures/object-records.yaml")
-KEYS = {"table": "rows", "record_column": "record", "dataset": "fixture.objects", "policy": "0" * 64,
+KEYS = {"table": "rows", "record_column": "record", "dataset": "fixture.objects", "policy": "0" * 64, "processing": "p" * 64,
         "consumer": "bundle", "batch_id": "company:bundle", "as_of": "2026-10-04T00:00:00Z"}
 
 

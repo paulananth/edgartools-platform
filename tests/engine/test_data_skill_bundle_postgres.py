@@ -447,7 +447,7 @@ combine_task = {"input":combine_manifest,"output":(root / "combined.json").as_ur
 combined = source_combine.execute(combine_task, store)
 assert source_combine.check({**combine_task,"candidate":combined}, store) == ({source_combine.CHECK:True},[])
 prepare_task = {"input":combined,"output":(root / "mdm/manifest.json").as_uri(),"checks":[mdm_prepare.CHECK],
- "keys":{"table":"rows","dataset":"fixture.rows","policy":"0"*64,"consumer":"trial",
+ "keys":{"table":"rows","dataset":"fixture.rows","policy":"0"*64,"processing":"p"*64,"consumer":"trial",
  "batch_id":"trial","as_of":"2026-10-05T00:00:00Z"}}
 prepared = mdm_prepare.execute(prepare_task,store)
 assert mdm_prepare.execute(prepare_task,store) == prepared
@@ -901,7 +901,7 @@ read:
         "read": [{"keys": keys, "input": read_input, "output": (out / "reading.json").as_uri(), "cursor": {}}],
         "prepare": [{"keys": {**keys, "table": "submissions" if trial_mode == "raw-person" else "filers",
                               "dataset": "sec.submissions.person.v1" if trial_mode == "raw-person" else "fixture.filers",
-                              **({"record_column": "record"} if trial_mode == "raw-person" else {}), "policy": policy,
+                              **({"record_column": "record"} if trial_mode == "raw-person" else {}), "policy": policy, "processing": "p" * 64,
                               "as_of": core.AS_OF},
                      "input": {"from": {"step": "read", "key": "filers"}},
                      "output": (out / "mdm" / "manifest.json").as_uri(), "cursor": {}}],
@@ -1170,7 +1170,7 @@ assert row["forms"] == ["10-K","20-F","8-K"]
 assert row["tickers"] == ["A","B","C"]
 assert row["business_address"]["country"] == "GB" and row["business_address"]["street"] == "Raw"
 prepare = {"input":combined,"output":(folder / "mdm/manifest.json").as_uri(),"checks":["mdm.prepared"],
-    "keys":{"table":"company","dataset":"sec.company.v1","policy":"0"*64,
+    "keys":{"table":"company","dataset":"sec.company.v1","policy":"0"*64,"processing":"p"*64,
         "consumer":"trial","batch_id":"composition","as_of":date}}
 prepared = mdm_prepare.execute(prepare,store)
 assert mdm_prepare.check({**prepare,"candidate":prepared},store) == ({"mdm.prepared":True},[])

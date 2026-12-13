@@ -73,7 +73,11 @@ The loader skips a file when the journal holds its source, key, content hash
 and **processing identity**. The loader computes that digest from the source
 rules, the part of the merge policy that applies and every shared input it
 reads. Target identity matters: two targets over the same files can record
-separate processing. A target with `record: false` has no processed-file
+separate processing. The identity holds only what the source's files are read
+and merged under: a name, a label or a section no reader of those files reads
+stays out of it, so changing one reprocesses nothing. A reference pin joins it
+where the source's rules or the engine catalog name the pin; a Merge Stage
+batch is keyed by the identity its files were read under. A target with `record: false` has no processed-file
 receipt to skip against.
 
 Data Operations owns [Force publish](../data-operations/SKILL.md#load-a-capture).

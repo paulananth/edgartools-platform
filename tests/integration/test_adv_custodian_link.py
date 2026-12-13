@@ -88,7 +88,7 @@ def declared(table: str) -> dict:
 
 def prepare(store, root: Path, reading: dict, table: str, code: str, **keys) -> list[dict]:
     prepared = chain.prepare(store, root, reading, {
-        "table": table, "dataset": code, "policy": "0" * 64, "consumer": "check", "batch_id": f"check-{code}",
+        "table": table, "dataset": code, "policy": "0" * 64, "processing": "p" * 64, "consumer": "check", "batch_id": f"check-{code}",
         "as_of": "2026-10-16T00:00:00+00:00", **declared(table), **keys})
     return chain.records(store, root, prepared, code, files.source(NAME)["dataset_contracts"][code]["contract"])
 
