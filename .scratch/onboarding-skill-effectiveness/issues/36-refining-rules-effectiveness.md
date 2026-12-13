@@ -1,7 +1,7 @@
 # refining-rules: Measure effectiveness
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 06, 24, 30, 35
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record the baseline and predeclare all four effectiveness targets. [Comparison protocol](#comparison-protocol) pins both skill revisions and three matched packets. The zero-call dry run froze six prompts before execution. (2026-12-13 11:50 ET)
 - [x] Compare both pinned revisions on the same three packets. Six local Hatchet trials exited zero; the [results](#answer) separate response time, service time, local overhead, dispatch wait and unavailable live evidence. (2026-12-13 11:54 ET)
 - [x] Report gains, regressions and limits. Both arms met the four outcome bars; the revised arm missed the response-time guardrail on two of three pairs. See [Answer](#answer). (2026-12-13 11:54 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2642); local Markdown links, ticket checklist and timestamp validation, and `git diff --check` passed. (2026-12-13 11:56 ET)
 - [x] Learning → skill: none. The comparison showed no gain on the four predeclared outcomes and is too small to warrant a wording change for latency. The existing Refining Rules and Data Operations gates cover the observed omissions. (2026-12-13 11:54 ET)
 
 ## Comparison protocol
