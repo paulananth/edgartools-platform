@@ -15,6 +15,10 @@ OpenFIGI are sources in the finance ark. The repository's own install (tests, CI
   ark assemble` builds the gitignored `install/` from the core's `rules/`, `sources/` and `destination/` and every ark
   under `arks/`; a checkout reads `install/rules` by default and refuses, naming the command, when it is missing; an
   edit under `arks/` is seen after the next assemble. Tests assemble before they start; the image assembles when built.
+- **The finance ark holds its domain's skills** (operator, 2026-12-13: "security master skill is part of finance ark";
+  "Both move (Recommended)" for company-financials): `arks/finance/skills/security-master/` and
+  `arks/finance/skills/company-financials/`, read where they are and linked by `skills/link.sh`; `ark install` copies
+  no skill, and no core skill names one.
 
 ## Parts
 
@@ -30,6 +34,10 @@ OpenFIGI are sources in the finance ark. The repository's own install (tests, CI
     `tests/unit` 3,467, `tests/mdm`, `architecture` and `engine` 2,083 passed (2026-12-12 22:12 ET)
   - [x] The relationship types pin is the finance ark's, so the core alone passes the policy check: #2628 (2026-12-12 22:12 ET)
   - [ ] The rules change guard reads protected identities from `arks/` as well as the core (the move)
+- [x] The finance ark's skills are in `arks/finance/skills/`: `link.sh` links them
+  (`test_the_cores_skills_and_an_arks_are_linked_from_where_they_are`), `ark install` skips them
+  (`test_an_arks_skills_are_read_where_they_are_and_never_installed`), and the ticket, line-count and command lints
+  read them; the core's skills name neither (2026-12-13 06:44 ET)
 - [ ] The bundle installs the core only; `skill install` copies no source (ticket 17)
 - [ ] Ticket 01's steps rerun with no ark: init, rules check, doctor, an empty Gold
 - [x] The core names only what it defines (ticket 16): the master and the date dimension moved with `holdings` to

@@ -11,19 +11,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 # Every skill (operator, 2026-10-08: "Skills must not hardcode anything"), found by its
-# folder so a new skill is checked by default, and the program's specs.
+# folder so a new skill is checked by default, and the program's specs. A domain ark's skills
+# (`arks/<name>/skills/`) name their domain's sources by purpose, so only the core's are read.
 EXEMPT = {
     # General teaching skills about data work anywhere; their plain English ("a filing
     # cabinet", "company data") is a metaphor, not this repo's sources.
     "data-engineering-fundamentals",
     "data-scientist",
-    # Documents how this platform actually masters Securities: naming its sources is its
-    # purpose (operator, 2026-10-20: "Security master must document how the actual
-    # security mastering is done so exempt").
-    "security-master",
-    # The operator's rulings for company financials: naming its sources and concepts is
-    # its purpose (operator, 2026-10-21: "New company-financials skill (Recommended)").
-    "company-financials",
     # This deployment's AWS and Snowflake operations: naming its accounts, objects and
     # sources is its purpose (operator, 2026-10-28: "specific occasional tasks move it to
     # a skill or rules file").

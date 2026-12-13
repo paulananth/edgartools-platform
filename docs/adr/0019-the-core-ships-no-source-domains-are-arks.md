@@ -9,6 +9,7 @@ Which source wins a field is stated by the source itself: each source's `merge.y
 ## Consequences
 
 - `ark install <folder>` refuses a missing domain ark, an existing file, a link and anything outside `rules/`, `sources/` and `destination/`, before writing; it records the ark's files in `rules/arks.yaml`, and `ark remove` takes out exactly those. No file fingerprints are kept (operator: "why do we need fingerprints is it that over engineering and 7 wastes").
+- An ark may hold `skills/`, the skills of its domain. They are read where they are: `skills/link.sh` links them beside the core's, `ark install` copies none, and no core skill names one.
 - Two datasets of one rank for a kind are refused by the rules check; an entry two parts of a shared list name, or a setting they give differently, is refused on reading.
 - A source's processing identity counts its own folder without `merge.yaml`, whose effect it counts through the policy slice: a change to one source's rules reprocesses that source alone.
 - The name: an **Ark** (operator, 2026-12-12), after Exodus 37:1, "Bezalel made the ark"; the ark also carried every kind. The decisions are in `.scratch/platform-without-sources/issues/05-the-sec-configuration-is-a-source-pack.md`.

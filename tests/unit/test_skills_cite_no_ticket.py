@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+FOLDERS = [ROOT / "skills", *sorted(ROOT.glob("arks/*/skills"))]  # the core's skills and each ark's
 TICKET = re.compile(r"\btickets?\s+\d+", re.IGNORECASE)  # a line break between the two is still a citation
 KNOWN: dict[str, int] = {}
 # A calendar date, but not a rule version's name (`2026-10-25.1`, `security-2026-10-24.isin`).
@@ -30,7 +31,7 @@ def test_a_ticket_citation_is_counted():
 
 def test_skills_cite_only_the_known_tickets():
     found = {}
-    for path in sorted((ROOT / "skills").rglob("*")):
+    for path in sorted(p for folder in FOLDERS for p in folder.rglob("*")):
         if path.suffix in {".md", ".py", ".yaml", ".sh"}:
             count = citations(path.read_text(encoding="utf-8"))
             if count:
@@ -46,7 +47,7 @@ def test_every_skill_is_in_the_index():
 
 def _counted(pattern: re.Pattern) -> dict[str, int]:
     found = {}
-    for path in sorted((ROOT / "skills").rglob("*")):
+    for path in sorted(p for folder in FOLDERS for p in folder.rglob("*")):
         if path.suffix in {".md", ".py", ".yaml", ".sh"}:
             count = len(pattern.findall(path.read_text(encoding="utf-8")))
             if count:
@@ -64,6 +65,6 @@ def test_skills_hold_only_the_known_dates():
 
 
 def test_every_skill_file_is_short_enough_to_read_whole():
-    long = {p.parent.name: n for p in sorted((ROOT / "skills").glob("*/SKILL.md"))
+    long = {p.parent.name: n for p in sorted(p for folder in FOLDERS for p in folder.glob("*/SKILL.md"))
             if (n := len(p.read_text(encoding="utf-8").splitlines())) >= MAX_LINES}
     assert long == {}
