@@ -109,11 +109,11 @@ def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
         for number in fails:
             failed[number].append(item["id"])
     refusing = {c["id"] for c in checks if c["on_fail"] == "exception"}
-    refused = [bool(refusing.intersection(ids)) for ids in failed]
-    kept = [row for row, gone in zip(rows, refused) if not gone]
-    flagged = sum(1 for ids, gone in zip(failed, refused) if ids and not gone)
+    refused_rows = [bool(refusing.intersection(ids)) for ids in failed]
+    kept = [row for row, gone in zip(rows, refused_rows) if not gone]
+    flagged = sum(1 for ids, gone in zip(failed, refused_rows) if ids and not gone)
     report = {"checks": {c["id"]: {"on_fail": c["on_fail"], "rows_failed": counts[c["id"]]} for c in checks},
-              "rows_checked": len(rows), "rows_flagged": flagged, "rows_refused": sum(refused)}
+              "rows_checked": len(rows), "rows_flagged": flagged, "rows_refused": sum(refused_rows)}
     return kept, report
 
 

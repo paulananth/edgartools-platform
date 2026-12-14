@@ -246,7 +246,8 @@ Every step says what differs for each target.
   `bezalel load` creates no table: it checks each table it writes
   (`silver created <spec>`, with the runtime login) and stops when one is missing
   or holds another spec. Register a new source's tables once, before its first load.
-  MySQL uses the same spec. A store `silver register` refuses runs on
+  MySQL uses the same spec, and stages a delivery in a table named from the spec's shape and made at registration, so a MySQL
+  store registers its specs again when the shape definition changes: a load issues no DDL. A store `silver register` refuses runs on
   another database: never hand-write `CREATE TABLE`.
   2. A target lands a table through a `silver.land` step (`requires` the reading
      and the merge whose masters the rows link to; `input: {keys: {table, silver}}`;

@@ -215,6 +215,30 @@ def test_a_changed_dq_check_is_recorded_over_the_held_spec_and_adds_no_column(si
                                               for c in first["columns"]]}, runtime_role=role)
 
 
+def test_a_table_that_already_holds_a_quality_column_keeps_landing_and_never_writes_it(silver):
+    """A table made before DQ checks added no column keeps its column: inserts, repeats and changes leave it unset."""
+    from sqlalchemy import JSON, Column
+    from sqlalchemy.schema import CreateColumn
+    owner, runtime, role = silver
+    config = spec(load_mode="upsert", checks=[{"id": "allowed", "check": "in_set", "column": "member_id",
+                                               "values": ["invented-a"], "on_fail": "flag", "why": "Invented quality policy"}])
+    register(owner, config, runtime_role=role)
+    table = data_table(config, owner.dialect.name)
+    with owner.begin() as conn:
+        conn.execute(text(f"ALTER TABLE {conn.dialect.identifier_preparer.format_table(table)} ADD COLUMN "
+                          + str(CreateColumn(Column("quality", JSON)).compile(dialect=conn.dialect))))
+    sink = DatabaseSink(runtime)
+    first = land(sink, config["table"], rows())
+    assert (first["inserted"], first["quality"]["rows_flagged"]) == (2, 1)   # the flagged row landed
+    again = land(sink, config["table"], rows())
+    assert (again["inserted"], again["changed"]) == (0, 0)
+    changed = [{**r, "amount": "4"} if r["visit_id"] == 1 else r for r in rows()]
+    assert land(sink, config["table"], changed)["changed"] == 1
+    with runtime.connect() as conn:
+        assert conn.scalar(text(f"SELECT count(*) FROM {conn.dialect.identifier_preparer.format_table(table)} "
+                                "WHERE quality IS NOT NULL")) == 0
+
+
 def test_quality_and_configured_master_links(silver):
     owner, runtime, role = silver
     link = {"columns": ["member_id"], "kinds": ["invented-kind"], "source_code": "invented-source",

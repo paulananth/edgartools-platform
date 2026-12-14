@@ -146,7 +146,6 @@ class DatabaseSink:
         target = data_table(spec, "mysql")
         stage = data_table(spec, "mysql", temporary=staging_name(spec))
         source = [c["name"] for c in spec["columns"]]
-        staged = source
         key_types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
         key_values = [func.hex(stage.c[k]) if key_types[k] == "binary" else
                       func.nullif(stage.c[k], 0) if key_types[k] == "double" else stage.c[k] for k in spec["key"]]
@@ -162,7 +161,7 @@ class DatabaseSink:
                     count, batch = 0, []
                     for row in rows:
                         prepared = bound_row(spec, row)
-                        batch.append({c: prepared.get(c) for c in staged})
+                        batch.append({c: prepared.get(c) for c in source})
                         if changes:
                             changes.add(prepared)
                         count += 1
@@ -175,15 +174,15 @@ class DatabaseSink:
                     if conn.execute(duplicates.limit(1)).first():
                         raise Blocked(f"silver.{spec['table']}: the delivery holds a key more than once")
                     now = datetime.now(UTC)
-                    values = [stage.c[c] for c in staged] + [literal(now, type_=target.c[c].type) for c in specs.added_time(spec)]
+                    values = [stage.c[c] for c in source] + [literal(now, type_=target.c[c].type) for c in specs.added_time(spec)]
                     incoming = select(*values).select_from(stage).where(~exists(select(1).select_from(target).where(match)))
                     changed = conn.scalar(select(func.count()).select_from(stage.join(target, match)).where(differs(source)))
                     if changed and spec["load_mode"] == "append":
                         raise Blocked(f"silver.{spec['table']} is append only: delivered rows change rows already landed under the same key")
-                    inserted = conn.execute(insert(target).from_select(staged + specs.added_time(spec), incoming)).rowcount
+                    inserted = conn.execute(insert(target).from_select(source + specs.added_time(spec), incoming)).rowcount
                     if changed:
                         conn.execute(update(target).where(match, differs(source)).values(
-                            {**{c: stage.c[c] for c in staged}, **{c: now for c in specs.added_time(spec)}}))
+                            {**{c: stage.c[c] for c in source}, **{c: now for c in specs.added_time(spec)}}))
                     deleted = 0
                     if spec["load_mode"] == "snapshot":
                         absent = [~exists(select(1).select_from(stage).where(match)), *_inside(target, within)]
@@ -204,7 +203,7 @@ class DatabaseSink:
         """Each batch straight into silver.<table>, with no staging table: the missing keys are inserted (a key another
         delivery inserted first is left to it), then one query finds the rows that differ, and only those are
         updated. An append table refuses a changed row, and the whole delivery rolls back. A snapshot locks its table,
-        and once every row is in, the rows whose key it did not deliver are removed: both key sets are source as text
+        and once every row is in, the rows whose key it did not deliver are removed: both key sets are written as text
         by PostgreSQL and compared on disk in sorted runs, so neither is held whole in memory. A key repeated in one
         delivery is source processing's to refuse (a declared key, CONTEXT.md Silver Landing)."""
         from sqlalchemy import BigInteger, Integer, String, Text, bindparam, cast, column, literal, true, values
