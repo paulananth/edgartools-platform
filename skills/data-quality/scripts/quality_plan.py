@@ -238,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
         write(plan, args.source_code, args.out / "quality.yaml")
         (args.out / "expected.yaml").write_text(yaml.safe_dump(plan["expected"], sort_keys=False))
         (args.out / "QUALITY.md").write_text(report(plan), encoding="utf-8")
-        print(f"wrote {args.out}/quality.yaml, expected.yaml and QUALITY.md: {len(plan['block']['checks'])} checks, "
+        print(f"wrote {args.out}/quality.yaml, expected.yaml and QUALITY.md: {len(plan['block']['dq_checks'])} checks, "
               f"{len(plan['new_code'])} new code, {len(plan['unmapped'])} unmapped, "
               f"{len(plan['identifier_types'])} set aside by an identifier type")
         return 0

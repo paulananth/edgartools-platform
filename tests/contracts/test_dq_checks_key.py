@@ -13,7 +13,7 @@ MDM_CHECK = {"id": "name_present", "test": "present@1", "value": "fields.name", 
 
 def test_a_silver_spec_lists_its_dq_checks_under_dq_checks_only():
     silver_spec.check(a_spec(table="invented_visit", dq_checks=[SILVER_CHECK]))
-    with pytest.raises(Blocked, match="checks"):
+    with pytest.raises(Blocked, match="A silver table spec holds"):
         silver_spec.check(a_spec(table="invented_visit", checks=[SILVER_CHECK]))
 
 
