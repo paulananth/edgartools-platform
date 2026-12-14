@@ -111,7 +111,7 @@ def draft(findings: dict, part: str, fields: dict[str, str], version: str) -> di
                        "on_fail": item["proposal"] if item["proposal"] in quality.ON_FAIL else "flag",
                        **({"args": target["args"](item["args"])} if target["args"](item["args"]) else {})})
         expected[check_id] = item["rows"]
-    block = {"version": version, **({"fixes": fixes} if fixes else {}), "checks": checks}
+    block = {"version": version, **({"fixes": fixes} if fixes else {}), "dq_checks": checks}
     quality.check_quality(block)
     return {"part": part, "block": block, "expected": expected, "new_code": new_code, "unmapped": unmapped,
             "identifier_types": set_aside, "items": found.get("quality") or []}
@@ -135,15 +135,15 @@ def measure(block: dict, records: list[dict]) -> dict[str, int]:
     from bezalel.mdm.adapters import UnsupportedRecord
 
     fixes = block.get("fixes") or []
-    fired = {i["id"]: 0 for i in [*fixes, *(block.get("checks") or [])]}
+    fired = {i["id"]: 0 for i in [*fixes, *(block.get("dq_checks") or [])]}
     for record in records:
-        result = quality.apply({**block, "checks": []}, copy.deepcopy(record.get("fields") or {}),
+        result = quality.apply({**block, "dq_checks": []}, copy.deepcopy(record.get("fields") or {}),
                                copy.deepcopy(record.get("matching")))
         for fix_id in result.get("fixes") or {}:
             fired[fix_id] += 1
-        for check in block.get("checks") or []:
+        for check in block.get("dq_checks") or []:
             try:
-                result = quality.apply({**block, "checks": [check]}, copy.deepcopy(record.get("fields") or {}),
+                result = quality.apply({**block, "dq_checks": [check]}, copy.deepcopy(record.get("fields") or {}),
                                        copy.deepcopy(record.get("matching")))
             except UnsupportedRecord:
                 fired[check["id"]] += 1
@@ -156,11 +156,11 @@ def planted_fire(block: dict) -> dict[str, bool | None]:
     """One made-up record per check, holding a value that check must refuse: did it fire? None when this
     helper has no planted value for the check's test."""
     out = {}
-    for c in block.get("checks") or []:
+    for c in block.get("dq_checks") or []:
         if c["test"] not in TRIPS:
             out[c["id"]] = None
             continue
-        alone = {**block, "checks": [c], "fixes": []}
+        alone = {**block, "dq_checks": [c], "fixes": []}
         record = mapped({"value": TRIPS[c["test"]]}, {"value": c["value"]})
         out[c["id"]] = measure(alone, [record])[c["id"]] == 1
     return out
@@ -196,7 +196,7 @@ def report(plan: dict) -> str:
              "| Check or fix | Engine | Reads | on_fail | Rows found |", "|---|---|---|---|---|"]
     for f in plan["block"].get("fixes") or []:
         lines.append(f"| {f['id']} | {f['fix']} | {f['args']['field']} | (a fix) | {plan['expected'][f['id']]} |")
-    for c in plan["block"]["checks"]:
+    for c in plan["block"]["dq_checks"]:
         lines.append(f"| {c['id']} | {c['test']} | {c['value']} | {c['on_fail']} | {plan['expected'][c['id']]} |")
     lines += ["", "Examples per item are in the findings (`quality`), masked for a personal column."]
     if plan.get("identifier_types"):

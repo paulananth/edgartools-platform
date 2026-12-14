@@ -273,12 +273,12 @@ FIXES = {
 
 def check_quality(block: Any) -> None:
     """Refuse a quality block that could not run exactly as written."""
-    if not isinstance(block, dict) or set(block) - {"version", "fixes", "checks"}:
-        raise QualityError("A quality block holds version, fixes and checks only")
+    if not isinstance(block, dict) or set(block) - {"version", "fixes", "dq_checks"}:
+        raise QualityError("A quality block holds version, fixes and dq_checks only")
     if not isinstance(block.get("version"), str) or not block["version"]:
         raise QualityError("A quality block names its version")
     seen: set[str] = set()
-    for kind, table, name_key in (("fixes", FIXES, "fix"), ("checks", CHECKS, "test")):
+    for kind, table, name_key in (("fixes", FIXES, "fix"), ("dq_checks", CHECKS, "test")):
         for item in block.get(kind) or []:
             if not isinstance(item, dict) or not _ID.fullmatch(str(item.get("id", ""))):
                 raise QualityError(f"Each of {kind} has an id of lower-case words")
@@ -293,7 +293,7 @@ def check_quality(block: Any) -> None:
             if not isinstance(args, dict) or not required <= set(args):
                 raise QualityError(f"Quality {item['id']} needs args {sorted(required)}")
             paths = [v for k, v in args.items() if k in _PATH_ARGS]
-            if kind == "checks":
+            if kind == "dq_checks":
                 if item.get("on_fail") not in ON_FAIL:
                     raise QualityError(f"Check {item['id']} says exception, withhold or flag")
                 paths.append(item.get("value"))
@@ -316,7 +316,7 @@ def apply(block: dict, fields: dict, matching: dict | None) -> dict:
         original = _copy(_get(record, args[corrects]))
         for path in fix(record, args):
             result.setdefault("fixes", {})[item["id"]] = {"path": path, "original": original}
-    for item in block.get("checks") or []:
+    for item in block.get("dq_checks") or []:
         # A check's path arguments are read from the record (a second value, such as a parent code).
         args = {k: _get(record, v) if k in _PATH_ARGS else v for k, v in (item.get("args") or {}).items()}
         passed = CHECKS[item["test"]][0](_get(record, item["value"]), args)
@@ -432,4 +432,4 @@ def run_checks(profiles: list[dict], *, as_of: str) -> dict:
 def exception_reasons(block: dict) -> set[str]:
     """The reasons this block's `exception` checks set records aside with:
     each must be non-blocking in its Dataset Contract."""
-    return {f"quality_{c['id']}" for c in block.get("checks") or [] if c.get("on_fail") == "exception"}
+    return {f"quality_{c['id']}" for c in block.get("dq_checks") or [] if c.get("on_fail") == "exception"}

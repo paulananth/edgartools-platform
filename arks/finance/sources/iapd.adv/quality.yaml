@@ -3,13 +3,13 @@
 version: iapd-adv-quality-v1
 quality:
   iapd.adv.filings.v2:
-    checks:
+    dq_checks:
     - id: filing_name_present
       test: present@1
       value: fields.name
       on_fail: exception
   iapd.adv.custodians.v1:
-    checks:
+    dq_checks:
     - id: custodian_name_present
       test: present@1
       value: fields.name

@@ -238,7 +238,7 @@ def test_a_flagged_row_lands_with_its_failed_checks_and_a_refused_row_does_not(s
                "on_fail": "flag", "why": "members are a or b"},
               {"id": "has_day", "check": "one_value", "column": "member_id", "per": "visited_on",
                "on_fail": "exception", "why": "one member a day"}]
-    silver.register(owner, visit_spec(table="checked_visit", checks=checks), runtime_role=RUNTIME)
+    silver.register(owner, visit_spec(table="checked_visit", dq_checks=checks), runtime_role=RUNTIME)
     with owner.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM pg_attribute WHERE attrelid = 'silver.checked_visit'::regclass "
                                 "AND attname = 'quality'")) == 0   # DQ checks add no column
@@ -257,7 +257,7 @@ def test_a_flagged_row_lands_with_its_failed_checks_and_a_refused_row_does_not(s
     # row 1 delivered alone passes. The flags are counted in the landing report and written nowhere else.
     day = [{"id": "one_member_a_day", "check": "one_value", "column": "member_id", "per": "visited_on",
             "on_fail": "flag", "why": "one member a day"}]
-    silver.register(owner, visit_spec(table="daily_visit", checks=day), runtime_role=RUNTIME)
+    silver.register(owner, visit_spec(table="daily_visit", dq_checks=day), runtime_role=RUNTIME)
     same_day = [{**v, "visited_on": "2026-10-01"} for v in visits()[:2]]
     together = land(sink, "daily_visit", same_day)
     assert together["quality"]["rows_flagged"] == 2

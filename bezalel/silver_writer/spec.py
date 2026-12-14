@@ -14,7 +14,7 @@ from bezalel.control_contract import Blocked
 from .checks import check as check_quality
 
 KEYS = {"table", "grain", "columns", "key", "links", "time", "partition", "load_mode", "why"}
-OPTIONAL = {"definition", "checks", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build"}
+OPTIONAL = {"definition", "dq_checks", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build"}
 COLUMN_KEYS = {"name", "type", "nullable", "definition", "source", "sensitivity"}
 LINK_KEYS = {"columns", "kinds", "source_code", "identifier", "venue", "to_part", "source_key", "inclusion"}
 # What builds the table: a spec that differs from the registered one only outside these (its links, its words) is

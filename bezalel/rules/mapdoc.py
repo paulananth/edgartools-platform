@@ -146,7 +146,7 @@ def critical_elements(block: dict) -> list[tuple[int, str, str]]:
     an exception, never merged."""
     return [(i, _text(check.get("value")).removeprefix("fields."),
              words(QUALITY_WORDS, check.get("test"), check.get("args") or {}))
-            for i, check in enumerate(block.get("checks") or []) if check.get("on_fail") == "exception"]
+            for i, check in enumerate(block.get("dq_checks") or []) if check.get("on_fail") == "exception"]
 
 
 def _kind_of(adapter: dict) -> str:
@@ -286,7 +286,7 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
             args = fix.get("args") or {}
             quality.append([code, _text(fix.get("id")), "Fix", words(QUALITY_WORDS, fix.get("fix"), args),
                             _text(args.get("field") or args.get("name")), "", f"quality.{code}.fixes[{i}]"])
-        for i, check in enumerate(block.get("checks") or []):
+        for i, check in enumerate(block.get("dq_checks") or []):
             args = check.get("args") or {}
             fails = ON_FAIL_WORDS.get(check.get("on_fail"), _text(check.get("on_fail")))
             quality.append([code, _text(check.get("id")), "Check", words(QUALITY_WORDS, check.get("test"), args),

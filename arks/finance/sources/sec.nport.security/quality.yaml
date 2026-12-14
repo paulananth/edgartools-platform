@@ -9,7 +9,7 @@
 version: sec-nport-security-quality-v3
 quality:
   sec.nport.security.v2:
-    checks:
+    dq_checks:
     # An issuer name filed as a stand-in never names the Security: it waits.
     - id: placeholder_name_of_issuer
       test: placeholder@1

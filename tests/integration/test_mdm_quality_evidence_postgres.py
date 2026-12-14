@@ -44,7 +44,7 @@ def registered_quality_source(databases):
         contract["nonblocking_deferred_reasons"] = ["missing_record_identity"]
         contract["quality"] = {
             "version": "fixture-quality-v1",
-            "checks": [{
+            "dq_checks": [{
                 "id": CHECK_ID,
                 "test": "in_set@1",
                 "value": "fields.name",

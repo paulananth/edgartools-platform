@@ -25,7 +25,7 @@ quality:
       args:
         field: fields.address
         into: matching.address
-    checks:
+    dq_checks:
     # A critical data element. A record without it never merges and never
     # stops the run: it waits as an open exception, to be fixed or ignored
     # (operator, 2026-09-28).

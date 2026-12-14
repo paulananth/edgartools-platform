@@ -13,7 +13,7 @@ A destination never authors a definition.
 | Owner | none | a new `owner` entry in the dataset's rules file | **no.** The catalog writes "unassigned responsibility" |
 | Sensitivity label on each field | Profiling proposes (none, personal, sensitive personal); Onboarding writes it; the steward decides | the silver spec | yes |
 | Lineage from the source | Onboarding, through the source and target declarations | the source and pipeline rules | yes |
-| Quality rules | Profiling proposes each rule with its failing-row count; [Data Quality](../data-quality/SKILL.md) chooses the checks ([from a profile](../data-quality/GENERATE.md)); Onboarding applies them | `quality.yaml` for mastered records and source contracts; `checks:` in the silver spec for silver tables | partly: some parts have none |
+| Quality rules | Profiling proposes each rule with its failing-row count; [Data Quality](../data-quality/SKILL.md) chooses the checks ([from a profile](../data-quality/GENERATE.md)); Onboarding applies them | `dq_checks:` in `quality.yaml` for mastered records and source contracts, and in the silver spec for silver tables | partly: some parts have none |
 | Quality results | the load, in its land and merge steps; the publish after the load posts them ([Data Operations](../data-operations/SKILL.md)) | the Bookkeeping receipts | **no.** The publish is a step to run, and a rule with no result does not fail any proof |
 | Certified | none | a new `certified` entry in the dataset's rules file: the approver, the date and the approval words | **no.** Today "certification" is only the Gold or Silver store mark |
 

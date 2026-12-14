@@ -89,7 +89,7 @@ reference data) has no `quality.yaml`: those checks read MDM records only.
 Fix what the reading can fix there (a date written with a time-zone offset
 read as a calendar date, the spellings of one flag looked up to a boolean,
 codes read against their full list from its authority, not one sample's) and
-type it in its silver spec. Every other rule goes in the spec's `checks`
+type it in its silver spec. Every other rule goes in the spec's `dq_checks`
 (`docs/specs/profiling/findings.md`, section 6): `identifier` (a declared
 identifier type), `in_set`, `one_value` (one value per group, which carries
 a reference hierarchy's rule), `not_after` (a start is not after its end) and

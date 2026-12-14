@@ -83,7 +83,7 @@ why: >-
 # First quality check (ticket 175; from DataKitchen TestGen's LOV_Match,
 # docs/research/datakitchen-testgen-test-types-2026-11-02.md): the windows are
 # the four measures.yaml defines.
-checks:
+dq_checks:
 - id: window_years_known
   check: in_set
   column: window_years

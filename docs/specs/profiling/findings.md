@@ -324,13 +324,13 @@ time: {as_of: <col|null>, as_at: <col>, event_time: <col|null>}
 partition: [<col>]              # e.g. a date
 load_mode: append|upsert|snapshot
 why: <plain words for each choice above>
-checks:                         # optional; data-onboarding writes them
+dq_checks:                      # optional; data-onboarding writes them
   - {id: <name>, check: identifier, column: <col>, type: <rules/identifiers name>, on_fail: flag|exception, why: <words>}
   - {id: <name>, check: in_set, column: <col>, values: [...], on_fail: flag|exception, why: <words>}
   - {id: <name>, check: one_value, column: <col>, per: <col>, on_fail: flag|exception, why: <words>}
 ```
 
-`checks` run on each delivery as it lands (ticket 105; operator, 2026-10-17:
+`dq_checks` run on each delivery as it lands (ticket 105; operator, 2026-10-17:
 "Flag, land the row"). A row failing a `flag` check lands and the landing report
 counts it under the check's id (a DQ check adds no column); a row failing an
 `exception` check is not landed. `one_value` holds within the delivery: rows

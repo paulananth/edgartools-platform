@@ -136,7 +136,7 @@ why: >-
 # First quality checks (ticket 169; chosen from DataKitchen TestGen's test types,
 # docs/research/datakitchen-testgen-test-types-2026-11-02.md): the facts of one
 # filing agree on what the filing is.
-checks:
+dq_checks:
 - id: one_form_per_filing
   check: one_value
   column: form

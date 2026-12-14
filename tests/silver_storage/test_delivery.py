@@ -201,14 +201,14 @@ def test_a_changed_dq_check_is_recorded_over_the_held_spec_and_adds_no_column(si
     land(sink, first["table"], rows())
     check = {"id": "allowed", "check": "in_set", "column": "member_id", "values": ["invented-a"], "on_fail": "flag",
              "why": "Invented quality policy"}
-    checked = {**first, "checks": [check]}
+    checked = {**first, "dq_checks": [check]}
     recorded = register(owner, checked, runtime_role=role)
     assert (recorded["created"], recorded["same"]) == (False, False)
     again = land(sink, first["table"], rows())
     assert (again["inserted"], again["changed"]) == (0, 0)
     assert again["quality"]["checks"]["allowed"]["rows_failed"] == 1   # the same rows, delivered again, are checked
     assert "quality" not in stored(runtime, checked)[0]
-    other = {**checked, "checks": [{**check, "id": "allowed_b", "values": ["invented-b"]}]}
+    other = {**checked, "dq_checks": [{**check, "id": "allowed_b", "values": ["invented-b"]}]}
     assert register(owner, other, runtime_role=role)["same"] is False
     with pytest.raises(Blocked, match="registered as a new table"):
         register(owner, {**other, "columns": [{**c, "type": "VARCHAR"} if c["name"] == "amount" else c
@@ -220,7 +220,7 @@ def test_a_table_that_already_holds_a_quality_column_keeps_landing_and_never_wri
     from sqlalchemy import JSON, Column
     from sqlalchemy.schema import CreateColumn
     owner, runtime, role = silver
-    config = spec(load_mode="upsert", checks=[{"id": "allowed", "check": "in_set", "column": "member_id",
+    config = spec(load_mode="upsert", dq_checks=[{"id": "allowed", "check": "in_set", "column": "member_id",
                                                "values": ["invented-a"], "on_fail": "flag", "why": "Invented quality policy"}])
     register(owner, config, runtime_role=role)
     table = data_table(config, owner.dialect.name)
@@ -243,7 +243,7 @@ def test_quality_and_configured_master_links(silver):
     owner, runtime, role = silver
     link = {"columns": ["member_id"], "kinds": ["invented-kind"], "source_code": "invented-source",
             "source_key": "member_id"}
-    config = a_spec(table="linked_" + uuid4().hex[:10], links=[link], checks=[{
+    config = a_spec(table="linked_" + uuid4().hex[:10], links=[link], dq_checks=[{
         "id": "allowed", "check": "in_set", "column": "member_id", "values": ["invented-a"],
         "on_fail": "flag", "why": "Invented quality policy"}])
     register(owner, config, runtime_role=role)

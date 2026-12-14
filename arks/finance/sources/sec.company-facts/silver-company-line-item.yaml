@@ -139,7 +139,7 @@ why: >-
   much"); the restated and first-reported copies are company_fact's (ticket 35).
   A missing figure is a row with its reason, so it is counted (ticket 38). The
   statement format is read from the Company master's SIC, never copied here.
-checks:
+dq_checks:
 - id: period_start_not_after_end
   check: not_after
   column: period_start

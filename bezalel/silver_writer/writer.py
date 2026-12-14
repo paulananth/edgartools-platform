@@ -52,7 +52,7 @@ def land(sink: Sink, table: str, records: Iterable[dict], results: Path | None =
             yield record
 
     # A check reads the whole delivery; a table with none is written as its records arrive.
-    rows, quality = checks.run(spec, list(known())) if spec.get("checks") else (known(), {})
+    rows, quality = checks.run(spec, list(known())) if spec.get("dq_checks") else (known(), {})
     results = (results or os.environ.get(quality_results.ENVIRONMENT)) if record_quality_results else None
     if quality and results:
         quality_results.record(Path(results), table, quality)

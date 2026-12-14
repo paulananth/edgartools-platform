@@ -334,7 +334,7 @@ quality:
     - id: <lower_case_id>
       fix: <fix>@<n>
       args: {...}
-    checks:                           # run after the fixes, on the fixed values
+    dq_checks:                        # run after the fixes, on the fixed values
     - id: <lower_case_id>
       test: <test>@<n>
       value: <path>                   # fields.<name>, fields.address.<part> or matching.<name>
