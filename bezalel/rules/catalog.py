@@ -51,7 +51,8 @@ from urllib.request import Request, urlopen
 
 from bezalel.silver_writer import spec as silver_spec
 
-from . import certified, files
+from . import files, inventory
+from .inventory import rules_digest
 from .mapdoc import critical_elements, mapped, paths, relationship_rows, winners
 
 SERVICE = "edgartools-rules"
@@ -88,18 +89,7 @@ def fqn(*parts: str) -> str:
     return ".".join(quote(p) for p in parts)
 
 
-def rules_digest(root: Path) -> str:
-    """Which rules the catalog shows: one sha256 over every rules file."""
-    digest = hashlib.sha256()
-    named = [(_location(root, path), path) for folder in (root, files.sources_root(root)) for path in folder.rglob("*.yaml") if path.name not in (files.INPUTS, PROVIDERS) and not path.name.startswith(PROVIDERS.removesuffix(".yaml") + ".")]
-    for name, path in sorted(named):
-        digest.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
-    return digest.hexdigest()
-
-
-def _location(root: Path, path: Path) -> str:
-    """A rules or source file's name: relative to the rules folder, or (a source) as `sources/...` beside it."""
-    return (path.relative_to(root) if path.is_relative_to(root) else path.relative_to(root.parent)).as_posix()
+_location = inventory.location
 
 
 def _file(root: Path, location: str) -> Path:
@@ -1104,7 +1094,8 @@ def plan(root: Path | None = None) -> dict:
                        "description": f"One {_display(kind)} in the master data. "
                                       "The first dataset with a value fills each field."
                                       + _kind_profile_text(kind, profiles)})
-    owners = {path.parent.name: body["owner"] for path, body in bodies.items() if body.get("owner")}
+    held = inventory.build(root, bodies)  # what the rules say about each dataset; the catalog only shows it
+    owners = {dataset["key"]: dataset["owner"] for dataset in held["datasets"] if dataset["owner"]}
     providers = _providers(root, bodies)
     pipelines = _pipelines(root, bodies, providers)
     pipeline_services = _pipeline_services(pipelines, root, providers)
@@ -1149,25 +1140,26 @@ def plan(root: Path | None = None) -> dict:
         **_meaning(root, policy, tables, lineage),
         **_quality(root, tables, kinds, bodies),
     }
-    return _with_certified(found, bodies)
+    return _with_certified(found, held)
 
 
 CERTIFIED_TAG = "governance.Certified"
 
 
-def _with_certified(found: dict, bodies: dict) -> dict:
+def _with_certified(found: dict, held: dict) -> dict:
     """The steward's sign-off as its own tag (never the Gold or Silver mark of `certifications`), on the silver tables
     each source's `certified` entry names."""
     planned = {_table_name(table) for table in found["tables"]}
-    marks = sorted({f"{fqn(SERVICE, SILVER, path.parent.name)}.{quote(table)}"
-                    for path, body in bodies.items() for table in certified.tables(body)} & planned)
+    signed_off = [(dataset["key"], table) for dataset in held["datasets"]
+                  for table in (dataset["certified"] or {}).get("tables") or []]
+    marks = sorted({f"{fqn(SERVICE, SILVER, source)}.{quote(table)}" for source, table in signed_off} & planned)
     governance = {"name": "governance", "description": "What a steward has decided about a dataset.",
                   "tags": [{"name": "Certified", "displayName": "Certified",
                             "description": "A steward signed this dataset off as a Governed Dataset: described, owned, "
                                            "labelled, with lineage and quality rules. It is not the Gold or Silver mark."}]}
     return {**found, "classifications": [*(found.get("classifications") or []), governance],
             "certified_marks": [{"table": name, "tag": CERTIFIED_TAG} for name in marks],
-            "certified_tables": sorted({table for body in bodies.values() for table in certified.tables(body)})}
+            "certified_tables": sorted({table for _, table in signed_off})}
 
 
 def plan_counts(plan: dict) -> dict:
