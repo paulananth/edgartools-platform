@@ -398,7 +398,7 @@ column), the source an owner, every field a sensitivity label, a target of the s
 at least one quality rule, and unless the table is inside the exposure ceiling (`destination/authorised_data_sharing.yaml`).
 `rules catalog publish` puts the `governance.Certified` tag on those tables and takes it off a table the rules no longer
 sign off; the Gold and Silver certification field is not touched. A load then lists each Certified dataset's failing rule
-with its failure action and row count. The sign-off is the steward's: never write one without their words.
+with its failure action and row count, and `rules catalog check` fails while a Certified table's rule has no result in the catalog (a load never fails on it). The sign-off is the steward's: never write one without their words.
 
 Use [Business catalog](CATALOG.md) for platform-wide regeneration, restoration, business domains, glossaries or quality-case publication. It is not required for a source workbook.
 
