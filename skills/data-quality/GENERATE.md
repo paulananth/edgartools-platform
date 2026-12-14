@@ -9,6 +9,9 @@ profile result select the test types that fit it. The evidence is
 `docs/research/datakitchen-testgen-test-types-2026-11-02.md`. TestGen is a reference, never a second runner: the
 engine's own check kinds run the checks, and a rule the engine has no kind for is a new kind ([Check kinds](SKILL.md#check-kinds-what-outside-standards-add-datakitchen-testgen)).
 
+Every candidate below is a proposal that passes [the worth gate](WORTH.md) before it is written. A candidate that the table,
+the reader or a declared link already enforces is not a check.
+
 ## 1. Classify the column, then choose
 
 A check follows from what the column is, not from its name alone. TestGen assigns a functional type first, in a fixed
