@@ -83,7 +83,7 @@ fn limit_is_checked_against_anchor_before_expanding() {
 
 #[test]
 fn deferred_evidence_is_the_exact_aligned_record_and_keeps_ordinal() {
-    let contract = format!("{CONTRACT}\n      checks:\n        - {{ check: in_set, column: form, values: [AB-1], on_fail: defer, reason: other_form }}\n");
+    let contract = format!("{CONTRACT}\n      dq_checks:\n        - {{ check: in_set, column: form, values: [AB-1], on_fail: defer, reason: other_form }}\n");
     let data = br#"{"filings":{"recent":{"documentNumber":["a","b"],"form":["AB-1","CD-2"]}}}"#;
     let reading = engine(&contract).read(data, &Lookups::new()).unwrap();
     assert_eq!(reading.tables["filings"].len(), 1);

@@ -37,7 +37,7 @@ contract, registered kinds, reference pins or pipeline inputs described there.
 The source engine reads captured bytes; it does not fetch a URL. A `read` block
 declares format, container, shape, limits, iteration and columns.
 `root` checks an XML root; `required` lists paths that must exist before table
-iteration. Those artifact checks differ from per-row `checks`.
+iteration. Those artifact checks differ from per-row `dq_checks`.
 
 | Format | Typical use |
 | --- | --- |
@@ -187,7 +187,7 @@ Reference: [text recipe implementation](../crates/source-contract/src/text_trans
 The condition primitives are in [the reference](engine-rules-reference.md#conditions).
 
 `read.assertions` rejects an entire artifact before reading its tables. A
-table's `select` instead omits rows. A table's `checks` can defer a bad row or
+table's `select` instead omits rows. A table's `dq_checks` can defer a bad row or
 reject the artifact. These outcomes are not interchangeable.
 
 ```yaml
@@ -249,7 +249,7 @@ extracts; per-row derivation belongs in reading expressions.
 | Flatten one level | `collect_flat`, optional `sort_values` | `[B, A]` and `[A]` become `[A, B]` with distinct sorting. |
 | Choose a row/value | `first`, `last`, `one` | `one` refuses two matching rows even when they hold equal values. |
 | Join grouped results | Base `key`, `group`, `on_missing`, `replace`, optional nested `path` | Attach each record's collected aliases without changing its source identity. |
-| Validate or restrict | `checks`, `where`, output `drop` | Require a capture marker, select exact values, remove helper keys. |
+| Validate or restrict | `dq_checks`, `where`, output `drop` | Require a capture marker, select exact values, remove helper keys. |
 | Complete-set reduction | `count`, `members`, `most` | Count rows; count distinct members; or choose the most-filed member, returning null on a tie. |
 
 Combination example (a complete configuration shape; receipt inputs are separate):
@@ -268,13 +268,13 @@ combine:
       order_by: [alias]
       distinct: true
       skip_null_values: true
-      checks: {}
+      dq_checks: {}
       where: {}
   tables:
     records:
       source: primary
       table: records
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         aliases: {group: aliases, key: id, on_missing: empty, replace: false}

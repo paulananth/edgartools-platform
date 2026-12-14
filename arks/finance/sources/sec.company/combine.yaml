@@ -21,7 +21,7 @@ combine:
       skip_null_values: true
       skip_empty_text: true
       sort_values: true
-      checks: {sync_run_id: APPROVED_COMPANY_CAPTURE_RUN}
+      dq_checks: {sync_run_id: APPROVED_COMPANY_CAPTURE_RUN}
       where: {}
     tickers:
       source: [catalog_exchange, catalog_tickers]
@@ -33,7 +33,7 @@ combine:
       distinct: true
       skip_null_values: true
       skip_empty_text: true
-      checks: {last_sync_run_id: APPROVED_CATALOG_CAPTURE_RUN}
+      dq_checks: {last_sync_run_id: APPROVED_CATALOG_CAPTURE_RUN}
       where: {}
     address:
       source: main
@@ -44,13 +44,13 @@ combine:
       order_by: []
       distinct: false
       skip_null_values: true
-      checks: {last_sync_run_id: APPROVED_COMPANY_CAPTURE_RUN}
+      dq_checks: {last_sync_run_id: APPROVED_COMPANY_CAPTURE_RUN}
       where: {}
   tables:
     company:
       source: main
       table: company
-      checks: {last_sync_run_id: APPROVED_COMPANY_CAPTURE_RUN}
+      dq_checks: {last_sync_run_id: APPROVED_COMPANY_CAPTURE_RUN}
       where: {}
       joins:
         forms: {group: forms, key: cik, on_missing: empty, replace: false}

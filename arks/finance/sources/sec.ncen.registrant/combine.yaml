@@ -11,13 +11,13 @@ execution:
 combine:
   max_rows: 1000000
   groups:
-    latest_row: {source: registrants, table: filing, key: cik, value: ., mode: last, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, checks: {}, where: {}}
-    first_filed: {source: registrants, table: filing, key: cik, value: filed_at, mode: first, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, checks: {}, where: {}}
+    latest_row: {source: registrants, table: filing, key: cik, value: ., mode: last, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
+    first_filed: {source: registrants, table: filing, key: cik, value: filed_at, mode: first, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
   tables:
     filing:
       source: registrants
       table: filing
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         latest: {group: latest_row, key: cik, on_missing: error, replace: false}

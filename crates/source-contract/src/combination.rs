@@ -133,7 +133,7 @@ fn rows<'py>(
         sources.extract()?
     };
     let table = text(spec, "table")?;
-    let checks = item(spec, "checks")?;
+    let checks = item(spec, "dq_checks")?;
     let checks = checks.downcast::<PyDict>()?;
     let filters = item(spec, "where")?;
     let filters = filters.downcast::<PyDict>()?;

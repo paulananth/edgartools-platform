@@ -9,4 +9,4 @@ combine:
   max_rows: 1000000
   groups: {}
   tables:
-    filing_fund: {source: [reported, era_reported, listed, era_listed], table: funds, checks: {}, where: {}, joins: {}}
+    filing_fund: {source: [reported, era_reported, listed, era_listed], table: funds, dq_checks: {}, where: {}, joins: {}}

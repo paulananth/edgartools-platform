@@ -38,8 +38,8 @@ def read(store, root, name, rules, payload, context, *, more_payloads=()):
 def blueprint():
     rules = files.load(ROOT / 'combine.yaml')
     for spec in [*rules['combine']['groups'].values(), *rules['combine']['tables'].values()]:
-        spec['checks'] = {column: {'APPROVED_COMPANY_CAPTURE_RUN': 'capture',
-            'APPROVED_CATALOG_CAPTURE_RUN': 'catalog'}[pin] for column, pin in spec['checks'].items()}
+        spec['dq_checks'] = {column: {'APPROVED_COMPANY_CAPTURE_RUN': 'capture',
+            'APPROVED_CATALOG_CAPTURE_RUN': 'catalog'}[pin] for column, pin in spec['dq_checks'].items()}
     return rules
 
 

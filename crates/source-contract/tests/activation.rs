@@ -33,6 +33,6 @@ fn refuses_malformed_safety_gates_at_contract_load() {
         let contract = format!("read:\n  format: xml\n  {extra}\n  tables:\n    rows:\n      columns:\n        value: {{ const: {{ value: null }} }}\n");
         assert!(Engine::from_yaml(&contract, Steps::new()).is_err(), "{extra}");
     }
-    let contract = "read: { format: xml, tables: { rows: { checks: {}, columns: { value: {const: {value: null}} } } } }";
+    let contract = "read: { format: xml, tables: { rows: { dq_checks: {}, columns: { value: {const: {value: null}} } } } }";
     assert!(Engine::from_yaml(contract, Steps::new()).is_err());
 }

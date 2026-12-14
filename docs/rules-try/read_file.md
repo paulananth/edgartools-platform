@@ -27,13 +27,13 @@ Type a short rule, press Show the full rule to see the stored keys beside your w
 | zip arrays | `parallel` | `each` |
 | headers and cells | `matrix` | `each` |
 | child rows | `nest` | `each` |
-| text is there | check `required` | `checks` |
-| in the caller's list | check `in_lookup` | `checks` |
-| in this fixed list | check `in_set` | `checks` |
-| how many at this path | check `count` | `checks` |
-| start is earlier | check `before` | `checks` |
-| skip the row | `on_fail: defer` | `checks` |
-| refuse the file | `on_fail: reject` | `checks` |
+| text is there | check `required` | `dq_checks` |
+| in the caller's list | check `in_lookup` | `dq_checks` |
+| in this fixed list | check `in_set` | `dq_checks` |
+| how many at this path | check `count` | `dq_checks` |
+| start is earlier | check `before` | `dq_checks` |
+| skip the row | `on_fail: defer` | `dq_checks` |
+| refuse the file | `on_fail: reject` | `dq_checks` |
 
 `trim`, `replace`, `regex_replace`, `regex_extract`, `case` and `unicode` keep their stored keys, since the word matches the action. `format` and the size limits come from your paste. A stored key from the table, typed bare, is refused with the words the family accepts.
 
@@ -52,7 +52,7 @@ Your short rule, with two words:
   "tables": {"records": {"each": "records",
     "columns": {"id": {"text": {"path": "id"}}, "name": {"text": {"path": "name"}},
                 "quantity": {"integer": {"path": "quantity"}}},
-    "checks": [{"check": "text is there", "column": "id", "on_fail": "skip the row", "reason": "missing_id"}]}}}}
+    "dq_checks": [{"check": "text is there", "column": "id", "on_fail": "skip the row", "reason": "missing_id"}]}}}}
 ```
 
 Show the full rule prints these lines, then the same document with the stored keys:

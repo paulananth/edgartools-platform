@@ -19,7 +19,7 @@ read:
         country: { text: { path: Entity.LegalAddress.Country.$, default: null } }
         postal_code: { text: { path: Entity.LegalAddress.PostalCode.$, default: null } }
         language: { text: { path: Entity.LegalName.@lang, default: null } }
-      checks:
+      dq_checks:
         # The caller attaches the declared identifier type the check names.
         - check: identifier
           identifier: registry_code

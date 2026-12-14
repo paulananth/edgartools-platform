@@ -9,13 +9,13 @@ execution:
 combine:
   max_rows: 1000000
   groups:
-    latest_row: {source: rows, table: person_row, key: crd, value: ., mode: last, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, checks: {}, where: {}}
-    named_by: {source: rows, table: person_row, key: crd, value: ., mode: collect, order_by: [filed_at, accession_number, seqnum], distinct: true, sort_values: false, skip_null_values: true, checks: {}, where: {}}
+    latest_row: {source: rows, table: person_row, key: crd, value: ., mode: last, order_by: [filed_at, accession_number], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
+    named_by: {source: rows, table: person_row, key: crd, value: ., mode: collect, order_by: [filed_at, accession_number, seqnum], distinct: true, sort_values: false, skip_null_values: true, dq_checks: {}, where: {}}
   tables:
     person:
       source: rows
       table: person_row
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         latest: {group: latest_row, key: crd, on_missing: error, replace: false}

@@ -70,9 +70,9 @@ def test_receipt_bound_main_read_combine_prepare_and_repeat(tmp_path):
     result = source_read.execute(work, store)
     assert source_read.check({**work, 'candidate': result}, store) == ({'source.output': True}, [])
     combination = plan({
-        'forms': group('main', 'filings', 'cik', 'form', distinct=True, order_by=('form',), checks={'sync_run_id': 'capture'}),
-        'address': group('main', 'addresses', 'cik', 'business_address', mode='last', checks={'last_sync_run_id': 'capture'}),
-    }, {'company': table('main', 'company', {'forms': join('forms'), 'business_address': join('address')}, checks={'last_sync_run_id': 'capture'})})
+        'forms': group('main', 'filings', 'cik', 'form', distinct=True, order_by=('form',), dq_checks={'sync_run_id': 'capture'}),
+        'address': group('main', 'addresses', 'cik', 'business_address', mode='last', dq_checks={'last_sync_run_id': 'capture'}),
+    }, {'company': table('main', 'company', {'forms': join('forms'), 'business_address': join('address')}, dq_checks={'last_sync_run_id': 'capture'})})
     combined_work = envelope(store, tmp_path, combination, {'main': result})
     combined = source_combine.execute(combined_work, store)
     assert source_combine.check({**combined_work, 'candidate': combined}, store) == ({'source.combined': True}, [])

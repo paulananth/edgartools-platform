@@ -9,12 +9,12 @@ execution:
 combine:
   max_rows: 1000000
   groups:
-    latest_row: {source: classes, table: share_class, key: class_id, value: ., mode: last, order_by: [filed_at, fund_id], distinct: false, skip_null_values: true, checks: {}, where: {}}
+    latest_row: {source: classes, table: share_class, key: class_id, value: ., mode: last, order_by: [filed_at, fund_id], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
   tables:
     share_class:
       source: classes
       table: share_class
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         latest: {group: latest_row, key: class_id, on_missing: error, replace: false}

@@ -34,8 +34,8 @@ Your short rule, with two words:
  "combine": {"max_rows": 1000,
   "groups": {"aliases": {"source": "extra", "table": "names", "key": "id", "value": "alias",
                          "mode": "list the values", "order_by": ["alias"], "distinct": true,
-                         "skip_null_values": true, "checks": {}, "where": {}}},
-  "tables": {"records": {"source": "primary", "table": "records", "checks": {}, "where": {},
+                         "skip_null_values": true, "dq_checks": {}, "where": {}}},
+  "tables": {"records": {"source": "primary", "table": "records", "dq_checks": {}, "where": {},
                          "attach": {"aliases": {"group": "aliases", "key": "id",
                                                 "on_missing": "empty", "replace": false}}}}}}
 ```

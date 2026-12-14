@@ -7,14 +7,14 @@ from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.workers import mdm_prepare, source_combine, source_readings
 
 
-def group(source, table, key, value, *, mode="collect", order_by=(), distinct=False, where=None, checks=None):
+def group(source, table, key, value, *, mode="collect", order_by=(), distinct=False, where=None, dq_checks=None):
     return {"source": source, "table": table, "key": key, "value": value, "mode": mode,
             "order_by": list(order_by), "distinct": distinct, "skip_null_values": True,
-            "checks": checks or {}, "where": where or {}}
+            "dq_checks": dq_checks or {}, "where": where or {}}
 
 
-def table(source, name, joins, *, checks=None):
-    return {"source": source, "table": name, "checks": checks or {}, "where": {}, "joins": joins}
+def table(source, name, joins, *, dq_checks=None):
+    return {"source": source, "table": name, "dq_checks": dq_checks or {}, "where": {}, "joins": joins}
 
 
 def join(name, key="cik", *, missing="empty", replace=False):
@@ -122,7 +122,7 @@ def test_refusal_never_writes_partial_output(tmp_path, mutation):
     store = Artifacts()
     rows = [{"cik": 1, "form": "10-K", "rank": 1, "capture": "run"}, {"cik": 1, "form": "10-Q", "rank": 2, "capture": "run"}]
     primary = [{"cik": 1}]
-    groups = {"forms": group("aux", "filings", "cik", "form", order_by=("rank",), checks={"capture": "run"})}
+    groups = {"forms": group("aux", "filings", "cik", "form", order_by=("rank",), dq_checks={"capture": "run"})}
     joins = {"forms": join("forms")}
     deferred = []
     if mutation == "bad_key": rows[0]["cik"] = True

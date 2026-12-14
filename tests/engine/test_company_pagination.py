@@ -69,8 +69,8 @@ def test_recent_and_raw_pages_combine_prepare_and_keep_capture_scope(tmp_path):
         {**CONTEXT, 'recent_limit': None, 'last_synced_at': '2026-10-04T00:00:00Z'})
     page = read(store, tmp_path, 'page', CONTRACT, {'accessionNumber': ['old', 'older'], 'form': ['20-F', '10-K']}, CONTEXT)
     combination = plan({'forms': group(['main', 'page'], 'filings', 'cik', 'form', distinct=True,
-        order_by=('form',), checks={'sync_run_id': 'capture'})},
-        {'company': table('main', 'company', {'forms': join('forms')}, checks={'last_sync_run_id': 'capture'})})
+        order_by=('form',), dq_checks={'sync_run_id': 'capture'})},
+        {'company': table('main', 'company', {'forms': join('forms')}, dq_checks={'last_sync_run_id': 'capture'})})
     work = envelope(store, tmp_path, combination, {'main': main, 'page': page})
     result = source_combine.execute(work, store)
     assert source_combine.check({**work, 'candidate': result}, store) == ({'source.combined': True}, [])

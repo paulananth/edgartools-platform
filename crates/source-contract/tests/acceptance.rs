@@ -299,7 +299,7 @@ fn dates_counts_and_order_are_checked_per_record() {
       columns:
         start: { date: { path: Period.Start.$ } }
         end: { date: { path: Period.End.$ } }
-      checks:
+      dq_checks:
         - { check: count, path: Period, equals: 1, on_fail: defer, reason: ambiguous_relationship_period }
         - { check: required, column: start, on_fail: defer, reason: invalid_relationship_interval }
         - { check: before, column: start, until: end, on_fail: defer, reason: invalid_relationship_interval }
@@ -330,12 +330,22 @@ fn dates_counts_and_order_are_checked_per_record() {
 #[test]
 fn a_check_can_reject_the_whole_artifact() {
     let e = configured(
-        "read:\n  format: jsonl\n  tables:\n    rows:\n      each: record\n      columns:\n        a: { text: { path: a } }\n      checks:\n        - { check: required, column: a, on_fail: reject, reason: missing_a }\n",
+        "read:\n  format: jsonl\n  tables:\n    rows:\n      each: record\n      columns:\n        a: { text: { path: a } }\n      dq_checks:\n        - { check: required, column: a, on_fail: reject, reason: missing_a }\n",
         Steps::new(),
     )
     .unwrap();
     let error = e.read(b"{\"a\":\"x\"}\n{}\n", &Lookups::new()).unwrap_err();
     assert_eq!((error.code.as_str(), error.detail.contains("missing_a")), ("check_failed", true));
+}
+
+#[test]
+fn a_table_lists_its_dq_checks_under_dq_checks_only() {
+    let contract = |key: &str| {
+        format!("read:\n  format: jsonl\n  tables:\n    rows:\n      each: record\n      columns:\n        a: {{ text: {{ path: a }} }}\n      {key}:\n        - {{ check: required, column: a, on_fail: reject, reason: missing_a }}\n")
+    };
+    let e = configured(&contract("dq_checks"), Steps::new()).unwrap();
+    assert_eq!(e.read(b"{}\n", &Lookups::new()).unwrap_err().code, "check_failed");
+    assert_eq!(configured(&contract("checks"), Steps::new()).err().unwrap().code, "contract");
 }
 
 #[test]
@@ -360,8 +370,8 @@ fn an_unknown_primitive_or_check_fails_when_the_contract_loads() {
     // Grouping stays in code (Company preparation): it is no primitive.
     for yaml in [
         "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns:\n        grouped: { group_by: { field: Code.$ } }\n",
-        "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns: {}\n      checks:\n        - { check: matches, column: a, on_fail: defer, reason: x }\n",
-        "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns: {}\n      checks:\n        - { check: required, column: a, on_fail: shrug, reason: x }\n",
+        "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns: {}\n      dq_checks:\n        - { check: matches, column: a, on_fail: defer, reason: x }\n",
+        "read:\n  format: xml\n  tables:\n    g:\n      each: a\n      columns: {}\n      dq_checks:\n        - { check: required, column: a, on_fail: shrug, reason: x }\n",
         "read:\n  format: parquet\n  tables: {}\n",
     ] {
         assert_eq!(configured(yaml, Steps::new()).err().unwrap().code, "contract", "{yaml}");
@@ -382,7 +392,7 @@ fn a_path_selects_from_a_list_and_a_check_can_apply_only_when_a_value_holds() {
         status: { text: { path: Status.$ } }
         start: { date: { path: "Periods.Period[PeriodType.$=RELATIONSHIP_PERIOD].Start.$" } }
         end: { date: { path: "Periods.Period[PeriodType.$=RELATIONSHIP_PERIOD].End.$" } }
-      checks:
+      dq_checks:
         - { check: count, path: "Periods.Period[PeriodType.$=RELATIONSHIP_PERIOD]", equals: 1, on_fail: defer, reason: ambiguous_relationship_period }
         - { check: required, column: end, when: { column: status, equals: INACTIVE }, on_fail: defer, reason: invalid_relationship_status_interval }
 "#,
@@ -422,7 +432,7 @@ fn numbers_compare_as_the_text_a_rules_file_writes() {
       columns:
         v: { number: { path: v } }
         n: { text: { path: n } }
-      checks:
+      dq_checks:
         - { check: in_set, column: v, values: [1, 2], on_fail: defer, reason: not_one_or_two }
         - { check: required, column: n, when: { column: v, equals: 1 }, on_fail: defer, reason: one_needs_n }
 "#,

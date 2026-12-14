@@ -39,16 +39,16 @@ def read_record(row: dict, reading: dict):
 
 
 def record_refusal(row: dict, reading: dict) -> str | None:
-    """The reason a declared record check (`checks:` on the mapped table) sets
+    """The reason a declared record check (`dq_checks:` on the mapped table) sets
     this record aside, or None. Only the checks run, with the columns they
     name, so the caller decides where a refusal falls in its own order."""
     body = json.loads(json.dumps(reading, ensure_ascii=False, allow_nan=False))
     tables = body.get("read", {}).get("tables", {})
     if set(tables) != {"mapped"}:
         raise SourceRejected("contract", "record mapping requires one mapped table")
-    if not tables["mapped"].get("checks"):
+    if not tables["mapped"].get("dq_checks"):
         return None
-    named = {check["column"] for check in tables["mapped"]["checks"] if isinstance(check, dict) and "column" in check}
+    named = {check["column"] for check in tables["mapped"]["dq_checks"] if isinstance(check, dict) and "column" in check}
     tables["mapped"]["columns"] = {name: spec for name, spec in tables["mapped"].get("columns", {}).items()
                                    if name in named}
     result = read_record(row, body)
@@ -69,7 +69,7 @@ def project_record(row: dict, reading: dict, *, column: str) -> dict:
     _engine(json.dumps(body, sort_keys=True, ensure_ascii=False, allow_nan=False))
     tables["mapped"]["columns"] = {column: tables["mapped"]["columns"][column]}
     # Record checks are the caller's refusal step (`record_refusal`); a projection projects.
-    tables["mapped"].pop("checks", None)
+    tables["mapped"].pop("dq_checks", None)
     inputs = body.get("input_fields")
     if "input_fields" in body:
         if (not isinstance(inputs, list) or not 1 <= len(inputs) <= 128

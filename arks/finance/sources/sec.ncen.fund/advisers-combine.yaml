@@ -10,13 +10,13 @@ execution:
 combine:
   max_rows: 1000000
   groups:
-    fund_advisors: {source: advisers, table: adviser, key: fund_id, value: ., mode: collect, order_by: [crd], distinct: true, sort_values: false, skip_null_values: true, checks: {}, where: {capacity: advisor}}
-    fund_subadvisors: {source: advisers, table: adviser, key: fund_id, value: ., mode: collect, order_by: [crd], distinct: true, sort_values: false, skip_null_values: true, checks: {}, where: {capacity: subadvisor}}
+    fund_advisors: {source: advisers, table: adviser, key: fund_id, value: ., mode: collect, order_by: [crd], distinct: true, sort_values: false, skip_null_values: true, dq_checks: {}, where: {capacity: advisor}}
+    fund_subadvisors: {source: advisers, table: adviser, key: fund_id, value: ., mode: collect, order_by: [crd], distinct: true, sort_values: false, skip_null_values: true, dq_checks: {}, where: {capacity: subadvisor}}
   tables:
     fund:
       source: funds
       table: fund
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         advisors: {group: fund_advisors, key: fund_id, on_missing: empty, replace: false}
