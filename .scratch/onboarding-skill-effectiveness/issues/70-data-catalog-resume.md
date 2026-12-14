@@ -1,7 +1,7 @@
 # data-catalog: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 04, 22, 28, 64, 69
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions for expected asset inventory, business definitions, destination selection and publication versus reconciliation status. [Resume a publication](../../../skills/data-catalog/SKILL.md#resume-a-publication) ties each claim to its scope and evidence in the shared source log. (2026-12-13 20:36 ET)
 - [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. The [walkthrough](#ownership-resume-walkthrough) selected OpenMetadata readback after the staged send. (2026-12-13 20:36 ET)
 - [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. The same walkthrough checked the unchanged route, a changed quality input and a changed destination mapping. (2026-12-13 20:36 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2664); three offline routes and local link, skill-size, checklist, timestamp and whitespace checks passed. (2026-12-13 20:37 ET)
 - [x] Learning → skill: [Resume a publication](../../../skills/data-catalog/SKILL.md#resume-a-publication) sends an unconfirmed or uncertain send to the destination's readback before considering any resend. Verified by the staged walkthrough. (2026-12-13 20:36 ET)
 
 ## Answer
