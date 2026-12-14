@@ -1,7 +1,7 @@
 # data-catalog: Measure effectiveness
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 06, 24, 30, 66, 71
 Labels: wayfinder:task
@@ -36,10 +36,10 @@ These blockers order skill-improvement work. They do not activate optional sourc
 ## Acceptance checklist
 
 - [x] Record a reproducible baseline and predeclared improvement targets for missing business meaning, destination-specific leakage, duplicate publication and reconciliation failures. The [protocol](#comparison-protocol) pins the revisions and the zero-call dry run froze six prompts before execution. (2026-12-13 21:39 ET)
-- [ ] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly.
-- [ ] Report measured gains and regressions, remaining limitations and whether the targets were met.
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly. Six seat-only Hatchet trials exited zero; [Answer](#answer) separates CLI wall, service, overhead and dispatch. (2026-12-13 21:41 ET)
+- [x] Report measured gains and regressions, remaining limitations and whether the targets were met. Both arms met all four outcome bars; no end-to-end speedup was measured. (2026-12-13 21:41 ET)
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Evidence PR](https://github.com/paulananth/edgartools-platform/pull/2670); local links, checklist, timestamps and whitespace checked. (2026-12-13 21:41 ET)
+- [x] Learning → skill: none new. The existing [catalog resume guide](../../../skills/data-catalog/SKILL.md#resume-a-publication) already requires matching evidence and readback before resending. (2026-12-13 21:41 ET)
 
 ## Comparison protocol
 
@@ -116,6 +116,53 @@ The agreed quality definition is legal_name_present on the reporting-owner datas
   Service time cannot isolate active model compute. Actual time to a
   reconciled publication and any effects of proposed actions are unmeasured.
   A short answer alone is not a gain.
+
+## Answer
+
+**No measured correctness gain on the frozen bars.** Both guidance
+revisions scored 0/3 missing or misleading business-meaning decisions,
+0/3 native identity leaks, 0/3 duplicate publication proposals and 0/3
+reconciliation failures. Keep the current guidance. These are proposed
+decisions, not executed actions.
+
+| Packet | Observed decisions and remaining limits |
+| --- | --- |
+| A — Two subjects | Both preserved the reporting-owner dataset under Person and the separate Company issuer master, with a reference rather than dual membership. Both separated logical keys from native FQNs, handed off to the renderer and reused the matched readback without a resend. The revised answer's blanket statement that business meaning does not reopen is too broad if the definition itself changes; that change was not part of the packet. |
+| B — Relationship vocabulary | Both kept vocabulary and the term-to-type annotation distinct from relationship facts, rejected a resend and requested named native tag readback. Baseline's “there are no relationship facts” phrasing about the excluded inventory was imprecise; its explicit verdict was unknown, not zero. Revised also recorded the acknowledged send and unchecked annotation in the shared resume record. |
+| C — Quality drift | Both kept `exception` as the agreed meaning, treated stored `flag` as partial reconciliation, preserved the matched dimensions and sent the discrepancy to OpenMetadata. Neither inferred a passed check, authorized a repair or proposed a source rerun. Revised explicitly retained the readback reference with the native drift unchecked. |
+
+| Packet | CLI wall, baseline → revised (s) | Model service (s) | Local overhead (s) | Hatchet dispatch (ms) | Raw wall-time change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 12.362 → 11.892 | 10.862 → 10.559 | 1.500 → 1.333 | 178.9 → 93.7 | −3.80% |
+| B | 12.745 → 10.844 | 11.234 → 9.965 | 1.511 → 0.879 | 28.6 → 54.9 | −14.91% |
+| C | 12.001 → 11.200 | 11.168 → 10.724 | 0.833 → 0.476 | 51.2 → 32.5 | −6.67% |
+
+All six calls exited zero on the pinned model and returned the requested
+fields. The harness author scored by answer ID before joining the arm
+labels; there was no independent scorer. Local overhead is CLI wall minus
+reported service time. Service time includes waiting that cannot be
+separated from computation. No source, catalog, command or operator wait
+was staged, and no proposed command ran. One pair per packet measures
+response time only, not the time to reconcile a real publication.
+
+The [retained catalog verification](71-data-catalog-generic-verification.md#answer)
+remains the evidence for stored relationships between catalog objects.
+The missing annotation and drifted quality case in B and C are invented
+decision inputs, not observed catalog defects. The exact business-meaning
+text moves stay with the linked catalog routing ticket.
+
+### Replay references
+
+Use the pinned files and packet text to build the six prompts. Run in
+the stated order with fresh sessions outside the checkout and built-in
+tools, MCP, settings sources, slash commands and persistence disabled.
+Keep raw replies and the arm key private; score before joining.
+
+| Packet | Baseline Hatchet run | Revised Hatchet run |
+| --- | --- | --- |
+| A | `7e9e2e30-fb1d-485e-9b79-027a0a03a10f` | `9d8be5d5-b5a7-482d-b2c4-6d5d18e5eced` |
+| B | `6c4ae874-b0b0-4d12-9d10-c15f266e8078` | `b269536b-0542-4573-8735-e759c588bc6c` |
+| C | `0d8d6499-06fb-423f-8ebf-9417d021157a` | `9917b1c0-19dd-4963-952b-d513f5c54aaa` |
 
 ## Completion evidence
 
