@@ -1,0 +1,177 @@
+"""A Certified entry in a source's rules is refused unless the dataset holds all five parts; invented data only."""
+from copy import deepcopy
+
+import pytest
+
+from bezalel.rules import certified, files
+from tests.contracts.test_catalog_publication import CatalogServer
+from tests.support.silver_spec import a_spec
+
+ENTRY = {"approver": "data-engineering-team", "date": "2026-12-14",
+         "words": ["Certify the visit tables"], "tables": ["visit_row"]}
+
+
+def spec(**more):
+    columns = [{"name": "visit_id", "type": "BIGINT", "nullable": False, "definition": "The visit.", "source": "v.id",
+                "sensitivity": "none"},
+               {"name": "share", "type": "DECIMAL(9,4)", "nullable": True, "definition": "A share.", "source": "v.share",
+                "sensitivity": "none"}]
+    return a_spec(table="visit_row", definition="One visit.", columns=columns, key=["visit_id"], links=[],
+                  holds_no_master=True, partition=["visit_id"], time={"as_of": None, "as_at": "loaded_at", "event_time": None},
+                  dq_checks=[{"id": "share_not_negative", "check": "at_least", "column": "share", "minimum": 0,
+                              "why": "A share is never below nothing.", "on_fail": "flag"}], **more)
+
+
+def project(root, *, entry=ENTRY, owner="data-engineering-team", silver=None, landed=True, layers=("silver",)):
+    tmp_path = root / f"project{len(list(root.iterdir()))}"
+    folder = tmp_path / "sources" / "visits"
+    folder.mkdir(parents=True)
+    (folder / "silver-visit.yaml").write_text(files.dumps(silver or spec()))
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    (destination / "authorised_data_sharing.yaml").write_text(files.dumps({"layers": {name: {} for name in layers}}))
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    body = {"source": "visits"}
+    if owner:
+        body["owner"] = owner
+    if entry is not None:
+        body["certified"] = entry
+    if landed:
+        body["bookkeeping"] = {"targets": {"silver": {"silver": [{"name": "land", "land": {"silver": "visit_row", "table": "v"}}]}}}
+    return body, folder, rules
+
+
+def refused(tmp_path, **options):
+    body, folder, rules = project(tmp_path, **options)
+    return certified.refusals(body, folder, rules)
+
+
+def test_a_dataset_that_holds_all_five_parts_is_accepted(tmp_path):
+    assert refused(tmp_path) == []
+
+
+def test_a_source_with_no_certified_entry_is_not_asked_anything(tmp_path):
+    assert refused(tmp_path, entry=None, owner=None) == []
+
+
+@pytest.mark.parametrize("entry, message", [
+    ({**ENTRY, "approver": "Jane Doe"}, "approver"),
+    ({**ENTRY, "date": "yesterday"}, "date"),
+    ({**ENTRY, "words": []}, "words"),
+    ({**ENTRY, "words": [""]}, "words"),
+    ({**ENTRY, "tables": []}, "tables"),
+    ({key: value for key, value in ENTRY.items() if key != "words"}, "words"),
+    ({**ENTRY, "extra": 1}, "holds"),
+])
+def test_an_entry_without_its_approver_date_words_or_tables_is_refused(tmp_path, entry, message):
+    assert any(message in reason for reason in refused(tmp_path, entry=entry))
+
+
+def test_a_dataset_with_no_owner_is_refused(tmp_path):
+    assert any("owner" in reason for reason in refused(tmp_path, owner=None))
+
+
+def test_a_table_with_no_description_is_refused(tmp_path):
+    silver = spec()
+    silver["definition"] = None
+    assert any("description" in reason for reason in refused(tmp_path, silver=silver))
+    silver = spec()
+    silver["columns"][1]["definition"] = ""
+    assert any("share" in reason and "description" in reason for reason in refused(tmp_path, silver=silver))
+
+
+def test_a_field_with_no_sensitivity_label_is_refused(tmp_path):
+    silver = spec()
+    del silver["columns"][1]["sensitivity"]
+    assert any("sensitivity" in reason for reason in refused(tmp_path, silver=silver))
+
+
+def test_a_table_no_target_of_the_source_lands_is_refused_for_lack_of_lineage(tmp_path):
+    assert any("lineage" in reason for reason in refused(tmp_path, landed=False))
+
+
+def test_a_table_with_no_quality_rule_is_refused(tmp_path):
+    silver = spec()
+    silver["dq_checks"] = []
+    assert any("quality" in reason for reason in refused(tmp_path, silver=silver))
+
+
+def test_a_table_outside_the_exposure_ceiling_is_refused(tmp_path):
+    assert any("exposure" in reason for reason in refused(tmp_path, layers=("mdm",)))
+    assert any("visit_missing" in reason for reason in refused(tmp_path, entry={**ENTRY, "tables": ["visit_missing"]}))
+
+
+def test_rules_check_refuses_a_source_whose_certified_entry_is_refused(tmp_path):
+    body, folder, rules = project(tmp_path, owner=None, landed=False)
+    (folder / "source.yaml").write_text(files.dumps(body))
+    answer = files.check(["visits"], root=rules)
+    assert answer["source:visits"].startswith("refused")
+
+
+class Tagged(CatalogServer):
+    """The server for the Certified tag: a table keeps tags and its certification, a PATCH adds or removes them, and a GET
+    returns them."""
+
+    def __call__(self, method, path, body=None, params=None):
+        if path == "/system/settings":
+            return {"data": [{"config_type": "assetCertificationSettings", "config_value": {"validityPeriod": "P90D"}}]}
+        if method == "PATCH" and path.startswith("/tables/"):
+            key = next(key for key, row in self.entities.items() if key[0] == "/tables" and row["id"] == path.split("/")[-1])
+            row = self.entities[key]
+            for operation in body:
+                tags = row.setdefault("tags", [])
+                if operation["op"] == "add" and operation["path"] == "/tags/-":
+                    tags.append(operation["value"])
+                elif operation["op"] == "add" and operation["path"] == "/certification":
+                    row["certification"] = operation["value"]
+                elif operation["op"] == "remove" and operation["path"].startswith("/tags/"):
+                    tags.pop(int(operation["path"].split("/")[-1]))
+            return row
+        return super().__call__(method, path, body, params)
+
+
+def planned(tmp_path, entry):
+    from bezalel.rules import catalog
+
+    rules = tmp_path / "rules"
+    (rules / "merge").mkdir(parents=True, exist_ok=True)
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    folder = tmp_path / "sources" / "units"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "source.yaml").write_text(files.dumps({"source": "units", "owner": "data-engineering-team",
+                                                     **({"certified": entry} if entry else {})}))
+    (folder / "profile.yaml").write_text(files.dumps({"source": "units"}))
+    (folder / "silver-unit.yaml").write_text(files.dumps({**spec(), "table": "unit_share"}))
+    return {**catalog.plan(rules), "quality_cases": [], "quality_definitions": []}  # the fake server holds no test cases
+
+
+def test_certified_tables_carry_the_certified_tag_and_it_is_read_back(tmp_path):
+    from bezalel.rules import catalog
+
+    plan = planned(tmp_path, {**ENTRY, "tables": ["unit_share"]})
+    server = Tagged()
+    catalog.publish(plan, server)
+
+    table = server.entities["/tables", "edgartools-rules.silver.units.unit_share"]
+    assert [tag["tagFQN"] for tag in table["tags"]].count("governance.Certified") == 1
+    assert catalog.verify(plan, server)["ok"]
+    assert {c["name"] for c in plan["classifications"]} >= {"governance"}
+
+    table["tags"] = [tag for tag in table["tags"] if tag["tagFQN"] != "governance.Certified"]
+    assert any("Certified" in line for line in catalog.verify(plan, server)["differences"])
+
+
+def test_a_table_that_is_no_longer_certified_loses_the_tag_and_the_gold_and_silver_marks_stay(tmp_path):
+    from bezalel.rules import catalog
+
+    server = Tagged()
+    catalog.publish(planned(tmp_path, {**ENTRY, "tables": ["unit_share"]}), server)
+    uncertified = planned(tmp_path, None)
+
+    catalog.publish(uncertified, server)
+
+    assert "governance.Certified" not in [tag["tagFQN"] for tag in
+                                          server.entities["/tables", "edgartools-rules.silver.units.unit_share"]["tags"]]
+    assert catalog.verify(uncertified, server)["ok"]
+    assert uncertified["certifications"] == planned(tmp_path, {**ENTRY, "tables": ["unit_share"]})["certifications"]

@@ -15,7 +15,7 @@ A destination never authors a definition.
 | Lineage from the source | Onboarding, through the source and target declarations | the source and pipeline rules | yes |
 | Quality rules | Profiling proposes each rule with its failing-row count; [Data Quality](../data-quality/SKILL.md) chooses the checks ([from a profile](../data-quality/GENERATE.md)); Onboarding applies them | `dq_checks:` in `quality.yaml` for mastered records and source contracts, and in the silver spec for silver tables | partly: some parts have none |
 | Quality results | the load, in its land and merge steps; the publish after the load posts them ([Data Operations](../data-operations/SKILL.md)) | the Bookkeeping receipts | **no.** The publish is a step to run, and a rule with no result does not fail any proof |
-| Certified | none | a new `certified` entry in the dataset's rules file: the approver, the date and the approval words | **no.** Today "certification" is only the Gold or Silver store mark |
+| Certified | the rules: a `certified` entry at the top of the source's `source.yaml` (approver, date, approval words, the silver tables) | the `governance.Certified` tag on those tables, read back | **no.** The Gold or Silver store mark is a different field and stays |
 
 **Only a Certified dataset reaches the semantic layer.** The exposure list (`destination/authorised_data_sharing.yaml`) stays
 the ceiling on what may leave the stores. A failing rule on a Certified dataset is reported after each load; a steward
