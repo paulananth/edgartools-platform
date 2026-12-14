@@ -24,7 +24,7 @@ def publish(root: Path, summary: dict, tables: set[str], environ=None, connect=N
     plan = catalog.plan(Path(root))
     registered = {case["name"] for case in plan["quality_cases"]
                   if any(case["name"].startswith(table + ".") for table in tables)}
-    signed_off = {mark["table"].rsplit(".", 1)[1].strip('"') for mark in plan.get("certified_marks") or []}
+    signed_off = set(plan.get("certified_tables") or [])
     failing = sorted(({"rule": f"{r['table']}.{r['check']}", "failure_action": r["failure_action"],
                        "rows_failed": r["rows_failed"]} for r in summary["results"]
                       if r["table"] in signed_off and r["rows_failed"]), key=lambda item: item["rule"])

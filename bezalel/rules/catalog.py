@@ -1166,7 +1166,8 @@ def _with_certified(found: dict, bodies: dict) -> dict:
                             "description": "A steward signed this dataset off as a Governed Dataset: described, owned, "
                                            "labelled, with lineage and quality rules. It is not the Gold or Silver mark."}]}
     return {**found, "classifications": [*(found.get("classifications") or []), governance],
-            "certified_marks": [{"table": name, "tag": CERTIFIED_TAG} for name in marks]}
+            "certified_marks": [{"table": name, "tag": CERTIFIED_TAG} for name in marks],
+            "certified_tables": sorted({table for body in bodies.values() for table in certified.tables(body)})}
 
 
 def plan_counts(plan: dict) -> dict:
