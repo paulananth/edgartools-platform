@@ -69,7 +69,7 @@ def _contract(body, inputs):
     for spec in groups.values():
         required = {"source", "table", "key", "value", "mode", "order_by", "distinct", "skip_null_values", "dq_checks", "where"}
         if not isinstance(spec, dict) or not required <= set(spec) or set(spec) - required - {"sort_values", "skip_empty_text"}:
-            raise ValueError("Group requires source, table, key, value, mode, order_by, distinct, skip_null_values, checks and where")
+            raise ValueError("Group requires source, table, key, value, mode, order_by, distinct, skip_null_values, dq_checks and where")
         _selection(spec, inputs)
         if not _name(spec["key"]) or not (_name(spec["value"]) or spec["value"] == "."):
             raise ValueError("Group key/value are column names; value may be the whole row (.)")
@@ -89,7 +89,7 @@ def _contract(body, inputs):
     for spec in tables.values():
         required = {"source", "table", "dq_checks", "where", "joins"}
         if not isinstance(spec, dict) or not required <= set(spec) or set(spec) - required - {"drop"}:
-            raise ValueError("Output table requires source, table, checks, where and joins")
+            raise ValueError("Output table requires source, table, dq_checks, where and joins")
         _selection(spec, inputs)
         if "drop" in spec and (not isinstance(spec['drop'],list) or len(spec['drop']) > 64
                 or any(not _name(name) for name in spec['drop']) or len(set(spec['drop'])) != len(spec['drop'])):

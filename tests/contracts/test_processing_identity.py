@@ -6,7 +6,7 @@ PINS = {"place-codes": {"code_set": "place-codes", "version": "1", "sha256": "a"
         "link-types": {"code_set": "link-types", "version": "3", "sha256": "b" * 64}}
 POLICY = {"reference_pins": PINS, "kinds": {}}
 CATALOG = {"version": "engine-v1", "reference_tables": {"places": {"pin": "place-codes"}}}
-RULES = {"source.yaml": {"read": {"checks": [{"check": "in_lookup", "table": "link-types"}]}}}
+RULES = {"source.yaml": {"read": {"dq_checks": [{"check": "in_lookup", "table": "link-types"}]}}}
 
 
 def _names(inputs):

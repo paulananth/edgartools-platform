@@ -290,9 +290,9 @@ def _source_sheets(name: str, body: dict, policy: dict, root: Path,
             args = check.get("args") or {}
             fails = ON_FAIL_WORDS.get(check.get("on_fail"), _text(check.get("on_fail")))
             quality.append([code, _text(check.get("id")), "Check", words(QUALITY_WORDS, check.get("test"), args),
-                            _text(check.get("value")), fails, f"quality.{code}.checks[{i}]"])
+                            _text(check.get("value")), fails, f"quality.{code}.dq_checks[{i}]"])
         for i, field, test in critical_elements(block):
-            critical.append([code, field, test, ON_FAIL_WORDS["exception"], f"quality.{code}.checks[{i}]"])
+            critical.append([code, field, test, ON_FAIL_WORDS["exception"], f"quality.{code}.dq_checks[{i}]"])
         for kind, by_field in by_kind.items():
             for field, (sources, row) in by_field.items():
                 if code in sources:
