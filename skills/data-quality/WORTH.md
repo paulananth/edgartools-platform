@@ -70,6 +70,7 @@ column-level candidates, each of which still passes the gate.
 Run each candidate over a real loaded delivery and read how many rows it flags, with the failing values' shapes, never the
 values. A count a steward cannot read (thousands of rows, mostly one stand-in such as "N/A") means the stand-in is nulled in
 the reader first, then the check is counted again; a naive "parts sum to a total" counts every all-zero row as a breach, so
-state the allowance. A silver spec's `dq_checks:` may change on a table a store holds: register the spec again (`silver register`) before
+state the allowance, and read the failing sums too: filers round, so the sums that miss by a hair (100.00000001) are
+not breaches, and the `tolerance` of a `parts_sum` is chosen from the counted misses. A silver spec's `dq_checks:` may change on a table a store holds: register the spec again (`silver register`) before
 the next load. Files already processed are skipped by a normal load, since a checks change is not part of their processing
 identity: load them with `--force`. A DQ check adds no column to the table; its results are counts in the load's receipt.
