@@ -62,17 +62,25 @@ def _tell_catalog(book, run_id: str, config: dict, items: list[dict], done: dict
     from bezalel.bookkeeping.clean import quality
     from bezalel.rules import quality_publish
 
-    landing = {step["name"] for step in config["steps"]
-               if step["operation"] == "silver.land" and quality.QUALITY_CHECK in step["checks"]}
-    tables, receipts = set(), []
-    for item in items:
-        if item["step"] in landing:
-            tables.add(item["unit"]["keys"]["silver"])
-            receipts.append((item["step"], item["key"], book.artifacts.json(done[(item["step"], item["key"])])))
-    if not tables:
-        return {"sent": 0, "missing": [], "note": "no silver table with quality evidence"}
+    kinds = {step["name"]: ("silver", quality.QUALITY_CHECK) if step["operation"] == "silver.land"
+             else ("mdm", quality.MDM_QUALITY_CHECK) for step in config["steps"]
+             if step["operation"] in ("silver.land", "mastering.merge")
+             and (quality.QUALITY_CHECK if step["operation"] == "silver.land" else quality.MDM_QUALITY_CHECK)
+             in step["checks"]}
+    tables, receipts = set(), {"silver": [], "mdm": []}
     try:
-        return quality_publish.publish(root, quality.of_receipts(run_id, receipts), tables)
+        for item in items:
+            if item["step"] in kinds:
+                kind = kinds[item["step"]][0]
+                if kind == "silver":
+                    tables.add(item["unit"]["keys"]["silver"])
+                receipts[kind].append((item["step"], item["key"],
+                                       book.artifacts.json(done[(item["step"], item["key"])])))
+        if not receipts["silver"] and not receipts["mdm"]:
+            return {"sent": 0, "missing": [], "note": "no step with quality evidence"}
+        summary = quality.of_receipts(run_id, book.status(run_id, limit=1)["run"], receipts["silver"], receipts["mdm"])
+        tables |= {result["table"] for result in summary["results"]}
+        return quality_publish.publish(root, summary, tables)
     except (Blocked, ValueError, KeyError) as error:
         return {"sent": 0, "missing": [], "note": f"not published: the run's quality receipts are not valid ({type(error).__name__})"}
     except Exception as error:  # the run is complete: whatever the catalog or its plan does is a note, never a failed load

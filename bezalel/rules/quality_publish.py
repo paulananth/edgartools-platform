@@ -21,7 +21,8 @@ def publish(root: Path, summary: dict, tables: set[str], environ=None, connect=N
     environ = os.environ if environ is None else environ
     results = catalog_results(summary)
     plan = catalog.plan(Path(root))
-    registered = {case["name"] for case in plan["quality_cases"] if case["name"].partition(".")[0] in tables}
+    registered = {case["name"] for case in plan["quality_cases"]
+                  if any(case["name"].startswith(table + ".") for table in tables)}
     answer = {"sent": 0, "missing": sorted(registered - set(results))}
     url, token = environ.get("OPENMETADATA_URL"), environ.get("OPENMETADATA_TOKEN")
     if not url or not token:

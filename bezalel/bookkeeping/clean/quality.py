@@ -15,6 +15,7 @@ from . import storage
 from .config import Blocked
 
 QUALITY_CHECK = "silver.quality.evidence.v2"
+MDM_QUALITY_CHECK = "mdm.quality.evidence.v1"
 MAX_COUNT = 2**63 - 1
 
 
@@ -64,12 +65,14 @@ def _unit_results(run_id: str, step: str, reference: str, attempt: str, quality:
     return results
 
 
-def of_receipts(run_id: str, receipts: list[tuple[str, str, dict]]) -> dict:
+def of_receipts(run_id: str, run: dict, silver: list[tuple[str, str, dict]],
+                mdm: list[tuple[str, str, dict]]) -> dict:
     """The quality summary of a run whose loader did every step (a target at grain `run`, whose claims are all at
-    attempt 1): `receipts` are its (step, unit key, silver landing receipt) triples. A unit that carries a version-2
-    quality observation gives one result per check; the observation must name this run, step and unit."""
+    attempt 1). `silver` and `mdm` are its (step, unit key, receipt) triples of the silver landing and the merge
+    steps. A unit that carries quality evidence gives one result per check; the evidence must name this run, step
+    and unit."""
     results = []
-    for step, key, receipt in receipts:
+    for step, key, receipt in silver:
         quality = receipt.get("quality") if isinstance(receipt, dict) and receipt.get("version") == 2 else None
         if not isinstance(quality, dict):
             continue
@@ -77,6 +80,8 @@ def of_receipts(run_id: str, receipts: list[tuple[str, str, dict]]) -> dict:
         if (quality.get("run_id"), quality.get("step"), quality.get("work_unit_ref")) != (run_id, step, reference):
             raise Blocked("A silver quality receipt names another run, step or unit")
         results += _unit_results(run_id, step, reference, "1", quality)
+    if mdm:
+        results += _mdm_summary(run_id, run, [(step, key, "1", receipt) for step, key, receipt in mdm])["results"]
     return {"status": "failed" if any(r["rows_failed"] for r in results) else "passed", "run_id": run_id,
             "results": results}
 
@@ -162,19 +167,30 @@ def _aggregate_mdm(bookkeeping, run_id: str, run: dict, steps: dict, expected_it
     expected = {(item["step"], item["key"]) for item in expected_items if item["step"] in steps}
     work = storage.work(bookkeeping.engine, run_id, ordered=True)
     by_identity = {(item["step"], item["unit_key"]): item for item in work if item["step"] in steps}
-    complete_run = run.get("state") == "complete"
-    unknown_units, unit_results, totals = [], [], {}
+    units = []
     for step, key in sorted(expected):
         item = by_identity.get((step, key))
-        reference = work_unit_reference(run_id, step, key)
         if item is None or item["state"] != "verified" or not item.get("receipt"):
-            unknown_units.append({"step": step, "work_unit_ref": reference})
+            units.append((step, key, None, None))
             continue
         raw = bookkeeping.artifacts.verified({"uri": item["receipt"]["uri"], "sha256": item["receipt"]["sha256"]})
         try:
-            receipt = json.loads(raw)
+            units.append((step, key, str(item["attempt"]), json.loads(raw)))
         except (TypeError, json.JSONDecodeError) as exc:
             raise Blocked("Admitted MDM quality receipt is not valid JSON") from exc
+    return _mdm_summary(run_id, run, units)
+
+
+def _mdm_summary(run_id: str, run: dict, units: list[tuple]) -> dict:
+    """The MDM quality summary of a run: `units` are (step, key, attempt, receipt), the receipt none for a unit
+    whose admitted receipt is missing."""
+    complete_run = run.get("state") == "complete"
+    unknown_units, unit_results, totals = [], [], {}
+    for step, key, attempt, receipt in units:
+        reference = work_unit_reference(run_id, step, key)
+        if receipt is None:
+            unknown_units.append({"step": step, "work_unit_ref": reference})
+            continue
         quality = receipt.get("quality") if isinstance(receipt, dict) else None
         if (not isinstance(quality, dict) or quality.get("version") != 1
                 or (quality.get("run_id"), quality.get("step"), quality.get("work_unit_ref")) !=
@@ -197,7 +213,7 @@ def _aggregate_mdm(bookkeeping, run_id: str, run: dict, steps: dict, expected_it
                         or outcome["rows_checked"] + outcome["rows_unknown"] != outcome["rows_expected"]):
                     raise Blocked("Admitted MDM quality receipt has malformed check counts")
                 result = {"run_id": run_id, "step": step, "work_unit_ref": reference,
-                          "attempt": str(item["attempt"]), "table": table, "check": check,
+                          "attempt": attempt, "table": table, "check": check,
                           "rule_version": rule_version, "kind": outcome["kind"],
                           "failure_action": outcome["failure_action"], "observed_at": quality["observed_at"],
                           "rows_checked": outcome["rows_checked"], "rows_failed": outcome["rows_failed"],
@@ -267,8 +283,8 @@ def _aggregate_mdm(bookkeeping, run_id: str, run: dict, steps: dict, expected_it
             "status": target["status"]})
     return {"quality_type": "mdm", "status": status, "run_id": run_id,
             "history_at": _history_timestamp(run.get("created_at")),
-            "run_complete": complete_run, "units_expected": len(expected),
-            "units_verified": len(expected) - len(unknown_units), "units_unknown": len(unknown_units),
+            "run_complete": complete_run, "units_expected": len(units),
+            "units_verified": len(units) - len(unknown_units), "units_unknown": len(unknown_units),
             "unknown_units": unknown_units, "results": results, "checks": checks}
 
 
@@ -278,7 +294,7 @@ def aggregate(bookkeeping, run_id: str) -> dict:
     silver_configured = any(step["operation"] == "silver.land" and QUALITY_CHECK in step["checks"]
                             for step in config["steps"])
     mdm_steps = {step["name"]: step for step in config["steps"]
-                 if step["operation"] == "mastering.merge" and "mdm.quality.evidence.v1" in step["checks"]}
+                 if step["operation"] == "mastering.merge" and MDM_QUALITY_CHECK in step["checks"]}
     summaries = []
     if silver_configured:
         summaries.append(_aggregate_silver(bookkeeping, run_id))
