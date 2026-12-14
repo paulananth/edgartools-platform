@@ -16,6 +16,7 @@
 # code, operator, 2026-11-04: "write it in rust why python?") into two silver tables, the offering terms
 # the cover states and the statement lines a valuation needs (operator, 2026-11-04: Damodaran's valuation
 # tools). Nothing goes to MDM: a row finds its Company by CIK. Ticket 149.
+owner: data-engineering-team
 source: sec.registration
 bronze:
   family: sec.registration

@@ -18,6 +18,7 @@
 # every unit's rows by CUSIP; combine.yaml joins name, title and FIGI into one
 # row per CUSIP; mdm.prepare (table `security`) gives the Dataset Contract one
 # record each.
+owner: data-engineering-team
 source: sec.thirteenf.securities
 pass:
   name: read

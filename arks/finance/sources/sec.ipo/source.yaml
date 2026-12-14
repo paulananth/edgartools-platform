@@ -6,6 +6,7 @@
 # CERT), priced (424B4, 424B1), withdrawn (RW). Effective, priced and withdrawn are kept only for an IPO
 # registration's own file number (ipo-registrations.yaml); the other stages for a company that filed an IPO
 # registration (S-1, F-1, S-11 or DRS). Silver only: a row finds its Company by CIK.
+owner: data-engineering-team
 source: sec.ipo
 bronze:
   family: submissions

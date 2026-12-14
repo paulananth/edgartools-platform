@@ -11,6 +11,7 @@
 # the Merge Stage takes one record per CRD.
 # The master holds what identifies the adviser; the rest of each row (state, country, affiliation, the dates only some rows state) lands in
 # silver (silver-ncen_fund_adviser.yaml), and the links are dated by the filing.
+owner: data-engineering-team
 source: sec.ncen.adviser
 pass:
   name: advisers

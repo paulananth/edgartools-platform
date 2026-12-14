@@ -63,6 +63,7 @@ def test_the_owner_team_is_created_and_owns_the_dataset_schema_and_is_read_back(
     catalog.publish(plan, server)
 
     team = server.entities["/teams", "finance-data-stewards"]
+    assert team["displayName"] == "Finance Data Stewards"
     owned = server.entities["/databaseSchemas", "edgartools-rules.sources.visits"]
     assert owned["owners"] == [{"id": team["id"], "type": "team"}]
     assert server.entities["/databaseSchemas", "edgartools-rules.sources.labs"]["owners"] == []

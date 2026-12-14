@@ -15,6 +15,7 @@
 # the filing rows (FUND_ID); combine.yaml gives each row its class's latest row;
 # the Merge Stage takes one record per class (`distinct_on`).
 # The master holds the class's name, id and ticker; the shares outstanding a class reports land in silver (silver-ncen_fund_class_shares.yaml).
+owner: data-engineering-team
 source: sec.ncen.class
 pass:
   name: classes

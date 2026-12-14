@@ -5,6 +5,7 @@
 # CIK; nothing goes to MDM. Its Bookkeeping target `silver` reads
 # the files, lands them in `company_fact`, rebuilds the line items and measures
 # and records each file in the Change Journal.
+owner: data-engineering-team
 source: sec.company-facts
 execution: {profile: source.read, workers: 1, max_artifacts: 512}
 bronze:

@@ -33,6 +33,7 @@
 # keeps none. Stream bounds hold for a whole reading of up to 512 files: each
 # file is at least one piece, and an ISIN file projects about 1.4 MB (measured
 # 2026-10-17 on 8 files), so about 700 MB a reading.
+owner: data-engineering-team
 source: openfigi
 pass:
   name: answers

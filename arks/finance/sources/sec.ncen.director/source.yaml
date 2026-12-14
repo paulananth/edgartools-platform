@@ -5,6 +5,7 @@
 # CIK; the Merge Stage folds the sightings into periods.
 # The run: sec.ncen.registrant/filing-keys.yaml gives each filing its registrant CIK and date; directors.yaml reads
 # its member once; combine.yaml makes one record of each CRD.
+owner: data-engineering-team
 source: sec.ncen.director
 bronze:
   family: sec.ncen-datasets

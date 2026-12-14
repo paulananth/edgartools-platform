@@ -1136,7 +1136,7 @@ def plan(root: Path | None = None) -> dict:
                    + ([{"name": JOURNAL_SCHEMA, "database": fqn(SERVICE, JOURNAL),
                         "description": "One table: the files recorded as processed."}] if has_journal else []), owners),
         "tables": tables,
-        "teams": [{"name": team, "displayName": team, "teamType": "Group",
+        "teams": [{"name": team, "displayName": team.replace("-", " ").title(), "teamType": "Group",
                    "description": "Owns the datasets whose rules name it as owner."}
                   for team in sorted(set(owners.values()))],
         "lineage": lineage,

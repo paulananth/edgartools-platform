@@ -3,6 +3,7 @@
 # capture through the configured workers (`mdm prepare-capture`); the
 # `mdm` target merges its bundles. Capture returns as a target with the
 # configured capture worker (Issue 20 L8).
+owner: data-engineering-team
 source: sec.company
 acquisition:
   version: 1
