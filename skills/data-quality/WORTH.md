@@ -71,4 +71,5 @@ Run each candidate over a real loaded delivery and read how many rows it flags, 
 values. A count a steward cannot read (thousands of rows, mostly one stand-in such as "N/A") means the stand-in is nulled in
 the reader first, then the check is counted again; a naive "parts sum to a total" counts every all-zero row as a breach, so
 state the allowance. A silver spec's `checks:` may change on a table a store holds: register the spec again (`silver register`)
-before the next load, and the table gains its `quality` column; rows already landed show no flag until a delivery lands them again.
+before the next load, and the table gains its `quality` column. Rows already landed show no flag until their files load again, and
+a checks change is not part of a file's processing identity, so a normal load skips them: load them with `--force`.

@@ -144,9 +144,11 @@ Every step says what differs for each target.
     that is registered.
   - **Its checks are in the spec.** The data-quality skill writes them into
     the spec's `checks`; a failing row lands flagged in its `quality` column. Checks may be added or changed on a table
-    a store holds: register the spec again before the next load, which adds the `quality` column when the table has none. Before an identifier check, count what it flags on a real delivery: a filers'
-    stand-in for none ("N/A") is nulled in the reader (`null_if`) so the check flags only real failures, and a stand-in that is
-    part of the table's key cannot be nulled, so leave that column out.
+    a store holds: register the spec again before the next load, which adds the `quality` column when the table has none; files already
+    processed are skipped until they are loaded again with `--force`, since a checks change is not in their processing identity.
+    Before an identifier check, count what it flags on a real delivery: a filers' stand-in for none ("N/A") is nulled in
+    the reader (`null_if`) so the check flags only real failures, and a stand-in that is part of the table's key cannot be
+    nulled, so leave that column out.
   - **A table built from other silver tables declares its build in the spec**
     (`build`), as data, never SQL text: the platform is database neutral. It
     names the tables it `reads`, its `steps` and final `select` as queries

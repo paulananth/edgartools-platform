@@ -23,7 +23,7 @@ Silver checks have five kinds: `identifier`, `in_set`, `one_value`, `not_after` 
 
 ## Parts
 
-- [x] Let a registered spec take a changed `checks:` (2026-12-14 10:48 ET): the first check on a table made without any adds its `quality` column, and a spec changed only in its checks is recorded over the held one on PostgreSQL and MySQL; `tests/silver_storage/test_delivery.py::test_a_changed_check_is_recorded_over_the_held_spec_and_adds_the_quality_column` failed on the old registry ("holds another spec ... registered as a new table"), and landing the same rows again checks them (the second row flags). Then apply the N-CEN patch kept in ticket 01 (its reader edit goes through Refining Rules).
+- [x] Let a registered spec take a changed `checks:` (2026-12-14 10:48 ET): the first check on a table made without any adds its `quality` column, and a spec changed only in its checks is recorded over the held one on PostgreSQL and MySQL; `tests/silver_storage/test_delivery.py::test_a_changed_check_is_recorded_over_the_held_spec_and_adds_the_quality_column` failed on the old registry ("holds another spec ... registered as a new table"), and landing the same rows again checks them (the second row flags). Files already processed are skipped by a normal load, because a checks change is not part of the processing identity: they are loaded again with `--force`. The N-CEN patch is applied in ticket 01.
 - [ ] Decide, with the operator, which kinds are worth building from the rules written in the register ticket
 - [ ] Build each kind once, with a test that fails on the unfixed engine
 - [ ] Prove each kind on a real capture on a disposable store

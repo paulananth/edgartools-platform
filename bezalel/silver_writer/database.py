@@ -73,9 +73,9 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
     """Create the table a spec describes, with a comment on it and every column,
     and record the spec. The result says whether the table was created, and whether the store already held this
     spec (`same`). The same spec again changes nothing; a spec of the same
-    shape (`specs.shape`: only its links, words or load mode differ) is recorded over the held
-    one with its comments; any other changed spec for a registered table is
-    refused: register it as a new table."""
+    table shape (`specs.table_shape`: only its links, words, load mode or checks differ) is recorded over the held
+    one with its comments, and gains the quality column when it brings the first checks; any other changed
+    spec for a registered table is refused: register it as a new table."""
     sets_up(engine, "silver")
     if spec.get("build"):  # a table built from other silver tables, checked against their registered specs
         from .derived import check

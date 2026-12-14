@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from sqlalchemy import Index, UniqueConstraint, inspect, insert, select, text, update
+from sqlalchemy.schema import CreateColumn
 
 from bezalel.control_contract import Blocked, digest
 from . import spec as specs
@@ -152,7 +153,6 @@ def register(engine, spec, *, runtime_role):
                 partition.create(conn)
         if held and specs.quality_columns(spec) and specs.QUALITY not in {c["name"] for c in inspect(conn).get_columns(name)}:
             # The first checks of a table made without any: DDL commits implicitly, so the column is added before the spec is recorded.
-            from sqlalchemy.schema import CreateColumn
             conn.execute(text("ALTER TABLE " + q(engine.url.database) + "." + q(name) + " ADD COLUMN "
                               + str(CreateColumn(table.c[specs.QUALITY]).compile(dialect=conn.dialect))))
         if not held:
