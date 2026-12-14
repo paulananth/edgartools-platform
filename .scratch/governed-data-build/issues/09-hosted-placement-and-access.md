@@ -12,4 +12,4 @@ Locally OpenMetadata runs on this Mac and AutoOntology in its own stack. When th
 
 - [ ] The decision taken with the operator, one question at a time with a recommendation
 - [ ] The answer recorded under `## Answer`
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

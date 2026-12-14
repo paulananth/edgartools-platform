@@ -12,4 +12,4 @@ The inventory's version is one digest over every rules file, so it says that som
 
 - [ ] The decision taken with the operator, one question at a time with a recommendation
 - [ ] The answer recorded under `## Answer`
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

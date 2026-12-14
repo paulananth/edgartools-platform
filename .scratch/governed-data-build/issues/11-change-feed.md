@@ -12,4 +12,4 @@ Each consumer reads after a load. Does either need an event instead (a change in
 
 - [ ] The decision taken with the operator, one question at a time with a recommendation
 - [ ] The answer recorded under `## Answer`
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

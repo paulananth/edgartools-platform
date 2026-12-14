@@ -19,4 +19,4 @@ The destination-neutral inventory: each Governed Dataset with its description, o
 - [ ] Define the inventory's shape from the catalog plan and the adapter contract in `PORTABILITY.md`
 - [ ] Produce it and prove it equals what the catalog plan publishes today
 - [ ] Add the optional ODCS export for one dataset and validate it against the official schema
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

@@ -20,4 +20,4 @@ The proof that any dataset becomes a Governed Dataset by configuration: one new 
 - [ ] Walk onboarding and the load, and keep the receipts
 - [ ] Certify it and read it back in OpenMetadata and AutoOntology
 - [ ] Withdraw the certification and show the reads stop
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"
