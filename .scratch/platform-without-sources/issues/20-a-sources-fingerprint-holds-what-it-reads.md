@@ -1,7 +1,7 @@
 # A source's fingerprint holds only what it reads
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 18
 
 ## Question
