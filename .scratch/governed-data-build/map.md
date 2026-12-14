@@ -19,6 +19,10 @@ Any dataset that enters through Bezalel becomes a Governed Dataset in OpenMetada
 
 ## Not yet specified
 
+- The six core silver tables the exposure ceiling lets leave the stores (`master_binding`, `relationship`, `relationship_evidence`, `relationship_path`, `set_aside` and `changed_partition`) are in no catalog entry and carry no DQ rule (measured 2026-12-14 on the rules and a real store). They are in scope: whether each is a Governed Dataset of its own or part of the mastered kinds is open.
+- DQ coverage of the silver tables: 70 of the 91 silver tables of the sources have no rule (`iapd.adv.fund` 19 of 19, `sec.ncen.registrant` 23 of 24, `sec.ncen.fund` 16 of 26, and others). Which are worth a rule is the data-quality worth gate's call, table by table, from each profile.
+
 ## Out of scope
 
 - Data that never passes through Bezalel.
+- The operational stores (Bookkeeping, the Change Journal's working tables, the rules database and the silver control tables `table_spec` and `build_checkpoint`), the MDM working tables (`mastering_*` other than the final two the exposure ceiling names) and the intermediate RDM tables (every RDM table but `published_code`) (operator, 2026-12-14: "Operational stores and MDM working tables and any RDM intermediate tables should be out of scope"). They are not Governed Datasets, so no catalog entry or DQ rule is owed for them.
