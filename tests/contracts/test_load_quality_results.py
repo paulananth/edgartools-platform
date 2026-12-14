@@ -51,24 +51,24 @@ def rules_with_two_checks(tmp_path):
 
 def receipt(checks):
     return {"version": 2, "quality": {
-        "run_id": RUN, "step": "land_unit_share", "work_unit_ref": "a" * 24, "table": "unit_share",
+        "run_id": RUN, "step": "land_unit_share", "work_unit_ref": quality.work_unit_reference(RUN, "land_unit_share", "u1"),
+        "table": "unit_share",
         "observed_at": "2026-12-14T12:00:00+00:00", "rows_checked": 10, "rows_flagged": 0, "rows_refused": 0,
         "checks": {name: {"kind": "at_least", "failure_action": "flag", "rows_checked": 10, "rows_failed": failed}
                    for name, failed in checks.items()}}}
 
 
 def test_receipts_become_catalog_results_by_case_name():
-    summary = quality.of_receipts(RUN, [("land_unit_share", receipt({"share_not_negative": 3}))])
+    summary = quality.of_receipts(RUN, [("land_unit_share", "u1", receipt({"share_not_negative": 3}))])
     assert summary["status"] == "failed"
-    found = quality.catalog_results(summary)["unit_share.share_not_negative"]
-    entry = found[0] if isinstance(found, list) else found
+    entry, = quality.catalog_results(summary)["unit_share.share_not_negative"]
     assert (entry["rows_checked"], entry["rows_failed"], entry["on_fail"]) == (10, 3, "flag")
 
 
 def test_a_rule_with_no_result_is_named_and_the_results_that_exist_are_sent(tmp_path):
     rules = rules_with_two_checks(tmp_path)
     server = Server()
-    summary = quality.of_receipts(RUN, [("land_unit_share", receipt({"share_not_negative": 3}))])
+    summary = quality.of_receipts(RUN, [("land_unit_share", "u1", receipt({"share_not_negative": 3}))])
 
     answer = quality_publish.publish(rules, summary, {"unit_share"}, {"OPENMETADATA_URL": "http://x", "OPENMETADATA_TOKEN": "t"},
                                      connect=lambda url, token: server)
@@ -79,7 +79,7 @@ def test_a_rule_with_no_result_is_named_and_the_results_that_exist_are_sent(tmp_
 
 def test_a_load_with_no_catalog_configured_still_names_the_missing_rule(tmp_path):
     rules = rules_with_two_checks(tmp_path)
-    summary = quality.of_receipts(RUN, [("land_unit_share", receipt({"share_not_negative": 0, "share_at_most_100": 0}))])
+    summary = quality.of_receipts(RUN, [("land_unit_share", "u1", receipt({"share_not_negative": 0, "share_at_most_100": 0}))])
 
     answer = quality_publish.publish(rules, summary, {"unit_share"}, {})
 
@@ -103,7 +103,30 @@ def test_a_rule_that_fails_on_planted_rows_is_a_failed_result_with_its_row_count
     observation = _quality_observation(_quality_identity({"claim": claim}, "unit_share", spec), [report],
                                        "2026-12-14T12:00:00+00:00")
 
-    summary = quality.of_receipts(RUN, [("land_unit_share", {"version": 2, "quality": observation})])
+    summary = quality.of_receipts(RUN, [("land_unit_share", "unit-1", {"version": 2, "quality": observation})])
 
     result, = summary["results"]
     assert (summary["status"], result["status"], result["rows_checked"], result["rows_failed"]) == ("failed", "failed", 4, 2)
+
+
+def test_a_receipt_of_another_unit_is_refused():
+    import pytest
+
+    from bezalel.control_contract import Blocked
+
+    with pytest.raises(Blocked, match="another run, step or unit"):
+        quality.of_receipts(RUN, [("land_unit_share", "other-unit", receipt({"share_not_negative": 0}))])
+
+
+def test_the_run_ends_with_a_note_when_the_catalog_plan_cannot_be_made(tmp_path):
+    from types import SimpleNamespace
+
+    from bezalel.rules import local
+
+    config = {"steps": [{"name": "land_unit_share", "operation": "silver.land", "checks": [quality.QUALITY_CHECK]}]}
+    items = [{"step": "land_unit_share", "key": "u1", "unit": {"keys": {"silver": "unit_share"}}}]
+    book = SimpleNamespace(artifacts=SimpleNamespace(json=lambda ref: receipt({"share_not_negative": 3})))
+
+    answer = local._tell_catalog(book, RUN, config, items, {("land_unit_share", "u1"): {}}, tmp_path / "no rules here")
+
+    assert answer["sent"] == 0 and answer["note"].startswith("not published")

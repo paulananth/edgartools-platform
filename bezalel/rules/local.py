@@ -68,12 +68,14 @@ def _tell_catalog(book, run_id: str, config: dict, items: list[dict], done: dict
     for item in items:
         if item["step"] in landing:
             tables.add(item["unit"]["keys"]["silver"])
-            receipts.append((item["step"], book.artifacts.json(done[(item["step"], item["key"])])))
+            receipts.append((item["step"], item["key"], book.artifacts.json(done[(item["step"], item["key"])])))
     if not tables:
         return {"sent": 0, "missing": [], "note": "no silver table with quality evidence"}
     try:
         return quality_publish.publish(root, quality.of_receipts(run_id, receipts), tables)
-    except (Blocked, ValueError, KeyError, OSError) as error:
+    except (Blocked, ValueError, KeyError) as error:
+        return {"sent": 0, "missing": [], "note": f"not published: the run's quality receipts are not valid ({type(error).__name__})"}
+    except Exception as error:  # the run is complete: whatever the catalog or its plan does is a note, never a failed load
         return {"sent": 0, "missing": [], "note": f"not published: {type(error).__name__}"}
 
 

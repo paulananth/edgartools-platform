@@ -64,17 +64,19 @@ def _unit_results(run_id: str, step: str, reference: str, attempt: str, quality:
     return results
 
 
-def of_receipts(run_id: str, receipts: list[tuple[str, dict]]) -> dict:
-    """The quality summary of a run whose loader did every step: `receipts` are its (step, receipt) pairs, each a
-    silver landing receipt. A unit that carries a version-2 quality observation gives one result per check."""
+def of_receipts(run_id: str, receipts: list[tuple[str, str, dict]]) -> dict:
+    """The quality summary of a run whose loader did every step (a target at grain `run`, whose claims are all at
+    attempt 1): `receipts` are its (step, unit key, silver landing receipt) triples. A unit that carries a version-2
+    quality observation gives one result per check; the observation must name this run, step and unit."""
     results = []
-    for step, receipt in receipts:
+    for step, key, receipt in receipts:
         quality = receipt.get("quality") if isinstance(receipt, dict) and receipt.get("version") == 2 else None
         if not isinstance(quality, dict):
             continue
-        if (quality.get("run_id"), quality.get("step")) != (run_id, step):
-            raise Blocked("A silver quality receipt names another run or step")
-        results += _unit_results(run_id, step, quality.get("work_unit_ref"), "1", quality)
+        reference = work_unit_reference(run_id, step, key)
+        if (quality.get("run_id"), quality.get("step"), quality.get("work_unit_ref")) != (run_id, step, reference):
+            raise Blocked("A silver quality receipt names another run, step or unit")
+        results += _unit_results(run_id, step, reference, "1", quality)
     return {"status": "failed" if any(r["rows_failed"] for r in results) else "passed", "run_id": run_id,
             "results": results}
 

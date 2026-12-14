@@ -1355,7 +1355,8 @@ def _same_result(actual: dict, expected: dict) -> bool:
     return tuple(actual.get(field) for field in fields) == tuple(expected.get(field) for field in fields)
 
 
-def _publish_results(plan: dict, call: Call, results: dict) -> int:
+def publish_results(plan: dict, call: Call, results: dict) -> int:
+    """Send each result as its case's test result; the number of writes made."""
     cases = {case["name"]: case for case in plan.get("quality_cases") or []}
     result_rows = _result_rows(results)
     unknown = set(result_rows) - set(cases)
@@ -1400,11 +1401,6 @@ def _publish_results(plan: dict, call: Call, results: dict) -> int:
             if len(corrected) != 1 or not _same_result(corrected[0], wanted):
                 raise CatalogError("quality result readback mismatch after one permitted correction")
     return sent
-
-
-def publish_results(plan: dict, call: Call, results: dict) -> int:
-    """Send each result as its case's test result; the number of writes made."""
-    return _publish_results(plan, call, results)
 
 
 def _publish_classifications(plan: dict, call: Call) -> None:
@@ -1776,7 +1772,7 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
         expected = _case_fqn(case)
         if answer.get("fullyQualifiedName") != expected:
             raise CatalogError(f"The server named quality case {expected} {answer.get('fullyQualifiedName')}")
-    quality_results_sent = _publish_results(plan, call, results or {})
+    quality_results_sent = publish_results(plan, call, results or {})
     _publish_marks(plan, call, ids)
     for product in plan.get("products") or []:
         body = {key: product[key] for key in ("name", "displayName", "description", "domains", "dataProductType")}
