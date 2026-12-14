@@ -27,6 +27,8 @@ Take the approved model and vocabulary, selected checked Rules folder,
 governed path and gaps, and configured quality definitions. Set the source,
 target and destination scope. Route missing inputs to their
 [owners](#decisions-artifacts-and-handoffs); leave unsupported claims open.
+If the source log covers this scope, [resume the publication](#resume-a-publication)
+before planning again.
 
 1. **Specify the expected inventory.** Name logical assets, business meanings,
    associations and required evidence from those inputs. Open [MODEL.md](references/MODEL.md)
@@ -310,6 +312,37 @@ reliable evidence for them; otherwise mark those counts unavailable.
 Use the destination's logical name and version in public evidence. Apply
 [Data Platform's secret rules](../data-platform/SKILL.md#hard-stops).
 Do not create a shared glossary, a domain named `Shared`, or a `Shared` tag.
+
+### Resume a publication
+
+Use the existing source log's [Resume record](../data-platform/RESUME.md#the-record).
+In `Phase`, record:
+
+- **Logical inventory:** expected assets, definitions and associations by
+  source and target. Reference the scoped inventory, plan and the approved
+  configuration, quality and governed-path inputs each consumes, with SHA-256.
+- **Destination:** logical instance, version and owned scope; identity mapping
+  and its version, and qualification references. Record only public names and
+  artifact references, not connection details.
+- **Evidence:** separate plan, send and native readback outcomes. Bind each
+  receipt or readback reference and hash to the inventory, destination and
+  covered dimensions. Record gaps and the first unchecked action and owner.
+
+Apply the [shared resume decision](../data-platform/RESUME.md#resume):
+
+1. **Reuse** matching scoped evidence and take the first unchecked action.
+   A send without confirmed readback leaves reconciliation unchecked. If
+   effects are uncertain, the destination owner reads back the attempted
+   scope before considering another write; do not resend to recover evidence.
+2. **Reopen** only dependent work. Changed business inputs reopen the affected
+   inventory and projection. A changed destination, mapping or reset reopens
+   the affected native evidence, not unchanged meaning. Changed run evidence
+   reopens only claims that used it. Keep earlier evidence under its own scope.
+3. **Block** on missing required artifacts, unavailable readback or missing
+   authorization for the next action. Route inventory gaps to the owning
+   configuration or governance phase (Data Catalog for its own inventory),
+   run gaps to Data Operations, and native gaps to the destination. Keep the
+   action unchecked.
 
 ## Completion
 
