@@ -217,7 +217,7 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
     if isinstance(body, dict) and "mdm" in body:  # the section was named `mdm` until ticket 171
         raise RulesFileError(f"{path}: the `mdm` section is now `dataset_contracts` (ticket 171); rename it")
     if isinstance(body, dict) and "owner" in body:
-        _owner(body["owner"], path)
+        check_owner(body["owner"], path)
     quality_path = path.parent / "quality.yaml"
     if not quality_path.exists():
         return body
@@ -239,7 +239,7 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
 OWNER = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 
 
-def _owner(value, path: Path) -> None:
+def check_owner(value, path: Path) -> None:
     """A dataset's owner is a team, never a person: the rules are public, and a team outlives a person's move."""
     if not isinstance(value, str) or not OWNER.fullmatch(value) or len(value) > 64:
         raise RulesFileError(f"{path}: owner is a team name of lowercase letters, digits and hyphens, not {value!r}")

@@ -64,8 +64,8 @@ def test_every_silver_rule_the_inventory_holds_is_a_case_the_catalog_publishes_a
     silver = {case["name"] for case in plan["quality_cases"]
               if case["entityLink"].startswith("<#E::table::edgartools-rules.silver.")}
     assert held and held == silver
-    assert {d["key"] for d in found["datasets"]} == {s["name"] for s in plan["schemas"]
-                                                    if s["database"] == "edgartools-rules.sources"}
+    assert {d["key"] for d in found["datasets"]} - {inventory.CORE} == {s["name"] for s in plan["schemas"]
+                                                               if s["database"] == "edgartools-rules.sources"}
     assert all(d["owner"] == "data-engineering-team" for d in found["datasets"])
 
 
@@ -108,3 +108,61 @@ def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_
     company = masters["company"]
     assert {"sec.company", "gleif"} <= {dataset["dataset"] for dataset in company["fed_by"]}
     assert {i["name"] for i in company["identifiers"]} >= {"cik", "lei"}
+
+
+CORE = {"changed_partition", "master_binding", "relationship", "relationship_evidence", "relationship_path", "set_aside"}
+
+
+def test_the_core_silver_tables_the_exposure_ceiling_names_are_a_dataset_and_in_the_catalog():
+    plan = catalog.plan()
+    held = inventory.build()
+
+    shown = {t["name"] for t in plan["tables"] if t["databaseSchema"] == "edgartools-rules.silver.core"}
+    assert shown == CORE
+    assert any(s["name"] == inventory.CORE and s["database"] == "edgartools-rules.silver" for s in plan["schemas"])
+    core = next(d for d in held["datasets"] if d["key"] == inventory.CORE)
+    assert {t["name"] for t in core["tables"]} == CORE
+    assert core["owner"] == "data-engineering-team"
+    assert {c["name"] for c in plan["quality_cases"]} >= {rule["case"] for t in core["tables"] for rule in t["quality_rules"]}
+
+
+def test_the_core_dataset_has_no_owner_when_its_owner_file_is_absent(tmp_path):
+    import shutil
+
+    rules = tmp_path / "rules"
+    shutil.copytree(files.ROOT / "silver", rules / "silver")
+    (rules / "silver" / "owner.yaml").unlink()
+    (rules / "merge").mkdir()
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    (tmp_path / "sources").mkdir()
+    (rules.parent / "destination").mkdir()
+    shutil.copy(files.ROOT.parent / "destination" / "authorised_data_sharing.yaml", rules.parent / "destination")
+
+    core = next(d for d in inventory.build(rules, {})["datasets"] if d["key"] == inventory.CORE)
+
+    assert core["owner"] is None and {t["name"] for t in core["tables"]} == CORE
+    assert core["exposure"] == {"layer": "silver", "within_ceiling": True}
+
+
+def test_a_silver_spec_the_rules_refuse_stops_the_inventory_and_is_not_left_out(tmp_path):
+    import shutil
+
+    import pytest
+
+    rules = tmp_path / "rules"
+    shutil.copytree(files.ROOT / "silver", rules / "silver")
+    (rules / "silver" / "silver-set-aside.yaml").write_text("table: set_aside\n")
+    (rules / "merge").mkdir()
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    (tmp_path / "sources").mkdir()
+
+    with pytest.raises(Exception):
+        inventory.build(rules, {})
+
+
+def test_a_source_cannot_take_the_name_of_the_core_dataset(tmp_path):
+    import pytest
+
+    rules, bodies = rules_for(tmp_path)
+    with pytest.raises(ValueError, match="core"):
+        inventory.build(rules, {rules.parent / "sources" / inventory.CORE / "source.yaml": {"source": "core"}})

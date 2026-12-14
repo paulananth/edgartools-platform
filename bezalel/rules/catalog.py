@@ -226,9 +226,14 @@ def _profiles(root: Path) -> tuple[list[dict], list[dict], list[dict]]:
     tables, lineage = [], []
     silver_schemas, code_sets, used_by = [], {}, defaultdict(set)
     registered = {}
-    for path, spec in _silver_specs(root):
-        table = _registered(path.parent.name, spec)
+    specs = _silver_specs(root)
+    for path, spec in specs:
+        table = _registered(_silver_key(root, path), spec)
         registered[(table["databaseSchema"], table["name"])] = table
+    if any(_silver_key(root, path) == inventory.CORE for path, _ in specs):
+        silver_schemas.append({"name": inventory.CORE, "database": fqn(SERVICE, SILVER),
+                               "description": "The core silver tables: the master of each source record, the relationships "
+                                              "and their evidence, the set-aside values and the changed partitions (rules/silver/)."})
     for path in sorted(files.sources_root(root).glob("*/profile.yaml")):
         profile, source = files.load(path), path.parent.name
         silver_schemas.append({"name": source, "database": fqn(SERVICE, SILVER),
@@ -311,14 +316,19 @@ def _profile_marks(profiles: dict[str, dict]) -> list[dict]:
 
 def _registered_names(root: Path) -> set[str]:
     """Full names of the silver tables a `silver-*.yaml` registers."""
-    return {_table_name(_registered(path.parent.name, spec)) for path, spec in _silver_specs(root)}
+    return {_table_name(_registered(_silver_key(root, path), spec)) for path, spec in _silver_specs(root)}
+
+
+_silver_key = inventory.dataset_key
 
 
 def _silver_specs(root: Path) -> list[tuple[Path, dict]]:
-    """Each source's silver spec file and the spec it registers, its values read from the rules files it names."""
+    """Each silver spec file (a source's, then the core tables') and the spec it registers, its values read from the
+    rules files it names."""
     from bezalel.silver_writer.cli import spec_file
 
-    return [(path, spec_file(path, None)) for path in sorted(files.sources_root(root).glob("*/silver-*.yaml"))]
+    found = [*sorted(files.sources_root(root).glob("*/silver-*.yaml")), *sorted((Path(root) / "silver").glob("silver-*.yaml"))]
+    return [(path, spec_file(path, None)) for path in found]
 
 
 def _feeds(body: dict) -> list[tuple[str, dict]]:
@@ -1000,7 +1010,7 @@ def _quality(root: Path, tables: list[dict], kinds: dict, sources: dict[Path, di
                 for rule in quality.get(key) or []:
                     cases.append(_quality_case(table_name, columns, code, kind, rule, version, rules_path))
     for path, spec in _silver_specs(root):
-        table_name = fqn(SERVICE, SILVER, path.parent.name, spec["table"])
+        table_name = fqn(SERVICE, SILVER, _silver_key(root, path), spec["table"])
         table = by_name.get(table_name)
         if not table:
             continue
