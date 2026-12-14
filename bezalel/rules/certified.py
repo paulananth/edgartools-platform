@@ -83,8 +83,8 @@ def _ceiling(root: Path) -> list[str]:
     return [] if "silver" in layers else ["silver is outside the exposure ceiling"]
 
 
-def silver_specs(folder: Path) -> dict[str, dict]:
-    """A source's silver specs by table name; a spec file its own check refuses is left out."""
+def silver_specs(folder: Path, strict: bool = False) -> dict[str, dict]:
+    """A source's silver specs by table name. A spec file its own check refuses is left out, or with `strict` raised."""
     from bezalel.control_contract import Blocked
     from bezalel.silver_writer.cli import spec_file
 
@@ -93,6 +93,8 @@ def silver_specs(folder: Path) -> dict[str, dict]:
         try:
             spec = spec_file(path, None)
         except (Blocked, files.RulesFileError, KeyError, ValueError):
+            if strict:
+                raise
             continue  # a refused spec file is refused by its own check
         found[spec["table"]] = spec
     return found

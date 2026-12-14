@@ -41,6 +41,8 @@ def build(root: Path | None = None, bodies: dict | None = None) -> dict:
     root = Path(root or files.ROOT)
     bodies = bodies if bodies is not None else {
         path: files.load_source(path) for path in sorted(files.sources_root(root).glob("*/source.yaml"))}
+    if any(path.parent.name == CORE for path in bodies):
+        raise ValueError(f"A source cannot be named {CORE}: the core silver tables are the dataset of that name")
     layers = certified.ceiling_layers(root) or set()
     domains = _domains(root)
     datasets = [_dataset(path, body, layers, domains) for path, body in sorted(bodies.items())]
@@ -50,16 +52,24 @@ def build(root: Path | None = None, bodies: dict | None = None) -> dict:
             "masters": _masters(root, bodies, layers)}
 
 
+CORE = "core"
+
+
+def dataset_key(root: Path, path: Path) -> str:
+    """The dataset a silver spec file belongs to: its source, or `core` for the tables of the rules' own `silver/` folder."""
+    return CORE if path.parent == Path(root) / "silver" else path.parent.name
+
+
 def _core(root: Path, layers: set[str], domains: dict[str, list[str]]) -> dict | None:
     """The core silver tables (`silver/` beside the sources, owned by `silver/owner.yaml`) as a dataset of their own."""
     folder = root / "silver"
-    specs = certified.silver_specs(folder)
+    specs = certified.silver_specs(folder, strict=True)
     if not specs:
         return None
     owner = (files.load(folder / "owner.yaml") or {}).get("owner") if (folder / "owner.yaml").is_file() else None
     if owner is not None:
         files.check_owner(owner, folder / "owner.yaml")
-    return {"key": "core", "owner": owner, "certified": None,
+    return {"key": CORE, "owner": owner, "certified": None,
             "exposure": {"layer": "silver", "within_ceiling": "silver" in layers}, "feeds": [],
             "tables": [_table(spec, [], domains.get(spec["table"], [])) for _, spec in sorted(specs.items())],
             "mastered_quality_rules": {}}
@@ -70,7 +80,7 @@ def _dataset(path: Path, body: dict, layers: set[str], domains: dict[str, list[s
     targets = {name: certified.landed(target) for name, target in ((body.get("bookkeeping") or {}).get("targets") or {}).items()}
     tables = [_table(spec, [name for name, landed in sorted(targets.items()) if spec["table"] in landed],
                      domains.get(spec["table"], []))
-              for spec in sorted(certified.silver_specs(path.parent).values(), key=lambda item: item["table"])]
+              for spec in sorted(certified.silver_specs(path.parent, strict=True).values(), key=lambda item: item["table"])]
     return {"key": key, "owner": body.get("owner"), "certified": body.get("certified"),
             "exposure": {"layer": "silver", "within_ceiling": "silver" in layers},
             "feeds": sorted(((body.get("acquisition") or {}).get("feeds") or {})),

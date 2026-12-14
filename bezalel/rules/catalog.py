@@ -226,11 +226,12 @@ def _profiles(root: Path) -> tuple[list[dict], list[dict], list[dict]]:
     tables, lineage = [], []
     silver_schemas, code_sets, used_by = [], {}, defaultdict(set)
     registered = {}
-    for path, spec in _silver_specs(root):
+    specs = _silver_specs(root)
+    for path, spec in specs:
         table = _registered(_silver_key(root, path), spec)
         registered[(table["databaseSchema"], table["name"])] = table
-    if any(_silver_key(root, path) == CORE for path, _ in _silver_specs(root)):
-        silver_schemas.append({"name": CORE, "database": fqn(SERVICE, SILVER),
+    if any(_silver_key(root, path) == inventory.CORE for path, _ in specs):
+        silver_schemas.append({"name": inventory.CORE, "database": fqn(SERVICE, SILVER),
                                "description": "The core silver tables: the master of each source record, the relationships "
                                               "and their evidence, the set-aside values and the changed partitions (rules/silver/)."})
     for path in sorted(files.sources_root(root).glob("*/profile.yaml")):
@@ -318,12 +319,7 @@ def _registered_names(root: Path) -> set[str]:
     return {_table_name(_registered(_silver_key(root, path), spec)) for path, spec in _silver_specs(root)}
 
 
-CORE = "core"
-
-
-def _silver_key(root: Path, path: Path) -> str:
-    """The dataset of a silver spec file: its source, or `core` for the tables of the rules' own `silver/` folder."""
-    return CORE if path.parent == Path(root) / "silver" else path.parent.name
+_silver_key = inventory.dataset_key
 
 
 def _silver_specs(root: Path) -> list[tuple[Path, dict]]:
