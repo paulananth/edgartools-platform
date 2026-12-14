@@ -294,6 +294,10 @@ _Avoid_: Governed meaning only described, a dataset exposed before it is certifi
 A Governed Dataset a steward has signed off, with the approver, the date and the approval words recorded in its rules. It is the gate to the semantic layer: the semantic layer reads only Certified datasets, and losing the sign-off stops those reads. It is not the Gold or Silver mark, which says how finished a store is.
 _Avoid_: certification for the steward's sign-off where it can be read as the Gold or Silver mark
 
+**DQ Check**:
+A rule that every row of a silver table, or every record of a mastered kind, should satisfy: a record key that finds its master, an identifier that passes its check digit, one country for one LEI. Its failure action says whether a failing row is flagged, refused or held for a steward. A load runs every DQ check and records how many rows failed each; the register of DQ checks and their results is shown in OpenMetadata.
+_Avoid_: Quality rule (for a DQ check), check (alone, where it can be read as a Check Report), a test that restates a constraint the table already enforces
+
 **Rules Database**:
 The database that holds every version of every Source Contract and Mastering Policy with its lifecycle state (draft, proven, active, retired), proof and approval, and where Proving Runs execute; an active version is handed to MDM, which production reads.
 _Avoid_: Golden merge rule store, editing rules in the production MDM database, a place production merges read from
