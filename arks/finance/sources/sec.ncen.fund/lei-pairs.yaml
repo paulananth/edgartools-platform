@@ -11,13 +11,13 @@ execution:
 combine:
   max_rows: 1000000
   groups:
-    lei_series: {source: series, table: lei_series, key: lei_key, value: series, mode: one, order_by: [], distinct: false, skip_null_values: true, checks: {}, where: {}}
-    series_leis: {source: series, table: series_leis, key: series_id, value: leis, mode: one, order_by: [], distinct: false, skip_null_values: true, checks: {}, where: {}}
+    lei_series: {source: series, table: lei_series, key: lei_key, value: series, mode: one, order_by: [], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
+    series_leis: {source: series, table: series_leis, key: series_id, value: leis, mode: one, order_by: [], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
   tables:
     pairs:
       source: series
       table: series_lei
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         lei_series: {group: lei_series, key: lei_key, on_missing: error, replace: false}

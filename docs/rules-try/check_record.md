@@ -31,7 +31,7 @@ Your short rule:
 
 ```json
 {"version": "example-quality-v1",
- "checks": [{"id": "name_required", "test": "is present", "value": "fields.name",
+ "dq_checks": [{"id": "name_required", "test": "is present", "value": "fields.name",
              "on_fail": "hold the record out", "args": {}}]}
 ```
 
@@ -42,7 +42,7 @@ Show the full rule prints these lines, then the same block with the stored keys:
 ```
 
 ```json
-{"version": "example-quality-v1", "checks": [{"id": "name_required", "test": "present@1", "value": "fields.name", "on_fail": "exception", "args": {}}]}
+{"version": "example-quality-v1", "dq_checks": [{"id": "name_required", "test": "present@1", "value": "fields.name", "on_fail": "exception", "args": {}}]}
 ```
 
 ## What Try returns

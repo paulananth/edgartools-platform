@@ -38,7 +38,7 @@ fn framed_object_iteration_preserves_source_positions_and_reference_selection() 
 fn framed_projection_preserves_assertion_and_deferred_refusals() {
     let read = json!({"format":"json","assertions":[{"test":{"test":{"path":".","kind":"object"}},"reason":"object-required"}],
         "tables":{"rows":{"each":".","columns":{"key":{"text":{"path":"key"}}},
-        "checks":[{"check":"required","path":"key","reason":"no-key","on_fail":"defer"}]}}});
+        "dq_checks":[{"check":"required","path":"key","reason":"no-key","on_fail":"defer"}]}}});
     let engine = engine(read);
     for value in [json!({}), json!({"key":"A"}), json!([1])] {
         assert_eq!(engine.read_json_value(value.clone(), &Lookups::new(), &Row::new()),

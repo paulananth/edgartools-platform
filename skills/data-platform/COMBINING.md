@@ -168,13 +168,13 @@ combine:
       order_by: [form]
       distinct: true
       skip_null_values: true
-      checks: {capture: approved-capture}
+      dq_checks: {capture: approved-capture}
       where: {}
   tables:
     records:
       source: primary
       table: records
-      checks: {capture: approved-capture}
+      dq_checks: {capture: approved-capture}
       where: {}
       joins:
         forms: {group: forms, key: record_key, on_missing: empty, replace: false}
@@ -192,7 +192,7 @@ frozen units.
 - Logical names, tables, columns, groups and output fields use letters,
   digits and underscores, start with a letter or underscore, and have at
   most 64 characters.
-- `checks` asserts exact JSON values on every row, **before** filtering or
+- `dq_checks` asserts exact JSON values on every row, **before** filtering or
   skipping null keys. A mismatch rejects the whole combination. `where`
   selects rows whose columns equal the declared exact values; `{}` selects
   all rows. Missing check/filter columns fail. Each mapping has at most

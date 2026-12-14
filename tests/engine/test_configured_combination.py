@@ -45,7 +45,7 @@ def test_worker_preserves_first_failure_before_later_check_and_has_no_publicatio
     store = Artifacts()
     refs = {'raw': reading(store, tmp_path, {'rows': [{'id': True, 'value': 1, 'fence': 'ok'},
                                                     {'id': 'k', 'value': 2, 'fence': 'wrong'}]})}
-    spec = group('raw', 'rows', 'id', 'value', checks={'fence': 'ok'})
+    spec = group('raw', 'rows', 'id', 'value', dq_checks={'fence': 'ok'})
     work = envelope(store, tmp_path, plan({'v': spec}, {'out': table('raw', 'rows', {})}), refs)
     with pytest.raises(ValueError, match='keys must be text, integer or null'):
         source_combine.execute(work, store)
@@ -63,7 +63,7 @@ def test_worker_keeps_escaped_surrogate_metadata_until_unused_columns_are_droppe
     body = {'version': 1, 'artifacts': [{'input': captured, 'tables': {'rows': rows}, 'deferred': []}]}
     raw = store.put_bytes((tmp_path / 'escaped-reading.json').as_uri(), json.dumps(body, ensure_ascii=True).encode())
     selected = group('raw', 'rows', 'id', 'value', order_by=('rank',), distinct=True,
-                     checks={'fence': '\udfff'}, where={'fence': '\udfff'})
+                     dq_checks={'fence': '\udfff'}, where={'fence': '\udfff'})
     unused = group('raw', 'rows', 'id', 'id', distinct=True)
     unused['skip_empty_text'] = True
     output = table('raw', 'rows', {'chosen': join('v', 'id')})

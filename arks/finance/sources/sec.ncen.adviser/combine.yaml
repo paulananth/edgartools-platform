@@ -11,13 +11,13 @@ execution:
 combine:
   max_rows: 1000000
   groups:
-    latest_row: {source: advisers, table: adviser, key: crd, value: ., mode: last, order_by: [filed_at, fund_id], distinct: false, skip_null_values: true, checks: {}, where: {}}
-    first_filed: {source: advisers, table: adviser, key: crd, value: filed_at, mode: first, order_by: [filed_at, fund_id], distinct: false, skip_null_values: true, checks: {}, where: {}}
+    latest_row: {source: advisers, table: adviser, key: crd, value: ., mode: last, order_by: [filed_at, fund_id], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
+    first_filed: {source: advisers, table: adviser, key: crd, value: filed_at, mode: first, order_by: [filed_at, fund_id], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
   tables:
     adviser:
       source: advisers
       table: adviser
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         latest: {group: latest_row, key: crd, on_missing: error, replace: false}

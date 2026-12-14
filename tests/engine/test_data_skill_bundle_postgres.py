@@ -435,7 +435,7 @@ assert opened.contract == contract and opened.lookup_sets(0) == {"wanted":["A"]}
 assert [row["n"] for _,_,chunk,_ in opened.chunks() for row in chunk["tables"]["rows"]] == [1,2]
 combine_rules = store.put(root.as_uri(), {"execution":{"profile":"source.combine"},
  "combine":{"max_rows":100,"groups":{},"tables":{"rows":{"source":"streamed","table":"rows",
- "checks":{},"where":{},"joins":{}}}}})
+ "dq_checks":{},"where":{},"joins":{}}}}})
 combine_manifest = store.put(root.as_uri(), {"version":1,"contract":combine_rules,"readings":{"streamed":receipt}})
 combine_task = {"input":combine_manifest,"output":(root / "combined.json").as_uri(),"checks":[source_combine.CHECK]}
 combined = source_combine.execute(combine_task, store)
@@ -1148,8 +1148,8 @@ tickers = read("catalog-tickers","catalog.yaml",{"0":{"cik_str":1,"ticker":"A"},
 refs = {"main":main,"pages":pages,"catalog_exchange":exchange,"catalog_tickers":tickers}
 rules = files.load(blueprints / "combine.yaml")
 for spec in [*rules["combine"]["groups"].values(),*rules["combine"]["tables"].values()]:
-    spec["checks"] = {key:{"APPROVED_COMPANY_CAPTURE_RUN":"capture","APPROVED_CATALOG_CAPTURE_RUN":"catalog"}.get(value,value)
-        for key,value in spec["checks"].items()}
+    spec["dq_checks"] = {key:{"APPROVED_COMPANY_CAPTURE_RUN":"capture","APPROVED_CATALOG_CAPTURE_RUN":"catalog"}.get(value,value)
+        for key,value in spec["dq_checks"].items()}
 manifest = store.put(folder.as_uri(),{"version":1,"contract":store.put(folder.as_uri(),rules),"readings":refs})
 task = {"input":manifest,"output":(folder / "combined.json").as_uri(),"checks":["source.combined"]}
 combined = source_combine.execute(task,store)

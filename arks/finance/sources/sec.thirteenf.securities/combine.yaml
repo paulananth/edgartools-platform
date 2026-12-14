@@ -18,7 +18,7 @@ combine:
       order_by: []
       distinct: false
       skip_null_values: true
-      checks: {}
+      dq_checks: {}
       where: {}
     figi:
       source: securities
@@ -29,7 +29,7 @@ combine:
       order_by: [figi]
       distinct: false
       skip_null_values: true
-      checks: {}
+      dq_checks: {}
       where: {}
     title:
       source: securities
@@ -40,7 +40,7 @@ combine:
       order_by: []
       distinct: false
       skip_null_values: true
-      checks: {}
+      dq_checks: {}
       where: {}
     # The share class only when the titles name exactly one (ticket 130;
     # operator, 2026-10-22: "Approve the rule (Recommended)"); `one` never
@@ -54,7 +54,7 @@ combine:
       order_by: []
       distinct: false
       skip_null_values: true
-      checks: {}
+      dq_checks: {}
       where: {classes: 1}
     classes:
       source: securities
@@ -65,13 +65,13 @@ combine:
       order_by: []
       distinct: false
       skip_null_values: true
-      checks: {}
+      dq_checks: {}
       where: {}
   tables:
     security:
       source: securities
       table: securities
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         name: {group: name, key: cusip, on_missing: skip, replace: false}

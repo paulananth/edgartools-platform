@@ -672,8 +672,11 @@ fn validate(read: &Value, steps: &Steps) -> Result<(), String> {
         }
         if let Some(select) = table.get("select") { validate_expr(select, steps)?; }
         if table.get("ordinal").is_some_and(|v| !matches!(v.as_str(), Some("source" | "selected"))) { return Err("table.ordinal is source or selected".into()); }
-        if table.get("checks").is_some_and(|value| value.as_sequence().is_none()) {
-            return Err("table.checks must be a list".into());
+        if table.get("checks").is_some() {
+            return Err("a table lists its DQ checks under dq_checks".into());
+        }
+        if table.get("dq_checks").is_some_and(|value| value.as_sequence().is_none()) {
+            return Err("table.dq_checks must be a list".into());
         }
         if let Some(each) = setting(table, "each") {
             check_path(each)?;
@@ -693,7 +696,7 @@ fn validate(read: &Value, steps: &Steps) -> Result<(), String> {
                 if !known(column) { return Err(format!("{name}: key names unknown column {column}")); }
             }
         }
-        for check in table.get("checks").and_then(Value::as_sequence).into_iter().flatten() {
+        for check in table.get("dq_checks").and_then(Value::as_sequence).into_iter().flatten() {
             let kind = setting(check, "check").ok_or("a check has no check")?;
             if !CHECKS.contains(&kind) {
                 return Err(format!("check {kind} is not known"));
@@ -970,7 +973,7 @@ impl Record<'_> {
     /// it rejects the artifact.
     fn failed_check(&mut self, lookups: &Lookups) -> Result<Option<String>, Rejected> {
         let table = self.table;
-        for check in table.get("checks").and_then(Value::as_sequence).into_iter().flatten() {
+        for check in table.get("dq_checks").and_then(Value::as_sequence).into_iter().flatten() {
             if let Some(when) = check.get("when") {
                 if as_text(&self.subject(when)?) != as_text(&yaml_val(when.get("equals"))) {
                     continue;

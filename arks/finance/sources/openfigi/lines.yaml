@@ -12,14 +12,14 @@ combine:
   # every row of every answers reading and of the counts counts.
   max_rows: 40000000
   groups:
-    lines: {source: counts, table: line_lines, key: line_group, value: lines, mode: one, order_by: [], distinct: false, skip_null_values: true, checks: {}, where: {}}
-    roots: {source: counts, table: line_roots, key: line_group, value: roots, mode: one, order_by: [], distinct: false, skip_null_values: true, checks: {}, where: {}}
-    tickers: {source: counts, table: line_tickers, key: line_group, value: tickers, mode: one, order_by: [], distinct: false, skip_null_values: true, checks: {}, where: {}}
+    lines: {source: counts, table: line_lines, key: line_group, value: lines, mode: one, order_by: [], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
+    roots: {source: counts, table: line_roots, key: line_group, value: roots, mode: one, order_by: [], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
+    tickers: {source: counts, table: line_tickers, key: line_group, value: tickers, mode: one, order_by: [], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
   tables:
     lines:
       source: answers
       table: details
-      checks: {}
+      dq_checks: {}
       where: {}
       joins:
         lines: {group: lines, key: line_group, on_missing: error, replace: false}

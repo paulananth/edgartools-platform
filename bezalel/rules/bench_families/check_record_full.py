@@ -38,8 +38,8 @@ def explain(rule):
     used = []
     try:
         document = dict(short)
-        if isinstance(short.get("checks"), list):
-            document["checks"] = [_check(item, used) for item in short["checks"]]
+        if isinstance(short.get("dq_checks"), list):
+            document["dq_checks"] = [_check(item, used) for item in short["dq_checks"]]
         check_quality(document)
     except _Refused as error:
         return {"refused": f"{error} Words this file accepts: {', '.join(item['word'] for item in words)}."}

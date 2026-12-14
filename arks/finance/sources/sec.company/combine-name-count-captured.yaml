@@ -22,7 +22,7 @@ combine:
       skip_null_values: true
       skip_empty_text: true
       sort_values: true
-      checks:
+      dq_checks:
         sync_run_id: APPROVED_COMPANY_CAPTURE_RUN
       where: {}
     tickers:
@@ -38,7 +38,7 @@ combine:
       distinct: true
       skip_null_values: true
       skip_empty_text: true
-      checks:
+      dq_checks:
         last_sync_run_id: APPROVED_CATALOG_CAPTURE_RUN
       where: {}
     address:
@@ -50,14 +50,14 @@ combine:
       order_by: []
       distinct: false
       skip_null_values: true
-      checks:
+      dq_checks:
         last_sync_run_id: APPROVED_COMPANY_CAPTURE_RUN
       where: {}
   tables:
     company:
       source: main
       table: company
-      checks:
+      dq_checks:
         last_sync_run_id: APPROVED_COMPANY_CAPTURE_RUN
       where: {}
       joins:

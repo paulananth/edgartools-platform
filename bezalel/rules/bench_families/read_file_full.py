@@ -97,8 +97,8 @@ def _table(table, used):
         out["columns"] = {name: _call(expression, used) for name, expression in table["columns"].items()}
     if "select" in table:
         out["select"] = _call(table["select"], used)
-    if isinstance(table.get("checks"), list):
-        out["checks"] = [_check(item, used) for item in table["checks"]]
+    if isinstance(table.get("dq_checks"), list):
+        out["dq_checks"] = [_check(item, used) for item in table["dq_checks"]]
     return out
 
 

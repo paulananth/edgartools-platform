@@ -21,3 +21,20 @@ def test_a_quality_block_lists_its_dq_checks_under_dq_checks_only():
     check_quality({"version": "invented-quality-v1", "dq_checks": [MDM_CHECK]})
     with pytest.raises(QualityError, match="dq_checks"):
         check_quality({"version": "invented-quality-v1", "checks": [MDM_CHECK]})
+
+
+def test_a_combination_lists_its_dq_checks_under_dq_checks_only():
+    from bezalel.control_contract import canonical
+    from bezalel.rules import source_engine
+    rows = [{"id": "k", "value": 1, "fence": "ok"}]
+    inputs = {"raw": {"artifacts": [{"tables": {"rows": rows}}]}}
+
+    def combined(key, expected):
+        table = {"source": "raw", "table": "rows", key: {"fence": expected}, "where": {}, "joins": {}}
+        return source_engine.combine_tables({"max_rows": 10, "groups": {}, "tables": {"out": table}}, inputs, canonical)
+
+    assert combined("dq_checks", "ok") == {"out": rows}
+    with pytest.raises(Exception, match="Combination row check failed: fence"):
+        combined("dq_checks", "wrong")
+    with pytest.raises(Exception, match="dq_checks"):
+        combined("checks", "ok")

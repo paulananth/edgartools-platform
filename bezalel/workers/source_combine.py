@@ -53,7 +53,7 @@ def _selection(spec, inputs):
             or not all(_name(name) and name in inputs for name in names)
             or len(set(names)) != len(names) or not _name(spec["table"])):
         raise ValueError("Combination selects distinct declared readings and a named table")
-    _mapping(spec["checks"], 32, "Row checks")
+    _mapping(spec["dq_checks"], 32, "Row DQ checks")
     _mapping(spec["where"], 32, "Row filter")
 
 
@@ -67,7 +67,7 @@ def _contract(body, inputs):
         raise ValueError(f"Combination names max_rows 1..{MAX_ROWS}, groups and tables")
     groups = _mapping(plan["groups"], 32, "Groups")
     for spec in groups.values():
-        required = {"source", "table", "key", "value", "mode", "order_by", "distinct", "skip_null_values", "checks", "where"}
+        required = {"source", "table", "key", "value", "mode", "order_by", "distinct", "skip_null_values", "dq_checks", "where"}
         if not isinstance(spec, dict) or not required <= set(spec) or set(spec) - required - {"sort_values", "skip_empty_text"}:
             raise ValueError("Group requires source, table, key, value, mode, order_by, distinct, skip_null_values, checks and where")
         _selection(spec, inputs)
@@ -87,7 +87,7 @@ def _contract(body, inputs):
     if not tables:
         raise ValueError("Combination requires an output table")
     for spec in tables.values():
-        required = {"source", "table", "checks", "where", "joins"}
+        required = {"source", "table", "dq_checks", "where", "joins"}
         if not isinstance(spec, dict) or not required <= set(spec) or set(spec) - required - {"drop"}:
             raise ValueError("Output table requires source, table, checks, where and joins")
         _selection(spec, inputs)
