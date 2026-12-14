@@ -144,3 +144,24 @@ def test_a_merge_receipt_gives_one_result_for_each_mastered_record_rule_with_its
 
     result, = quality.catalog_results(summary)["units.v1.name_present"]
     assert (summary["status"], result["rows_checked"], result["rows_failed"], result["on_fail"]) == ("failed", 10, 2, "flag")
+
+
+def test_a_delivery_with_no_rows_or_no_bad_rows_still_gives_each_rule_a_passed_result(tmp_path):
+    from bezalel.silver_writer import checks
+    from bezalel.workers.silver_land import _quality_identity, _quality_observation
+
+    spec = a_spec(table="unit_share", columns=[
+        {"name": "unit_id", "type": "BIGINT", "nullable": False, "definition": None, "source": "u.id", "sensitivity": "none"},
+        {"name": "share", "type": "DECIMAL(9,4)", "nullable": True, "definition": None, "source": "u.share",
+         "sensitivity": "none"}], key=["unit_id"], load_mode="append",
+        dq_checks=[{"id": "share_not_negative", "check": "at_least", "column": "share", "minimum": 0,
+                    "why": "A share is never below nothing.", "on_fail": "flag"}])
+    claim = {"run_id": RUN, "step": "land_unit_share", "key": "unit-1", "attempt": 1}
+    for delivered, checked in (([], 0), ([{"unit_id": 1, "share": "5"}], 1)):
+        reports = [checks.run(spec, delivered)[1]] if delivered else []
+        observation = _quality_observation(_quality_identity({"claim": claim}, "unit_share", spec), reports,
+                                           "2026-12-14T12:00:00+00:00")
+        summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "unit-1",
+                                                                       {"version": 2, "quality": observation})], [])
+        result, = summary["results"]
+        assert (result["status"], result["rows_checked"], result["rows_failed"]) == ("passed", checked, 0)
