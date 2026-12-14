@@ -643,6 +643,24 @@ See the [catalog implementation](bezalel/rules/catalog.py),
 [profiling findings contract](docs/specs/profiling/findings.md) and
 [agent-context specification](docs/specs/agent-context/spec.md).
 
+### Where OpenMetadata and AutoOntology sit
+
+Two catalogs sit beside the stores, each with its own deployment and its own storage. Neither writes to a
+platform store.
+
+![OpenMetadata and AutoOntology: where each gets its data and keeps its state](docs/diagrams/catalog-placement/catalog-placement.svg)
+
+[Interactive HTML](docs/diagrams/catalog-placement/catalog-placement.html) ·
+[Diagram source and regeneration](docs/diagrams/catalog-placement/README.md)
+
+- **OpenMetadata holds metadata.** `rules catalog publish` writes it from the repository rules; the server never
+  reads the stores. Its metadata lives in its own database and search index.
+- **AutoOntology reads data.** It imports MDM, RDM and Silver only, table by table from the exposure list, through a
+  SELECT-only reader login. It never reads Rules, Bookkeeping, Change Journal, captures, Gold or OpenMetadata.
+  Its ontology and vectors live in its own storage, and its concepts stay proposals until reviewed.
+- **No sync between them.** An approved definition goes into the rules first, then is published. See the
+  [openmetadata](skills/openmetadata/SKILL.md) and [auto-ontology](skills/auto-ontology/SKILL.md) skills.
+
 ## Getting started
 
 For local development, use

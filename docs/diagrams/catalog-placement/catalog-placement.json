@@ -1,0 +1,340 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "OpenMetadata and AutoOntology: data placement",
+    "output": "docs/diagrams/catalog-placement/catalog-placement.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "mdm",
+      "type": "database",
+      "label": "MDM",
+      "sublabel": "mastered identities",
+      "pos": [
+        40,
+        100
+      ],
+      "size": [
+        120,
+        60
+      ]
+    },
+    {
+      "id": "rdm",
+      "type": "database",
+      "label": "RDM",
+      "sublabel": "approved code sets",
+      "pos": [
+        40,
+        190
+      ],
+      "size": [
+        120,
+        60
+      ]
+    },
+    {
+      "id": "silver",
+      "type": "database",
+      "label": "Silver",
+      "sublabel": "transaction facts",
+      "pos": [
+        40,
+        280
+      ],
+      "size": [
+        120,
+        60
+      ]
+    },
+    {
+      "id": "reader",
+      "type": "security",
+      "label": "Reader login",
+      "sublabel": "SELECT on exposed tables",
+      "pos": [
+        215,
+        188
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "tag": "exposure list"
+    },
+    {
+      "id": "nim",
+      "type": "external",
+      "label": "NVIDIA NIM",
+      "sublabel": "embeddings, inference",
+      "pos": [
+        430,
+        40
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "ingest",
+      "type": "backend",
+      "label": "Ingestion",
+      "sublabel": "profiles, samples",
+      "pos": [
+        430,
+        190
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "backend",
+      "type": "backend",
+      "label": "Backend",
+      "sublabel": "compiles semantics",
+      "pos": [
+        690,
+        190
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "aostate",
+      "type": "database",
+      "label": "Ontology state",
+      "sublabel": "own storage, vectors",
+      "pos": [
+        690,
+        320
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "Web + MCP",
+      "sublabel": "gateway, chat, SQL",
+      "pos": [
+        890,
+        190
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "external",
+      "label": "Agents",
+      "sublabel": "analysts",
+      "pos": [
+        1110,
+        190
+      ],
+      "size": [
+        100,
+        60
+      ]
+    },
+    {
+      "id": "rules",
+      "type": "backend",
+      "label": "Repository rules",
+      "sublabel": "domains, glossary, tables",
+      "pos": [
+        40,
+        520
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "omserver",
+      "type": "backend",
+      "label": "OpenMetadata",
+      "sublabel": "catalog API",
+      "pos": [
+        320,
+        520
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "ompg",
+      "type": "database",
+      "label": "Catalog DB",
+      "sublabel": "metadata, own storage",
+      "pos": [
+        320,
+        650
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "omes",
+      "type": "database",
+      "label": "Search index",
+      "sublabel": "Elasticsearch",
+      "pos": [
+        540,
+        520
+      ],
+      "size": [
+        130,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Platform stores",
+      "wraps": [
+        "mdm",
+        "rdm",
+        "silver"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "AutoOntology: own deployment and storage",
+      "wraps": [
+        "ingest",
+        "backend",
+        "aostate",
+        "ui"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "OpenMetadata: own deployment and storage",
+      "wraps": [
+        "omserver",
+        "ompg",
+        "omes"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "mdm-reader",
+      "from": "mdm",
+      "to": "reader"
+    },
+    {
+      "id": "rdm-reader",
+      "from": "rdm",
+      "to": "reader"
+    },
+    {
+      "id": "silver-reader",
+      "from": "silver",
+      "to": "reader"
+    },
+    {
+      "id": "reader-ingest",
+      "from": "reader",
+      "to": "ingest",
+      "label": "SELECT",
+      "variant": "security"
+    },
+    {
+      "id": "ingest-nim",
+      "from": "ingest",
+      "to": "nim",
+      "label": "embeddings, inference",
+      "variant": "dashed"
+    },
+    {
+      "id": "ingest-backend",
+      "from": "ingest",
+      "to": "backend",
+      "label": "tables, samples"
+    },
+    {
+      "id": "backend-state",
+      "from": "backend",
+      "to": "aostate",
+      "label": "ontology, vectors"
+    },
+    {
+      "id": "ui-backend",
+      "from": "ui",
+      "to": "backend",
+      "label": "query"
+    },
+    {
+      "id": "agents-ui",
+      "from": "agents",
+      "to": "ui",
+      "label": "MCP, chat",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rules-om",
+      "from": "rules",
+      "to": "omserver",
+      "label": "catalog publish",
+      "variant": "emphasis"
+    },
+    {
+      "id": "om-db",
+      "from": "omserver",
+      "to": "ompg",
+      "label": "metadata"
+    },
+    {
+      "id": "om-search",
+      "from": "omserver",
+      "to": "omes",
+      "label": "index"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "AutoOntology reads data",
+      "items": [
+        "Imports MDM, RDM and Silver only, table by table from the exposure list",
+        "Never reads Rules, Bookkeeping, Change Journal, captures, Gold or OpenMetadata",
+        "Samples values and calls NVIDIA NIM; concepts stay proposals until reviewed"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "OpenMetadata holds metadata",
+      "items": [
+        "Fed by rules catalog publish from repository rules, not by reading the stores",
+        "Domains, glossary, tables, columns, lineage and products live in its own database and search index"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Kept apart",
+      "items": [
+        "Each catalog keeps state in its own storage, never in a platform store",
+        "No sync between them: an approved definition goes into the rules, then is published"
+      ]
+    }
+  ]
+}
