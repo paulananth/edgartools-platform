@@ -64,8 +64,8 @@ def test_every_silver_rule_the_inventory_holds_is_a_case_the_catalog_publishes_a
     silver = {case["name"] for case in plan["quality_cases"]
               if case["entityLink"].startswith("<#E::table::edgartools-rules.silver.")}
     assert held and held == silver
-    assert {d["key"] for d in found["datasets"]} == {s["name"] for s in plan["schemas"]
-                                                    if s["database"] == "edgartools-rules.sources"}
+    assert {d["key"] for d in found["datasets"]} - {"core"} == {s["name"] for s in plan["schemas"]
+                                                               if s["database"] == "edgartools-rules.sources"}
     assert all(d["owner"] == "data-engineering-team" for d in found["datasets"])
 
 
@@ -108,3 +108,19 @@ def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_
     company = masters["company"]
     assert {"sec.company", "gleif"} <= {dataset["dataset"] for dataset in company["fed_by"]}
     assert {i["name"] for i in company["identifiers"]} >= {"cik", "lei"}
+
+
+CORE = {"changed_partition", "master_binding", "relationship", "relationship_evidence", "relationship_path", "set_aside"}
+
+
+def test_the_core_silver_tables_the_exposure_ceiling_names_are_a_dataset_and_in_the_catalog():
+    plan = catalog.plan()
+    held = inventory.build()
+
+    shown = {t["name"] for t in plan["tables"] if t["databaseSchema"] == "edgartools-rules.silver.core"}
+    assert shown == CORE
+    assert any(s["name"] == "core" and s["database"] == "edgartools-rules.silver" for s in plan["schemas"])
+    core = next(d for d in held["datasets"] if d["key"] == "core")
+    assert {t["name"] for t in core["tables"]} == CORE
+    assert core["owner"] == "data-engineering-team"
+    assert {c["name"] for c in plan["quality_cases"]} >= {rule["case"] for t in core["tables"] for rule in t["quality_rules"]}

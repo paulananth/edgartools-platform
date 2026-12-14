@@ -44,8 +44,25 @@ def build(root: Path | None = None, bodies: dict | None = None) -> dict:
     layers = certified.ceiling_layers(root) or set()
     domains = _domains(root)
     datasets = [_dataset(path, body, layers, domains) for path, body in sorted(bodies.items())]
+    if core := _core(root, layers, domains):
+        datasets.append(core)
     return {"version": rules_digest(root), "datasets": sorted(datasets, key=lambda item: item["key"]),
             "masters": _masters(root, bodies, layers)}
+
+
+def _core(root: Path, layers: set[str], domains: dict[str, list[str]]) -> dict | None:
+    """The core silver tables (`silver/` beside the sources, owned by `silver/owner.yaml`) as a dataset of their own."""
+    folder = root / "silver"
+    specs = certified.silver_specs(folder)
+    if not specs:
+        return None
+    owner = (files.load(folder / "owner.yaml") or {}).get("owner") if (folder / "owner.yaml").is_file() else None
+    if owner is not None:
+        files.check_owner(owner, folder / "owner.yaml")
+    return {"key": "core", "owner": owner, "certified": None,
+            "exposure": {"layer": "silver", "within_ceiling": "silver" in layers}, "feeds": [],
+            "tables": [_table(spec, [], domains.get(spec["table"], [])) for _, spec in sorted(specs.items())],
+            "mastered_quality_rules": {}}
 
 
 def _dataset(path: Path, body: dict, layers: set[str], domains: dict[str, list[str]]) -> dict:
