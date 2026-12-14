@@ -86,4 +86,17 @@ partition: []
 load_mode: upsert
 why: 'A final prospectus is transaction data: one row per filed document, keyed by its accession number, linked to the registrant Company and the listed Security by a join on master_binding, so no record
   of its own goes through the Merge Stage. Append, since a filed document never changes.'
-dq_checks: []
+dq_checks:
+- id: shares_offered_at_least_one
+  check: at_least
+  column: shares_offered
+  minimum: 1
+  on_fail: flag
+  why: An offering sells at least one share; a count of zero or below is a cover read wrongly (validity).
+- id: over_allotment_not_above_offered
+  check: not_after
+  column: over_allotment_shares
+  later: shares_offered
+  on_fail: flag
+  why: The shares the underwriters may buy in addition are a part of the offering, so they do not exceed the shares offered
+    (consistency).
