@@ -157,6 +157,25 @@ Reset means delete **all state owned by the exact AutoOntology instance**—its 
 3. Use only the selected release's documented reset/uninstall path. Upstream `docker compose down -v` and `helm uninstall` delete AutoOntology persistent data; do not run global Docker prune, remove unrelated volumes, or delete a shared PostgreSQL cluster.
 4. Verify the old AutoOntology state is absent, then follow **Initialize**. Keep the reset repeatable and scoped; preserve platform databases and OpenMetadata volumes.
 
+## Feed definitions; what an insight claims
+
+AutoOntology writes its own term and column descriptions with a model unless it is given them, so it is fed from the inventory
+([the adapter contract](../data-catalog/references/PORTABILITY.md#what-a-destination-adapter-does)); a model-written description
+is a proposal. Nobody certifies a description inside AutoOntology: a certified description is kept over the feed and the import
+reports it. It has no quality object, so an insight claims one thing: every table it read was Certified when read
+([Governed Dataset](../data-platform/GOVERNED.md)).
+
+On an import, read `summary.conflicts` every time: a conflict returns status 200. `replace` updates term and attribute
+descriptions only; a table or column description is written once, when its row is created.
+
+## Qualify an import on a throwaway stack
+
+Use a copy of the upstream Compose file with its own project name, volume, container names, host ports and image tags (a build
+must not retag the running image), the model addresses pointed at a dead local port, invented data, and `--env-file` for its
+variables. Sign in as the generated bootstrap admin, make an API token (`POST /api/api-tokens` needs a session), import with
+`replace` and `embed` off, import again changed, and read back with `POST /api/model/export`. A term edit tries to re-embed and
+is slow while the model address is dead: run it in the background. When done, `down -v`, remove the images and the env file.
+
 ## Verify and hand off
 
 Read back AutoOntology's source inventory, semantic model, relationships, and readiness through the selected release's supported API/MCP/UI. Test one positive and one unsupported question with invented or specifically approved data; inspect generated SQL and returned rows before presenting a claim. Confirm the three platform stores remain unchanged and that AutoOntology has no write grants. Record the exact release, target, source scopes, verification outcomes, and any unsupported mappings without logging credentials or real record values.
