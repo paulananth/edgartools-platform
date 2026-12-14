@@ -1,7 +1,7 @@
 # access-audit: Make progress resumable
 
 Type: task
-Status: open
+Status: claimed
 Priority: P1
 Blocked by: 04, 81
 Labels: wayfinder:task
@@ -47,38 +47,37 @@ pending read-only rechecks. Results are reused only for unchanged scope and inpu
 changed principals, settings or audit logic reopen affected results. Missing, mismatched or out-of-window evidence blocks
 resumption. The owning operations skill handles authorized remediation, then access-audit performs the pending recheck.
 
-## Changes
+## Publication
 
-- `skills/access-audit/SKILL.md`: added **Resume an audit** with reuse, invalidation, blocked and handoff rules, plus a staged
-  interruption example. No scenario or test code was added. The skill is 209 lines, below the 500-line limit.
-- No installed `access-audit` copy exists at `~/.agents/skills/access-audit`. The installed `data-platform` link points to
-  `/Users/aneenaananth/.local/share/edgartools/skill-source/skills/data-platform`, which is absent, so that copy could not be
-  compared. The installed `write-skill` guidance was read through its `~/.agents/skills/write-skill/SKILL.md` symlink to the
-  gstack installation; its header identifies it as generated from `SKILL.md.tmpl`. No installed skill was modified.
+The [access-audit resume guidance](https://github.com/paulananth/edgartools-platform/pull/1991)
+is merged and present on the closeout baseline `360f7935c`. Both
+prerequisites are resolved. The installed Access Audit entrypoint and
+shared Resume guide differ from the repository copies; the walkthrough
+uses the repository guidance. This closeout records the existing decision
+without changing the skill, its installation or any audit adapter.
 
 ## Trace
 
-The staged interruption example is a document walkthrough, not a live audit or behavior test. It starts with CHG and IND
-complete, CST failed and handed to Data Operations, and the CST recheck unchecked. With unchanged in-window evidence, the first
-unfinished action is Data Operations' authorized remediation. After that owner records completion, access-audit rechecks CST
-read-only. A changed setting or adapter revision reopens affected proof; a missing or expired artifact blocks the resume.
+The current [staged interruption example](../../../skills/access-audit/SKILL.md#examples-staged-interruption)
+was checked against the [shared Resume rules](../../../skills/data-platform/RESUME.md#resume).
+These are document walkthroughs, not live audit results.
 
-Prerequisites were checked against hosted `main` using `gh`: it is `c1826fbcc3a66a6beb08947d9089fbb4889af4a0`. GitHub's
-compare endpoint reports both ticket 04's `4881e8322909888860db576f65730bc4889dc5a4` (#1979) and ticket 81's
-`f8ec7071b8891855758f05ffd71bae0a38af1284` (#1977) as ancestors of `main`. Their ticket files were not edited.
+| Evidence | First unfinished action |
+| --- | --- |
+| Matching scope, revision, hashes and review window; CST remediation is unchecked. | Data Operations handles the authorized remediation. Reuse the verified CHG and IND evidence, and leave CST open. |
+| The remediation owner's completion is recorded. | Access Audit performs the pending read-only CST recheck. Owner completion is not a PASS. |
+| The setting or adapter revision changes. | Reopen the affected result and route fresh read-only evidence to Access Audit. Keep unaffected proof. |
+| The artifact is missing, hash-mismatched or outside the review window. | Stop the dependent action, name the missing evidence and its owner, and leave it unchecked. |
 
-## Validation
-
-- `uv run --no-project --with pytest -- pytest -q -p no:cacheprovider tests/unit/test_profiling_genericity.py tests/unit/test_guides_name_existing_paths.py`: **144 passed**. This checks documentation genericity and referenced paths; it does not exercise audit behavior or resumption.
-- `git diff --check`: clean.
-- `wc -l skills/access-audit/SKILL.md`: **209 lines**, under 500.
-- `gh api repos/paulananth/edgartools-platform/commits/main` and the two `compare/<prerequisite>...main` reads: hosted main head and both prerequisite ancestries verified.
-- Not run: a live access audit or behavior test. The change is skill documentation, and the staged interruption was intentionally documented rather than implemented as scenario/test code.
+The original implementation recorded 144 documentation checks. The
+closeout checks the current repository links, checklist and scope; it
+does not re-run those retired unit-test paths or grade a platform.
 
 ## Completion evidence
 
-Publication remains unchecked because this session's instruction explicitly prohibits committing, pushing or creating a PR. The
-ticket stays open until that publication and its remaining required review evidence are complete.
+Access audit gate: not applicable. This tracker closeout changes no role,
+login, grant, credential, connection or audited setting. No live audit,
+remediation or acceptance of risk was performed.
 
 Keep private values out of the public record. A not-applicable phase needs evidence and an explicit applicability disposition,
 not a false PASS. Do not mark this ticket resolved while a checklist item remains open.
