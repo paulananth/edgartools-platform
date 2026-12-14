@@ -10,7 +10,7 @@ A destination never authors a definition.
 | Part | Phase that supplies it | System of record | Supplied today? |
 |---|---|---|---|
 | Business description: definition, grain, domain, glossary term | [Data Profiling](../data-profiling/SKILL.md) proposes from the data; [Data Onboarding](../data-onboarding/SKILL.md) writes the definitions in the silver spec and the Dataset Contract; [Data Catalog](../data-catalog/SKILL.md) owns the glossary and the domain; [Refining Rules](../refining-rules/SKILL.md) changes them | the silver spec and the Dataset Contract; the catalog products file for the domain | yes |
-| Owner | none | a new `owner` entry in the dataset's rules file | **no.** The catalog writes "unassigned responsibility" |
+| Owner | the rules: an `owner` team at the top of the source's `source.yaml` | the catalog's owner of the source's and silver schemas, read back | **no.** A source with no entry shows no owner |
 | Sensitivity label on each field | Profiling proposes (none, personal, sensitive personal); Onboarding writes it; the steward decides | the silver spec | yes |
 | Lineage from the source | Onboarding, through the source and target declarations | the source and pipeline rules | yes |
 | Quality rules | Profiling proposes each rule with its failing-row count; [Data Quality](../data-quality/SKILL.md) chooses the checks ([from a profile](../data-quality/GENERATE.md)); Onboarding applies them | `dq_checks:` in `quality.yaml` for mastered records and source contracts, and in the silver spec for silver tables | partly: some parts have none |

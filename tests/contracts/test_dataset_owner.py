@@ -39,11 +39,11 @@ def rules_root(tmp_path):
     return rules
 
 
-@pytest.mark.parametrize("owner", ["", "Ada Lovelace", "ada@example.org", "two words", "-lead", "Team", 7, ["a"]])
+@pytest.mark.parametrize("owner", ["", "Jane Doe", "ada@example.org", "two words", "-lead", "Team", 7, ["a"]])
 def test_an_owner_that_is_not_a_team_name_is_refused(tmp_path, owner):
-    folder = source_folder(tmp_path, "visits", owner=owner)
-    with pytest.raises(files.RulesFileError, match="owner"):
-        files.load_source(folder / "source.yaml")
+    source_folder(tmp_path, "visits", owner=owner)
+    answer = files.check(["visits"], root=rules_root(tmp_path))  # what `rules check` runs
+    assert answer["source:visits"] != "ok" and "owner" in answer["source:visits"]
 
 
 def test_a_dataset_without_an_owner_entry_is_accepted_and_stays_unassigned(tmp_path):
@@ -104,3 +104,14 @@ def test_an_owner_removed_from_the_rules_is_removed_from_the_catalog(tmp_path):
 
     assert server.entities["/databaseSchemas", "edgartools-rules.sources.visits"]["owners"] == []
     assert catalog.verify(plan, server)["ok"]
+
+
+def test_the_ingestion_bot_is_never_shown_as_the_owner_of_a_table(tmp_path):
+    source_folder(tmp_path, "visits")
+    plan = catalog.plan(rules_root(tmp_path))
+    server = CatalogServer()
+    catalog.publish(plan, server)
+    table = next(row for key, row in server.entities.items() if key[0] == "/tables")
+    table["owners"] = [{"id": "x", "type": "bot", "name": "ingestion-bot"}]
+
+    assert any("ingestion-bot" in line for line in catalog.verify(plan, server)["differences"])

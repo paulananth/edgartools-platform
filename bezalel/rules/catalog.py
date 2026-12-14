@@ -1988,10 +1988,12 @@ def verify(plan: dict, call: Call, results: dict | None = None) -> dict:
             name = parent + "." + quote(entry["name"])
             expected_names.add(name)
             actual = call("GET", f"/{endpoint}/name/{escape(name, safe='')}",
-                          params={"fields": "owners"} if collection == "schemas" else None)
+                          params={"fields": "owners"} if collection in ("schemas", "tables") else None)
             compare({key: value for key, value in entry.items() if key != "owner"}, actual, name)
             if "owner" in entry:
                 _verify_owner(entry["owner"], actual, name, call, differences)
+            elif collection == "tables" and any(o.get("name") == INGESTION_BOT for o in (actual or {}).get("owners") or []):
+                differences.append(f"{name}.owners: {INGESTION_BOT} is shown as owner")
         if set(names) != expected_names:
             differences.append(collection + ": different membership")
         if collection == "tables":
