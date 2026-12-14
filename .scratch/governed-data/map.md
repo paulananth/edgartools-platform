@@ -1,0 +1,32 @@
+# Any data becomes governed data in OpenMetadata, and insight in AutoOntology
+
+Status: open
+Labels: wayfinder:map
+
+## Destination
+
+A decided design (a spec to hand off) for how Bezalel, OpenMetadata and AutoOntology are decoupled: any dataset that enters through Bezalel can become a Governed Dataset (described, owned and classified, with lineage, quality rules whose results are visible, and a steward's certification), and only certified datasets reach AutoOntology for insight. OpenMetadata and AutoOntology each depend on what Bezalel publishes, not on its internals and not on each other.
+
+## Notes
+
+- Operator, 2026-12-13 (this session): "how to decouple data platform, openmetadata, auto-ontology, the goal is any data can be converted to governed data using openmetadata and get insights from auto-ontology, data quality rules are also missing in open ontology".
+- Scope (operator, 2026-12-13: "B, with the platform as one producer always through bezalel"): every dataset enters through Bezalel; Bezalel is the one producer for both catalogs. Not in scope: a catalog or ontology fed from a database that never passed through Bezalel.
+- "Governed" (operator, 2026-12-13: "all five, with 5 as the gate"): described, owned and classified, lineage, quality rules with visible results, and certification as the gate to AutoOntology. The term is **Governed Dataset** in `CONTEXT.md`.
+- Fact base: [the research note](../../docs/research/catalog-ontology-decoupling-2026-12-13.md) (primary sources, 2026-12-13): AutoOntology documents no rule, constraint or check object and imports from databases only; OpenMetadata takes test results over REST and runs tests in its own pipelines; ODCS describes quality checks with no executor.
+- Skills: openmetadata, data-catalog, auto-ontology, data-quality, data-governance, codebase-design. The existing proposal `docs/design/auto-ontology-openmetadata-integration.md` recommends one-way projections from the repository's configuration.
+- Standing rules that bind every ticket: configuration only for a source; build generic; the platform is database neutral; the catalog is published one way from the rules; AutoOntology never writes to OpenMetadata; say what is.
+
+## Decisions so far
+
+- [The research fact base](issues/01-what-the-primary-sources-say.md): what OpenMetadata, AutoOntology, ODCS and OpenLineage document, and what they do not; ten open decisions that the tickets below take up.
+
+## Not yet specified
+
+- Proof on a new source: one dataset taken from nothing to certified, with its quality result visible and one insight question answered, on a disposable store.
+- Where each piece runs when hosted, and the access each needs (the readers, the catalog's bots, the MCP clients).
+- How the contract between Bezalel and the two consumers is versioned and upgraded when either consumer changes release.
+- Whether either consumer needs a change feed (events or lineage events) rather than a read after each load.
+
+## Out of scope
+
+- Data that never passes through Bezalel (operator, 2026-12-13).
