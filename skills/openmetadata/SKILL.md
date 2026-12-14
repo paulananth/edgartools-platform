@@ -433,7 +433,13 @@ opens an incident. Only silver checks write this file; MDM source
 quality rules use Bookkeeping-admitted evidence instead of this latest-only
 file. Source identifier limits are mastering invariants, not catalog cases.
 
-For Bookkeeping runs, publish with `bezalel rules catalog publish
+A load of a target at grain `run` (the loader does every step; Bookkeeping holds the run's start and end only) sends
+its silver check counts itself when it ends, from the landing receipts it wrote, when `OPENMETADATA_URL` and
+`OPENMETADATA_TOKEN` are set. Its output line `quality results sent to the catalog` gives the number sent and names
+every registered rule of the loaded tables that has no result; a catalog that is off is a note, never a failed load.
+`--bookkeeping-run` finds nothing for such a run.
+
+For Bookkeeping runs held by the unit, publish with `bezalel rules catalog publish
 --bookkeeping-run RUN_ID`; follow the [recovery gate](../bookkeeping/RECOVERY.md)
 and shared [adapter contract](references/QUALITY-RESULT-HISTORY.md#mdm-quality-evidence).
 
