@@ -20,7 +20,7 @@ replaces all of that with **one file per source**. The file declares:
 1. how the source's Bronze Artifacts are read (`read`);
 2. the silver table the source produces (`silver`);
 3. how silver rows map into MDM (`dataset`, MDM's own Dataset Contract);
-4. the tests and data checks that prove it (`tests`, `checks`, `gate`).
+4. the tests and data checks that prove it (`tests`, `dq_checks`, `gate`).
 
 Adding a source becomes a file, not a module. Operator's framing
 (2026-09-21): *"how easy is to bring new data in and master and test just
@@ -180,7 +180,7 @@ setting, and is not part of any contract.
 | `lookups` | no | §10 |
 | `silver` | yes | §12 |
 | `dataset` | to reach MDM | §13 |
-| `checks` | no | §14 |
+| `dq_checks` | no | §14 |
 | `tests` | yes (at least one Named Case) | §15 |
 | `gate` | to become proven | §16 |
 
@@ -437,7 +437,7 @@ of three shapes:
 |---|---|---|---|
 | **value step** | `custom: { step: name@n, inputs: {…} }` in a column | named inputs → one value | one column that primitives cannot compute (Form 3/4/5 `owner_display_name@1`) |
 | **table reader** | `custom_reader: { step: name@n }` on a table | Bronze Artifact bytes → rows | a document no reader can parse (HTML tables) |
-| **custom check** | `custom_check: { step: name@n, table, inputs: […] }` in `checks` | named inputs → `null` or a problem message | a data rule the built-in checks cannot state |
+| **custom check** | `custom_check: { step: name@n, table, inputs: […] }` in `dq_checks` | named inputs → `null` or a problem message | a data rule the built-in checks cannot state |
 
 ```python
 # sources/<name>/custom.py — the engine provides the decorators and Reject
@@ -659,10 +659,10 @@ go live. Form 3/4/5 is also blocked by the open Person projection and privacy
 item (gap F6; policy language §15 item 4). Its parse and mapping cases run
 today.
 
-## 14. `checks`
+## 14. `dq_checks`
 
 ```yaml
-checks:
+dq_checks:
   - not_null:  { table, column }
   - unique:    { table, columns: [...] }
   - in_set:    { table, column, values: [...] }
@@ -958,7 +958,7 @@ dataset:
       fields: { name: legal_name, jurisdiction: legal_jurisdiction, country: legal_country }
       source_record_provenance: true
 
-checks:
+dq_checks:
   - not_null: { table: gleif_lei_record, column: lei }
   - unique:   { table: gleif_lei_record, columns: [lei] }
   - pattern:  { table: gleif_lei_record, column: lei, regex: "^[A-Z0-9]{18}[0-9]{2}$" }

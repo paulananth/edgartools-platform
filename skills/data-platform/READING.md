@@ -1411,11 +1411,11 @@ are composed by Bookkeeping from the verified readings.
 Use a version-2 context receipt when a fact, such as the expected publication
 count, must come from a producer source extract. Keep the source input receipt
 in `input`; supply the producer receipt as `reading`, its `table`, and a
-`columns` mapping from context names to producer columns. Supply `checks`,
+`columns` mapping from context names to producer columns. Supply `row_match`,
 `max_bytes` (1..64 MiB) and `max_rows` (1..100,000). Exactly one selected row
 must remain after the entire producer source extract authenticates and exhausts.
-Checks must bind producer columns to both `{"input": "uri"}` and
-`{"input": "sha256"}`. Other checks compare exact JSON scalars or
+The row match must bind producer columns to both `{"input": "uri"}` and
+`{"input": "sha256"}`. Other columns compare exact JSON scalars or
 `{"column": "another_column"}`; booleans and integers differ. Resulting
 context is scalar-only and at most 32 KiB. A missing, duplicate, deferred or
 late corrupted producer row refuses before opening the target source.

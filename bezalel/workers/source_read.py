@@ -177,36 +177,36 @@ def _context(manifest, entry, artifacts):
 
 
 def _derived_context(bound, artifacts):
-    """Use one verified producer row, after complete traversal and checks."""
-    required = {"version", "input", "reading", "table", "columns", "checks", "max_bytes", "max_rows"}
+    """Use one verified producer row, after complete traversal and its row match."""
+    required = {"version", "input", "reading", "table", "columns", "row_match", "max_bytes", "max_rows"}
     if set(bound) != required:
-        raise ValueError("Derived context requires exact reading, table, columns, checks and limits")
+        raise ValueError("Derived context requires exact reading, table, columns, row_match and limits")
     reference(bound["reading"])
     named = lambda value: isinstance(value, str) and source_readings.NAME.fullmatch(value) is not None
     if (not named(bound["table"]) or not isinstance(bound["columns"], dict)
             or not 1 <= len(bound["columns"]) <= 64
             or not all(named(name) and named(column) for name, column in bound["columns"].items())
-            or not isinstance(bound["checks"], dict) or not 1 <= len(bound["checks"]) <= 64
-            or not all(named(name) for name in bound["checks"])
+            or not isinstance(bound["row_match"], dict) or not 1 <= len(bound["row_match"]) <= 64
+            or not all(named(name) for name in bound["row_match"])
             or type(bound["max_bytes"]) is not int or not 1 <= bound["max_bytes"] <= 64 * 1024**2
             or type(bound["max_rows"]) is not int or not 1 <= bound["max_rows"] <= 100000):
         raise ValueError("Derived context has invalid named fields or explicit bounds")
     checks = {}
     input_checks = set()
-    for column, expected in bound["checks"].items():
+    for column, expected in bound["row_match"].items():
         if isinstance(expected, dict):
             if set(expected) == {"column"} and named(expected["column"]):
                 checks[column] = expected
                 continue
             if set(expected) != {"input"} or expected["input"] not in ("uri", "sha256"):
-                raise ValueError("Derived context check requires a scalar or exact input identity field")
+                raise ValueError("Derived context row match requires a scalar or exact input identity field")
             input_checks.add(expected["input"])
             expected = bound["input"][expected["input"]]
         elif expected is not None and type(expected) not in (str, bool, int):
-            raise ValueError("Derived context checks compare exact JSON scalars")
+            raise ValueError("Derived context row match compares exact JSON scalars")
         checks[column] = expected
     if input_checks != {"uri", "sha256"}:
-        raise ValueError("Derived context must check producer columns against exact input URI and hash")
+        raise ValueError("Derived context row match must bind producer columns against exact input URI and hash")
     selected = None
     for _, _, chunk, _ in source_readings.iter_load(
             bound["reading"], artifacts, max_bytes=bound["max_bytes"],
@@ -218,12 +218,12 @@ def _derived_context(bound, artifacts):
                 if isinstance(expected, dict):
                     other = expected["column"]
                     if other not in row:
-                        raise ValueError("Derived context check names a missing comparison column")
+                        raise ValueError("Derived context row match names a missing comparison column")
                     expected = row[other]
                 if expected is not None and type(expected) not in (str, bool, int):
                     raise ValueError("Derived context comparison columns require scalar values")
                 if column not in row or canonical(row[column]) != canonical(expected):
-                    raise ValueError(f"Derived context producer check failed: {column}")
+                    raise ValueError(f"Derived context row match failed: {column}")
             if selected is not None:
                 raise ValueError("Derived context requires exactly one metadata row")
             selected = {}

@@ -270,6 +270,29 @@ def test_stream_publication_count_is_bound_to_input_and_checked_through_eof(tmp_
     assert source_read.check({**envelope,"candidate":receipt}, store) == ({"source.output":True},[])
 
 
+def test_a_derived_count_is_the_one_producer_row_whose_row_match_holds(tmp_path):
+    from tests.engine.test_source_combine import reading
+    store = Artifacts()
+    rules = contract()
+    rules["read"]["context"]["publication_count"] = {"type":"integer"}
+    rules["read"]["stream"]["expected_records_context"] = "publication_count"
+    envelope = task(tmp_path, store, [b'{"records":[{"n":1},{"n":2}]}'], rules)
+    manifest = store.json(envelope["input"])
+    ref = manifest["artifacts"][0]
+    producer = reading(store, tmp_path, {"meta": [{"uri": ref["uri"], "hash": ref["sha256"], "count": 2}]})
+
+    def run(key):
+        bound = {"version": 2, "input": ref, "reading": producer, "table": "meta", "columns": {"publication_count": "count"},
+                 key: {"uri": {"input": "uri"}, "hash": {"input": "sha256"}}, "max_bytes": 1 << 20, "max_rows": 100}
+        context = store.put(tmp_path.as_uri(), bound)
+        envelope["input"] = store.put(tmp_path.as_uri(), {**manifest, "version": 2, "artifacts": [{"input": ref, "context": context}]})
+        return source_read.execute(envelope, store)
+
+    assert store.json(run("row_match"))["artifacts"][0]["record_count"] == 2
+    with pytest.raises(ValueError, match="exact reading, table, columns, row_match and limits"):
+        run("checks")
+
+
 def delimited_contract(member=None, encoding="utf-8"):
     """Ticket 89: one TSV of a ZIP of tables, read one record at a time."""
     rules = contract()
