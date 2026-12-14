@@ -1,7 +1,7 @@
 # access-audit: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P1
 Blocked by: 04, 81
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions for audit scope and evidence date, tested objectives, accepted or open findings and pending read-only rechecks. Verified by review of [Resume an audit](../../../skills/access-audit/SKILL.md#resume-an-audit): it defines the common task record, recorded fields, review-window reuse, scope/revision invalidation, missing/stale-evidence blocks, accepted/open finding records and the remediation-to-recheck handoff. (2026-11-20 20:10 ET)
 - [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. Verified by the staged-interruption example in [Resume an audit](../../../skills/access-audit/SKILL.md#examples-staged-interruption): the first action is Data Operations' authorized remediation; after it records completion, access-audit performs the pending CST read-only recheck. This is a documented walkthrough, not an execution test. (2026-11-20 20:10 ET)
 - [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. Verified by reviewing the reuse/invalidate/block rules and both changed-setting and unchanged-input branches in the staged-interruption example. This demonstrates the written procedure only; no runtime enforcer or behavior test was added. (2026-11-20 20:10 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Closeout PR](https://github.com/paulananth/edgartools-platform/pull/2675) links the merged guidance; local links, checklist, timestamps and whitespace checked. (2026-12-14 06:47 ET)
 - [x] Learning → skill: a resume record keeps audit scope, dated evidence, completed objectives and pending owner handoffs together; unchanged in-window results are reused, changed scope or logic reopens affected results, and stale or incomplete evidence blocks. Recorded and verified in [Resume an audit](../../../skills/access-audit/SKILL.md#resume-an-audit). (2026-11-20 20:10 ET)
 
 ## Answer
