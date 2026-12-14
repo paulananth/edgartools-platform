@@ -10,6 +10,8 @@ Every source has quality rules, and every rule is registered in OpenMetadata as 
 
 Where it stands (read from the local OpenMetadata and the finance ark on `main`, 2026-12-14): 68 test cases on 21 tables, all with no result. 9 of the 21 source folders have no quality rule at all, and most silver tables state `checks: []`. A rule is written in `quality.yaml` (mastered records and source Dataset Contracts) or in the silver spec's `checks:`; `rules catalog publish` registers both.
 
+Decided (operator, 2026-12-14 09:07 ET: "Agreed" to profile each source first): the rules come from each source's own profile, not from its specs alone, because the silver table already refuses an empty or repeated key and the specs alone would add few rules.
+
 ## Done when
 
 - Each source has at least one rule, chosen from its profile with [Choose checks from a profile](../../../skills/data-quality/GENERATE.md), each proved on a real capture on a disposable store before it is written.

@@ -476,6 +476,13 @@ single user-facing results surface; it receives only counts from verified
 work, and incomplete evidence is recorded as `Aborted` with explicit
 incomplete/unknown detail and exact readback.
 
+### Who runs the checks, and where the results go
+
+The load runs every check: silver checks in the lane's land step, MDM checks in the merge path, one work unit at a time. The
+finish runs the links and the lookups and no check. Each result is in the unit's Bookkeeping receipt. A publish after the load
+(`rules catalog publish --bookkeeping-run`) posts the results to OpenMetadata, which runs none of them, and a load never
+depends on it. A source with no rule has nothing to post: a Governed Dataset needs a rule and its result.
+
 ## Gold link rules
 
 Gold shows no link turned empty in silence. The Gold generator writes dbt tests, each returning rows only on a defect:
