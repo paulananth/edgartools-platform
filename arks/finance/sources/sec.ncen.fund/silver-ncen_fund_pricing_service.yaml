@@ -70,3 +70,12 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_fund
+dq_checks:
+- id: pricing_service_lei_is_a_lei
+  check: identifier
+  column: pricing_service_lei
+  type: lei
+  on_fail: flag
+  why: >-
+    A filing names its pricing service by LEI. A value that fails the mod 97-10 check digit is mistyped or invented, so it cannot
+    join that legal entity; the row lands flagged for a steward and is never refused (validity).

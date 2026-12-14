@@ -57,6 +57,7 @@ read:
             path_mode: member
             null_if:
             - ''
+            - N/A
         purchase_value:
           text:
             path: PURCHASE_VALUE
