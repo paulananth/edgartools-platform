@@ -1,6 +1,6 @@
 # The platform ships with no source
 
-Status: open
+Status: resolved
 Labels: wayfinder:map
 
 ## Destination
@@ -32,6 +32,10 @@ passes `init`, `rules check`, `doctor`, readiness and an empty Gold build.
 - [The mastering engine's settings name no source's field or table](issues/12-the-mastering-engine-names-no-source-field.md): the core's `engine-v1.yaml` gives only the version; kinds, reference tables, pair comparisons and the waterfall's vocabulary are the finance ark's part, and a section no ark gives is empty.
 - [The finance ark is a folder of its own](issues/18-the-finance-and-sec-packs-are-folders.md): the finance files are `arks/finance/`; a checkout reads its assembled install; the core assembled alone inits, checks its rules, passes doctor and renders a Gold naming no source (readiness is ticket 14).
 - [MDM names no provider](issues/19-mdm-names-no-provider.md): a provider's name stays in the finance ark; the core's comments describe the case, and the engine's tests read invented files.
+
+- [Readiness runs on any store](issues/14-readiness-runs-on-any-store.md): readiness reads only the store it is told to read (`--stores`), checks each login against its duty's databases, and `--disposable` leaves out the hosted-only checks.
+- [The platform is released with no source](issues/08-the-platform-is-released-with-no-source.md): the release bundle with no ark passes `rules check`, `doctor`, deploy, register and readiness; the finance ark on it equals the assembled install and renders the same Gold, whose live views all exist. Gold rows and link tests read back after a hosted build wait for the next Gold change.
+- [A source's fingerprint holds only what it reads](issues/20-a-sources-fingerprint-holds-what-it-reads.md): a shared section one source never reads moves no other source's identity; a Merge Stage batch is keyed by its files' identity.
 
 ## Not yet specified
 
