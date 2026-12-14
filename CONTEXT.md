@@ -295,7 +295,7 @@ A Governed Dataset a steward has signed off, with the approver, the date and the
 _Avoid_: certification for the steward's sign-off where it can be read as the Gold or Silver mark
 
 **DQ Check**:
-A rule that every row of a silver table, or every record of a mastered kind, should satisfy: a record key that finds its master, an identifier that passes its check digit, one country for one LEI. Its failure action says whether a failing row is flagged, refused or held for a steward. A load runs every DQ check and records how many rows failed each; the register of DQ checks and their results is shown in OpenMetadata.
+A rule that every row of a silver table, or every record of a mastered kind, should satisfy: a record key that finds its master, an identifier that passes its check digit, one country for one LEI. Its failure action says whether a failing row is flagged, refused or held for a steward. A load runs every DQ check and records how many rows failed each; it adds no column to the table, and the register of DQ checks and their results is shown in OpenMetadata.
 _Avoid_: Quality rule (for a DQ check), check (alone, where it can be read as a Check Report), a test that restates a constraint the table already enforces
 
 **Rules Database**:

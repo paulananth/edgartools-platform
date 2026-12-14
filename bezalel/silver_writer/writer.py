@@ -4,9 +4,8 @@ Each row keeps the source's own key for every link. A row finds its master by a 
 kind's view in the MDM schema (`<kind>_record`, or `<kind>_identifier_holder` for an identifier
 link), so no id is looked up or written here and a master merged later still resolves.
 
-A spec's data quality checks run on the delivery first (`checks.py`): a
-flagged row lands with the ids of the checks it failed in its `quality`
-column, and a row an exception refuses does not land.
+A spec's DQ checks run on the delivery first (`checks.py`): a flagged row lands and
+the landing report counts it, and a row an exception refuses does not land.
 
 A delivery is held in memory (the sink copies it in bounded chunks); a part too large
 for that is landed in several deliveries.

@@ -185,11 +185,34 @@ def test_a_spec_changed_only_in_links_or_wording_keeps_its_table_and_a_changed_s
              "why": "Invented quality policy"}
     for shape in ({"partition": []}, {"key": ["visit_id", "visited_on"],   # a key column is never empty, so the key change also makes visited_on required
                    "columns": [{**c, "nullable": False} if c["name"] == "visited_on" else c for c in first["columns"]]},
-                  {"checks": [check]},
                   {"columns": [{**c, "type": "VARCHAR"} if c["name"] == "amount" else c for c in first["columns"]]},
                   {"columns": [{**c, "nullable": False} if c["name"] == "amount" else c for c in first["columns"]]}):
         with pytest.raises(Blocked, match="registered as a new table"):
             register(owner, {**relinked, **shape}, runtime_role=role)
+
+
+def test_a_changed_dq_check_is_recorded_over_the_held_spec_and_adds_no_column(silver):
+    """DQ checks build no table: a spec changed only in its checks is recorded over the held spec, and no column is added;
+    a changed column is still refused."""
+    owner, runtime, role = silver
+    first = a_spec(table="checked_" + uuid4().hex[:10])
+    register(owner, first, runtime_role=role)
+    sink = DatabaseSink(runtime)
+    land(sink, first["table"], rows())
+    check = {"id": "allowed", "check": "in_set", "column": "member_id", "values": ["invented-a"], "on_fail": "flag",
+             "why": "Invented quality policy"}
+    checked = {**first, "checks": [check]}
+    recorded = register(owner, checked, runtime_role=role)
+    assert (recorded["created"], recorded["same"]) == (False, False)
+    again = land(sink, first["table"], rows())
+    assert (again["inserted"], again["changed"]) == (0, 0)
+    assert again["quality"]["checks"]["allowed"]["rows_failed"] == 1   # the same rows, delivered again, are checked
+    assert "quality" not in stored(runtime, checked)[0]
+    other = {**checked, "checks": [{**check, "id": "allowed_b", "values": ["invented-b"]}]}
+    assert register(owner, other, runtime_role=role)["same"] is False
+    with pytest.raises(Blocked, match="registered as a new table"):
+        register(owner, {**other, "columns": [{**c, "type": "VARCHAR"} if c["name"] == "amount" else c
+                                              for c in first["columns"]]}, runtime_role=role)
 
 
 def test_quality_and_configured_master_links(silver):
@@ -204,7 +227,9 @@ def test_quality_and_configured_master_links(silver):
     first = land(sink, config["table"], rows())
     assert first["quality"]["rows_flagged"] == 1
     before = stored(runtime, config)
-    assert [r["quality"] for r in before] == [None, ["allowed"]]
+    assert [r["member_id"] for r in before] == ["invented-a", "invented-b"]   # the flagged row landed, with no column of its own
+    assert "quality" not in before[0]
+    assert first["quality"]["checks"]["allowed"]["rows_failed"] == 1
     assert "linked_id" not in before[0]  # a master is found by a join, never a written id
 
 

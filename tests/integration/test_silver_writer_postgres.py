@@ -240,31 +240,29 @@ def test_a_flagged_row_lands_with_its_failed_checks_and_a_refused_row_does_not(s
                "on_fail": "exception", "why": "one member a day"}]
     silver.register(owner, visit_spec(table="checked_visit", checks=checks), runtime_role=RUNTIME)
     with owner.connect() as conn:
-        assert "known_member: members are a or b" in conn.scalar(text(
-            "SELECT col_description('silver.checked_visit'::regclass, attnum) FROM pg_attribute "
-            "WHERE attrelid = 'silver.checked_visit'::regclass AND attname = 'quality'"))
+        assert conn.scalar(text("SELECT count(*) FROM pg_attribute WHERE attrelid = 'silver.checked_visit'::regclass "
+                                "AND attname = 'quality'")) == 0   # DQ checks add no column
     sink = PostgresSink(runtime)
     delivered = visits() + [{"visit_id": 4, "member_id": "a", "amount": None, "visited_on": "2026-10-09", "tags": None},
                             {"visit_id": 5, "member_id": "b", "amount": None, "visited_on": "2026-10-09", "tags": None}]
     first = land(sink, "checked_visit", delivered)
     assert first["inserted"] == 3 and (first["quality"]["rows_flagged"], first["quality"]["rows_refused"]) == (1, 2)
     rows = table(runtime, "checked_visit")
-    assert {k: r["quality"] for k, r in rows.items()} == {1: None, 2: None, 3: ["known_member"]}  # jsonb, read back
+    assert sorted(rows) == [1, 2, 3]   # the flagged row landed; the two refused rows did not
+    assert first["quality"]["checks"]["known_member"]["rows_failed"] == 1
     again = land(sink, "checked_visit", delivered)
-    assert (again["inserted"], again["changed"], again["quality_updated"]) == (0, 0, 0)
+    assert (again["inserted"], again["changed"]) == (0, 0)
     assert table(runtime, "checked_visit") == rows
-    # One member a day, flagged: delivered together, rows 1 and 2 tie on their day and are both flagged;
-    # row 1 delivered alone passes. An append table takes the moved flag, and nothing else changes.
+    # One member a day, flagged: delivered together, rows 1 and 2 tie on their day and are both counted;
+    # row 1 delivered alone passes. The flags are counted in the landing report and written nowhere else.
     day = [{"id": "one_member_a_day", "check": "one_value", "column": "member_id", "per": "visited_on",
             "on_fail": "flag", "why": "one member a day"}]
     silver.register(owner, visit_spec(table="daily_visit", checks=day), runtime_role=RUNTIME)
     same_day = [{**v, "visited_on": "2026-10-01"} for v in visits()[:2]]
-    land(sink, "daily_visit", same_day)
-    assert {k: r["quality"] for k, r in table(runtime, "daily_visit").items()} == {
-        1: ["one_member_a_day"], 2: ["one_member_a_day"]}
+    together = land(sink, "daily_visit", same_day)
+    assert together["quality"]["rows_flagged"] == 2
     alone = land(sink, "daily_visit", same_day[:1])
-    assert (alone["changed"], alone["quality_updated"]) == (0, 1)
-    assert table(runtime, "daily_visit")[1]["quality"] is None
+    assert alone["changed"] == 0 and alone["quality"]["rows_flagged"] == 0
 
 
 def test_a_merged_masters_records_bind_to_the_survivor(database):

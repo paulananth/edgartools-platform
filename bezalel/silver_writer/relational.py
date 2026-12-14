@@ -146,8 +146,7 @@ class DatabaseSink:
         target = data_table(spec, "mysql")
         stage = data_table(spec, "mysql", temporary=staging_name(spec))
         source = [c["name"] for c in spec["columns"]]
-        groups = {"quality_updated": specs.quality_columns(spec)}
-        staged = source + groups["quality_updated"]
+        staged = source
         key_types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
         key_values = [func.hex(stage.c[k]) if key_types[k] == "binary" else
                       func.nullif(stage.c[k], 0) if key_types[k] == "double" else stage.c[k] for k in spec["key"]]
@@ -182,11 +181,6 @@ class DatabaseSink:
                     if changed and spec["load_mode"] == "append":
                         raise Blocked(f"silver.{spec['table']} is append only: delivered rows change rows already landed under the same key")
                     inserted = conn.execute(insert(target).from_select(staged + specs.added_time(spec), incoming)).rowcount
-                    updates = {}
-                    for name, columns in groups.items():
-                        if columns:
-                            updates[name] = conn.execute(update(target).where(match, differs(columns)).values(
-                                {c: stage.c[c] for c in columns})).rowcount
                     if changed:
                         conn.execute(update(target).where(match, differs(source)).values(
                             {**{c: stage.c[c] for c in staged}, **{c: now for c in specs.added_time(spec)}}))
@@ -204,13 +198,13 @@ class DatabaseSink:
         except (DBAPIError, StatementError) as exc:
             raise Blocked(delivery_refusal(spec["table"], exc)) from None
         return {"table": spec["table"], "rows": count, "inserted": inserted, "changed": changed,
-                "deleted": deleted, **updates}
+                "deleted": deleted}
 
     def _write_postgres(self, spec, rows, within=None):
         """Each batch straight into silver.<table>, with no staging table: the missing keys are inserted (a key another
         delivery inserted first is left to it), then one query finds the rows that differ, and only those are
         updated. An append table refuses a changed row, and the whole delivery rolls back. A snapshot locks its table,
-        and once every row is in, the rows whose key it did not deliver are removed: both key sets are written as text
+        and once every row is in, the rows whose key it did not deliver are removed: both key sets are source as text
         by PostgreSQL and compared on disk in sorted runs, so neither is held whole in memory. A key repeated in one
         delivery is source processing's to refuse (a declared key, CONTEXT.md Silver Landing)."""
         from sqlalchemy import BigInteger, Integer, String, Text, bindparam, cast, column, literal, true, values
@@ -219,11 +213,8 @@ class DatabaseSink:
 
         target = data_table(spec, "postgresql")
         keys, source = list(spec["key"]), [c["name"] for c in spec["columns"]]
-        groups = {"quality_updated": specs.quality_columns(spec)}
-        written = source + groups["quality_updated"]
         added, snapshot, append = specs.added_time(spec), spec["load_mode"] == "snapshot", spec["load_mode"] == "append"
-        counts = {"rows": 0, "inserted": 0, "changed": 0, "deleted": 0,
-                  **{name: 0 for name, columns in groups.items() if columns}}
+        counts = {"rows": 0, "inserted": 0, "changed": 0, "deleted": 0}
         now = datetime.now(UTC)
         differs = lambda incoming, fields: or_(*(target.c[c].is_distinct_from(incoming.c[c]) for c in fields))
 
@@ -231,16 +222,16 @@ class DatabaseSink:
         # delivery and run per batch with new arrays, never re-rendered with the rows written into its text.
         arrays = [cast(bindparam(f"c{i}", type_=ARRAY(target.c[c].type, dimensions=1)),
                        ARRAY(target.c[c].type, dimensions=1))
-                  for i, c in enumerate(written)]
+                  for i, c in enumerate(source)]
         incoming = func.unnest(*arrays).table_valued(
-            *(column(c, target.c[c].type) for c in written), name="incoming").render_derived()
+            *(column(c, target.c[c].type) for c in source), name="incoming").render_derived()
         match = and_(*(target.c[k] == incoming.c[k] for k in keys))
-        missing = select(*(incoming.c[c] for c in written), *(literal(now, type_=target.c[c].type) for c in added)) \
+        missing = select(*(incoming.c[c] for c in source), *(literal(now, type_=target.c[c].type) for c in added)) \
             .where(~exists(select(1).select_from(target).where(match))).order_by(*(incoming.c[k] for k in keys))
-        insert_missing = pg_insert(target).from_select(written + added, missing) \
+        insert_missing = pg_insert(target).from_select(source + added, missing) \
             .on_conflict_do_nothing(index_elements=[target.c[k] for k in keys])
         differing = select(differs(incoming, source).label("source")).select_from(
-            incoming.join(target, match)).where(differs(incoming, written)).subquery("differing")
+            incoming.join(target, match)).where(differs(incoming, source)).subquery("differing")
         # One round trip a batch: the missing rows are inserted and the rows that differ found in one statement. The finding reads
         # the table as it was before the insert, which is right: a row just inserted equals its incoming row and never differs.
         inserted_rows = insert_missing.returning(literal(1)).cte("inserted_rows")
@@ -252,20 +243,18 @@ class DatabaseSink:
         # snapshot the finding read: fewer rows inserted than were absent says so, and the finding is read again (an append must
         # still refuse a different value under that key).
         find_differing = select(differs(incoming, source).label("source")).select_from(
-            incoming.join(target, match)).where(differs(incoming, written))
-        update_groups = {name: update(target).where(match, differs(incoming, columns)).values(
-            {c: incoming.c[c] for c in columns}) for name, columns in groups.items() if columns}
+            incoming.join(target, match)).where(differs(incoming, source))
         update_changed = update(target).where(match, differs(incoming, source)).values(
-            {**{c: incoming.c[c] for c in written}, **{c: now for c in added}})
+            {**{c: incoming.c[c] for c in source}, **{c: now for c in added}})
         delivered_keys = select(*(cast(incoming.c[k], Text) for k in keys))
         # A key whose text is the same in Python and in PostgreSQL (text and whole numbers) is read from the batch; any other
         # (a timestamp, a decimal, bytes) is read back from the server as PostgreSQL writes it.
-        key_at = [written.index(k) for k in keys]
+        key_at = [source.index(k) for k in keys]
         local_keys = all(isinstance(target.c[k].type, (String, Text, Integer, BigInteger)) for k in keys)
 
         def merge(conn, batch, delivered):
             rows_in = batch
-            batch = {f"c{i}": [row[i] for row in batch] for i in range(len(written))}
+            batch = {f"c{i}": [row[i] for row in batch] for i in range(len(source))}
             result = conn.execute(insert_and_find, batch).all()
             counts["inserted"] += result[0].inserted
             found = [r.source for r in result if r.source is not None]
@@ -275,8 +264,6 @@ class DatabaseSink:
             if changed and append:
                 raise Blocked(f"silver.{spec['table']} is append only: delivered rows change rows already landed under the same key")
             if found:
-                for name, statement in update_groups.items():
-                    counts[name] += conn.execute(statement, batch).rowcount
                 if changed:
                     conn.execute(update_changed, batch)
                 counts["changed"] += changed
@@ -324,7 +311,7 @@ class DatabaseSink:
                 batch = []
                 for row in rows:
                     prepared = bound_row(spec, row)
-                    batch.append(tuple(prepared.get(c) for c in written))
+                    batch.append(tuple(prepared.get(c) for c in source))
                     if changes:
                         changes.add(prepared)
                     counts["rows"] += 1

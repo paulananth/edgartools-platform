@@ -11,7 +11,6 @@ import re
 
 from bezalel.control_contract import Blocked
 
-from .checks import QUALITY
 from .checks import check as check_quality
 
 KEYS = {"table", "grain", "columns", "key", "links", "time", "partition", "load_mode", "why"}
@@ -124,7 +123,6 @@ def check(spec: dict) -> dict:
     if "master_through" in spec and not (isinstance(spec["master_through"], str) and spec["master_through"]):
         raise Blocked("master_through names the table whose key this table carries")
     check_quality(spec, names)
-    added += quality_columns(spec)
     time = spec["time"]
     if not isinstance(time, dict) or set(time) != {"as_of", "as_at", "event_time"} or not time["as_at"]:
         raise Blocked("time holds as_of, as_at and event_time; as_at is always named")
@@ -144,22 +142,15 @@ def check(spec: dict) -> dict:
 
 
 def columns(spec: dict) -> list[str]:
-    """Every column of the table: the spec's columns, the quality column when the spec has
-    checks, and loaded_at when added. A linked master is found by a join on master_binding, so no column is added for its id."""
-    return [c["name"] for c in spec["columns"]] + quality_columns(spec) + added_time(spec)
-
-
-def quality_columns(spec: dict) -> list[str]:
-    """The column a flagged row's check ids are written to, when the spec has checks."""
-    return [QUALITY] if spec.get("checks") else []
+    """Every column of the table: the spec's columns, and loaded_at when added. A linked master is found by a join on master_binding, so no column is added for its id."""
+    return [c["name"] for c in spec["columns"]] + added_time(spec)
 
 
 def shape(spec: dict) -> dict:
-    """What builds the spec's table: its columns' names, types and nullability, key, partition, checks (without their
-    words) and as-at column. Links, words and the load mode build no table: two specs of one shape are one table."""
+    """What builds the spec's table: its columns' names, types and nullability, key, partition and as-at column. Links,
+    words, DQ checks and the load mode build no table: two specs of one shape are one table."""
     return {"table": spec["table"], "columns": [{k: c[k] for k in COLUMN_SHAPE} for c in spec["columns"]],
             "key": spec["key"], "partition": spec["partition"],
-            "checks": [{k: v for k, v in check.items() if k != "why"} for check in spec.get("checks") or []],
             "as_at": spec["time"]["as_at"]}
 
 
