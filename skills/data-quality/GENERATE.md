@@ -1,0 +1,81 @@
+# Choose checks from a profile
+
+Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
+
+Use this when a part's profile exists (`findings.yaml` from [Data Profiling](../data-profiling/SKILL.md)) and the
+question is which checks the part needs. The method is DataKitchen TestGen's: classify each column, then let the column's
+profile result select the test types that fit it. The evidence is
+`docs/research/datakitchen-testgen-generation-2026-12-14.md` (release `5.189.4`); the test types themselves are in
+`docs/research/datakitchen-testgen-test-types-2026-11-02.md`. TestGen is a reference, never a second runner: the
+engine's own check kinds run the checks, and a rule the engine has no kind for is a new kind ([Check kinds](SKILL.md#check-kinds-what-outside-standards-add-datakitchen-testgen)).
+
+## 1. Classify the column, then choose
+
+A check follows from what the column is, not from its name alone. TestGen assigns a functional type first, in a fixed
+order, and a later step fills only a column still unassigned: not enough data, constant, identifier by name, dates,
+periods, address-like and contact values, person and entity names, boolean, code or category or identifier or
+description for text, flag, then sequence and measurements for numbers. The cutoffs a profile needs to do the same are
+in the note. Record the class beside each column in `findings.yaml`; every rule below reads it.
+
+A **critical data element** is a column more than 75 percent filled whose class fits its table (an entity's names,
+places and codes; a transaction's dates and measurements). Its checks come first and its failures are not left to a
+tolerance.
+
+## 2. What a profile result selects
+
+TestGen generates a test when the column's profile matches the type's criteria. Read each row as a proposal to put to the
+operator; the platform check that carries it is named, or "new kind" when the engine has none.
+
+| Profile result | Proposal | Platform carrier |
+|---|---|---|
+| Every row filled, more than 10 rows | the column is required | silver: the column is `nullable: false` and the table refuses a null; MDM: `present@1` |
+| Distinct count equals the row count, more than 500 rows | the column is unique | the table's key; no check |
+| Boolean, code or category with 2 to 10 distinct values and more than 5 filled | a closed list | `in_set`, values from the rules or the reference store, never copied from the sample |
+| One frequent pattern, more than 10 distinct values, in an attribute, date-time, phone or identifier | a pattern | MDM `pattern@1`; silver has no pattern kind (new kind) |
+| An email pattern found in a text column | an email shape | `pattern@1` |
+| A date column whose minimum is plain and no date lies ahead | a lower bound; not in the future | new kind (`not_after` compares two columns of a row) |
+| One distinct value in every recent profile | the column is constant | `in_set` with one value |
+| A profile that shows every row kept (a cumulative table) | the row count never falls | per-delivery evidence (`records`), see [MDM execution evidence](SKILL.md#mdm-execution-evidence) |
+| A placeholder word, a run of filler characters or an empty string in text | a stand-in the column must not hold | `placeholder@1` or the fix `blank_values@1` |
+| 20 or fewer distinct values with variant spellings | one definitive code list | `in_reference@1` on the code set |
+
+A numeric spread or distinct-count drift type (a mean shift, a change of standard deviation, a distribution shift) needs
+a baseline of earlier runs. The platform keeps no such history; leave these out of a first set.
+
+A TestGen threshold is a count of bad rows tolerated; for most types it is 0. Take 0 unless the profile shows rows that
+break the rule on a delivery the operator has called clean. A TestGen default severity (Fail or Warning) is a hint
+only; `on_fail` is decided with the [decide table](SKILL.md#decide-the-table-decides-ask-only-what-it-cannot).
+
+## 3. Hygiene issues rank the defects
+
+Profiling flags a defect with a likelihood (definite, likely or possible) and measures its prevalence, the share of
+records it touches. TestGen weights prevalence by 1.0, 0.66 or 0.33 for those three. Rank findings by prevalence times
+that weight, so a definite defect on a few records outranks a possible one on many. The cutoffs it uses are starting
+points to measure on this data, not truths:
+
+- a column 97 percent or more filled but not fully, or one value on 97 percent or more but not all rows;
+- text that is over 95 percent numbers or dates, or under 3 percent numbers, or over 50 percent digits;
+- two to four patterns with the dominant at least 95 percent;
+- a column over 1000 distinct values whose commonest value occurs two to four times;
+- a date before 1900 or more than 30 years ahead, or a table whose newest date is over a year old;
+- leading spaces, quotes, non-printing characters, inconsistent casing, a placeholder for none.
+
+A hygiene issue becomes a check only through section 2. Otherwise it stays a finding for the data owner.
+
+## 4. Drafts stay drafts
+
+TestGen refreshes generated tests when the profile changes and keeps a locked or manual test. Do the same: a generated
+draft never replaces an approved rule, and a rule the operator approved is the locked one. When a more specific approved
+rule covers a column, drop the general draft on that column. After a new profile, regenerate the drafts, not the approved
+rules, and list what changed for the operator.
+
+## 5. Other classes the profile gives
+
+- **Sensitivity.** TestGen's personal-data screen reads the class, the name and the pattern and gives a risk letter and a
+  kind (a name, a birth date, a demographic term, a card or bank number, a tax or passport number, a medical term, a
+  credential). Use it to propose the `sensitivity` of each field; the steward decides.
+- **Key.** A column that is wholly filled and wholly distinct, not floating point, ranks by identifier class, then whole
+  numbers, then dates, then text. Use it to propose a silver key, never to set one.
+- **Type.** Text that is wholly numbers or dates suggests a tighter type. It feeds the column type at onboarding.
+- **Score.** TestGen scores data as profiling share times testing share, weighted by table and column role. The platform
+  reports counts and evidence; it builds no score.
