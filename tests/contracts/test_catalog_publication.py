@@ -4,6 +4,7 @@ from copy import deepcopy
 from urllib.parse import unquote
 
 from bezalel.rules import catalog, files
+from tests.support.silver_spec import a_spec
 
 
 class CatalogServer:
@@ -60,3 +61,36 @@ def test_catalog_reads_back_the_configured_table_and_reports_drift(tmp_path):
 
     server.entities["/tables", name]["columns"][0]["dataType"] = "BIGINT"
     assert catalog.verify(plan, server)["differences"] == [f"{name}.columns[0].dataType: differs"]
+
+
+def test_a_silver_rule_of_each_number_kind_is_a_test_case_of_its_table(tmp_path):
+    rules = tmp_path / "rules"
+    (rules / "merge").mkdir(parents=True)
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    folder = tmp_path / "sources" / "units"
+    folder.mkdir(parents=True)
+    (folder / "source.yaml").write_text(files.dumps({"source": "units"}))
+    (folder / "profile.yaml").write_text(files.dumps({"source": "units"}))
+    spec = a_spec(
+        table="unit_share", definition="One share of a unit.", columns=[
+            {"name": "unit_id", "type": "BIGINT", "nullable": False, "definition": "The unit.", "source": "u.id",
+             "sensitivity": "none"},
+            {"name": "cash_pct", "type": "DECIMAL(9,4)", "nullable": True, "definition": "Cash share.",
+             "source": "u.cash", "sensitivity": "none"},
+            {"name": "other_pct", "type": "DECIMAL(9,4)", "nullable": True, "definition": "Other share.",
+             "source": "u.other", "sensitivity": "none"}],
+        key=["unit_id"], links=[], holds_no_master=True, partition=["unit_id"],
+        time={"as_of": None, "as_at": "loaded_at", "event_time": None},
+        dq_checks=[
+            {"id": "parts_make_100", "check": "parts_sum", "parts": ["cash_pct", "other_pct"], "total": 100, "tolerance": "0",
+             "why": "The shares make the whole unit.", "on_fail": "flag"},
+            {"id": "share_not_negative", "check": "at_least", "column": "other_pct", "minimum": 0,
+             "why": "A share is never below nothing.", "on_fail": "flag"}])
+    (folder / "silver-unit.yaml").write_text(files.dumps(spec))
+
+    cases = {case["name"]: case for case in catalog.plan(rules)["quality_cases"]}
+
+    assert cases["unit_share.parts_make_100"]["entityLink"].endswith(".unit_share>")
+    assert cases["unit_share.share_not_negative"]["entityLink"].endswith("::columns::other_pct>")
+    assert "The shares make the whole unit." in cases["unit_share.parts_make_100"]["description"]
+    assert "A share is never below nothing." in cases["unit_share.share_not_negative"]["description"]

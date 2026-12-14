@@ -19,7 +19,11 @@ The checks:
   columns are `DATE`, `TIMESTAMP` or `BIGINT` of one type; an empty value passes;
 - `reason_if_empty`: `column` is empty exactly when `reason` (a `VARCHAR` column)
   is filled: an empty value with no reason, and a value beside a reason, both fail
-  (ticket 175; a blank reason is none). It is the one check that reads an empty value.
+  (ticket 175; a blank reason is none). It is the one check that reads an empty value;
+- `parts_sum`: the `parts` (two or more number columns) add up to `total` (a whole number or a decimal in text),
+  give or take `tolerance` (the same, not below zero: a filer's rounding is not a breach). An empty part counts as
+  nothing, and a row whose parts are all empty or all zero passes: nothing was split;
+- `at_least`: `column` (a number column) is not below `minimum` (a whole number or a decimal in text).
 `in_set` reads a text column (`VARCHAR`, listed values are text) or a `BIGINT`
 column (listed values are whole numbers; every integer is `BIGINT`), compared as delivered; no check reads a
 nested column. An empty value passes every check: whether a column may be empty
@@ -33,6 +37,7 @@ may fail several), and the rows flagged and refused in all.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from decimal import Decimal, InvalidOperation
 from typing import Callable
 
 from bezalel.control_contract import Blocked
@@ -40,9 +45,26 @@ from bezalel.control_contract import Blocked
 ON_FAIL = ("flag", "exception")
 # Each check and the keys it takes beside id, check, why and on_fail.
 ARGUMENTS = {"identifier": {"column", "type"}, "in_set": {"column", "values"}, "one_value": {"column", "per"},
-             "not_after": {"column", "later"}, "reason_if_empty": {"column", "reason"}}
+             "not_after": {"column", "later"}, "reason_if_empty": {"column", "reason"},
+             "parts_sum": {"parts", "total", "tolerance"}, "at_least": {"column", "minimum"}}
 ORDERED = ("DATE", "TIMESTAMP", "BIGINT")  # the types `not_after` compares
 TEXT, WHOLE = "VARCHAR", "BIGINT"  # the types `in_set` reads: text, or a whole number (every integer is BIGINT)
+
+
+def _number(logical: str) -> bool:
+    """A column of whole numbers or exact decimals, the columns `parts_sum` and `at_least` read."""
+    return logical == WHOLE or logical.upper().replace(" ", "").startswith("DECIMAL(")
+
+
+def _bound(item: dict, key: str) -> Decimal:
+    """A check's whole number or decimal in text (never a float), refused with Blocked when it is neither."""
+    value = item[key]
+    if type(value) is int or isinstance(value, str):
+        try:
+            return Decimal(value)
+        except InvalidOperation:
+            pass
+    raise Blocked(f"Check {item['id']}: {key} is a whole number or a decimal in text, not {value!r}")
 
 
 def check(spec: dict, names: list[str]) -> None:
@@ -67,6 +89,8 @@ def check(spec: dict, names: list[str]) -> None:
                           "a row kept out of a delivery would be deleted")
         if not isinstance(item["why"], str) or not item["why"].strip():
             raise Blocked(f"Check {item['id']}: why is plain words")
+        if kind == "parts_sum":
+            _parts_sum(item, names, types)
         for role in ("column", "per", "later", "reason"):
             if role in item and item[role] not in names:
                 raise Blocked(f"Check {item['id']}: {role} names a column of the spec: {item[role]!r}")
@@ -80,6 +104,11 @@ def check(spec: dict, names: list[str]) -> None:
             if first != second or first not in ORDERED:
                 raise Blocked(f"Check {item['id']}: not_after reads two columns of the same type, a date, timestamp or "
                               f"whole-number type, not {item['column']} ({first}) and {item['later']} ({second})")
+        if kind == "at_least":
+            _bound(item, "minimum")
+            if not _number(types[item["column"]]):
+                raise Blocked(f"Check {item['id']}: at_least reads a number column, not {item['column']} "
+                              f"({types[item['column']]})")
         if kind == "reason_if_empty" and types[item["reason"]] != TEXT:
             raise Blocked(f"Check {item['id']}: the reason column {item['reason']} is {TEXT}, not {types[item['reason']]}")
         if kind == "identifier":
@@ -94,6 +123,22 @@ def check(spec: dict, names: list[str]) -> None:
                     or not all(type(v) is kept for v in item["values"])):
                 raise Blocked(f"Check {item['id']}: values lists the allowed values, "
                               f"as {'whole numbers' if whole else 'text'} to match the column")
+
+
+def _parts_sum(item: dict, names: list[str], types: dict[str, str]) -> None:
+    parts = item["parts"]
+    if not isinstance(parts, list) or len(parts) < 2:
+        raise Blocked(f"Check {item['id']}: parts lists at least two columns")
+    if len(set(parts)) != len(parts):
+        raise Blocked(f"Check {item['id']}: parts names a column twice")
+    for part in parts:
+        if part not in names:
+            raise Blocked(f"Check {item['id']}: parts names a column of the spec: {part!r}")
+        if not _number(types[part]):
+            raise Blocked(f"Check {item['id']}: parts reads number columns, not {part} ({types[part]})")
+    _bound(item, "total")
+    if _bound(item, "tolerance") < 0:
+        raise Blocked(f"Check {item['id']}: tolerance is not below zero")
 
 
 def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
@@ -162,10 +207,29 @@ def _reason_if_empty(item: dict, rows: list[dict]) -> list[int]:
     return [n for n, row in enumerate(rows) if _empty(row.get(item["column"])) == _empty(row.get(item["reason"]))]
 
 
+def _decimal(value) -> Decimal:
+    return value if isinstance(value, Decimal) else Decimal(str(value).strip())
+
+
+def _parts_sum_fails(item: dict, rows: list[dict]) -> list[int]:
+    total, tolerance = _bound(item, "total"), _bound(item, "tolerance")
+    out = []
+    for n, row in enumerate(rows):
+        parts = [_decimal(row[p]) for p in item["parts"] if not _empty(row.get(p))]
+        if any(parts) and abs(sum(parts) - total) > tolerance:
+            out.append(n)
+    return out
+
+
+def _at_least(item: dict, rows: list[dict]) -> list[int]:
+    floor = _bound(item, "minimum")
+    return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and _decimal(row[item["column"]]) < floor]
+
+
 def _empty(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
 _FAILS: dict[str, Callable[[dict, list[dict]], list[int]]] = {
     "identifier": _identifier, "in_set": _in_set, "one_value": _one_value, "not_after": _not_after,
-    "reason_if_empty": _reason_if_empty}
+    "reason_if_empty": _reason_if_empty, "parts_sum": _parts_sum_fails, "at_least": _at_least}
