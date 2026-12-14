@@ -1,6 +1,6 @@
 # Any data becomes governed data in OpenMetadata, and insight in AutoOntology
 
-Status: open
+Status: resolved
 Labels: wayfinder:map
 
 ## Destination
@@ -26,12 +26,9 @@ A decided design (a spec to hand off) for how Bezalel, OpenMetadata and AutoOnto
 - [Business definitions reach every destination from the inventory](issues/07-definitions-reach-every-destination.md): definitions are written once in the rules; the inventory feeds each catalog and semantic layer through one adapter contract; a destination never authors a definition, and a model-written description is a proposal until replaced.
 - [The certification gate to AutoOntology](issues/05-the-certification-gate.md): the steward's sign-off (Certified) lives in the dataset's rules file with its approval words, adds the dataset to AutoOntology's reads, and shows in OpenMetadata as a separate tag; losing it stops the reads and keeps the imported state until an authorised cleanup; one system of record per part.
 
-## Not yet specified
+## Built in
 
-- Proof on a new source: one dataset taken from nothing to certified, with its quality result visible and one insight question answered, on a disposable store.
-- Where each piece runs when hosted, and the access each needs (the readers, the catalog's bots, the MCP clients).
-- How the contract between Bezalel and the two consumers is versioned and upgraded when either consumer changes release.
-- Whether either consumer needs a change feed (events or lineage events) rather than a read after each load.
+The fog graduated to the tickets of [the governed-data design, built](../governed-data-build/map.md): the proof on a new source (ticket 12), where each piece runs when hosted (9), per-dataset change detection (10) and the change feed (11). The versioning of the contract is decided (the rules digest) and its per-dataset form is ticket 10.
 
 ## Out of scope
 

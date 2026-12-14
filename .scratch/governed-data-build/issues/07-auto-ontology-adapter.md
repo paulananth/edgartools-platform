@@ -1,0 +1,27 @@
+# The AutoOntology adapter
+
+Type: task
+Status: open
+Blocked by: 05, 06
+
+## What to build
+
+A destination adapter that feeds AutoOntology v1.4.0 from the inventory and reads only Certified datasets: it writes the model file (native or Apache Ossie YAML) with each term, table, column and attribute definition, derives the read grants from the Certified datasets inside the exposure ceiling, revokes them when certification is withdrawn, and reports what stays imported.
+
+Proven on a throwaway v1.4.0 stack: a first import carries descriptions; a later import with `replace` updates terms and attributes but not table and column descriptions; a description certified in AutoOntology is kept and reported in `summary.conflicts` with a 200 status.
+
+## Done when
+
+- The adapter plans with no request, publishes in a declared scope, reads back, and reports each conflict and gap.
+- A table or column definition has a tested update path, or the gap is named.
+- Withdrawing certification stops the reads and the report names the imported state that remains.
+- The local AutoOntology stack runs on v1.4.0 with the renamed environment variables checked by the operator.
+
+## Parts
+
+- [ ] Qualify an Apache Ossie YAML import the same way as the native file
+- [ ] Find a tested update path for a table or column description
+- [ ] Build the feed and the grants derived from Certified datasets
+- [ ] Prove withdrawal: the reads stop and the report lists what remains
+- [ ] Start the operator's AutoOntology stack on v1.4.0 after the operator checks its `.env`
+- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
