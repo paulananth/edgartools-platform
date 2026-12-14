@@ -688,7 +688,7 @@ names must be unique: give one of them `label: <text>`, and the gate uses
 ```
 
 Every check returns **violations**, each with the row's silver key and a
-message, never a bare true or false. Checks run in every Named Case (where
+message, never a bare true or false. DQ checks run in every Named Case (where
 any violation fails the case) and in the Batch Gate (where each has a limit).
 
 ## 15. `tests`: Named Cases
@@ -821,7 +821,7 @@ Each `--json` failure record contains:
 - `case` or `metric`;
 - `diff`, a list of `{column, expected, actual}`;
 - `fixture`, and a location inside the data where one exists;
-- for checks, `violations`, `limit` and sample row keys.
+- for dq checks, `violations`, `limit` and sample row keys.
 
 | Exit | Meaning |
 |---|---|

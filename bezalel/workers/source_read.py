@@ -191,21 +191,21 @@ def _derived_context(bound, artifacts):
             or type(bound["max_bytes"]) is not int or not 1 <= bound["max_bytes"] <= 64 * 1024**2
             or type(bound["max_rows"]) is not int or not 1 <= bound["max_rows"] <= 100000):
         raise ValueError("Derived context has invalid named fields or explicit bounds")
-    checks = {}
-    input_checks = set()
+    matches = {}
+    input_matches = set()
     for column, expected in bound["row_match"].items():
         if isinstance(expected, dict):
             if set(expected) == {"column"} and named(expected["column"]):
-                checks[column] = expected
+                matches[column] = expected
                 continue
             if set(expected) != {"input"} or expected["input"] not in ("uri", "sha256"):
                 raise ValueError("Derived context row match requires a scalar or exact input identity field")
-            input_checks.add(expected["input"])
+            input_matches.add(expected["input"])
             expected = bound["input"][expected["input"]]
         elif expected is not None and type(expected) not in (str, bool, int):
             raise ValueError("Derived context row match compares exact JSON scalars")
-        checks[column] = expected
-    if input_checks != {"uri", "sha256"}:
+        matches[column] = expected
+    if input_matches != {"uri", "sha256"}:
         raise ValueError("Derived context row match must bind producer columns against exact input URI and hash")
     selected = None
     for _, _, chunk, _ in source_readings.iter_load(
@@ -214,7 +214,7 @@ def _derived_context(bound, artifacts):
         if source_readings.unresolved(chunk["deferred"]) or bound["table"] not in chunk["tables"]:
             raise ValueError("Derived context requires resolved records and a declared metadata table")
         for row in chunk["tables"][bound["table"]]:
-            for column, expected in checks.items():
+            for column, expected in matches.items():
                 if isinstance(expected, dict):
                     other = expected["column"]
                     if other not in row:
