@@ -16,11 +16,12 @@ from bezalel.bookkeeping.clean.config import (LOCAL_OPERATIONS, STEP_CHECKS, Blo
                                                      validate, worklist)
 
 
-def work_run(book, run_id: str, modules: dict | None = None, *, workers: int = 1) -> dict:
+def work_run(book, run_id: str, modules: dict | None = None, *, workers: int = 1, root: Path | None = None) -> dict:
     """Do the whole work of a run whose target is at grain `run`, then complete the run. Bookkeeping holds the
     run's start and completion only; every step runs here, in order, each unit checked by its own worker module.
     Safe to repeat on a stopped run: a written file is written again as the same file, and the Change Journal
-    skips what it recorded. A step's units run `workers` at once, each in its own process."""
+    skips what it recorded. A step's units run `workers` at once, each in its own process. With `root` (the rules
+    folder), the check counts of the silver tables it landed go to the catalog as it ends (`quality_publish`)."""
     run = book.status(run_id, limit=1)["run"]
     if run["state"] == "complete":
         return book.status(run_id)
@@ -45,13 +46,35 @@ def work_run(book, run_id: str, modules: dict | None = None, *, workers: int = 1
                 "effect_key": digest({"rules": submission["rules"], "step": step["name"], "key": item["key"],
                                       "unit": item["unit"]})}
     try:
-        run_local(config["steps"], items, modules, book.artifacts, every=True, extra=claim, workers=workers,
-                  extracts=Extracts.of_the_stores(book.artifacts, modules))
+        done = run_local(config["steps"], items, modules, book.artifacts, every=True, extra=claim, workers=workers,
+                         extracts=Extracts.of_the_stores(book.artifacts, modules))
     except Exception as error:
         if NEVER_FINISHES in str(error):  # the same frozen inputs give the same refusal: the run can never finish
             book.abandon(run_id, str(error))
         raise
-    return book.finalize(run_id)
+    status = book.finalize(run_id)
+    return {**status, "catalog_quality": _tell_catalog(book, run_id, config, items, done, root)} if root else status
+
+
+def _tell_catalog(book, run_id: str, config: dict, items: list[dict], done: dict, root: Path) -> dict:
+    """What the run's check counts did in the catalog: how many were sent and which registered rules have none.
+    What cannot be sent is a note, never a failed run."""
+    from bezalel.bookkeeping.clean import quality
+    from bezalel.rules import quality_publish
+
+    landing = {step["name"] for step in config["steps"]
+               if step["operation"] == "silver.land" and quality.QUALITY_CHECK in step["checks"]}
+    tables, receipts = set(), []
+    for item in items:
+        if item["step"] in landing:
+            tables.add(item["unit"]["keys"]["silver"])
+            receipts.append((item["step"], book.artifacts.json(done[(item["step"], item["key"])])))
+    if not tables:
+        return {"sent": 0, "missing": [], "note": "no silver table with quality evidence"}
+    try:
+        return quality_publish.publish(root, quality.of_receipts(run_id, receipts), tables)
+    except (Blocked, ValueError, KeyError, OSError) as error:
+        return {"sent": 0, "missing": [], "note": f"not published: {type(error).__name__}"}
 
 
 # A refusal a run's frozen inputs always give. Its documents load again in a new run, under inputs the store accepts.

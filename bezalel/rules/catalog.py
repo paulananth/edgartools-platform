@@ -1402,6 +1402,11 @@ def _publish_results(plan: dict, call: Call, results: dict) -> int:
     return sent
 
 
+def publish_results(plan: dict, call: Call, results: dict) -> int:
+    """Send each result as its case's test result; the number of writes made."""
+    return _publish_results(plan, call, results)
+
+
 def _publish_classifications(plan: dict, call: Call) -> None:
     for classification in plan.get("classifications") or []:
         call("PUT", "/classifications", {"name": classification["name"],

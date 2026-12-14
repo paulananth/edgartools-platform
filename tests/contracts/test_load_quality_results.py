@@ -1,0 +1,109 @@
+"""A load's check counts reach the catalog, and a registered rule with no count is named; invented data only."""
+from bezalel.bookkeeping.clean import quality
+from bezalel.rules import files, quality_publish
+from tests.contracts.test_catalog_publication import CatalogServer
+from tests.support.silver_spec import a_spec
+
+RUN = "00000000-0000-4000-8000-000000000001"
+
+
+class Server(CatalogServer):
+    """The catalog server of the publication test, which also keeps the test results posted to a case."""
+
+    RESULTS = "/dataQuality/testCases/testCaseResults/"
+
+    def __init__(self):
+        super().__init__()
+        self.posted = {}
+
+    def __call__(self, method, path, body=None, params=None):
+        if path.startswith(self.RESULTS):
+            held = self.posted.setdefault(path.split("/")[4], [])
+            if method == "POST":
+                held.append(body)
+                return body
+            return {"data": [row for row in held if params["startTs"] <= row["timestamp"] <= params["endTs"]]}
+        return super().__call__(method, path, body, params)
+
+
+def rules_with_two_checks(tmp_path):
+    rules = tmp_path / "rules"
+    (rules / "merge").mkdir(parents=True)
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    folder = tmp_path / "sources" / "units"
+    folder.mkdir(parents=True)
+    (folder / "source.yaml").write_text(files.dumps({"source": "units"}))
+    (folder / "profile.yaml").write_text(files.dumps({"source": "units"}))
+    columns = [{"name": "unit_id", "type": "BIGINT", "nullable": False, "definition": "The unit.", "source": "u.id",
+                "sensitivity": "none"},
+               {"name": "share", "type": "DECIMAL(9,4)", "nullable": True, "definition": "A share.", "source": "u.share",
+                "sensitivity": "none"}]
+    spec = a_spec(table="unit_share", definition="One share of a unit.", columns=columns, key=["unit_id"], links=[],
+                  holds_no_master=True, partition=["unit_id"],
+                  time={"as_of": None, "as_at": "loaded_at", "event_time": None},
+                  dq_checks=[{"id": "share_not_negative", "check": "at_least", "column": "share", "minimum": 0,
+                              "why": "A share is never below nothing.", "on_fail": "flag"},
+                             {"id": "share_at_most_100", "check": "at_least", "column": "share", "minimum": -100,
+                              "why": "A second invented rule.", "on_fail": "flag"}])
+    (folder / "silver-unit.yaml").write_text(files.dumps(spec))
+    return rules
+
+
+def receipt(checks):
+    return {"version": 2, "quality": {
+        "run_id": RUN, "step": "land_unit_share", "work_unit_ref": "a" * 24, "table": "unit_share",
+        "observed_at": "2026-12-14T12:00:00+00:00", "rows_checked": 10, "rows_flagged": 0, "rows_refused": 0,
+        "checks": {name: {"kind": "at_least", "failure_action": "flag", "rows_checked": 10, "rows_failed": failed}
+                   for name, failed in checks.items()}}}
+
+
+def test_receipts_become_catalog_results_by_case_name():
+    summary = quality.of_receipts(RUN, [("land_unit_share", receipt({"share_not_negative": 3}))])
+    assert summary["status"] == "failed"
+    found = quality.catalog_results(summary)["unit_share.share_not_negative"]
+    entry = found[0] if isinstance(found, list) else found
+    assert (entry["rows_checked"], entry["rows_failed"], entry["on_fail"]) == (10, 3, "flag")
+
+
+def test_a_rule_with_no_result_is_named_and_the_results_that_exist_are_sent(tmp_path):
+    rules = rules_with_two_checks(tmp_path)
+    server = Server()
+    summary = quality.of_receipts(RUN, [("land_unit_share", receipt({"share_not_negative": 3}))])
+
+    answer = quality_publish.publish(rules, summary, {"unit_share"}, {"OPENMETADATA_URL": "http://x", "OPENMETADATA_TOKEN": "t"},
+                                     connect=lambda url, token: server)
+
+    assert answer["sent"] == 1
+    assert answer["missing"] == ["unit_share.share_at_most_100"]
+
+
+def test_a_load_with_no_catalog_configured_still_names_the_missing_rule(tmp_path):
+    rules = rules_with_two_checks(tmp_path)
+    summary = quality.of_receipts(RUN, [("land_unit_share", receipt({"share_not_negative": 0, "share_at_most_100": 0}))])
+
+    answer = quality_publish.publish(rules, summary, {"unit_share"}, {})
+
+    assert answer == {"sent": 0, "missing": [], "note": "not published: no catalog address and token configured"}
+
+
+def test_a_rule_that_fails_on_planted_rows_is_a_failed_result_with_its_row_count():
+    from bezalel.silver_writer import checks
+    from bezalel.workers.silver_land import _quality_identity, _quality_observation
+
+    spec = a_spec(table="unit_share", columns=[
+        {"name": "unit_id", "type": "BIGINT", "nullable": False, "definition": None, "source": "u.id", "sensitivity": "none"},
+        {"name": "share", "type": "DECIMAL(9,4)", "nullable": True, "definition": None, "source": "u.share",
+         "sensitivity": "none"}], key=["unit_id"], load_mode="append",
+        dq_checks=[{"id": "share_not_negative", "check": "at_least", "column": "share", "minimum": 0,
+                    "why": "A share is never below nothing.", "on_fail": "flag"}])
+    planted = [{"unit_id": 1, "share": "5"}, {"unit_id": 2, "share": "-1"}, {"unit_id": 3, "share": "-7"},
+               {"unit_id": 4, "share": None}]
+    _, report = checks.run(spec, planted)
+    claim = {"run_id": RUN, "step": "land_unit_share", "key": "unit-1", "attempt": 1}
+    observation = _quality_observation(_quality_identity({"claim": claim}, "unit_share", spec), [report],
+                                       "2026-12-14T12:00:00+00:00")
+
+    summary = quality.of_receipts(RUN, [("land_unit_share", {"version": 2, "quality": observation})])
+
+    result, = summary["results"]
+    assert (summary["status"], result["status"], result["rows_checked"], result["rows_failed"]) == ("failed", "failed", 4, 2)

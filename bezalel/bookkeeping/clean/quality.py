@@ -43,6 +43,42 @@ def _history_timestamp(value) -> str:
     return value.astimezone(timezone.utc).isoformat(timespec="milliseconds")
 
 
+def _unit_results(run_id: str, step: str, reference: str, attempt: str, quality: dict) -> list[dict]:
+    """One result for each check a unit's version-2 quality receipt holds; none when it holds no check."""
+    outcomes = quality.get("checks")
+    if not isinstance(outcomes, dict) or not outcomes:
+        return []
+    results = []
+    for check, outcome in sorted(outcomes.items()):
+        if (not isinstance(outcome, dict) or outcome.get("failure_action") not in ("flag", "exception")
+                or not isinstance(outcome.get("kind"), str) or not outcome["kind"]
+                or type(outcome.get("rows_checked")) is not int or type(outcome.get("rows_failed")) is not int
+                or not 0 <= outcome["rows_failed"] <= outcome["rows_checked"] <= MAX_COUNT):
+            raise Blocked("Admitted silver quality receipt has malformed check counts")
+        results.append({"run_id": run_id, "step": step, "work_unit_ref": reference,
+                        "attempt": attempt, "table": quality.get("table"), "check": check,
+                        "kind": outcome.get("kind"), "failure_action": outcome["failure_action"],
+                        "observed_at": quality.get("observed_at"), "rows_checked": outcome["rows_checked"],
+                        "rows_failed": outcome["rows_failed"],
+                        "status": "failed" if outcome["rows_failed"] else "passed"})
+    return results
+
+
+def of_receipts(run_id: str, receipts: list[tuple[str, dict]]) -> dict:
+    """The quality summary of a run whose loader did every step: `receipts` are its (step, receipt) pairs, each a
+    silver landing receipt. A unit that carries a version-2 quality observation gives one result per check."""
+    results = []
+    for step, receipt in receipts:
+        quality = receipt.get("quality") if isinstance(receipt, dict) and receipt.get("version") == 2 else None
+        if not isinstance(quality, dict):
+            continue
+        if (quality.get("run_id"), quality.get("step")) != (run_id, step):
+            raise Blocked("A silver quality receipt names another run or step")
+        results += _unit_results(run_id, step, quality.get("work_unit_ref"), "1", quality)
+    return {"status": "failed" if any(r["rows_failed"] for r in results) else "passed", "run_id": run_id,
+            "results": results}
+
+
 def _aggregate_silver(bookkeeping, run_id: str) -> dict:
     """Return per-unit silver results plus a load summary; incomplete evidence is unknown."""
     run, config, _, expected_items = bookkeeping._frozen(run_id, block=False)
@@ -82,22 +118,12 @@ def _aggregate_silver(bookkeeping, run_id: str) -> dict:
         actual_identity = (quality.get("run_id"), quality.get("step"), quality.get("work_unit_ref"))
         if actual_identity != expected_identity:
             raise Blocked("Admitted silver quality receipt has a different run, step or unit")
-        outcomes = quality.get("checks")
-        if not isinstance(outcomes, dict) or not outcomes:
+        unit_results = _unit_results(run_id, step, expected_identity[2], attempt, quality)
+        if not unit_results:
             unknown_units.append({"step": step, "work_unit_ref": expected_identity[2]})
             continue
-        for check, outcome in sorted(outcomes.items()):
-            if (not isinstance(outcome, dict) or outcome.get("failure_action") not in ("flag", "exception")
-                    or not isinstance(outcome.get("kind"), str) or not outcome["kind"]
-                    or type(outcome.get("rows_checked")) is not int or type(outcome.get("rows_failed")) is not int
-                    or not 0 <= outcome["rows_failed"] <= outcome["rows_checked"] <= MAX_COUNT):
-                raise Blocked("Admitted silver quality receipt has malformed check counts")
-            result = {"run_id": run_id, "step": step, "work_unit_ref": expected_identity[2],
-                      "attempt": attempt, "table": quality.get("table"), "check": check,
-                      "kind": outcome.get("kind"), "failure_action": outcome["failure_action"],
-                      "observed_at": quality.get("observed_at"), "rows_checked": outcome["rows_checked"],
-                      "rows_failed": outcome["rows_failed"],
-                      "status": "failed" if outcome["rows_failed"] else "passed"}
+        for result in unit_results:
+            check = result["check"]
             results.append(result)
             key = (step, result["table"], check)
             total = totals.setdefault(key, {"step": step, "table": result["table"], "check": check,

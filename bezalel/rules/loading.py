@@ -117,6 +117,16 @@ def silver_specs(source: str, reading: dict, target: str) -> list[Path]:
 PREPARED = ("inputs", "prepare")
 
 
+def quality_line(answer: dict) -> str:
+    """What the load's check counts did in the catalog: results sent, and the registered rules that have none."""
+    text = f"  quality results sent to the catalog: {answer['sent']}"
+    if answer.get("note"):
+        text += f" ({answer['note']})"
+    if answer.get("missing"):
+        text += f"; no result for {len(answer['missing'])} registered rule(s): {', '.join(answer['missing'][:5])}"
+    return text
+
+
 class Loader:
     """One source's target over one capture, on the stores one environment folder names."""
 
@@ -211,6 +221,8 @@ class Loader:
         if state != "complete":
             raise RunStopped(f"Run {run_id} ended {state}, not complete; its checks: {final['run'].get('checks')}")
         self.say(f"  run {run_id} complete in {round((time.monotonic() - began) / 60, 1)} min")
+        if final.get("catalog_quality"):
+            self.say(quality_line(final["catalog_quality"]))
         return final
 
     def remove_files(self, run_id: str) -> None:

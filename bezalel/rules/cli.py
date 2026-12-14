@@ -91,7 +91,7 @@ def _run(args, kind: str, name: str, rules) -> dict:
                 raise Blocked("The run is of another source or target")
             from bezalel.rules.local import work_run
 
-            return work_run(book, args.work_run_id, workers=args.workers)
+            return work_run(book, args.work_run_id, workers=args.workers, root=Path(args.root))
         if not args.input_manifest or not args.input_sha256:
             raise Blocked("Submission requires an exact input manifest URI and hash")
         export = frozen.export(kind, name, Path(args.root))
