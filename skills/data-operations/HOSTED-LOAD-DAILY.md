@@ -53,3 +53,6 @@ An unchanged day's run prints `0 documents loaded` for every subpipeline; that p
 each day (over-processing: the Change Journal already shows what changed). Count rows before and after only when a Bookkeeping run shows unit rows
 for a day that should be unchanged, to find why the Journal did not skip them. `--finish` rebuilds the links on purpose and is left out of this proof.
 The daily-run runbook has the full procedure.
+
+## Close the run
+After a run ends (`SUCCEEDED`, or stopped with its subpipelines' state read), close it with one command: `skills/data-operations/scripts/daily_close.sh <run label>`. It publishes the run's quality results and statuses to the catalog (`aws-catalog.sh`), then prints each store's exact row counts, read as the diagnostic reader through the store layer (`row_counts.py`). Run it once per run: the counts are the day's record, so take them before the next run starts, and a large table is counted by a scan.
