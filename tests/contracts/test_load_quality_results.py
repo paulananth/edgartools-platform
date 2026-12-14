@@ -83,7 +83,7 @@ def test_a_load_with_no_catalog_configured_still_names_the_missing_rule(tmp_path
 
     answer = quality_publish.publish(rules, summary, {"unit_share"}, {})
 
-    assert answer == {"sent": 0, "missing": [], "certified_failing": [],
+    assert answer == {"sent": 0, "missing": [], "certified_failing": [], "certified_missing": [],
                       "note": "not published: no catalog address and token configured"}
 
 
@@ -189,3 +189,16 @@ def test_a_dataset_that_is_not_certified_is_not_in_the_report(tmp_path):
         {"share_not_negative": 3, "share_at_most_100": 0}))], [])
 
     assert quality_publish.publish(rules, summary, {"unit_share"}, {})["certified_failing"] == []
+
+
+def test_the_report_names_a_certified_dataset_rule_that_has_no_result(tmp_path):
+    rules = rules_with_two_checks(tmp_path)
+    (tmp_path / "sources" / "units" / "source.yaml").write_text(files.dumps({
+        "source": "units", "owner": "data-engineering-team", "certified": {
+            "approver": "data-engineering-team", "date": "2026-12-14", "words": ["Certify the unit tables"],
+            "tables": ["unit_share"]}}))
+    summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt({"share_not_negative": 0}))], [])
+
+    answer = quality_publish.publish(rules, summary, {"unit_share"}, {})
+
+    assert answer["certified_missing"] == ["unit_share.share_at_most_100"]

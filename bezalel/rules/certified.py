@@ -36,7 +36,8 @@ def refusals(body: dict, folder: Path, root: Path | None = None) -> list[str]:
     for table in entry["tables"]:
         spec = specs.get(table)
         if spec is None:
-            reasons.append(f"{table} is outside the exposure ceiling: it is no silver table of this source")
+            reasons.append(f"{table} is outside the exposure ceiling: it is no valid silver table of this source "
+                           "(or its silver spec is itself refused: run `rules check` on the spec)")
             continue
         reasons += _parts(table, spec, landed)
     return reasons
