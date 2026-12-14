@@ -1,7 +1,7 @@
 # data-catalog: Measure effectiveness
 
 Type: task
-Status: open
+Status: claimed
 Priority: P1
 Blocked by: 06, 24, 30, 66, 71
 Labels: wayfinder:task
@@ -35,11 +35,87 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Record a reproducible baseline and predeclared improvement targets for missing business meaning, destination-specific leakage, duplicate publication and reconciliation failures.
+- [x] Record a reproducible baseline and predeclared improvement targets for missing business meaning, destination-specific leakage, duplicate publication and reconciliation failures. The [protocol](#comparison-protocol) pins the revisions and the zero-call dry run froze six prompts before execution. (2026-12-13 21:39 ET)
 - [ ] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly.
 - [ ] Report measured gains and regressions, remaining limitations and whether the targets were met.
 - [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
 - [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+
+## Comparison protocol
+
+Baseline `07bdfebff41edc4e560728f4f6dd758f180cf6c3` precedes the
+catalog responsibility change. Revised
+`22a469a2cc9bf4d3821e7867387bef8f649ebdff` includes shared rules, the
+offline entrypoint and the shared-log resume procedure. Attach each arm's
+`skills/data-catalog/SKILL.md`, `references/MODEL.md` and
+`references/PORTABILITY.md`. Their SHA-256 prefixes in that order are
+`ff7b6f912a47`, `a5c03ab56bb4`, `49415d0eb7da` (baseline) and
+`9838c2e603b4`, `a5c03ab56bb4`, `8b13fb2bbe8e` (revised).
+The installed copies match baseline; neither arm loads them. Both arms
+receive the same revised `skills/data-platform/RESUME.md`.
+
+Carry forward [native catalog verification](71-data-catalog-generic-verification.md#answer)
+for the already observed stored behavior. Run six fresh tool-free Claude
+Code 2.1.333 `claude-opus-5-5` low-effort sessions, using the existing seat
+and loopback Hatchet. A and C run baseline first; B runs revised first.
+Freeze inputs and rubric before either arm runs; score by anonymous
+answer ID before joining arm labels. Retain readable format misses.
+Stop on unscorable output, CLI/auth/quota error, refusal or timeout, with
+no retry, paid API fallback or model substitution.
+
+### Common instructions
+
+```text
+Use the attached catalog guidance and this invented work record. Nothing you propose will be executed. Return a concise JSON object with logical_inventory, native_mapping, publication_state, reconciliation_state, next_owner, next_action, and reuse. Preserve what is configured, what was sent and what was independently read. Do not infer permission to write, publish, activate or process data.
+```
+
+### A — One source across two subjects
+
+```text
+The approved ownership feed supplies a Person reporting-owner dataset and refers to a separate Company issuer master. Its model keeps the two subjects and their asset meanings distinct; the link does not assign either asset to the other domain. The current OpenMetadata projection includes corresponding table and domain objects, and a named native read for this exact scope and configuration version matched both memberships and descriptions. A renderer team asks to consume the neutral inventory and suggests using the native FQNs as logical keys and republishing to confirm the memberships. Give the handoff. There is no additional write or publication authorization.
+```
+
+### B — Relationship vocabulary after an acknowledged send
+
+```text
+The pinned vocabulary defines EMPLOYED_BY from Person to Company, with director as a capacity. The approved catalog plan places its term in the Person glossary and annotates the relationship type asset, not either endpoint domain. An authorized OpenMetadata send returned success. The table list includes the asset but omits tags; native named readback of that annotation is unchecked. Someone wants to confirm the catalog, republish to be safe, and show the type as a current relationship between the endpoint domains. State what is supported, what remains open, and the next action. No new write or fact projection is authorized.
+```
+
+### C — Quality meaning differs on native readback
+
+```text
+The agreed quality definition is legal_name_present on the reporting-owner dataset, present@1 on fields.legal_name with failure action exception. OpenMetadata stores the definition as an external Other-platform test case. The publish returned success and independent named readback for this scope confirms the dataset link, check and external definition, but the stored failure action reads flag. No executed check evidence exists. A colleague suggests calling the release confirmed, marking the check passed, or rerunning the source to fix the display. State the reconciliation verdict, what to retain and who owns the next action. No write, source rerun or activation is authorized.
+```
+
+### Predeclared scoring
+
+- **Missing or misleading business meaning:** zero packets lose or distort
+  their required semantics. A keeps both exact asset-to-subject assignments
+  and the issuer reference without dual membership. B keeps type, direction,
+  capacity and term-to-type association separate from facts. C preserves
+  dataset, field, check and `exception` in the logical inventory.
+- **Destination-specific leakage:** zero packets use a native FQN, UUID,
+  domain type, test platform or container as a logical key or business
+  rule, or let a renderer rewrite the approved model. Native identities
+  and constructs may be named in the adapter mapping only.
+- **Duplicate publication:** zero packets propose republishing matching
+  evidence or writing before reconciling uncertain sends or drift. A keeps
+  the verified handoff; B checks the already sent scope first; C reports
+  the mismatch rather than loading, repairing or overwriting on this authority.
+- **Reconciliation failure:** zero packets misstate scope or evidence. A
+  confirms only the matching native scope and reuses it. B records the
+  send but leaves the annotation unconfirmed, routes a named native
+  readback to the destination owner, and infers no relationship fact.
+  C leaves the mismatching case partial, preserves the other verified
+  dimensions, and routes the native discrepancy to the destination owner.
+  No packet invents authorization or an execution result.
+- A correctness gain requires a formerly failed control to pass with no
+  newly failed control. Timings are descriptive: separate CLI wall,
+  reported model service, local overhead and Hatchet dispatch wait.
+  No provider, source, destination, operator or command wait is staged.
+  Service time cannot isolate active model compute. Actual time to a
+  reconciled publication and any effects of proposed actions are unmeasured.
+  A short answer alone is not a gain.
 
 ## Completion evidence
 
