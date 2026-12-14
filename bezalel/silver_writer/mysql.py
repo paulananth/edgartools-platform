@@ -101,7 +101,7 @@ def register(engine, spec, *, runtime_role):
             raise Blocked("Silver schema incomplete or differs from this build")
         catalog = registry("mysql")
         held = conn.execute(select(catalog.c.sha256, catalog.c.spec).where(catalog.c.table_name == name)).first()
-        if held and held.sha256 != checksum and specs.shape(held.spec) != specs.shape(spec):
+        if held and held.sha256 != checksum and specs.table_shape(held.spec) != specs.table_shape(spec):
             raise Blocked(f"silver.{name} holds another spec; a changed spec is registered as a new table")
         table = data_table(spec, "mysql")
         q = conn.dialect.identifier_preparer.quote_identifier
@@ -150,6 +150,11 @@ def register(engine, spec, *, runtime_role):
                 # Repair an interrupted CREATE INDEX or upgrade a populated table
                 # registered before partition indexes were installed.
                 partition.create(conn)
+        if held and specs.quality_columns(spec) and specs.QUALITY not in {c["name"] for c in inspect(conn).get_columns(name)}:
+            # The first checks of a table made without any: DDL commits implicitly, so the column is added before the spec is recorded.
+            from sqlalchemy.schema import CreateColumn
+            conn.execute(text("ALTER TABLE " + q(engine.url.database) + "." + q(name) + " ADD COLUMN "
+                              + str(CreateColumn(table.c[specs.QUALITY]).compile(dialect=conn.dialect))))
         if not held:
             # Table DDL commits implicitly. The registration becomes visible only
             # after physical storage exists; retries restore grants after a crash.

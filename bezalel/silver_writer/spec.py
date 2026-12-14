@@ -163,6 +163,12 @@ def shape(spec: dict) -> dict:
             "as_at": spec["time"]["as_at"]}
 
 
+def table_shape(spec: dict) -> dict:
+    """What a table holds: `shape` without its checks. A table made without checks gains its quality column when a spec
+    brings the first, so a spec changed only in its checks is one table."""
+    return {k: v for k, v in shape(spec).items() if k != "checks"}
+
+
 def describe_link(link: dict) -> str:
     """How a link finds its master, in words: the record key of a Dataset Contract, or an identifier."""
     kinds = " or ".join(link["kinds"])

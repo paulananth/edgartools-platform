@@ -115,7 +115,9 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
         table = f"silver.{q(name)}"
         if held and held.sha256 == digest:
             return {"table": name, "sha256": digest, "created": False, "same": True}
-        if held and specs.shape(held.spec) == specs.shape(spec):
+        if held and specs.table_shape(held.spec) == specs.table_shape(spec):
+            for column in specs.quality_columns(spec):
+                _ddl(conn, f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {q(column)} jsonb")
             _comments(conn, table, spec, digest)
             conn.execute(text("UPDATE silver.table_spec SET spec = CAST(:s AS jsonb), sha256 = :h WHERE table_name = :t"),
                          {"t": name, "s": canonical(spec), "h": digest})

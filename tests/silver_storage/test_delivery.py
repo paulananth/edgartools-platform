@@ -160,8 +160,8 @@ def test_context_rights_and_changed_registration(silver):
 
 
 def test_a_spec_changed_only_in_links_or_wording_keeps_its_table_and_a_changed_shape_is_refused(silver):
-    """Operator, 2026-11-28: "Compare table shape (Recommended)": links and words build no table, so a spec changed only
-    there, and a changed load mode, rewrite the recorded spec and its landed rows stay; a column, key, partition or check change is refused."""
+    """Links and words build no table, so a spec changed only there, and a changed load mode, rewrite the recorded spec and
+    its landed rows stay; a column, key or partition change is refused."""
     owner, runtime, role = silver
     first = a_spec(table="relinked_" + uuid4().hex[:10])
     register(owner, first, runtime_role=role)
@@ -185,11 +185,33 @@ def test_a_spec_changed_only_in_links_or_wording_keeps_its_table_and_a_changed_s
              "why": "Invented quality policy"}
     for shape in ({"partition": []}, {"key": ["visit_id", "visited_on"],   # a key column is never empty, so the key change also makes visited_on required
                    "columns": [{**c, "nullable": False} if c["name"] == "visited_on" else c for c in first["columns"]]},
-                  {"checks": [check]},
                   {"columns": [{**c, "type": "VARCHAR"} if c["name"] == "amount" else c for c in first["columns"]]},
                   {"columns": [{**c, "nullable": False} if c["name"] == "amount" else c for c in first["columns"]]}):
         with pytest.raises(Blocked, match="registered as a new table"):
             register(owner, {**relinked, **shape}, runtime_role=role)
+
+
+def test_a_changed_check_is_recorded_over_the_held_spec_and_adds_the_quality_column(silver):
+    """Checks add nothing a table holds but its quality column, so a spec changed only in its checks is recorded over the
+    held spec, on a table made without checks and on one made with them; a changed column is still refused."""
+    owner, runtime, role = silver
+    first = a_spec(table="checked_" + uuid4().hex[:10])   # made without checks: no quality column
+    register(owner, first, runtime_role=role)
+    sink = DatabaseSink(runtime)
+    land(sink, first["table"], rows())
+    check = {"id": "allowed", "check": "in_set", "column": "member_id", "values": ["invented-a"], "on_fail": "flag",
+             "why": "Invented quality policy"}
+    checked = {**first, "checks": [check]}
+    recorded = register(owner, checked, runtime_role=role)
+    assert (recorded["created"], recorded["same"]) == (False, False)
+    assert [r["quality"] for r in stored(runtime, checked)] == [None, None]   # landed rows keep their place, unflagged
+    assert land(sink, first["table"], rows())["quality"]["rows_flagged"] == 1   # the same rows, delivered again, are checked
+    assert [r["quality"] for r in stored(runtime, checked)] == [None, ["allowed"]]
+    other = {**checked, "checks": [{**check, "id": "allowed_b", "values": ["invented-b"]}]}
+    assert register(owner, other, runtime_role=role)["same"] is False   # a table that has the column takes changed checks too
+    with pytest.raises(Blocked, match="registered as a new table"):
+        register(owner, {**other, "columns": [{**c, "type": "VARCHAR"} if c["name"] == "amount" else c
+                                              for c in first["columns"]]}, runtime_role=role)
 
 
 def test_quality_and_configured_master_links(silver):
