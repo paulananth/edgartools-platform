@@ -163,7 +163,7 @@ capture.
 Advance only on exit zero and a receipt from that invocation. Keep it private; `--reuse <caller-retained receipt.json>` verifies the same task without re-profiling. Chat text is not a receipt.
 On refusal, keep the existing output and report the mismatch. Register a new task and output for changed captures or settings; compare against the approved baseline after approval. Advice alone needs no call.
 
-For a captured folder or read-only database input, use the profiler directly (a PostgreSQL address is `postgresql://`, with no driver suffix, and is refused when its login cannot read the system views: export each table to a CSV folder and profile that; pipe the log through a mask, since an error line can print the address).
+For a captured folder or read-only database input, use the profiler directly (a database input is attached by the profiler's own reader and is refused when its login cannot read the database's system catalogs: export each table to a CSV folder and profile that; pipe the log through a mask, since an error line can print the address).
 Run these commands from this skill's `scripts` folder:
 
 ```sh
