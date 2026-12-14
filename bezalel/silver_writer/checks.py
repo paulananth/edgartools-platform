@@ -3,9 +3,7 @@
 
 A spec may list `checks`. Each names its `id`, its `check` and the columns it
 reads, why it exists (`why`), and what a failure does (`on_fail`):
-- `flag` (operator, 2026-10-17: "Flag, land the row"): the row lands, and the
-  check's id is written in the row's `quality` column, so nothing is lost and a
-  reader can leave flagged rows out;
+- `flag`: the row lands, and the landing report counts it under the check's id, so nothing is lost;
 - `exception`: the row is not landed, and the landing report counts it.
 
 The checks:
@@ -39,7 +37,6 @@ from typing import Callable
 
 from bezalel.control_contract import Blocked
 
-QUALITY = "quality"  # the column a flagged row's check ids are written to
 ON_FAIL = ("flag", "exception")
 # Each check and the keys it takes beside id, check, why and on_fail.
 ARGUMENTS = {"identifier": {"column", "type"}, "in_set": {"column", "values"}, "one_value": {"column", "per"},
@@ -100,8 +97,7 @@ def check(spec: dict, names: list[str]) -> None:
 
 
 def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
-    """The delivery's rows with each flagged row's `quality`, without the rows an
-    exception refuses, and the count of rows each check flagged or refused."""
+    """The delivery's rows without the rows an exception refuses, and the count of rows each check flagged or refused."""
     checks = spec.get("checks") or []
     if not checks:
         return rows, {}
@@ -113,14 +109,11 @@ def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
         for number in fails:
             failed[number].append(item["id"])
     refusing = {c["id"] for c in checks if c["on_fail"] == "exception"}
-    kept, refused = [], 0
-    for row, ids in zip(rows, failed):
-        if refusing.intersection(ids):
-            refused += 1
-            continue
-        kept.append({**row, QUALITY: sorted(ids) or None})
+    refused_rows = [bool(refusing.intersection(ids)) for ids in failed]
+    kept = [row for row, gone in zip(rows, refused_rows) if not gone]
+    flagged = sum(1 for ids, gone in zip(failed, refused_rows) if ids and not gone)
     report = {"checks": {c["id"]: {"on_fail": c["on_fail"], "rows_failed": counts[c["id"]]} for c in checks},
-              "rows_checked": len(rows), "rows_flagged": sum(1 for row in kept if row[QUALITY]), "rows_refused": refused}
+              "rows_checked": len(rows), "rows_flagged": flagged, "rows_refused": sum(refused_rows)}
     return kept, report
 
 

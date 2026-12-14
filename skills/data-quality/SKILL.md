@@ -93,8 +93,8 @@ type it in its silver spec. Every other rule goes in the spec's `checks`
 (`docs/specs/profiling/findings.md`, section 6): `identifier` (a declared
 identifier type), `in_set`, `one_value` (one value per group, which carries
 a reference hierarchy's rule), `not_after` (a start is not after its end) and
-`reason_if_empty` (a value is empty exactly when its reason column is filled). A row failing a `flag` check lands with the
-check's id in its `quality` column; `exception` keeps it out. Measure each check on the delivery first,
+`reason_if_empty` (a value is empty exactly when its reason column is filled). A row failing a `flag` check lands and the
+landing report counts it (a DQ check adds no column to the table); `exception` keeps it out. Measure each check on the delivery first,
 with the writer's own code (`bezalel.silver_writer.checks.run`), and
 write each count in the check's comment; a check that flags rows the source
 gives on purpose is no check. A rule none of the three carries is new code:

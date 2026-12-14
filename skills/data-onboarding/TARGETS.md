@@ -143,9 +143,10 @@ Every step says what differs for each target.
     regenerate `profile.yaml` (**plan-parts**), so the catalog shows the table
     that is registered.
   - **Its checks are in the spec.** The data-quality skill writes them into
-    the spec's `checks`; a failing row lands flagged in its `quality` column. The checks are part of the table's shape:
-    write them before the table is first registered, since a store that holds the table refuses a spec with changed
-    `checks:` and registers it as a new table. Before an identifier check, count what it flags on a real delivery: a filers'
+    the spec's `checks`; a failing row lands and the landing report counts it, and a DQ check adds no column to the table.
+    Checks may be added or changed on a table a store holds: register the spec again before the next load, and files already
+    processed are skipped until they are loaded again with `--force`, since a checks change is not in their processing
+    identity. Before an identifier check, count what it flags on a real delivery: a filers'
     stand-in for none ("N/A") is nulled in the reader (`null_if`) so the check flags only real failures, and a stand-in that is
     part of the table's key cannot be nulled, so leave that column out.
   - **A table built from other silver tables declares its build in the spec**
@@ -240,12 +241,13 @@ Every step says what differs for each target.
   `bezalel silver init --runtime-role <runtime login>` once, and
   `bezalel silver register sources/<source>/silver-<table>.yaml --runtime-role <runtime login>`
   for the table (or `register <findings.yaml> --part <part>`). A spec changed
-  only in its links or words is recorded over the held one; any other changed
+  only in its links, words, load mode or DQ checks is recorded over the held one; any other changed
   spec is refused for a registered table: register it as a new table.
   `bezalel load` creates no table: it checks each table it writes
   (`silver created <spec>`, with the runtime login) and stops when one is missing
   or holds another spec. Register a new source's tables once, before its first load.
-  MySQL uses the same spec. A store `silver register` refuses runs on
+  MySQL uses the same spec, and stages a delivery in a table named from the spec's shape and made at registration, so a MySQL
+  store registers its specs again when the shape definition changes: a load issues no DDL. A store `silver register` refuses runs on
   another database: never hand-write `CREATE TABLE`.
   2. A target lands a table through a `silver.land` step (`requires` the reading
      and the merge whose masters the rows link to; `input: {keys: {table, silver}}`;

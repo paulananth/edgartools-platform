@@ -331,8 +331,8 @@ checks:                         # optional; data-onboarding writes them
 ```
 
 `checks` run on each delivery as it lands (ticket 105; operator, 2026-10-17:
-"Flag, land the row"). A row failing a `flag` check lands with the check's id
-in its `quality` column (jsonb, added by the writer); a row failing an
+"Flag, land the row"). A row failing a `flag` check lands and the landing report
+counts it under the check's id (a DQ check adds no column); a row failing an
 `exception` check is not landed. `one_value` holds within the delivery: rows
 sharing a `per` value hold one value of `column`, and a row whose value is not
 the group's most common one is flagged (on a tie, the whole group). An empty

@@ -73,7 +73,7 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
     """Create the table a spec describes, with a comment on it and every column,
     and record the spec. The result says whether the table was created, and whether the store already held this
     spec (`same`). The same spec again changes nothing; a spec of the same
-    shape (`specs.shape`: only its links, words or load mode differ) is recorded over the held
+    shape (`specs.shape`: only its links, words, DQ checks or load mode differ) is recorded over the held
     one with its comments; any other changed spec for a registered table is
     refused: register it as a new table."""
     sets_up(engine, "silver")
@@ -126,7 +126,6 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
             raise Blocked(f"silver.{name} exists without a registered spec; refusing to adopt it")
         lines = [f"{q(c['name'])} {postgres(specs.silver_type(c['type']))}{'' if c['nullable'] else ' NOT NULL'}"
                  for c in spec["columns"]]
-        lines += [f"{q(c)} jsonb" for c in specs.quality_columns(spec)]
         lines += [f"{q(c)} timestamp with time zone NOT NULL" for c in specs.added_time(spec)]
         lines.append(f"PRIMARY KEY ({', '.join(q(k) for k in spec['key'])})")
         _ddl(conn, f"CREATE TABLE {table} ({', '.join(lines)})")
@@ -151,11 +150,6 @@ def _comments(conn, table: str, spec: dict, digest: str) -> None:
         if c.get("sensitivity") not in (None, "none"):
             words += f" Sensitivity: {c['sensitivity']}."
         _comment(conn, f"COLUMN {table}.{q(c['name'])}", words)
-    for c in specs.quality_columns(spec):
-        flags = [k for k in spec["checks"] if k["on_fail"] == "flag"]
-        _comment(conn, f"COLUMN {table}.{q(c)}", "The data quality checks this row failed, by id (each "
-                 "flagged, the row still landed); empty when it passed every one. Checks: " + ("; ".join(
-                     f"{k['id']}: {k['why']}" for k in flags) or "none flag") + ".")
     for c in specs.added_time(spec):
         _comment(conn, f"COLUMN {table}.{q(c)}", "When the row's delivered values were last written (the as-at "
                  "time); filling an MDM id later does not change it.")

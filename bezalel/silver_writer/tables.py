@@ -143,7 +143,6 @@ def data_table(spec, dialect, *, temporary=None):
     metadata = MetaData(schema=None if temporary else silver_schema(dialect))
     columns = [Column(c["name"], logical_type(c["type"], dialect), nullable=c["nullable"])
                for c in spec["columns"]]
-    columns += [Column(c, SilverJSON()) for c in specs.quality_columns(spec)]
     if not temporary:
         columns += [Column(c, UTCDateTime(), nullable=False) for c in specs.added_time(spec)]
     table = Table(temporary or spec["table"], metadata, *columns,

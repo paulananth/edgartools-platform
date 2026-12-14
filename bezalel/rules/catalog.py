@@ -218,9 +218,6 @@ def _registered(source: str, spec: dict) -> dict:
         about += [f"Data quality: {c}." for c in checks.get(column["name"], [])]
         columns.append({"name": column["name"], "dataType": TYPES.get(str(column["type"]).upper(), TEXT),
                         "description": " ".join(a for a in about if a)})
-    columns += [{"name": name, "dataType": TEXT, "description": "The data quality checks this row failed, by id "
-                 "(each flagged, the row still landed); empty when it passed every one."}
-                for name in silver_spec.quality_columns(spec)]
     columns += [{"name": name, "dataType": "TIMESTAMP", "description": "When the row's delivered values were last "
                  "written (the as-at time)."} for name in silver_spec.added_time(spec)]
     if [c["name"] for c in columns] != silver_spec.columns(spec):
