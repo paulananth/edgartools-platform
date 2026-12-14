@@ -1,0 +1,81 @@
+"""The destination-neutral inventory is made from the rules alone, versioned by the rules digest, and the catalog
+plan reads it; invented data for the shape, the real rules for the equality."""
+from bezalel.rules import catalog, files, inventory
+from tests.contracts.test_certified_entry import ENTRY, project, spec
+
+
+def rules_for(tmp_path, **options):
+    """The rules folder of an invented source, and its source document as read (a target's steps need not run here)."""
+    body, folder, rules = project(tmp_path, **options)
+    body = {**body, "acquisition": {"feeds": {"daily": {"family": "visits"}}}}
+    (folder / "source.yaml").write_text(files.dumps({**body, "bookkeeping": None} if False else body))
+    (rules / "merge").mkdir(exist_ok=True)
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    return rules, {folder / "source.yaml": body}
+
+
+def test_a_source_becomes_a_dataset_with_its_parts_and_the_inventory_is_versioned_by_the_rules_digest(tmp_path):
+    rules, bodies = rules_for(tmp_path)
+
+    found = inventory.build(rules, bodies)
+
+    assert found["version"] == inventory.rules_digest(rules)
+    dataset, = found["datasets"]
+    assert (dataset["key"], dataset["owner"], dataset["certified"]) == ("visits", "data-engineering-team", ENTRY)
+    assert dataset["exposure"] == {"layer": "silver", "within_ceiling": True}
+    table, = dataset["tables"]
+    assert (table["name"], table["description"], table["landed_by"]) == ("visit_row", "One visit.", ["silver"])
+    assert [(c["name"], c["definition"], c["sensitivity"]) for c in table["columns"]] == [
+        ("visit_id", "The visit.", "none"), ("share", "A share.", "none")]
+    assert table["quality_rules"] == [{"id": "share_not_negative", "kind": "at_least", "failure_action": "flag",
+                                       "why": "A share is never below nothing.", "case": "visit_row.share_not_negative",
+                                       "column": "share"}]
+
+
+def test_a_new_source_enters_by_adding_its_files_and_the_version_changes(tmp_path):
+    rules, bodies = rules_for(tmp_path)
+    before = inventory.build(rules, bodies)
+    other = rules.parent / "sources" / "labs"
+    other.mkdir(parents=True)
+    (other / "source.yaml").write_text(files.dumps({"source": "labs"}))
+
+    after = inventory.build(rules, {**bodies, other / "source.yaml": {"source": "labs"}})
+
+    assert [d["key"] for d in after["datasets"]] == ["labs", "visits"]
+    assert after["version"] != before["version"]
+    assert next(d for d in after["datasets"] if d["key"] == "labs")["owner"] is None
+
+
+def test_the_catalog_plan_publishes_the_owner_and_the_certified_tables_the_inventory_holds(tmp_path):
+    rules, bodies = rules_for(tmp_path, landed=False)
+    found = inventory.build(rules, bodies)
+    plan = catalog.plan(rules)
+
+    owned = {s["name"] for s in plan["schemas"] if s.get("owner")}
+    assert owned == {d["key"] for d in found["datasets"] if d["owner"]}
+    assert plan["certified_tables"] == sorted(t for d in found["datasets"] if d["certified"] for t in d["certified"]["tables"])
+
+
+def test_every_silver_rule_the_inventory_holds_is_a_case_the_catalog_publishes_and_the_reverse_on_the_real_rules():
+    found = inventory.build()
+    plan = catalog.plan()
+
+    held = {rule["case"] for dataset in found["datasets"] for table in dataset["tables"] for rule in table["quality_rules"]}
+    silver = {case["name"] for case in plan["quality_cases"]
+              if case["entityLink"].startswith("<#E::table::edgartools-rules.silver.")}
+    assert held and held == silver
+    assert {d["key"] for d in found["datasets"]} == {s["name"] for s in plan["schemas"]
+                                                    if s["database"] == "edgartools-rules.sources"}
+    assert all(d["owner"] == "data-engineering-team" for d in found["datasets"])
+
+
+def test_a_table_a_data_product_names_carries_that_products_domain_and_the_catalog_publishes_it():
+    held = inventory.build()
+    plan = catalog.plan()
+    published = {item["table"]: set(item["domains"]) for item in plan["memberships"]}
+
+    configured = {(d["key"], t["name"]): t["domains"] for d in held["datasets"] for t in d["tables"] if t["domains"]}
+
+    assert configured
+    for (source, table), domains in configured.items():
+        assert set(domains) <= published[f"{catalog.fqn(catalog.SERVICE, catalog.SILVER, source)}.{table}"]

@@ -108,6 +108,21 @@ def _run(args, kind: str, name: str, rules) -> dict:
         book.close()
 
 
+def _inventory(args) -> int:
+    """The inventory every destination reads, from the rules files alone; with `--odcs SOURCE TABLE`, one table of it as
+    an Open Data Contract Standard contract."""
+    from . import inventory, odcs
+
+    held = inventory.build(Path(args.root))
+    try:
+        found = odcs.export(held, *args.odcs) if args.odcs else held
+    except KeyError as error:
+        print(f"refused: {error.args[0]}", file=sys.stderr)
+        return 2
+    print(json.dumps(found, indent=2, sort_keys=True))
+    return 0
+
+
 def _mapdoc(args):
     """The Mapping Documents, from the rules files alone (no database). Plain
     text, not JSON: stewards read it, and `diff` goes into a pull request."""
@@ -644,6 +659,12 @@ def register(subparsers):
     mapping.add_argument("--only", help="One source, kind, standalone pipeline or relationships")
     mapping.add_argument("--root", default=str(files.ROOT))
     mapping.set_defaults(handler=_mapdoc)
+    held = commands.add_parser(
+        "inventory", help="The inventory every destination reads, made from the rules files (no file holds it)")
+    held.add_argument("--odcs", nargs=2, metavar=("SOURCE", "TABLE"),
+                      help="One table of the inventory as an Open Data Contract Standard contract")
+    held.add_argument("--root", default=str(files.ROOT))
+    held.set_defaults(handler=_inventory)
     catalog = commands.add_parser(
         "catalog", help="The Data Catalog (OpenMetadata), published one way from the rules files")
     catalog.add_argument("action", choices=("plan", "publish", "check", "status"),
