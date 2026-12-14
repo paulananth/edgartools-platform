@@ -2077,6 +2077,13 @@ def verify(plan: dict, call: Call, results: dict | None = None) -> dict:
     for name in _silver_tables(plan):
         if (_certified_index(call, name) is not None) != (name in wanted):
             differences.append(name + (": missing tag " if name in wanted else ": holds tag not in the rules ") + CERTIFIED_TAG)
+    signed_off = set(plan.get("certified_tables") or [])
+    for case in plan.get("quality_cases") or []:  # a Certified dataset's rule has a result: one that never ran is a gap
+        if case["name"].partition(".")[0] in signed_off:
+            held = call("GET", "/dataQuality/testCases/name/" + escape(_case_fqn(case), safe=""),
+                        params={"fields": "testCaseResult"}) or {}
+            if not held.get("testCaseResult"):
+                differences.append(_case_fqn(case) + ": Certified dataset rule has no result")
     for mark in plan.get("certifications") or []:
         held = call("GET", f"/tables/name/{escape(mark['table'], safe='')}", params={"fields": "certification"}) or {}
         if ((held.get("certification") or {}).get("tagLabel") or {}).get("tagFQN") != mark["tag"]:

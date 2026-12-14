@@ -175,3 +175,61 @@ def test_a_table_that_is_no_longer_certified_loses_the_tag_and_the_gold_and_silv
                                           server.entities["/tables", "edgartools-rules.silver.units.unit_share"]["tags"]]
     assert catalog.verify(uncertified, server)["ok"]
     assert uncertified["certifications"] == planned(tmp_path, {**ENTRY, "tables": ["unit_share"]})["certifications"]
+
+
+class WithCases(Tagged):
+    """The server also keeps test cases and the latest result posted to each."""
+
+    RESULTS = "/dataQuality/testCases/testCaseResults/"
+
+    def __init__(self):
+        super().__init__()
+        self.cases = {}
+
+    def __call__(self, method, path, body=None, params=None):
+        from urllib.parse import unquote
+
+        from bezalel.rules import catalog
+
+        if method == "PUT" and path == "/dataQuality/testCases":
+            name = catalog._case_fqn(body)
+            self.cases[name] = {**body, "fullyQualifiedName": name, "id": name}
+            return self.cases[name]
+        if method == "GET" and path.startswith("/dataQuality/testCases/name/"):
+            return self.cases.get(unquote(path.split("/name/", 1)[1]))
+        if method == "POST" and path.startswith(self.RESULTS):
+            self.cases[unquote(path[len(self.RESULTS):])]["testCaseResult"] = body
+            return body
+        if path.startswith(self.RESULTS):
+            return {"data": []}
+        return super().__call__(method, path, body, params)
+
+
+def test_a_certified_datasets_rule_with_no_result_fails_the_read_back_and_a_result_clears_it(tmp_path):
+    from bezalel.rules import catalog
+
+    plan = {**planned(tmp_path, {**ENTRY, "tables": ["unit_share"]})}
+    plan["quality_cases"] = catalog.plan(tmp_path / "rules")["quality_cases"]
+    plan["quality_definitions"] = catalog.plan(tmp_path / "rules")["quality_definitions"]
+    server = WithCases()
+    catalog.publish(plan, server)
+
+    without = catalog.verify(plan, server)
+    assert not without["ok"]
+    assert any("unit_share.share_not_negative" in line and "no result" in line for line in without["differences"])
+
+    case, = plan["quality_cases"]
+    server("POST", WithCases.RESULTS + catalog._case_fqn(case).replace('"', "%22"), {"timestamp": 1, "testCaseStatus": "Success"})
+    assert catalog.verify(plan, server)["ok"]
+
+
+def test_an_uncertified_datasets_rule_with_no_result_is_not_a_difference(tmp_path):
+    from bezalel.rules import catalog
+
+    plan = planned(tmp_path, None)
+    plan["quality_cases"] = catalog.plan(tmp_path / "rules")["quality_cases"]
+    plan["quality_definitions"] = catalog.plan(tmp_path / "rules")["quality_definitions"]
+    server = WithCases()
+    catalog.publish(plan, server)
+
+    assert catalog.verify(plan, server)["ok"]
