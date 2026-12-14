@@ -389,9 +389,11 @@ A change worth a check becomes a check here (**plan**), not a note.
 
 ## Check kinds: what outside standards add (DataKitchen TestGen)
 
-Research note: `docs/research/datakitchen-testgen-test-types-2026-11-02.md` (the
-open-source TestGen repository, 89 test types, each one declarative file).
-Use these ideas for platform checks. To add native TestGen drafts in an approved
+Research notes: `docs/research/datakitchen-testgen-test-types-2026-11-02.md` (the
+open-source TestGen repository, 89 test types, each one declarative file) and
+`docs/research/datakitchen-testgen-generation-2026-12-14.md` (how a profile selects them).
+Use these ideas for platform checks. To choose checks from a profile, follow
+[Choose checks from a profile](GENERATE.md). To add native TestGen drafts in an approved
 test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen).
 
 - **A check is a rule, never code.** Each check is a row in the rules file
