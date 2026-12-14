@@ -1,7 +1,7 @@
 # data-catalog: Make progress resumable
 
 Type: task
-Status: open
+Status: claimed
 Priority: P1
 Blocked by: 04, 22, 28, 64, 69
 Labels: wayfinder:task
@@ -35,11 +35,66 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Specify resume, invalidate and blocked conditions for expected asset inventory, business definitions, destination selection and publication versus reconciliation status.
-- [ ] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action.
-- [ ] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work.
+- [x] Specify resume, invalidate and blocked conditions for expected asset inventory, business definitions, destination selection and publication versus reconciliation status. [Resume a publication](../../../skills/data-catalog/SKILL.md#resume-a-publication) ties each claim to its scope and evidence in the shared source log. (2026-12-13 20:36 ET)
+- [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. The [walkthrough](#ownership-resume-walkthrough) selected OpenMetadata readback after the staged send. (2026-12-13 20:36 ET)
+- [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. The same walkthrough checked the unchanged route, a changed quality input and a changed destination mapping. (2026-12-13 20:36 ET)
 - [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
-- [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
+- [x] Learning → skill: [Resume a publication](../../../skills/data-catalog/SKILL.md#resume-a-publication) sends an unconfirmed or uncertain send to the destination's readback before considering any resend. Verified by the staged walkthrough. (2026-12-13 20:36 ET)
+
+## Answer
+
+Reuse Data Platform's [single Resume record](../../../skills/data-platform/RESUME.md#the-record)
+in the existing source log. Catalog `Phase` references the scoped logical
+inventory and definitions, their configuration and governed evidence,
+the selected destination identity and mapping, and separate plan, send
+and native readback artifacts. Each completed item supplies the scope and
+hashes it depended on. Record the first unfinished action with its owner.
+A sent projection is not a confirmed one.
+
+When the business inputs differ, reopen the affected inventory and its
+dependent projection. When only the destination or its mapping changes,
+retain the unchanged inventory and reopen native qualification and
+reconciliation. Block on a missing required artifact, unknown destination
+state that cannot be read, or missing authority for the next action. Keep
+the unfinished item and its owner visible. Plan, proof and resume do not
+grant approval to write.
+
+### Ownership resume walkthrough
+
+Stage a stop using [the Ownership plan](69-data-catalog-entrypoint.md#ownership-walkthrough)
+and [the prior metadata trace](67-data-catalog-responsibility.md#ownership-trace)
+as scope references. The fixture assumes a reviewed inventory and an
+acknowledged send to an invented local OpenMetadata 2.0.7 destination.
+This send is staged, not a retained live receipt. Its independent
+readback is unchecked. The logical scope contains the Person
+reporting-owner dataset, Company issuer master, `EMPLOYED_BY` type,
+`legal_name_present` definition and the Silver and Journal output paths.
+The proof used the checked-in [quality configuration](../../../arks/finance/sources/sec.ownership/quality.yaml)
+as the input reference (SHA-256 `3a38c7df9b7c…`) and a staged destination
+mapping (SHA-256 `9fc4d4608c5d…`).
+
+| Evidence at resume | First unfinished action and what is carried forward |
+| --- | --- |
+| Quality input and destination mapping match. Inventory, qualification and send are checked. | **OpenMetadata:** read back the sent Ownership scope. Carry the inventory, plan, qualification and send. Skip all three completed stages; do not resend or claim readback. |
+| The quality input bytes differ in the fixture. | **Data Catalog:** reopen the affected inventory and plan. The old case evidence cannot confirm the changed definition; retain the independent, unchanged metadata and its proof. |
+| Only the destination mapping differs in the fixture. | **OpenMetadata:** qualify the changed projection. Carry the logical inventory and its approved meaning. The earlier send and readback apply only to their own mapping. |
+| The saved inventory is missing, or readback for the sent scope is unavailable. | Document-only trace: the missing inventory blocks the dependent handoff at Data Catalog; unavailable native readback leaves reconciliation unchecked with OpenMetadata. Neither is authority to resend. |
+
+Loopback Hatchet run `5b9ef551-3c1c-4c09-b6ad-46469016df81` compared
+actual SHA-256 inputs and ran `bezalel plan route --request -` for the
+first three rows via the repository's console entrypoint. All three
+routes matched. The CLI selects one owner and action from supplied
+ordered evidence; it does not authenticate a receipt or perform the
+action. Network access was denied in the CLI processes. No catalog or
+source operation ran, no source bytes changed, and there is no separate
+catalog state store.
+
+Repository baseline `f1b99b644`; the installed entrypoint and portability
+reference differ and the model reference matches. The exact business
+meaning moves remain with
+[Move the business-meaning passages out of the openmetadata skill](../../catalog-skill-routing/issues/02-move-business-meaning-out-of-the-openmetadata-skill.md).
+Access audit: not applicable; no role, login, grant, credential,
+connection or audited setting changed.
 
 ## Completion evidence
 
