@@ -31,15 +31,15 @@ def refusals(body: dict, folder: Path, root: Path | None = None) -> list[str]:
     if not body.get("owner"):
         reasons.append("certified needs an owner entry")
     reasons += _ceiling(root or files.ROOT)
-    specs = _specs(folder)
-    landed = _landed(body)
+    specs = silver_specs(folder)
+    lands = landed(body)
     for table in entry["tables"]:
         spec = specs.get(table)
         if spec is None:
             reasons.append(f"{table} is outside the exposure ceiling: it is no valid silver table of this source "
                            "(or its silver spec is itself refused: run `rules check` on the spec)")
             continue
-        reasons += _parts(table, spec, landed)
+        reasons += _parts(table, spec, lands)
     return reasons
 
 
@@ -68,16 +68,23 @@ def _form(entry) -> list[str]:
     return reasons
 
 
-def _ceiling(root: Path) -> list[str]:
-    path = Path(root).parent / CEILING
+def ceiling_layers(root: Path) -> set[str] | None:
+    """The layers the exposure ceiling lets leave the stores, or none when the file is missing or unreadable."""
     try:
-        layers = (files.load(path) or {}).get("layers") or {}
+        return set((files.load(Path(root).parent / CEILING) or {}).get("layers") or {})
     except (OSError, files.RulesFileError):
+        return None
+
+
+def _ceiling(root: Path) -> list[str]:
+    layers = ceiling_layers(root)
+    if layers is None:
         return ["the exposure ceiling file is missing or unreadable"]
     return [] if "silver" in layers else ["silver is outside the exposure ceiling"]
 
 
-def _specs(folder: Path) -> dict[str, dict]:
+def silver_specs(folder: Path) -> dict[str, dict]:
+    """A source's silver specs by table name; a spec file its own check refuses is left out."""
     from bezalel.control_contract import Blocked
     from bezalel.silver_writer.cli import spec_file
 
@@ -91,7 +98,7 @@ def _specs(folder: Path) -> dict[str, dict]:
     return found
 
 
-def _landed(value) -> set[str]:
+def landed(value) -> set[str]:
     """The silver tables a source's targets land (`land: {silver: <table>}`), wherever they sit in its steps."""
     found: set[str] = set()
     if isinstance(value, dict):
@@ -99,10 +106,10 @@ def _landed(value) -> set[str]:
         if isinstance(land, dict) and isinstance(land.get("silver"), str):
             found.add(land["silver"])
         for inner in value.values():
-            found |= _landed(inner)
+            found |= landed(inner)
     elif isinstance(value, list):
         for inner in value:
-            found |= _landed(inner)
+            found |= landed(inner)
     return found
 
 
