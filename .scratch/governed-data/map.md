@@ -19,6 +19,7 @@ A decided design (a spec to hand off) for how Bezalel, OpenMetadata and AutoOnto
 ## Decisions so far
 
 - [The research fact base](issues/01-what-the-primary-sources-say.md): what OpenMetadata, AutoOntology, ODCS and OpenLineage document, and what they do not; ten open decisions that the tickets below take up.
+- [The contract Bezalel publishes to both consumers](issues/02-the-contract-bezalel-publishes.md): Bezalel's own inventory is the contract, derived from the rules and versioned by the rules digest; ODCS is an optional export because it cannot hold certification, lineage, quality results or exposure.
 
 ## Not yet specified
 
