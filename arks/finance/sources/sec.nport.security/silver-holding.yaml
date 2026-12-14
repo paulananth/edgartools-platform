@@ -167,4 +167,4 @@ why: >-
   MDM record of its own. Append, since a filed holding never changes.
 # No checks: the CUSIP and ISIN they checked are the Security's,
 # checked by its Dataset Contract.
-checks: []
+dq_checks: []

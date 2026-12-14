@@ -5,7 +5,7 @@
 version: sec-thirteenf-security-quality-v2
 quality:
   sec.thirteenf.securities.v2:
-    checks:
+    dq_checks:
     # A CUSIP failing its check digit is flagged for a steward, and the Security is mastered by the value as filed
     # (the adapter sets the CUSIP aside; operator, 2026-11-10).
     - id: cusip_check_digit

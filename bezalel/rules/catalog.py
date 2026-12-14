@@ -209,7 +209,7 @@ def _registered(source: str, spec: dict) -> dict:
     column its checks write and the load time it adds (`silver_spec.columns`)."""
     spec = silver_spec.check(spec)
     checks = defaultdict(list)
-    for check in spec.get("checks") or []:
+    for check in spec.get("dq_checks") or []:
         checks[check.get("column")].append(f"{check['id']} ({check['on_fail']}): {check['why']}")
     columns = []
     for column in spec["columns"]:
@@ -1000,7 +1000,7 @@ def _quality(root: Path, tables: list[dict], kinds: dict, sources: dict[Path, di
                 continue
             columns = {column["name"] for column in table["columns"]}
             version, rules_path = quality.get("version") or "", _location(root, path.parent.joinpath("quality.yaml"))
-            for kind, key in (("check", "checks"), ("fix", "fixes")):
+            for kind, key in (("check", "dq_checks"), ("fix", "fixes")):
                 for rule in quality.get(key) or []:
                     cases.append(_quality_case(table_name, columns, code, kind, rule, version, rules_path))
     for path, spec in _silver_specs(root):
@@ -1010,7 +1010,7 @@ def _quality(root: Path, tables: list[dict], kinds: dict, sources: dict[Path, di
             continue
         columns = {column["name"] for column in table["columns"]}
         rules_path = _location(root, path)
-        for rule in spec.get("checks") or []:
+        for rule in spec.get("dq_checks") or []:
             cases.append(_quality_case(table_name, columns, spec["table"], "check", rule, "", rules_path))
     definitions = [
         {"name": "edgartools-configured-table-check", "displayName": "Configured table check",

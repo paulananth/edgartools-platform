@@ -122,7 +122,7 @@ def _quality_identity(envelope: dict, table: str, spec: dict) -> dict:
     unit_ref = hashlib.sha256(binding).hexdigest()[:24]
     return {"run_id": claim["run_id"], "step": claim["step"], "work_unit_ref": unit_ref, "table": table,
             "checks": [{"id": item["id"], "kind": item["check"], "failure_action": item["on_fail"]}
-                       for item in spec.get("checks") or []]}
+                       for item in spec.get("dq_checks") or []]}
 
 
 def _quality_observation(identity: dict, reports: list[dict], at: str) -> dict:

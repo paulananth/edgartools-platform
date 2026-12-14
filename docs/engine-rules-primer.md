@@ -364,7 +364,7 @@ Example fragment for an existing Dataset Contract `example.records.v1`:
 version: example-quality-v1
 quality:
   example.records.v1:
-    checks:
+    dq_checks:
     - id: name_required
       test: present@1
       value: fields.name

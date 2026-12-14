@@ -143,7 +143,7 @@ Every step says what differs for each target.
     regenerate `profile.yaml` (**plan-parts**), so the catalog shows the table
     that is registered.
   - **Its checks are in the spec.** The data-quality skill writes them into
-    the spec's `checks`; a failing row lands and the landing report counts it, and a DQ check adds no column to the table.
+    the spec's `dq_checks`; a failing row lands and the landing report counts it, and a DQ check adds no column to the table.
     Checks may be added or changed on a table a store holds: register the spec again before the next load, and files already
     processed are skipped until they are loaded again with `--force`, since a checks change is not in their processing
     identity. Before an identifier check, count what it flags on a real delivery: a filers'

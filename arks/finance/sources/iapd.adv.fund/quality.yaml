@@ -4,7 +4,7 @@
 version: iapd-adv-fund-quality-v1
 quality:
   iapd.adv.fund.v1:
-    checks:
+    dq_checks:
     - id: fund_name_present
       test: present@1
       value: fields.name

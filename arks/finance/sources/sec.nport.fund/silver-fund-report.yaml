@@ -374,4 +374,4 @@ partition:
 load_mode: upsert
 why: Reports are financial observations, not master attributes. The accession preserves each
   filing; later observations of the same accession update it without duplicating the filing.
-checks: []
+dq_checks: []

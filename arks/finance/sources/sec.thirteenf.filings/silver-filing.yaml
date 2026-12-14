@@ -71,7 +71,7 @@ why: >-
   A filing is transaction data: one row per 13F report, keyed by its accession number. It links to the
   manager's Company by a join on master_binding, so no record of its own goes through the Merge Stage. Upsert: the SEC restates a filing's acceptance
   time and primary document between captures, so the same key arrives changed and an append table refuses it.
-checks:
+dq_checks:
 - id: report_date_not_after_filing_date
   check: not_after
   column: report_date

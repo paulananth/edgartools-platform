@@ -8,7 +8,7 @@
 version: sec-ownership-quality-v2
 quality:
   sec.ownership.reporting_owner.v1:
-    checks:
+    dq_checks:
     - id: legal_name_present
       test: present@1
       value: fields.legal_name

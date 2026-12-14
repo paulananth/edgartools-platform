@@ -207,7 +207,7 @@ def batch_input(
         records_expected = len(result) + len(deferred)
         checks = {item["id"]: {"kind": item["test"], "failure_action": item["on_fail"],
                                "rows_checked": 0, "rows_failed": 0}
-                  for item in block.get("checks") or []}
+                  for item in block.get("dq_checks") or []}
         # The same shared quality contract runs for every source adapter. Outcomes
         # travel in assertion/deferred provenance so a journal replay can reproduce
         # the receipt from the immutable prepared member and its registered reading.

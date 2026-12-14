@@ -2,7 +2,7 @@ version: nport-subfund-2026-11-06.provisional-file-date
 quality:
   sec.nport.fund.v1:
     fixes: []
-    checks:
+    dq_checks:
     # Approved provisional filing observation: flag the missing authoritative
     # inception date, while permitting the relationship to be mastered.
     - id: subfund_start_is_authoritative

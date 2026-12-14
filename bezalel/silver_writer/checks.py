@@ -1,7 +1,7 @@
 """A silver table's data quality checks, run on each delivery as it lands
 (rebuild priorities ticket 105).
 
-A spec may list `checks`. Each names its `id`, its `check` and the columns it
+A spec may list `dq_checks`. Each names its `id`, its `check` and the columns it
 reads, why it exists (`why`), and what a failure does (`on_fail`):
 - `flag`: the row lands, and the landing report counts it under the check's id, so nothing is lost;
 - `exception`: the row is not landed, and the landing report counts it.
@@ -52,7 +52,7 @@ def check(spec: dict, names: list[str]) -> None:
     seen = set()
     types = {c["name"]: c["type"] for c in spec["columns"]}
     keys = "; ".join(f"{kind}: {', '.join(sorted(args))}" for kind, args in ARGUMENTS.items())
-    for item in spec.get("checks") or []:
+    for item in spec.get("dq_checks") or []:
         kind = item.get("check") if isinstance(item, dict) else None
         if kind not in ARGUMENTS or set(item) != ARGUMENTS[kind] | {"id", "check", "why", "on_fail"}:
             raise Blocked(f"A silver check is one of {sorted(ARGUMENTS)} with id, why, on_fail and its own keys "
@@ -98,7 +98,7 @@ def check(spec: dict, names: list[str]) -> None:
 
 def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
     """The delivery's rows without the rows an exception refuses, and the count of rows each check flagged or refused."""
-    checks = spec.get("checks") or []
+    checks = spec.get("dq_checks") or []
     if not checks:
         return rows, {}
     failed: list[list[str]] = [[] for _ in rows]
