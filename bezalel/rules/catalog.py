@@ -97,11 +97,7 @@ def _file(root: Path, location: str) -> Path:
     return (root.parent if location.startswith("sources/") else root) / location
 
 
-def _kinds(adapter: dict, known: set[str]) -> list[str]:
-    """The kinds a dataset's records become, among those with merge rules."""
-    named = {adapter.get("kind"), (adapter.get("classification") or {}).get("kind"),
-             *(adapter.get("kind_values") or {}).values()}
-    return sorted(k for k in named if k in known)
+_kinds = inventory.kinds_of
 
 
 def _classified(kinds: dict, code: str) -> set[str]:

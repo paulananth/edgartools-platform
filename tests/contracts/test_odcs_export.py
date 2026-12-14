@@ -1,5 +1,6 @@
 """One dataset's table as an Open Data Contract Standard contract: a view of the inventory, checked against the
-official schema (ODCS 3.2.0, kept in tests/fixtures/odcs)."""
+official schema (ODCS 3.2.0, Apache 2.0, kept in tests/fixtures/odcs; from
+https://github.com/bitol-io/open-data-contract-standard, schema/odcs-json-schema-v3.2.0.json)."""
 import json
 from copy import deepcopy
 from pathlib import Path

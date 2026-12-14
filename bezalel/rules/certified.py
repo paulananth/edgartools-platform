@@ -32,14 +32,14 @@ def refusals(body: dict, folder: Path, root: Path | None = None) -> list[str]:
         reasons.append("certified needs an owner entry")
     reasons += _ceiling(root or files.ROOT)
     specs = silver_specs(folder)
-    landed = _landed(body)
+    lands = landed(body)
     for table in entry["tables"]:
         spec = specs.get(table)
         if spec is None:
             reasons.append(f"{table} is outside the exposure ceiling: it is no valid silver table of this source "
                            "(or its silver spec is itself refused: run `rules check` on the spec)")
             continue
-        reasons += _parts(table, spec, landed)
+        reasons += _parts(table, spec, lands)
     return reasons
 
 
@@ -98,7 +98,7 @@ def silver_specs(folder: Path) -> dict[str, dict]:
     return found
 
 
-def _landed(value) -> set[str]:
+def landed(value) -> set[str]:
     """The silver tables a source's targets land (`land: {silver: <table>}`), wherever they sit in its steps."""
     found: set[str] = set()
     if isinstance(value, dict):
@@ -106,10 +106,10 @@ def _landed(value) -> set[str]:
         if isinstance(land, dict) and isinstance(land.get("silver"), str):
             found.add(land["silver"])
         for inner in value.values():
-            found |= _landed(inner)
+            found |= landed(inner)
     elif isinstance(value, list):
         for inner in value:
-            found |= _landed(inner)
+            found |= landed(inner)
     return found
 
 

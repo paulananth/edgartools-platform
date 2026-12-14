@@ -4,7 +4,8 @@ No file holds it and none is edited: `build` reads the rules, so a new source en
 the rules digest, which says that something changed, not which dataset. A destination adapter (the catalog plan is the
 first) reads this and never another destination.
 
-A dataset holds: its `owner` team and `certified` entry (or none); its `exposure` (the layer the ceiling lets leave the
+The `masters` are the mastered kinds: for each, its identifiers with their limits, the datasets that fill it and its
+exposure. A dataset holds: its `owner` team and `certified` entry (or none); its `exposure` (the layer the ceiling lets leave the
 stores); its feeds and, for each silver table, the description, its domains (the configured data products naming it), columns with their sensitivity labels, the targets that
 land it (its lineage), and its quality rules, each with the `case` name a result is posted under. The mastered-record
 rules of its Dataset Contracts are in `mastered_quality_rules`. Results are a per-load fact the catalog holds, not part of
@@ -43,12 +44,13 @@ def build(root: Path | None = None, bodies: dict | None = None) -> dict:
     layers = certified.ceiling_layers(root) or set()
     domains = _domains(root)
     datasets = [_dataset(path, body, layers, domains) for path, body in sorted(bodies.items())]
-    return {"version": rules_digest(root), "datasets": sorted(datasets, key=lambda item: item["key"])}
+    return {"version": rules_digest(root), "datasets": sorted(datasets, key=lambda item: item["key"]),
+            "masters": _masters(root, bodies, layers)}
 
 
 def _dataset(path: Path, body: dict, layers: set[str], domains: dict[str, list[str]]) -> dict:
     key = path.parent.name
-    targets = {name: certified._landed(target) for name, target in ((body.get("bookkeeping") or {}).get("targets") or {}).items()}
+    targets = {name: certified.landed(target) for name, target in ((body.get("bookkeeping") or {}).get("targets") or {}).items()}
     tables = [_table(spec, [name for name, landed in sorted(targets.items()) if spec["table"] in landed],
                      domains.get(spec["table"], []))
               for spec in sorted(certified.silver_specs(path.parent).values(), key=lambda item: item["table"])]
@@ -67,6 +69,38 @@ def _table(spec: dict, landed_by: list[str], domains: list[str]) -> dict:
                                "why": rule["why"], "case": f"{spec['table']}.{rule['id']}",
                                **({"column": rule["column"]} if "column" in rule else {})}
                               for rule in spec.get("dq_checks") or []]}
+
+
+LIMITS = {"forward": "per-master", "reverse": "masters-per-value"}  # an identifier limit's name in a case
+
+
+def kinds_of(adapter: dict, known: set[str]) -> list[str]:
+    """The kinds a dataset's records become, among those with merge rules."""
+    named = {adapter.get("kind"), (adapter.get("classification") or {}).get("kind"),
+             *(adapter.get("kind_values") or {}).values()}
+    return sorted(k for k in named if k in known)
+
+
+def _masters(root: Path, bodies: dict, layers: set[str]) -> list[dict]:
+    """Each mastered kind (the merge rules' `kinds`): its identifiers with their limits and the case each limit is checked
+    under, the datasets whose records become it, and its exposure."""
+    kinds = files.policy(root).get("kinds") or {}
+    fed: dict[str, list[dict]] = {kind: [] for kind in kinds}
+    for path, body in sorted(bodies.items()):
+        for code, entry in sorted((body.get("dataset_contracts") or {}).items()):
+            for kind in kinds_of((entry.get("contract") or {}).get("adapter") or {}, set(kinds)):
+                fed[kind].append({"dataset": path.parent.name, "code": code})
+    found = []
+    for kind, rules in sorted(kinds.items()):
+        identifiers = []
+        for name, spec in sorted((rules.get("identifiers") or {}).items()):
+            claim = spec.get("claim") or {}
+            identifiers.append({"name": name, "authority": spec.get("authority"),
+                                "claim": {side: claim[side] for side in LIMITS if claim.get(side) is not None},
+                                "cases": [f"{kind}.{name}-{slug}" for side, slug in LIMITS.items() if claim.get(side) is not None]})
+        found.append({"kind": kind, "version": rules.get("version"), "identifiers": identifiers, "fed_by": fed[kind],
+                      "exposure": {"layer": "mdm", "within_ceiling": "mdm" in layers}})
+    return found
 
 
 def _domains(root: Path) -> dict[str, list[str]]:

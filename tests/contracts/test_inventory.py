@@ -8,7 +8,7 @@ def rules_for(tmp_path, **options):
     """The rules folder of an invented source, and its source document as read (a target's steps need not run here)."""
     body, folder, rules = project(tmp_path, **options)
     body = {**body, "acquisition": {"feeds": {"daily": {"family": "visits"}}}}
-    (folder / "source.yaml").write_text(files.dumps({**body, "bookkeeping": None} if False else body))
+    (folder / "source.yaml").write_text(files.dumps(body))
     (rules / "merge").mkdir(exist_ok=True)
     (rules / "merge" / "policy.yaml").write_text("version: invented\n")
     return rules, {folder / "source.yaml": body}
@@ -79,3 +79,32 @@ def test_a_table_a_data_product_names_carries_that_products_domain_and_the_catal
     assert configured
     for (source, table), domains in configured.items():
         assert set(domains) <= published[f"{catalog.fqn(catalog.SERVICE, catalog.SILVER, source)}.{table}"]
+
+
+def test_a_source_added_to_the_rules_folder_is_found_on_disk_with_no_code_change(tmp_path):
+    rules, _ = rules_for(tmp_path, landed=False)
+    before = inventory.build(rules)
+    labs = rules.parent / "sources" / "labs"
+    labs.mkdir()
+    (labs / "source.yaml").write_text(files.dumps({"source": "labs", "owner": "data-engineering-team"}))
+
+    after = inventory.build(rules)
+
+    assert [d["key"] for d in before["datasets"]] == ["visits"]
+    assert [(d["key"], d["owner"]) for d in after["datasets"]] == [("labs", "data-engineering-team"), ("visits", "data-engineering-team")]
+    assert after["version"] != before["version"]
+
+
+def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_the_datasets_that_fill_it():
+    held = inventory.build()
+    plan = catalog.plan()
+
+    masters = {m["kind"]: m for m in held["masters"]}
+    assert set(masters) == {t["name"] for t in plan["tables"] if t["databaseSchema"] == "edgartools-rules.mdm.master_records"}
+    assert all(m["exposure"] == {"layer": "mdm", "within_ceiling": True} for m in masters.values())
+    held_cases = {case for m in masters.values() for i in m["identifiers"] for case in i["cases"]}
+    published = {case["name"] for case in plan["quality_cases"] if case["entityLink"].startswith("<#E::table::edgartools-rules.mdm.")}
+    assert held_cases and held_cases == published
+    company = masters["company"]
+    assert {"sec.company", "gleif"} <= {dataset["dataset"] for dataset in company["fed_by"]}
+    assert {i["name"] for i in company["identifiers"]} >= {"cik", "lei"}

@@ -31,7 +31,8 @@ from similar display names.
 
 `bezalel rules inventory` prints it: each dataset (a source) with its owner and Certified entry, its exposure, and for
 each silver table the description, domains, fields with their sensitivity labels, the targets that land it, and its quality
-rules, each with the case name a result is posted under. It is made from the rules files alone, so a new source enters by
+rules, each with the case name a result is posted under; and the `masters`, each mastered kind with its identifiers and
+limits, the datasets that fill it and its exposure. It is made from the rules files alone, so a new source enters by
 adding its files, and its version is the rules digest. No file holds it and no destination edits it; the catalog plan reads
 it for owners and Certified tables. `rules inventory --odcs <source> <table>` writes one table as an Open Data Contract
 Standard contract, checked against the official schema; ODCS is a view, since it has no place for a certification,
