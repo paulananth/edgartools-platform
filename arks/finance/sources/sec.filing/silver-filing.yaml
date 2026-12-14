@@ -96,4 +96,11 @@ time:
 partition: []
 load_mode: upsert
 why: 'A filing is transaction data: one row per filed document and filer, keyed by its accession number and CIK, linked to the Company by a join on master_binding. Upsert: each capture folder states its own observed_at, so a filing listed in the all-filers folder and again in a daily folder arrives with a later observed_at, and an append table refuses the changed row. A filing that both the filer''s submissions file and its own header give under one CIK keeps the row of the last load.'
-dq_checks: []
+dq_checks:
+- id: report_date_not_after_filing_date
+  check: not_after
+  column: report_date
+  later: filing_date
+  on_fail: flag
+  why: A report covers a period that has ended, so the period's end is not after the day the filing was made; a later
+    period end is a mistyped date (consistency).
