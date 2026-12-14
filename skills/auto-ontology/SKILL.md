@@ -11,7 +11,9 @@ AutoOntology sits above MDM, RDM, and Silver as a semantic discovery/query layer
 
 OpenMetadata remains the catalog projection published from repository rules. AutoOntology does not replace `rules catalog publish`, write directly to OpenMetadata, or become a second business-definition source. Read [OpenMetadata](../openmetadata/SKILL.md) before changing its catalog.
 
-The upstream [setup skill](https://github.com/NVIDIA/auto-ontology/blob/main/skills/nvidia-ontology-setup/SKILL.md), [management skill](https://github.com/NVIDIA/auto-ontology/blob/main/skills/nvidia-ontology-management/SKILL.md), and [query skill](https://github.com/NVIDIA/auto-ontology/blob/main/skills/nvidia-ontology-query/SKILL.md) describe the product. Read the versions shipped with the selected release; rolling `main` is not proof of installed behavior. Upstream supports Helm and Docker Compose; it does not provide an `auto-ontology init` CLI. This skill defines the platform's init workflow; never invent a command.
+The upstream [setup skill](https://github.com/NVIDIA/auto-ontology/blob/v1.4.0/skills/nvidia-ontology-setup/SKILL.md), [management skill](https://github.com/NVIDIA/auto-ontology/blob/v1.4.0/skills/nvidia-ontology-management/SKILL.md), and [query skill](https://github.com/NVIDIA/auto-ontology/blob/v1.4.0/skills/nvidia-ontology-query/SKILL.md) describe the product. Read the versions shipped with the selected release; rolling `main` is not proof of installed behavior. Upstream supports Helm and Docker Compose; it does not provide an `auto-ontology init` CLI. This skill defines the platform's init workflow; never invent a command.
+
+The reference release is v1.4.0. Read upstream skills and docs at that tag, never `main`, and run the checkout at that tag.
 
 ## Source scope and repeatable sync
 
