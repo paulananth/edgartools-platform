@@ -1,6 +1,6 @@
 ---
 name: data-catalog
-description: Define business domains, glossary projections, asset meaning and publication evidence for a replaceable catalog or renderer. Use for catalog semantics, portability or missing metadata coverage; the destination skill owns native publication and readback.
+description: Define business domains, glossary projections, asset meaning and publication evidence for a replaceable catalog, semantic layer or renderer. Use for catalog semantics, portability or missing metadata coverage; the destination skill owns native publication and readback.
 ---
 
 # Data catalog

@@ -1,0 +1,26 @@
+# From a captured source to a Governed Dataset: what each phase supplies
+
+Work lean: check each step against [the seven wastes](SKILL.md#the-seven-wastes) and drop what adds no value.
+
+A Governed Dataset (`CONTEXT.md`) holds five things. Each has one system of record in the repository rules or in the
+load's evidence. The inventory, derived from the rules and versioned by the rules digest, feeds every destination (a
+catalog, a semantic layer, a renderer) through one adapter each ([the adapter contract](../data-catalog/references/PORTABILITY.md#what-a-destination-adapter-does)).
+A destination never authors a definition.
+
+| Part | Phase that supplies it | System of record | Supplied today? |
+|---|---|---|---|
+| Business description: definition, grain, domain, glossary term | [Data Profiling](../data-profiling/SKILL.md) proposes from the data; [Data Onboarding](../data-onboarding/SKILL.md) writes the definitions in the silver spec and the Dataset Contract; [Data Catalog](../data-catalog/SKILL.md) owns the glossary and the domain; [Refining Rules](../refining-rules/SKILL.md) changes them | the silver spec and the Dataset Contract; the catalog products file for the domain | yes |
+| Owner | none | a new `owner` entry in the dataset's rules file | **no.** The catalog writes "unassigned responsibility" |
+| Sensitivity label on each field | Profiling proposes (none, personal, sensitive personal); Onboarding writes it; the steward decides | the silver spec | yes |
+| Lineage from the source | Onboarding, through the source and target declarations | the source and pipeline rules | yes |
+| Quality rules | Profiling proposes each rule with its failing-row count; [Data Quality](../data-quality/SKILL.md) chooses the checks ([from a profile](../data-quality/GENERATE.md)); Onboarding applies them | `quality.yaml` for mastered records and source contracts; `checks:` in the silver spec for silver tables | partly: some parts have none |
+| Quality results | the load, in its land and merge steps; the publish after the load posts them ([Data Operations](../data-operations/SKILL.md)) | the Bookkeeping receipts | **no.** The publish is a step to run, and a rule with no result does not fail any proof |
+| Certified | none | a new `certified` entry in the dataset's rules file: the approver, the date and the approval words | **no.** Today "certification" is only the Gold or Silver store mark |
+
+**Only a Certified dataset reaches the semantic layer.** The exposure list (`destination/authorised_data_sharing.yaml`) stays
+the ceiling on what may leave the stores. A failing rule on a Certified dataset is reported after each load; a steward
+withdraws certification by changing the rules file, and the semantic layer's reads stop.
+
+**Definitions are written once, in the rules.** A semantic layer that writes its own descriptions with a model keeps them
+as proposals until the inventory's definition replaces them. A change to a definition goes through Refining Rules and
+reaches every destination from the inventory.

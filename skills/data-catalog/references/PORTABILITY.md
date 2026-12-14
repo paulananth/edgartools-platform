@@ -1,9 +1,9 @@
-# Replace the catalog or the renderer without redefining the data
+# Replace the catalog, the semantic layer or the renderer without redefining the data
 
 Keep business meaning and logical identities in the owning configuration. Use
 the existing definitions to produce a reviewable destination-neutral inventory
 and typed relationships; do not build another metadata database as a prerequisite.
-The catalog and independent visualization consume the same meaning. Neither
+The catalog, the semantic layer and independent visualization consume the same meaning. Neither
 one is the sole place where a glossary definition or lineage transformation lives.
 
 Preserve these in a portable inventory/export:
@@ -27,6 +27,26 @@ not equivalent to a searchable native association or traversable lineage edge.
 Do not silently flatten typed links, lose field detail or infer relationships
 from similar display names.
 
+## What a destination adapter does
+
+One contract serves every destination kind: a catalog (assets, glossary, lineage, quality definitions and results), a
+semantic layer (terms, mappings, relationships and metrics; it reads only Certified datasets) and a renderer. The
+adapter reads only the inventory, never another destination, and does four things:
+
+- **plan:** reads the inventory and the destination's mapping, makes no request, and lists what it would write and what
+  the destination cannot hold;
+- **publish:** writes in a declared scope, idempotently, and owns only the objects it creates;
+- **readback:** compares the logical inventory with the native objects and says what it did not read;
+- **gaps:** names each concept the destination lacks, with the representation chosen for it.
+
+A new destination is one adapter and one mapping from a logical key to its native identity, declared as configuration.
+The rules and the other destinations do not change.
+
+A definition is written once, in the rules. A destination never authors one. A semantic layer whose own model writes
+descriptions keeps those as proposals; the inventory's definition replaces them, and a destination that cannot take a
+supplied description is a gap to name before it is used. Qualify each adapter on one invented example through plan,
+publish and readback before it is relied on.
+
 ## Destination differences to verify
 
 | Destination | Documented distinction | Qualification boundary |
@@ -34,6 +54,7 @@ from similar display names.
 | OpenMetadata | Domains and vocabulary coexist with service-based technical containment; asset lineage edges can reference a pipeline. | Use the pinned adapter reference and actual API readback. Native control-lane presentation remains a separate question. |
 | Alation | A DataFlow is a process connecting source and target objects. Unresolved lineage object keys may produce temporary objects. | Resolve object identities first and test against the selected instance's API/version. Do not claim a pipeline-task or domain mapping just because similarly named objects exist. |
 | Collibra | Community contains typed domains; an asset belongs to one domain and has an asset type. Terms and technical objects connect through configured relation types. Business and technical lineage are different representations. | Map a logical subject to the approved operating model. A subject-domain membership may require relationships across native containers; do not duplicate physical assets to force a one-to-one mapping. |
+| AutoOntology (semantic layer) | Reads databases; its only import is a model file (native or Apache Ossie YAML) of terms, mappings, relationships and metrics. A replacement import updates matching terms and attributes. Its own model writes descriptions unless it is given them. It has no quality object. | Use the pinned release and test that an import of one invented term keeps the supplied description before relying on it. Read only Certified datasets. |
 | Independent renderer | Layout, expansion and control lanes are presentation capabilities. | Read the same logical inventory and preserve its typed links. Test overview → pipeline → stage → fields independently from native catalog readback. |
 
 Alation and Collibra are researched mappings, not installed or live-tested

@@ -128,7 +128,7 @@ Route by the current state, not only the source's age:
 - **Restart after a stop:** the source log's `## Resume` record names the first unfinished action and its owner;
   [Resume](RESUME.md) says when each recorded result is reused, reopened or blocked. A completed phase is not repeated.
 
-These are routing examples, not qualifications or evidence: a phase is complete only under its owning skill's rules.
+These are routing examples, not qualifications or evidence: a phase is complete only under its owning skill's rules. What each phase supplies toward a Governed Dataset: [GOVERNED.md](GOVERNED.md).
 
 ## The flow
 
