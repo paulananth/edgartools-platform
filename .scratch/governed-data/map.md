@@ -20,6 +20,7 @@ A decided design (a spec to hand off) for how Bezalel, OpenMetadata and AutoOnto
 
 - [The research fact base](issues/01-what-the-primary-sources-say.md): what OpenMetadata, AutoOntology, ODCS and OpenLineage document, and what they do not; ten open decisions that the tickets below take up.
 - [The contract Bezalel publishes to both consumers](issues/02-the-contract-bezalel-publishes.md): Bezalel's own inventory is the contract, derived from the rules and versioned by the rules digest; ODCS is an optional export because it cannot hold certification, lineage, quality results or exposure.
+- [The certification gate to AutoOntology](issues/05-the-certification-gate.md): the steward's sign-off (Certified) lives in the dataset's rules file with its approval words, adds the dataset to AutoOntology's reads, and shows in OpenMetadata as a separate tag; losing it stops the reads and keeps the imported state until an authorised cleanup; one system of record per part.
 
 ## Not yet specified
 

@@ -290,6 +290,10 @@ _Avoid_: A place to author rules, a catalog that differs from what runs
 A dataset that entered through Bezalel and holds all five: a business description, an owner, a domain and a sensitivity label on each field, lineage from its source, quality rules that run on every load with their results visible, and a steward's certification. Only a certified Governed Dataset is exposed to the semantic layer.
 _Avoid_: Governed meaning only described, a dataset exposed before it is certified, a catalog entry with no quality result
 
+**Certified**:
+A Governed Dataset a steward has signed off, with the approver, the date and the approval words recorded in its rules. It is the gate to the semantic layer: the semantic layer reads only Certified datasets, and losing the sign-off stops those reads. It is not the Gold or Silver mark, which says how finished a store is.
+_Avoid_: certification for the steward's sign-off where it can be read as the Gold or Silver mark
+
 **Rules Database**:
 The database that holds every version of every Source Contract and Mastering Policy with its lifecycle state (draft, proven, active, retired), proof and approval, and where Proving Runs execute; an active version is handed to MDM, which production reads.
 _Avoid_: Golden merge rule store, editing rules in the production MDM database, a place production merges read from
