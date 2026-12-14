@@ -45,6 +45,7 @@ read:
             path_mode: member
             null_if:
             - ''
+            - N/A
         other_identifying_num_desc:
           text:
             path: OTHER_IDENTIFYING_NUM_DESC

@@ -51,6 +51,7 @@ read:
             path_mode: member
             null_if:
             - ''
+            - N/A
         is_affiliated:
           text:
             path: IS_AFFILIATED

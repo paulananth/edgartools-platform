@@ -76,3 +76,20 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_fund
+dq_checks:
+- id: broker_lei_is_a_lei
+  check: identifier
+  column: broker_lei
+  type: lei
+  on_fail: flag
+  why: >-
+    A filing names its broker by LEI. A value that fails the mod 97-10 check digit is mistyped or invented, so it cannot
+    join that legal entity; the row lands flagged for a steward and is never refused (validity).
+- id: country_agrees_per_broker_lei
+  check: one_value
+  column: country
+  per: broker_lei
+  on_fail: flag
+  why: >-
+    One broker LEI has one country. Rows that give the minority country land flagged for a steward, who corrects the
+    filing's value or the LEI (consistency).

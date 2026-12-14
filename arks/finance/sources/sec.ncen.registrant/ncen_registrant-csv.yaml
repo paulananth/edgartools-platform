@@ -56,6 +56,7 @@ read:
             path_mode: member
             null_if:
             - ''
+            - N/A
         address1:
           text:
             path: ADDRESS1

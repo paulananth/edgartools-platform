@@ -57,6 +57,7 @@ read:
             path_mode: member
             null_if:
             - ''
+            - N/A
         is_first_filing:
           text:
             path: IS_FIRST_FILING

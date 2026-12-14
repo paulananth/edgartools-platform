@@ -69,6 +69,7 @@ read:
             path_mode: member
             null_if:
             - ''
+            - N/A
         state:
           text:
             path: STATE
