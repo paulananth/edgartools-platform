@@ -64,3 +64,11 @@ column-level candidates, each of which still passes the gate.
 3. Find evidence for each in the profile or the source's own documentation, and drop the ones with none.
 4. Pick the cheapest engine check that catches each; a defect no kind carries is a new kind, ticketed.
 5. Plant a defect, see the check fail, and write the failure action with the steward's reason.
+
+## 5. Count on real rows before writing
+
+Run each candidate over a real loaded delivery and read how many rows it flags, with the failing values' shapes, never the
+values. A count a steward cannot read (thousands of rows, mostly one stand-in such as "N/A") means the stand-in is nulled in
+the reader first, then the check is counted again; a naive "parts sum to a total" counts every all-zero row as a breach, so
+state the allowance. A silver spec's `checks:` are fixed with its table: a store that holds the table refuses a spec with a
+changed `checks:`, so a check is added when the table is created.

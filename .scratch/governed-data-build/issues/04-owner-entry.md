@@ -19,4 +19,4 @@ A new `owner` entry in the dataset's rules file, shown in OpenMetadata as the ow
 - [ ] Decide the form of an owner (a person, a team, or a role) with the operator
 - [ ] Add the entry to the rules language with a test that fails on the old rules check
 - [ ] Publish and read back one dataset's owner in OpenMetadata
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

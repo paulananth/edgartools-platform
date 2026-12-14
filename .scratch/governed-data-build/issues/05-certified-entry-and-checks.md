@@ -19,4 +19,4 @@ A `certified` entry in the dataset's rules file: the approver, the date and the 
 - [ ] Add the entry and its refusals to the rules language, one test per refusal
 - [ ] Publish the tag to OpenMetadata and read it back
 - [ ] Build the report of Certified datasets with a failing rule and prove it on planted rows
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

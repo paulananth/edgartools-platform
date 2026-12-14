@@ -20,4 +20,4 @@ The load runs its checks and the Bookkeeping receipts carry each result. A publi
 - [ ] Run the publish for one real load on a disposable store and read the results back
 - [ ] Make the read-back of a load fail when a registered rule has no result
 - [ ] Prove the failing case with one rule that fails on planted rows
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

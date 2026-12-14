@@ -24,4 +24,4 @@ Proven on a throwaway v1.4.0 stack: a first import carries descriptions; a later
 - [ ] Build the feed and the grants derived from Certified datasets
 - [ ] Prove withdrawal: the reads stop and the report lists what remains
 - [ ] Start the operator's AutoOntology stack on v1.4.0 after the operator checks its `.env`
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"

@@ -18,4 +18,4 @@ Blocked by: none
 - [ ] List the nine citations with the claim each makes
 - [ ] Recheck each on 2.0.7 (a read, or a schema at the `2.0.7-release` tag)
 - [ ] Correct the pages that no longer hold
-- [ ] - [ ] Learning → skill: name the skill line this changes, or write "none"
+- [ ] Learning → skill: name the skill line this changes, or write "none"
