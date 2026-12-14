@@ -51,7 +51,7 @@ from urllib.request import Request, urlopen
 
 from bezalel.silver_writer import spec as silver_spec
 
-from . import files
+from . import certified, files
 from .mapdoc import critical_elements, mapped, paths, relationship_rows, winners
 
 SERVICE = "edgartools-rules"
@@ -1112,7 +1112,7 @@ def plan(root: Path | None = None) -> dict:
     tables += governed_tables
     lineage += governed_lineage
     has_journal = any(table["databaseSchema"] == fqn(SERVICE, JOURNAL, JOURNAL_SCHEMA) for table in tables)
-    return {
+    found = {
         "service": {"name": SERVICE, "serviceType": "CustomDatabase",
                     "description": "The Data Catalog, published one way from the rules; change the rules, "
                                    f"not this catalog. Rules digest: `{rules_digest(root)}`."},
@@ -1149,6 +1149,24 @@ def plan(root: Path | None = None) -> dict:
         **_meaning(root, policy, tables, lineage),
         **_quality(root, tables, kinds, bodies),
     }
+    return _with_certified(found, bodies)
+
+
+CERTIFIED_TAG = "governance.Certified"
+
+
+def _with_certified(found: dict, bodies: dict) -> dict:
+    """The steward's sign-off as its own tag (never the Gold or Silver mark of `certifications`), on the silver tables
+    each source's `certified` entry names."""
+    planned = {_table_name(table) for table in found["tables"]}
+    marks = sorted({f"{fqn(SERVICE, SILVER, path.parent.name)}.{quote(table)}"
+                    for path, body in bodies.items() for table in certified.tables(body)} & planned)
+    governance = {"name": "governance", "description": "What a steward has decided about a dataset.",
+                  "tags": [{"name": "Certified", "displayName": "Certified",
+                            "description": "A steward signed this dataset off as a Governed Dataset: described, owned, "
+                                           "labelled, with lineage and quality rules. It is not the Gold or Silver mark."}]}
+    return {**found, "classifications": [*(found.get("classifications") or []), governance],
+            "certified_marks": [{"table": name, "tag": CERTIFIED_TAG} for name in marks]}
 
 
 def plan_counts(plan: dict) -> dict:
@@ -1509,6 +1527,31 @@ def _publish_marks(plan: dict, call: Call, ids: dict[str, str]) -> None:
 
 
 
+def _silver_tables(plan: dict) -> list[str]:
+    prefix = fqn(SERVICE, SILVER) + "."
+    return [_table_name(table) for table in plan["tables"] if table["databaseSchema"].startswith(prefix)]
+
+
+def _certified_index(call: Call, name: str) -> int | None:
+    """Where a table holds the Certified tag in its tags, or none."""
+    held = call("GET", f"/tables/name/{escape(name, safe='')}", params={"fields": "tags"}) or {}
+    tags = [tag.get("tagFQN") for tag in held.get("tags") or []]
+    return tags.index(CERTIFIED_TAG) if CERTIFIED_TAG in tags else None
+
+
+def _publish_certified(plan: dict, call: Call, ids: dict[str, str]) -> None:
+    """Each silver table carries the Certified tag exactly when the rules sign it off."""
+    wanted = {mark["table"] for mark in plan.get("certified_marks") or []}
+    for name in _silver_tables(plan):
+        at = _certified_index(call, name)
+        if name in wanted and at is None:
+            call("PATCH", f"/tables/{ids[name]}", [{
+                "op": "add", "path": "/tags/-",
+                "value": {"tagFQN": CERTIFIED_TAG, "source": "Classification", "labelType": "Manual", "state": "Confirmed"}}])
+        elif name not in wanted and at is not None:
+            call("PATCH", f"/tables/{ids[name]}", [{"op": "remove", "path": f"/tags/{at}"}])
+
+
 def _compare_metadata(expected, actual, where: str, differences: list[str]) -> None:
     if where.endswith(".description") and isinstance(actual, str):
         actual = html.unescape(actual)
@@ -1807,6 +1850,7 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
             raise CatalogError(f"The server named quality case {expected} {answer.get('fullyQualifiedName')}")
     quality_results_sent = publish_results(plan, call, results or {})
     _publish_marks(plan, call, ids)
+    _publish_certified(plan, call, ids)
     for product in plan.get("products") or []:
         body = {key: product[key] for key in ("name", "displayName", "description", "domains", "dataProductType")}
         body["tags"] = [{"tagFQN": tag, "source": "Glossary", "labelType": "Manual", "state": "Suggested"}
@@ -2030,6 +2074,10 @@ def verify(plan: dict, call: Call, results: dict | None = None) -> dict:
         held = call("GET", f"/tables/name/{escape(mark['table'], safe='')}", params={"fields": "tags"}) or {}
         if mark["tag"] not in {tag.get("tagFQN") for tag in held.get("tags") or []}:
             differences.append(mark["table"] + ": missing tag " + mark["tag"])
+    wanted = {mark["table"] for mark in plan.get("certified_marks") or []}
+    for name in _silver_tables(plan):
+        if (_certified_index(call, name) is not None) != (name in wanted):
+            differences.append(name + (": missing tag " if name in wanted else ": holds tag not in the rules ") + CERTIFIED_TAG)
     for mark in plan.get("certifications") or []:
         held = call("GET", f"/tables/name/{escape(mark['table'], safe='')}", params={"fields": "certification"}) or {}
         if ((held.get("certification") or {}).get("tagLabel") or {}).get("tagFQN") != mark["tag"]:

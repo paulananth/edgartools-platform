@@ -392,6 +392,14 @@ a team, never a person, since the rules are public). `rules catalog publish` cre
 the source's and silver schemas, whose tables inherit it; a source with no line shows no owner, and a line removed from
 the rules removes the owner from the catalog. The owner is read by no load, so changing it processes no file again.
 
+A steward's sign-off is `certified:` beside it (`approver` a team or role, `date`, the steward's approval `words`, and the
+silver `tables` signed off). `rules check` refuses it unless each table has a business description (table and every
+column), the source an owner, every field a sensitivity label, a target of the source landing the table (its lineage) and
+at least one quality rule, and unless the table is inside the exposure ceiling (`destination/authorised_data_sharing.yaml`).
+`rules catalog publish` puts the `governance.Certified` tag on those tables and takes it off a table the rules no longer
+sign off; the Gold and Silver certification field is not touched. A load then lists each Certified dataset's failing rule
+with its failure action and row count. The sign-off is the steward's: never write one without their words.
+
 Use [Business catalog](CATALOG.md) for platform-wide regeneration, restoration, business domains, glossaries or quality-case publication. It is not required for a source workbook.
 
 1. Generate the Mapping Document:

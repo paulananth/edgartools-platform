@@ -711,7 +711,13 @@ def check(names: list[str] | None = None, root: Path | None = None) -> dict:
         if names and (kind != "source" or name not in names):
             continue
         try:
-            check_document(kind, LAYOUT[kind][0](path))
+            body = LAYOUT[kind][0](path)
+            check_document(kind, body)
+            if kind == "source":
+                from . import certified
+
+                if reasons := certified.refusals(body, path.parent, root or ROOT):
+                    raise RulesFileError("; ".join(reasons))
             results[f"{kind}:{name}"] = "ok"
         except RulesFileError as error:
             results[f"{kind}:{name}"] = f"refused ({type(error).__name__}): {path}"

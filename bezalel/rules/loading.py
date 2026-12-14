@@ -124,6 +124,9 @@ def quality_line(answer: dict) -> str:
         text += f" ({answer['note']})"
     if answer.get("missing"):
         text += f"; no result for {len(answer['missing'])} registered rule(s): {', '.join(answer['missing'][:5])}"
+    for item in answer.get("certified_failing") or []:
+        text += (f"\n  CERTIFIED dataset rule failing: {item['rule']} ({item['failure_action']}), "
+                 f"{item['rows_failed']} row(s)")
     return text
 
 
