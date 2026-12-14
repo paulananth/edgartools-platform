@@ -286,6 +286,10 @@ _Avoid_: A document that can drift from what runs, a second place the rules live
 The published list of every source, dataset and MDM field, with the sources that fill each field in priority order, kept in the catalog server and published one way from the rules.
 _Avoid_: A place to author rules, a catalog that differs from what runs
 
+**Governed Dataset**:
+A dataset that entered through Bezalel and holds all five: a business description, an owner, a domain and a sensitivity label on each field, lineage from its source, quality rules that run on every load with their results visible, and a steward's certification. Only a certified Governed Dataset is exposed to the semantic layer.
+_Avoid_: Governed meaning only described, a dataset exposed before it is certified, a catalog entry with no quality result
+
 **Rules Database**:
 The database that holds every version of every Source Contract and Mastering Policy with its lifecycle state (draft, proven, active, retired), proof and approval, and where Proving Runs execute; an active version is handed to MDM, which production reads.
 _Avoid_: Golden merge rule store, editing rules in the production MDM database, a place production merges read from
