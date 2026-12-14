@@ -61,7 +61,9 @@ def _bound(item: dict, key: str) -> Decimal:
     value = item[key]
     if type(value) is int or isinstance(value, str):
         try:
-            return Decimal(value)
+            found = Decimal(value)
+            if found.is_finite():
+                return found
         except InvalidOperation:
             pass
     raise Blocked(f"Check {item['id']}: {key} is a whole number or a decimal in text, not {value!r}")
