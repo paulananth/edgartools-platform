@@ -13,6 +13,7 @@
 # row dated; combine.yaml gives each row its CIK's latest row and first filing
 # date; the Merge Stage takes one record per CIK.
 # Left out: the phone number (personal). An LEI of all zeros is none.
+owner: data-engineering-team
 source: sec.ncen.registrant
 pass:
   name: registrant_rows

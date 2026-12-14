@@ -20,6 +20,7 @@
 # the merge and the processed record follow (the `mastering` target below).
 # The financials.yaml reading retains the report's financial observations in
 # Silver, separately from this Fund identity projection.
+owner: data-engineering-team
 source: sec.nport.fund
 pass:
   name: filings

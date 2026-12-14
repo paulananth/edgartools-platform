@@ -387,6 +387,11 @@ loads `quality` into each contract), and the data-quality skill's `QUALITY.md`.
 
 ### metadata: the Mapping Document and the Data Catalog
 
+A dataset's owner is one line at the top of its `source.yaml`: `owner: <team-name>` (lowercase letters, digits and hyphens;
+a team, never a person, since the rules are public). `rules catalog publish` creates the team and makes it the owner of
+the source's and silver schemas, whose tables inherit it; a source with no line shows no owner, and a line removed from
+the rules removes the owner from the catalog. The owner is read by no load, so changing it processes no file again.
+
 Use [Business catalog](CATALOG.md) for platform-wide regeneration, restoration, business domains, glossaries or quality-case publication. It is not required for a source workbook.
 
 1. Generate the Mapping Document:

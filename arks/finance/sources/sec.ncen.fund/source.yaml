@@ -32,6 +32,7 @@
 # latest filing's advisers are read.
 # The master holds the series; the rest of the report (type flags, fees, returns) lands in silver, one table per table of the data set
 # (silver-ncen_fund*.yaml); the series' advisers and share classes are their own parts.
+owner: data-engineering-team
 source: sec.ncen.fund
 pass:
   name: filings

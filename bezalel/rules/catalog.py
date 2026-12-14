@@ -742,6 +742,14 @@ def _sentence(text: str, limit: int = 220) -> str:
     return sentence
 
 
+def _owned(schemas: list[dict], owners: dict[str, str]) -> list[dict]:
+    """The source and silver schemas of each source carry its owner team as `owner` (none when the rules name none),
+    so the catalog shows what the rules say and the tables in them take it from the schema."""
+    own = {fqn(SERVICE, SOURCES), fqn(SERVICE, SILVER)}
+    return [{**schema, "owner": owners.get(schema["name"])} if schema.get("database") in own else schema
+            for schema in schemas]
+
+
 def _table_name(table: dict) -> str:
     return f"{table['databaseSchema']}.{quote(table['name'])}"
 
@@ -963,6 +971,8 @@ def _quality_case(table: str, columns: set[str], code: str, kind: str, rule: dic
             "testDefinition": definition, "entityLink": link, "kind": kind}
 
 
+INGESTION_BOT = "ingestion-bot"
+
 IDENTIFIER_LIMITS = (("forward", "per-master", "A master holds at most {limit} `{identifier}` value(s)."),
                      ("reverse", "masters-per-value", "One `{identifier}` value names at most {limit} master(s)."))
 
@@ -1094,6 +1104,7 @@ def plan(root: Path | None = None) -> dict:
                        "description": f"One {_display(kind)} in the master data. "
                                       "The first dataset with a value fills each field."
                                       + _kind_profile_text(kind, profiles)})
+    owners = {path.parent.name: body["owner"] for path, body in bodies.items() if body.get("owner")}
     providers = _providers(root, bodies)
     pipelines = _pipelines(root, bodies, providers)
     pipeline_services = _pipeline_services(pipelines, root, providers)
@@ -1115,7 +1126,7 @@ def plan(root: Path | None = None) -> dict:
             *([{"name": JOURNAL, "service": SERVICE,
                 "description": "The Change Journal: the files each pipeline recorded as processed."}]
               if has_journal else [])],
-        "schemas": schemas + [{"name": MASTER_RECORDS, "database": fqn(SERVICE, MDM),
+        "schemas": _owned(schemas + [{"name": MASTER_RECORDS, "database": fqn(SERVICE, MDM),
                                "description": "The kinds MDM masters."}]
                    + ([{"name": "relationships", "database": fqn(SERVICE, MDM),
                         "description": "Pinned relationship types. One asset per type. The ends stay on the type."}]
@@ -1123,8 +1134,11 @@ def plan(root: Path | None = None) -> dict:
                    + ([{"name": CODE_SETS, "database": fqn(SERVICE, RDM), "description": "Code sets, by name."}]
                       if silver_schemas else [])
                    + ([{"name": JOURNAL_SCHEMA, "database": fqn(SERVICE, JOURNAL),
-                        "description": "One table: the files recorded as processed."}] if has_journal else []),
+                        "description": "One table: the files recorded as processed."}] if has_journal else []), owners),
         "tables": tables,
+        "teams": [{"name": team, "displayName": team.replace("-", " ").title(), "teamType": "Group",
+                   "description": "Owns the datasets whose rules name it as owner."}
+                  for team in sorted(set(owners.values()))],
         "lineage": lineage,
         "pipeline_services": pipeline_services,
         "retired_pipeline_service": PIPELINES_SERVICE,
@@ -1518,6 +1532,16 @@ def _compare_metadata(expected, actual, where: str, differences: list[str]) -> N
         differences.append(where + ": differs")
 
 
+def _verify_owner(team: str | None, actual, where: str, call: Call, differences: list[str]) -> None:
+    """A schema's owners as the server holds them: the planned team when the rules name one, and never the ingestion bot."""
+    owners = (actual or {}).get("owners") or []
+    if any(owner.get("name") == INGESTION_BOT for owner in owners):
+        differences.append(f"{where}.owners: {INGESTION_BOT} is shown as owner")
+    held = [(call("GET", "/teams/name/" + escape(team, safe="")) or {}).get("id")] if team else []
+    if [owner.get("id") for owner in owners] != held:
+        differences.append(f"{where}.owners: differs")
+
+
 def _service_links(plan: dict, graph: dict) -> list[tuple[dict, dict]]:
     """The links of a lineage graph, each as (from, to), between our database service and our pipeline services.
     The server adds them on every lineage write under them. One database service holds every table, so each
@@ -1747,8 +1771,17 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
     _publish_vocabulary(plan, call)
     for database in plan["databases"]:
         _upsert(call, "/databases", database)
+    teams = {team["name"]: _upsert(call, "/teams", team)["id"] for team in plan.get("teams") or []}
     for schema in plan["schemas"]:
-        _upsert(call, "/databaseSchemas", schema)
+        body = {key: value for key, value in schema.items() if key != "owner"}
+        if "owner" in schema:
+            body["owners"] = [{"id": teams[schema["owner"]], "type": "team"}] if schema["owner"] else []
+        saved = _upsert(call, "/databaseSchemas", body)
+        if "owner" in schema and not schema["owner"]:  # a PUT never clears an owner: remove what the rules no longer name
+            held = call("GET", "/databaseSchemas/name/" + escape(saved["fullyQualifiedName"], safe=""),
+                        params={"fields": "owners"}) or {}
+            for index in reversed(range(len(held.get("owners") or []))):
+                call("PATCH", f"/databaseSchemas/{saved['id']}", [{"op": "remove", "path": f"/owners/{index}"}])
     ids = {}  # a planned table's name -> its id
     domains_of = {item["table"]: item["domains"] for item in plan.get("memberships") or []}
     for table in plan["tables"]:
@@ -1954,7 +1987,13 @@ def verify(plan: dict, call: Call, results: dict | None = None) -> dict:
             parent = entry.get("databaseSchema") or entry.get("database") or entry.get("service") or service
             name = parent + "." + quote(entry["name"])
             expected_names.add(name)
-            compare(entry, call("GET", f"/{endpoint}/name/{escape(name, safe='')}"), name)
+            actual = call("GET", f"/{endpoint}/name/{escape(name, safe='')}",
+                          params={"fields": "owners"} if collection in ("schemas", "tables") else None)
+            compare({key: value for key, value in entry.items() if key != "owner"}, actual, name)
+            if "owner" in entry:
+                _verify_owner(entry["owner"], actual, name, call, differences)
+            elif collection == "tables" and any(o.get("name") == INGESTION_BOT for o in (actual or {}).get("owners") or []):
+                differences.append(f"{name}.owners: {INGESTION_BOT} is shown as owner")
         if set(names) != expected_names:
             differences.append(collection + ": different membership")
         if collection == "tables":

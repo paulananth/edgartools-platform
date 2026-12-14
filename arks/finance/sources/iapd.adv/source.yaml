@@ -13,6 +13,7 @@
 # The readings are beside this file: adviser-filings-csv.yaml and
 # custody-csv.yaml. Each file's month end comes in as context (`published`).
 # The acquisition and bookkeeping sections belong to the Bookkeeping skill.
+owner: data-engineering-team
 source: iapd.adv
 execution: {profile: source.read, workers: 1, max_artifacts: 512}
 bronze:

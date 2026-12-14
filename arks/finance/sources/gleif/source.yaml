@@ -2,6 +2,7 @@
 # Contract each. Native archive reading and mapped values use bundled
 # configuration. Publication checks live in publication.yaml;
 # field ranks live in the merge rules, not here.
+owner: data-engineering-team
 source: gleif
 catalog:
   pipelines:

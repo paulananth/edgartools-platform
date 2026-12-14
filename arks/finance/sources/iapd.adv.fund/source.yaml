@@ -14,6 +14,7 @@
 # listed-csv.yaml (7.B(2)), and the era- ones of the ERA tables; funds.yaml lists each fund once and combine.yaml
 # joins its latest 7.B(1) row and its advisers. Each file's month end comes in
 # as context (`published`).
+owner: data-engineering-team
 source: iapd.adv.fund
 execution: {profile: source.read, workers: 1, max_artifacts: 512}
 bronze:

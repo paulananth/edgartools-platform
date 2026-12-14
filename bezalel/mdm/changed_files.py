@@ -88,6 +88,8 @@ def source_rules(source: str) -> dict:
     found = {path.name: expand_source(rules_files.contract(path), folder) for path in sorted(folder.glob("*.yaml"))
              # a source's part of the merge policy counts through the policy's slice for the source (`identity`)
              if path.name not in (rules_files.INPUTS, CAPTURE, rules_files.SOURCE_POLICY)}
+    if isinstance(found.get("source.yaml"), dict):  # the owner is the catalog's: no load reads it
+        found["source.yaml"] = {key: value for key, value in found["source.yaml"].items() if key != "owner"}
     body = found.get("source.yaml") or {}
     feeds = (body.get("acquisition") or {}).get("feeds") if isinstance(body, dict) else None
     if isinstance(feeds, dict):

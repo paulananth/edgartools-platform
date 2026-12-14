@@ -6,6 +6,7 @@
 # classify or rename its fields. The acquisition
 # and bookkeeping sections belong to the Bookkeeping skill (person feed 1, 2026-10-01;
 # log: .scratch/onboarding/sec.submissions.person/onboarding-log.md).
+owner: data-engineering-team
 source: sec.submissions.person
 pass:
   name: read

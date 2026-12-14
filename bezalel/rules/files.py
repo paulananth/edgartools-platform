@@ -216,6 +216,8 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
         body = expand_source(body, path.parent)  # commit's file, which may write its targets differently, leaves them
     if isinstance(body, dict) and "mdm" in body:  # the section was named `mdm` until ticket 171
         raise RulesFileError(f"{path}: the `mdm` section is now `dataset_contracts` (ticket 171); rename it")
+    if isinstance(body, dict) and "owner" in body:
+        _owner(body["owner"], path)
     quality_path = path.parent / "quality.yaml"
     if not quality_path.exists():
         return body
@@ -232,6 +234,15 @@ def load_source(path: Path, *, steps: bool = True) -> dict:
             raise RulesFileError(f"{path}: write quality in quality.yaml, not in the contract")
         contract["quality"] = {"version": quality["version"], **block}
     return body
+
+
+OWNER = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+
+
+def _owner(value, path: Path) -> None:
+    """A dataset's owner is a team, never a person: the rules are public, and a team outlives a person's move."""
+    if not isinstance(value, str) or not OWNER.fullmatch(value) or len(value) > 64:
+        raise RulesFileError(f"{path}: owner is a team name of lowercase letters, digits and hyphens, not {value!r}")
 
 
 PROVIDERS = "providers.yaml"

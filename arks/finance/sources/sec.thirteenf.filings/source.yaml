@@ -6,6 +6,7 @@
 # masters (`/main/`), the recent list only (SEC's older pages are not in the capture). Rows are
 # transactions for silver (`thirteenf_filing`), linked to the manager's Company by CIK; nothing
 # goes to MDM. A holding finds its filing by accession number (`thirteenf_holding.accession_number`).
+owner: data-engineering-team
 source: sec.thirteenf.filings
 pass:
   name: filings

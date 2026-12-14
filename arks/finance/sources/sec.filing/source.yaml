@@ -2,6 +2,7 @@
 # company, with its amendments and the SEC's own variants of these forms, read from the captured SEC submissions
 # documents (the files sec.company reads; no request of its own). Silver only: a filing is an event, so a row finds
 # its Company by its CIK and holds no Company field.
+owner: data-engineering-team
 source: sec.filing
 bronze:
   family: submissions

@@ -16,6 +16,7 @@
 # the merge and the processed record follow (the `mastering` target below).
 # Left out: the phone number (personal, profiling). An LEI of all zeros is a
 # stand-in for none (4 registrants, profiling) and is blank here.
+owner: data-engineering-team
 source: sec.nport.registrant
 catalog:
   pipelines:
