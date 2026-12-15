@@ -21,10 +21,12 @@ Any dataset that enters through Bezalel becomes a Governed Dataset in OpenMetada
 - A mastered kind's identifier limits are not DQ Checks (operator, 2026-12-14: "A", over a way for the merge to report a result for them): the merge enforces them and sends a master that breaks one to review, no load reports a result for them, so the catalog holds no case for them. The inventory states each limit under its kind.
 ## Not yet specified
 
-- The six core silver tables the exposure ceiling lets leave the stores (`master_binding`, `relationship`, `relationship_evidence`, `relationship_path`, `set_aside` and `changed_partition`) are in no catalog entry and carry no DQ rule (measured 2026-12-14 on the rules and a real store). They are in scope: whether each is a Governed Dataset of its own or part of the mastered kinds is open.
-- DQ coverage of the silver tables: 70 of the 91 silver tables of the sources have no rule (`iapd.adv.fund` 19 of 19, `sec.ncen.registrant` 23 of 24, `sec.ncen.fund` 16 of 26, and others). Which are worth a rule is the data-quality worth gate's call, table by table, from each profile.
+- The six core silver tables (`silver/` beside the sources) are a dataset named `core`, owned by `silver/owner.yaml`, with a catalog entry each; none has a DQ rule yet, since a rule needs a loaded master set to count on.
+- DQ coverage of the silver tables of the sources: the N-CEN family was profiled (655 proposals, 312 dropped as trivial by the worth gate, the rest written or measured to fail no row), so its unchecked tables are judged not worth a rule, not forgotten. `iapd.adv.fund` (19 tables) and `sec.company-facts` (3) are not yet profiled for rules.
+- A rule on the mastered kinds' own field values (a `company` or `security` record after the merge): no check kind reads a mastered record's output today, so this is a new capability to design, not a rule to write.
 
 ## Out of scope
 
 - Data that never passes through Bezalel.
 - The operational stores (Bookkeeping, the Change Journal's working tables, the rules database and the silver control tables `table_spec` and `build_checkpoint`), the MDM working tables (`mastering_*` other than the final two the exposure ceiling names) and the intermediate RDM tables (every RDM table but `published_code`) (operator, 2026-12-14: "Operational stores and MDM working tables and any RDM intermediate tables should be out of scope"). They are not Governed Datasets, so no catalog entry or DQ rule is owed for them.
+- Vocabulary tables: the RDM code sets (`securityType`, `exchCode`, `marketSector` and the other profile-derived code sets), the pinned relationship types of `mdm.relationships`, and the silver tables the `openfigi` profile only proposes (no silver spec registers them). They hold reference vocabulary or no data, so no DQ Check is owed (operator, 2026-12-14: "Agreed" to ruling them out).
