@@ -57,29 +57,29 @@ flags:
   - {flag: cash only, match: narrow}
   - {flag: cover-page date, match: close}
 periods:
-  - {line_item: revenue, period: duration}
-  - {line_item: net_income, period: duration}
-  - {line_item: eps_diluted, period: duration}
-  - {line_item: ocf, period: duration}
-  - {line_item: capex, period: duration}
-  - {line_item: book_value, period: instant}
-  - {line_item: assets, period: instant}
-  - {line_item: diluted_shares, period: duration}
-  - {line_item: shares_outstanding, period: instant}
-  - {line_item: gross_profit, period: duration}
-  - {line_item: operating_income, period: duration}
-  - {line_item: total_debt, period: instant}
-  - {line_item: cash, period: instant}
-  - {line_item: liabilities, period: instant}
-  - {line_item: current_assets, period: instant}
-  - {line_item: current_liabilities, period: instant}
-  - {line_item: pretax_income, period: duration}
-  - {line_item: income_tax, period: duration}
-  - {line_item: interest_expense, period: duration}
-  - {line_item: da, period: duration}
-  - {line_item: dividends_paid, period: duration}
-  - {line_item: buybacks, period: duration}
-  - {line_item: dps, period: duration}
+  - {line_item: revenue, period: duration, statement: income_statement}
+  - {line_item: net_income, period: duration, statement: income_statement}
+  - {line_item: eps_diluted, period: duration, statement: income_statement}
+  - {line_item: ocf, period: duration, statement: cash_flow}
+  - {line_item: capex, period: duration, statement: cash_flow}
+  - {line_item: book_value, period: instant, statement: balance_sheet}
+  - {line_item: assets, period: instant, statement: balance_sheet}
+  - {line_item: diluted_shares, period: duration, statement: income_statement}
+  - {line_item: shares_outstanding, period: instant, statement: balance_sheet}
+  - {line_item: gross_profit, period: duration, statement: income_statement}
+  - {line_item: operating_income, period: duration, statement: income_statement}
+  - {line_item: total_debt, period: instant, statement: balance_sheet}
+  - {line_item: cash, period: instant, statement: balance_sheet}
+  - {line_item: liabilities, period: instant, statement: balance_sheet}
+  - {line_item: current_assets, period: instant, statement: balance_sheet}
+  - {line_item: current_liabilities, period: instant, statement: balance_sheet}
+  - {line_item: pretax_income, period: duration, statement: income_statement}
+  - {line_item: income_tax, period: duration, statement: income_statement}
+  - {line_item: interest_expense, period: duration, statement: income_statement}
+  - {line_item: da, period: duration, statement: cash_flow}
+  - {line_item: dividends_paid, period: duration, statement: cash_flow}
+  - {line_item: buybacks, period: duration, statement: cash_flow}
+  - {line_item: dps, period: duration, statement: income_statement}
 entries:
   - {line_item: revenue, taxonomy: us-gaap, position: 1, concept: Revenues}
   - {line_item: revenue, taxonomy: us-gaap, position: 2, concept: RevenueFromContractWithCustomerExcludingAssessedTax}

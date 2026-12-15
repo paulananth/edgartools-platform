@@ -95,25 +95,25 @@ def test_a_split_is_a_filing_that_restates_share_counts_by_a_whole_ratio(built):
 def test_each_year_is_put_on_today_s_share_basis_from_the_copy_it_reads(built, fiscal_year, shares, eps, copy):
     _, rows = built
     diluted, per_share = rows[(TWICE, fiscal_year, "diluted_shares")], rows[(TWICE, fiscal_year, "eps_diluted")]
-    assert (diluted["value"], diluted["accession_number"]) == (shares, copy)  # the filed figure is company_fact's
-    assert per_share["value"] == eps
-    assert rows[(TWICE, fiscal_year, "net_income")]["value"] == Decimal(1000)  # a currency total is never adjusted
+    assert (diluted["line_item_amount"], diluted["accession_number"]) == (shares, copy)  # the filed figure is company_fact's
+    assert per_share["line_item_amount"] == eps
+    assert rows[(TWICE, fiscal_year, "net_income")]["line_item_amount"] == Decimal(1000)  # a currency total is never adjusted
 
 
 def test_a_reverse_split_divides_share_counts_and_multiplies_per_share_figures(built):
     _, rows = built
-    assert (rows[(REVERSE, 2018, "diluted_shares")]["value"], rows[(REVERSE, 2018, "eps_diluted")]["value"]) == (
+    assert (rows[(REVERSE, 2018, "diluted_shares")]["line_item_amount"], rows[(REVERSE, 2018, "eps_diluted")]["line_item_amount"]) == (
         Decimal(100), Decimal("0.5"))
-    assert rows[(REVERSE, 2019, "diluted_shares")]["value"] == Decimal(100)  # restated: not divided again
+    assert rows[(REVERSE, 2019, "diluted_shares")]["line_item_amount"] == Decimal(100)  # restated: not divided again
 
 
 def test_a_filed_ratio_with_no_restated_share_count_changes_nothing(built):
     _, rows = built
-    assert (rows[(TAG_ONLY, 2018, "diluted_shares")]["value"], rows[(TAG_ONLY, 2018, "eps_diluted")]["value"]) == (
+    assert (rows[(TAG_ONLY, 2018, "diluted_shares")]["line_item_amount"], rows[(TAG_ONLY, 2018, "eps_diluted")]["line_item_amount"]) == (
         Decimal(300), Decimal(1))
 
 
 def test_a_ratio_that_does_not_divide_evenly_is_rounded_to_the_column_s_ten_places(built):
     _, rows = built
     eps = rows[(THIRDS, 2017, "eps_diluted")]
-    assert eps["value"] == Decimal("0.4166666667")
+    assert eps["line_item_amount"] == Decimal("0.4166666667")

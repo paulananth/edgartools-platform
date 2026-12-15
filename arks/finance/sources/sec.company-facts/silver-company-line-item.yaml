@@ -17,6 +17,12 @@ columns:
   definition: "A code of RDM's financial-line-items (its label and definition are there)."
   source: "line-items.yaml"
   sensitivity: none
+- name: statement
+  type: VARCHAR
+  nullable: false
+  definition: "The financial statement the line item belongs to: balance_sheet, income_statement or cash_flow."
+  source: "line-items.yaml periods"
+  sensitivity: none
 - name: fiscal_year
   type: BIGINT
   nullable: false
@@ -35,11 +41,11 @@ columns:
   definition: "The end of the fiscal year: the date of a balance, the end of a flow."
   source: "the fiscal year's annual period"
   sensitivity: none
-- name: value
+- name: line_item_amount
   type: DECIMAL(38,10)
   nullable: true
   definition: "The figure, exact; empty when no concept was filed. A share count or per-share figure is on the share basis of the latest filing, rounded to 10 places where a split ratio does not divide evenly."
-  source: "company_fact.value, or a computed sum or difference of them, adjusted by company_split"
+  source: "company_fact.reported_amount, or a computed sum or difference of them, adjusted by company_split"
   sensitivity: none
 - name: unit
   type: VARCHAR
@@ -148,7 +154,7 @@ dq_checks:
   why: A reported period starts on or before the day it ends (validity).
 - id: empty_value_has_reason
   check: reason_if_empty
-  column: value
+  column: line_item_amount
   reason: null_reason
   on_fail: flag
   why: A value is empty only with a stated reason, and a stated reason means an empty value (completeness).
@@ -157,7 +163,7 @@ build:
   partition: company_key
   values:
     period:
-      columns: [{name: line_item, type: VARCHAR}, {name: period, type: VARCHAR}]
+      columns: [{name: line_item, type: VARCHAR}, {name: period, type: VARCHAR}, {name: statement, type: VARCHAR}]
       from: {file: line-items.yaml, at: periods}
     entry:
       columns: [{name: line_item, type: VARCHAR}, {name: taxonomy, type: VARCHAR}, {name: position, type: BIGINT},
@@ -202,6 +208,7 @@ build:
       from: {source: period, as: p}
       columns:
       - line_item: p.line_item
+      - statement: p.statement
       - period_kind: {case: {when: [[{eq: [p.period, {text: instant}]}, {text: instant}]], else: {text: annual}}}
   # Each concept entry, read in its own taxonomy unless it names one (dei), at the period's copy unless as_of report.
   - name: concept_entry
@@ -260,7 +267,7 @@ build:
       - currency: f.currency
       - period_start: f.period_start
       - period_end: f.period_end
-      - value: f.value
+      - value: f.reported_amount
       - accession_number: f.accession_number
       - filed: f.filed
       - form: f.form
@@ -1213,10 +1220,11 @@ build:
     columns:
     - company_key: y.company_key
     - line_item: i.line_item
+    - statement: i.statement
     - fiscal_year: y.fiscal_year
     - period_start: {case: {when: [[{eq: [i.period_kind, {text: annual}]}, c.period_start]]}}
     - period_end: y.period_end
-    - value: c.value
+    - line_item_amount: c.value
     - unit: c.unit
     - currency: c.currency
     - taxonomy: y.taxonomy
