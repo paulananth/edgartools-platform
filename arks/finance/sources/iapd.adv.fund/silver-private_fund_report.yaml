@@ -280,3 +280,52 @@ partition:
 load_mode: upsert
 why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's
   fund is found by its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+dq_checks:
+- id: gross_asset_value_not_negative
+  check: at_least
+  column: gross_asset_value
+  minimum: 0
+  on_fail: flag
+  why: The fund's gross asset value is not below nothing; a negative value is a lost or flipped sign (validity).
+- id: minimum_investment_not_negative
+  check: at_least
+  column: minimum_investment
+  minimum: 0
+  on_fail: flag
+  why: A minimum investment is not below nothing; a negative value is a lost or flipped sign (validity).
+- id: owners_not_negative
+  check: at_least
+  column: owners
+  minimum: 0
+  on_fail: flag
+  why: The count of a fund's owners is not below nothing (validity).
+- id: percent_owned_by_adviser_or_related_not_negative
+  check: at_least
+  column: percent_owned_by_adviser_or_related
+  minimum: 0
+  on_fail: flag
+  why: A share owned is not below nothing; a negative percent is a lost or flipped sign (validity).
+- id: percent_owned_by_funds_not_negative
+  check: at_least
+  column: percent_owned_by_funds
+  minimum: 0
+  on_fail: flag
+  why: A share owned is not below nothing; a negative percent is a lost or flipped sign (validity).
+- id: percent_owned_non_us_not_negative
+  check: at_least
+  column: percent_owned_non_us
+  minimum: 0
+  on_fail: flag
+  why: A share owned is not below nothing; a negative percent is a lost or flipped sign (validity).
+- id: percent_invested_not_negative
+  check: at_least
+  column: percent_invested
+  minimum: 0
+  on_fail: flag
+  why: A share invested is not below nothing; a negative percent is a lost or flipped sign (validity).
+- id: percent_assets_valued_not_negative
+  check: at_least
+  column: percent_assets_valued
+  minimum: 0
+  on_fail: flag
+  why: A share of assets valued is not below nothing; a negative percent is a lost or flipped sign (validity).
