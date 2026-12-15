@@ -56,18 +56,25 @@ def test_a_cover_that_states_nothing_gives_empty_terms_not_zero():
     assert [offering[k] for k in ("shares_offered", "price_low", "ticker", "exchange", "over_allotment_shares")] == [None] * 5
 
 
-def test_valuation_lines_give_one_row_for_each_number_with_its_year_and_sign():
+def test_valuation_lines_give_one_row_for_each_number_with_its_heading_year_and_sign():
     cells = {}
     for table in ("statement_line_column_1", "statement_line_column_2", "statement_line_column_3", "statement_line_column_4"):
         for row in read()[table]:
-            cells[row["label"], row["column_number"]] = row
+            cells[row["label"], row["period_heading"]] = row
     assert {label for label, _ in cells} == {"Cash and cash equivalents", "Total assets", "Revenues", "Net loss"}  # prepaid is no line item
-    cash = cells["Cash and cash equivalents", 1]
-    assert (cash["line_item"], cash["statement"], cash["scale"]) == ("cash", "balance_sheet", "thousands")
-    assert [(cells["Cash and cash equivalents", n]["period_year"], cells["Cash and cash equivalents", n]["amount"]) for n in (1, 2)] == [
-        ("2025", "1234"), ("2024", "987")]
-    assert cells["Total assets", 2]["amount"] == "-56"  # in brackets
-    assert (cells["Revenues", 1]["statement"], cells["Revenues", 1]["scale"], cells["Revenues", 1]["amount"],
-            cells["Revenues", 2]["amount"]) == ("income_statement", None, "5000", "4000")
-    assert (cells["Net loss", 1]["line_item"], cells["Net loss", 1]["amount"], cells["Net loss", 2]["amount"]) == ("net_income", "-2000", "-1500")
-    assert sorted(column for _, column in cells) == [1] * 4 + [2] * 4  # a row with two numbers gives no third or fourth cell
+    cash = cells["Cash and cash equivalents", "December 31, 2025"]
+    assert (cash["line_item"], cash["statement"], cash["scale"], cash["period_year"], cash["amount"]) == (
+        "cash", "balance_sheet", "thousands", "2025", "1234")
+    assert cells["Cash and cash equivalents", "December 31, 2024"]["amount"] == "987"
+    assert cells["Total assets", "December 31, 2024"]["amount"] == "-56"  # in brackets
+    revenue = cells["Revenues", "2025"]
+    assert (revenue["statement"], revenue["scale"], revenue["amount"], cells["Revenues", "2024"]["amount"]) == ("income_statement", None, "5000", "4000")
+    assert (cells["Net loss", "2025"]["line_item"], cells["Net loss", "2025"]["amount"], cells["Net loss", "2024"]["amount"]) == ("net_income", "-2000", "-1500")
+    assert len(cells) == 8  # a row with two numbers gives no third or fourth cell
+
+
+def test_a_table_whose_heading_rows_name_no_year_gives_the_period_as_not_stated():
+    page = ("<html><body><p>CONSOLIDATED BALANCE SHEETS</p><table><tr><td></td><td>Actual</td></tr>"
+            "<tr><td>Total assets</td><td>9,000</td></tr></table></body></html>")
+    (line,) = read(page)["statement_line_column_1"]
+    assert (line["period_heading"], line["period_year"], line["amount"]) == ("not stated", None, "9000")

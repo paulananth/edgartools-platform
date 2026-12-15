@@ -134,7 +134,7 @@ read:
                 pattern: (?i)(nasdaq global select market|nasdaq global market|nasdaq capital market|nyse american|new york stock exchange|nyse|nasdaq)
                 group: 1
     statement_line_column_1:
-      key: [accession_number, table_number, row_number, column_number]
+      key: [accession_number, table_number, row_number, period_heading, amount]
       each: row
       select:
         choose:
@@ -594,9 +594,34 @@ read:
                 - regex_extract:
                     pattern: '(?i)\bin (thousands|millions|billions)\b'
                     group: 1
-        column_number:
-          const:
-            value: 1
+        period_heading:
+          coalesce:
+            skip: 'null'
+            values:
+            - text:
+                path: '@head2'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - text:
+                path: '@head'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - const:
+                value: not stated
         period_year:
           coalesce:
             skip: 'null'
@@ -644,7 +669,7 @@ read:
             - ''
 
     statement_line_column_2:
-      key: [accession_number, table_number, row_number, column_number]
+      key: [accession_number, table_number, row_number, period_heading, amount]
       each: row
       select:
         choose:
@@ -1104,9 +1129,34 @@ read:
                 - regex_extract:
                     pattern: '(?i)\bin (thousands|millions|billions)\b'
                     group: 1
-        column_number:
-          const:
-            value: 2
+        period_heading:
+          coalesce:
+            skip: 'null'
+            values:
+            - text:
+                path: '@head2'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:(?:[^|]*\|)*?[^|]*\b(?:19|20)[0-9][0-9]\b[^|]*(?:\||$)){1}(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - text:
+                path: '@head'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:(?:[^|]*\|)*?[^|]*\b(?:19|20)[0-9][0-9]\b[^|]*(?:\||$)){1}(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - const:
+                value: not stated
         period_year:
           coalesce:
             skip: 'null'
@@ -1154,7 +1204,7 @@ read:
             - ''
 
     statement_line_column_3:
-      key: [accession_number, table_number, row_number, column_number]
+      key: [accession_number, table_number, row_number, period_heading, amount]
       each: row
       select:
         choose:
@@ -1614,9 +1664,34 @@ read:
                 - regex_extract:
                     pattern: '(?i)\bin (thousands|millions|billions)\b'
                     group: 1
-        column_number:
-          const:
-            value: 3
+        period_heading:
+          coalesce:
+            skip: 'null'
+            values:
+            - text:
+                path: '@head2'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:(?:[^|]*\|)*?[^|]*\b(?:19|20)[0-9][0-9]\b[^|]*(?:\||$)){2}(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - text:
+                path: '@head'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:(?:[^|]*\|)*?[^|]*\b(?:19|20)[0-9][0-9]\b[^|]*(?:\||$)){2}(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - const:
+                value: not stated
         period_year:
           coalesce:
             skip: 'null'
@@ -1664,7 +1739,7 @@ read:
             - ''
 
     statement_line_column_4:
-      key: [accession_number, table_number, row_number, column_number]
+      key: [accession_number, table_number, row_number, period_heading, amount]
       each: row
       select:
         choose:
@@ -2124,9 +2199,34 @@ read:
                 - regex_extract:
                     pattern: '(?i)\bin (thousands|millions|billions)\b'
                     group: 1
-        column_number:
-          const:
-            value: 4
+        period_heading:
+          coalesce:
+            skip: 'null'
+            values:
+            - text:
+                path: '@head2'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:(?:[^|]*\|)*?[^|]*\b(?:19|20)[0-9][0-9]\b[^|]*(?:\||$)){3}(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - text:
+                path: '@head'
+                null_if:
+                - ''
+                transforms:
+                - regex_replace:
+                    pattern: '[​ ]'
+                    with: ''
+                - regex_extract:
+                    pattern: '(?i)^(?:(?:[^|]*\|)*?[^|]*\b(?:19|20)[0-9][0-9]\b[^|]*(?:\||$)){3}(?:[^|]*\|)*?\s*([^|]*\b(?:19|20)[0-9][0-9]\b[^|]*?)\s*(?:\||$)'
+                    group: 1
+            - const:
+                value: not stated
         period_year:
           coalesce:
             skip: 'null'

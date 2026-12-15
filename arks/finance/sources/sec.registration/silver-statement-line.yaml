@@ -8,7 +8,7 @@
 # tools): the reviewed label list is `registration-page.yaml`'s `line_item`. No master field.
 table: registration_statement_line
 definition: One valuation line item of one table of a registration page, with one of its numbers (up to four a row) and the year of its column, as filed.
-grain: one row per accession number, table, row and number cell
+grain: one row per accession number, table, row, period heading and amount
 columns:
 - name: accession_number
   type: VARCHAR
@@ -65,11 +65,11 @@ columns:
   definition: thousands, millions or billions, when the text above the table says so; empty means as stated (units).
   source: text above the table
   sensitivity: none
-- name: column_number
-  type: BIGINT
+- name: period_heading
+  type: VARCHAR
   nullable: false
-  definition: The place of the number among the row's number cells, counted from the left (1 is the first number after the label).
-  source: row cells
+  definition: The heading the table gives the number's column (a date such as a month, day and year, or a year), as filed; "not stated" when the table's heading rows name no year.
+  source: table heading rows
   sensitivity: none
 - name: period_year
   type: BIGINT
@@ -79,7 +79,7 @@ columns:
   sensitivity: none
 - name: amount
   type: DECIMAL(38,10)
-  nullable: true
+  nullable: false
   definition: The number as filed, without commas; negative when the filer put it in brackets.
   source: row cells
   sensitivity: none
@@ -99,7 +99,8 @@ key:
 - accession_number
 - table_number
 - row_number
-- column_number
+- period_heading
+- amount
 links:
 - columns:
   - cik
