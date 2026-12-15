@@ -21,7 +21,8 @@ Proven on a throwaway v1.4.0 stack: a first import carries descriptions; a later
 
 - [x] Qualify an Apache Ossie YAML import the same way as the native file (2026-12-15 12:02 ET): on the throwaway v1.4.0 stack an invented model imported natively and as Ossie gave the same results (first import carries descriptions; replace updates terms and column attributes only; a certified term description is kept and reported in `summary.conflicts` with 200); no real data used
 - [ ] Find a tested update path for a table or column description
-- [ ] Build the feed and the grants derived from Certified datasets
-- [ ] Prove withdrawal: the reads stop and the report lists what remains
+- [x] Grants derived from Certified datasets inside the exposure ceiling (2026-12-15 14:31 ET): `catalog-readers.py --certified`; contract tests for the Certified selection (4 pass)
+- [ ] Build the feed (the model file of the Certified tables' definitions)
+- [x] Prove withdrawal: the reads stop and the report lists what remains (2026-12-15 14:31 ET): `tests/integration/test_autoontology_reader_withdrawal.py` on a disposable PostgreSQL (a withdrawn table is revoked, the others stay; the last withdrawal revokes all); the report names `revoked`, and the skill says the imports stay until a catalog reset
 - [ ] Start the operator's AutoOntology stack on v1.4.0 after the operator checks its `.env`
 - [ ] Learning → skill: name the skill line this changes, or write "none"

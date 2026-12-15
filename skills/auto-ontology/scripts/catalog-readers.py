@@ -69,21 +69,31 @@ def pg_url(value):
     return urlunsplit(("postgresql", parsed.netloc, parsed.path, parsed.query, ""))
 
 
-EXPOSURE = (Path(os.environ.get("BEZALEL_RULES_ROOT") or Path(__file__).resolve().parents[3] / "install" / "rules").parent
-            / "destination" / "authorised_data_sharing.yaml")
+RULES = Path(os.environ.get("BEZALEL_RULES_ROOT") or Path(__file__).resolve().parents[3] / "install" / "rules")
+EXPOSURE = RULES.parent / "destination" / "authorised_data_sharing.yaml"
 
 
-def exposed(path, layer):
+def certified_tables(rules=RULES, bodies=None):
+    """The silver tables a source's Certified entry signs off, inside the exposure ceiling (the destination-neutral inventory)."""
+    from bezalel.rules import inventory
+
+    return {table for dataset in inventory.build(Path(rules), bodies)["datasets"]
+            if dataset["certified"] and dataset["exposure"]["within_ceiling"] for table in dataset["certified"]["tables"]}
+
+
+def exposed(path, layer, certified=None):
     """(schema, tables) of the exposure list's final tables of one store that state a DQ Check (none when none does), in its own schema.
 
-    AutoOntology holds only the tested tables, so its reader can read no other."""
+    AutoOntology holds only the tested tables, so its reader can read no other. Given the Certified tables, it holds only those
+    among them."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data-platform" / "scripts" / "exposure"))
     import exposure_manifest
 
     path = Path(path)
     document = exposure_manifest.load_config(path)
     tests = exposure_manifest.requirement_tests(document, path.parent.parent)
-    tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer and tests[item["requirement"]])
+    tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer and tests[item["requirement"]]
+                    and (certified is None or item["table"] in certified))
     return document["layers"][layer]["source_schema"], tables
 
 
@@ -144,11 +154,35 @@ def shared_password(saved, role):
     return None
 
 
-def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=False):
+def grant_tables(cur, schema, role, tables):
+    """SELECT on exactly these tables of the schema, table by table (no schema-wide or future-table grant); a table the
+    role could read that is not among them is revoked, and returned. Revoking stops reads: what AutoOntology already
+    imported of it stays there until its catalog is reset."""
+    cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema), sql.Identifier(role)))
+    for table in tables:
+        cur.execute(sql.SQL("GRANT SELECT ON TABLE {}.{} TO {}").format(
+            sql.Identifier(schema), sql.Identifier(table), sql.Identifier(role)))
+    cur.execute("""SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname=%s AND c.relkind IN ('r','p','v','m','f') AND has_table_privilege(%s, c.oid, 'SELECT')""", (schema, role))
+    surplus = sorted(name for (name,) in cur.fetchall() if name not in set(tables))
+    for table in surplus:
+        cur.execute(sql.SQL("REVOKE ALL ON TABLE {}.{} FROM {}").format(
+            sql.Identifier(schema), sql.Identifier(table), sql.Identifier(role)))
+    return surplus
+
+
+def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=False, certified=None):
     key = source["variable"]
-    schema, tables = exposed(exposure, source["store"])
-    if not tables:  # no table of this store states a DQ Check: no login, no connection
-        return None, {"skipped": "no table of this store states a DQ Check"}
+    schema, tables = exposed(exposure, source["store"], certified)
+    if not tables:  # no table of this store to read: no connection, and a reader made before loses what it could read
+        revoked = []
+        if reader_file.exists() and key in load_env(reader_file):
+            with (psycopg.connect(pg_url(owner_url(owner, source["store"])), connect_timeout=10) as connection,
+                  connection.cursor() as cur):
+                cur.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (source["role"],))
+                if cur.fetchone():
+                    revoked = grant_tables(cur, schema, source["role"], [])
+        return None, {"skipped": "no table of this store is Certified and states a DQ Check", "revoked": revoked}
     expected = [f"{schema}.{table}" for table in tables]
     endpoint = pg_url(owner_url(owner, source["store"]))
     parsed = urlsplit(endpoint)
@@ -165,8 +199,8 @@ def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=Fals
             raise ValueError("Saved reader differs from the selected source or role")
         try:
             return saved[key], verify(saved[key], expected, plain_loopback)
-        except psycopg.OperationalError:
-            # A previous transaction may have rolled back after the local save.
+        except (psycopg.OperationalError, ValueError):
+            # A previous transaction may have rolled back after the local save, or the list of tables changed since: grant again.
             pass
     role = source["role"]
     known = shared_password(saved, role)  # one login serves every store: its password is the one already saved for it
@@ -213,11 +247,8 @@ def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=Fals
                 sql.Identifier(role),
             )
         )
-        cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema), sql.Identifier(role)))
-        for table in tables:  # table by table: no schema-wide or future-table grant
-            cur.execute(sql.SQL("GRANT SELECT ON TABLE {}.{} TO {}").format(
-                sql.Identifier(schema), sql.Identifier(table), sql.Identifier(role)))
-    return new_url, verify(new_url, expected, plain_loopback)
+        revoked = grant_tables(cur, schema, role, tables)
+    return new_url, {**verify(new_url, expected, plain_loopback), "revoked": revoked}
 
 
 def prepare_models(auto_env):
@@ -276,6 +307,9 @@ def main():
     parser.add_argument("--auto-env", type=Path)
     parser.add_argument("--plain-loopback", action="store_true",
                         help="Accept a store without TLS when it is on this machine (a local test store)")
+    parser.add_argument("--certified", action="store_true",
+                        help="Read only the Certified tables: a table whose certification is withdrawn is revoked")
+    parser.add_argument("--rules", type=Path, default=RULES, help="The rules folder the Certified entries are read from")
     parser.add_argument("--exposure", type=Path, default=EXPOSURE, help="The exposure list (default: the assembled rules' list)")
     args = parser.parse_args()
     try:
@@ -284,8 +318,9 @@ def main():
             prepare_models(args.auto_env.expanduser())
         owner = load_env(args.owner_env.expanduser())
         urls = []
+        certified = certified_tables(args.rules) if args.certified else None
         for source in config["sources"]:
-            url, result = provision(source, owner, args.reader_env.expanduser(), args.exposure, args.plain_loopback)
+            url, result = provision(source, owner, args.reader_env.expanduser(), args.exposure, args.plain_loopback, certified)
             if url:
                 urls.append(url)
             print(json.dumps({"source": source["variable"], **result}), flush=True)
