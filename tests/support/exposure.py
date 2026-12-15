@@ -32,7 +32,7 @@ def invented_manifest(*tables: dict, database: str = "INVENTED_MIRROR", schemas:
                 "table": t["table"],
                 "scope": "current",
                 "grain": "one row per thing",
-                "requirement": "invented.yaml",
+                "requirement": f"{t['table']}.yaml",
                 "lineage": t.get("lineage", []),
             }
             for t in tables
@@ -47,4 +47,8 @@ def invented_manifest(*tables: dict, database: str = "INVENTED_MIRROR", schemas:
                 for name, kind, words in t["columns"]
             ],
         }
-    return build_manifest(config, stores, config_digest="0" * 64, requirements={"invented.yaml": "1" * 64})
+    return build_manifest(
+        config, stores, config_digest="0" * 64,
+        requirements={f"{t['table']}.yaml": "1" * 64 for t in tables},
+        tests={f"{t['table']}.yaml": t.get("tests", 1) for t in tables},  # an invented table has one DQ Check unless it says none
+    )
