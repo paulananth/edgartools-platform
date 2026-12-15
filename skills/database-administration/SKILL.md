@@ -16,7 +16,7 @@ SQL: the store skills hold the mechanics, [sql-writer](../sql-writer/SKILL.md) r
 | Duty | Decides here | Does the work |
 |---|---|---|
 | Standards | Which rule governs a change to a store | [data-platform](../data-platform/SKILL.md) (store DDL), [data-modeling](../data-modeling/SKILL.md) (names) |
-| Security design | Which logins and roles exist, their attributes, grants and secret rotation | [data-platform](../data-platform/CONNECTIONS.md) (provisioning), [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) (hosted identities) |
+| Security design | Which logins and roles exist, their attributes, grants and secret rotation; which personal data is shown masked | [data-platform](../data-platform/CONNECTIONS.md) (provisioning), [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) (the deployer, hosted identities), [data-modeling GOLD](../data-modeling/GOLD.md) (the masks in Gold) |
 | Backup and recovery | Recovery point, recovery time, retention, restore test | [data-operations](../data-operations/HOSTED-RESET.md) (reset dump), [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) (hosted store) |
 | Maintenance and performance | Statistics, vacuum or its equivalent, index upkeep, statement statistics | [performance-tuning](../performance-tuning/SKILL.md) (measure and tune), [database-monitoring](../database-monitoring/SKILL.md) (read only) |
 
@@ -28,6 +28,8 @@ A duty with no row here has no owner: add it here first.
 - A change to a store's schema is applied by the owner [data-platform STORES](../data-platform/STORES.md) names, through
   the store's own code. A load creates no table; a skill, a ticket or a prompt holds no hand-written DDL.
 - A new store, login or setting is written so every supported database serves it, or it is refused.
+- On the hosted Snowflake account the deployer is the only identity that applies DDL, roles and masks; the
+  [deployer rules](../aws-snowflake-operations/SKILL.md) say how it connects. No other login, agent or person applies them.
 
 ## Security design
 
@@ -38,6 +40,17 @@ A duty with no row here has no owner: add it here first.
 - A secret is read from the environment or the secret store, never printed, never typed into the chat, and has a
   rotation rule stated here before it exists.
 - [access-audit](../access-audit/SKILL.md) checks each change independently and reports to the operator, not to this skill.
+
+## Personal data masking
+
+- A column that holds personal data is marked `personal` or `sensitive_personal` in its silver spec, and an identifier
+  that must not be shown is listed as masked in the Gold configuration. Marking is the whole change a new column needs
+  ([data-modeling GOLD](../data-modeling/GOLD.md)).
+- Every place a person can read data shows the mask, not the value: Gold views, the catalog, the AutoOntology reader
+  and a profiler's samples. The mask is decided here once, so a reader never has to choose it.
+- The deployer applies the mask when it builds the views. A reader login never gets the unmasked table behind a
+  masked view; [access-audit](../access-audit/SKILL.md) checks that a masked column cannot be read around.
+- A masked value is processed and stored in full and never shown to a user.
 
 ## Backup and recovery
 
