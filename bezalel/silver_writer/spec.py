@@ -39,6 +39,7 @@ SILVER_TYPES = {
     "JSON": "json",
 }
 _DECIMAL = re.compile(r"^DECIMAL\((\d+),(\d+)\)$")
+_POSITIONAL = re.compile(r"^(value|year|amount|cell|col|column|field|item|attr|attribute|data|text|flag)_?\d+(_[a-z_]+)?$|_(mon|month)_?\d+$")
 _NESTED = re.compile(r"^(STRUCT|MAP|UNION)\(|\[\d*\]$")
 
 
@@ -72,6 +73,9 @@ def check(spec: dict) -> dict:
         if not isinstance(column, dict) or not {"name", "type", "nullable"} <= set(column) or set(column) - COLUMN_KEYS:
             raise Blocked(f"A column holds name, type and nullable, and only {sorted(COLUMN_KEYS)}: {column!r}")
         names.append(_name(column["name"], "column"))
+        if _POSITIONAL.search(column["name"]):
+            raise Blocked(f"Column {column['name']} is named by its position: name it for its meaning "
+                          "(a number cell of a row becomes a row with its own year and amount)")
         if not isinstance(column["type"], str):
             raise Blocked(f"Column {column['name']}: type is a logical type name")
         silver_type(column["type"])

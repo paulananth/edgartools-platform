@@ -73,7 +73,11 @@ tables:
 - layer: silver
   table: registration_offering
 - layer: silver
-  table: registration_statement_line
+  table: registration_balance_sheet_line
+- layer: silver
+  table: registration_income_statement_line
+- layer: silver
+  table: registration_cash_flow_line
 - layer: silver
   table: thirteenf_filing
 - layer: silver

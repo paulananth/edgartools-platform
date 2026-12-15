@@ -242,105 +242,105 @@ columns:
     non investment grade for 30 year maturity. Retained as reported for this filing.
   source: CREDIT_SPREAD_30YR_NONINVEST
   sensitivity: none
-- name: net_realize_gain_nonderiv_mon1
+- name: net_realized_gain_nonderivative_first_month
   type: DECIMAL(38,12)
   nullable: true
   definition: First month net realized gain (loss) attributable to investments other than
     derivatives. Retained as reported for this filing.
   source: NET_REALIZE_GAIN_NONDERIV_MON1
   sensitivity: none
-- name: net_unrealize_ap_nonderiv_mon1
+- name: net_unrealized_appreciation_nonderivative_first_month
   type: DECIMAL(38,12)
   nullable: true
   definition: First month net change in unrealized appreciation (or depreciation) attributable
     to investments other than derivatives. Retained as reported for this filing.
   source: NET_UNREALIZE_AP_NONDERIV_MON1
   sensitivity: none
-- name: net_realize_gain_nonderiv_mon2
+- name: net_realized_gain_nonderivative_second_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Second month net realized gain (loss) attributable to investments other than
     derivatives. Retained as reported for this filing.
   source: NET_REALIZE_GAIN_NONDERIV_MON2
   sensitivity: none
-- name: net_unrealize_ap_nonderiv_mon2
+- name: net_unrealized_appreciation_nonderivative_second_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Second month net change in unrealized appreciation (or depreciation) attributable
     to investments other than derivatives. Retained as reported for this filing.
   source: NET_UNREALIZE_AP_NONDERIV_MON2
   sensitivity: none
-- name: net_realize_gain_nonderiv_mon3
+- name: net_realized_gain_nonderivative_third_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Third month net realized gain (loss) attributable to investments other than
     derivatives. Retained as reported for this filing.
   source: NET_REALIZE_GAIN_NONDERIV_MON3
   sensitivity: none
-- name: net_unrealize_ap_nonderiv_mon3
+- name: net_unrealized_appreciation_nonderivative_third_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Third month net change in unrealized appreciation (or depreciation) attributable
     to investments other than derivatives. Retained as reported for this filing.
   source: NET_UNREALIZE_AP_NONDERIV_MON3
   sensitivity: none
-- name: sales_flow_mon1
+- name: sales_flow_first_month
   type: DECIMAL(38,12)
   nullable: true
   definition: First Month Total net asset value of shares sold. Retained as reported for this
     filing.
   source: SALES_FLOW_MON1
   sensitivity: none
-- name: reinvestment_flow_mon1
+- name: reinvestment_flow_first_month
   type: DECIMAL(38,12)
   nullable: true
   definition: First Month Total net asset value of shares sold in connection with reinvestments
     of dividends and distributions. Retained as reported for this filing.
   source: REINVESTMENT_FLOW_MON1
   sensitivity: none
-- name: redemption_flow_mon1
+- name: redemption_flow_first_month
   type: DECIMAL(38,12)
   nullable: true
   definition: First Month Total net asset value of shares redeemed or repurchased, including
     exchanges. Retained as reported for this filing.
   source: REDEMPTION_FLOW_MON1
   sensitivity: none
-- name: sales_flow_mon2
+- name: sales_flow_second_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Second Month Total net asset value of shares sold. Retained as reported for
     this filing.
   source: SALES_FLOW_MON2
   sensitivity: none
-- name: reinvestment_flow_mon2
+- name: reinvestment_flow_second_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Second Month Total net asset value of shares sold in connection with reinvestments
     of dividends and distributions. Retained as reported for this filing.
   source: REINVESTMENT_FLOW_MON2
   sensitivity: none
-- name: redemption_flow_mon2
+- name: redemption_flow_second_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Second Month Total net asset value of shares redeemed or repurchased, including
     exchanges. Retained as reported for this filing.
   source: REDEMPTION_FLOW_MON2
   sensitivity: none
-- name: sales_flow_mon3
+- name: sales_flow_third_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Third Month Total net asset value of shares sold. Retained as reported for this
     filing.
   source: SALES_FLOW_MON3
   sensitivity: none
-- name: reinvestment_flow_mon3
+- name: reinvestment_flow_third_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Third Month Total net asset value of shares sold in connection with reinvestments
     of dividends and distributions. Retained as reported for this filing.
   source: REINVESTMENT_FLOW_MON3
   sensitivity: none
-- name: redemption_flow_mon3
+- name: redemption_flow_third_month
   type: DECIMAL(38,12)
   nullable: true
   definition: Third Month Total net asset value of shares redeemed or repurchased, including

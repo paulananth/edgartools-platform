@@ -55,4 +55,15 @@ bookkeeping:
       extract: registration-page.yaml
       silver:
         - {name: land_offering, land: {silver: registration_offering, table: offering}}
-        - {name: land_statement_line, land: {silver: registration_statement_line, table: statement_line}}
+        - {name: land_balance_sheet_number_1, land: {silver: registration_balance_sheet_line, table: balance_sheet_number_1}}
+        - {name: land_balance_sheet_number_2, land: {silver: registration_balance_sheet_line, table: balance_sheet_number_2}}
+        - {name: land_balance_sheet_number_3, land: {silver: registration_balance_sheet_line, table: balance_sheet_number_3}}
+        - {name: land_balance_sheet_number_4, land: {silver: registration_balance_sheet_line, table: balance_sheet_number_4}}
+        - {name: land_income_statement_number_1, land: {silver: registration_income_statement_line, table: income_statement_number_1}}
+        - {name: land_income_statement_number_2, land: {silver: registration_income_statement_line, table: income_statement_number_2}}
+        - {name: land_income_statement_number_3, land: {silver: registration_income_statement_line, table: income_statement_number_3}}
+        - {name: land_income_statement_number_4, land: {silver: registration_income_statement_line, table: income_statement_number_4}}
+        - {name: land_cash_flow_number_1, land: {silver: registration_cash_flow_line, table: cash_flow_number_1}}
+        - {name: land_cash_flow_number_2, land: {silver: registration_cash_flow_line, table: cash_flow_number_2}}
+        - {name: land_cash_flow_number_3, land: {silver: registration_cash_flow_line, table: cash_flow_number_3}}
+        - {name: land_cash_flow_number_4, land: {silver: registration_cash_flow_line, table: cash_flow_number_4}}

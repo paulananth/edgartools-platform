@@ -138,7 +138,7 @@ read:
                     path_mode: literal
                     transforms: [{trim: true}, {case: upper}, {pad: {left: "name:", right: ""}}]
                     null_if: ["name:"]
-        amount: {text: {path: "5K(3)(g)", path_mode: literal, null_if: [""]}}
+        assets_held_dollars: {text: {path: "5K(3)(g)", path_mode: literal, null_if: [""]}}
         published: {context: {name: published}}
     # The silver table's rows (silver-custody.yaml): the facts of the row and the custodian's key. The
     # custodian's name, address and identifiers are fields of the master record (silver keeps no master
@@ -194,5 +194,5 @@ read:
                     path_mode: literal
                     transforms: [{trim: true}, {case: upper}, {pad: {left: "name:", right: ""}}]
                     null_if: ["name:"]
-        amount: {text: {path: "5K(3)(g)", path_mode: literal, null_if: [""]}}
+        assets_held_dollars: {text: {path: "5K(3)(g)", path_mode: literal, null_if: [""]}}
         published: {context: {name: published}}

@@ -266,91 +266,91 @@ read:
             default: ""
             null_if:
             - ""
-        net_realize_gain_nonderiv_mon1:
+        net_realized_gain_nonderivative_first_month:
           text:
             path: NET_REALIZE_GAIN_NONDERIV_MON1
             default: ""
             null_if:
             - ""
-        net_unrealize_ap_nonderiv_mon1:
+        net_unrealized_appreciation_nonderivative_first_month:
           text:
             path: NET_UNREALIZE_AP_NONDERIV_MON1
             default: ""
             null_if:
             - ""
-        net_realize_gain_nonderiv_mon2:
+        net_realized_gain_nonderivative_second_month:
           text:
             path: NET_REALIZE_GAIN_NONDERIV_MON2
             default: ""
             null_if:
             - ""
-        net_unrealize_ap_nonderiv_mon2:
+        net_unrealized_appreciation_nonderivative_second_month:
           text:
             path: NET_UNREALIZE_AP_NONDERIV_MON2
             default: ""
             null_if:
             - ""
-        net_realize_gain_nonderiv_mon3:
+        net_realized_gain_nonderivative_third_month:
           text:
             path: NET_REALIZE_GAIN_NONDERIV_MON3
             default: ""
             null_if:
             - ""
-        net_unrealize_ap_nonderiv_mon3:
+        net_unrealized_appreciation_nonderivative_third_month:
           text:
             path: NET_UNREALIZE_AP_NONDERIV_MON3
             default: ""
             null_if:
             - ""
-        sales_flow_mon1:
+        sales_flow_first_month:
           text:
             path: SALES_FLOW_MON1
             default: ""
             null_if:
             - ""
-        reinvestment_flow_mon1:
+        reinvestment_flow_first_month:
           text:
             path: REINVESTMENT_FLOW_MON1
             default: ""
             null_if:
             - ""
-        redemption_flow_mon1:
+        redemption_flow_first_month:
           text:
             path: REDEMPTION_FLOW_MON1
             default: ""
             null_if:
             - ""
-        sales_flow_mon2:
+        sales_flow_second_month:
           text:
             path: SALES_FLOW_MON2
             default: ""
             null_if:
             - ""
-        reinvestment_flow_mon2:
+        reinvestment_flow_second_month:
           text:
             path: REINVESTMENT_FLOW_MON2
             default: ""
             null_if:
             - ""
-        redemption_flow_mon2:
+        redemption_flow_second_month:
           text:
             path: REDEMPTION_FLOW_MON2
             default: ""
             null_if:
             - ""
-        sales_flow_mon3:
+        sales_flow_third_month:
           text:
             path: SALES_FLOW_MON3
             default: ""
             null_if:
             - ""
-        reinvestment_flow_mon3:
+        reinvestment_flow_third_month:
           text:
             path: REINVESTMENT_FLOW_MON3
             default: ""
             null_if:
             - ""
-        redemption_flow_mon3:
+        redemption_flow_third_month:
           text:
             path: REDEMPTION_FLOW_MON3
             default: ""
