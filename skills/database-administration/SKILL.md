@@ -43,7 +43,7 @@ A duty with no row here has no owner: add it here first.
 
 ## Personal data masking
 
-- A column that holds personal data is marked `personal` or `sensitive_personal` in its silver spec, and an identifier
+- [Data governance](../data-governance/SKILL.md#what-is-masked) decides which data is masked; this skill applies it. A column that holds personal data is marked `personal` or `sensitive_personal` in its silver spec, and an identifier
   that must not be shown is listed as masked in the Gold configuration. Marking is the whole change a new column needs
   ([data-modeling GOLD](../data-modeling/GOLD.md)).
 - Every place a person can read data shows the mask, not the value: Gold views, the catalog, the AutoOntology reader
