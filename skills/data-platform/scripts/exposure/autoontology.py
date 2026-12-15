@@ -37,6 +37,16 @@ def _table_regex(names: list[str]) -> str:
     return rf"^(?:{'|'.join(escaped)})$"
 
 
+def tested_tables(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """The manifest's tables whose requirement states a DQ Check: the only tables AutoOntology holds."""
+    return [table for table in manifest["tables"] if table["requirement"]["tests"]]
+
+
+def untested_tables(manifest: dict[str, Any]) -> list[str]:
+    """The tables of the manifest left out of AutoOntology because no DQ Check is stated for them."""
+    return sorted(table["source"]["table"] for table in manifest["tables"] if not table["requirement"]["tests"])
+
+
 def build_snowflake_connection(manifest: dict[str, Any], connection_string: str) -> dict[str, Any]:
     """Build the UI-managed AutoOntology payload from a validated manifest.
 
@@ -44,9 +54,10 @@ def build_snowflake_connection(manifest: dict[str, Any], connection_string: str)
     a secret-backed environment and must not print the returned payload.
     """
     validate_manifest(manifest)
-    untested = [t["source"]["table"] for t in manifest["tables"] if not t["requirement"]["tests"]]
-    if untested:
-        raise ValueError(f"AutoOntology reads only tables that have a DQ Check; none states one for: {', '.join(untested)}")
+    tested = tested_tables(manifest)
+    if not tested:
+        raise ValueError("AutoOntology reads only tables that have a DQ Check; none states one for: "
+                         + ", ".join(untested_tables(manifest)))
     parsed = urlsplit(connection_string)
     if parsed.scheme.lower() != "snowflake":
         raise ValueError("AutoOntology source must use a Snowflake connection string")
@@ -68,7 +79,7 @@ def build_snowflake_connection(manifest: dict[str, Any], connection_string: str)
     if not password and not private_key:
         raise ValueError("Snowflake connection requires a password or private key")
 
-    identities = [table["physical"] for table in manifest["tables"]]
+    identities = [table["physical"] for table in tested]
     databases = {item["database"] for item in identities}
     if len(databases) != 1:
         raise ValueError("manifest must target one Snowflake database")
@@ -100,7 +111,7 @@ def build_snowflake_connection(manifest: dict[str, Any], connection_string: str)
 
 def approved_identities(manifest: dict[str, Any]) -> set[tuple[str, str]]:
     """The (schema, table) pairs the manifest approves, in the case Snowflake stores them."""
-    return {(item["schema"].upper(), item["table"].upper()) for item in (t["physical"] for t in manifest["tables"])}
+    return {(item["schema"].upper(), item["table"].upper()) for item in (t["physical"] for t in tested_tables(manifest))}
 
 
 def read_back_identities(base: str, headers: dict[str, str], database: str, request: Callable[..., dict[str, Any]]) -> set[tuple[str, str]]:
@@ -139,10 +150,10 @@ def configure_connection(
     payload = {"connection": expected}
     base = api_url.rstrip("/")
     headers = {"Authorization": f"Bearer {api_key}"}
-    tested = request("POST", f"{base}/api/connections/test", headers=headers, body=payload)
-    if not tested.get("success"):
+    answer = request("POST", f"{base}/api/connections/test", headers=headers, body=payload)
+    if not answer.get("success"):
         raise RuntimeError("AutoOntology rejected the Snowflake connection")
-    if set(tested.get("schemas", [])) != set(expected["schemas"]):
+    if set(answer.get("schemas", [])) != set(expected["schemas"]):
         raise RuntimeError("AutoOntology returned schemas outside the approved manifest")
     created = request("POST", f"{base}/api/connections", headers=headers, body=payload)
     ingested = read_back_identities(base, headers, expected["database"], request)
@@ -154,7 +165,7 @@ def configure_connection(
     problem = compilation_outcome(readiness)
     if problem:
         raise RuntimeError(f"AutoOntology semantic compilation is not ready: {problem}")
-    return {"test": tested, "created": created, "readiness": readiness}
+    return {"test": answer, "created": created, "readiness": readiness, "left_out": untested_tables(manifest)}
 
 
 def configure_from_environment(manifest: dict[str, Any]) -> dict[str, Any]:

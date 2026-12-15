@@ -26,13 +26,21 @@ def test_a_table_with_a_dq_check_is_in_the_connection():
     assert "TESTED_VISIT" in connection["table_allow_regex"]
 
 
-def test_a_table_with_no_dq_check_is_refused_and_named():
+def test_a_table_with_no_dq_check_is_left_out_and_listed():
     manifest = invented_manifest(table("tested_visit", 1), table("bare_visit", 0))
 
-    with pytest.raises(ValueError, match="bare_visit") as refused:
-        autoontology.build_snowflake_connection(manifest, CONNECTION)
+    connection = autoontology.build_snowflake_connection(manifest, CONNECTION)
 
-    assert "tested_visit" not in str(refused.value)
+    assert "TESTED_VISIT" in connection["table_allow_regex"] and "BARE_VISIT" not in connection["table_allow_regex"]
+    assert autoontology.untested_tables(manifest) == ["bare_visit"]
+    assert autoontology.approved_identities(manifest) == {("SILVER", "TESTED_VISIT")}
+
+
+def test_a_manifest_with_no_tested_table_is_refused_and_names_every_table():
+    manifest = invented_manifest(table("bare_visit", 0), table("bare_lab", 0))
+
+    with pytest.raises(ValueError, match="bare_lab, bare_visit"):
+        autoontology.build_snowflake_connection(manifest, CONNECTION)
 
 
 def test_the_manifest_counts_the_dq_checks_of_each_requirement_spec(tmp_path):
@@ -45,3 +53,16 @@ def test_the_manifest_counts_the_dq_checks_of_each_requirement_spec(tmp_path):
                          {"layer": "mdm", "table": "folded", "requirement": "folder"}]}
 
     assert exposure_manifest.requirement_tests(config, tmp_path) == {"checked.yaml": 2, "bare.yaml": 0, "folder": 0}
+
+
+def test_configuring_reports_the_tables_it_left_out(monkeypatch):
+    manifest = invented_manifest(table("tested_visit", 1), table("bare_visit", 0))
+    monkeypatch.setattr(autoontology, "read_back_identities", lambda *a, **k: {("SILVER", "TESTED_VISIT")})
+    monkeypatch.setattr(autoontology, "compilation_outcome", lambda status: None)
+
+    def request(method, url, **keys):
+        return {"success": True, "schemas": ["SILVER"]} if url.endswith("/test") else {}
+
+    answer = autoontology.configure_connection("http://invented", "key", manifest, CONNECTION, request=request)
+
+    assert answer["left_out"] == ["bare_visit"]
