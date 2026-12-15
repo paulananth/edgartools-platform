@@ -124,6 +124,21 @@ def requirement_digests(config: dict, root: Path) -> dict[str, str]:
     return found
 
 
+def requirement_tests(config: dict, root: Path) -> dict[str, int]:
+    """The DQ Checks each table's requirement states: the `dq_checks` of a silver spec file; none for a folder or a file
+    that lists none. A consumer that reads only tested tables (AutoOntology) refuses a table with none."""
+    import yaml
+
+    found = {}
+    for entry in config.get("tables") or []:
+        path = entry["requirement"]
+        where = Path(root) / path
+        body = yaml.safe_load(where.read_text()) if where.is_file() and where.suffix in (".yaml", ".yml") else None
+        checks = body.get("dq_checks") if isinstance(body, dict) else None
+        found[path] = len(checks) if isinstance(checks, list) else 0
+    return found
+
+
 def config_sha256(path: Path, root: Path | None = None) -> str:
     """The list's own bytes and the version of every requirement it names: either changing makes a manifest stale."""
     root = Path.cwd() if root is None else Path(root)
@@ -183,7 +198,7 @@ def read_store(connection, schema: str, tables: list[str]) -> dict[str, dict]:
     return found
 
 
-def _table(entry: dict, layer: dict, layer_name: str, target: dict, stored: dict, requirements: dict) -> dict:
+def _table(entry: dict, layer: dict, layer_name: str, target: dict, stored: dict, requirements: dict, tests: dict) -> dict:
     _keys(entry, _ENTRY, "a table entry", optional={"definition", "columns", "lineage"})
     table = _name(entry["table"], "a table")
     if table not in stored:
@@ -224,6 +239,7 @@ def _table(entry: dict, layer: dict, layer_name: str, target: dict, stored: dict
         "requirement": {
             "path": _words(entry["requirement"], f"{table} requirement"),
             "sha256": _words(requirements.get(entry["requirement"]), f"{table} requirement's sha256"),
+            "tests": tests.get(entry["requirement"], 0),
         },
         "columns": columns,
         "lineage": [],
@@ -231,7 +247,8 @@ def _table(entry: dict, layer: dict, layer_name: str, target: dict, stored: dict
 
 
 def build_manifest(
-    config: dict, stores: dict[str, dict], *, config_digest: str, requirements: dict[str, str]
+    config: dict, stores: dict[str, dict], *, config_digest: str, requirements: dict[str, str],
+    tests: dict[str, int] | None = None,
 ) -> dict:
     """The manifest from a parsed exposure list, each layer's store readback (`read_store`) and each requirement's
     sha256 (`requirement_digests`)."""
@@ -255,7 +272,7 @@ def build_manifest(
         layer = entry.get("layer")
         if layer not in layers:
             raise ValueError(f"table {entry.get('table')!r} names an undeclared layer {layer!r}")
-        built = _table(entry, layers[layer], layer, target, stores.get(layer) or {}, requirements)
+        built = _table(entry, layers[layer], layer, target, stores.get(layer) or {}, requirements, tests or {})
         key = (layer, built["source"]["table"])
         if key in by_name:
             raise ValueError(f"{layer}.{key[1]} is listed twice")
@@ -309,7 +326,9 @@ def validate_manifest(manifest: dict, *, config: Path | None = None, root: Path 
         _keys(table["source"], _SOURCE, "a table's source")
         _keys(table["physical"], _PHYSICAL, "a table's physical identity")
         _keys(table["business"], _BUSINESS, "a table's business meaning")
-        _keys(table["requirement"], {"path", "sha256"}, "a table's requirement")
+        _keys(table["requirement"], {"path", "sha256", "tests"}, "a table's requirement")
+        if type(table["requirement"]["tests"]) is not int or table["requirement"]["tests"] < 0:
+            raise ValueError("a table's requirement counts its DQ Checks as a whole number")
         if table["business"]["scope"] not in SCOPES:
             raise ValueError("a table's scope must be current or history")
         if not isinstance(table["columns"], list) or not table["columns"]:
@@ -348,7 +367,8 @@ def generate(config_path: Path, env: dict[str, str], root: Path | None = None) -
             ) from None
     root = Path.cwd() if root is None else Path(root)
     return build_manifest(
-        config, stores, config_digest=config_sha256(config_path, root), requirements=requirement_digests(config, root)
+        config, stores, config_digest=config_sha256(config_path, root), requirements=requirement_digests(config, root),
+        tests=requirement_tests(config, root)
     )
 
 
