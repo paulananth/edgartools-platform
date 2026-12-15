@@ -90,7 +90,8 @@ from, then the one or two words a business reader would use for what a row is (`
 the section title or a whole sentence. Propose the shortest name that is still clear, and give the longer official name in the
 table's `definition`. Reports, tickets and replies name a table
 by its meaning too; a code alone is not a name.
-The standards are in [NAMING.md](../data-modeling/NAMING.md).
+The standards are in [NAMING.md](../data-modeling/NAMING.md). A source of statements (income, balance sheet, cash flow) follows
+[STATEMENTS.md](../data-modeling/STATEMENTS.md): one row for each number, one table for each statement, keyed by the period heading.
 
 **Draft many tables of one delivery from their header rows.** For a ZIP of CSV tables (`delimiter: tab` in the plan for tab-separated members), write a plan (table name, meaning,
 members, approved column names and definitions) and run `scripts/draft_csv_tables.py --plan <plan> --out sources/<source>`:
