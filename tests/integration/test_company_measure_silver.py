@@ -35,8 +35,8 @@ COMPANIES = {GROWING: ("3571", "DE"), LOSS: ("3571", "DE"), STATUTORY: ("3571", 
 
 
 def line(company, year, item, value, currency="USD", end=None):
-    return {"company_key": company, "line_item": item, "fiscal_year": year, "period_start": None,
-            "period_end": end or f"{year}-12-31", "value": str(value), "unit": currency or "shares",
+    return {"company_key": company, "line_item": item, "statement": "income_statement", "fiscal_year": year, "period_start": None,
+            "period_end": end or f"{year}-12-31", "line_item_amount": str(value), "unit": currency or "shares",
             "currency": currency, "taxonomy": "us-gaap", "concept": "Invented",
             "accession_number": f"{company}-{year % 100:02d}-000001", "filed": f"{year + 1}-02-01", "computed": False, "basis": None, "industry_kind": None,
             "revenue_quality_check": False,
@@ -93,7 +93,7 @@ LINES = [
     line(HALF_PRICED, 2025, "cash", 0, currency=None),
     # A line item held with its null reason and no figure.
     *year(EMPTY_CASH, 2025, operating_income=10, pretax_income=8, income_tax=2, total_debt=50, book_value=50),
-    line(EMPTY_CASH, 2025, "cash", 0) | {"value": None, "null_reason": "no concept filed"},
+    line(EMPTY_CASH, 2025, "cash", 0) | {"line_item_amount": None, "null_reason": "no concept filed"},
     *[row for key in EDGES.values() for row in year(key, 2025, revenue=100, gross_profit=40)],
 ]
 FACTS = [fact(TWO_ENDS, "Revenues", 110, "2023-06-30", "2022-07-01"),
@@ -136,7 +136,7 @@ def built(postgres, monkeypatch):
 
 def got(rows, company, measure, fiscal_year, window=1):
     row = rows[(company, measure, fiscal_year, window)]
-    return row["value"], row["null_reason"]
+    return row["measure_value"], row["null_reason"]
 
 
 def test_one_row_per_company_measure_fiscal_year_and_window(built):
@@ -157,11 +157,11 @@ def test_a_ratio_and_its_reasons(built):
     assert got(rows, EUROS, "gross_margin", 2025) == (None, "mixed currencies")
     assert got(rows, LOSS, "debt_to_equity", 2025) == (None, "denominator zero or negative")
     per_share = rows[(GROWING, "book_value_per_share", 2025, 1)]
-    assert (per_share["value"], per_share["currency"]) == (Decimal(12), "USD")
+    assert (per_share["measure_value"], per_share["currency"]) == (Decimal(12), "USD")
     assert rows[(GROWING, "gross_margin", 2025, 1)]["currency"] is None
     margin = rows[(GROWING, "gross_margin", 2025, 1)]["inputs"]
     revenue = margin[("revenue", "figure")]
-    assert (revenue["input_fiscal_year"], revenue["value"], revenue["concept"], revenue["accession_number"]) == (
+    assert (revenue["input_fiscal_year"], revenue["input_value"], revenue["concept"], revenue["accession_number"]) == (
         2025, Decimal("146.41"), "Invented", f"{GROWING}-25-000001")
 
 
@@ -209,7 +209,7 @@ def test_each_figure_a_measure_read_is_a_row_with_the_parts_a_computed_input_was
         return (year, Decimal(value), "computed" if computed else "Invented", None if computed else filing[year], None)
 
     def held(measure, window=1):
-        return {k: (r["input_fiscal_year"], r["value"], r["concept"], r["accession_number"], r["basis"])
+        return {k: (r["input_fiscal_year"], r["input_value"], r["concept"], r["accession_number"], r["basis"])
                 for k, r in rows[(GROWING, measure, 2025, window)]["inputs"].items()}
 
     # 100 x (1 - 20/80) over debt + equity - cash: 60 + 120 - 30 this year, 40 + 80 - 20 the year before.
@@ -232,7 +232,7 @@ def test_each_figure_a_measure_read_is_a_row_with_the_parts_a_computed_input_was
 def test_a_tax_rate_that_does_not_end_is_stored_to_ten_places(built):
     _, _, rows = built
     rate = rows[(THIRDS, "roic_beginning", 2025, 1)]["inputs"][("return", "tax_rate")]
-    assert (rate["value"], rate["basis"]) == (Decimal("0.3333333333"), "filed")
+    assert (rate["input_value"], rate["basis"]) == (Decimal("0.3333333333"), "filed")
 
 
 def test_growth_over_exactly_n_years(built):
@@ -264,7 +264,7 @@ def test_a_computed_input_in_two_currencies_says_so(built):
     read = rows[(MIXED_PARTS, "fcf_margin", 2025, 1)]["inputs"]
     capex = read[("fcf", "capex")]
     assert read[("fcf", "figure")]["concept"] == "computed"
-    assert (capex["value"], capex["concept"], capex["accession_number"]) == (
+    assert (capex["input_value"], capex["concept"], capex["accession_number"]) == (
         Decimal(10), "Invented", f"{MIXED_PARTS}-25-000001")
 
 
@@ -290,6 +290,6 @@ def test_a_changed_ratio_changes_the_measure(postgres, monkeypatch, tmp_path):
         land(sink, "company_line_item", copy.deepcopy(LINES))
         derived.run(runtime, object(), sink, "company_measure", every=True)
         with runtime.connect() as conn:
-            margin = conn.execute(text("SELECT value, null_reason FROM silver.company_measure WHERE company_key = :c "
+            margin = conn.execute(text("SELECT measure_value, null_reason FROM silver.company_measure WHERE company_key = :c "
                                        "AND measure = 'gross_margin' AND fiscal_year = 2025"), {"c": GROWING}).one()
     assert tuple(margin) == (Decimal("0.0819616146"), None)

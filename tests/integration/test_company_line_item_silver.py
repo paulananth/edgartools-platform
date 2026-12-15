@@ -27,7 +27,7 @@ def fact(company, concept, value, end, start=None, *, taxonomy="us-gaap", unit="
     return {"company_key": company, "taxonomy": taxonomy, "concept": concept, "unit": unit,
             "currency": unit.split("/")[0] if unit[:3].isupper() and unit[:3] != "pur" else None,
             "period": f"{start}/{end}" if start else end, "period_start": start, "period_end": end,
-            "value": str(value), "accession_number": accession_number, "filed": filed, "form": form,
+            "reported_amount": str(value), "accession_number": accession_number, "filed": filed, "form": form,
             "fiscal_year_filed": None, "fiscal_period_filed": None, "frame": None}
 
 
@@ -133,22 +133,30 @@ def test_one_row_per_company_line_item_and_fiscal_year(built):
     assert result["inserted"] == len(rows) == 5 * 23
     assert {(c, y) for c, y, _ in rows} == {(US, 2025), (MARCH, 2024), (EU, 2025), (NEXT, 2025), (NEXT, 2026)}
     dps = rows[(US, 2025, "dps")]
-    assert (dps["value"], dps["null_reason"], dps["period_end"].isoformat()) == (None, "no concept filed", "2025-12-31")
+    assert (dps["line_item_amount"], dps["null_reason"], dps["period_end"].isoformat()) == (None, "no concept filed", "2025-12-31")
     assert {r["rule_version"] for r in rows.values()} == {files.load(FOLDER / "line-items.yaml")["version"]}
+
+
+def test_every_line_item_row_names_the_statement_its_line_item_belongs_to(built):
+    _, rows = built
+    expected = {"revenue": "income_statement", "net_income": "income_statement", "assets": "balance_sheet", "cash": "balance_sheet",
+                "capex": "cash_flow", "ocf": "cash_flow", "da": "cash_flow", "dps": "income_statement"}
+    assert all(rows[(US, 2025, item)]["statement"] == statement for item, statement in expected.items())
+    assert {r["statement"] for r in rows.values()} == {"income_statement", "balance_sheet", "cash_flow"}
 
 
 def test_the_first_present_concept_s_latest_copy_wins(built):
     _, rows = built
     revenue, income = rows[(US, 2025, "revenue")], rows[(US, 2025, "net_income")]
-    assert (revenue["value"], revenue["concept"], revenue["revenue_quality_check"], revenue["computed"],
+    assert (revenue["line_item_amount"], revenue["concept"], revenue["revenue_quality_check"], revenue["computed"],
             revenue["basis"], revenue["industry_kind"]) == (
         Decimal(500), "RevenueFromContractWithCustomerExcludingAssessedTax", True, False, None, None)
     assert revenue["period_start"].isoformat() == "2025-01-01"
-    assert (income["value"], income["accession_number"], income["filed"].isoformat()) == (
+    assert (income["line_item_amount"], income["accession_number"], income["filed"].isoformat()) == (
         Decimal(12), "0000000001-27-000001", "2027-02-01")
     cash, shares = rows[(US, 2025, "cash")], rows[(US, 2025, "shares_outstanding")]
-    assert (cash["value"], cash["unit"], cash["currency"], cash["period_start"]) == (Decimal(70), "USD", "USD", None)
-    assert (shares["value"], shares["concept"], shares["basis"]) == (
+    assert (cash["line_item_amount"], cash["unit"], cash["currency"], cash["period_start"]) == (Decimal(70), "USD", "USD", None)
+    assert (shares["line_item_amount"], shares["concept"], shares["basis"]) == (
         Decimal(7), "dei:EntityCommonStockSharesOutstanding", "cover-page date")
     assert shares["input_rows"][0]["as_of"].isoformat() == "2026-01-20"
     assert shares["period_end"].isoformat() == "2025-12-31"
@@ -157,35 +165,35 @@ def test_the_first_present_concept_s_latest_copy_wins(built):
 def test_computed_values_are_exact_and_name_their_inputs(built):
     _, rows = built
     book, gross, debt = (rows[(US, 2025, n)] for n in ("book_value", "gross_profit", "total_debt"))
-    assert (book["value"], book["concept"], book["computed"]) == (Decimal(90), "computed", True)
+    assert (book["line_item_amount"], book["concept"], book["computed"]) == (Decimal(90), "computed", True)
     assert [i["concept"] for i in book["input_rows"]] == [
         "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "MinorityInterest"]
     first = gross["input_rows"][0]
-    assert (gross["value"], first["line_item_ref"], first["value"], first["concept"], first["accession_number"],
+    assert (gross["line_item_amount"], first["line_item_ref"], first["term_amount"], first["concept"], first["accession_number"],
             first["position"]) == (Decimal(200), "revenue", Decimal(500), None, None, 1)
     assert gross["accession_number"] == "0000000001-26-000001" and gross["period_start"].isoformat() == "2025-01-01"
-    assert (debt["value"], [i["concept"] for i in debt["input_rows"]]) == (Decimal("55.5"), ["LongTermDebt", "CommercialPaper"])
+    assert (debt["line_item_amount"], [i["concept"] for i in debt["input_rows"]]) == (Decimal("55.5"), ["LongTermDebt", "CommercialPaper"])
     liabilities = rows[(US, 2025, "liabilities")]
-    assert (liabilities["value"], liabilities["null_reason"]) == (None, "no concept filed")  # two units
+    assert (liabilities["line_item_amount"], liabilities["null_reason"]) == (None, "no concept filed")  # two units
 
 
 def test_the_fiscal_year_and_its_taxonomy(built):
     _, rows = built
     march = rows[(MARCH, 2024, "revenue")]
-    assert (march["value"], march["period_end"].isoformat()) == (Decimal(40), "2025-03-31")
-    assert rows[(MARCH, 2024, "assets")]["value"] == Decimal(90)
+    assert (march["line_item_amount"], march["period_end"].isoformat()) == (Decimal(40), "2025-03-31")
+    assert rows[(MARCH, 2024, "assets")]["line_item_amount"] == Decimal(90)
     eu, profit = rows[(EU, 2025, "revenue")], rows[(EU, 2025, "net_income")]
-    assert (eu["taxonomy"], eu["concept"], eu["value"], eu["currency"]) == ("ifrs-full", "Revenue", Decimal(200), "EUR")
+    assert (eu["taxonomy"], eu["concept"], eu["line_item_amount"], eu["currency"]) == ("ifrs-full", "Revenue", Decimal(200), "EUR")
     assert (profit["concept"], profit["basis"], profit["computed"]) == ("ProfitLoss", "includes NCI", False)
 
 
 def test_a_cover_page_count_is_its_own_annual_report_s(built):
     _, rows = built
     amended, next_year = rows[(NEXT, 2025, "shares_outstanding")], rows[(NEXT, 2026, "shares_outstanding")]
-    assert (amended["value"], amended["accession_number"], amended["input_rows"][0]["as_of"].isoformat()) == (
+    assert (amended["line_item_amount"], amended["accession_number"], amended["input_rows"][0]["as_of"].isoformat()) == (
         Decimal(9), "0000000004-26-000002", "2026-02-20")
     (read,) = next_year["input_rows"]
-    assert (next_year["value"], read["concept"], read["accession_number"], read["value"], read["as_of"].isoformat()) == (
+    assert (next_year["line_item_amount"], read["concept"], read["accession_number"], read["term_amount"], read["as_of"].isoformat()) == (
         Decimal(51), "dei:EntityCommonStockSharesOutstanding", "0000000004-27-000001", Decimal(51), "2027-01-15")
 
 
@@ -254,6 +262,6 @@ def test_a_changed_list_changes_the_chosen_concept(postgres, tmp_path):
         land(sink, "company_fact", copy.deepcopy(FACTS))
         derived.run(runtime, None, sink, "company_line_item")
         with runtime.connect() as conn:
-            chosen = conn.execute(text("SELECT concept, value FROM silver.company_line_item WHERE company_key = :c "
+            chosen = conn.execute(text("SELECT concept, line_item_amount FROM silver.company_line_item WHERE company_key = :c "
                                        "AND fiscal_year = 2025 AND line_item = 'revenue'"), {"c": US}).one()
-    assert (chosen.concept, chosen.value) == ("SalesRevenueNet", Decimal("520"))
+    assert (chosen.concept, chosen.line_item_amount) == ("SalesRevenueNet", Decimal("520"))

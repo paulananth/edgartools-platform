@@ -77,7 +77,9 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   `CostOfServices`, `CostOfGoodsSold`.
 - **First present wins:** for each company and annual period, the first concept
   with a fact for that exact period, using the latest-filed copy. The chosen
-  concept and accession number are recorded beside the value.
+  concept and accession number are recorded beside the figure (`line_item_amount`). Each row names its `statement` (balance sheet,
+  income statement or cash flow), set per line item in `line-items.yaml`; a figure's column is named for what it holds in each table
+  (`reported_amount`, `line_item_amount`, `term_amount`, `measure_value`, `input_value`).
 - **Computed fallbacks** (the standard's impute rules: net income = `ProfitLoss`
   − NCI net income; parent equity = equity including NCI − `MinorityInterest`;
   gross profit = revenue − cost of revenue; liabilities from liabilities and
