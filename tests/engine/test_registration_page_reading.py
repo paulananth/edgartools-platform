@@ -66,6 +66,7 @@ def test_valuation_lines_give_one_row_for_each_number_with_its_heading_year_and_
     assert (cash["line_item"], cash["statement"], cash["scale"], cash["period_year"], cash["amount"]) == (
         "cash", "balance_sheet", "thousands", "2025", "1234")
     assert cells["Cash and cash equivalents", "December 31, 2024"]["amount"] == "987"
+    assert (cash["period_end"], cells["Revenues", "2025"]["period_end"]) == ("2025-12-31", None)  # a year alone gives no date
     assert cells["Total assets", "December 31, 2024"]["amount"] == "-56"  # in brackets
     revenue = cells["Revenues", "2025"]
     assert (revenue["statement"], revenue["scale"], revenue["amount"], cells["Revenues", "2024"]["amount"]) == ("income_statement", None, "5000", "4000")
@@ -78,3 +79,11 @@ def test_a_table_whose_heading_rows_name_no_year_gives_the_period_as_not_stated(
             "<tr><td>Total assets</td><td>9,000</td></tr></table></body></html>")
     (line,) = read(page)["statement_line_column_1"]
     assert (line["period_heading"], line["period_year"], line["amount"]) == ("not stated", None, "9000")
+
+
+def test_a_heading_with_an_abbreviated_month_and_a_single_digit_day_gives_its_date():
+    page = ("<html><body><p>CONSOLIDATED BALANCE SHEETS</p><table><tr><td></td><td>Sept. 5, 2025</td><td>Mar 31, 2024</td></tr>"
+            "<tr><td>Total assets</td><td>9,000</td><td>8,000</td></tr></table></body></html>")
+    tables = read(page)
+    ends = {row["amount"]: row["period_end"] for name in ("statement_line_column_1", "statement_line_column_2") for row in tables[name]}
+    assert ends == {"9000": "2025-09-05", "8000": "2024-03-31"}

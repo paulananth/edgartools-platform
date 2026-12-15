@@ -71,6 +71,12 @@ columns:
   definition: The heading the table gives the number's column (a date such as a month, day and year, or a year), as filed; "not stated" when the table's heading rows name no year.
   source: table heading rows
   sensitivity: none
+- name: period_end
+  type: DATE
+  nullable: true
+  definition: The date the heading names as the end of the number's period, when it gives a month, day and year; empty when it gives a year alone or nothing.
+  source: table heading rows
+  sensitivity: none
 - name: period_year
   type: BIGINT
   nullable: true
