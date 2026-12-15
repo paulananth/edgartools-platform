@@ -48,7 +48,8 @@ A duty with no row here has no owner: add it here first.
   ([data-modeling GOLD](../data-modeling/GOLD.md)).
 - Every place a person can read data shows the mask, not the value: Gold views, the catalog, the AutoOntology reader
   and a profiler's samples. The mask is decided here once, so a reader never has to choose it.
-- The deployer applies the mask when it builds the views. A reader login never gets the unmasked table behind a
+- Implementing the mask is this skill's duty: it chooses the mechanism each database offers (a view that shows the mask, or a
+  native masking rule where the database has one) and the deployer applies it when it builds the views. A reader login never gets the unmasked table behind a
   masked view; [access-audit](../access-audit/SKILL.md) checks that a masked column cannot be read around.
 - A masked value is processed and stored in full and never shown to a user.
 

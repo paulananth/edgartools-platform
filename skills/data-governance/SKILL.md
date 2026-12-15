@@ -88,7 +88,7 @@ offline; it does not prove a run or destination state.
 Governance states the desire: which data is personal or sensitive, and so is shown masked wherever a person reads
 it (a Gold view, the catalog, a reader, a sample). The steward names the data and the reason; the desire is
 recorded as the column's sensitivity in its spec and as the masked identifiers in the Gold configuration.
-[Database administration](../database-administration/SKILL.md#personal-data-masking) applies the mask and
+[Database administration](../database-administration/SKILL.md#personal-data-masking) implements the mask and
 [access-audit](../access-audit/SKILL.md) checks it. A column with no stated sensitivity is not shown until its
 steward has decided.
 
