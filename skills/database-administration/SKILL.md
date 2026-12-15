@@ -24,7 +24,7 @@ A duty with no row here has no owner: add it here first.
 
 ## Standards
 
-- The rules for versions, database neutrality and number types are in [CLAUDE.md](../../CLAUDE.md); this skill never restates them.
+- The rules for versions, database neutrality and number types are in the repository's CLAUDE.md; this skill never restates them.
 - A change to a store's schema is applied by the owner [data-platform STORES](../data-platform/STORES.md) names, through
   the store's own code. A load creates no table; a skill, a ticket or a prompt holds no hand-written DDL.
 - A new store, login or setting is written so every supported database serves it, or it is refused.
