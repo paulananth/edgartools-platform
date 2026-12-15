@@ -59,7 +59,9 @@ Use one SELECT-only source login for the stores, holding CONNECT on each store's
 that store that state a DQ Check (a store with none gets no login and no connection; a local test store without TLS needs `--plain-loopback`) (`destination/authorised_data_sharing.yaml`), granted table by table; each store's URL in `reader.env` names that login and its own database. Never a schema-wide or future-table grant, since a draft or control table in the same
 schema would then be readable. The provisioning command proves the effective grants against the list (an extension's own views, such as
 the statement statistics, are not counted). A reader file left by an earlier deployment that names another instance is set aside, kept,
-not adopted. A missing reader is provisioned by
+not adopted. With `--certified` the reader holds only the tables a source's Certified entry signs off (inside the ceiling): a table whose
+certification is withdrawn is revoked on the next run, which reports it as `revoked`; reads stop at once, and what AutoOntology imported of it stays
+until its catalog is reset. A missing reader is provisioned by
 the committed script through the original private migration-role file; it is
 not a reason to ask for sampling authorization again or give AutoOntology a
 worker/owner login. Existing application accounts and grants are preserved.

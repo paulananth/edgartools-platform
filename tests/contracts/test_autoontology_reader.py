@@ -37,4 +37,20 @@ def test_a_store_with_no_tested_table_gets_no_reader(tmp_path):
 
     assert readers.exposed(path, "mdm") == ("mdm", [])
     assert readers.provision({"variable": "MDM_DATABASE_URL", "role": "invented_reader", "store": "mdm"}, {}, tmp_path / "reader.env",
-                             path) == (None, {"skipped": "no table of this store states a DQ Check"})
+                             path) == (None, {"skipped": "no table of this store is Certified and states a DQ Check", "revoked": []})
+
+
+def test_the_reader_is_granted_the_certified_tested_tables_only(tmp_path):
+    path = exposure(tmp_path, "tested_visit", "bare_visit")
+
+    assert readers.exposed(path, "silver", certified={"tested_visit"}) == ("silver", ["tested_visit"])
+    assert readers.exposed(path, "silver", certified={"bare_visit"}) == ("silver", [])  # certified but states no DQ Check
+    assert readers.exposed(path, "silver", certified=set()) == ("silver", [])  # certification withdrawn
+
+
+def test_the_certified_tables_are_those_a_sources_entry_signs_off_inside_the_ceiling(tmp_path):
+    from tests.contracts.test_inventory import rules_for
+
+    rules, bodies = rules_for(tmp_path)
+
+    assert readers.certified_tables(rules, bodies) == {"visit_row"}
