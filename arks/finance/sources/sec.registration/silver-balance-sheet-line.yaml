@@ -1,13 +1,11 @@
-# The silver table of the statement lines a registration page shows: one row per number cell of each table row
-# whose label is one of the line items a valuation needs (revenue, operating income, net income, cash, total
-# assets and liabilities, debt, leases, research and development, tax, capital spending, share-based pay,
-# weighted shares). Rows are the `statement_line_column_1` to `statement_line_column_4` tables of registration-page.yaml (the reading language has no loop, so each number cell has its own table). Values are as filed:
-# digits without commas, a figure in brackets negative, up to four number cells a row, and the table's own first two rows (`head`) and the text above it (`above`) say which
-# period and unit each column is. The statement and the scale come from the text above the table and are empty
-# when it says neither. This is the input of a valuation model (operator, 2026-11-04: Damodaran's valuation
-# tools): the reviewed label list is `registration-page.yaml`'s `line_item`. No master field.
-table: registration_statement_line
-definition: One valuation line item of one table of a registration page, with one of its numbers (up to four a row) and the year of its column, as filed.
+# The silver table of the balance sheet lines a registration page shows: one row per number cell of each table row whose label is one of
+# its line items (cash, total assets, total liabilities, total equity, total debt and lease liabilities). Rows are the `balance_sheet_number_1` to `balance_sheet_number_4` tables of registration-page.yaml (the reading
+# language has no loop, so each number cell has its own table). Values are as filed: digits without commas, a figure in brackets
+# negative. The table's own first two rows (`head`) and the text above it (`above`) say which period and unit each column is.
+# The scale comes from the text above the table and is empty when it says none. This is the input of a valuation model
+# (operator, 2026-11-04: Damodaran's valuation tools): the reviewed label list is `registration-page.yaml`'s `line_item`. No master field.
+table: registration_balance_sheet_line
+definition: One balance sheet line item of one table of a registration page, with one of its numbers (up to four a row) and the year of its column, as filed.
 grain: one row per accession number, table, row, period heading and amount
 columns:
 - name: accession_number
@@ -49,15 +47,8 @@ columns:
 - name: line_item
   type: VARCHAR
   nullable: false
-  definition: The standard line item the label names (revenue, cost_of_revenue, gross_profit, research_and_development, operating_income, net_income, income_tax, depreciation_amortization,
-    stock_based_compensation, capital_expenditure, cash, total_assets, total_liabilities, total_equity, total_debt, lease_liabilities, weighted_average_shares).
+  definition: The standard line item the label names (cash, total_assets, total_liabilities, total_equity, total_debt, lease_liabilities).
   source: registration-page.yaml
-  sensitivity: none
-- name: statement
-  type: VARCHAR
-  nullable: true
-  definition: balance_sheet, income_statement or cash_flow, when the text above the table says so; empty otherwise.
-  source: text above the table
   sensitivity: none
 - name: scale
   type: VARCHAR

@@ -1,0 +1,116 @@
+# The silver table of the income statement lines a registration page shows: one row per number cell of each table row whose label is one of
+# its line items (revenue, cost of revenue, gross profit, research and development, operating income, net income, income tax and weighted average shares). Rows are the `income_statement_number_1` to `income_statement_number_4` tables of registration-page.yaml (the reading
+# language has no loop, so each number cell has its own table). Values are as filed: digits without commas, a figure in brackets
+# negative. The table's own first two rows (`head`) and the text above it (`above`) say which period and unit each column is.
+# The scale comes from the text above the table and is empty when it says none. This is the input of a valuation model
+# (operator, 2026-11-04: Damodaran's valuation tools): the reviewed label list is `registration-page.yaml`'s `line_item`. No master field.
+table: registration_income_statement_line
+definition: One income statement line item of one table of a registration page, with one of its numbers (up to four a row) and the year of its column, as filed.
+grain: one row per accession number, table, row, period heading and amount
+columns:
+- name: accession_number
+  type: VARCHAR
+  nullable: false
+  definition: The filing's accession number.
+  source: capture metadata scope.accession
+  sensitivity: none
+- name: cik
+  type: VARCHAR
+  nullable: false
+  definition: The registrant's CIK, by which its Company is found.
+  source: capture metadata scope.cik
+  sensitivity: none
+- name: captured_at
+  type: TIMESTAMP WITH TIME ZONE
+  nullable: false
+  definition: 'The moment the page was captured from the SEC archive: the row''s time in silver.'
+  source: capture metadata captured_at
+  sensitivity: none
+- name: table_number
+  type: BIGINT
+  nullable: false
+  definition: The table's number in the page.
+  source: page order
+  sensitivity: none
+- name: row_number
+  type: BIGINT
+  nullable: false
+  definition: The row's number in its table.
+  source: page order
+  sensitivity: none
+- name: label
+  type: VARCHAR
+  nullable: false
+  definition: The row's label as filed.
+  source: first cell
+  sensitivity: none
+- name: line_item
+  type: VARCHAR
+  nullable: false
+  definition: The standard line item the label names (revenue, cost_of_revenue, gross_profit, research_and_development, operating_income, net_income, income_tax, weighted_average_shares).
+  source: registration-page.yaml
+  sensitivity: none
+- name: scale
+  type: VARCHAR
+  nullable: true
+  definition: thousands, millions or billions, when the text above the table says so; empty means as stated (units).
+  source: text above the table
+  sensitivity: none
+- name: period_heading
+  type: VARCHAR
+  nullable: false
+  definition: The heading the table gives the number's column (a date such as a month, day and year, or a year), as filed; "not stated" when the table's heading rows name no year.
+  source: table heading rows
+  sensitivity: none
+- name: period_end
+  type: DATE
+  nullable: true
+  definition: The date the heading names as the end of the number's period, when it gives a month, day and year; empty when it gives a year alone or nothing.
+  source: table heading rows
+  sensitivity: none
+- name: period_year
+  type: BIGINT
+  nullable: true
+  definition: The year the table's heading rows name for this number's column, empty when the headings name none.
+  source: table heading rows
+  sensitivity: none
+- name: amount
+  type: DECIMAL(38,10)
+  nullable: false
+  definition: The number as filed, without commas; negative when the filer put it in brackets.
+  source: row cells
+  sensitivity: none
+- name: above
+  type: VARCHAR
+  nullable: true
+  definition: The text block just above the table, cut to its last 300 bytes.
+  source: text above the table
+  sensitivity: none
+- name: head
+  type: VARCHAR
+  nullable: true
+  definition: The table's first row, its filled cells joined by ' | ', cut to 300 bytes.
+  source: table heading rows
+  sensitivity: none
+key:
+- accession_number
+- table_number
+- row_number
+- period_heading
+- amount
+links:
+- columns:
+  - cik
+  kinds: [company, fund_structure]
+  identifier: cik
+  to_part: registrant
+  source_key: cik
+time:
+  as_of: null
+  as_at: captured_at
+  event_time: null
+partition: []
+load_mode: upsert
+why: 'A statement line is a fact of a filed document: transaction data keyed by its place in the page, linked to the registrant Company by a join on master_binding. Append, since a filed document never
+  changes.'
+dq_checks: []
