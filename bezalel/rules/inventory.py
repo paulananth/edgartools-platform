@@ -98,7 +98,7 @@ def _table(spec: dict, landed_by: list[str], domains: list[str]) -> dict:
                               for rule in spec.get("dq_checks") or []]}
 
 
-LIMITS = {"forward": "per-master", "reverse": "masters-per-value"}  # an identifier limit's name in a case
+LIMITS = ("forward", "reverse")  # how many values a master holds of an identifier; how many masters one value names
 
 
 def kinds_of(adapter: dict, known: set[str]) -> list[str]:
@@ -109,8 +109,7 @@ def kinds_of(adapter: dict, known: set[str]) -> list[str]:
 
 
 def _masters(root: Path, bodies: dict, layers: set[str]) -> list[dict]:
-    """Each mastered kind (the merge rules' `kinds`): its identifiers with their limits and the case each limit is checked
-    under, the datasets whose records become it, and its exposure."""
+    """Each mastered kind (the merge rules' `kinds`): its identifiers with their limits (the merge enforces them; they are not DQ Checks and carry no result), the datasets whose records become it, and its exposure."""
     kinds = files.policy(root).get("kinds") or {}
     fed: dict[str, list[dict]] = {kind: [] for kind in kinds}
     for path, body in sorted(bodies.items()):
@@ -123,8 +122,7 @@ def _masters(root: Path, bodies: dict, layers: set[str]) -> list[dict]:
         for name, spec in sorted((rules.get("identifiers") or {}).items()):
             claim = spec.get("claim") or {}
             identifiers.append({"name": name, "authority": spec.get("authority"),
-                                "claim": {side: claim[side] for side in LIMITS if claim.get(side) is not None},
-                                "cases": [f"{kind}.{name}-{slug}" for side, slug in LIMITS.items() if claim.get(side) is not None]})
+                                "claim": {side: claim[side] for side in LIMITS if claim.get(side) is not None}})
         found.append({"kind": kind, "version": rules.get("version"), "identifiers": identifiers, "fed_by": fed[kind],
                       "exposure": {"layer": "mdm", "within_ceiling": "mdm" in layers}})
     return found

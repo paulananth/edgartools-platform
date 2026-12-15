@@ -26,6 +26,8 @@ class CatalogServer:
         assert method == "GET", (method, path)
         if path == "/system/settings":
             return {"data": []}
+        if path == "/dataQuality/testCases":
+            return {"data": []}
         if path.startswith("/lineage/"):
             return {"upstreamEdges": [], "downstreamEdges": []}
         if "/name/" in path:

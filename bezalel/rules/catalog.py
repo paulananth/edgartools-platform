@@ -969,33 +969,12 @@ def _quality_case(table: str, columns: set[str], code: str, kind: str, rule: dic
 
 INGESTION_BOT = "ingestion-bot"
 
-IDENTIFIER_LIMITS = (("forward", "per-master", "A master holds at most {limit} `{identifier}` value(s)."),
-                     ("reverse", "masters-per-value", "One `{identifier}` value names at most {limit} master(s)."))
-
-
-def _identifier_cases(kinds: dict, by_name: dict) -> list[dict]:
-    """A kind's identifier limits, as the kind file states them, are its master checks."""
-    cases = []
-    for kind, rules in sorted(kinds.items()):
-        table = fqn(SERVICE, MDM, MASTER_RECORDS, kind)
-        if table not in by_name:
-            continue
-        columns = {column["name"] for column in by_name[table]["columns"]}
-        for identifier, spec in sorted((rules.get("identifiers") or {}).items()):
-            claim = spec.get("claim") or {}
-            for key, slug, text in IDENTIFIER_LIMITS:
-                if claim.get(key) is not None:
-                    rule = {"id": f"{identifier}-{slug}", "why": text.format(limit=claim[key], identifier=identifier)}
-                    cases.append(_quality_case(table, columns, kind, "check", rule, rules.get("version") or "",
-                                               f"merge/kinds/{kind}.yaml"))
-    return cases
-
-
-def _quality(root: Path, tables: list[dict], kinds: dict, sources: dict[Path, dict]) -> dict:
+def _quality(root: Path, tables: list[dict], sources: dict[Path, dict]) -> dict:
     """Configured checks and fixes. A profile proposal is not a case, and a
-    case has no pass or fail result."""
+    case has no pass or fail result. A kind's identifier limits are not cases: the merge enforces them and no load
+    reports a result for them."""
     by_name = {_table_name(table): table for table in tables}
-    cases = _identifier_cases(kinds, by_name)
+    cases = []
     for path, body in sources.items():
         source = body.get("source") or path.parent.name
         for code, entry in sorted((body.get("dataset_contracts") or {}).items()):
@@ -1144,7 +1123,7 @@ def plan(root: Path | None = None) -> dict:
         "profiles": [mark for mark in _profile_marks(profiles)
                      if mark["table"] in {_table_name(table) for table in tables}],
         **_meaning(root, policy, tables, lineage),
-        **_quality(root, tables, kinds, bodies),
+        **_quality(root, tables, bodies),
     }
     return _with_certified(found, held)
 
@@ -1921,7 +1900,10 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
              {"description": edge["description"], "source": "PipelineLineage"})
     service = plan["service"]["name"]
     removed = {"tables": 0, "schemas": 0, "databases": 0, "lineage": 0,
-               "pipeline_lineage": 0, "pipelines": 0, "pipeline_services": 0, "service_lineage": 0}
+               "pipeline_lineage": 0, "pipelines": 0, "pipeline_services": 0, "service_lineage": 0, "quality_cases": 0}
+    for case in _stale_cases(plan, call):
+        call("DELETE", f"/dataQuality/testCases/{case['id']}", params={"hardDelete": "true"})
+        removed["quality_cases"] += 1
     for table in _listed(call, "/tables", {"service": service}, service):
         if table["fullyQualifiedName"] not in ids:
             call("DELETE", f"/tables/{table['id']}", params={"hardDelete": "true", "recursive": "true"})
@@ -2007,6 +1989,13 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
             "pipelines": len(pipeline_ids), "quality_results_sent": quality_results_sent, "removed": removed}
 
 
+def _stale_cases(plan: dict, call: Call) -> list[dict]:
+    """The test cases of our service that the rules no longer name."""
+    planned = {_case_fqn(case) for case in plan.get("quality_cases") or []}
+    service = plan["service"]["name"]
+    return [row for row in _listed(call, "/dataQuality/testCases", {}, service) if row["fullyQualifiedName"] not in planned]
+
+
 def verify(plan: dict, call: Call, results: dict | None = None) -> dict:
     """Read back the owned metadata and lineage; never repair while checking."""
     differences = []
@@ -2077,6 +2066,7 @@ def verify(plan: dict, call: Call, results: dict | None = None) -> dict:
     for name in _silver_tables(plan):
         if (_certified_index(call, name) is not None) != (name in wanted):
             differences.append(name + (": missing tag " if name in wanted else ": holds tag not in the rules ") + CERTIFIED_TAG)
+    differences.extend(case["fullyQualifiedName"] + ": a quality case the rules no longer name" for case in _stale_cases(plan, call))
     signed_off = set(plan.get("certified_tables") or [])
     for case in plan.get("quality_cases") or []:  # a Certified dataset's rule has a result: one that never ran is a gap
         if case["name"].partition(".")[0] in signed_off:
