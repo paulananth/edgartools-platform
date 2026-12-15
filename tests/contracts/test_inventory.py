@@ -95,19 +95,19 @@ def test_a_source_added_to_the_rules_folder_is_found_on_disk_with_no_code_change
     assert after["version"] != before["version"]
 
 
-def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_the_datasets_that_fill_it():
+def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_no_catalog_case_for_them():
     held = inventory.build()
     plan = catalog.plan()
 
     masters = {m["kind"]: m for m in held["masters"]}
     assert set(masters) == {t["name"] for t in plan["tables"] if t["databaseSchema"] == "edgartools-rules.mdm.master_records"}
     assert all(m["exposure"] == {"layer": "mdm", "within_ceiling": True} for m in masters.values())
-    held_cases = {case for m in masters.values() for i in m["identifiers"] for case in i["cases"]}
-    published = {case["name"] for case in plan["quality_cases"] if case["entityLink"].startswith("<#E::table::edgartools-rules.mdm.")}
-    assert held_cases and held_cases == published
     company = masters["company"]
     assert {"sec.company", "gleif"} <= {dataset["dataset"] for dataset in company["fed_by"]}
-    assert {i["name"] for i in company["identifiers"]} >= {"cik", "lei"}
+    cik = next(i for i in company["identifiers"] if i["name"] == "cik")
+    assert cik["claim"] == {"forward": 1, "reverse": 1}  # the limit is stated; the merge enforces it and no result exists for it
+    on_masters = [c["name"] for c in plan["quality_cases"] if c["entityLink"].startswith("<#E::table::edgartools-rules.mdm.")]
+    assert on_masters == []
 
 
 CORE = {"changed_partition", "master_binding", "relationship", "relationship_evidence", "relationship_path", "set_aside"}
