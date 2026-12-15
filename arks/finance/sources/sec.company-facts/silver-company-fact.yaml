@@ -59,7 +59,7 @@ columns:
   definition: "The end of the period, or the instant's date."
   source: "end"
   sensitivity: none
-- name: value
+- name: reported_amount
   type: DECIMAL(38,10)
   nullable: false
   definition: "The figure as filed, never rounded."

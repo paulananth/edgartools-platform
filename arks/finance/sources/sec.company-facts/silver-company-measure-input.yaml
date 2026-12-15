@@ -46,11 +46,11 @@ columns:
   definition: "The fiscal year the figure is of (a prior balance and a growth start are earlier years than the measure's)."
   source: "company_line_item.fiscal_year"
   sensitivity: none
-- name: value
+- name: input_value
   type: DECIMAL(38,10)
   nullable: false
   definition: "The figure, exact; a tax rate is a share from 0 to 1."
-  source: "company_line_item.value"
+  source: "company_line_item.line_item_amount"
   sensitivity: none
 - name: concept
   type: VARCHAR
@@ -110,7 +110,7 @@ build:
     - role: r.role
     - part: r.part
     - input_fiscal_year: r.input_fiscal_year
-    - value: r.value
+    - input_value: r.value
     - concept: r.concept
     - accession_number: r.accession_number
     - basis: r.basis

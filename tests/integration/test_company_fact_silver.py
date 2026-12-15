@@ -44,7 +44,7 @@ def rows(cik="0000000042") -> list[dict]:
 
 
 def test_each_fact_is_a_row_with_its_period_currency_and_exact_figure():
-    by_value = {r["value"]: r for r in rows()}
+    by_value = {r["reported_amount"]: r for r in rows()}
     assert set(by_value) == {"123456789012345678901", 30, "1.25", 7}
     year, quarter, eps, shares = (by_value[v] for v in ("123456789012345678901", 30, "1.25", 7))
     assert (year["period"], quarter["period"]) == ("2025-01-01/2025-12-31", "2025-10-01/2025-12-31")
@@ -71,12 +71,12 @@ def test_facts_land_exact_once(database):
         again = land(sink, spec["table"], copy.deepcopy(landed_rows))  # the same file changes nothing
         assert (again["inserted"], again["changed"]) == (0, 0)
         with runtime.connect() as conn:
-            landed = conn.execute(text("SELECT value FROM silver.company_fact")).all()
+            landed = conn.execute(text("SELECT reported_amount FROM silver.company_fact")).all()
     assert sorted(v for (v,) in landed) == sorted(Decimal(x) for x in ("123456789012345678901", "30", "1.25", "7"))
 
 
 def test_a_figure_silver_cannot_hold_exactly_is_refused_never_rounded(database):
-    too_fine = [{**rows()[0], "value": "0.00000000001", "period": "2025-01-01/2025-01-31"}]
+    too_fine = [{**rows()[0], "reported_amount": "0.00000000001", "period": "2025-01-01/2025-01-31"}]
     with silver_database(database.admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
         spec = spec_file(FOLDER / "silver-company-fact.yaml", None)
