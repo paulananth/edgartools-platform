@@ -44,6 +44,9 @@ def build_snowflake_connection(manifest: dict[str, Any], connection_string: str)
     a secret-backed environment and must not print the returned payload.
     """
     validate_manifest(manifest)
+    untested = [t["source"]["table"] for t in manifest["tables"] if not t["requirement"]["tests"]]
+    if untested:
+        raise ValueError(f"AutoOntology reads only tables that have a DQ Check; none states one for: {', '.join(untested)}")
     parsed = urlsplit(connection_string)
     if parsed.scheme.lower() != "snowflake":
         raise ValueError("AutoOntology source must use a Snowflake connection string")
