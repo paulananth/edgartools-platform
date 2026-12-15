@@ -38,6 +38,9 @@ never copies a rule, since copies drift (ticket 63, 2026-11-03; ticket 213).
   run recovery**: [data-operations](skills/data-operations/SKILL.md).
 - **A load or pipeline failed, a load must restart, or loaded data looks wrong**:
   [production-support](skills/production-support/SKILL.md) (the one owner: it reads the stores, Gold and the runs, and restarts a failed hosted load).
+- **Before changing a store's schema, logins or roles, or setting a backup, retention or restore rule**:
+  [database-administration](skills/database-administration/SKILL.md) (the one owner of standards, security design,
+  backup and recovery, and store upkeep).
 - **Choosing or writing tests, starting a watcher, or copying files** (never copy without a check):
   [testing](skills/testing/SKILL.md).
 - **Starting, backing up or copying the local stores**:
