@@ -79,7 +79,9 @@ auditors of a private fund", not a schedule, a section number and a letter. The 
 its meaning too, never for its position or a number (`value1`, `year2`, `column_7`) nor the provider's column code: the
 name says what the value is (the price, the fiscal year, the amount held), and one column is split or described until it can be named
 so. A row that holds several numbers by position (cells of a table row, a number for each month of a quarter) is
-read into one row for each number, with its own period and amount, or each column is named for what it is (`sales_flow_first_month`).
+read into one row for each number, keyed by the heading the data gives it (its period, as filed), never by a count of its position, or each column is
+named for what it is (`sales_flow_first_month`). Before a spec is registered, every column's name is checked against the profile of its values: the name says
+what they hold.
 Spec registration and `rules check` refuse a position name. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
 own term, not an invented one. The agent picks each name by this rule and lists them in the onboarding log; the operator reviews the
 list in the pull request and changes a name by saying so, and is never asked to choose a name. **Short and business-friendly:** the name
