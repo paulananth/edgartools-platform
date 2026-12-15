@@ -63,12 +63,13 @@ def _keys(envelope: dict) -> dict:
 
 def _key_text(value, column_type: str) -> str:
     """A key value as text; a decimal is written plainly with no trailing zeros, so the places an extract wrote it with
-    and the places silver keeps it with name one key."""
+    and the places silver keeps it with name one key; minus zero is zero."""
     if value is None or not column_type.upper().startswith(("DECIMAL", "NUMERIC")):
         return str(value)
     from decimal import Decimal
 
-    return format(Decimal(str(value)).normalize(), "f")
+    number = Decimal(str(value)).normalize()
+    return "0" if number == 0 else format(number, "f")
 
 
 def _tuple(row: dict, spec: dict) -> tuple:

@@ -38,7 +38,7 @@ def landed(database, monkeypatch):
         yield runtime
 
 
-@pytest.mark.parametrize("written", ["1234.5", "1234.50", "1234.500", "0001234.5"])
+@pytest.mark.parametrize("written", ["1234.5", "1234.50", "1234.500", "0001234.5", "-0", "0.00"])
 def test_a_decimal_key_is_found_whatever_places_the_extract_wrote(landed, monkeypatch, written):
     monkeypatch.setattr(silver_land, "_artifacts", lambda envelope, artifacts: iter([{"tables": {"price_point": [price(written)]}}]))
     store = Artifacts()
