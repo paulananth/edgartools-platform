@@ -17,7 +17,7 @@ Any dataset that enters through Bezalel becomes a Governed Dataset in OpenMetada
 
 ## Decisions so far
 
-- A table exposed to AutoOntology must state a DQ Check (operator, 2026-12-14): the exposure manifest counts each table's checks and AutoOntology's connection refuses a table with none. Measured on the real exposure list: its 8 tables (5 core silver, 2 MDM final, `published_code`) state none, so AutoOntology reads nothing until they do.
+- A table exposed to AutoOntology must state a DQ Check (operator, 2026-12-14; "Hold the tested ones, list the rest"): the exposure manifest counts each table's checks, AutoOntology's connection holds the tested tables and its configure report lists the rest. Measured on the assembled exposure list: 99 tables, 22 silver tables tested, 74 silver, 2 MDM and `published_code` not. AutoOntology should hold all Gold (operator): Gold is 116 views (96 facts, 21 with a test; 20 dimensions, calendar, base, detail and code-set views with none); the manifest still names mirror tables, not Gold views, so reading Gold is a separate step.
 - A mastered kind's identifier limits are not DQ Checks (operator, 2026-12-14: "A", over a way for the merge to report a result for them): the merge enforces them and sends a master that breaks one to review, no load reports a result for them, so the catalog holds no case for them. The inventory states each limit under its kind.
 ## Not yet specified
 
