@@ -56,13 +56,18 @@ def test_a_cover_that_states_nothing_gives_empty_terms_not_zero():
     assert [offering[k] for k in ("shares_offered", "price_low", "ticker", "exchange", "over_allotment_shares")] == [None] * 5
 
 
-def test_valuation_lines_carry_their_numbers_statement_scale_and_years():
-    lines = {line["label"]: line for line in read()["statement_line"]}
-    assert set(lines) == {"Cash and cash equivalents", "Total assets", "Revenues", "Net loss"}  # prepaid is no line item
-    cash = lines["Cash and cash equivalents"]
+def test_valuation_lines_give_one_row_for_each_number_with_its_year_and_sign():
+    cells = {}
+    for table in ("statement_line_column_1", "statement_line_column_2", "statement_line_column_3", "statement_line_column_4"):
+        for row in read()[table]:
+            cells[row["label"], row["column_number"]] = row
+    assert {label for label, _ in cells} == {"Cash and cash equivalents", "Total assets", "Revenues", "Net loss"}  # prepaid is no line item
+    cash = cells["Cash and cash equivalents", 1]
     assert (cash["line_item"], cash["statement"], cash["scale"]) == ("cash", "balance_sheet", "thousands")
-    assert (cash["value1"], cash["value2"], cash["year1"], cash["year2"]) == ("1234", "987", "2025", "2024")
-    assert lines["Total assets"]["value2"] == "56" and lines["Total assets"]["value2_negative"] is True
-    revenue, loss = lines["Revenues"], lines["Net loss"]
-    assert (revenue["statement"], revenue["scale"], revenue["value1"], revenue["value2"]) == ("income_statement", None, "5000", "4000")
-    assert (loss["line_item"], loss["value1"], loss["value1_negative"], loss["value2"]) == ("net_income", "2000", True, "1500")
+    assert [(cells["Cash and cash equivalents", n]["period_year"], cells["Cash and cash equivalents", n]["amount"]) for n in (1, 2)] == [
+        ("2025", "1234"), ("2024", "987")]
+    assert cells["Total assets", 2]["amount"] == "-56"  # in brackets
+    assert (cells["Revenues", 1]["statement"], cells["Revenues", 1]["scale"], cells["Revenues", 1]["amount"],
+            cells["Revenues", 2]["amount"]) == ("income_statement", None, "5000", "4000")
+    assert (cells["Net loss", 1]["line_item"], cells["Net loss", 1]["amount"], cells["Net loss", 2]["amount"]) == ("net_income", "-2000", "-1500")
+    assert sorted(column for _, column in cells) == [1] * 4 + [2] * 4  # a row with two numbers gives no third or fourth cell

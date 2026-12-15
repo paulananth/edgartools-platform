@@ -53,6 +53,8 @@ Operator. This is the rule the silver spec follows.
   the most common value is under nine tenths of the filled rows. A constant
   sentence, an empty column, or a rare note stays in the column profile and
   stays out of the silver spec.
+- A group of numbered fields (a number for each of several years, months 1 to 3, cells 1 to 4) is one measure repeated: record it once, with
+  a name for what it measures and the thing it repeats over; never propose `value1` or `year2` as a silver field name.
 - When the five class tests do not pick one class, the part's class is
   `silver`. The tests stay in the findings. The run still writes the silver
   fields. It does not stop to ask which class the part is.

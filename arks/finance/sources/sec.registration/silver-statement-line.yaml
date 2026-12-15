@@ -1,15 +1,14 @@
-# The silver table of the statement lines a registration page shows: one row per table row
+# The silver table of the statement lines a registration page shows: one row per number cell of each table row
 # whose label is one of the line items a valuation needs (revenue, operating income, net income, cash, total
 # assets and liabilities, debt, leases, research and development, tax, capital spending, share-based pay,
-# weighted shares). Rows are the `statement_line` table of registration-page.yaml. Values are as filed:
-# digits without commas, the brackets of a negative figure as `value_negative`, up to four number cells of the
-# row in column order, and the table's own first two rows (`head`) and the text above it (`above`) say which
+# weighted shares). Rows are the `statement_line_column_1` to `statement_line_column_4` tables of registration-page.yaml (the reading language has no loop, so each number cell has its own table). Values are as filed:
+# digits without commas, a figure in brackets negative, up to four number cells a row, and the table's own first two rows (`head`) and the text above it (`above`) say which
 # period and unit each column is. The statement and the scale come from the text above the table and are empty
 # when it says neither. This is the input of a valuation model (operator, 2026-11-04: Damodaran's valuation
 # tools): the reviewed label list is `registration-page.yaml`'s `line_item`. No master field.
 table: registration_statement_line
-definition: One valuation line item of one table of a registration page, with up to four of its numbers and their years, as filed.
-grain: one row per accession number, table and row
+definition: One valuation line item of one table of a registration page, with one of its numbers (up to four a row) and the year of its column, as filed.
+grain: one row per accession number, table, row and number cell
 columns:
 - name: accession_number
   type: VARCHAR
@@ -66,77 +65,23 @@ columns:
   definition: thousands, millions or billions, when the text above the table says so; empty means as stated (units).
   source: text above the table
   sensitivity: none
-- name: value1
-  type: DECIMAL(38,10)
-  nullable: true
-  definition: The row's number cell 1 in column order, as filed, without commas and brackets.
+- name: column_number
+  type: BIGINT
+  nullable: false
+  definition: The place of the number among the row's number cells, counted from the left (1 is the first number after the label).
   source: row cells
   sensitivity: none
-- name: value1_negative
-  type: BOOLEAN
-  nullable: true
-  definition: Whether cell 1 was in brackets (a negative figure).
-  source: row cells
-  sensitivity: none
-- name: year1
+- name: period_year
   type: BIGINT
   nullable: true
-  definition: The 1th year named by the table's heading rows, in column order.
+  definition: The year the table's heading rows name for this number's column, empty when the headings name none.
   source: table heading rows
   sensitivity: none
-- name: value2
+- name: amount
   type: DECIMAL(38,10)
   nullable: true
-  definition: The row's number cell 2 in column order, as filed, without commas and brackets.
+  definition: The number as filed, without commas; negative when the filer put it in brackets.
   source: row cells
-  sensitivity: none
-- name: value2_negative
-  type: BOOLEAN
-  nullable: true
-  definition: Whether cell 2 was in brackets (a negative figure).
-  source: row cells
-  sensitivity: none
-- name: year2
-  type: BIGINT
-  nullable: true
-  definition: The 2th year named by the table's heading rows, in column order.
-  source: table heading rows
-  sensitivity: none
-- name: value3
-  type: DECIMAL(38,10)
-  nullable: true
-  definition: The row's number cell 3 in column order, as filed, without commas and brackets.
-  source: row cells
-  sensitivity: none
-- name: value3_negative
-  type: BOOLEAN
-  nullable: true
-  definition: Whether cell 3 was in brackets (a negative figure).
-  source: row cells
-  sensitivity: none
-- name: year3
-  type: BIGINT
-  nullable: true
-  definition: The 3th year named by the table's heading rows, in column order.
-  source: table heading rows
-  sensitivity: none
-- name: value4
-  type: DECIMAL(38,10)
-  nullable: true
-  definition: The row's number cell 4 in column order, as filed, without commas and brackets.
-  source: row cells
-  sensitivity: none
-- name: value4_negative
-  type: BOOLEAN
-  nullable: true
-  definition: Whether cell 4 was in brackets (a negative figure).
-  source: row cells
-  sensitivity: none
-- name: year4
-  type: BIGINT
-  nullable: true
-  definition: The 4th year named by the table's heading rows, in column order.
-  source: table heading rows
   sensitivity: none
 - name: above
   type: VARCHAR
@@ -154,6 +99,7 @@ key:
 - accession_number
 - table_number
 - row_number
+- column_number
 links:
 - columns:
   - cik

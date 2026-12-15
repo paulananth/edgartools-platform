@@ -55,4 +55,7 @@ bookkeeping:
       extract: registration-page.yaml
       silver:
         - {name: land_offering, land: {silver: registration_offering, table: offering}}
-        - {name: land_statement_line, land: {silver: registration_statement_line, table: statement_line}}
+        - {name: land_statement_line_column_1, land: {silver: registration_statement_line, table: statement_line_column_1}}
+        - {name: land_statement_line_column_2, land: {silver: registration_statement_line, table: statement_line_column_2}}
+        - {name: land_statement_line_column_3, land: {silver: registration_statement_line, table: statement_line_column_3}}
+        - {name: land_statement_line_column_4, land: {silver: registration_statement_line, table: statement_line_column_4}}

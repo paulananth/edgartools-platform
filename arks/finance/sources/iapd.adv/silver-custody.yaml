@@ -36,7 +36,7 @@ columns:
   definition: "Y when the custodian is a related person of the adviser, N when it is not."
   source: "5K(3)(d)"
   sensitivity: none
-- name: amount
+- name: assets_held_dollars
   type: BIGINT
   nullable: true
   definition: "The adviser's assets the custodian holds, in dollars, as reported."

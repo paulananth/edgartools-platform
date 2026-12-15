@@ -78,7 +78,9 @@ auditors of a private fund", not a schedule, a section number and a letter. The 
 `definition` and each column's `source`, so a reader finds a table by its meaning and by its code. A column is named for
 its meaning too, never for its position or a number (`value1`, `year2`, `column_7`) nor the provider's column code: the
 name says what the value is (the price, the fiscal year, the amount held), and one column is split or described until it can be named
-so. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
+so. A row that holds several numbers by position (cells of a table row, a number for each month of a quarter) is
+read into one row for each number, with its own period and amount, or each column is named for what it is (`sales_flow_first_month`).
+Spec registration and `rules check` refuse a position name. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
 own term, not an invented one. The agent picks each name by this rule and lists them in the onboarding log; the operator reviews the
 list in the pull request and changes a name by saying so, and is never asked to choose a name. **Short and business-friendly:** the name
 starts with the short name of its source or form, so tables of different sources never clash and a list says where each comes
