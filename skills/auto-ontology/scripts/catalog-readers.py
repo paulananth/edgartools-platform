@@ -13,6 +13,7 @@ import os
 import secrets
 import shlex
 import subprocess
+import sys
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -73,17 +74,20 @@ EXPOSURE = (Path(os.environ.get("BEZALEL_RULES_ROOT") or Path(__file__).resolve(
 
 
 def exposed(path, layer):
-    """(schema, tables) of the exposure list's final tables of one store, in the store's own schema."""
-    from bezalel.rules import files
+    """(schema, tables) of the exposure list's final tables of one store that state a DQ Check (none when none does), in its own schema.
 
-    document = files.combined(Path(path))
-    tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer)
-    if not tables:
-        raise ValueError("The exposure list names no table of this store")
+    AutoOntology holds only the tested tables, so its reader can read no other."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data-platform" / "scripts" / "exposure"))
+    import exposure_manifest
+
+    path = Path(path)
+    document = exposure_manifest.load_config(path)
+    tests = exposure_manifest.requirement_tests(document, path.parent.parent)
+    tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer and tests[item["requirement"]])
     return document["layers"][layer]["source_schema"], tables
 
 
-def verify(url, expected=None):
+def verify(url, expected=None, plain_loopback=False):
     with (
         psycopg.connect(
             url,
@@ -111,14 +115,16 @@ def verify(url, expected=None):
             if {row[0] for row in cur.fetchall()} != set(expected):
                 raise ValueError("Catalog reader can read tables other than the exposure list, or lacks one")
         cur.execute("SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()")
-        if not cur.fetchone()[0] or writable or not readable:
+        tls = bool(cur.fetchone()[0])
+        loopback = urlsplit(url).hostname in ("127.0.0.1", "localhost", "::1")
+        if not (tls or (plain_loopback and loopback)) or writable or not readable:
             raise ValueError(
                 "Catalog reader needs TLS, readable relations and zero write privileges"
             )
         return {
             "readable_relations": readable,
             "writable_relations": writable,
-            "tls": True,
+            "tls": tls,
         }
 
 
@@ -138,9 +144,11 @@ def shared_password(saved, role):
     return None
 
 
-def provision(source, owner, reader_file, exposure=EXPOSURE):
+def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=False):
     key = source["variable"]
     schema, tables = exposed(exposure, source["store"])
+    if not tables:  # no table of this store states a DQ Check: no login, no connection
+        return None, {"skipped": "no table of this store states a DQ Check"}
     expected = [f"{schema}.{table}" for table in tables]
     endpoint = pg_url(owner_url(owner, source["store"]))
     parsed = urlsplit(endpoint)
@@ -156,7 +164,7 @@ def provision(source, owner, reader_file, exposure=EXPOSURE):
         ) != (parsed.hostname, parsed.port, parsed.path, parsed.query, source["role"]):
             raise ValueError("Saved reader differs from the selected source or role")
         try:
-            return saved[key], verify(saved[key], expected)
+            return saved[key], verify(saved[key], expected, plain_loopback)
         except psycopg.OperationalError:
             # A previous transaction may have rolled back after the local save.
             pass
@@ -209,7 +217,7 @@ def provision(source, owner, reader_file, exposure=EXPOSURE):
         for table in tables:  # table by table: no schema-wide or future-table grant
             cur.execute(sql.SQL("GRANT SELECT ON TABLE {}.{} TO {}").format(
                 sql.Identifier(schema), sql.Identifier(table), sql.Identifier(role)))
-    return new_url, verify(new_url, expected)
+    return new_url, verify(new_url, expected, plain_loopback)
 
 
 def prepare_models(auto_env):
@@ -266,6 +274,9 @@ def main():
     parser.add_argument("--owner-env", required=True, type=Path)
     parser.add_argument("--reader-env", required=True, type=Path)
     parser.add_argument("--auto-env", type=Path)
+    parser.add_argument("--plain-loopback", action="store_true",
+                        help="Accept a store without TLS when it is on this machine (a local test store)")
+    parser.add_argument("--exposure", type=Path, default=EXPOSURE, help="The exposure list (default: the assembled rules' list)")
     args = parser.parse_args()
     try:
         config = json.loads(args.config.read_text())
@@ -274,8 +285,9 @@ def main():
         owner = load_env(args.owner_env.expanduser())
         urls = []
         for source in config["sources"]:
-            url, result = provision(source, owner, args.reader_env.expanduser())
-            urls.append(url)
+            url, result = provision(source, owner, args.reader_env.expanduser(), args.exposure, args.plain_loopback)
+            if url:
+                urls.append(url)
             print(json.dumps({"source": source["variable"], **result}), flush=True)
         if args.auto_env:
             save_env(args.auto_env.expanduser(), {"CONNECTION_STRINGS": ",".join(urls)})
