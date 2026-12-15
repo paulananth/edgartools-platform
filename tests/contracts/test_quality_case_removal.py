@@ -51,3 +51,12 @@ def test_a_case_of_another_service_is_left_alone(tmp_path):
     catalog.publish({**plan, "quality_cases": []}, server)
 
     assert "another-service.db.schema.table.case" in server.cases
+
+
+def test_a_case_the_rules_still_name_survives_a_second_publish(tmp_path):
+    plan = with_cases(tmp_path)
+    server = Listing()
+    catalog.publish(plan, server)
+    catalog.publish(plan, server)
+
+    assert list(server.cases) == [catalog._case_fqn(plan["quality_cases"][0])]

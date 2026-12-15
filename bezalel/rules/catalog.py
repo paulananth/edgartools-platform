@@ -1992,7 +1992,8 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
 def _stale_cases(plan: dict, call: Call) -> list[dict]:
     """The test cases of our service that the rules no longer name."""
     planned = {_case_fqn(case) for case in plan.get("quality_cases") or []}
-    return [row for row in _listed(call, "/dataQuality/testCases", {}) if row["fullyQualifiedName"] not in planned]
+    service = plan["service"]["name"]
+    return [row for row in _listed(call, "/dataQuality/testCases", {}, service) if row["fullyQualifiedName"] not in planned]
 
 
 def verify(plan: dict, call: Call, results: dict | None = None) -> dict:

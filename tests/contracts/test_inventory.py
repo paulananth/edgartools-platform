@@ -105,7 +105,7 @@ def test_every_mastered_kind_is_in_the_inventory_with_its_identifier_limits_and_
     company = masters["company"]
     assert {"sec.company", "gleif"} <= {dataset["dataset"] for dataset in company["fed_by"]}
     cik = next(i for i in company["identifiers"] if i["name"] == "cik")
-    assert cik["claim"] and "cases" not in cik  # the limit is stated; the merge enforces it and no result exists for it
+    assert cik["claim"] == {"forward": 1, "reverse": 1}  # the limit is stated; the merge enforces it and no result exists for it
     on_masters = [c["name"] for c in plan["quality_cases"] if c["entityLink"].startswith("<#E::table::edgartools-rules.mdm.")]
     assert on_masters == []
 

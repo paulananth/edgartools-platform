@@ -17,7 +17,7 @@ Any dataset that enters through Bezalel becomes a Governed Dataset in OpenMetada
 
 ## Decisions so far
 
-- A mastered kind's identifier limits are not DQ Checks (operator, 2026-12-14: "A", over a way for the merge to report a result for them): the merge enforces them and sends a master that breaks one to review, no load reports a result for them, so the catalog holds no case for them (28 removed; 62 remain). The inventory states each limit under its kind.
+- A mastered kind's identifier limits are not DQ Checks (operator, 2026-12-14: "A", over a way for the merge to report a result for them): the merge enforces them and sends a master that breaks one to review, no load reports a result for them, so the catalog holds no case for them. The inventory states each limit under its kind.
 ## Not yet specified
 
 - The six core silver tables the exposure ceiling lets leave the stores (`master_binding`, `relationship`, `relationship_evidence`, `relationship_path`, `set_aside` and `changed_partition`) are in no catalog entry and carry no DQ rule (measured 2026-12-14 on the rules and a real store). They are in scope: whether each is a Governed Dataset of its own or part of the mastered kinds is open.
