@@ -61,8 +61,20 @@ def _keys(envelope: dict) -> dict:
     return keys
 
 
+def _key_text(value, column_type: str) -> str:
+    """A key value as text; a decimal is written plainly with no trailing zeros, so the places an extract wrote it with
+    and the places silver keeps it with name one key; minus zero is zero."""
+    if value is None or not column_type.upper().startswith(("DECIMAL", "NUMERIC")):
+        return str(value)
+    from decimal import Decimal
+
+    number = Decimal(str(value)).normalize()
+    return "0" if number == 0 else format(number, "f")
+
+
 def _tuple(row: dict, spec: dict) -> tuple:
-    return tuple(str(row.get(name)) for name in spec["key"])
+    types = {column["name"]: column["type"] for column in spec["columns"]}
+    return tuple(_key_text(row.get(name), types[name]) for name in spec["key"])
 
 
 DELIVERY_ROWS = 10_000
@@ -235,12 +247,15 @@ def _missing(engine, spec: dict, wanted: KeySet) -> int:
     order from the key set, a group at a time."""
     from sqlalchemy import text
 
-    columns = ", ".join(f'"{name}"::text' for name in spec["key"])
+    types = {column["name"]: column["type"] for column in spec["columns"]}
+    columns = ", ".join(f'"{name}"' if types[name].upper().startswith(("DECIMAL", "NUMERIC")) else f'"{name}"::text'
+                        for name in spec["key"])
     first = spec["key"][0]
 
     def fetch(values: list[str]) -> set:
         with engine.connect() as conn:
-            return {tuple(row) for row in conn.execute(
+            return {tuple(_key_text(value, types[name]) for name, value in zip(spec["key"], row))
+                    for row in conn.execute(
                 text(f'select {columns} from silver."{spec["table"]}" where "{first}"::text = any(:values)'),
                 {"values": values})}
 
