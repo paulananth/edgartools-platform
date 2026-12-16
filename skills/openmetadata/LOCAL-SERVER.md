@@ -4,6 +4,11 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
 
 ## Local server
 
+Use [OpenMetadata's publication boundary](SKILL.md) for authorization.
+Initialization clears AI Governance entities and may change credentials.
+Use it only for separately authorized local lifecycle work, not for
+routine publication, readback or diagnosis of an existing catalog.
+
 ### Local instance and private credentials
 
 The local instance is a separate Compose project named
@@ -16,11 +21,10 @@ start), so no container depends on a checkout and a worktree can be deleted whil
 
 The private env file is `OPENMETADATA_ENV_FILE`, else `~/.config/bezalel/openmetadata.env` when it exists, else the
 repository-root `.env` (ignored by Git); it must remain mode `0600`. The load's catalog status reads the same file.
-A 30-day personal token for every session and runtime on this machine lives in that `~/.config/bezalel/openmetadata.env`, with only
-`OPENMETADATA_URL` and `OPENMETADATA_TOKEN` in it (mode `0600`, folder `0700`). A plain `bezalel load` reads its environment, so load
-the file first (`set -a; . ~/.config/bezalel/openmetadata.env; set +a`) and the load posts its quality results. Issue the next token
-before the old one ends: log in with the administrator's login, `PUT /api/v1/users/security/token` with `tokenName` and
-`JWTTokenExpiry` `30`, and write `jwtToken` to the file without printing it ([lifecycle](references/TOKEN-LIFECYCLE.md)).
+A local token can be read from that private file. For an authorized load-time
+quality publication, export it in the load's private environment. Do not
+enable catalog publication for load-only work. For authorized issuance or
+renewal, use the [token lifecycle](references/TOKEN-LIFECYCLE.md).
 `bash infra/openmetadata/init.sh` reads it without printing values. On a fresh
 2.0.7 instance, initialization changes the default administrator password to a
 generated password, issues a 30-day personal access token, stores the login
@@ -145,14 +149,11 @@ still populated before restarting. The catalog survives the recreate intact.
 
 An image cache is not a running deployment. Confirm active OpenMetadata containers with `docker ps`; image labels show release/project provenance, while container labels identify the active Compose project. A cached server, PostgreSQL, or Elasticsearch image is not evidence that the catalog is running. Keep OpenMetadata metadata and search volumes separate from AutoOntology state.
 
-The catalog publisher reads `OPENMETADATA_TOKEN` from the private environment.
-The local PAT lasts 30 days; `init.sh` reissues it after it no longer passes
-the API version readback and stores the replacement in `.env`. A publish that
-answers 401 before then requires checking the server version and current `.env`
-token, followed by rerunning initialization. Never put a PAT in a command
-line, terminal output, repository file or PR. See
-[Token issuance and lifetime](references/TOKEN-LIFECYCLE.md) for the pinned
-2.0.7 API contract.
+If publication returns 401, check the intended endpoint, release and
+configured credential privately. A public version GET alone does not verify
+the credential; use a permitted authenticated read. If access is still
+blocked, route credential recovery to the owner. Do not rerun initialization
+to diagnose a 401. See [Token issuance and lifetime](references/TOKEN-LIFECYCLE.md).
 
 ### Upgrade the local server
 

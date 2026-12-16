@@ -1,9 +1,9 @@
 # Quality result history
 
-For per-load publication, the normal `rules catalog publish` workflow accepts
-`--bookkeeping-run RUN_ID`; it reads verified receipts from a completed
-Bookkeeping run and reconciles the configured catalog plan. Use this publisher,
-not a separate hand-written API procedure.
+For per-load publication, [`rules catalog publish --bookkeeping-run`](../SKILL.md#quality-publication)
+reads verified Bookkeeping receipts and also reconciles the configured
+metadata. Use the supported publisher with both scopes authorized, not a
+separate hand-written API procedure.
 
 For each case and load, this publisher sends a result to
 `POST /api/v1/dataQuality/testCases/testCaseResults/{caseFQN}` with `timestamp`,
