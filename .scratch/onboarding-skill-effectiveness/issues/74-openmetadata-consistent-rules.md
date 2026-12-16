@@ -1,7 +1,7 @@
 # openmetadata: Reconcile shared rules
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 02, 68, 73
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Inventory each duplicated or conflicting instruction with its authoritative source and proposed disposition. [Inventory](#inventory) covers shared gates and native operations. (2026-12-16 06:56 ET)
 - [x] Align the local phase with the shared rule decision while preserving explicit operator boundaries. The [skill boundary](../../../skills/openmetadata/SKILL.md) separates readback and data execution from permission to write, initialize or change workflow settings. (2026-12-16 06:56 ET)
 - [x] Trace a routine path and a blocked path; confirm no new approval, provider access or switch-on authority was inferred. Reviewed both [traces](#traces) against the retained native evidence and scoped command paths; no operation ran. (2026-12-16 06:56 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Separate OpenMetadata readback from write authorization](https://github.com/paulananth/edgartools-platform/pull/2743) opened with scoped links, skill size, checklist, timestamps and whitespace verified. (2026-12-16 06:57 ET)
 - [x] Learning → skill: [Quality publication](../../../skills/openmetadata/SKILL.md#quality-publication) distinguishes automatic load-time sends and a combined metadata/result publish from a load or result-only authorization. Traced against the current sender and per-load publisher. (2026-12-16 06:56 ET)
 
 ## Answer
