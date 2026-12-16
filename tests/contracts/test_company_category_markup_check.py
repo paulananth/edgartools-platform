@@ -24,3 +24,11 @@ def test_a_plain_category_and_an_empty_one_pass():
 
 def test_the_quality_block_is_accepted():
     quality.check_quality(BLOCK)
+
+
+def test_a_phone_the_fix_wrote_passes_and_one_it_could_not_write_is_flagged():
+    def run(phone, country):
+        return quality.apply(BLOCK, {"name": "Acme Co", "phone": phone, "address": {"country": country}}, {})
+
+    assert "phone_is_in_international_format" not in run("(212) 555-0100", "US").get("flags", [])
+    assert "phone_is_in_international_format" in run("20 7946 0000", "GB").get("flags", [])

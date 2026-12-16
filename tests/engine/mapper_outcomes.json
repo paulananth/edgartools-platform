@@ -39,7 +39,7 @@
  ],
  "gleif/normalize/valid": [
   "assertion",
-  "52ded69fdaf073c1c33dd558b5d00bc6098deb83981aedffafc5d128fe455bc6"
+  "aadc61a5d7fd2ae8d4fa9f6dd714788656038a298e21d6e41a80b12015a2456b"
  ],
  "gleif/parents/'plain text'": "0803fff15876616e80bf448856a145a1b25091c95158cdadc098fdc86bab9937",
  "gleif/parents/0": "0803fff15876616e80bf448856a145a1b25091c95158cdadc098fdc86bab9937",
@@ -161,16 +161,16 @@
  "sec/normalize/sec.company/blank_name": [
   "deferred",
   "quality_name_present",
-  "ec8fa74e1d2682f0eb0d4cbb4a166fe33bd0dadf206d7035786b96a240ce3560",
+  "c3e224e8b59d7ea78f76e43a90fb53438ad55c581b9fda1fdece3757159585af",
   null
  ],
  "sec/normalize/sec.company/unknown_fields": [
   "assertion",
-  "d01b39b7ec18d8059a5f839938b1c6907622e12acd3cc55abf6f3654dea5880d"
+  "285fe10313946f0e5ede3ffc1e63d8da396bd3ad2a4830c565be382e2d37eda6"
  ],
  "sec/normalize/sec.company/valid": [
   "assertion",
-  "d01b39b7ec18d8059a5f839938b1c6907622e12acd3cc55abf6f3654dea5880d"
+  "285fe10313946f0e5ede3ffc1e63d8da396bd3ad2a4830c565be382e2d37eda6"
  ],
  "sec/normalize/sec.submissions.person/bad_identity": [
   "deferred",

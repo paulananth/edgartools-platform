@@ -33,3 +33,12 @@ A changed `quality.yaml` is a new quality version (the name moves), and so:
 - a recorded answer that holds the source's quality digest is re-recorded (`RECORD_ANSWERS=1`) and only that digest changes;
 - a check that reads a reference list names it in `reference-pins`, so the pin moves only the sources that name it;
 - a test plants one record that fires each new check and one that passes it, and fails on the old rules.
+
+## A fix that rewrites a value
+
+- A fix keeps the filed value as `original` on the record. Measure it with the evaluator's own code over a sample of the
+  masters: how many it rewrote, how many it left, and why those could not be written. A fix never guesses what it cannot read
+  (a phone with no known country code stays as filed).
+- A fix that leaves a share of values undone gets a check beside it that counts the share, so the work left is visible.
+- When two fields of one record disagree and the operator names the one to trust, a fix sets the other from it; a check only
+  counts. Without that ruling, flag and leave both.
