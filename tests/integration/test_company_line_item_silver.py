@@ -137,12 +137,20 @@ def test_one_row_per_company_line_item_and_fiscal_year(built):
     assert {r["rule_version"] for r in rows.values()} == {files.load(FOLDER / "line-items.yaml")["version"]}
 
 
+STATEMENT = {
+    "income_statement": ["revenue", "net_income", "eps_diluted", "diluted_shares", "gross_profit", "operating_income", "pretax_income",
+                         "income_tax", "interest_expense", "dps"],
+    "balance_sheet": ["book_value", "assets", "shares_outstanding", "total_debt", "cash", "liabilities", "current_assets",
+                      "current_liabilities"],
+    "cash_flow": ["ocf", "capex", "da", "dividends_paid", "buybacks"],
+}
+
+
 def test_every_line_item_row_names_the_statement_its_line_item_belongs_to(built):
     _, rows = built
-    expected = {"revenue": "income_statement", "net_income": "income_statement", "assets": "balance_sheet", "cash": "balance_sheet",
-                "capex": "cash_flow", "ocf": "cash_flow", "da": "cash_flow", "dps": "income_statement"}
-    assert all(rows[(US, 2025, item)]["statement"] == statement for item, statement in expected.items())
-    assert {r["statement"] for r in rows.values()} == {"income_statement", "balance_sheet", "cash_flow"}
+    expected = {item: statement for statement, items in STATEMENT.items() for item in items}
+    assert len(expected) == 23
+    assert {(item, row["statement"]) for (_, _, item), row in rows.items()} == set(expected.items())
 
 
 def test_the_first_present_concept_s_latest_copy_wins(built):

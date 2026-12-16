@@ -158,6 +158,15 @@ dq_checks:
   reason: null_reason
   on_fail: flag
   why: A value is empty only with a stated reason, and a stated reason means an empty value (completeness).
+- id: statement_is_a_known_statement
+  check: in_set
+  column: statement
+  values:
+  - balance_sheet
+  - income_statement
+  - cash_flow
+  on_fail: flag
+  why: A line item belongs to one of the three financial statements; any other word in line-items.yaml lands flagged, never refused (validity).
 build:
   reads: [company_fact, company_split]
   partition: company_key
