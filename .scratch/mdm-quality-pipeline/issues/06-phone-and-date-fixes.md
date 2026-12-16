@@ -32,5 +32,5 @@ Two rulings, given by the operator, need two generic fixes in the MDM quality ev
 - [x] Regenerate the workbooks, re-record answers, run the guards (2026-12-16 07:59 ET)
 - [x] Country calling codes: `itu-e164-calling-codes` version 1 (217 codes, 204 with a country, 4 shared, 13 without one) drafted from ITU Operational Bulletin 1114's annex, approved under operator, 2026-12-16: "Approved don't ask permission for reference data load", published and pinned (sha256 equals the pin) in `reload_rdm.py` and `reference-pins.finance.yaml` (2026-12-16 08:18 ET)
 - [x] `phone_international@1` reads the pinned set (args `table`, `sha256`): a number that begins with its country's own calling code takes the plus, ten digits of a country with code 1 take it; measured on the hosted sample: 2,440 of 2,564 rewritten (229 more than before), 124 left as filed (trunk-prefix national numbers, extensions); `sec-company-quality-v3`, workbook regenerated, answers re-recorded (2026-12-16 08:18 ET)
-- [ ] Publish the catalog and read it back after the PR merges
+- [x] Publish the catalog and read it back from main after #2748: confirmed, 106 quality cases (103 before), 150 tables, 327 pipelines, 293 lineage edges, 0 per-load results (2026-12-16 08:36 ET)
 - [x] Learning → skill: data-quality MDM-CHECKS, section "A fix that rewrites a value" (2026-12-16 07:59 ET)
