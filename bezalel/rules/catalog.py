@@ -59,7 +59,6 @@ SERVICE = "edgartools-rules"
 PIPELINES_SERVICE = SERVICE + "-pipelines"
 SOURCES, MDM, MASTER_RECORDS = "sources", "mdm", "master_records"
 SILVER, RDM, CODE_SETS = "silver", "rdm", "code_sets"
-JOURNAL, JOURNAL_SCHEMA, JOURNAL_TABLE = "journal", "change_journal", "processed_files"
 TEXT = "STRING"  # the catalog shows what a value means, not a database type
 GOLD, SILVER_MARK = "Certification.Gold", "Certification.Silver"
 # The kinds of an identity: the domain whose glossary holds the term, for a heading
@@ -580,7 +579,7 @@ def _governed(pipelines: list[dict], tables: list[dict], table_lineage: list[dic
     """The path a steward follows for each source target: the feeds and
     reference files it reads, the run file it relies on and what builds it,
     then the steps that can fail, and the tables they publish. Returns the
-    reference, run-file and journal tables, their lineage, and the edges of
+    reference and run-file tables, their lineage, and the edges of
     the step pipelines: an inbound edge ends on the step, a `next` edge joins
     two steps."""
     table_names = {_table_name(table) for table in tables}
@@ -590,8 +589,7 @@ def _governed(pipelines: list[dict], tables: list[dict], table_lineage: list[dic
             lineage_by_dataset[edge["from"]].add(edge["to"])
     bodies = {path.parent.name: body for path, body in sources.items()}
     all_families = set(families)
-    journal = fqn(SERVICE, JOURNAL, JOURNAL_SCHEMA, JOURNAL_TABLE)
-    new_tables, new_lineage, edges, journaled = [], [], [], False
+    new_tables, new_lineage, edges = [], [], []
     for pipeline in pipelines:
         scope, _, rest = pipeline["name"].partition(":")
         folder, _, target_name = rest.partition(":")
@@ -675,10 +673,6 @@ def _governed(pipelines: list[dict], tables: list[dict], table_lineage: list[dic
                 table = fqn(SERVICE, SILVER, folder, silver_table)
                 if table in table_names:
                     outbound[(step["name"], table)] = f"Step `{step['name']}` of {label} writes this Silver table."
-        if any(step["operation"] == "journal.record" for step in steps):
-            for last in (name for name in names if not any(name in ancestors[other] for other in names)):
-                outbound[(last, journal)] = f"Step `{last}` of {label} is the last step that records processed files."
-            journaled = True
         edges += [{"pipeline": at(step), "table": table, "description": text, "inbound": True}
                   for (step, table), text in sorted(inbound.items())]
         edges += [{"pipeline": at(step), "table": table, "description": text}
@@ -691,11 +685,6 @@ def _governed(pipelines: list[dict], tables: list[dict], table_lineage: list[dic
                     continue
                 edges.append({"pipeline": at(before), "next": at(after),
                               "description": f"Step `{after}` of {label} runs after step `{before}`."})
-    if journaled:
-        new_tables.append({"name": JOURNAL_TABLE, "displayName": "Change Journal",
-                           "databaseSchema": fqn(SERVICE, JOURNAL, JOURNAL_SCHEMA),
-                           "description": "The Change Journal: the files each pipeline recorded as processed.",
-                           "columns": [{"name": "file", "dataType": TEXT, "description": "One processed file."}]})
     return new_tables, new_lineage, edges
 
 
@@ -1087,7 +1076,6 @@ def plan(root: Path | None = None) -> dict:
     governed_tables, governed_lineage, service_lineage = _governed(pipelines, tables, lineage, root, captured, bodies)
     tables += governed_tables
     lineage += governed_lineage
-    has_journal = any(table["databaseSchema"] == fqn(SERVICE, JOURNAL, JOURNAL_SCHEMA) for table in tables)
     found = {
         "service": {"name": SERVICE, "serviceType": "CustomDatabase",
                     "description": "The Data Catalog, published one way from the rules; change the rules, "
@@ -1098,19 +1086,14 @@ def plan(root: Path | None = None) -> dict:
             *([{"name": SILVER, "service": SERVICE,
                 "description": "Silver: every registered or profiled table and its fields, with their data quality rules."},
                {"name": RDM, "service": SERVICE, "description": "RDM: the code sets the profiled data needs."}]
-              if silver_schemas else []),
-            *([{"name": JOURNAL, "service": SERVICE,
-                "description": "The Change Journal: the files each pipeline recorded as processed."}]
-              if has_journal else [])],
+              if silver_schemas else [])],
         "schemas": _owned(schemas + [{"name": MASTER_RECORDS, "database": fqn(SERVICE, MDM),
                                "description": "The kinds MDM masters."}]
                    + ([{"name": "relationships", "database": fqn(SERVICE, MDM),
                         "description": "Pinned relationship types. One asset per type. The ends stay on the type."}]
                       if relationship_tables else []) + silver_schemas
                    + ([{"name": CODE_SETS, "database": fqn(SERVICE, RDM), "description": "Code sets, by name."}]
-                      if silver_schemas else [])
-                   + ([{"name": JOURNAL_SCHEMA, "database": fqn(SERVICE, JOURNAL),
-                        "description": "One table: the files recorded as processed."}] if has_journal else []), owners),
+                      if silver_schemas else []), owners),
         "tables": tables,
         "teams": [{"name": team, "displayName": team.replace("-", " ").title(), "teamType": "Group",
                    "description": "Owns the datasets whose rules name it as owner."}
