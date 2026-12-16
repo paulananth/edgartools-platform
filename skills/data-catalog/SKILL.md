@@ -143,7 +143,15 @@ folders. Browse by business domain first; processing layer is a separate filter.
    definitions go through refining-rules.
    A description is written where the catalog would otherwise say nothing: measure the plan for descriptions of under
    25 characters, take the words from the rules file that owns the thing (an identifier's `description`, a column's
-   `definition`), and name each gap no rules file words (an MDM field has no definition yet) rather than invent one.
+   `definition`), and name each gap no rules file words rather than invent one.
+   **Every field of a master kind has a definition** in `sources/catalog-fields.yaml` (an ark adds its part,
+   `catalog-fields.<ark>.yaml`): `kinds: {<kind>: {<field>: <words>}}`. It is catalog-only, read by no merge rule, so
+   writing it changes no rules version and reloads nothing. The words say what the field is in the source's or standard's
+   own term (the path it reads, the standard's code list), never how the merge fills it; the catalog adds that. Write
+   them from the source's field map and the provider's published terms, and say "such as" for a code list you have not
+   read. A definition for a field the kind does not have is refused. A new field is not finished until it has its words
+   and a quality decision ([data-quality](../data-quality/SKILL.md)): a check measured on the delivery, or a plain
+   statement that none was found.
 3. Select the destinations and versions. Read only the applicable adapter
    reference: the [openmetadata](../openmetadata/SKILL.md) skill for
    OpenMetadata; [PORTABILITY.md](references/PORTABILITY.md) for another

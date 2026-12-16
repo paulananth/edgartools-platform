@@ -121,8 +121,28 @@ def _identifier_words(root: Path) -> dict[str, str]:
     return {**{name.removeprefix("sec_"): text for name, text in words.items() if name.startswith("sec_")}, **words}
 
 
+FIELDS = "catalog-fields.yaml"
+
+
+def _field_words(root: Path) -> dict[str, dict[str, str]]:
+    """`sources/catalog-fields.yaml`: what each master field is, by kind then field, in the words of its source or
+    standard. Catalog-only: no merge rule reads it. No file, no words."""
+    path = files.sources_root(root) / FIELDS
+    try:
+        body = files.combined(path)
+    except files.RulesFileError as error:
+        raise CatalogError(f"{path}: holds `kinds`: {error}") from error
+    kinds = body.get("kinds") or {}
+    if set(body) - {"kinds"} or not isinstance(kinds, dict) or not all(
+            isinstance(fields, dict) and all(isinstance(k, str) and isinstance(w, str) and w.strip() for k, w in fields.items())
+            for fields in kinds.values()):
+        raise CatalogError(f"{path}: holds `kinds`, each a mapping of a field to its words")
+    return {str(kind): {str(field): " ".join(words.split()) for field, words in fields.items()} for kind, fields in kinds.items()}
+
+
 def _dataset(source: str, code: str, contract: dict, kinds: list[str], fills: dict[str, set],
-             classified: set[str], identifier_words: dict[str, str] | None = None) -> tuple[dict, list[dict]]:
+             classified: set[str], identifier_words: dict[str, str] | None = None,
+             field_words: dict[str, dict[str, str]] | None = None) -> tuple[dict, list[dict]]:
     """A dataset's table, and its lineage to each kind it fills. `fills`:
     kind -> the fields the merge takes from this dataset (`winners`)."""
     adapter = contract.get("adapter") or {}
@@ -136,7 +156,8 @@ def _dataset(source: str, code: str, contract: dict, kinds: list[str], fills: di
     for section, used in (("fields", "MDM field"), ("matching", "Matching only")):
         for field, spec in mapped(adapter, section).items():
             for part, path in paths(spec):
-                uses[path].append(f"{used} `{field}`" + (f" ({part})" if part else ""))
+                words = next((field_words[kind][field] for kind in kinds if field in (field_words or {}).get(kind, {})), "")
+                uses[path].append(f"{used} `{field}`" + (f" ({part})" if part else "") + (f": {words.rstrip('.')}" if words and section == "fields" else ""))
                 if section == "fields":
                     to_field[field].append(path)
     if adapter.get("kind_field"):
@@ -1005,6 +1026,11 @@ def plan(root: Path | None = None) -> dict:
     schemas, tables, lineage = [], [], []
     profiles = _profiles_of(root)
     identifiers = _identifier_words(root)
+    field_words = _field_words(root)
+    for kind, fields in field_words.items():
+        stale = sorted(set(fields) - set(by_kind.get(kind, {}))) if kind in kinds else sorted(fields)
+        if stale:
+            raise CatalogError(f"{files.sources_root(root) / FIELDS}: {kind} has no field {stale[0]}")
     silver_schemas, profiled, profiled_lineage = _profiles(root)
     tables += profiled
     lineage += profiled_lineage
@@ -1048,7 +1074,7 @@ def plan(root: Path | None = None) -> dict:
             fills = {kind: {f for f, (sources, _) in by_field.items() if code in sources}
                      for kind, by_field in by_kind.items()}
             table, edges = _dataset(source, code, contract, _kinds(contract.get("adapter") or {}, set(kinds)),
-                                    fills, _classified(kinds, code), identifiers)
+                                    fills, _classified(kinds, code), identifiers, field_words)
             tables.append(table)
             lineage += edges
     for kind, rules in sorted(kinds.items()):
@@ -1057,8 +1083,9 @@ def plan(root: Path | None = None) -> dict:
         for field, (sources, row) in sorted(by_kind.get(kind, {}).items()):
             _, _, which, at = row
             filled = ", then ".join(s for s in sources) or "no dataset yet"
+            words = field_words.get(kind, {}).get(field)
             columns.append({"name": field, "dataType": TEXT, "description":
-                            f"Filled by {filled}: the first with a value wins. "
+                            (f"{words} " if words else "") + f"Filled by {filled}: the first with a value wins. "
                             f"Rule: {which} (rules/{at})."})
         tables.append({"name": kind, "displayName": _display(kind),
                        "databaseSchema": fqn(SERVICE, MDM, MASTER_RECORDS), "columns": columns,
