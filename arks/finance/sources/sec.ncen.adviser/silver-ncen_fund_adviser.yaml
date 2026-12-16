@@ -136,3 +136,17 @@ dq_checks:
   why: >-
     A filing names its adviser by LEI. A value shaped like an LEI that fails the mod 97-10 check digit is mistyped or
     invented, so it cannot join that legal entity; the row lands flagged for a steward and is never refused (validity).
+- id: state_is_a_country_dash_subdivision_code
+  check: pattern
+  column: state
+  regex: "[A-Z]{2}-[A-Z0-9]{1,3}"
+  on_fail: flag
+  why: >-
+    Form N-CEN gives a state as an ISO 3166-2 code: the country code, a hyphen and the subdivision. Another shape is a value from another column, such as a country code in the state column; the row lands flagged and is never refused. An empty state passes (validity).
+- id: country_is_a_two_character_code
+  check: pattern
+  column: country
+  regex: "[A-Z][A-Z0-9]"
+  on_fail: flag
+  why: >-
+    Form N-CEN gives a country as a two-character code: two letters, or a letter and a digit for an EDGAR code. A longer value is a subdivision in the country column; the row lands flagged and is never refused. An empty country passes (validity).
