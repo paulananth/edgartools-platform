@@ -268,7 +268,8 @@ Read [READBACK.md](READBACK.md) before trusting any read from the API as proof o
 
 ## Operator outcome report
 
-Keep configuration, send and confirmation as three separate facts:
+Keep configuration, send and confirmation as three separate facts (`<rules>` is `install/rules`, made by
+`bezalel ark assemble`; the command refuses a core-only folder):
 
 1. `bezalel rules catalog plan --root <rules>` describes the configured
    inventory and makes no API request. Count domains, glossaries, terms,
@@ -281,6 +282,7 @@ Keep configuration, send and confirmation as three separate facts:
 3. `bezalel rules catalog check --root <rules>` repeats the readback
    independently and is read-only. A matching readback is required before
    calling the checked scope confirmed.
+   A publish that stops on an HTTP error: [READBACK.md](READBACK.md) says how to find the failing request.
 
 The CLI writes one concise status line to stderr and structured JSON to stdout.
 For an interactive terminal, append `>/dev/null` to show only the status line;

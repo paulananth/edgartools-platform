@@ -1866,7 +1866,7 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
     removed = {"tables": 0, "schemas": 0, "databases": 0, "lineage": 0,
                "pipeline_lineage": 0, "pipelines": 0, "pipeline_services": 0, "service_lineage": 0, "quality_cases": 0}
     for case in _stale_cases(plan, call):
-        call("DELETE", f"/dataQuality/testCases/{case['id']}", params={"hardDelete": "true"})
+        call("DELETE", f"/dataQuality/testCases/{case['id']}", params={"hardDelete": "true", "recursive": "true"})
         removed["quality_cases"] += 1
     for table in _listed(call, "/tables", {"service": service}, service):
         if table["fullyQualifiedName"] not in ids:

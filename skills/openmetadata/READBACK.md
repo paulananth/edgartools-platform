@@ -63,6 +63,13 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
   and account for each extra as a child of a planned asset; the product is
   correct when nothing is unexplained.
 
+- **A publish that stops with "OpenMetadata returned HTTP 400" hides the request.** The report names only the status
+  and the count of writes done. Find the request: call `catalog.plan(Path("install/rules"))` and
+  `catalog.publish(plan, catalog.connect(url, token))` in Python and print the `CatalogError`, which names the method
+  and path and never the body. Then repeat that one request and read the answer's `message`. Known causes: a case or
+  table that still holds results answers "not empty" unless the delete is recursive (the publisher sends it); a
+  retired source's cases are removed in the same run. Report what was found, never retry blind: the writes before it
+  stay in place, and `rules catalog check` lists the rest as differences.
 - A renamed source leaves its old tables behind. Such a table still holds its
   test cases, so `DELETE /tables/{id}?hardDelete=true` answers 400 "table is not
   empty"; the publisher deletes with `recursive=true` (a

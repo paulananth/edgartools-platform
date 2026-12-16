@@ -4,12 +4,15 @@ from tests.contracts.test_certified_entry import ENTRY, WithCases, planned
 
 
 class Listing(WithCases):
-    """The server also lists its test cases and deletes one by id."""
+    """The server also lists its test cases and deletes one by id; like OpenMetadata, it refuses a case that
+    holds results unless the delete is recursive."""
 
     def __call__(self, method, path, body=None, params=None):
         if method == "GET" and path == "/dataQuality/testCases":
             return {"data": list(self.cases.values()), "paging": {}}
         if method == "DELETE" and path.startswith("/dataQuality/testCases/"):
+            if (params or {}).get("recursive") != "true":
+                raise catalog.CatalogError(f"DELETE {path}: HTTP 400")
             gone = next(name for name, row in self.cases.items() if row["id"] == path.rsplit("/", 1)[-1])
             self.cases.pop(gone)
             return {}
