@@ -125,3 +125,16 @@ A profile of a silver table proposes more than it should carry. Read each item w
   and no join depends on it. A `stand_in` is for an identifier column (an LEI, a CRD number, a file number, a series), where the
   count of those with none is what a steward reads.
 - **`link_not_found`**: the comparison with another store is new code; list it for a ticket and write no check.
+
+### What the profile's items do not show
+
+The profiler raises items from one column at a time, and TestGen generates a `Pattern_Match` only for a column with exactly one
+frequent pattern. A defect that moves values between columns appears in neither.
+
+- **Paired code columns** (a state and its country, a currency and its country): read the shape shares of both. Two columns whose
+  dominant shapes trade places on the same count of rows hold each other's values: a swap. Count it on the captured members of every
+  delivery (the reader reads by header name, so a swapped file shows in the capture), then write one `pattern` for each column, the shape
+  taken from the standard (a state is an ISO 3166-2 code, a country two characters), on every table that gives the pair.
+- **A TestGen type the profile selects and the data passes** (a Y/N or true/false list, a column the run or the reader fills such as
+  `period` or `published`, a required column whose carrier is the schema's `nullable`, a constant over a handful of rows, a unique
+  column of a delivery that holds amendments): 0 failing rows and no join reads it. No check ([WORTH](WORTH.md)).
