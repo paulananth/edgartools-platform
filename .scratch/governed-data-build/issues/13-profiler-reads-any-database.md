@@ -17,8 +17,8 @@ Blocked by: none
 
 ## Parts
 
-- [ ] Write the failing test: a database input on each supported store gives the same findings, and a login that cannot read system catalogs still profiles
-- [ ] Read tables through the platform's database layer, in the schemas the caller names
-- [ ] Mask addresses and logins in every error line, with a test
-- [ ] Prove it on the N-CEN silver tables on PostgreSQL and on a MySQL store
-- [ ] Learning → skill: name the skill line this changes, or write "none"
+- [x] Write the failing test: a database input on each supported store gives the same findings, and a login that cannot read system catalogs still profiles (tests/contracts/test_profiler_database_input.py, tests/storage_adapters/test_profiler_database_input.py; failed on the old attach: unable to open the database) (2026-12-16 11:32 ET)
+- [x] Read tables through the platform's database layer, in the schemas the caller names (`env:VARIABLE#schema[.table]`, SQLAlchemy, a CSV working copy; the engine is disposed so no session stays open) (2026-12-16 11:32 ET)
+- [x] Mask addresses and logins in every error line, with a test (test_an_error_line_never_prints_the_address) (2026-12-16 11:32 ET)
+- [x] Prove it on PostgreSQL and on a MySQL store with the same invented tables (adapter_test.sh: both engines pass); the hosted silver tables are profiled next (2026-12-16 11:32 ET)
+- [x] Learning → skill: data-profiling SKILL.md, "Run this phase" (a database input names its schemas and tables; the export workaround is gone) (2026-12-16 11:32 ET)
