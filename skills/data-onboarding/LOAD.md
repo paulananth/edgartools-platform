@@ -127,6 +127,8 @@ and is held in UTC (`2026-12-13T17:00:00+00:00`), so one instant is one input; a
 1. It registers the source's Dataset Contracts from the files, in the config database's `rules` schema
    (`rules register --no-policy`; registering what is registered changes nothing). It registers no merge rule: the rules files'
    policy must already be deployed (`rules deploy`, [Master](../data-platform/SKILL.md#3-master)), or the load stops before it reads a document.
+   In a disposable store, source its `governance.env` for `rules deploy --root install/rules` (the loader's `worker.env` is refused) and run
+   `bash infra/scripts/deploy-silver.sh <store name>` first: a load creates no silver table.
 2. It cuts the capture into bundles and leaves out every document the Change Journal holds as processed
    under these rules.
 3. It submits each bundle (`rules run`) and drives it to `complete`.
