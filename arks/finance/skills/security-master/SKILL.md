@@ -342,7 +342,7 @@ Read [LISTINGS.md](LISTINGS.md), "The listings detail table", before changing th
 | `invalid_cusip_checksum`, `invalid_cusip` | The filed CUSIP fails its check digit or shape |
 | `invalid_isin_checksum`, `invalid_isin` | The same for an ISIN |
 | `missing_record_identity` | No usable CUSIP or ISIN |
-| `placeholder_name_of_issuer` | A name such as NONE, NULL, UNKNOWN, TBD: withheld |
+| `name_of_issuer_is_not_na_none_or_unknown` | A name such as N/A, NONE, NULL, UNKNOWN, TBD: withheld |
 
 Each waits with an open review. A CUSIP or ISIN OpenFIGI does not know is a record too: it waits for the Security
 that holds that identifier. A ticker OpenFIGI does not know is Set Aside (`classification_not_listed`), by the ticker

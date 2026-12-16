@@ -15,3 +15,7 @@ sec-place-codes:
   code_set: sec-place-codes
   version: '1'
   sha256: 36270dc9e924128f1338ecee2fd4684f2c13b35303e634f49fabae9213759f00
+iso-3166-countries:
+  code_set: iso-3166-countries
+  version: '1'
+  sha256: be2cac317a9cfe8f31ab7e3124f42d5d84d93aefd3789f42d1d78b1e1302f052

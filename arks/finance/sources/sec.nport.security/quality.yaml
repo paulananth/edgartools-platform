@@ -4,19 +4,35 @@
 # Approved under the operator's standing words "Approved the rules always"
 # (2026-10-15), on the data-quality measure of the test run: 0 of 383,595
 # CUSIP and 0 of 35,309 ISIN Securities fail it. One Dataset Contract for both
-# since ticket 120 (sec.nport.security.v2). v2 adds the share-class check
+# since ticket 120 (sec.nport.security.v2). v4 (measured on a quarter of the hosted Security masters, 107,992):
+# 941 issuer names were N/A, which the stand-in list lacked, and 270 of 100,926 investment countries were not an
+# ISO 3166 country (121 N/A, 1 NA, 149 XX); both are decided by the data-quality table (a stand-in is withheld,
+# a watched value is flagged). v2 adds the share-class check
 # (ticket 130; operator, 2026-10-22: "Approve the rule (Recommended)").
-version: sec-nport-security-quality-v3
+version: sec-nport-security-quality-v4
 quality:
   sec.nport.security.v2:
     dq_checks:
     # An issuer name filed as a stand-in never names the Security: it waits.
-    - id: placeholder_name_of_issuer
+    - id: name_of_issuer_is_not_na_none_or_unknown
       test: placeholder@1
       value: fields.name_of_issuer
       on_fail: withhold
+      why: >-
+        A filing writes N/A, NONE or UNKNOWN where it has no issuer name; such a word names no Security and could match
+        every other filing that wrote it, so the name waits, held out of matching (completeness).
       args:
-        values: [NONE, "NULL", UNKNOWN, TBD, NOTAPPLICABLE, NOTAVAILABLE]
+        values: [NA, NONE, "NULL", UNKNOWN, TBD, NOTAPPLICABLE, NOTAVAILABLE]
+    - id: investment_country_is_an_iso_3166_country
+      test: in_reference@1
+      value: fields.investment_country
+      on_fail: flag
+      why: >-
+        The filing names the country a holding is invested in by its two-letter ISO 3166 code. N/A or XX is no country, so
+        the holding cannot be grouped by country; the Security merges and is flagged for a steward (validity).
+      args:
+        table: iso-3166-countries
+        sha256: be2cac317a9cfe8f31ab7e3124f42d5d84d93aefd3789f42d1d78b1e1302f052
     # A CUSIP failing its check digit is flagged for a steward, and the Security is mastered by another
     # identifier (the adapter sets the CUSIP aside; operator, 2026-11-10).
     - id: cusip_check_digit
