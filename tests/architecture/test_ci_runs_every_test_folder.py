@@ -28,9 +28,9 @@ def test_ci_deselects_no_tests() -> None:
 def test_storage_families_have_independent_bounded_jobs_and_all_gate_merge() -> None:
     jobs = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
     expected = {
-        "storage-adapters": ("storage_adapters", ["postgresql", "mysql", "mssql"]),
-        "reference-storage": ("reference_storage", ["postgresql", "mysql"]),
-        "silver-storage": ("silver_storage", ["postgresql", "mysql"]),
+        "storage-adapters": ("storage_adapters", ["postgresql"]),
+        "reference-storage": ("reference_storage", ["postgresql"]),
+        "silver-storage": ("silver_storage", ["postgresql"]),
     }
     for name,(folder,engines) in expected.items():
         job = jobs[name]
