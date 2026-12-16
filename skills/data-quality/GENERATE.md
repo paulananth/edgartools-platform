@@ -12,6 +12,24 @@ engine's own test types run the checks, and a rule the engine has no test type f
 Every candidate below is a proposal that passes [the worth gate](WORTH.md) before it is written. A candidate that the table,
 the reader or a declared link already enforces is not a check.
 
+## The sweep: TestGen's practice, for every part
+
+TestGen's checks are only as good as the sweep that selects them. For every part (a new feed, a live feed, a new quarter of a
+delivery), in this order:
+
+1. **Profile first, from the delivery itself.** Every check starts from a measured profile; none from a column name or a list.
+2. **Select by criteria, column by column.** Walk the table of section 2 for every column and write each hit down as a proposal,
+   with its carrier. A column the carrier already enforces (a key, a `nullable: false`, a reader's declared shape) is recorded as
+   covered, not as a check.
+3. **Read the hygiene cutoffs** (section 3), then the pairs and groups the one-column items cannot see: paired code columns whose
+   shapes trade places, a group that must agree (`one_value`), dates that must keep their order (`not_after`).
+4. **Measure on every captured delivery, not one.** Run the writer's own `checks.run` on each delivery's rows; a defect that
+   appears in some quarters is the case a single sample misses. Write each count in the check's `why`.
+5. **Plant a failing value for every check** and keep the test that failed before the check ([WORTH](WORTH.md) gate 5).
+6. **Take a tolerance of 0** and `on_fail: flag`, unless the [decide table](SKILL.md#decide-the-table-decides-ask-only-what-it-cannot) settles otherwise.
+7. **Record each rejected candidate with its reason** (section 6) in the ticket or PR, so the next sweep does not redo it.
+8. **Regenerate drafts after a new profile; never overwrite an approved rule** (section 4). A new delivery reruns steps 2 to 4.
+
 ## 1. Classify the column, then choose
 
 A check follows from what the column is, not from its name alone. TestGen assigns a functional type first, in a fixed

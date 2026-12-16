@@ -25,7 +25,7 @@ that analysis does not itself change quality configuration.
 ## Start here: route a quality phase
 
 For an interrupted phase or when asked to add draft checks with TestGen, use
-[Resume Data Quality](RESUME.md) before drafting or measuring again.
+[Resume Data Quality](RESUME.md); every part is swept as [GENERATE.md](GENERATE.md#the-sweep-testgens-practice-for-every-part) says.
 
 1. **Choose the owner.** With no approved `findings.yaml`, return to [Data Profiling](../data-profiling/SKILL.md). For a new feed, [Data Onboarding](../data-onboarding/SKILL.md) owns the quality step; for a live feed, [Refining Rules](../refining-rules/SKILL.md) owns change-quality. Existing mastered-entity audits use [Trace a mastered entity through downstream data](#trace-a-mastered-entity-through-downstream-data).
 2. **Read [Hard stops](#hard-stops).** New-feed planning needs approved findings and a Dataset Contract field map; live-feed measurement starts from its current `quality.yaml` and one pinned capture.
