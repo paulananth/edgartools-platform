@@ -119,3 +119,7 @@ build:
     - filed: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.filed]], else: v.filed}}
     - term_amount: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.value]], else: v.value}}
     - as_of: c.read_date
+dq_review:
+  profiled: "2026-12-16"
+  rows: 6610
+  findings: 0

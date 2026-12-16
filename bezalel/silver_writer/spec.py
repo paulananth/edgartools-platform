@@ -16,7 +16,7 @@ from .checks import check as check_quality
 KEYS = {"table", "grain", "columns", "key", "links", "time", "partition", "load_mode", "why"}
 OPTIONAL = {"definition", "dq_checks", "dq_review", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build"}
 COLUMN_KEYS = {"name", "type", "nullable", "definition", "source", "sensitivity"}
-REVIEW_KEYS = {"profiled", "rows", "findings", "words"}
+REVIEW_KEYS = {"profiled", "rows", "findings"}
 LINK_KEYS = {"columns", "kinds", "source_code", "identifier", "venue", "to_part", "source_key", "inclusion"}
 # What builds the table: a spec that differs from the registered one only outside these (its links, its words) is
 # the same table (operator, 2026-11-28: "Compare table shape (Recommended)").
@@ -68,9 +68,6 @@ def review_problems(review) -> list[str]:
         found.append("dq_review rows is the whole number of rows profiled")
     if review["findings"] != 0 or type(review["findings"]) is not int:
         found.append("dq_review findings is 0: a defect the profile measured is carried by a check")
-    words = review["words"]
-    if not isinstance(words, list) or not words or not all(isinstance(w, str) and w.strip() for w in words):
-        found.append("dq_review words are the steward's approval words, at least one")
     return found
 
 

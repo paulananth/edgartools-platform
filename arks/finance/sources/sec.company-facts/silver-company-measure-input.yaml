@@ -114,3 +114,7 @@ build:
     - concept: r.concept
     - accession_number: r.accession_number
     - basis: r.basis
+dq_review:
+  profiled: "2026-12-16"
+  rows: 411753
+  findings: 0
