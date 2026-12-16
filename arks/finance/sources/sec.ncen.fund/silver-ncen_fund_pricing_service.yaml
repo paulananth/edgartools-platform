@@ -71,7 +71,7 @@ load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_fund
 dq_checks:
-- id: pricing_service_lei_stand_in
+- id: pricing_service_lei_is_given_not_na
   check: stand_in
   column: pricing_service_lei
   values:
@@ -80,7 +80,7 @@ dq_checks:
   why: >-
     A filing writes N/A where its pricing service has no LEI; the row lands flagged and is counted apart from a mistyped LEI, so a
     steward sees how many have none (completeness).
-- id: pricing_service_lei_shape
+- id: pricing_service_lei_is_18_letters_or_digits_then_2_digits
   check: identifier
   column: pricing_service_lei
   type: lei
@@ -92,7 +92,7 @@ dq_checks:
     A filing names its pricing service by LEI. A value that is not shaped like an LEI and is not the N/A stand-in, such as another
     identifier typed in its place, cannot join that legal entity; the row lands flagged for a steward and is never
     refused (validity).
-- id: pricing_service_lei_check_digit
+- id: pricing_service_lei_last_2_digits_match_the_other_18
   check: identifier
   column: pricing_service_lei
   type: lei

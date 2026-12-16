@@ -169,7 +169,7 @@ dq_checks:
   why: A reported period starts on or before the day it ends (validity).
 # Pattern checks (TestGen Pattern_Match; the column's standard shape, measured on a 5 percent sample of the hosted
 # table: 301,152 rows, no failure for the first and last, a second shape for period that the pattern names).
-- id: accession_number_shape
+- id: accession_number_is_10_2_6_digits_joined_by_hyphens
   check: pattern
   column: accession_number
   regex: "[0-9]{10}-[0-9]{2}-[0-9]{6}"
