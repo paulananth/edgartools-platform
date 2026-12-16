@@ -27,6 +27,10 @@ class ConnectionTarget:
     url: str = field(repr=False)
 
 
+# The official images from a mirror of Docker Hub: GitHub's runners are refused anonymous pulls from Docker Hub itself.
+OFFICIAL = "mirror.gcr.io/library/"
+
+
 def docker_failure(stderr: str, secret: str, limit: int = 400) -> str:
     """What `docker run` said when it failed, the end of it, with the server's password removed."""
     said = " ".join((stderr or "").replace(secret, "***").split())
@@ -49,13 +53,13 @@ def server_connection():
     password = "Aa7!" + secrets.token_urlsafe(24)
     configs = {
         "postgresql": (
-            "postgres:16-alpine",
+            OFFICIAL + "postgres:16-alpine",
             5432,
             "postgres",
             "postgres",
             {"POSTGRES_PASSWORD": password},
         ),
-        "mysql": ("mysql:8", 3306, "root", "mysql", {"MYSQL_ROOT_PASSWORD": password}),
+        "mysql": (OFFICIAL + "mysql:8", 3306, "root", "mysql", {"MYSQL_ROOT_PASSWORD": password}),
         "mssql": (
             "mcr.microsoft.com/mssql/server:2022-latest",
             1433,
