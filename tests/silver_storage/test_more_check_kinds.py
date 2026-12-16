@@ -1,4 +1,4 @@
-"""The silver check kinds `at_most`, `not_null`, `unique` and `pattern`; invented data only."""
+"""The silver test types `at_most`, `not_null`, `unique` and `pattern`; invented data only."""
 from decimal import Decimal
 
 import pytest

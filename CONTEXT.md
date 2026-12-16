@@ -298,6 +298,10 @@ _Avoid_: certification for the steward's sign-off where it can be read as the Go
 A rule that every row of a silver table, or every record of a mastered kind, should satisfy: a record key that finds its master, an identifier that passes its check digit, one country for one LEI. Its failure action says whether a failing row is flagged, refused or held for a steward. A load runs every DQ check and records how many rows failed each; it adds no column to the table, and the register of DQ checks and their results is shown in OpenMetadata.
 _Avoid_: Quality rule (for a DQ check), check (alone, where it can be read as a Check Report), a test that restates a constraint the table already enforces
 
+**Test Type**:
+The way one DQ check judges its rows or its delivery, named by the check's `check:` key: `in_set`, `one_value`, `at_least`, `not_null`, `unique`, `pattern`. Each test type is one generic function of the engine with the keys it takes; a rule no test type carries needs a new one. The term is DataKitchen TestGen's own.
+_Avoid_: kind or check kind (a Kind is a category of golden record), a type (a column, an identifier and a relationship have types too)
+
 **Rules Database**:
 The database that holds every version of every Source Contract and Mastering Policy with its lifecycle state (draft, proven, active, retired), proof and approval, and where Proving Runs execute; an active version is handed to MDM, which production reads.
 _Avoid_: Golden merge rule store, editing rules in the production MDM database, a place production merges read from

@@ -79,11 +79,11 @@ def check(spec: dict, names: list[str]) -> None:
 
     seen = set()
     types = {c["name"]: c["type"] for c in spec["columns"]}
-    keys = "; ".join(f"{kind}: {', '.join(sorted(found.arguments))}" for kind, found in KINDS.items())
+    keys = "; ".join(f"{name}: {', '.join(sorted(found.arguments))}" for name, found in TEST_TYPES.items())
     for item in spec.get("dq_checks") or []:
-        kind = item.get("check") if isinstance(item, dict) else None
-        if kind not in KINDS or set(item) != KINDS[kind].arguments | {"id", "check", "why", "on_fail"}:
-            raise Blocked(f"A silver check is one of {sorted(KINDS)} with id, why, on_fail and its own keys "
+        test_type = item.get("check") if isinstance(item, dict) else None
+        if test_type not in TEST_TYPES or set(item) != TEST_TYPES[test_type].arguments | {"id", "check", "why", "on_fail"}:
+            raise Blocked(f"A silver check is one of {sorted(TEST_TYPES)} with id, why, on_fail and its own keys "
                           f"({keys}): {item!r}")
         if not isinstance(item["id"], str) or not item["id"] or item["id"] in seen:
             raise Blocked(f"Each silver check has its own id: {item['id']!r}")
@@ -100,7 +100,7 @@ def check(spec: dict, names: list[str]) -> None:
                 raise Blocked(f"Check {item['id']}: {role} names a column of the spec: {item[role]!r}")
             if role in item and silver_type(types[item[role]]) == "json":
                 raise Blocked(f"Check {item['id']}: {item[role]} holds nested values, which no check reads")
-        KINDS[kind].validate(item, spec, names, types)
+        TEST_TYPES[test_type].validate(item, spec, names, types)
 
 
 def _column_in(item: dict, types: dict[str, str], allowed: tuple[str, ...], what: str) -> None:
@@ -200,7 +200,7 @@ def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
     failed: list[list[str]] = [[] for _ in rows]
     counts: dict[str, int] = {}
     for item in checks:
-        fails = KINDS[item["check"]].fails(item, rows)
+        fails = TEST_TYPES[item["check"]].fails(item, rows)
         counts[item["id"]] = len(fails)
         for number in fails:
             failed[number].append(item["id"])
@@ -308,23 +308,23 @@ def _empty(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-class Kind(NamedTuple):
-    """One check kind: the keys it takes beside id, check, why and on_fail; what refuses it on a spec; and the rows it fails."""
+class TestType(NamedTuple):
+    """One test type: the keys it takes beside id, check, why and on_fail; what refuses it on a spec; and the rows it fails."""
     arguments: frozenset
     validate: Callable[[dict, dict, list[str], dict[str, str]], None]
     fails: Callable[[dict, list[dict]], list[int]]
 
 
-KINDS: dict[str, Kind] = {
-    "identifier": Kind(frozenset({"column", "type"}), _valid_identifier, _identifier),
-    "in_set": Kind(frozenset({"column", "values"}), _valid_in_set, _in_set),
-    "one_value": Kind(frozenset({"column", "per"}), _valid_one_value, _one_value),
-    "not_after": Kind(frozenset({"column", "later"}), _valid_not_after, _not_after),
-    "reason_if_empty": Kind(frozenset({"column", "reason"}), _valid_reason_if_empty, _reason_if_empty),
-    "parts_sum": Kind(frozenset({"parts", "total", "tolerance"}), _valid_parts_sum, _parts_sum_fails),
-    "at_least": Kind(frozenset({"column", "minimum"}), _valid_bound("minimum"), _at_least),
-    "at_most": Kind(frozenset({"column", "maximum"}), _valid_bound("maximum"), _at_most),
-    "not_null": Kind(frozenset({"column"}), _valid_not_null, _not_null),
-    "unique": Kind(frozenset({"columns"}), _valid_unique, _unique),
-    "pattern": Kind(frozenset({"column", "regex"}), _valid_pattern, _pattern),
+TEST_TYPES: dict[str, TestType] = {
+    "identifier": TestType(frozenset({"column", "type"}), _valid_identifier, _identifier),
+    "in_set": TestType(frozenset({"column", "values"}), _valid_in_set, _in_set),
+    "one_value": TestType(frozenset({"column", "per"}), _valid_one_value, _one_value),
+    "not_after": TestType(frozenset({"column", "later"}), _valid_not_after, _not_after),
+    "reason_if_empty": TestType(frozenset({"column", "reason"}), _valid_reason_if_empty, _reason_if_empty),
+    "parts_sum": TestType(frozenset({"parts", "total", "tolerance"}), _valid_parts_sum, _parts_sum_fails),
+    "at_least": TestType(frozenset({"column", "minimum"}), _valid_bound("minimum"), _at_least),
+    "at_most": TestType(frozenset({"column", "maximum"}), _valid_bound("maximum"), _at_most),
+    "not_null": TestType(frozenset({"column"}), _valid_not_null, _not_null),
+    "unique": TestType(frozenset({"columns"}), _valid_unique, _unique),
+    "pattern": TestType(frozenset({"column", "regex"}), _valid_pattern, _pattern),
 }

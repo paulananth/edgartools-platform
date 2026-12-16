@@ -1,4 +1,4 @@
-"""The silver check kinds that read numbers: `parts_sum` and `at_least`; invented data only."""
+"""The silver test types that read numbers: `parts_sum` and `at_least`; invented data only."""
 from decimal import Decimal
 
 import pytest
