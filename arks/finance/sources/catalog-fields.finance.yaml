@@ -1,0 +1,24 @@
+# The finance ark's part of catalog-fields.yaml: what each master field is, in the words of its source or standard.
+# Catalog-only: no merge rule reads it. The catalog adds how the merge fills the field.
+kinds:
+  company:
+    name: "The company's name as written by the source that fills it first (SEC's entity name, else the LEI record's legal name, else the adviser's name)."
+    address: "The company's address (street, city, state or region, postal code, country): SEC's business address, else the LEI record's legal address, else the adviser's address."
+    description: "SEC's free-text description of the company's business, as the company filed it."
+    ein: "The company's IRS Employer Identification Number, as SEC lists it."
+    entity_type: "SEC's own word for the kind of filer the company is (such as an operating company or a shell company)."
+    category: "SEC's filer category for the company (such as a large accelerated filer or a non-accelerated filer)."
+    fiscal_year_end: "The month and day the company's fiscal year ends, as SEC writes it (month then day, four digits)."
+    phone: "The company's business telephone number, as SEC lists it."
+    sic: "The company's Standard Industrial Classification code, SEC's four-digit code for the industry it works in."
+    state_of_incorporation: "The state or country where the company is incorporated, as SEC writes it (SEC's own code, kept apart from the LEI record's jurisdiction)."
+    jurisdiction: "The legal jurisdiction where the company was formed or is registered, as the LEI record gives it (a country code, with a region where one applies)."
+    gleif_legal_form: "The code of the company's legal form (such as a corporation or a limited partnership), from the LEI record."
+    gleif_entity_status: "Whether the LEI record calls the company active or inactive."
+    gleif_registration_status: "The state of the company's LEI registration (such as issued, lapsed or retired), from the LEI record."
+    gleif_initial_registration: "The date the company's LEI was first registered."
+    gleif_managing_lou: "The identifier of the Local Operating Unit that manages the company's LEI registration."
+    gleif_validation_source: "How the LEI record's entity data was checked (such as fully or partly corroborated, or supplied by the entity only)."
+    gleif_registration_authority: "The identifier of the business register in which the company is registered, from the LEI record."
+    gleif_registration_authority_entity_id: "The company's own identifier in that business register."
+    gleif_entity_creation_date: "The date the company was created, as the LEI record gives it."
