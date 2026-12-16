@@ -58,3 +58,13 @@ def test_an_error_line_never_prints_the_address(tmp_path, monkeypatch):
 
     assert "invented_password" not in str(stopped.value) and "invented_login" not in str(stopped.value)
     assert "INVENTED_DATABASE" in str(stopped.value)
+
+
+def test_a_table_over_the_size_limit_is_not_read_and_reports_the_size_it_wrote(database, tmp_path):
+    con = duckdb.connect()
+
+    parts = inputs.register(con, "invented", "env:INVENTED_DATABASE#main.visit", tmp_path / "work", limit=20)
+
+    (part,) = parts
+    assert (part.name, part.not_read is not None, 0 < part.bytes < 200) == ("visit", True, True)
+    assert "larger than the size limit" in part.not_read

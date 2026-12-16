@@ -167,7 +167,7 @@ On refusal, keep the existing output and report the mismatch. Register a new tas
 
 For a captured folder or read-only database input, use the profiler directly. A database input names what it reads, `env:<VARIABLE>#<schema>`
 (each table of a schema) or `env:<VARIABLE>#<schema>.<table>`, comma separated: the address stays in the variable, no system catalog is
-listed, and each table is read through SQLAlchemy into a working copy the run deletes. Add `--with sqlalchemy` and a `--with` for the driver the
+listed, and each table is read through SQLAlchemy into a working copy the run deletes (an empty text reads as none). Add `--with sqlalchemy` and a `--with` for the driver the
 address names; a table over `--limit-gb` is listed as not read.
 Run these commands from this skill's `scripts` folder:
 

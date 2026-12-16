@@ -961,6 +961,23 @@ def _attach_file(con, name: str, path: Path, fmt: str) -> list[Part]:
     return _attached(con, name, str(path), fmt, copy=True)
 
 
+def _export_table(engine, definition, csv_file: Path, limit: int) -> int | None:
+    """Write a table's rows to a CSV, the header first; an empty text is read back as none, as an empty CSV field is. The bytes
+    written, or None when the table passes `limit` bytes (the file then holds only what was written before it did)."""
+    from sqlalchemy import select
+
+    with engine.connect().execution_options(stream_results=True) as connection, \
+            open(csv_file, "w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow([column.name for column in definition.columns])
+        for count, row in enumerate(connection.execute(select(definition)), 1):
+            writer.writerow(["" if value is None else value for value in row])
+            if count % 1000 == 0 and stream.tell() > limit:  # the size is read every 1,000 rows, not each row
+                return None
+    size = csv_file.stat().st_size
+    return size if size <= limit else None
+
+
 DIALECTS = {"postgresql": "postgres", "mysql": "mysql", "mssql": "sqlserver", "sqlite": "sqlite"}
 
 
@@ -968,7 +985,7 @@ def _database(con, name: str, variable: str, selection: str, work: Path, limit: 
     """The schemas and tables `selection` names (`schema` or `schema.table`, comma separated) of a database whose address is
     in an environment variable: each table is exported to a CSV in the work folder, then read like any CSV table. The address
     and the login are never printed."""
-    from sqlalchemy import MetaData, Table as SqlTable, create_engine, inspect, select
+    from sqlalchemy import MetaData, Table as SqlTable, create_engine, inspect
     from sqlalchemy.exc import SQLAlchemyError
 
     url = os.environ.get(variable)
@@ -994,19 +1011,10 @@ def _database(con, name: str, variable: str, selection: str, work: Path, limit: 
             location = f"${variable}#{schema}.{table}"
             csv_file = work / (re.sub(r"[^0-9A-Za-z]+", "_", part_name) + ".csv")
             definition = SqlTable(table, MetaData(), schema=schema_arg, autoload_with=engine)
-            written = 0
-            too_large = False
-            with engine.connect().execution_options(stream_results=True) as connection, \
-                    open(csv_file, "w", newline="", encoding="utf-8") as stream:
-                writer = csv.writer(stream)
-                writer.writerow([column.name for column in definition.columns])
-                for row in connection.execute(select(definition)):
-                    writer.writerow(["" if value is None else value for value in row])
-                    if stream.tell() > limit:
-                        too_large = True
-                        break
-            if too_large:
-                parts.append(Part(part_name, location, dialect, limit, not_read="larger than the size limit; name a smaller table"))
+            written = _export_table(engine, definition, csv_file, limit)
+            if written is None:
+                parts.append(Part(part_name, location, dialect, csv_file.stat().st_size,
+                                  not_read="larger than the size limit; name a smaller table"))
                 continue
             found = _tabular(con, part_name, [Table(file=csv_file, location=location, name=part_name, readable=csv_file)],
                              limit, sample, seed, location)
