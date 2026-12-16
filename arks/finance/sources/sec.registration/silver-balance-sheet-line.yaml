@@ -6,7 +6,7 @@
 # (operator, 2026-11-04: Damodaran's valuation tools): the reviewed label list is `registration-page.yaml`'s `line_item`. No master field.
 table: registration_balance_sheet_line
 definition: One balance sheet line item of one table of a registration page, with one of its numbers (up to four a row) and the year of its column, as filed.
-grain: one row per accession number, table, row, period heading and amount
+grain: one row per accession number, table, row and number cell
 columns:
 - name: accession_number
   type: VARCHAR
@@ -37,6 +37,12 @@ columns:
   nullable: false
   definition: The row's number in its table.
   source: page order
+  sensitivity: none
+- name: cell_number
+  type: BIGINT
+  nullable: false
+  definition: The number's place among the row's number cells (1 to 4), left to right.
+  source: row cells
   sensitivity: none
 - name: label
   type: VARCHAR
@@ -96,8 +102,7 @@ key:
 - accession_number
 - table_number
 - row_number
-- period_heading
-- amount
+- cell_number
 links:
 - columns:
   - cik

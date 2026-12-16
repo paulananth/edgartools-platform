@@ -141,8 +141,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -183,6 +182,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 1
         label:
           text:
             path: c1.$
@@ -841,8 +843,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -883,6 +884,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 2
         label:
           text:
             path: c1.$
@@ -1541,8 +1545,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -1583,6 +1586,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 3
         label:
           text:
             path: c1.$
@@ -2241,8 +2247,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -2283,6 +2288,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 4
         label:
           text:
             path: c1.$
@@ -2941,8 +2949,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -2983,6 +2990,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 1
         label:
           text:
             path: c1.$
@@ -3669,8 +3679,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -3711,6 +3720,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 2
         label:
           text:
             path: c1.$
@@ -4397,8 +4409,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -4439,6 +4450,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 3
         label:
           text:
             path: c1.$
@@ -5125,8 +5139,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -5167,6 +5180,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 4
         label:
           text:
             path: c1.$
@@ -5853,8 +5869,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -5895,6 +5910,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 1
         label:
           text:
             path: c1.$
@@ -6511,8 +6529,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -6553,6 +6570,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 2
         label:
           text:
             path: c1.$
@@ -7169,8 +7189,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -7211,6 +7230,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 3
         label:
           text:
             path: c1.$
@@ -7827,8 +7849,7 @@ read:
       - accession_number
       - table_number
       - row_number
-      - period_heading
-      - amount
+      - cell_number
       each: row
       select:
         choose:
@@ -7869,6 +7890,9 @@ read:
             path: '@row'
             null_if:
             - ''
+        cell_number:
+          const:
+            value: 4
         label:
           text:
             path: c1.$
