@@ -97,8 +97,9 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
   `entity_extension.extension` in `VARCHAR(512)`, below the raw text length
   of every source workbook. Do not embed or truncate the workbook, alter the
   schema, or create a link property without a new operator request.
-  Publish native lineage only. Each source target keeps one Pipeline for its
-  tasks and run status; it carries no lineage edge. Each step a steward can see
+  Publish native lineage only. A Pipeline is a load job: each target of a source that `load-jobs.yaml` lists keeps one Pipeline for its
+  tasks and run status (a target no load job runs, such as a capture, is none), and it carries no lineage edge. The summary counts
+  these as pipelines and the step Pipelines below as lineage steps, so the pipeline count equals the jobs data operations runs. Each step a steward can see
   fail (capture, combine, prepare, merge, land, derive, and the step that reads
   a pinned run file) is its own Pipeline named `<target>:<step>` in the same
   PipelineService, and carries the lineage. A step has inbound edges from the

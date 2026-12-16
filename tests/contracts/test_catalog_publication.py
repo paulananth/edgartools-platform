@@ -96,3 +96,25 @@ def test_a_silver_rule_of_each_number_kind_is_a_test_case_of_its_table(tmp_path)
     assert cases["unit_share.share_not_negative"]["entityLink"].endswith("::columns::other_pct>")
     assert "The shares make the whole unit." in cases["unit_share.parts_make_100"]["description"]
     assert "A share is never below nothing." in cases["unit_share.share_not_negative"]["description"]
+
+
+def test_only_a_target_a_load_job_runs_is_a_pipeline_and_its_steps_are_counted_apart(tmp_path):
+    rules = tmp_path / "rules"
+    (rules / "merge").mkdir(parents=True)
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    (rules / "load-jobs.yaml").write_text(files.dumps({"subpipelines": [{"name": "visits", "source": "visits", "target": "mastering"}]}))
+    source = tmp_path / "sources" / "visits" / "source.yaml"
+    source.parent.mkdir(parents=True)
+    step = {"name": "land", "operation": "silver.land", "key": "visit", "input": {"keys": {"silver": "visit_row"}}}
+    source.write_text(files.dumps({
+        "source": "visits",
+        "dataset_contracts": {"visit": {"contract": {"record_key": "one visit", "adapter": {"record_key": ["visit_id"]}}}},
+        "bookkeeping": {"targets": {"mastering": {"grain": "run", "steps": [step]}, "capture": {"grain": "run", "steps": [step]}}},
+    }))
+
+    plan = catalog.plan(rules)
+
+    assert [p["name"] for p in plan["pipelines"] if not p["name"].count(":") == 3] == ["source:visits:mastering"]
+    assert [p["name"] for p in plan["pipelines"] if p["name"].count(":") == 3] == ["source:visits:mastering:land"]
+    counts = catalog.plan_counts(plan)
+    assert (counts["pipelines"], counts["lineage_steps"]) == (1, 1)

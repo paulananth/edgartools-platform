@@ -56,6 +56,16 @@ sources, the steps before and after it, and its outputs; read the domain and
 data product layers for the rest. Draw the whole path as the diagram above,
 from the rules.
 
+## Pipelines are jobs; lineage is detailed
+
+A pipeline and a lineage step are two different things (operator, 2026-12-16: "Pipelines and lineage are two different
+concepts, lineage is detailed pipeline is just jobs"). A **pipeline** is a job data operations runs: a target that a
+subpipeline of `load-jobs.yaml` lists, so the number of pipelines equals the number of load jobs (and a standalone pipeline).
+A target no load job runs, such as a capture, is no pipeline. **Lineage** stays detailed: each step a steward can see fail
+is drawn with its own edges. A destination may need an entity for each step to hold those edges (OpenMetadata needs a
+Pipeline); that entity is a lineage step, counted and reported apart from the pipelines. A report names both numbers and
+never adds them together as "pipelines".
+
 ## How to check
 
 Read the lineage of each step of the target, not the target Pipeline and not

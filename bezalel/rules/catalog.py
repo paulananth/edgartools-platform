@@ -497,9 +497,17 @@ def _step_pipelines(pipeline: dict, target: dict, words: dict) -> list[dict]:
             for step in _steward_steps(target)]
 
 
+def _load_jobs(root: Path) -> set[tuple[str, str]] | None:
+    """The (source, target) pairs the load jobs file lists, or None when it lists none: the jobs data operations runs."""
+    listed = files.combined(root / "load-jobs.yaml").get("subpipelines") or []
+    return {(job["source"], job["target"]) for job in listed} or None
+
+
 def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str]) -> list[dict]:
-    """Native catalog pipelines for every declared source and standalone target."""
+    """Native catalog pipelines: one for each load job of a source (a target data operations runs) and each standalone
+    target, and for each job the step pipelines that carry its lineage."""
     words = _catalog_products(root)["words"]
+    jobs = _load_jobs(root)
     owners = {}
     result = []
     for folder, scope, filename in ((files.sources_root(root), "source", "source.yaml"),
@@ -518,6 +526,8 @@ def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str])
             if unknown:
                 raise CatalogError(f"{path}: catalog.pipelines names undeclared targets {sorted(unknown)}")
             for name, target in sorted(targets.items()):
+                if scope == "source" and jobs is not None and (body.get("source") or path.parent.name, name) not in jobs:
+                    continue  # a target no load job runs (a capture, an extract) is no pipeline of the catalog
                 pipeline_metadata = catalog_pipelines.get(name, {})
                 if (not isinstance(pipeline_metadata, dict)
                         or set(pipeline_metadata) - {"display_name"}
@@ -1162,7 +1172,8 @@ def plan_counts(plan: dict) -> dict:
         "quality_definitions": len(plan.get("quality_definitions") or []),
         "quality_cases": len(plan.get("quality_cases") or []),
         "products": len(plan.get("products") or []),
-        "pipelines": len(plan.get("pipelines") or []),
+        "pipelines": sum(not _is_step(pipeline) for pipeline in plan.get("pipelines") or []),
+        "lineage_steps": sum(_is_step(pipeline) for pipeline in plan.get("pipelines") or []),
         "pipeline_services": len(plan.get("pipeline_services") or []),
         "lineage": {
             "table": len(plan.get("lineage") or []),
