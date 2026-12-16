@@ -52,11 +52,11 @@ columns:
   definition: "That filing's date; empty when the term is another line item."
   source: "company_fact.filed"
   sensitivity: none
-- name: value
+- name: term_amount
   type: DECIMAL(38,10)
   nullable: false
   definition: "The term's figure, exact."
-  source: "company_fact.value"
+  source: "company_fact.reported_amount"
   sensitivity: none
 - name: as_of
   type: DATE
@@ -117,5 +117,5 @@ build:
     - line_item_ref: v.line_item_ref
     - accession_number: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.accession_number]], else: v.accession_number}}
     - filed: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.filed]], else: v.filed}}
-    - value: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.value]], else: v.value}}
+    - term_amount: {case: {when: [[{eq: [c.as_of, {text: report}]}, c.value]], else: v.value}}
     - as_of: c.read_date

@@ -105,13 +105,13 @@ build:
   - name: share_copy
     query:
       from: {source: company_fact, as: f}
-      where: {and: [{eq: [f.unit, {text: shares}]}, {gt: [f.value, 0]}]}
+      where: {and: [{eq: [f.unit, {text: shares}]}, {gt: [f.reported_amount, 0]}]}
       columns:
       - company_key: f.company_key
       - accession_number: f.accession_number
       - filed: f.filed
-      - value: f.value
-      - prior_value: {window: {function: lag, args: [f.value], partition_by: [f.company_key, f.taxonomy, f.concept, f.period],
+      - value: f.reported_amount
+      - prior_value: {window: {function: lag, args: [f.reported_amount], partition_by: [f.company_key, f.taxonomy, f.concept, f.period],
                                order_by: [{asc: f.filed}, {asc: f.accession_number}]}}
       - prior_filed: {window: {function: lag, args: [f.filed], partition_by: [f.company_key, f.taxonomy, f.concept, f.period],
                                order_by: [{asc: f.filed}, {asc: f.accession_number}]}}
@@ -163,11 +163,11 @@ build:
               and:
               - {eq: [t.company_key, c.company_key]}
               - {in: [t.concept, {from: {source: tag, as: g}, columns: [{concept: g.concept}]}]}
-              - {gt: [t.value, 0]}
+              - {gt: [t.reported_amount, 0]}
               - {between: [t.filed, c.last_old_filed, {add_days: [c.filed, tag_days]}]}
               - or:
-                - {le: [{abs: {sub: [{mul: [t.value, c.old_shares]}, c.new_shares]}}, {mul: [tolerance, c.new_shares]}]}
-                - {le: [{abs: {sub: [{mul: [t.value, c.new_shares]}, c.old_shares]}}, {mul: [tolerance, c.old_shares]}]}
+                - {le: [{abs: {sub: [{mul: [t.reported_amount, c.old_shares]}, c.new_shares]}}, {mul: [tolerance, c.new_shares]}]}
+                - {le: [{abs: {sub: [{mul: [t.reported_amount, c.new_shares]}, c.old_shares]}}, {mul: [tolerance, c.old_shares]}]}
             columns: [{found: 1}]
   # A split: least_facts share counts restated by its ratio, or one fewer and the ratio stated; a later filing restating
   # a copy filed before an earlier split of that ratio sees that split again, and is no split of its own.

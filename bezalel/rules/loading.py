@@ -160,15 +160,19 @@ class Loader:
 
     def created(self, specs: list[Path]) -> list[str]:
         """Each silver table this load writes is in the store with the spec the rules hold, or the load stops before
-        anything is submitted. A load creates no table: tables are created once, when the store is set up."""
+        anything is submitted, naming every table that is not, not the first. A load creates no table: tables are
+        created once, when the store is set up."""
+        refused = []
         for spec in specs:
             held = json.loads(self.commands("worker", "silver", "created", str(spec)))
             if not held["created"] or not held["same"]:
                 state = "holds another spec than" if held["created"] else "is not in the store for"
-                raise RunStopped(
-                    f"silver.{held['table']} {state} {spec.name}. A load creates no table: create it once at store "
-                    f"setup, as the silver owner (bash infra/scripts/deploy-silver.sh <stores>, or bezalel "
-                    f"silver register {spec} --runtime-role <runtime login>)")
+                refused.append(f"silver.{held['table']} {state} {spec.name}")
+        if refused:
+            raise RunStopped(
+                "; ".join(refused) + ". A load creates no table: create or record each once at store setup, as the "
+                "silver owner (bash infra/scripts/deploy-silver.sh <stores>, or bezalel silver register <spec> "
+                "--runtime-role <runtime login>)")
         return [spec.name for spec in specs]
 
     def mine(self, state: str) -> list[dict]:

@@ -56,10 +56,12 @@ these three stores. Apply that standing authorization on subsequent syncs.
 Keep generated concepts as proposals until reviewed.
 
 Use one SELECT-only source login for the stores, holding CONNECT on each store's database and SELECT on exactly the exposure list's tables of
-that store (`destination/authorised_data_sharing.yaml`), granted table by table; each store's URL in `reader.env` names that login and its own database. Never a schema-wide or future-table grant, since a draft or control table in the same
+that store that state a DQ Check (a store with none gets no login and no connection; a local test store without TLS needs `--plain-loopback`) (`destination/authorised_data_sharing.yaml`), granted table by table; each store's URL in `reader.env` names that login and its own database. Never a schema-wide or future-table grant, since a draft or control table in the same
 schema would then be readable. The provisioning command proves the effective grants against the list (an extension's own views, such as
 the statement statistics, are not counted). A reader file left by an earlier deployment that names another instance is set aside, kept,
-not adopted. A missing reader is provisioned by
+not adopted. With `--certified` the reader holds only the tables a source's Certified entry signs off (inside the ceiling): a table whose
+certification is withdrawn is revoked on the next run, which reports it as `revoked`; reads stop at once, and what AutoOntology imported of it stays
+until its catalog is reset. A missing reader is provisioned by
 the committed script through the original private migration-role file; it is
 not a reason to ask for sampling authorization again or give AutoOntology a
 worker/owner login. Existing application accounts and grants are preserved.
@@ -114,6 +116,10 @@ before relying on it (`main` is no release pin).
   replaces by default (take a scoped backup, import into an isolated target, compare an exact re-export); resetting the compiled layer
   deletes and rebuilds compiled state across its databases and is never routine cleanup. Keep the manage, edit, import and reset
   permissions out of ordinary query clients; an API token acts as its owner, and route permissions still apply.
+- **A model file imports the same in the native and the Apache Ossie format.** Scope the export to the catalog database ids, and give a
+  primary key as column names. A replacing import updates terms and column attributes, not table or column descriptions (the Ossie file holds those
+  only inside its embedded native document). A term whose description is certified (`description_certified`, set by a term update) keeps its
+  stored text, and the import answers 200 with the kept and the offered text in `summary.conflicts`. Import with `embed=false` where no model key is set.
 - **The public contract is the web application's.** The backend and ingestion services stay internal and unexposed.
 - **Ready means compiled semantics and a live source connection.** A non-empty catalog or a compiled layer alone does not show that SQL
   runs. Ask one answerable and one unsupported question, read the generated SQL and the returned rows (a chat answer returns at most 100

@@ -266,10 +266,23 @@ def _spread(work: list, count: int) -> list[list]:
     return [work[turn::count] for turn in range(count)]
 
 
-def execute(envelope: dict, artifacts) -> dict:
+def _in_lanes(task, before: tuple, items: list, lanes: int, after: tuple = ()) -> dict:
+    """`task(*before, share, *after)` for each share of the items dealt out to the lanes, one process a share when
+    there is more than one; the answers joined."""
     from concurrent.futures import ProcessPoolExecutor
     from multiprocessing import get_context
 
+    shares = [share for share in _spread(items, max(1, min(lanes, len(items)))) if share]
+    if len(shares) <= 1:
+        return task(*before, shares[0], *after) if shares else {}
+    joined: dict = {}
+    with ProcessPoolExecutor(len(shares), mp_context=get_context("spawn")) as pool:
+        for part in [pool.submit(task, *before, share, *after) for share in shares]:
+            joined.update(part.result())
+    return joined
+
+
+def execute(envelope: dict, artifacts) -> dict:
     from bezalel.mdm import changed_files
 
     checks = set(envelope["checks"])
@@ -295,17 +308,11 @@ def execute(envelope: dict, artifacts) -> dict:
                            "quality": None}
                 for position, key in keys.items() if key in recorded}
         work = [(position, keys.get(position)) for position in range(len(manifest["batches"])) if position not in done]
+        lanes, before = processes(envelope), (envelope, manifest, str(path.parent))
         if QUALITY_CHECK in checks and done:
-            replayed_quality = _quality_for_recorded(envelope, manifest, str(path.parent), sorted(done), readings)
+            replayed_quality = _in_lanes(_quality_for_recorded, before, sorted(done), lanes, (readings,))
             done = _attach_replayed_quality(done, replayed_quality)
-        count = min(processes(envelope), len(work))
-        if count <= 1:
-            done.update(_merge_batches(envelope, manifest, str(path.parent), work, readings))
-        else:
-            with ProcessPoolExecutor(count, mp_context=get_context("spawn")) as pool:
-                for part in [pool.submit(_merge_batches, envelope, manifest, str(path.parent), share, readings)
-                             for share in _spread(work, count)]:
-                    done.update(part.result())
+        done.update(_in_lanes(_merge_batches, before, work, lanes, (readings,)))
     files = sorted((item for position in sorted(done) for item in done[position]["files"]), key=lambda item: item["file"])
     receipt = {"version": 1, "files": files}
     if QUALITY_CHECK in checks:

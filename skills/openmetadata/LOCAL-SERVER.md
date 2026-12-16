@@ -16,6 +16,11 @@ start), so no container depends on a checkout and a worktree can be deleted whil
 
 The private env file is `OPENMETADATA_ENV_FILE`, else `~/.config/bezalel/openmetadata.env` when it exists, else the
 repository-root `.env` (ignored by Git); it must remain mode `0600`. The load's catalog status reads the same file.
+A 30-day personal token for every session and runtime on this machine lives in that `~/.config/bezalel/openmetadata.env`, with only
+`OPENMETADATA_URL` and `OPENMETADATA_TOKEN` in it (mode `0600`, folder `0700`). A plain `bezalel load` reads its environment, so load
+the file first (`set -a; . ~/.config/bezalel/openmetadata.env; set +a`) and the load posts its quality results. Issue the next token
+before the old one ends: log in with the administrator's login, `PUT /api/v1/users/security/token` with `tokenName` and
+`JWTTokenExpiry` `30`, and write `jwtToken` to the file without printing it ([lifecycle](references/TOKEN-LIFECYCLE.md)).
 `bash infra/openmetadata/init.sh` reads it without printing values. On a fresh
 2.0.7 instance, initialization changes the default administrator password to a
 generated password, issues a 30-day personal access token, stores the login

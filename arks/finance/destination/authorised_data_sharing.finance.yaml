@@ -198,10 +198,22 @@ tables:
   requirement: sources/sec.registration/silver-offering.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
-  table: registration_statement_line
+  table: registration_balance_sheet_line
   scope: history
-  grain: one row per accession number, table and row
-  requirement: sources/sec.registration/silver-statement-line.yaml
+  grain: one row per accession number, table, row, period heading and amount
+  requirement: sources/sec.registration/silver-balance-sheet-line.yaml
+  lineage: [mdm.mastering_master]
+- layer: silver
+  table: registration_income_statement_line
+  scope: history
+  grain: one row per accession number, table, row, period heading and amount
+  requirement: sources/sec.registration/silver-income-statement-line.yaml
+  lineage: [mdm.mastering_master]
+- layer: silver
+  table: registration_cash_flow_line
+  scope: history
+  grain: one row per accession number, table, row, period heading and amount
+  requirement: sources/sec.registration/silver-cash-flow-line.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
   table: thirteenf_filing

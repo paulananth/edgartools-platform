@@ -30,11 +30,11 @@ columns:
   definition: "1 for a one-year measure; 1, 3, 5 or 10 for a growth rate."
   source: "measures.yaml"
   sensitivity: none
-- name: value
+- name: measure_value
   type: DECIMAL(38,10)
   nullable: true
   definition: "The raw measure, no truncation or smoothing; empty with its reason."
-  source: "company_line_item.value"
+  source: "company_line_item.line_item_amount"
   sensitivity: none
 - name: currency
   type: VARCHAR
@@ -96,7 +96,7 @@ dq_checks:
   why: A measure is computed over the 1, 3, 5 or 10 year window measures.yaml defines (validity).
 - id: empty_value_has_reason
   check: reason_if_empty
-  column: value
+  column: measure_value
   reason: null_reason
   on_fail: flag
   why: A value is empty only with a stated reason, and a stated reason means an empty value (completeness).
@@ -227,15 +227,15 @@ build:
       - value:
           case:
             when:
-            - [{eq: [o.currency, c.currency]}, {sub: [o.value, c.value]}]
-            - [{and: [{is_null: o.currency}, {is_null: c.currency}]}, {sub: [o.value, c.value]}]
+            - [{eq: [o.currency, c.currency]}, {sub: [o.line_item_amount, c.line_item_amount]}]
+            - [{and: [{is_null: o.currency}, {is_null: c.currency}]}, {sub: [o.line_item_amount, c.line_item_amount]}]
       - currency: o.currency
       - concept: {text: computed}
       - accession_number: {cast: [null, VARCHAR]}
       - reason:  # both parts filed in currencies that differ, an empty currency being one
           case:
             when:
-            - [{or: [{is_null: o.value}, {is_null: c.value}]}, {cast: [null, VARCHAR]}]
+            - [{or: [{is_null: o.line_item_amount}, {is_null: c.line_item_amount}]}, {cast: [null, VARCHAR]}]
             - [{eq: [o.currency, c.currency]}, {cast: [null, VARCHAR]}]
             - [{and: [{is_null: o.currency}, {is_null: c.currency}]}, {cast: [null, VARCHAR]}]
             else: {text: mixed currencies}
@@ -261,16 +261,16 @@ build:
       - company_key: y.company_key
       - fiscal_year: y.fiscal_year
       - period_end: y.period_end
-      - oi: oi.value
+      - oi: oi.line_item_amount
       - currency: oi.currency
       - country: f.country
-      - missing: {or: [{is_null: oi.value}, {is_null: pre.value}, {is_null: tax.value}]}
+      - missing: {or: [{is_null: oi.line_item_amount}, {is_null: pre.line_item_amount}, {is_null: tax.line_item_amount}]}
       - own_rate:
           case:
             when:
-            - - {gt: [pre.value, 0]}
+            - - {gt: [pre.line_item_amount, 0]}
               - case:
-                  when: [[{between: [{div: [tax.value, pre.value]}, 0, 1]}, {div: [tax.value, pre.value]}]]
+                  when: [[{between: [{div: [tax.line_item_amount, pre.line_item_amount]}, 0, 1]}, {div: [tax.line_item_amount, pre.line_item_amount]}]]
   - name: operating_income_after_tax
     query:
       from: {source: taxed, as: t}
@@ -324,16 +324,16 @@ build:
           case:
             when:
             - - {and: [{eq: [d.currency, e.currency]}, {eq: [e.currency, c.currency]}]}
-              - {sub: [{add: [d.value, e.value]}, c.value]}
+              - {sub: [{add: [d.line_item_amount, e.line_item_amount]}, c.line_item_amount]}
             - - {and: [{is_null: d.currency}, {is_null: e.currency}, {is_null: c.currency}]}
-              - {sub: [{add: [d.value, e.value]}, c.value]}
+              - {sub: [{add: [d.line_item_amount, e.line_item_amount]}, c.line_item_amount]}
       - currency: e.currency
       - concept: {text: computed}
       - accession_number: {cast: [null, VARCHAR]}
       - reason:  # the three parts filed in currencies that differ, an empty currency being one
           case:
             when:
-            - [{or: [{is_null: d.value}, {is_null: e.value}, {is_null: c.value}]}, {cast: [null, VARCHAR]}]
+            - [{or: [{is_null: d.line_item_amount}, {is_null: e.line_item_amount}, {is_null: c.line_item_amount}]}, {cast: [null, VARCHAR]}]
             - [{and: [{eq: [d.currency, e.currency]}, {eq: [e.currency, c.currency]}]}, {cast: [null, VARCHAR]}]
             - [{and: [{is_null: d.currency}, {is_null: e.currency}, {is_null: c.currency}]}, {cast: [null, VARCHAR]}]
             else: {text: mixed currencies}
@@ -341,7 +341,7 @@ build:
   - name: series
     union:
     - from: {source: company_line_item, as: i}
-      columns: [{company_key: i.company_key}, {fiscal_year: i.fiscal_year}, {line_item: i.line_item}, {value: i.value},
+      columns: [{company_key: i.company_key}, {fiscal_year: i.fiscal_year}, {line_item: i.line_item}, {value: i.line_item_amount},
                 {currency: i.currency}, {concept: i.concept}, {accession_number: i.accession_number},
                 {reason: {cast: [null, VARCHAR]}}]
     - from: {source: fcf, as: f}
@@ -617,9 +617,9 @@ build:
     union:
     - from: {source: company_line_item, as: i}
       join: [{source: computed_from, as: c, 'on': {eq: [c.part, i.line_item]}}]
-      where: {not: {is_null: i.value}}  # a line item held with its null reason and no figure is no part
+      where: {not: {is_null: i.line_item_amount}}  # a line item held with its null reason and no figure is no part
       columns: [{company_key: i.company_key}, {fiscal_year: i.fiscal_year}, {line_item: c.line_item}, {part: c.part},
-                {value: {round: [i.value, 10]}}, {concept: i.concept}, {accession_number: i.accession_number},
+                {value: {round: [i.line_item_amount, 10]}}, {concept: i.concept}, {accession_number: i.accession_number},
                 {basis: {cast: [null, VARCHAR]}}]
     - from: {source: operating_income_after_tax, as: o}
       where: {not: {is_null: o.tax_rate}}
@@ -725,7 +725,7 @@ build:
     - measure: m.measure
     - fiscal_year: m.fiscal_year
     - window_years: m.window_years
-    - value: {case: {when: [[{is_null: m.null_reason}, {round: [m.value, 10]}]]}}
+    - measure_value: {case: {when: [[{is_null: m.null_reason}, {round: [m.value, 10]}]]}}
     - currency: {case: {when: [[{is_null: m.null_reason}, m.currency]]}}
     - null_reason: m.null_reason
     - definition_version: version

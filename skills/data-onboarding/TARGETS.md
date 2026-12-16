@@ -78,7 +78,11 @@ auditors of a private fund", not a schedule, a section number and a letter. The 
 `definition` and each column's `source`, so a reader finds a table by its meaning and by its code. A column is named for
 its meaning too, never for its position or a number (`value1`, `year2`, `column_7`) nor the provider's column code: the
 name says what the value is (the price, the fiscal year, the amount held), and one column is split or described until it can be named
-so. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
+so. A row that holds several numbers by position (cells of a table row, a number for each month of a quarter) is
+read into one row for each number, keyed by the heading the data gives it (its period, as filed), never by a count of its position, or each column is
+named for what it is (`sales_flow_first_month`). Before a spec is registered, every column's name is checked against the profile of its values: the name says
+what they hold.
+Spec registration and `rules check` refuse a position name. A drafted spec (from profiling) is renamed before it is registered. The name is the source's
 own term, not an invented one. The agent picks each name by this rule and lists them in the onboarding log; the operator reviews the
 list in the pull request and changes a name by saying so, and is never asked to choose a name. **Short and business-friendly:** the name
 starts with the short name of its source or form, so tables of different sources never clash and a list says where each comes
@@ -86,7 +90,8 @@ from, then the one or two words a business reader would use for what a row is (`
 the section title or a whole sentence. Propose the shortest name that is still clear, and give the longer official name in the
 table's `definition`. Reports, tickets and replies name a table
 by its meaning too; a code alone is not a name.
-The standards are in [NAMING.md](../data-modeling/NAMING.md).
+The standards are in [NAMING.md](../data-modeling/NAMING.md). A source of statements (income, balance sheet, cash flow) follows
+[STATEMENTS.md](../data-modeling/STATEMENTS.md): one row for each number, one table for each statement, keyed by the period heading.
 
 **Draft many tables of one delivery from their header rows.** For a ZIP of CSV tables (`delimiter: tab` in the plan for tab-separated members), write a plan (table name, meaning,
 members, approved column names and definitions) and run `scripts/draft_csv_tables.py --plan <plan> --out sources/<source>`:

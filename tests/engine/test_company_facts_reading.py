@@ -85,7 +85,7 @@ def test_a_file_of_another_shape_is_refused_never_dropped(raw):
 def test_each_listed_taxonomy_is_read_into_its_table_and_gives_its_facts(taxonomy):
     tables = read(document(taxonomy=taxonomy))
     assert [row["concept"] for row in tables["concepts_" + taxonomy.replace("-", "_")]] == ["Revenues"]
-    assert [(row["taxonomy"], row["value"]) for row in tables["company_fact"]] == [(taxonomy, 1500)]
+    assert [(row["taxonomy"], row["reported_amount"]) for row in tables["company_fact"]] == [(taxonomy, 1500)]
 
 
 def test_a_taxonomy_with_no_table_refuses_the_file():
