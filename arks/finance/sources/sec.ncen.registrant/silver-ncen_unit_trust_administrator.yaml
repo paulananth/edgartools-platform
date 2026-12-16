@@ -75,3 +75,22 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_registrant
+dq_checks:
+- id: uit_admin_lei_is_given_not_na
+  check: stand_in
+  column: uit_admin_lei
+  values:
+  - "N/A"
+  on_fail: flag
+  why: >-
+    A filing writes N/A where its unit trust administrator has no LEI; the row lands flagged and is counted apart from a mistyped LEI, so a
+    steward sees how many have none (completeness).
+- id: uit_admin_lei_last_2_digits_match_the_other_18
+  check: identifier
+  column: uit_admin_lei
+  type: lei
+  refused_as: checksum
+  on_fail: flag
+  why: >-
+    A filing names its unit trust administrator by LEI. A value shaped like an LEI that fails the mod 97-10 check digit is mistyped or
+    invented, so it cannot join that legal entity; the row lands flagged for a steward and is never refused (validity).

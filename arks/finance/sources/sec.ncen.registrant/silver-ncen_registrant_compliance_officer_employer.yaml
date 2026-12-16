@@ -51,3 +51,14 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_registrant
+dq_checks:
+- id: cco_employer_id_is_a_number_not_na_or_zeros
+  check: stand_in
+  column: cco_employer_id
+  values:
+  - "N/A"
+  - "00-0000000"
+  on_fail: flag
+  why: >-
+    A filing writes N/A or all zeros where its compliance officer's employer has no employer identification number; the row lands flagged and is counted apart from a real one, so a
+    steward sees how many have none (completeness).

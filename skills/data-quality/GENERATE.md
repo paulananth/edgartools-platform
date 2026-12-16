@@ -119,3 +119,9 @@ A profile of a silver table proposes more than it should carry. Read each item w
   Report its rows and name the rule that should null it; do not flag a stand-in the source gives on purpose.
 - **A hosted table is profiled where it lives**: `env:<VARIABLE>#<schema>.<table>` through the data-profiling skill's own command,
   never an export script; one run for each table, each into its own private folder.
+- **`shape_outlier` on a designed key or a number family** (a key made from a filing and a series, with the filing and the registrant
+  when no series is named; a file or release number with an older form): each outlier is a form the source gives on purpose. No check.
+- **`placeholder` on a text, address or amount column** (a name, a city, a commission): the filer's N/A is the form's own answer
+  and no join depends on it. A `stand_in` is for an identifier column (an LEI, a CRD number, a file number, a series), where the
+  count of those with none is what a steward reads.
+- **`link_not_found`**: the comparison with another store is new code; list it for a ticket and write no check.

@@ -54,3 +54,13 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_registrant
+dq_checks:
+- id: series_id_is_given_not_na
+  check: stand_in
+  column: series_id
+  values:
+  - "N/A"
+  on_fail: flag
+  why: >-
+    A filing writes N/A where its series has no series identifier; the row lands flagged and is counted apart from a real one, so a
+    steward sees how many have none (completeness).

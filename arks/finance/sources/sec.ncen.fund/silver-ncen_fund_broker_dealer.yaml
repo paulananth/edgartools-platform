@@ -75,3 +75,32 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_fund
+dq_checks:
+- id: broker_dealer_lei_is_given_not_na
+  check: stand_in
+  column: broker_dealer_lei
+  values:
+  - "N/A"
+  on_fail: flag
+  why: >-
+    A filing writes N/A where its principal broker dealer has no LEI; the row lands flagged and is counted apart from a mistyped LEI, so a
+    steward sees how many have none (completeness).
+- id: broker_dealer_lei_last_2_digits_match_the_other_18
+  check: identifier
+  column: broker_dealer_lei
+  type: lei
+  refused_as: checksum
+  on_fail: flag
+  why: >-
+    A filing names its principal broker dealer by LEI. A value shaped like an LEI that fails the mod 97-10 check digit is mistyped or
+    invented, so it cannot join that legal entity; the row lands flagged for a steward and is never refused (validity).
+- id: crd_num_is_a_number_not_na_or_zeros
+  check: stand_in
+  column: crd_num
+  values:
+  - "N/A"
+  - "000000000"
+  on_fail: flag
+  why: >-
+    A filing writes N/A or all zeros where its principal broker dealer has no CRD number; the row lands flagged and is counted apart from a real one, so a
+    steward sees how many have none (completeness).
