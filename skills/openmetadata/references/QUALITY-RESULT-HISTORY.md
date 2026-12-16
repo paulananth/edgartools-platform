@@ -64,6 +64,21 @@ unknown into pass or fail. Require the same exact timestamped readback before
 confirming an `Aborted` result. If a check has no verified work-unit evidence,
 do not invent a zero-count result.
 
+## Removing results a test load posted
+
+A load posts its silver counts whenever the catalog settings are in its environment, so a test load that sourced them leaves results
+on the real catalog's cases. The load's `quality results sent to the catalog: N` line counts the API writes it made, not the results
+stored: a correction of a result adds a write, and an identical replay adds none. Remove only what this load stored:
+
+1. Plan the rules (`catalog.plan`) and, for each planned case, read its results inside the run's time window only
+   (`GET /dataQuality/testCases/testCaseResults/{case fqn}?startTs=<from>&endTs=<to>`, the case fqn percent-encoded in full).
+   Take the window from the load's own start and finish, with a few minutes of margin. Results outside it were not this load's:
+   leave older ones as they are.
+2. Every result found must sit on a case the load's tables own, and the count must not exceed N (a correction makes N larger than
+   the stored count; a count below N is reported, never forced to match). Stop when a result sits on another case or the count exceeds N.
+3. Delete each by its case and timestamp (`DELETE /dataQuality/testCases/testCaseResults/{case fqn}/{timestamp}`).
+4. Read the window again: it must hold 0 results. Report the count removed and what was left alone.
+
 ## What the shipped UI shows
 
 Verified in the browser against OpenMetadata 2.0.7.
