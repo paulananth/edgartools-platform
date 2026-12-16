@@ -496,6 +496,18 @@ def _catalog(args):
                              "set OPENMETADATA_URL and OPENMETADATA_TOKEN, then retry.")
         return _catalog_output(report, failure_code=2)
 
+    from bezalel import ark
+
+    if not (Path(args.root) / ark.RECORD).is_file():
+        report = {"ok": False, "status": "failed", "failed_stage": "root", "endpoint": endpoint,
+                  "plan": {"status": "ready", "counts": counts},
+                  "publish": {"status": "not_run"}, "readback": {"status": "not_run"},
+                  "cause": f"{args.root} is a core-only rules folder: no ark is installed in it",
+                  "next_action": "Run `bezalel ark assemble` and use its install/rules folder."}
+        report["summary"] = (f"FAILED: {args.root} holds no installed ark ({ark.RECORD} is missing), so it plans "
+                             "less than the catalog holds. Nothing was sent; run `bezalel ark assemble` and use install/rules.")
+        return _catalog_output(report, failure_code=2)
+
     try:
         api_call = catalog.connect(url, token)
     except (catalog.CatalogError, ValueError) as error:
