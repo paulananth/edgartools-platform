@@ -62,7 +62,7 @@ column-level candidates, each of which still passes the gate.
 1. List who reads the part and what each reader does with it.
 2. For each reader, write the three most costly ways the part could be wrong, in plain words.
 3. Find evidence for each in the profile or the source's own documentation, and drop the ones with none.
-4. Pick the cheapest engine check that catches each; a defect no kind carries is a new kind, ticketed.
+4. Pick the cheapest engine check that catches each; a defect no test type carries is a new test type, ticketed.
 5. Plant a defect, see the check fail, and write the failure action with the steward's reason.
 
 ## 5. Count on real rows before writing

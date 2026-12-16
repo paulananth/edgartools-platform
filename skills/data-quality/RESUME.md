@@ -46,7 +46,7 @@ and owning phase govern enforcement, failure actions, and activation.
    Give each manual rule a stable `external_id` UUID and specify `test_type`,
    `table_name`, `column_name`, `threshold_value` and its type-specific parameters
    (for `LOV_Match`, `baseline_value`). Use trusted declared values, not SQL
-   from findings. Keep native platform check kinds when TestGen has no equivalent.
+   from findings. Keep native platform test types when TestGen has no equivalent.
 3. Profile the mapped table in the test suite's table group if its catalog
    does not yet contain the table and columns. Use the
    [TestGen import API](https://docs.datakitchen.io/testgen/api/import-and-export-tests/)

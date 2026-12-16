@@ -63,7 +63,7 @@ catalog, or claim results without execution evidence.
 | Silver field transformations and the Dataset Contract or silver spec that carries checks | [Data Onboarding](../data-onboarding/SKILL.md) for a new feed; [Refining Rules](../refining-rules/SKILL.md) for a live feed | Data Quality supplies supported check meaning and measured evidence; the configuration owner writes the contract/spec |
 | Catalog meaning and coverage of configured quality definitions | [Data Catalog](../data-catalog/SKILL.md#decisions-artifacts-and-handoffs) | Carry the configured check, inputs, failure action and reference through the [onboarding catalog handoff](../data-onboarding/CATALOG.md). The destination skill maps and reads the native cases. |
 | Executed result evidence and its durable run/work-unit receipt | The configured evaluator emits it; [Bookkeeping recovery](../bookkeeping/RECOVERY.md) governs admission and recovery | Publish only verified counts through the Business Catalog; incomplete evidence stays unknown/Aborted and is never reported as a pass or fail |
-| New check kinds, cross-store comparisons or other missing evaluator capability | Platform implementation, tracked by a ticket | Data Quality names the required behavior and evidence; it does not invent a rule kind, source-specific adapter or SQL substitute |
+| New test types, cross-store comparisons or other missing evaluator capability | Platform implementation, tracked by a ticket | Data Quality names the required behavior and evidence; it does not invent a test type, source-specific adapter or SQL substitute |
 
 The skills index (`skills/README.md` in a checkout) routes profiling, modeling,
 onboarding, quality and live-feed changes to these owners. Keep those entries
@@ -95,7 +95,7 @@ identifier type), `in_set`, `one_value` (one value per group, which carries
 a reference hierarchy's rule), `not_after` (a start is not after its end),
 `reason_if_empty` (a value is empty exactly when its reason column is filled),
 `parts_sum` (number columns add up to a total, give or take a tolerance for a filer's rounding; a row of empty or
-all-zero parts passes) and `at_least` (a number column is not below a minimum). A row failing a `flag` check lands and the
+all-zero parts passes), `at_least` and `at_most` (a number column is not below a minimum or above a maximum), `not_null` (a column that may be empty is filled), `unique` (columns never repeat a combination within a delivery) and `pattern` (a text column matches a regular expression in full). A row failing a `flag` check lands and the
 landing report counts it (a DQ check adds no column to the table); `exception` keeps it out. Measure each check on the delivery first,
 with the writer's own code (`bezalel.silver_writer.checks.run`), and
 write each count in the check's comment; a check that flags rows the source
@@ -389,7 +389,7 @@ Every MDM run keeps `checks` in its report, per source. They never block:
   data is fresh.
 A change worth a check becomes a check here (**plan**), not a note.
 
-## Check kinds: what outside standards add (DataKitchen TestGen)
+## Test types: what outside standards add (DataKitchen TestGen)
 
 Research notes: `docs/research/datakitchen-testgen-test-types-2026-11-02.md` (the
 open-source TestGen repository, 89 test types, each one declarative file) and
@@ -399,33 +399,32 @@ Use these ideas for platform checks. Every check passes [the worth gate](WORTH.m
 test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen).
 
 - **A check is a rule, never code.** Each check is a row in the rules file
-  (`id`, `check` kind, the columns, the kind's parameters, `on_fail`, `why`).
+  (`id`, `check` test type, the columns, the test type's parameters, `on_fail`, `why`).
   TestGen does the same: a type is a file naming its description, parameters,
   default severity, scope (column, table, referential) and a threshold that
-  counts the bad rows tolerated. The engine holds only generic kinds; a column
-  or a table name in engine code is a defect. A rule no kind carries is a new
-  kind (one generic function plus its tests), then declared in the rules.
-- **Read the column's type first.** A kind has a column type it accepts
+  counts the bad rows tolerated. The engine holds only generic test types; a column
+  or a table name in engine code is a defect. A rule no test type carries is a new
+  test type (one generic function plus its tests), then declared in the rules.
+- **Read the column's type first.** A test type has a column type it accepts
   (`in_set` reads a text column with text values, or a `BIGINT` column with
   whole-number values, as every integer is `BIGINT`; the catalog refuses anything
-  else). A numeric closed list on a decimal column needs its own kind, not a text copy of the column.
+  else). A numeric closed list on a decimal column needs its own test type, not a text copy of the column.
 - **The table's key already checks the key.** A silver table's `PRIMARY KEY`
   refuses a repeated or empty key column, so TestGen's unique-key and required
-  types need no check kind for the key; add a kind only for a rule the table
+  types need no test type for the key; add a test type only for a rule the table
   cannot state.
 - **Values come from rules, not from a sample.** TestGen's baseline types fill
   their lists from a profile of the data; here a closed list comes from the
   rules file or its code list in the reference store, and a count measured on
   the delivery goes in the comment (see above), never into the list.
-- **Order by what a defect costs.** After the kinds this engine has
-  (`identifier`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`), the kinds that find most are: a unique
-  key (an append-only table shows a replay as a repeated key; a snapshot shows
-  a rebuild that did not replace), a required column (a null key defeats the
-  uniqueness check), a bound (a date in the future; a date order is `not_after`), a row condition over columns, a pattern, a second-table match, and
+- **Order by what a defect costs.** After the test types this engine has
+  (`identifier`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`, `at_most`, `not_null`, `unique`, `pattern`), the test types that find most
+  and are not built are: a date bound (a date in the future; a date order is `not_after`),
+  a row condition over columns, a second-table match, and
   volume or freshness per delivery. Statistical drift types need a baseline run
   this platform does not keep; leave them out of a first set.
 - **`one_value` has no TestGen twin.** "Within a group one value, flag the
-  minority" is this engine's own kind; it carries rules such as the rows of one
+  minority" is this engine's own test type; it carries rules such as the rows of one
   document agreeing on what the document is. Keep it for group consistency.
 - **`identifier` has no outside twin either.** A word search of the standard's check types finds none that checks a registered
   shape with a check digit (its pattern type is a regex only); keep `identifier` for identifiers.
@@ -433,13 +432,13 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   a defect.
 - **A column that must never hold a stand-in** (the filers' own text for none, all zeros) is the inverse of `in_set`: the
   placeholder list must not appear and the value is not null. The cure is nulling the stand-in in the source rule; the check
-  proves none reached the table. The inverse of `in_set` is a new kind, declared once a rule needs it.
+  proves none reached the table. The inverse of `in_set` is a new test type, declared once a rule needs it.
 - **Name the dimension in the `why`** (completeness, validity, consistency,
   uniqueness, timeliness, or accuracy). Accuracy requires a declared authoritative
   reference or governed cross-source comparison; without one, report it unknown.
   The business catalog groups cases by dimension.
 - **Start with the checks that run today**, measure each on the delivery, and
-  list the others as the work for a new kind.
+  list the others as the work for a new test type.
 
 ## Examples
 
@@ -468,7 +467,7 @@ evidence, not an inferred result or a substitute SQL check.
 MDM checks remain in each source's registered quality contract. All source
 adapters use the shared quality evaluator and emit the same versioned evidence
 shape; do not add source-specific result adapters or entity branches. Counts
-identify checks by the configured check id and check kind, and distinguish
+identify checks by the configured check id and test type, and distinguish
 `flag`, `withhold`, and `exception`. An exception ends evaluation for that
 record at the failed check; later checks are unknown for that record. Missing
 or incomplete evidence is never a pass or fail.

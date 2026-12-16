@@ -336,7 +336,7 @@ counts it under the check's id (a DQ check adds no column); a row failing an
 `exception` check is not landed. `one_value` holds within the delivery: rows
 sharing a `per` value hold one value of `column`, and a row whose value is not
 the group's most common one is flagged (on a tie, the whole group). An empty
-value passes every check; `nullable` governs emptiness. The landing report
+value passes every check except `reason_if_empty` and `not_null`; `nullable` governs emptiness. The landing report
 counts each check's flagged or refused rows.
 
 Each link keeps the source's own key; the row finds its master by a join

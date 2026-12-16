@@ -7,7 +7,7 @@ question is which checks the part needs. The method is DataKitchen TestGen's: cl
 profile result select the test types that fit it. The evidence is
 `docs/research/datakitchen-testgen-generation-2026-12-14.md` (release `5.189.4`); the test types themselves are in
 `docs/research/datakitchen-testgen-test-types-2026-11-02.md`. TestGen is a reference, never a second runner: the
-engine's own check kinds run the checks, and a rule the engine has no kind for is a new kind ([Check kinds](SKILL.md#check-kinds-what-outside-standards-add-datakitchen-testgen)).
+engine's own test types run the checks, and a rule the engine has no test type for is a new test type ([Test types](SKILL.md#test-types-what-outside-standards-add-datakitchen-testgen)).
 
 Every candidate below is a proposal that passes [the worth gate](WORTH.md) before it is written. A candidate that the table,
 the reader or a declared link already enforces is not a check.
@@ -27,16 +27,16 @@ tolerance.
 ## 2. What a profile result selects
 
 TestGen generates a test when the column's profile matches the type's criteria. Read each row as a proposal to put to the
-operator; the platform check that carries it is named, or "new kind" when the engine has none.
+operator; the platform check that carries it is named, or "new test type" when the engine has none.
 
 | Profile result | Proposal | Platform carrier |
 |---|---|---|
-| Every row filled, more than 10 rows | the column is required | silver: the column is `nullable: false` and the table refuses a null; MDM: `present@1` |
-| Distinct count equals the row count, more than 500 rows | the column is unique | the table's key; no check |
+| Every row filled, more than 10 rows | the column is required | silver: the column is `nullable: false` and the table refuses a null, or `not_null` on a column that may be empty; MDM: `present@1` |
+| Distinct count equals the row count, more than 500 rows | the column is unique | the table's key; no check. Columns that are not the key: `unique` (within a delivery) |
 | Boolean, code or category with 2 to 10 distinct values and more than 5 filled | a closed list | `in_set`, values from the rules or the reference store, never copied from the sample |
-| One frequent pattern, more than 10 distinct values, in an attribute, date-time, phone or identifier | a pattern | MDM `pattern@1`; silver has no pattern kind (new kind) |
+| One frequent pattern, more than 10 distinct values, in an attribute, date-time, phone or identifier | a pattern | MDM `pattern@1`; silver `pattern` on a text column (a regular expression matched in full) |
 | An email pattern found in a text column | an email shape | `pattern@1` |
-| A date column whose minimum is plain and no date lies ahead | a lower bound; not in the future | a lower bound is `at_least` on a number column; a date bound and "not in the future" are a new kind when a rule needs one (`not_after` compares two columns of a row) |
+| A date column whose minimum is plain and no date lies ahead | a lower bound; not in the future | a lower bound is `at_least` and an upper bound `at_most` on a number column; a date bound and "not in the future" are a new test type when a rule needs one (`not_after` compares two columns of a row) |
 | One distinct value in every recent profile | the column is constant | `in_set` with one value |
 | A profile that shows every row kept (a cumulative table) | the row count never falls | per-delivery evidence (`records`), see [MDM execution evidence](SKILL.md#mdm-execution-evidence) |
 | A placeholder word, a run of filler characters or an empty string in text | a stand-in the column must not hold | `placeholder@1` or the fix `blank_values@1` |
