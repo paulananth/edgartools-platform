@@ -177,7 +177,7 @@ descriptions only; a table or column description is written once, when its row i
 **Plan the feed** (no request) from AutoOntology's native model export of the catalog database:
 
 ```sh
-uv run --no-project --with pyyaml python scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
+PYTHONPATH=. uv run --no-project --with pyyaml python skills/auto-ontology/scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
 ```
 
 `model.yaml` is the export with each Certified table's term and column attributes set to the inventory's definitions; import it with
@@ -185,7 +185,7 @@ uv run --no-project --with pyyaml python scripts/catalog-feed.py <export.yaml> -
 with `PATCH /api/nodes/{id}` (body `description`; `catalog:edit`, or the table's owner group). That route is read from the release's
 source, not yet run on a stack: qualify it on a throwaway stack before relying on it. The report names each Certified table not
 imported, each imported table that is not Certified (an import cannot remove it; a catalog reset does) and each column the inventory
-does not define.
+does not define (an empty definition is never fed), and each term that spans several tables, which is left as AutoOntology wrote it.
 
 ## Qualify an import on a throwaway stack
 

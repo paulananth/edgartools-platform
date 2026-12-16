@@ -40,7 +40,7 @@ def model():
 
 def test_a_certified_tables_term_and_attributes_take_the_inventorys_definitions_and_no_other_term_changes():
     original = model()
-    fed, patches, report = feed.overlay(copy.deepcopy(original), INVENTORY, "silver")
+    fed, _, report = feed.overlay(copy.deepcopy(original), INVENTORY, "silver")
 
     terms = {t["id"]: t for t in fed["semantic_layer"]["terms"]}
     assert terms["term-visit"]["description"] == "One visit of a patient."
@@ -49,8 +49,8 @@ def test_a_certified_tables_term_and_attributes_take_the_inventorys_definitions_
     assert report["not_certified"] == ["draft_visit"]
 
 
-def test_a_table_or_column_description_is_a_patch_because_an_import_leaves_it(tmp_path):
-    fed, patches, report = feed.overlay(model(), INVENTORY, "silver")
+def test_a_table_or_column_description_is_a_patch_because_an_import_leaves_it():
+    fed, patches, _ = feed.overlay(model(), INVENTORY, "silver")
 
     assert patches == [{"node_id": "t-visit", "description": "One visit of a patient."},
                        {"node_id": "c-visit-id", "description": "The visit's number."},
@@ -86,3 +86,15 @@ def test_only_tables_inside_the_ceiling_and_signed_off_are_fed():
     _, patches, report = feed.overlay(model(), inventory, "silver")
 
     assert patches == [] and report["certified"] == []
+
+
+def test_an_empty_definition_is_a_gap_never_a_patch_and_a_term_of_several_tables_is_reported():
+    inventory = [dataset(["visit"], table("visit", None, visit_id=None, ward="Where the patient stayed."))]
+    original = model()
+    original["semantic_layer"]["terms"].append({"id": "term-both", "name": "Both", "description": "generated", "represents": ["t-visit", "t-draft"]})
+    fed, patches, report = feed.overlay(original, INVENTORY[:0] + inventory, "silver")
+
+    assert patches == [{"node_id": "c-visit-ward", "description": "Where the patient stayed."}]
+    assert report["columns_without_definition"] == {"visit": ["visit_id"]}
+    assert fed["semantic_layer"]["terms"][0]["description"] == "generated"
+    assert report["terms_of_several_tables"] == ["Both"]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Feed AutoOntology the inventory's definitions of the Certified tables; plan with no request.
 
-Run with uv run --no-project --with pyyaml python (from a checkout with the rules assembled).
+Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml python.
 
 AutoOntology writes its own term and column descriptions with a model unless it is given them, so its export is the document to
 feed: `overlay` takes the exported native model file and the inventory and returns the model with each Certified table's term and
@@ -33,30 +33,33 @@ def overlay(model, inventory, schema):
     held = certified(inventory)
     tables = {each["name"]: each for database in model["data_layer"]["databases"] for one in database["schemas"]
               if one["name"] == schema for each in one["tables"]}
-    patches, undefined = [], {}
+    patches, without_definition, several = [], {}, []
     for name in sorted(set(held) & set(tables)):
         table, imported = held[name], tables[name]
-        if imported["description"] != table["description"]:
+        if table["description"] and imported["description"] != table["description"]:
             patches.append({"node_id": imported["id"], "description": table["description"]})
-        definitions = {column["name"]: column["definition"] for column in table["columns"]}
+        definitions = {column["name"]: column["definition"] for column in table["columns"] if column["definition"]}
         for column in imported["columns"]:
             if column["name"] not in definitions:
-                undefined.setdefault(name, []).append(column["name"])
+                without_definition.setdefault(name, []).append(column["name"])
             elif column["description"] != definitions[column["name"]]:
                 patches.append({"node_id": column["id"], "description": definitions[column["name"]]})
+    # a column id -> (its table, its column name), for each column of a Certified table
     column_of = {column["id"]: (name, column["name"]) for name in set(held) & set(tables) for column in tables[name]["columns"]}
     table_of = {each["id"]: name for name, each in tables.items()}
     for term in model["semantic_layer"]["terms"]:
         represented = [table_of.get(identifier) for identifier in term.get("represents", [])]
-        if len(represented) == 1 and represented[0] in held:
+        if len(represented) > 1 and set(represented) & set(held):
+            several.append(term["name"])
+        elif len(represented) == 1 and represented[0] in held and held[represented[0]]["description"]:
             term["description"] = held[represented[0]]["description"]
         for attribute in term.get("columns_attributes", []):
             place = column_of.get(attribute.get("column_id"))
-            definitions = {column["name"]: column["definition"] for column in held[place[0]]["columns"]} if place else {}
+            definitions = {column["name"]: column["definition"] for column in held[place[0]]["columns"] if column["definition"]} if place else {}
             if place and place[1] in definitions:
                 attribute["description"] = definitions[place[1]]
     report = {"certified": sorted(held), "not_imported": sorted(set(held) - set(tables)),
-              "not_certified": sorted(set(tables) - set(held)), "columns_without_definition": undefined, "patches": len(patches)}
+              "not_certified": sorted(set(tables) - set(held)), "columns_without_definition": without_definition, "terms_of_several_tables": sorted(several), "patches": len(patches)}
     return model, patches, report
 
 
