@@ -382,7 +382,7 @@ Name the claim in one sentence, then take the smallest cohort that can falsify i
 | A storage adapter or a change claimed to work across databases | The shared per-engine behavior checks above for every affected kind and source; preserve restricted-role, transaction and recovery guarantees |
 | A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: they build the bundle from the last commit, and the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker. Run the full local set after the last edit, not before it |
 | Speed | Time per batch over a whole feed: flat, not growing with the store. Each worker's process time is in the run's progress lines; `mastering.merge` gives one total a file. |
-| A version whose rules moved since its last proof, each change proven by its own merged PR at the level this table names for it | No new run when each rules change has its own merged PR at this table's level, but no supported command records that carry-forward (`bezalel rules` has none). Until one exists, the version gets its own row's proof |
+| A Rules version whose changed rules were proved in merged PRs | Run the applicable row's proof for the version. Retain the merged PR evidence; it does not register proof against this version. |
 
 **Compare two stores** by what they hold, never by the ids each store makes. Records: each body without its
 assertion id and publication key. Silver rows: column by column, without the load time; `master_binding` by

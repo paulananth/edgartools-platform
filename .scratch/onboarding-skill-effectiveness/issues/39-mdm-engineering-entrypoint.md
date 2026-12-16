@@ -1,7 +1,7 @@
 # mdm-engineering: Make the entrypoint executable
 
 Type: task
-Status: open
+Status: claimed
 Priority: P2
 Blocked by: 03, 15, 38
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce an entrypoint that consumes the precise behavior claim, existing merge rules, engine capabilities and affected store targets and yields the smallest sufficient proof, or a separately scoped capability-gap ticket with a failing behavior example. Verified by document review of [Start here: choose the proof](../../../skills/mdm-engineering/SKILL.md#start-here-choose-the-proof) against the Trace below; no store, engine or source was run. (2026-12-04 06:15 ET)
 - [x] Verify referenced paths and supported commands; retain mandatory stops and discoverability of optional detail. Verified: every local link and anchor in `skills/mdm-engineering/SKILL.md` and `references/retire-redundant-tests.md` resolves (no-import check); `context`, `rules check` and `mdm steward split` match the parsers in `edgar_warehouse/context.py`, `edgar_warehouse/rules/cli.py` and `edgar_warehouse/mdm/cli.py`; `scripts/dev/adapter_test.sh` exists; Hard stops stay before the entrypoint. The `rules record-proof` and `rules pending` commands the proof table cited are not in the CLI and were removed from it. (2026-12-04 06:15 ET)
 - [x] Walk one applicable example to its handoff without loading unrelated references or repeating another skill's procedure. Verified by the reading trace under [Trace](#trace); a document trace, not a run. (2026-12-04 06:15 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped entrypoint change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [MDM Engineering — Route engineering claims to the smallest proof](https://github.com/paulananth/edgartools-platform/pull/2400) is merged. Current offline help, linked sections, adapter shell syntax, checklist, timestamps and whitespace checked. (2026-12-15 20:33 ET)
 - [ ] ~~Implement carry-forward proof recording~~ deferred to [Record carried-forward MDM proof](../../record-carried-proof/issues/01-record-carried-proof.md): the ticket records the unsupported CLI invocation and acceptance criteria. Use the applicable proof in the meantime.
 - [x] Learning → skill: [Choose the cheapest proof](../../../skills/mdm-engineering/SKILL.md#choose-the-cheapest-proof) routes carry-forward to the applicable proof until a recording operation exists; checked against the Rules CLI registrations. (2026-12-04 06:15 ET)
 
@@ -45,7 +45,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 A reading of the entrypoint, not a run. Example: a claim that one identifier binds records of one kind the same way on every engine, where the SQL Server Express lookup for it is refused.
 
 1. Claim, one sentence: the identifier binds the same records on PostgreSQL, MySQL and SQL Server Express.
-2. Rules: `edgar-warehouse context <kind> <identifier>` shows the current answer; `edgar-warehouse rules check` (offline). The identifier is already in the kind's Identifier Contract, so the matching rule is configured. The refusal is in the engine, not the configuration, so the path continues.
+2. Rules: `bezalel context <kind> <identifier>` shows the current answer; `bezalel rules check` checks configuration offline. The identifier is already in the kind's Identifier Contract, so the matching rule is configured. The refusal is in the engine, not the configuration, so the path continues.
 3. Gap: the `mssql` (SQL Server Express) lookup refuses the identifier. The reproducible case is that lookup, and the assertion it breaks is that the answer matches the other engines. Without that case the path stops with no code change. A gap the change does not fix becomes its own capability-gap ticket with that case.
 4. Proof: the row "A storage adapter or a change claimed to work across databases" in Choose the cheapest proof, run as `ADAPTER_ENGINES="postgresql mysql mssql" bash scripts/dev/adapter_test.sh <tests>`, the engine names `tests/storage_adapters/conftest.py` accepts (the script's default is `postgresql mysql` alone). The seek required by No table scans is part of the test.
 5. Handoff: the adapter change and its test counts go back to the caller. Any migration goes under Migrations. Hard stops still apply: the approval, provider access and switch-on belong to their owners.
@@ -56,11 +56,29 @@ Not opened: Data Profiling, Data Onboarding, Refining Rules and the other refere
 
 The [entrypoint](../../../skills/mdm-engineering/SKILL.md#start-here-choose-the-proof) keeps Hard stops mandatory and routes the behavior claim, merge rules, engine and store to the smallest applicable proof or a capability-gap handoff.
 
-## Validation
+## Verification
 
-- `uv run --no-project --with pytest -- pytest -q -p no:cacheprovider --rootdir . tests/unit/test_skills_cite_no_ticket.py tests/unit/test_profiling_genericity.py tests/unit/test_guides_name_existing_paths.py`: **188 passed**. These check the 500-line limit, ticket citations, genericity and named paths; they do not exercise routing or MDM behavior.
-- No-import link and anchor check over `skills/mdm-engineering/SKILL.md` and the new reference: no missing targets or anchors.
-- `git diff --check`: clean.
+The entrypoint implementation is present on baseline `91251eee3`. The
+installed MDM Engineering entrypoint differs from the repository one; the
+repository CLI and guidance are the ones checked here.
+
+- The original implementation recorded 188 documentation checks.
+- With networking denied, the current `bezalel` console target accepted
+  help for `context`, `rules check` and `mdm steward split`. The Rules
+  parser refused `record-proof` as an invalid choice. These calls perform
+  no lookup, configuration check, split or proof run.
+- `bash -n scripts/dev/adapter_test.sh` and the scoped documentation,
+  checklist, timestamp and whitespace checks passed. No adapter test
+  or store was started. Hatchet's local service refused the worker
+  connection, so the offline checks ran directly.
+- Access audit gate: not applicable. No role, login, grant, credential,
+  connection or audited setting changed.
+
+**Incomplete:** [Record carried-forward MDM proof](../../record-carried-proof/issues/01-record-carried-proof.md)
+still owns the unchecked implementation. Retain the merged PR evidence
+and use the applicable proof for the Rules version; do not treat a PR
+as a registered proof. The entrypoint is available, but there is no
+closed decision to index while that checklist item is open.
 
 ## Completion evidence
 
