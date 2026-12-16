@@ -76,7 +76,7 @@ load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_fund
 dq_checks:
-- id: admin_lei_stand_in
+- id: admin_lei_is_not_the_na_word
   check: stand_in
   column: admin_lei
   values:
@@ -85,7 +85,7 @@ dq_checks:
   why: >-
     A filing writes N/A where its administrator has no LEI; the row lands flagged and is counted apart from a mistyped LEI, so a
     steward sees how many have none (completeness).
-- id: admin_lei_shape
+- id: admin_lei_has_the_lei_shape
   check: identifier
   column: admin_lei
   type: lei
@@ -97,7 +97,7 @@ dq_checks:
     A filing names its administrator by LEI. A value that is not shaped like an LEI and is not the N/A stand-in, such as another
     identifier typed in its place, cannot join that legal entity; the row lands flagged for a steward and is never
     refused (validity).
-- id: admin_lei_check_digit
+- id: admin_lei_check_digit_is_right
   check: identifier
   column: admin_lei
   type: lei

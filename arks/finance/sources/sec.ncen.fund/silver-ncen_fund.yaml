@@ -703,7 +703,7 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 dq_checks:
-- id: lei_shape
+- id: lei_has_the_lei_shape
   check: identifier
   column: lei
   type: lei
@@ -713,7 +713,7 @@ dq_checks:
     A filing names its fund series by LEI. A value that is not shaped like an LEI, such as another
     identifier typed in its place, cannot join that legal entity; the row lands flagged for a steward and is never
     refused (validity).
-- id: lei_check_digit
+- id: lei_check_digit_is_right
   check: identifier
   column: lei
   type: lei
