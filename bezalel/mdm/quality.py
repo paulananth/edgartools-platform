@@ -257,11 +257,32 @@ def _standardize_address(record, args) -> list[str]:
     return [args["into"]] if fixed != upper else []
 
 
+# The fewest digits a number holds after its calling code, so that code and number are at least the 8 digits E.164 allows.
+_SHORTEST_NATIONAL_NUMBER = 7
+
+
+@functools.lru_cache(maxsize=None)
+def _calling_codes(table: str, sha256: str) -> dict:
+    """Each country (its ISO 3166-1 alpha-2 code) with the calling codes the pinned code set crosswalks to it. The sha256
+    must be the pin, so a new version of the code set is a new quality version."""
+    from bezalel.rules import files
+
+    if files.reference_pin(table)["sha256"] != sha256:
+        raise QualityError(f"Reference table {table} differs from its pinned sha256")
+    found: dict[str, list[str]] = {}
+    for row in files.pinned_reference(table):
+        for _, _, country, _ in row["crosswalk"]:
+            found.setdefault(country.upper(), []).append(str(row["code"]))
+    return {country: tuple(codes) for country, codes in found.items()}
+
+
 def _phone_international(record, args) -> list[str]:
-    """A phone number written as ITU-T E.164: a plus sign and 8 to 15 digits, the first not zero. The number keeps
-    its own country code when it has a leading plus or 00; a national number takes +1 only where the record's
-    country is a North American numbering plan country (US, CA) and it has ten digits (or eleven with a leading 1).
-    A number that cannot be written so (an extension, a country that is not known) is left as filed."""
+    """A phone number written as ITU-T E.164: a plus sign and 8 to 15 digits, the first not zero. The number keeps its
+    own country code when it has a leading plus or 00. Without one, the record's country gives the calling codes it
+    uses (the pinned ITU-T E.164 code set): digits that begin with one of them, and are no more than 15, are the
+    number with its country code left without the plus; ten digits of a country that uses calling code 1 (the North
+    American numbering plan) take it. Any other number (a national number with a trunk prefix, an extension, a country
+    that is not known) is left as filed."""
     path = args["field"]
     value = _get(record, path)
     if not isinstance(value, str) or re.search(r"[A-Za-z]", value):
@@ -272,11 +293,14 @@ def _phone_international(record, args) -> list[str]:
         found = digits
     elif text.startswith("00"):
         found = digits[2:]
-    elif str(_get(record, args["country"]) or "").upper() in ("US", "CA") and (
-            len(digits) == 10 or (len(digits) == 11 and digits[0] == "1")):
-        found = digits if len(digits) == 11 else "1" + digits
     else:
-        return []
+        codes = _calling_codes(args["table"], args["sha256"]).get(str(_get(record, args["country"]) or "").upper(), ())
+        if "1" in codes and len(digits) == 10:
+            found = "1" + digits
+        elif any(digits.startswith(code) and len(digits) >= len(code) + _SHORTEST_NATIONAL_NUMBER for code in codes):
+            found = digits
+        else:
+            return []
     written = "+" + found
     if not re.fullmatch(r"\+[1-9]\d{7,14}", written) or written == value:
         return []
@@ -307,7 +331,7 @@ FIXES = {
     "blank_values@1": (_blank_values, {"field", "values"}, "field"),
     "name_state_marker@1": (_name_state_marker, {"name", "target"}, "target"),
     "standardize_address@1": (_standardize_address, {"field", "into"}, "field"),
-    "phone_international@1": (_phone_international, {"field", "country"}, "field"),
+    "phone_international@1": (_phone_international, {"field", "country", "table", "sha256"}, "field"),
     "cap_date_at@1": (_cap_date_at, {"field", "limit"}, "field"),
 }
 

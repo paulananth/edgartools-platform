@@ -103,6 +103,7 @@ Daily share prices are not in SEC filings. Read the terms again before choosing 
 |---|---|
 | iso-4217-currencies | ISO 4217 maintenance agency: its current list (list one, an XML file) |
 | iso-3166-countries | UN Statistics Division M49 overview page (ISO alpha-2 and alpha-3 codes with regions); the currencies per country come from the ISO 4217 list |
+| itu-e164-calling-codes | ITU-T Recommendation E.164, list of assigned country codes in numerical order (annex to ITU Operational Bulletin No. 1114, position of 15 December 2016); spare and reserved codes are not held; the crosswalk to iso-3166-countries is by country name |
 | financial-line-items | Ours; concept keys come from the us-gaap and ifrs-full taxonomies |
 | company-catalog-dictionary | Origin not recorded (the SEC ticker file is the closest evidence) |
 | company-pagination | SEC submissions continuation pages |

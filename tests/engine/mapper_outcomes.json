@@ -161,16 +161,16 @@
  "sec/normalize/sec.company/blank_name": [
   "deferred",
   "quality_name_present",
-  "c3e224e8b59d7ea78f76e43a90fb53438ad55c581b9fda1fdece3757159585af",
+  "519912d9726fb4fc1b42bd6777ba5e12ef076e1d98581cb2fd2086da409daf5c",
   null
  ],
  "sec/normalize/sec.company/unknown_fields": [
   "assertion",
-  "285fe10313946f0e5ede3ffc1e63d8da396bd3ad2a4830c565be382e2d37eda6"
+  "c5af1a92c4eece66f2f09c823b0f49101acc46d060a59a949a09d41e79fa238d"
  ],
  "sec/normalize/sec.company/valid": [
   "assertion",
-  "285fe10313946f0e5ede3ffc1e63d8da396bd3ad2a4830c565be382e2d37eda6"
+  "c5af1a92c4eece66f2f09c823b0f49101acc46d060a59a949a09d41e79fa238d"
  ],
  "sec/normalize/sec.submissions.person/bad_identity": [
   "deferred",

@@ -19,3 +19,7 @@ iso-3166-countries:
   code_set: iso-3166-countries
   version: '1'
   sha256: be2cac317a9cfe8f31ab7e3124f42d5d84d93aefd3789f42d1d78b1e1302f052
+itu-e164-calling-codes:
+  code_set: itu-e164-calling-codes
+  version: '1'
+  sha256: 39e7c6a442e00de0dcf90c24e82734000288a7ff38db13cb2edd325c61c9bec4
