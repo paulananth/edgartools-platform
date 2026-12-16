@@ -131,6 +131,12 @@ and is held in UTC (`2026-12-13T17:00:00+00:00`), so one instant is one input; a
    under these rules.
 3. It submits each bundle (`rules run`) and drives it to `complete`.
 
+**A load into a disposable store sources only that store's own `worker.env`** (`--stores` names its folder). A load that finds the catalog
+settings (`OPENMETADATA_URL`, `OPENMETADATA_TOKEN`) in its environment sends the run's quality results to that catalog, so sourcing
+`~/.config/bezalel/openmetadata.env` for a test load puts a disposable store's results on the real catalog's test cases. Leave those
+variables out of a test load's script and shell (`env -u OPENMETADATA_URL -u OPENMETADATA_TOKEN` when a shell holds them), and read the
+check counts from the load's own output. Only a load that is meant to publish results sources the catalog settings, and it says so first.
+
 Load a new source into a disposable store first and read the counts; Data Operations loads it into the shared store after the handoff. A
 second `load` of the same capture must find nothing to do: that is the whole repeat check, and it costs
 seconds.

@@ -165,7 +165,7 @@ For an approved provider capture already underway, follow [Watch an in-flight ca
 
 ## Load a capture
 
-One command loads a captured delivery through one source's target, from start to finish. It knows no source, target or store by name. Everything comes from the rules files and the stores folder you give it. `--capture` is a folder or `s3://bucket/prefix`, read where it is: never copy a capture to load it.
+One command loads a captured delivery through one source's target, from start to finish. It knows no source, target or store by name. Everything comes from the rules files and the stores folder you give it. `--capture` is a folder or `s3://bucket/prefix`, read where it is: never copy a capture to load it. A load sends its quality results to the catalog whenever the catalog settings are in its environment, so a test load into a disposable store never sources them ([Load](../data-onboarding/LOAD.md)).
 
 ```bash
 bezalel load \
