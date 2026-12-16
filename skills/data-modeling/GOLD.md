@@ -351,7 +351,7 @@ every view the render names exists and every link test passes, or a test still f
 | `insider_reporting_owner`: one row per accession and reporting owner. | Factless fact at the owner grain. | A joint filing names each owner once and the lines once. Joining owners to lines on the accession multiplies the lines. Keep the two facts until a source pairs a line to an owner. |
 | `adv_custody`: one row per filing and custody row. | Transaction fact of the reported amount. | The amount is the row's own measure. Adviser and custodian attributes stay on the Company dimension through the two master ids. The latest filing is a query over this fact, or a later snapshot, not a second copy of the amount. |
 | `registration_offering`: one row per accession. | Transaction fact of the cover terms stated on that report. | An accumulating snapshot waits until a requirement names the milestones of the offering. |
-| `registration_statement_line`: one row per accession, table and row. | Transaction fact of the figures that page states. | Not `company_line_item`. One is a page in a registration report; the other is a fiscal-year line item rebuilt from filed facts. |
+| `registration_balance_sheet_line`, `registration_income_statement_line` and `registration_cash_flow_line`: one row per accession, table, row and number cell. | Transaction fact of the figures that page states. | Not `company_line_item`. One is a page in a registration report; the other is a fiscal-year line item rebuilt from filed facts. |
 
 A type 2 Company dimension is the current Company until a requirement asks
 for the name as of a past business date. Aliases and non-surviving values
