@@ -7,8 +7,7 @@ from bezalel.rules import certified, files
 from tests.contracts.test_catalog_publication import CatalogServer
 from tests.support.silver_spec import a_spec
 
-ENTRY = {"approver": "data-engineering-team", "date": "2026-12-14",
-         "words": ["Certify the visit tables"], "tables": ["visit_row"]}
+ENTRY = {"date": "2026-12-14", "tables": ["visit_row"]}
 
 
 def spec(**more):
@@ -56,15 +55,14 @@ def test_a_source_with_no_certified_entry_is_not_asked_anything(tmp_path):
 
 
 @pytest.mark.parametrize("entry, message", [
-    ({**ENTRY, "approver": "Jane Doe"}, "approver"),
     ({**ENTRY, "date": "yesterday"}, "date"),
-    ({**ENTRY, "words": []}, "words"),
-    ({**ENTRY, "words": [""]}, "words"),
     ({**ENTRY, "tables": []}, "tables"),
-    ({key: value for key, value in ENTRY.items() if key != "words"}, "words"),
+    ({key: value for key, value in ENTRY.items() if key != "date"}, "holds"),
+    ({**ENTRY, "approver": "data-engineering-team"}, "holds"),      # no person or team signs a certification
+    ({**ENTRY, "words": ["Certify the visit tables"]}, "holds"),
     ({**ENTRY, "extra": 1}, "holds"),
 ])
-def test_an_entry_without_its_approver_date_words_or_tables_is_refused(tmp_path, entry, message):
+def test_an_entry_without_its_date_or_tables_or_with_an_approval_is_refused(tmp_path, entry, message):
     assert any(message in reason for reason in refused(tmp_path, entry=entry))
 
 

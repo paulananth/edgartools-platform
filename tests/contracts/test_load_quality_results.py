@@ -172,7 +172,7 @@ def test_the_report_names_a_certified_dataset_rule_that_fails_with_its_action_an
     rules = rules_with_two_checks(tmp_path)
     source = tmp_path / "sources" / "units" / "source.yaml"
     source.write_text(files.dumps({"source": "units", "owner": "data-engineering-team", "certified": {
-        "approver": "data-engineering-team", "date": "2026-12-14", "words": ["Certify the unit tables"],
+        "date": "2026-12-14",
         "tables": ["unit_share"]}}))
     summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt(
         {"share_not_negative": 3, "share_at_most_100": 0}))], [])
@@ -195,7 +195,7 @@ def test_the_report_names_a_certified_dataset_rule_that_has_no_result(tmp_path):
     rules = rules_with_two_checks(tmp_path)
     (tmp_path / "sources" / "units" / "source.yaml").write_text(files.dumps({
         "source": "units", "owner": "data-engineering-team", "certified": {
-            "approver": "data-engineering-team", "date": "2026-12-14", "words": ["Certify the unit tables"],
+            "date": "2026-12-14",
             "tables": ["unit_share"]}}))
     summary = quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "u1", receipt({"share_not_negative": 0}))], [])
 
