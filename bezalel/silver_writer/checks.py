@@ -30,7 +30,13 @@ The checks:
 - `unique`: the `columns` (one or more) never repeat a combination within the delivery; the first row of a
   combination passes and each later one fails; a row with an empty part passes. Columns that are the table's
   whole key already hold it, so the check is refused there;
-- `pattern`: `column` (a `VARCHAR` column) matches the whole of `regex`, a regular expression that compiles.
+- `pattern`: `column` (a `VARCHAR` column) matches the whole of `regex`, a regular expression that compiles;
+- `row_count`: the delivery holds from `minimum` to `maximum` rows (whole numbers). A delivery outside that fails every
+  row of it. An empty delivery has no row to fail: whether a table may be empty is its `may_be_empty`;
+- `newest`: the newest value of `column` (`DATE` or `TIMESTAMP`) is at most `days` (a whole number) before the
+  delivery's date, which is the clock unless the caller passes one; otherwise every row of the delivery fails. A
+  delivery with no value of the column passes (`not_null` reads that).
+A check on the whole delivery (`row_count`, `newest`) takes `flag` only: it cannot keep one row out.
 `in_set` reads a text column (`VARCHAR`, listed values are text) or a `BIGINT`
 column (listed values are whole numbers; every integer is `BIGINT`), compared as delivered; no check reads a
 nested column. An empty value passes every check but `reason_if_empty` and `not_null`: whether a column may be empty
@@ -44,6 +50,7 @@ may fail several), and the rows flagged and refused in all.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 import re
 from typing import Callable, NamedTuple
@@ -192,15 +199,17 @@ def _valid_pattern(item: dict, spec: dict, names: list[str], types: dict[str, st
         raise Blocked(f"Check {item['id']}: regex is a regular expression that compiles, not {item['regex']!r}") from None
 
 
-def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
-    """The delivery's rows without the rows an exception refuses, and the count of rows each check flagged or refused."""
+def run(spec: dict, rows: list[dict], today: date | None = None) -> tuple[list[dict], dict]:
+    """The delivery's rows without the rows an exception refuses, and the count of rows each check flagged or refused.
+    `today` is the delivery's date, which `newest` measures against; the clock when none is given."""
     checks = spec.get("dq_checks") or []
     if not checks:
         return rows, {}
+    today = today or datetime.now(timezone.utc).date()
     failed: list[list[str]] = [[] for _ in rows]
     counts: dict[str, int] = {}
     for item in checks:
-        fails = TEST_TYPES[item["check"]].fails(item, rows)
+        fails = TEST_TYPES[item["check"]].fails(item, rows, today)
         counts[item["id"]] = len(fails)
         for number in fails:
             failed[number].append(item["id"])
@@ -213,7 +222,7 @@ def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
     return kept, report
 
 
-def _identifier(item: dict, rows: list[dict]) -> list[int]:
+def _identifier(item: dict, rows: list[dict], today: date) -> list[int]:
     from bezalel.mdm.identifier_types import TYPES
 
     kind = TYPES[item["type"]]
@@ -221,12 +230,12 @@ def _identifier(item: dict, rows: list[dict]) -> list[int]:
             and kind.refusal(row[item["column"]])[1] is not None]
 
 
-def _in_set(item: dict, rows: list[dict]) -> list[int]:
+def _in_set(item: dict, rows: list[dict], today: date) -> list[int]:
     allowed = set(item["values"])
     return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and row[item["column"]] not in allowed]
 
 
-def _one_value(item: dict, rows: list[dict]) -> list[int]:
+def _one_value(item: dict, rows: list[dict], today: date) -> list[int]:
     groups: dict[object, list[int]] = defaultdict(list)
     for n, row in enumerate(rows):
         if not _empty(row.get(item["per"])) and not _empty(row.get(item["column"])):
@@ -241,7 +250,7 @@ def _one_value(item: dict, rows: list[dict]) -> list[int]:
     return sorted(out)
 
 
-def _not_after(item: dict, rows: list[dict]) -> list[int]:
+def _not_after(item: dict, rows: list[dict], today: date) -> list[int]:
     out = []
     for n, row in enumerate(rows):
         first, second = row.get(item["column"]), row.get(item["later"])
@@ -254,7 +263,7 @@ def _not_after(item: dict, rows: list[dict]) -> list[int]:
     return out
 
 
-def _reason_if_empty(item: dict, rows: list[dict]) -> list[int]:
+def _reason_if_empty(item: dict, rows: list[dict], today: date) -> list[int]:
     return [n for n, row in enumerate(rows) if _empty(row.get(item["column"])) == _empty(row.get(item["reason"]))]
 
 
@@ -262,7 +271,7 @@ def _decimal(value) -> Decimal:
     return value if isinstance(value, Decimal) else Decimal(str(value).strip())
 
 
-def _parts_sum_fails(item: dict, rows: list[dict]) -> list[int]:
+def _parts_sum_fails(item: dict, rows: list[dict], today: date) -> list[int]:
     total, tolerance = _bound(item, "total"), _bound(item, "tolerance")
     out = []
     for n, row in enumerate(rows):
@@ -272,21 +281,21 @@ def _parts_sum_fails(item: dict, rows: list[dict]) -> list[int]:
     return out
 
 
-def _at_least(item: dict, rows: list[dict]) -> list[int]:
+def _at_least(item: dict, rows: list[dict], today: date) -> list[int]:
     floor = _bound(item, "minimum")
     return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and _decimal(row[item["column"]]) < floor]
 
 
-def _at_most(item: dict, rows: list[dict]) -> list[int]:
+def _at_most(item: dict, rows: list[dict], today: date) -> list[int]:
     ceiling = _bound(item, "maximum")
     return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and _decimal(row[item["column"]]) > ceiling]
 
 
-def _not_null(item: dict, rows: list[dict]) -> list[int]:
+def _not_null(item: dict, rows: list[dict], today: date) -> list[int]:
     return [n for n, row in enumerate(rows) if _empty(row.get(item["column"]))]
 
 
-def _unique(item: dict, rows: list[dict]) -> list[int]:
+def _unique(item: dict, rows: list[dict], today: date) -> list[int]:
     seen, out = set(), []
     for n, row in enumerate(rows):
         combination = tuple(row.get(column) for column in item["columns"])
@@ -298,21 +307,61 @@ def _unique(item: dict, rows: list[dict]) -> list[int]:
     return out
 
 
-def _pattern(item: dict, rows: list[dict]) -> list[int]:
+def _pattern(item: dict, rows: list[dict], today: date) -> list[int]:
     found = re.compile(item["regex"])
     return [n for n, row in enumerate(rows)
             if not _empty(row.get(item["column"])) and not found.fullmatch(str(row[item["column"]]))]
+
+
+def _row_count(item: dict, rows: list[dict], today: date) -> list[int]:
+    """The delivery as a whole: when it holds too few or too many rows, every row of it fails. An empty delivery has no
+    row to count; whether a table may be empty is its `may_be_empty`."""
+    return list(range(len(rows))) if rows and not item["minimum"] <= len(rows) <= item["maximum"] else []
+
+
+def _newest(item: dict, rows: list[dict], today: date) -> list[int]:
+    """The delivery as a whole: when the newest value of the column is older than `days` before `today`, every row fails."""
+    found = [_day(row[item["column"]]) for row in rows if not _empty(row.get(item["column"]))]
+    return list(range(len(rows))) if found and (today - max(found)).days > item["days"] else []
+
+
+def _day(value) -> date:
+    return value.date() if isinstance(value, datetime) else value if isinstance(value, date) else date.fromisoformat(str(value).strip()[:10])
 
 
 def _empty(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
+def _whole(item: dict, key: str) -> int:
+    if type(item[key]) is not int or item[key] < 0:
+        raise Blocked(f"Check {item['id']}: {key} is a whole number, not below zero: {item[key]!r}")
+    return item[key]
+
+
+def _of_the_delivery(item: dict) -> None:
+    if item["on_fail"] == "exception":
+        raise Blocked(f"Check {item['id']}: {item['check']} judges the whole delivery, so it cannot keep one row out; "
+                      "use flag")
+
+
+def _valid_row_count(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    _of_the_delivery(item)
+    if _whole(item, "minimum") > _whole(item, "maximum"):
+        raise Blocked(f"Check {item['id']}: minimum is not above maximum")
+
+
+def _valid_newest(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    _of_the_delivery(item)
+    _column_in(item, types, ("DATE", "TIMESTAMP"), "a DATE or a TIMESTAMP column")
+    _whole(item, "days")
+
+
 class TestType(NamedTuple):
     """One test type: the keys it takes beside id, check, why and on_fail; what refuses it on a spec; and the rows it fails."""
     arguments: frozenset
     validate: Callable[[dict, dict, list[str], dict[str, str]], None]
-    fails: Callable[[dict, list[dict]], list[int]]
+    fails: Callable[[dict, list[dict], date], list[int]]
 
 
 TEST_TYPES: dict[str, TestType] = {
@@ -327,4 +376,6 @@ TEST_TYPES: dict[str, TestType] = {
     "not_null": TestType(frozenset({"column"}), _valid_not_null, _not_null),
     "unique": TestType(frozenset({"columns"}), _valid_unique, _unique),
     "pattern": TestType(frozenset({"column", "regex"}), _valid_pattern, _pattern),
+    "row_count": TestType(frozenset({"minimum", "maximum"}), _valid_row_count, _row_count),
+    "newest": TestType(frozenset({"column", "days"}), _valid_newest, _newest),
 }

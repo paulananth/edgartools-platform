@@ -20,7 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from bezalel.silver_writer.keyset import KeySet, missing
 from bezalel.workers import source_readings
@@ -188,7 +188,7 @@ def _recomputed_quality(identity: dict, artifacts, envelope: dict, keys: dict, s
 
     reports = []
     for artifact in _artifacts(envelope, artifacts):
-        _, report = run(spec, _rows(artifact, keys))
+        _, report = run(spec, _rows(artifact, keys), date.fromisoformat(at[:10]))
         reports.append(report)
     return _quality_observation(identity, reports, at)
 

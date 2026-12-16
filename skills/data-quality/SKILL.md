@@ -95,7 +95,7 @@ identifier type), `in_set`, `one_value` (one value per group, which carries
 a reference hierarchy's rule), `not_after` (a start is not after its end),
 `reason_if_empty` (a value is empty exactly when its reason column is filled),
 `parts_sum` (number columns add up to a total, give or take a tolerance for a filer's rounding; a row of empty or
-all-zero parts passes), `at_least` and `at_most` (a number column is not below a minimum or above a maximum), `not_null` (a column that may be empty is filled), `unique` (columns never repeat a combination within a delivery) and `pattern` (a text column matches a regular expression in full). A row failing a `flag` check lands and the
+all-zero parts passes), `at_least` and `at_most` (a number column is not below a minimum or above a maximum), `not_null` (a column that may be empty is filled), `unique` (columns never repeat a combination within a delivery), `pattern` (a text column matches a regular expression in full), `row_count` (the delivery holds a number of rows within a range) and `newest` (the newest date of a column is recent; both fail every row of the delivery and take `flag` only). A row failing a `flag` check lands and the
 landing report counts it (a DQ check adds no column to the table); `exception` keeps it out. Measure each check on the delivery first,
 with the writer's own code (`bezalel.silver_writer.checks.run`), and
 write each count in the check's comment; a check that flags rows the source
@@ -404,7 +404,7 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   default severity, scope (column, table, referential) and a threshold that
   counts the bad rows tolerated. The engine holds only generic test types; a column
   or a table name in engine code is a defect. A rule no test type carries is a new
-  test type (one generic function plus its tests), then declared in the rules.
+  test type ([how to make one](TEST-TYPES.md)), then declared in the rules.
 - **Read the column's type first.** A test type has a column type it accepts
   (`in_set` reads a text column with text values, or a `BIGINT` column with
   whole-number values, as every integer is `BIGINT`; the catalog refuses anything
@@ -418,10 +418,9 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   rules file or its code list in the reference store, and a count measured on
   the delivery goes in the comment (see above), never into the list.
 - **Order by what a defect costs.** After the test types this engine has
-  (`identifier`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`, `at_most`, `not_null`, `unique`, `pattern`), the test types that find most
+  (`identifier`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`, `at_most`, `not_null`, `unique`, `pattern`, `row_count`, `newest`), the test types that find most
   and are not built are: a date bound (a date in the future; a date order is `not_after`),
-  a row condition over columns, a second-table match, and
-  volume or freshness per delivery. Statistical drift types need a baseline run
+  a row condition over columns, and a second-table match. Statistical drift types need a baseline run
   this platform does not keep; leave them out of a first set.
 - **`one_value` has no TestGen twin.** "Within a group one value, flag the
   minority" is this engine's own test type; it carries rules such as the rows of one
