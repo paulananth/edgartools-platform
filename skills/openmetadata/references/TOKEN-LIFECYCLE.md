@@ -3,8 +3,8 @@
 The local server is pinned to OpenMetadata 2.0.7. The repository initializer
 bootstraps its local administrator and keeps the login and API token in the
 ignored repository-root `.env` file (mode `0600`). It does not print either
-secret. Read [LOCAL-SERVER.md](../LOCAL-SERVER.md#local-instance-and-private-credentials)
-before starting the service or accessing those values.
+secret. Follow [local lifecycle authorization](../LOCAL-SERVER.md#local-server)
+before initialization or credential change.
 
 ## Local bootstrap
 
