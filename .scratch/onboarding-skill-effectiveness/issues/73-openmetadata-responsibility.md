@@ -1,7 +1,7 @@
 # openmetadata: Define one responsibility
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 01, 67
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] List decisions, inputs and outputs owned here using current repository evidence. The [skill contract](../../../skills/openmetadata/SKILL.md) and [shared index](../../../skills/data-platform/OWNERSHIP.md#the-contract) name the native scope and separate outcomes. (2026-12-16 06:41 ET)
 - [x] Assign each overlapping responsibility one authoritative owner and a named handoff. Data Catalog receives matching native observations and gaps; Data Operations supplies execution evidence, not the catalog; the destination owns API reconciliation. (2026-12-16 06:41 ET)
 - [x] Demonstrate the boundary on successful publication, a partial API failure, stale objects and an unchanged second publication; link retained work rather than duplicating it. The [evidence trace](#evidence-trace) separates the observed receipts, scoped repeats and partial-failure contract. (2026-12-16 06:41 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Define OpenMetadata’s native publication responsibility](https://github.com/paulananth/edgartools-platform/pull/2741) opened with local links, skill size, checklist, timestamps and whitespace checked. (2026-12-16 06:42 ET)
 - [x] Learning → skill: [Readback and reconciliation](../../../skills/openmetadata/READBACK.md#readback-and-reconciliation-traps) checks the attempted scope after an interrupted send; it does not replay writes just to recover diagnostics. Verified against the retained HTTP 400 incident and current CLI outcome contract. (2026-12-16 06:41 ET)
 
 ## Answer
