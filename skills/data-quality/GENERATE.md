@@ -102,3 +102,20 @@ rules, and list what changed for the operator.
 - **Type.** Text that is wholly numbers or dates suggests a tighter type. It feeds the column type at onboarding.
 - **Score.** TestGen scores data as profiling share times testing share, weighted by table and column role. The platform
   reports counts and evidence; it builds no score.
+
+## 6. Profile findings that are no check
+
+A profile of a silver table proposes more than it should carry. Read each item with its rows before it becomes a check:
+
+- **No failing row** in any item: write "none found in N rows" and no check ([WORTH](WORTH.md)).
+- **`carried_value_disagrees` on an entity cut from a transaction part** (a holding's attribute that differs row by row, such as a
+  discretion or a voting right): the attribute belongs to the row, not to the entity the profiler found inside it. No check.
+- **`hierarchy_invalid` where the lower level is a measure** (a rate or an amount under a code): a measure varies by date and is no
+  level of the code. No check.
+- **`check_digit` on a table whose identifier a Security or other master owns**: the master's Dataset Contract checks it, and a silver
+  check would count the same rows twice.
+- **`placeholder` on a code column of a silver table**: the filers' own word for none (an "N/A") reached the table. The cure is nulling
+  the stand-in in the source rule ([refining-rules](../refining-rules/SKILL.md)); the check, a `stand_in`, then proves none is left.
+  Report its rows and name the rule that should null it; do not flag a stand-in the source gives on purpose.
+- **A hosted table is profiled where it lives**: `env:<VARIABLE>#<schema>.<table>` through the data-profiling skill's own command,
+  never an export script; one run for each table, each into its own private folder.
