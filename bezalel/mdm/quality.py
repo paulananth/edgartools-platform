@@ -257,8 +257,49 @@ def _standardize_address(record, args) -> list[str]:
     return [args["into"]] if fixed != upper else []
 
 
+def _phone_international(record, args) -> list[str]:
+    """A phone number written as ITU-T E.164: a plus sign and 8 to 15 digits, the first not zero. The number keeps
+    its own country code when it has a leading plus or 00; a national number takes +1 only where the record's
+    country is a North American numbering plan country (US, CA) and it has ten digits (or eleven with a leading 1).
+    A number that cannot be written so (an extension, a country that is not known) is left as filed."""
+    path = args["field"]
+    value = _get(record, path)
+    if not isinstance(value, str) or re.search(r"[A-Za-z]", value):
+        return []
+    text = value.strip()
+    digits = re.sub(r"\D", "", text)
+    if text.startswith("+"):
+        found = digits
+    elif text.startswith("00"):
+        found = digits[2:]
+    elif str(_get(record, args["country"]) or "").upper() in ("US", "CA") and (
+            len(digits) == 10 or (len(digits) == 11 and digits[0] == "1")):
+        found = digits if len(digits) == 11 else "1" + digits
+    else:
+        return []
+    written = "+" + found
+    if not re.fullmatch(r"\+[1-9]\d{7,14}", written) or written == value:
+        return []
+    _set(record, path, written)
+    return [path]
+
+
+def _cap_date_at(record, args) -> list[str]:
+    """A date later than the limit date takes the limit's value (the two are ISO 8601 dates or instants, compared by
+    their date)."""
+    path = args["field"]
+    value, limit = _get(record, path), _get(record, args["limit"])
+    day = re.compile(r"\d{4}-\d{2}-\d{2}")
+    if not (isinstance(value, str) and isinstance(limit, str) and day.match(value) and day.match(limit)):
+        return []
+    if value[:10] <= limit[:10]:
+        return []
+    _set(record, path, limit)
+    return [path]
+
+
 # The args that name a path, which `check_quality` checks.
-_PATH_ARGS = ("field", "target", "into", "name")
+_PATH_ARGS = ("field", "target", "into", "name", "country", "limit")
 
 # fix: (function, required args, the arg naming the value it corrects, kept
 # on the record as the original).
@@ -266,6 +307,8 @@ FIXES = {
     "blank_values@1": (_blank_values, {"field", "values"}, "field"),
     "name_state_marker@1": (_name_state_marker, {"name", "target"}, "target"),
     "standardize_address@1": (_standardize_address, {"field", "into"}, "field"),
+    "phone_international@1": (_phone_international, {"field", "country"}, "field"),
+    "cap_date_at@1": (_cap_date_at, {"field", "limit"}, "field"),
 }
 
 

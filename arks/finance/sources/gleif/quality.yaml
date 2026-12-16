@@ -1,10 +1,18 @@
 # Data quality for GLEIF Level 1 (company mastering ticket 22). The LEI check
 # digit is already enforced where the record is read (`identifier_formats:
 # lei`), so no check repeats it here.
-version: gleif-quality-v1
+version: gleif-quality-v2
 quality:
   gleif.level1.v1:
     fixes:
+    # Operator, 2026-12-16: "use registration date". An entity cannot be created after its LEI is registered, so a
+    # creation date later than the registration date takes the registration date (the filed value stays as the original).
+    # Measured on a tenth of the hosted Company masters: 1,179 of 244,311 pairs (56 by one day, median 750 days).
+    - id: creation_date_not_after_registration_date
+      fix: cap_date_at@1
+      args:
+        field: fields.gleif_entity_creation_date
+        limit: fields.gleif_initial_registration
     - id: standard_address
       fix: standardize_address@1
       args:
