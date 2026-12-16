@@ -174,14 +174,13 @@ def grant_tables(cur, schema, role, tables):
 def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=False, certified=None):
     key = source["variable"]
     schema, tables = exposed(exposure, source["store"], certified)
-    if not tables:  # no table of this store to read: no connection, and a reader made before loses what it could read
+    if not tables:  # no table of this store to read: no connection for a reader, and a role that could read a table loses it
         revoked = []
-        if reader_file.exists() and key in load_env(reader_file):
-            with (psycopg.connect(pg_url(owner_url(owner, source["store"])), connect_timeout=10) as connection,
-                  connection.cursor() as cur):
-                cur.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (source["role"],))
-                if cur.fetchone():
-                    revoked = grant_tables(cur, schema, source["role"], [])
+        with (psycopg.connect(pg_url(owner_url(owner, source["store"])), connect_timeout=10) as connection,
+              connection.cursor() as cur):
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (source["role"],))
+            if cur.fetchone():  # the role, not the saved file, says what can still be read
+                revoked = grant_tables(cur, schema, source["role"], [])
         return None, {"skipped": "no table of this store is Certified and states a DQ Check", "revoked": revoked}
     expected = [f"{schema}.{table}" for table in tables]
     endpoint = pg_url(owner_url(owner, source["store"]))
@@ -198,7 +197,7 @@ def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=Fals
         ) != (parsed.hostname, parsed.port, parsed.path, parsed.query, source["role"]):
             raise ValueError("Saved reader differs from the selected source or role")
         try:
-            return saved[key], verify(saved[key], expected, plain_loopback)
+            return saved[key], {**verify(saved[key], expected, plain_loopback), "revoked": []}
         except (psycopg.OperationalError, ValueError):
             # A previous transaction may have rolled back after the local save, or the list of tables changed since: grant again.
             pass

@@ -61,7 +61,7 @@ schema would then be readable. The provisioning command proves the effective gra
 the statement statistics, are not counted). A reader file left by an earlier deployment that names another instance is set aside, kept,
 not adopted. With `--certified` the reader holds only the tables a source's Certified entry signs off (inside the ceiling): a table whose
 certification is withdrawn is revoked on the next run, which reports it as `revoked`; reads stop at once, and what AutoOntology imported of it stays
-until its catalog is reset. A missing reader is provisioned by
+until its catalog is reset. The role says what it can still read, so a lost reader file does not stop the revoking. A missing reader is provisioned by
 the committed script through the original private migration-role file; it is
 not a reason to ask for sampling authorization again or give AutoOntology a
 worker/owner login. Existing application accounts and grants are preserved.

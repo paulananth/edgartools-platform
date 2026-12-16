@@ -31,9 +31,18 @@ def test_the_reader_is_granted_the_tested_tables_only(tmp_path):
     assert readers.exposed(path, "silver") == ("silver", ["tested_visit"])
 
 
-def test_a_store_with_no_tested_table_gets_no_reader(tmp_path):
+def test_a_store_with_no_tested_table_gets_no_reader(tmp_path, monkeypatch):
     path = exposure(tmp_path, "tested_visit", "bare_visit")
-    (tmp_path / "sources").mkdir(exist_ok=True)
+
+    class NoRole:  # a database whose reader role does not exist: nothing to revoke
+        def __enter__(self): return self
+        def __exit__(self, *error): return False
+        def cursor(self): return self
+        def execute(self, *query): pass
+        def fetchone(self): return None
+
+    monkeypatch.setattr(readers, "owner_url", lambda owner, store: "postgresql://owner@localhost/invented")
+    monkeypatch.setattr(readers.psycopg, "connect", lambda *args, **kwargs: NoRole())
 
     assert readers.exposed(path, "mdm") == ("mdm", [])
     assert readers.provision({"variable": "MDM_DATABASE_URL", "role": "invented_reader", "store": "mdm"}, {}, tmp_path / "reader.env",
