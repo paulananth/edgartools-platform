@@ -282,6 +282,7 @@ Keep configuration, send and confirmation as three separate facts (`<rules>` is 
 3. `bezalel rules catalog check --root <rules>` repeats the readback
    independently and is read-only. A matching readback is required before
    calling the checked scope confirmed.
+   A publish that stops on an HTTP error: [READBACK.md](READBACK.md) says how to find the failing request.
 
 The CLI writes one concise status line to stderr and structured JSON to stdout.
 For an interactive terminal, append `>/dev/null` to show only the status line;
