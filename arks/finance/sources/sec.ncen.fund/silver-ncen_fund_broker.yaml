@@ -77,7 +77,7 @@ load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_fund
 dq_checks:
-- id: broker_lei_stand_in
+- id: broker_lei_is_given_not_na
   check: stand_in
   column: broker_lei
   values:
@@ -86,7 +86,7 @@ dq_checks:
   why: >-
     A filing writes N/A where its broker has no LEI; the row lands flagged and is counted apart from a mistyped LEI, so a
     steward sees how many have none (completeness).
-- id: broker_lei_shape
+- id: broker_lei_is_18_letters_or_digits_then_2_digits
   check: identifier
   column: broker_lei
   type: lei
@@ -98,7 +98,7 @@ dq_checks:
     A filing names its broker by LEI. A value that is not shaped like an LEI and is not the N/A stand-in, such as another
     identifier typed in its place, cannot join that legal entity; the row lands flagged for a steward and is never
     refused (validity).
-- id: broker_lei_check_digit
+- id: broker_lei_last_2_digits_match_the_other_18
   check: identifier
   column: broker_lei
   type: lei

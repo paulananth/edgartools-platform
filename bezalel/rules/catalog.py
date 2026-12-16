@@ -919,9 +919,10 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
 
 
 def _rule_text(kind: str, rule: dict, version: str, path: str) -> str:
-    parts = ["Correction, not a check. It changes a value. It is not a test result."
-             if kind == "fix" else
-             "Configured check. The catalog stores the definition only. It does not record a pass or a fail."]
+    parts = [str(rule["why"])] if rule.get("why") else []
+    parts.append("Correction, not a check. It changes a value. It is not a test result."
+                 if kind == "fix" else
+                 "Configured check. The catalog stores the definition only. It does not record a pass or a fail.")
     parts.append(f"Id `{rule.get('id')}`.")
     if rule.get("test"):
         parts.append(f"Test `{rule['test']}`.")
@@ -933,8 +934,6 @@ def _rule_text(kind: str, rule: dict, version: str, path: str) -> str:
         parts.append(f"Column `{rule['column']}`.")
     if rule.get("on_fail"):
         parts.append(f"On fail: {rule['on_fail']}.")
-    if rule.get("why"):
-        parts.append(str(rule["why"]))
     if rule.get("args"):
         parts.append("Arguments: " + json.dumps(rule["args"], sort_keys=True, ensure_ascii=False))
     if version:
