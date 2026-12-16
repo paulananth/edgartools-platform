@@ -18,7 +18,8 @@ A replace import updates terms and column attributes only, so a changed table or
 
 ## Parts
 
-- [ ] Find a tested update path for a table or column description
-- [ ] Build the feed (the model file of the Certified tables' definitions)
+- [ ] Find a tested update path for a table or column description. Found in the v1.4.0 source: `PATCH /api/nodes/{node_id}` with `description` (an import never changes an existing table or column description); not yet run on a throwaway stack
+- [x] Build the feed (the model file of the Certified tables' definitions): `skills/auto-ontology/scripts/catalog-feed.py` plans with no request from an export and the inventory (tests/contracts/test_autoontology_feed.py, 5 pass; failed before: no script) (2026-12-16 13:50 ET)
+- [ ] Qualify the feed on a throwaway v1.4.0 stack: import `model.yaml` with `replace`, apply `patches.json`, read back with `POST /api/model/export`
 - [ ] Start the operator's AutoOntology stack on v1.4.0 after the operator checks its `.env`
-- [ ] Learning → skill: name the skill line this changes, or write "none"
+- [x] Learning → skill: `skills/auto-ontology/SKILL.md`, "Feed definitions" (the plan command, the patch route, and the report) (2026-12-16 13:50 ET)
