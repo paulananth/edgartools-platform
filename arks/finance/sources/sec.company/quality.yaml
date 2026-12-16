@@ -2,7 +2,7 @@
 # Fixes run first, then checks, on each record before the merge. A fix keeps
 # the original on the record; `withhold` keeps a value but no matching rule
 # uses it; `exception` sets the record aside without stopping the run; `flag` only counts.
-version: sec-company-quality-v1
+version: sec-company-quality-v2
 quality:
   sec.company.v1:
     fixes:
@@ -20,6 +20,14 @@ quality:
       args:
         name: fields.name
         target: fields.state_of_incorporation
+    # Operator, 2026-12-16: "use International documented format". A phone is written as ITU-T E.164 (+, country code,
+    # number). Measured on a tenth of the hosted Company masters (2,564 phones): 2,211 are rewritten; the other 353 are
+    # national numbers of a country whose calling code the rules do not hold, left as filed and counted below.
+    - id: phone_to_international_format
+      fix: phone_international@1
+      args:
+        field: fields.phone
+        country: fields.address.country
     - id: standard_address
       fix: standardize_address@1
       args:
@@ -53,6 +61,16 @@ quality:
         - NATIONAL REGISTERED AGENTS
         - COGENCY GLOBAL
         - INCORP SERVICES
+    - id: phone_is_in_international_format
+      test: pattern@1
+      value: fields.phone
+      on_fail: flag
+      why: >-
+        A phone that is not a plus sign, a country code and the number cannot be matched with the same number written
+        another way. After the fix, a national number of a country whose calling code is not held stays as filed; it merges
+        and is flagged for a steward (validity).
+      args:
+        regex: '\+[1-9]\d{7,14}'
     - id: category_holds_no_html_tags
       test: pattern@1
       value: fields.category
