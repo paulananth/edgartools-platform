@@ -39,6 +39,8 @@ operator; the platform check that carries it is named, or "new test type" when t
 | A date column whose minimum is plain and no date lies ahead | a lower bound; not in the future | a lower bound is `at_least` and an upper bound `at_most` on a number column; a date bound and "not in the future" are a new test type when a rule needs one (`not_after` compares two columns of a row) |
 | One distinct value in every recent profile | the column is constant | `in_set` with one value |
 | A profile that shows every row kept (a cumulative table) | the row count never falls | per-delivery evidence (`records`), see [MDM execution evidence](SKILL.md#mdm-execution-evidence) |
+| Earlier deliveries of one size, within a narrow band | the delivery's size stays in the band | `row_count` with the band's minimum and maximum, from the counted deliveries |
+| Earlier deliveries always hold a date within a few days of their own | the newest date is recent | `newest` with that number of days, from the profile |
 | A placeholder word, a run of filler characters or an empty string in text | a stand-in the column must not hold | `placeholder@1` or the fix `blank_values@1` |
 | 20 or fewer distinct values with variant spellings | one definitive code list | `in_reference@1` on the code set |
 
