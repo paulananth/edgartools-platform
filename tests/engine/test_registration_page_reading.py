@@ -101,3 +101,12 @@ def test_a_heading_with_an_abbreviated_month_and_a_single_digit_day_gives_its_da
     tables = read(page)
     ends = {row["amount"]: row["period_end"] for name in ("balance_sheet_number_1", "balance_sheet_number_2") for row in tables[name]}
     assert ends == {"9000": "2025-09-05", "8000": "2024-03-31"}
+
+
+def test_two_cells_of_one_row_with_the_same_amount_and_no_stated_heading_are_two_rows():
+    page = ("<html><body><p>CONSOLIDATED BALANCE SHEETS</p><table><tr><td></td><td>Actual</td><td>Pro forma</td></tr>"
+            "<tr><td>Total assets</td><td>5</td><td>5</td></tr></table></body></html>")
+    tables = read(page)
+
+    rows = [(n, row["cell_number"], row["period_heading"], row["amount"]) for n in range(1, 5) for row in tables[f"balance_sheet_number_{n}"]]
+    assert rows == [(1, 1, "not stated", "5"), (2, 2, "not stated", "5")]

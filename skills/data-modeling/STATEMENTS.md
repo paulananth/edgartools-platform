@@ -24,8 +24,8 @@ or the cells of a page. The design follows from the naming rule: a column is nam
 | Amount | One signed number: brackets are a minus, no commas. An exact decimal |
 | Unit | A currency or share unit only when the source states it; never assumed |
 
-The key is the filing, the place, the period heading and the amount, so numbers with no stated heading on one row keep apart. A key
-never holds a position count when the data holds a heading for it.
+The key is the filing and the place: the table, the row and the number's place among the row's cells. A value never belongs to a key, so
+two cells of one row with the same heading and the same amount are two rows.
 
 ## Profile before modeling
 
