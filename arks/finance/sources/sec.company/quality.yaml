@@ -53,6 +53,16 @@ quality:
         - NATIONAL REGISTERED AGENTS
         - COGENCY GLOBAL
         - INCORP SERVICES
+    - id: category_holds_no_html_tags
+      test: pattern@1
+      value: fields.category
+      on_fail: flag
+      why: >-
+        SEC's filer category sometimes arrives with the page's line breaks (a "<br>" between its parts), so one category
+        reads as several words joined by markup and cannot be grouped or filtered; the record merges and is flagged for a
+        steward (validity).
+      args:
+        regex: "[^<>]*"
     - id: street_not_placeholder
       test: placeholder@1
       value: matching.address.street
