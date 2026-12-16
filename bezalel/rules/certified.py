@@ -14,6 +14,8 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+from bezalel.silver_writer import spec as spec_module
+
 from . import files
 
 ENTRY = {"approver", "date", "words", "tables"}
@@ -126,6 +128,8 @@ def _parts(table: str, spec: dict, landed: set[str]) -> list[str]:
             reasons.append(f"{table}.{column['name']} has no sensitivity label")
     if table not in landed:
         reasons.append(f"{table} has no lineage: no target of this source lands it")
-    if not spec.get("dq_checks"):
-        reasons.append(f"{table} has no quality rule")
+    if spec.get("dq_review") is not None:
+        reasons += [f"{table}: {problem}" for problem in spec_module.review_problems(spec["dq_review"])]
+    elif not spec.get("dq_checks"):
+        reasons.append(f"{table} has no quality rule: state a check, or a review of its profile (dq_review)")
     return reasons
