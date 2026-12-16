@@ -55,7 +55,7 @@ Three different facts, kept as different tags:
 - A processing layer says which plan database holds it.
 - A certification says how finished that store is. Gold certifies the master
   and reference stores. Silver certifies the prepared store. A captured source
-  dataset stays uncertified. A steward's sign-off on one dataset is a
+  dataset stays uncertified. The rules' sign-off of one dataset is a
   fourth fact, **Certified** (`CONTEXT.md`): a separate tag, never the
   certification field. Gold is not a layer and not a
   subject. How a destination stores that certification is in the

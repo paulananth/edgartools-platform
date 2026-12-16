@@ -1,11 +1,9 @@
-"""A source's Certified entry: a steward's sign-off of its silver tables, refused unless each holds all five parts of a
+"""A source's Certified entry: the rules' sign-off of its silver tables, refused unless each holds all five parts of a
 Governed Dataset (CONTEXT.md): a business description, an owner, a sensitivity label on each field, lineage from its
 source, and quality rules; and unless the table is inside the exposure ceiling.
 
     certified:
-      approver: <team>          # the steward's team or role, never a person (the rules are public)
       date: "2026-12-14"
-      words: [the steward's approval words]
       tables: [the silver tables signed off]
 """
 
@@ -18,7 +16,7 @@ from bezalel.silver_writer import spec as spec_module
 
 from . import files
 
-ENTRY = {"approver", "date", "words", "tables"}
+ENTRY = {"date", "tables"}
 CEILING = Path("destination") / "authorised_data_sharing.yaml"
 
 
@@ -55,15 +53,10 @@ def _form(entry) -> list[str]:
     if not isinstance(entry, dict) or set(entry) != ENTRY:
         return [f"certified holds {', '.join(sorted(ENTRY))} only"]
     reasons = []
-    if not isinstance(entry["approver"], str) or not files.OWNER.fullmatch(entry["approver"]):
-        reasons.append("certified approver is a team or role name of lowercase letters, digits and hyphens")
     try:
         date.fromisoformat(entry["date"])
     except (TypeError, ValueError):
         reasons.append("certified date is a day as YYYY-MM-DD")
-    words = entry["words"]
-    if not isinstance(words, list) or not words or not all(isinstance(w, str) and w.strip() for w in words):
-        reasons.append("certified words are the steward's approval words, at least one")
     names = entry["tables"]
     if not isinstance(names, list) or not names or not all(isinstance(t, str) and t for t in names):
         reasons.append("certified tables name the silver tables signed off, at least one")

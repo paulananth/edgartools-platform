@@ -15,11 +15,11 @@ A destination never authors a definition.
 | Lineage from the source | Onboarding, through the source and target declarations | the source and pipeline rules | yes |
 | Quality rules | Profiling proposes each rule with its failing-row count; [Data Quality](../data-quality/SKILL.md) chooses the checks ([from a profile](../data-quality/GENERATE.md)); Onboarding applies them | `dq_checks:` in `quality.yaml` for mastered records and source contracts, and in the silver spec for silver tables | partly: some parts have none |
 | Quality results | the load, in its land and merge steps; the publish after the load posts them ([Data Operations](../data-operations/SKILL.md)) | the Bookkeeping receipts | **no.** The publish is a step to run, and a rule with no result does not fail any proof |
-| Certified | the rules: a `certified` entry at the top of the source's `source.yaml` (approver, date, approval words, the silver tables) | the `governance.Certified` tag on those tables, read back | **no.** The Gold or Silver store mark is a different field and stays |
+| Certified | the rules: a `certified` entry at the top of the source's `source.yaml` (date, the silver tables) | the `governance.Certified` tag on those tables, read back | **no.** The Gold or Silver store mark is a different field and stays |
 
 **A table AutoOntology reads must state a DQ Check, or a review of its profile** (`dq_review`: the day it was profiled, its rows and `findings: 0`; no person signs it, the profile's measurements do; operator, 2026-12-16: no expiry, and AutoOntology or a skill starts the next profile) (operator, 2026-12-14: "Anything table exposed to auto ontology must have a test"; "Hold the tested ones, list the rest"): the exposure manifest counts the `dq_checks` each table's requirement spec states, AutoOntology's connection holds only the tables with one, and its configure report lists the tables it left out (`left_out`); a manifest with no tested table is refused. **Only a Certified dataset reaches the semantic layer.** The exposure list (`destination/authorised_data_sharing.yaml`) stays
-the ceiling on what may leave the stores. A failing rule on a Certified dataset is reported after each load; a steward
-withdraws certification by changing the rules file, and the semantic layer's reads stop.
+the ceiling on what may leave the stores. A failing rule on a Certified dataset is reported after each load; certification
+is withdrawn by changing the rules file, and the semantic layer's reads stop.
 
 **Definitions are written once, in the rules.** A semantic layer that writes its own descriptions with a model keeps them
 as proposals until the inventory's definition replaces them. A change to a definition goes through Refining Rules and

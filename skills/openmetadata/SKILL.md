@@ -87,7 +87,7 @@ MDM, RDM and silver are processing layers, not subject domains ([data-catalog](.
 domain named after a layer.
 
 `rules catalog publish` writes these domains, glossaries, the Gold and
-Silver certifications (the certification field holds only that store mark; a steward's sign-off on one dataset is **Certified**, a separate tag), and the data products `sources/catalog-products.yaml` declares. A product's domain
+Silver certifications (the certification field holds only that store mark; the rules' sign-off of one dataset is **Certified**, a separate tag), and the data products `sources/catalog-products.yaml` declares. A product's domain
 must be a domain of every asset it contains. Assets are added after the
 product exists. Input ports are a second assignment, not the asset list.
 Add them with `PUT /api/v1/dataProducts/{name}/inputPorts/add` and the same

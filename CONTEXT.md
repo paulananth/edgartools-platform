@@ -291,8 +291,8 @@ A dataset that entered through Bezalel and holds all five: a business descriptio
 _Avoid_: Governed meaning only described, a dataset exposed before it is certified, a catalog entry with no quality result
 
 **Certified**:
-A Governed Dataset a steward has signed off, with the approver, the date and the approval words recorded in its rules. It is the gate to the semantic layer: the semantic layer reads only Certified datasets, and losing the sign-off stops those reads. It is not the Gold or Silver mark, which says how finished a store is.
-_Avoid_: certification for the steward's sign-off where it can be read as the Gold or Silver mark
+A Governed Dataset the rules sign off, with the date recorded in its rules and no approver: the five parts it holds are the gate. It is the gate to the semantic layer: the semantic layer reads only Certified datasets, and losing the sign-off stops those reads. It is not the Gold or Silver mark, which says how finished a store is.
+_Avoid_: certification for the Certified sign-off where it can be read as the Gold or Silver mark
 
 **DQ Check**:
 A rule that every row of a silver table, or every record of a mastered kind, should satisfy: a record key that finds its master, an identifier that passes its check digit, one country for one LEI. Its failure action says whether a failing row is flagged, refused or held for a steward. A load runs every DQ check and records how many rows failed each; it adds no column to the table, and the register of DQ checks and their results is shown in OpenMetadata.
