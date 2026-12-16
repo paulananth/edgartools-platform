@@ -110,15 +110,27 @@ def _classified(kinds: dict, code: str) -> set[str]:
     return read - {None}
 
 
+def _identifier_words(root: Path) -> dict[str, str]:
+    """What each identifier is, in its own rules file's words (`identifiers/*.yaml`), by identifier name; the
+    short name a dataset uses (`cik`) also finds its `sec_` file."""
+    words = {}
+    for path in sorted((Path(root) / "identifiers").glob("*.yaml")):
+        body = files.load(path) or {}
+        if body.get("identifier") and body.get("description"):
+            words[body["identifier"]] = str(body["description"])
+    return {**{name.removeprefix("sec_"): text for name, text in words.items() if name.startswith("sec_")}, **words}
+
+
 def _dataset(source: str, code: str, contract: dict, kinds: list[str], fills: dict[str, set],
-             classified: set[str]) -> tuple[dict, list[dict]]:
+             classified: set[str], identifier_words: dict[str, str] | None = None) -> tuple[dict, list[dict]]:
     """A dataset's table, and its lineage to each kind it fills. `fills`:
     kind -> the fields the merge takes from this dataset (`winners`)."""
     adapter = contract.get("adapter") or {}
     uses: dict[str, list[str]] = defaultdict(list)  # source path -> what it is used for
     to_field: dict[str, list[str]] = defaultdict(list)  # MDM field -> source paths
     for ident, path in (adapter.get("identifiers") or {}).items():
-        uses[path].append(f"Identifier `{ident}`")
+        what = (identifier_words or {}).get(ident)
+        uses[path].append(f"Identifier `{ident}`" + (f" ({what.rstrip('.')})" if what else ""))
     for path in adapter.get("record_key") or []:
         uses[path].append("Record key")
     for section, used in (("fields", "MDM field"), ("matching", "Matching only")):
@@ -260,8 +272,10 @@ def _profiles(root: Path) -> tuple[list[dict], list[dict], list[dict]]:
                        + (" (published)" if known["existing"] else
                                                                  " (proposed: a draft until approved in RDM)")
                        + f": {known['codes']} codes when profiled. Used by " + ", ".join(sorted(known["columns"])) + ".",
-                       "columns": [{"name": "code", "dataType": TEXT, "description": "The code."},
-                                   {"name": "label", "dataType": TEXT, "description": "What the code means."}]})
+                       "columns": [{"name": "code", "dataType": TEXT,
+                                    "description": f"A code of `{name}`, as the source writes it; a column that names this code set holds one of these."},
+                                   {"name": "label", "dataType": TEXT,
+                                    "description": f"The words that say what a `{name}` code means, as the code set gives them."}]})
         shown = {_table_name(table): {c["name"] for c in table["columns"]} for table in tables}
         for at in sorted({table for table, _ in used_by[name]}):
             mapped = sorted(column for table, column in used_by[name] if table == at and column in shown.get(at, ()))
@@ -991,6 +1005,7 @@ def plan(root: Path | None = None) -> dict:
     by_kind = winners(policy, root, bodies)
     schemas, tables, lineage = [], [], []
     profiles = _profiles_of(root)
+    identifiers = _identifier_words(root)
     silver_schemas, profiled, profiled_lineage = _profiles(root)
     tables += profiled
     lineage += profiled_lineage
@@ -1034,7 +1049,7 @@ def plan(root: Path | None = None) -> dict:
             fills = {kind: {f for f, (sources, _) in by_field.items() if code in sources}
                      for kind, by_field in by_kind.items()}
             table, edges = _dataset(source, code, contract, _kinds(contract.get("adapter") or {}, set(kinds)),
-                                    fills, _classified(kinds, code))
+                                    fills, _classified(kinds, code), identifiers)
             tables.append(table)
             lineage += edges
     for kind, rules in sorted(kinds.items()):
