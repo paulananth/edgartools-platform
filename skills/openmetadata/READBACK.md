@@ -137,10 +137,7 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
 
 ## Service links
 
-One database service, `edgartools-rules`, holds every table, so a link between it and a PipelineService says
-nothing. OpenMetadata derives those links (source `ChildAssets`) on every lineage write, even a repeated one:
-`rules catalog publish` removes them as its last step and `rules catalog check` reports any that remain. Run publish
-after anything else that writes lineage under this catalog. The lineage page reads the server's search index: delete
-one link at a time and wait for `GET /api/v1/lineage/getPlatformLineage?view=service` to drop it, since back-to-back
-deletes leave the page showing links that are no longer stored. Deleting a service link leaves the entity lineage as
-it is.
+OpenMetadata derives a link (source `ChildAssets`) between the database service `edgartools-rules` and each PipelineService on every
+lineage write under them. They reflect what is stored, so `rules catalog publish` keeps them and `rules catalog check` does not
+report them. Nothing a publish does deletes a lineage link of the catalog's own; it removes only the objects the plan no longer
+names.

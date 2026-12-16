@@ -1579,55 +1579,6 @@ def _verify_owner(team: str | None, actual, where: str, call: Call, differences:
         differences.append(f"{where}.owners: differs")
 
 
-def _service_links(plan: dict, graph: dict) -> list[tuple[dict, dict]]:
-    """The links of a lineage graph, each as (from, to), between our database service and our pipeline services.
-    The server adds them on every lineage write under them. One database service holds every table, so each
-    pipeline service points at it and back, which tells a steward nothing."""
-    held = graph.get("nodes") or []
-    held = list(held.values()) if isinstance(held, dict) else held
-    nodes = {node["id"]: node for node in (item.get("entity", item) for item in [*held, graph.get("entity") or {}])
-             if node.get("id")}
-    database = plan["service"]["name"]
-    ours = {service["name"] for service in plan.get("pipeline_services") or []}
-    links = []
-    for side in ("upstreamEdges", "downstreamEdges"):
-        edges = graph.get(side) or []
-        for edge in edges.values() if isinstance(edges, dict) else edges:
-            ends = [edge.get("fromEntity"), edge.get("toEntity")]
-            ends = [nodes.get(end.get("id") if isinstance(end, dict) else end) for end in ends]
-            if all(ends):
-                names = {end.get("name") for end in ends}
-                if database in names and names - {database} <= ours and len(names) == 2:
-                    links.append((ends[0], ends[1]))
-    return links
-
-
-def _stored_service_links(plan: dict, call: Call) -> list[tuple[dict, dict]]:
-    graph = call("GET", "/lineage/databaseService/name/" + escape(plan["service"]["name"], safe=""),
-                 params={"upstreamDepth": 1, "downstreamDepth": 1}) or {}
-    return _service_links(plan, graph)
-
-
-def _shown_service_links(plan: dict, call: Call) -> list[tuple[dict, dict]]:
-    """The links the lineage page's service view shows: it reads the server's search index, not the stored links."""
-    return _service_links(plan, call("GET", "/lineage/getPlatformLineage", params={"view": "service"}) or {})
-
-
-def _remove_service_links(plan: dict, call: Call) -> int:
-    """Delete the service links one at a time, each only after the page has dropped the one before it: the server
-    updates its search index later, and back-to-back deletes lose all but some of those updates."""
-    links = _stored_service_links(plan, call)
-    for source, target in links:
-        call("DELETE", f"/lineage/{source['type']}/{source['id']}/{target['type']}/{target['id']}")
-        for _ in range(20):
-            if (source["id"], target["id"]) not in {(a["id"], b["id"]) for a, b in _shown_service_links(plan, call)}:
-                break
-            time.sleep(0.5)
-        else:
-            raise CatalogError(f"The lineage page still shows {source['name']} -> {target['name']}: publish again")
-    return len(links)
-
-
 def _pipeline_projection_differences(plan: dict, call: Call, tables: set[str],
                                      statuses: dict[str, dict] | None = None) -> list[str]:
     differences = []
@@ -2000,7 +1951,6 @@ def publish(plan: dict, call: Call, draft_terms: bool = False, results: dict | N
         removed["pipelines"] = removed.get("pipelines", 0) + len(old_pipelines)
     if draft_terms:
         _draft_terms(plan, call)
-    removed["service_lineage"] = _remove_service_links(plan, call)  # last: a lineage write brings them back
     return {"service": service, "tables": len(plan["tables"]), "lineage": len(plan["lineage"]),
             "pipelines": len(pipeline_ids), "quality_results_sent": quality_results_sent, "removed": removed}
 
@@ -2052,10 +2002,6 @@ def verify(plan: dict, call: Call, results: dict | None = None) -> dict:
     if (retired_service
             and call("GET", "/services/pipelineServices/name/" + escape(retired_service, safe="")) is not None):
         differences.append("retired pipeline service remains: " + retired_service)
-    differences.extend(sorted({f"{source['name']} -> {target['name']}: service link remains, publish again"
-                               for source, target in _stored_service_links(plan, call)
-                               + _shown_service_links(plan, call)}))
-
     for name, table_id in identifiers.items():
         graph = call("GET", "/lineage/table/name/" + escape(name, safe=""),
                      params={"upstreamDepth": 1, "downstreamDepth": 0}) or {}
