@@ -5,11 +5,16 @@ description: Write and read this platform's catalog on OpenMetadata. Use before 
 
 # OpenMetadata
 
-This is the only place for OpenMetadata implementation. Business meaning, the
-subject domains, the glossary words, and what a relationship type is stay in
-the data-catalog skill. This skill says how that meaning is stored on
-OpenMetadata 2.0.7. Normal publication uses `rules catalog publish`; scoped
-repair of unsupported metadata relationships follows the procedure below.
+OpenMetadata owns native object mapping, authorized publication and
+reconciliation of its owned scope. Take the [Data Catalog contract](../data-catalog/SKILL.md#decisions-artifacts-and-handoffs),
+the selected Rules revision and authorized destination scope. Use verified
+run or quality evidence from [Data Operations](../data-operations/SKILL.md)
+only for the status or result being published.
+
+Return separate plan, send and native readback outcomes, including gaps.
+Data Catalog decides business meaning and completeness; this skill confirms
+only what the API shows. Source execution and catalog server lifecycle stay
+with their owners.
 
 The `/lineage` page is the service view. It is not the platform architecture
 diagram: that page names Capture, Bookkeeping, workers, MDM, Silver and Gold.
@@ -268,52 +273,37 @@ Read [READBACK.md](READBACK.md) before trusting any read from the API as proof o
 
 ## Operator outcome report
 
-Keep configuration, send and confirmation as three separate facts (`<rules>` is `install/rules`, made by
-`bezalel ark assemble`; the command refuses a core-only folder):
+Keep plan, send and confirmation separate. `<rules>` is `install/rules`,
+made by `bezalel ark assemble`; a core-only folder is refused.
 
-1. `bezalel rules catalog plan --root <rules>` describes the configured
-   inventory and makes no API request. Count domains, glossaries, terms,
-   tables, products, quality definitions/cases, pipelines, PipelineServices and
-   each lineage family from this plan.
-2. `bezalel rules catalog publish --root <rules>` sends the plan and
-   reconciles only its owned scope, then runs a readback. Its report keeps the
-   send and confirmation stages distinct. A successful HTTP response alone
-   does not confirm publication.
-3. `bezalel rules catalog check --root <rules>` repeats the readback
-   independently and is read-only. A matching readback is required before
-   calling the checked scope confirmed.
-   A publish that stops on an HTTP error: [READBACK.md](READBACK.md) says how to find the failing request.
+1. `bezalel rules catalog plan --root <rules>` emits the configured inventory
+   as JSON without an API request.
+2. `bezalel rules catalog publish --root <rules>` reconciles authorized,
+   owned metadata, then reads it back. A write acknowledgment is not proof.
+3. `bezalel rules catalog check --root <rules>` independently reads it back
+   without writing. Confirm only the matching dimensions on that revision.
 
-The CLI writes one concise status line to stderr and structured JSON to stdout.
-For an interactive terminal, append `>/dev/null` to show only the status line;
-leave stdout available when an automation needs the JSON. A plan's JSON includes
-the full configured catalog and can be thousands of lines.
+The CLI reports status on stderr and structured JSON on stdout. Keep
+**pending** for plan only, **failed** when a send was prevented or rejected,
+**partial** for uncertain writes, failed readback or drift, and **confirmed**
+only for matching readback. Report the failed stage, short cause, confirmed
+write-request count when available, and next action. Follow
+[READBACK.md](READBACK.md#readback-and-reconciliation-traps) for partial
+failure; check the attempted scope before another authorized write.
+Do not infer created or updated object counts from requests or plan totals.
+Name the destination without exposing credentials, queries or raw responses.
 
-Use **pending** for plan-only work, **partial** when a send may have occurred
-but confirmation is absent or an API request/readback reports failure or drift,
-**failed** when planning or configuration prevented a publish attempt, and
-**confirmed** only when
-the relevant native readback matches.
-For failures, name the stage, give a short cause, and state the next action.
-Show the destination as scheme and host only. Never include user info, tokens,
-query strings, or raw response bodies in an operator report.
-Plan counts and confirmation apply only to the exact rules revision checked. After
-a rebase or rules change, rerun plan and check; a previously confirmed catalog can
-be stale against the newer configuration.
+`check` covers the service, databases, schemas, tables, Pipelines and tasks,
+and native pipeline and table lineage. It does not confirm every glossary,
+domain, product, quality or annotation field. Use the relevant native GET
+for uncovered requirements or report them unverified. Report back to
+[Data Catalog](../data-catalog/SKILL.md#report-publication-as-separate-outcomes)
+for semantic completeness. Use [Pipeline execution boundary](#pipeline-execution-boundary)
+for the separate publication and readback of verified run status.
 
-The current CLI does not provide trustworthy per-object created-versus-updated
-counts; do not infer these from plan counts or a successful PUT. Mark them
-unavailable unless a later publisher receipt or API evidence distinguishes
-them. The structured `publish` result reports configured counts, the publisher
-response and removals separately from readback. The current `check` verifies the
-service, database and schema inventory, tables, Pipelines (including tasks),
-native Pipeline-to-table lineage and table-to-table lineage. It does not verify
-every domain/glossary association, product membership/input port, quality
-object, domain-lineage edge, Pipeline run status, or every table annotation.
-The separate `rules catalog status --bookkeeping-run` command verifies the
-latest Bookkeeping outcome on its target Pipeline. Do not describe the entire
-catalog as confirmed from `check` alone; read the missing objects through the
-native API and report any remaining gap as unverified until CLI coverage exists.
+Repeat plan and readback for a changed Rules revision. Reuse evidence only
+when the Rules and checked destination scope are unchanged. If current
+state is uncertain, use read-only check; do not resend just to recover proof.
 
 Do not create a shared glossary, a domain named `Shared`, or a `Shared` tag.
 
