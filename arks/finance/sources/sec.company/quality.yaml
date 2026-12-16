@@ -21,10 +21,8 @@ quality:
         name: fields.name
         target: fields.state_of_incorporation
     # Operator, 2026-12-16: "use International documented format". A phone is written as ITU-T E.164 (+, country code,
-    # number). The country's calling codes come from the pinned ITU-T E.164 code set (operator, 2026-12-16: "Approved
-    # don't ask permission for reference data load"). Measured on a tenth of the hosted Company masters (2,564 phones):
-    # 2,440 are rewritten, 229 of them because the country's own calling code leads the digits; the other 124 are
-    # national numbers with a trunk prefix or an extension, left as filed and counted below.
+    # number); the country's calling codes come from the pinned ITU-T E.164 code set. A number that carries no calling
+    # code (a national number with a trunk prefix, an extension) is left as filed and counted below.
     - id: phone_to_international_format
       fix: phone_international@1
       args:

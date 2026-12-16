@@ -82,3 +82,19 @@ def test_a_date_that_is_not_later_is_left_alone(created, registered):
 def test_both_blocks_are_accepted():
     quality.check_quality(PHONE)
     quality.check_quality(DATES)
+
+
+def test_a_wrong_pin_hash_refuses_the_fix():
+    block = {"version": "t-v1", "fixes": [{"id": "phone_to_e164", "fix": "phone_international@1", "args": {
+        "field": "fields.phone", "country": "fields.address.country", "table": CODES, "sha256": "0" * 64}}]}
+
+    with pytest.raises(quality.QualityError):
+        quality.apply(block, {"phone": "852 2345 6789", "address": {"country": "HK"}}, {})
+
+
+@pytest.mark.parametrize("filed", ["852 2345 6789 0123 4567", "852 234"])  # 19 digits; 6 digits after the code is too short
+def test_a_number_longer_than_15_digits_or_too_short_is_left_as_filed(filed):
+    result, value = phone(filed, "HK")
+
+    assert value == filed
+    assert "fixes" not in result

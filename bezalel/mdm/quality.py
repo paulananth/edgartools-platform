@@ -257,6 +257,10 @@ def _standardize_address(record, args) -> list[str]:
     return [args["into"]] if fixed != upper else []
 
 
+# The fewest digits a number holds after its calling code, so that code and number are at least the 8 digits E.164 allows.
+_SHORTEST_NATIONAL_NUMBER = 7
+
+
 @functools.lru_cache(maxsize=None)
 def _calling_codes(table: str, sha256: str) -> dict:
     """Each country (its ISO 3166-1 alpha-2 code) with the calling codes the pinned code set crosswalks to it. The sha256
@@ -293,7 +297,7 @@ def _phone_international(record, args) -> list[str]:
         codes = _calling_codes(args["table"], args["sha256"]).get(str(_get(record, args["country"]) or "").upper(), ())
         if "1" in codes and len(digits) == 10:
             found = "1" + digits
-        elif any(digits.startswith(code) and len(digits) > len(code) + 6 for code in codes):
+        elif any(digits.startswith(code) and len(digits) >= len(code) + _SHORTEST_NATIONAL_NUMBER for code in codes):
             found = digits
         else:
             return []
