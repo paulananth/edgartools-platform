@@ -96,8 +96,7 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
   PipelineService, and carries the lineage. A step has inbound edges from the
   feeds, reference files and run file it reads, edges to the next step, and
   outbound edges to what it writes: the prepared dataset, mastered tables,
-  Silver tables, and the Change Journal after the last step when the target
-  records processed files. A run file's own edges come from the feeds its
+  Silver tables. A run file's own edges come from the feeds its
   contract requires. A feed no step reads, a plumbing step, and a Bookkeeping
   task are not on the graph. The service layer shows pipeline services beside
   the database service and is not the picture; the Domain and Data Product
