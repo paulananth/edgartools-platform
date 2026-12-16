@@ -66,3 +66,9 @@ def test_configuring_reports_the_tables_it_left_out(monkeypatch):
     answer = autoontology.configure_connection("http://invented", "key", manifest, CONNECTION, request=request)
 
     assert answer["left_out"] == ["bare_visit"]
+
+
+def test_a_requirement_spec_with_a_review_of_its_profile_counts_as_tested(tmp_path):
+    (tmp_path / "reviewed.yaml").write_text("table: reviewed\ndq_review: {profiled: '2026-12-16', rows: 5, findings: 0, words: [ok]}\n")
+
+    assert exposure_manifest.requirement_tests({"tables": [{"requirement": "reviewed.yaml"}]}, tmp_path) == {"reviewed.yaml": 1}

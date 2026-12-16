@@ -38,3 +38,13 @@ def test_a_combination_lists_its_dq_checks_under_dq_checks_only():
         combined("dq_checks", "wrong")
     with pytest.raises(Exception, match="dq_checks"):
         combined("checks", "ok")
+
+
+REVIEW = {"profiled": "2026-12-16", "rows": 10, "findings": 0, "words": ["Profiled, no defect found"]}
+
+
+def test_a_silver_spec_may_state_a_review_of_its_profile_and_a_review_that_is_not_whole_is_refused():
+    silver_spec.check(a_spec(table="invented_visit", dq_review=REVIEW))
+    for broken in ({**REVIEW, "findings": 2}, {**REVIEW, "words": []}, {"profiled": "2026-12-16"}):
+        with pytest.raises(Blocked, match="dq_review"):
+            silver_spec.check(a_spec(table="invented_visit", dq_review=broken))

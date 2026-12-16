@@ -233,3 +233,33 @@ def test_an_uncertified_datasets_rule_with_no_result_is_not_a_difference(tmp_pat
     catalog.publish(plan, server)
 
     assert catalog.verify(plan, server)["ok"]
+
+
+REVIEW = {"profiled": "2026-12-16", "rows": 12944, "findings": 0, "words": ["Profiled, no defect found"]}
+
+
+def reviewed(**more):
+    silver = spec()
+    del silver["dq_checks"]
+    silver["dq_review"] = {**REVIEW, **more}
+    return silver
+
+
+def test_a_table_with_no_check_but_a_review_of_its_profile_is_accepted(tmp_path):
+    assert refused(tmp_path, silver=reviewed()) == []
+
+
+@pytest.mark.parametrize("more", [
+    {"findings": 3},                    # a measured defect needs a check
+    {"words": []},                      # the steward's words are required
+    {"profiled": "16 December"},        # a day, as YYYY-MM-DD
+    {"rows": -1},                       # a whole number of rows
+    {"rows": True},
+    {"extra": 1},                       # only the four keys
+])
+def test_a_review_that_is_not_whole_is_refused_and_the_table_has_no_quality_rule(tmp_path, more):
+    assert any("review" in reason or "quality" in reason for reason in refused(tmp_path, silver=reviewed(**more)))
+
+
+def test_a_review_never_expires(tmp_path):
+    assert refused(tmp_path, silver=reviewed(profiled="2020-01-01")) == []

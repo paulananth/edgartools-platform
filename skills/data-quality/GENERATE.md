@@ -125,7 +125,10 @@ rules, and list what changed for the operator.
 
 A profile of a silver table proposes more than it should carry. Read each item with its rows before it becomes a check:
 
-- **No failing row** in any item: write "none found in N rows" and no check ([WORTH](WORTH.md)).
+- **No failing row** in any item: write "none found in N rows" and no check ([WORTH](WORTH.md)). A table to be Certified states that
+  as a `dq_review` in its silver spec: `profiled` (the day), `rows`, `findings: 0` and the steward's `words`. It has no expiry: the next
+  profile is started by AutoOntology (a change in what it reads) or by a skill (a new delivery, `compare`), and a defect it measures
+  then becomes a check, never a review.
 - **`carried_value_disagrees` on an entity cut from a transaction part** (a holding's attribute that differs row by row, such as a
   discretion or a voting right): the attribute belongs to the row, not to the entity the profiler found inside it. No check.
 - **`hierarchy_invalid` where the lower level is a measure** (a rate or an amount under a code): a measure varies by date and is no

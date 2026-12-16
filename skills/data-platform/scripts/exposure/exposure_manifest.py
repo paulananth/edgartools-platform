@@ -125,8 +125,8 @@ def requirement_digests(config: dict, root: Path) -> dict[str, str]:
 
 
 def requirement_tests(config: dict, root: Path) -> dict[str, int]:
-    """The DQ Checks each table's requirement states: the `dq_checks` of a silver spec file; none for a folder or a file
-    that lists none. A consumer that reads only tested tables (AutoOntology) refuses a table with none."""
+    """The DQ Checks each table's requirement states: the `dq_checks` of a silver spec file, or one for its `dq_review`
+    (a profile read with no defect found); none for a folder or a file that states neither. A consumer that reads only tested tables (AutoOntology) refuses a table with none."""
     import yaml
 
     found = {}
@@ -135,7 +135,8 @@ def requirement_tests(config: dict, root: Path) -> dict[str, int]:
         where = Path(root) / path
         body = yaml.safe_load(where.read_text()) if where.is_file() and where.suffix in (".yaml", ".yml") else None
         checks = body.get("dq_checks") if isinstance(body, dict) else None
-        found[path] = len(checks) if isinstance(checks, list) else 0
+        reviewed = isinstance(body, dict) and isinstance(body.get("dq_review"), dict)
+        found[path] = len(checks) if isinstance(checks, list) and checks else int(reviewed)
     return found
 
 
