@@ -35,3 +35,7 @@ kinds:
     security_type2: "OpenFIGI's second security type of the instrument, the finer of its two type levels."
     share_class: "The one-letter share class the filing names for the security; empty when a filer names none or two classes."
     title_of_class: "The title of the class of the security, as the filing names it (an N-PORT or 13F holding line, or an N-CEN class name)."
+  fund_structure:
+    name: "The name of the fund (a fund series), as the filing names it: an N-PORT or N-CEN series name, else the private fund's name on Form ADV."
+  person:
+    legal_name: "The person's full name as the filing writes it: an SEC submissions name, an N-CEN director or compliance officer name, or an ownership report's reporting-owner name."

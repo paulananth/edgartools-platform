@@ -1,7 +1,7 @@
 # Data quality for Form ADV's private funds: a fund with no name is set aside as an open exception (never merges,
 # never stops the run), as Form ADV's advisers and custodians are (operator, 2026-11-24 20:42 ET: "Set it aside (Recommended)").
-# Measured: none of 114,370 funds of 2026-03 or 37,280 of 2026-06.
-version: iapd-adv-fund-quality-v1
+# Measured: none of 114,370 funds of 2026-03 or 37,280 of 2026-06 has no name; a name with no letter is watched (flag).
+version: iapd-adv-fund-quality-v2
 quality:
   iapd.adv.fund.v1:
     dq_checks:
@@ -9,3 +9,13 @@ quality:
       test: present@1
       value: fields.name
       on_fail: exception
+    - id: fund_name_has_a_letter
+      test: pattern@1
+      value: fields.name
+      on_fail: flag
+      why: >-
+        A fund named only by digits or marks, such as a number, cannot be told from another fund or found by its name; the
+        record merges and is flagged for a steward (validity).
+      # A letter of any script counts (accents and other alphabets), as for a person's name.
+      args:
+        regex: '(?s).*[^\W\d_].*'
