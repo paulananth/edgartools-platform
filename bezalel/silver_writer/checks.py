@@ -23,10 +23,17 @@ The checks:
 - `parts_sum`: the `parts` (two or more number columns) add up to `total` (a whole number or a decimal in text),
   give or take `tolerance` (the same, not below zero: a filer's rounding is not a breach). An empty part counts as
   nothing, and a row whose parts are all empty or all zero passes: nothing was split;
-- `at_least`: `column` (a number column) is not below `minimum` (a whole number or a decimal in text).
+- `at_least` and `at_most`: `column` (a number column) is not below `minimum`, or not above `maximum` (a whole number
+  or a decimal in text);
+- `not_null`: `column` (a column that may be empty) is filled. It is the second check that reads an empty value;
+  a column that cannot be empty already refuses one, so the check is refused there;
+- `unique`: the `columns` (one or more) never repeat a combination within the delivery; the first row of a
+  combination passes and each later one fails; a row with an empty part passes. Columns that are the table's
+  whole key already hold it, so the check is refused there;
+- `pattern`: `column` (a `VARCHAR` column) matches the whole of `regex`, a regular expression that compiles.
 `in_set` reads a text column (`VARCHAR`, listed values are text) or a `BIGINT`
 column (listed values are whole numbers; every integer is `BIGINT`), compared as delivered; no check reads a
-nested column. An empty value passes every check: whether a column may be empty
+nested column. An empty value passes every check but `reason_if_empty` and `not_null`: whether a column may be empty
 is its `nullable`. A snapshot table takes no `exception` check: a row kept
 out of its delivery would be deleted from the table.
 
@@ -38,15 +45,12 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
-from typing import Callable
+import re
+from typing import Callable, NamedTuple
 
 from bezalel.control_contract import Blocked
 
 ON_FAIL = ("flag", "exception")
-# Each check and the keys it takes beside id, check, why and on_fail.
-ARGUMENTS = {"identifier": {"column", "type"}, "in_set": {"column", "values"}, "one_value": {"column", "per"},
-             "not_after": {"column", "later"}, "reason_if_empty": {"column", "reason"},
-             "parts_sum": {"parts", "total", "tolerance"}, "at_least": {"column", "minimum"}}
 ORDERED = ("DATE", "TIMESTAMP", "BIGINT")  # the types `not_after` compares
 TEXT, WHOLE = "VARCHAR", "BIGINT"  # the types `in_set` reads: text, or a whole number (every integer is BIGINT)
 
@@ -75,11 +79,11 @@ def check(spec: dict, names: list[str]) -> None:
 
     seen = set()
     types = {c["name"]: c["type"] for c in spec["columns"]}
-    keys = "; ".join(f"{kind}: {', '.join(sorted(args))}" for kind, args in ARGUMENTS.items())
+    keys = "; ".join(f"{kind}: {', '.join(sorted(found.arguments))}" for kind, found in KINDS.items())
     for item in spec.get("dq_checks") or []:
         kind = item.get("check") if isinstance(item, dict) else None
-        if kind not in ARGUMENTS or set(item) != ARGUMENTS[kind] | {"id", "check", "why", "on_fail"}:
-            raise Blocked(f"A silver check is one of {sorted(ARGUMENTS)} with id, why, on_fail and its own keys "
+        if kind not in KINDS or set(item) != KINDS[kind].arguments | {"id", "check", "why", "on_fail"}:
+            raise Blocked(f"A silver check is one of {sorted(KINDS)} with id, why, on_fail and its own keys "
                           f"({keys}): {item!r}")
         if not isinstance(item["id"], str) or not item["id"] or item["id"] in seen:
             raise Blocked(f"Each silver check has its own id: {item['id']!r}")
@@ -91,43 +95,51 @@ def check(spec: dict, names: list[str]) -> None:
                           "a row kept out of a delivery would be deleted")
         if not isinstance(item["why"], str) or not item["why"].strip():
             raise Blocked(f"Check {item['id']}: why is plain words")
-        if kind == "parts_sum":
-            _parts_sum(item, names, types)
         for role in ("column", "per", "later", "reason"):
             if role in item and item[role] not in names:
                 raise Blocked(f"Check {item['id']}: {role} names a column of the spec: {item[role]!r}")
-            if role in item and kind == "in_set" and types[item[role]] not in (TEXT, WHOLE):
-                raise Blocked(f"Check {item['id']}: in_set reads a {TEXT} or a {WHOLE} column, not {item[role]} "
-                              f"({types[item[role]]})")
             if role in item and silver_type(types[item[role]]) == "json":
                 raise Blocked(f"Check {item['id']}: {item[role]} holds nested values, which no check reads")
-        if kind == "not_after":
-            first, second = types[item["column"]], types[item["later"]]
-            if first != second or first not in ORDERED:
-                raise Blocked(f"Check {item['id']}: not_after reads two columns of the same type, a date, timestamp or "
-                              f"whole-number type, not {item['column']} ({first}) and {item['later']} ({second})")
-        if kind == "at_least":
-            _bound(item, "minimum")
-            if not _number(types[item["column"]]):
-                raise Blocked(f"Check {item['id']}: at_least reads a number column, not {item['column']} "
-                              f"({types[item['column']]})")
-        if kind == "reason_if_empty" and types[item["reason"]] != TEXT:
-            raise Blocked(f"Check {item['id']}: the reason column {item['reason']} is {TEXT}, not {types[item['reason']]}")
-        if kind == "identifier":
-            from bezalel.mdm.identifier_types import TYPES
-
-            if item["type"] not in TYPES:
-                raise Blocked(f"Check {item['id']}: no identifier type {item['type']!r} in rules/identifiers")
-        if kind == "in_set":
-            whole = types.get(item["column"]) == WHOLE
-            kept = int if whole else str
-            if (not isinstance(item["values"], list) or not item["values"]
-                    or not all(type(v) is kept for v in item["values"])):
-                raise Blocked(f"Check {item['id']}: values lists the allowed values, "
-                              f"as {'whole numbers' if whole else 'text'} to match the column")
+        KINDS[kind].validate(item, spec, names, types)
 
 
-def _parts_sum(item: dict, names: list[str], types: dict[str, str]) -> None:
+def _column_in(item: dict, types: dict[str, str], allowed: tuple[str, ...], what: str) -> None:
+    if types[item["column"]] not in allowed:
+        raise Blocked(f"Check {item['id']}: {item['check']} reads {what}, not {item['column']} ({types[item['column']]})")
+
+
+def _valid_in_set(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    _column_in(item, types, (TEXT, WHOLE), f"a {TEXT} or a {WHOLE} column")
+    kept = int if types[item["column"]] == WHOLE else str
+    if not isinstance(item["values"], list) or not item["values"] or not all(type(v) is kept for v in item["values"]):
+        raise Blocked(f"Check {item['id']}: values lists the allowed values, "
+                      f"as {'whole numbers' if kept is int else 'text'} to match the column")
+
+
+def _valid_one_value(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    return None
+
+
+def _valid_not_after(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    first, second = types[item["column"]], types[item["later"]]
+    if first != second or first not in ORDERED:
+        raise Blocked(f"Check {item['id']}: not_after reads two columns of the same type, a date, timestamp or "
+                      f"whole-number type, not {item['column']} ({first}) and {item['later']} ({second})")
+
+
+def _valid_reason_if_empty(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    if types[item["reason"]] != TEXT:
+        raise Blocked(f"Check {item['id']}: the reason column {item['reason']} is {TEXT}, not {types[item['reason']]}")
+
+
+def _valid_identifier(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    from bezalel.mdm.identifier_types import TYPES
+
+    if item["type"] not in TYPES:
+        raise Blocked(f"Check {item['id']}: no identifier type {item['type']!r} in rules/identifiers")
+
+
+def _valid_parts_sum(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
     parts = item["parts"]
     if not isinstance(parts, list) or len(parts) < 2:
         raise Blocked(f"Check {item['id']}: parts lists at least two columns")
@@ -143,6 +155,43 @@ def _parts_sum(item: dict, names: list[str], types: dict[str, str]) -> None:
         raise Blocked(f"Check {item['id']}: tolerance is not below zero")
 
 
+def _valid_bound(key: str) -> Callable:
+    def valid(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+        _bound(item, key)
+        if not _number(types[item["column"]]):
+            raise Blocked(f"Check {item['id']}: {item['check']} reads a number column, not {item['column']} "
+                          f"({types[item['column']]})")
+    return valid
+
+
+def _valid_not_null(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    held = next(c for c in spec["columns"] if c["name"] == item["column"])
+    if not held.get("nullable", True):
+        raise Blocked(f"Check {item['id']}: {item['column']} cannot be empty, so the table already refuses an empty "
+                      "value and the check would only restate that")
+
+
+def _valid_unique(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    columns = item["columns"]
+    if not isinstance(columns, list) or not columns:
+        raise Blocked(f"Check {item['id']}: columns lists one or more columns")
+    if len(set(columns)) != len(columns):
+        raise Blocked(f"Check {item['id']}: columns names a column twice")
+    for column in columns:
+        if column not in names:
+            raise Blocked(f"Check {item['id']}: columns names a column of the spec: {column!r}")
+    if set(columns) == set(spec.get("key") or []):
+        raise Blocked(f"Check {item['id']}: columns are the table's whole key, which the table already holds unique")
+
+
+def _valid_pattern(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    _column_in(item, types, (TEXT,), f"a {TEXT} column")
+    try:
+        re.compile(item["regex"])
+    except (re.error, TypeError):
+        raise Blocked(f"Check {item['id']}: regex is a regular expression that compiles, not {item['regex']!r}") from None
+
+
 def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
     """The delivery's rows without the rows an exception refuses, and the count of rows each check flagged or refused."""
     checks = spec.get("dq_checks") or []
@@ -151,7 +200,7 @@ def run(spec: dict, rows: list[dict]) -> tuple[list[dict], dict]:
     failed: list[list[str]] = [[] for _ in rows]
     counts: dict[str, int] = {}
     for item in checks:
-        fails = _FAILS[item["check"]](item, rows)
+        fails = KINDS[item["check"]].fails(item, rows)
         counts[item["id"]] = len(fails)
         for number in fails:
             failed[number].append(item["id"])
@@ -228,10 +277,54 @@ def _at_least(item: dict, rows: list[dict]) -> list[int]:
     return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and _decimal(row[item["column"]]) < floor]
 
 
+def _at_most(item: dict, rows: list[dict]) -> list[int]:
+    ceiling = _bound(item, "maximum")
+    return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and _decimal(row[item["column"]]) > ceiling]
+
+
+def _not_null(item: dict, rows: list[dict]) -> list[int]:
+    return [n for n, row in enumerate(rows) if _empty(row.get(item["column"]))]
+
+
+def _unique(item: dict, rows: list[dict]) -> list[int]:
+    seen, out = set(), []
+    for n, row in enumerate(rows):
+        combination = tuple(row.get(column) for column in item["columns"])
+        if any(_empty(part) for part in combination):
+            continue
+        if combination in seen:
+            out.append(n)
+        seen.add(combination)
+    return out
+
+
+def _pattern(item: dict, rows: list[dict]) -> list[int]:
+    found = re.compile(item["regex"])
+    return [n for n, row in enumerate(rows)
+            if not _empty(row.get(item["column"])) and not found.fullmatch(str(row[item["column"]]))]
+
+
 def _empty(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-_FAILS: dict[str, Callable[[dict, list[dict]], list[int]]] = {
-    "identifier": _identifier, "in_set": _in_set, "one_value": _one_value, "not_after": _not_after,
-    "reason_if_empty": _reason_if_empty, "parts_sum": _parts_sum_fails, "at_least": _at_least}
+class Kind(NamedTuple):
+    """One check kind: the keys it takes beside id, check, why and on_fail; what refuses it on a spec; and the rows it fails."""
+    arguments: frozenset
+    validate: Callable[[dict, dict, list[str], dict[str, str]], None]
+    fails: Callable[[dict, list[dict]], list[int]]
+
+
+KINDS: dict[str, Kind] = {
+    "identifier": Kind(frozenset({"column", "type"}), _valid_identifier, _identifier),
+    "in_set": Kind(frozenset({"column", "values"}), _valid_in_set, _in_set),
+    "one_value": Kind(frozenset({"column", "per"}), _valid_one_value, _one_value),
+    "not_after": Kind(frozenset({"column", "later"}), _valid_not_after, _not_after),
+    "reason_if_empty": Kind(frozenset({"column", "reason"}), _valid_reason_if_empty, _reason_if_empty),
+    "parts_sum": Kind(frozenset({"parts", "total", "tolerance"}), _valid_parts_sum, _parts_sum_fails),
+    "at_least": Kind(frozenset({"column", "minimum"}), _valid_bound("minimum"), _at_least),
+    "at_most": Kind(frozenset({"column", "maximum"}), _valid_bound("maximum"), _at_most),
+    "not_null": Kind(frozenset({"column"}), _valid_not_null, _not_null),
+    "unique": Kind(frozenset({"columns"}), _valid_unique, _unique),
+    "pattern": Kind(frozenset({"column", "regex"}), _valid_pattern, _pattern),
+}
