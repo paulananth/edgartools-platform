@@ -47,13 +47,15 @@ def reported_pairs(store, root, raw) -> list[list[str]]:
             for row in store.json(part["receipt"])["tables"]["reported"]]
     rows += [row for artifact in store.json(reading)["artifacts"] for row in artifact.get("tables", {}).get("reported", [])]
     return [[row["accession_number"], row["as_of"]] for row in rows if row["as_of"]]
-def holding_rows(root: Path, with_cusip: list[str] = isin.WITH_CUSIP) -> list[dict]:
+def holding_rows(root: Path, with_cusip: list[str] = isin.WITH_CUSIP, currencies: dict[str, str] | None = None) -> list[dict]:
     store = Artifacts()
     root.mkdir(parents=True, exist_ok=True)
     body = io.BytesIO()
     with zipfile.ZipFile(body, "w") as z:
-        z.writestr("FUND_REPORTED_HOLDING.tsv", "\n".join("\t".join(r) for r in [
-            cusip.COLUMNS, *([*h, ""] for h in isin.HOLDINGS), with_cusip]) + "\n")
+        rows = [cusip.COLUMNS, *([*h, ""] for h in isin.HOLDINGS), with_cusip]
+        if currencies is not None:  # a CURRENCY_CODE column, each holding's own
+            rows = [[*r, "CURRENCY_CODE" if i == 0 else currencies.get(r[1], "")] for i, r in enumerate(rows)]
+        z.writestr("FUND_REPORTED_HOLDING.tsv", "\n".join("\t".join(r) for r in rows) + "\n")
         z.writestr("SUBMISSION.tsv", "ACCESSION_NUMBER\tFILING_DATE\tREPORT_DATE\n"
                    + "".join(f"{a}\t{d}\t{REPORTED[a]}\n" for a, d in cusip.FILINGS.items()))
         z.writestr("FUND_REPORTED_INFO.tsv", "ACCESSION_NUMBER\tSERIES_ID\n"
@@ -97,6 +99,12 @@ def test_a_holding_filed_with_the_not_available_text_as_its_cusip_takes_its_isin
     records = {r["provenance"]["record_key"] for r in isin.prepared_records(tmp_path / "securities", with_cusip=placeholder)}
     assert rows["9"]["security_key"] == isin.ONE  # the ISIN filed for holding 9 (isin.PAIRS)
     assert "N/A" not in records and rows["9"]["security_key"] in records
+
+
+def test_a_holding_filed_with_the_not_available_text_as_its_currency_has_none(tmp_path):
+    """The text filers give for no currency is no currency code, like an empty one: the row holds none, never that text."""
+    rows = {r["holding_id"]: r["currency_code"] for r in holding_rows(tmp_path / "rows", currencies={"4": "USD", "5": "N/A", "6": ""})}
+    assert (rows["4"], rows["5"], rows["6"]) == ("USD", None, None)
 
 
 def test_the_holder_is_the_series_else_the_registrant(tmp_path):
