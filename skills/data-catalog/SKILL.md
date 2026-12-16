@@ -141,6 +141,9 @@ folders. Browse by business domain first; processing layer is a separate filter.
    technical name is shown with; the publisher names no table and no source.
    Missing definitions go to profiling or onboarding; changes to existing
    definitions go through refining-rules.
+   A description is written where the catalog would otherwise say nothing: measure the plan for descriptions of under
+   25 characters, take the words from the rules file that owns the thing (an identifier's `description`, a column's
+   `definition`), and name each gap no rules file words (an MDM field has no definition yet) rather than invent one.
 3. Select the destinations and versions. Read only the applicable adapter
    reference: the [openmetadata](../openmetadata/SKILL.md) skill for
    OpenMetadata; [PORTABILITY.md](references/PORTABILITY.md) for another
