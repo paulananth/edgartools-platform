@@ -43,3 +43,47 @@ def test_withdrawing_a_certification_revokes_that_table_and_keeps_the_rest(admin
 
         assert readers.grant_tables(cur, "silver", "invented_reader", []) == ["visit_row"]
         assert readable(admin, "invented_reader") == []
+
+
+def exposure(tmp_path, tables):
+    """An exposure list of invented silver tables, each stating one DQ Check."""
+    import yaml
+
+    (tmp_path / "sources").mkdir(exist_ok=True)
+    (tmp_path / "destination").mkdir(exist_ok=True)
+    for name in tables:
+        (tmp_path / "sources" / f"silver-{name}.yaml").write_text(
+            yaml.safe_dump({"table": name, "dq_checks": [{"id": "id_filled", "check": "identifier"}]}))
+    path = tmp_path / "destination" / "authorised_data_sharing.yaml"
+    path.write_text(yaml.safe_dump({
+        "layers": {"silver": {"connection": "SILVER_DATABASE_URL", "source_schema": "silver"}},
+        "tables": [{"layer": "silver", "table": t, "requirement": f"sources/silver-{t}.yaml", "scope": "history", "grain": "one row"}
+                   for t in tables]}))
+    return path
+
+
+def test_provisioning_revokes_a_withdrawn_table_with_a_saved_reader_and_without_one(tmp_path, monkeypatch):
+    with pg16.server() as server:
+        if server.port is None:
+            pytest.skip("the reader's own login is verified over a loopback port")
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin:
+            with admin.cursor() as cur:
+                cur.execute("CREATE SCHEMA silver")
+                for table in ("visit_row", "lab_row"):
+                    cur.execute(f"CREATE TABLE silver.{table} (id bigint)")
+        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
+        # The reader's login is the loopback address of the test server, whatever the owner file's URL names.
+        monkeypatch.setattr(readers, "secrets", type("S", (), {"token_urlsafe": staticmethod(lambda n: "test")}))
+        path = exposure(tmp_path, ["visit_row", "lab_row"])
+        source = {"variable": "SILVER_DATABASE_URL", "role": "invented_reader", "store": "silver"}
+        reader_file = tmp_path / "reader.env"
+
+        def provision(certified):
+            return readers.provision(source, {}, reader_file, path, plain_loopback=True, certified=certified)[1]
+
+        assert provision({"visit_row", "lab_row"})["revoked"] == []  # a reader is made with both tables
+        assert provision({"visit_row", "lab_row"})["revoked"] == []  # a saved reader that still matches reports the same shape
+        assert provision({"visit_row"})["revoked"] == ["lab_row"]  # a saved reader loses the withdrawn table
+        reader_file.unlink()  # the saved file is lost, the role still reads visit_row
+        assert readers.provision(source, {}, reader_file, path, certified=set())[1]["revoked"] == ["visit_row"]
