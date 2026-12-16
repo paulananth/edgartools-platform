@@ -15,6 +15,28 @@
 # joins its latest 7.B(1) row and its advisers. Each file's month end comes in
 # as context (`published`).
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - fund_administrator
+  - fund_adviser_foreign_regulator
+  - fund_adviser_listed_17b
+  - fund_adviser_listed_18b
+  - fund_adviser_role
+  - fund_auditor
+  - fund_custodian
+  - fund_feeder_link
+  - fund_filing_or_relying_adviser
+  - fund_foreign_regulator
+  - fund_general_partner
+  - fund_manager
+  - fund_marketer
+  - fund_marketer_website
+  - fund_offering_file
+  - fund_other_name
+  - fund_prime_broker
+  - fund_solicited_adviser
+  - private_fund_report
 source: iapd.adv.fund
 execution: {profile: source.read, workers: 1, max_artifacts: 512}
 bronze:

@@ -7,6 +7,10 @@
 # transactions for silver (`thirteenf_filing`), linked to the manager's Company by CIK; nothing
 # goes to MDM. A holding finds its filing by accession number (`thirteenf_holding.accession_number`).
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - thirteenf_filing
 source: sec.thirteenf.filings
 pass:
   name: filings

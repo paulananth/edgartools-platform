@@ -12,6 +12,10 @@
 # The master holds what identifies the adviser; the rest of each row (state, country, affiliation, the dates only some rows state) lands in
 # silver (silver-ncen_fund_adviser.yaml), and the links are dated by the filing.
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - ncen_fund_adviser
 source: sec.ncen.adviser
 pass:
   name: advisers

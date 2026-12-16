@@ -3,6 +3,10 @@
 # documents (the files sec.company reads; no request of its own). Silver only: a filing is an event, so a row finds
 # its Company by its CIK and holds no Company field.
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - report_filing
 source: sec.filing
 bronze:
   family: submissions

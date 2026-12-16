@@ -29,6 +29,10 @@
 # the text a filer gives for none. The rules language has no shared list, so every CUSIP read below repeats the stand-ins.
 # The Dataset Contract flags and sets aside a CUSIP that fails its check digit.
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - nport_holding
 source: sec.nport.security
 pass:
   name: holdings

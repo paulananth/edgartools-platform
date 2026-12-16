@@ -7,6 +7,10 @@
 # registration's own file number (ipo-registrations.yaml); the other stages for a company that filed an IPO
 # registration (S-1, F-1, S-11 or DRS). Silver only: a row finds its Company by CIK.
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - ipo_filing
 source: sec.ipo
 bronze:
   family: submissions

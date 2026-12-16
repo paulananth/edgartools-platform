@@ -261,3 +261,21 @@ def test_a_review_that_is_not_whole_is_refused_and_the_table_has_no_quality_rule
 
 def test_a_review_never_expires(tmp_path):
     assert refused(tmp_path, silver=reviewed(profiled="2020-01-01")) == []
+
+
+def test_a_source_read_as_the_loader_reads_it_lands_its_table_by_a_silver_land_step(tmp_path):
+    body, folder, rules = project(tmp_path, landed=False)
+    body["bookkeeping"] = {"targets": {"silver": {"steps": [
+        {"name": "read", "operation": "source.read", "input": {"contract": "c"}},
+        {"name": "land_visit_row", "operation": "silver.land", "input": {"keys": {"silver": "visit_row"}}}]}}}
+
+    assert certified.refusals(body, folder, rules) == []
+    assert any("lineage" in reason for reason in refused(tmp_path, landed=False))  # a source that lands nothing is still refused
+
+
+def test_rules_check_accepts_a_real_source_whose_table_a_target_lands():
+    from pathlib import Path
+    body = files.load_source(files.sources_root(files.ROOT) / "sec.ipo" / "source.yaml")
+    body = {**body, "certified": {"date": "2026-12-16", "tables": ["ipo_filing"]}}
+
+    assert certified.refusals(body, files.sources_root(files.ROOT) / "sec.ipo", files.ROOT) == []

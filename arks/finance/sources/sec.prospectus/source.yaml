@@ -8,6 +8,12 @@
 # A document's address is the filing's folder plus its primary document name, both from the
 # submissions index; one unit per accession number. The bound is the transport's 128 MiB ceiling.
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - prospectus_cover_line
+  - prospectus_offering
+  - prospectus_underwriter
 source: sec.prospectus
 bronze:
   family: sec.prospectus
