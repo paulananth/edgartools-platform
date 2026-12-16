@@ -52,3 +52,16 @@ why: >-
   Links are calculated in full after each load, so a snapshot removes any chain a link no longer walks. The
   chain is rows in order, not a document (operator, 2026-11-22: "you should not be using json just
   straignt data so easy access is possible").
+dq_checks:
+- id: step_position_from_one
+  check: at_least
+  column: position
+  minimum: 1
+  on_fail: flag
+  why: A step's place in the chain counts from 1; zero or below means the chain was numbered wrongly (validity).
+- id: one_type_per_relationship
+  check: one_value
+  column: relationship_type
+  per: relationship_id
+  on_fail: flag
+  why: One relationship has one type, so every step of its chain names the same type (consistency).
