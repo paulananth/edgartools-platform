@@ -11,10 +11,12 @@ the selected Rules revision and authorized destination scope. Use verified
 run or quality evidence from [Data Operations](../data-operations/SKILL.md)
 only for the status or result being published.
 
-Return separate plan, send and native readback outcomes, including gaps.
-Data Catalog decides business meaning and completeness; this skill confirms
-only what the API shows. Source execution and catalog server lifecycle stay
-with their owners.
+Return separate plan, send and native readback outcomes with gaps. Data
+Catalog judges semantic completeness; source execution and catalog server
+lifecycle stay with their owners. Follow [Data Catalog's shared rules](../data-catalog/SKILL.md#shared-rules).
+Before writing, establish the intended destination, Rules revision, owned
+scope and authorization for that action. Readback and routine reconciliation
+do not authorize initializer, repair, reset or workflow-setting changes.
 
 The `/lineage` page is the service view. It is not the platform architecture
 diagram: that page names Capture, Bookkeeping, workers, MDM, Silver and Gold.
@@ -43,17 +45,13 @@ should understand the first sentence without knowing the rules layout.
 Read the target's running version from `GET /api/v1/system/version`. The local
 service was verified on 2.0.7; the versioned schemas below match it. When a
 target differs, check that release's schema and API behavior before publishing.
-Treat rolling documentation as concept guidance, not proof of the installed
-API. For the local instance, use its private `.env` login and PAT as described
-in [Local server and rebuilds](LOCAL-SERVER.md); hosted instances use their
-authorized bot credentials. To deploy, restart or recover the server, use
-[openmetadata-deploy](../openmetadata-deploy/SKILL.md).
-
-Run the repository initializer before using the local catalog. It clears all
-active AI Governance entities through the native API and verifies zero active
-entities on readback. The exact collection scope and soft-delete behavior are
-documented in [Local server and rebuilds](LOCAL-SERVER.md). Do not skip this
-step or recreate AI demo objects manually.
+Use version-matched API evidence, not rolling documentation alone.
+Use the [local connection guide](LOCAL-SERVER.md#local-instance-and-private-credentials)
+or the authorized hosted bot. For initialization, deployment, restart or
+recovery, use [OpenMetadata Deploy](../openmetadata-deploy/SKILL.md).
+The initializer changes credentials when needed and clears active AI
+Governance objects; it is never a prerequisite for read-only use of an
+existing catalog.
 
 ## Native objects and their connections
 
@@ -283,23 +281,21 @@ made by `bezalel ark assemble`; a core-only folder is refused.
 3. `bezalel rules catalog check --root <rules>` independently reads it back
    without writing. Confirm only the matching dimensions on that revision.
 
-The CLI reports status on stderr and structured JSON on stdout. Keep
-**pending** for plan only, **failed** when a send was prevented or rejected,
-**partial** for uncertain writes, failed readback or drift, and **confirmed**
-only for matching readback. Report the failed stage, short cause, confirmed
-write-request count when available, and next action. Follow
-[READBACK.md](READBACK.md#readback-and-reconciliation-traps) for partial
-failure; check the attempted scope before another authorized write.
-Do not infer created or updated object counts from requests or plan totals.
-Name the destination without exposing credentials, queries or raw responses.
+The CLI reports status on stderr and JSON on stdout. Use [Data Catalog's
+outcome rules](../data-catalog/SKILL.md#report-publication-as-separate-outcomes)
+with the CLI's stage and confirmed write-request count. A rejection before
+any confirmed write can be **failed**; uncertain effects are **partial**.
+For partial failure, follow [READBACK.md](READBACK.md#readback-and-reconciliation-traps)
+before another authorized write. Public evidence uses a logical destination
+name and version; request counts are not created or updated object counts.
 
 `check` covers the service, databases, schemas, tables, Pipelines and tasks,
 and native pipeline and table lineage. It does not confirm every glossary,
 domain, product, quality or annotation field. Use the relevant native GET
-for uncovered requirements or report them unverified. Report back to
-[Data Catalog](../data-catalog/SKILL.md#report-publication-as-separate-outcomes)
-for semantic completeness. Use [Pipeline execution boundary](#pipeline-execution-boundary)
-for the separate publication and readback of verified run status.
+for uncovered requirements or report them unverified. Keep distinct outcomes
+for metadata, [pipeline status](#pipeline-execution-boundary) and
+[quality results](#quality-publication); one matching family confirms
+nothing about the others or about source execution.
 
 Repeat plan and readback for a changed Rules revision. Reuse evidence only
 when the Rules and checked destination scope are unchanged. If current
@@ -318,8 +314,10 @@ different jobs:
   target Pipeline; do not create a Bookkeeping Pipeline.
   `bezalel rules catalog status --bookkeeping-run RUN_ID` resolves the
   run's frozen source and target to the configured Pipeline, writes
-  `PUT /api/v1/pipelines/{fqn}/status`, and reads `pipelineStatus` back. Publish
-  the catalog plan first if the target Pipeline does not exist.
+  `PUT /api/v1/pipelines/{fqn}/status`, and reads `pipelineStatus` back. If
+  that Pipeline is missing, leave status pending and route the prerequisite
+  metadata publication to its owner. Authorization for status is not
+  authorization to publish metadata or create a Pipeline by hand.
   The status API requires effective Pipeline `EditStatus`. Select the runtime
   through [Data Platform connection setup](../data-platform/SKILL.md#connection-urls-and-environment)
   and verify connectivity. Publish only a real run's status
@@ -426,19 +424,22 @@ opens an incident. Only silver checks write this file; MDM source
 quality rules use Bookkeeping-admitted evidence instead of this latest-only
 file. Source identifier limits are mastering invariants, not catalog cases.
 
-A load of a target at grain `run` (the loader does every step; Bookkeeping holds the run's start and end only) sends
-its silver check counts itself when it ends, from the landing receipts it wrote, when `OPENMETADATA_URL` and
-`OPENMETADATA_TOKEN` are set. Its output line `quality results sent to the catalog` gives the number sent and names
-every registered rule of the loaded tables that has no result; a catalog that is off is a note, never a failed load.
-`--bookkeeping-run` finds nothing for such a run.
+For authorized quality-result publication from a target at grain `run`,
+provide the catalog environment to `load`: it automatically sends silver
+counts from landing receipts when both catalog variables are set. Leave
+them unset for load-only work. The `quality results sent to the catalog`
+line reports sends and missing results, not independent readback. A catalog
+that is off is a note, not a failed load. `--bookkeeping-run` has no evidence
+for this grain.
 
-For Bookkeeping runs held by the unit, publish with `bezalel rules catalog publish
---bookkeeping-run RUN_ID`; follow the [recovery gate](../bookkeeping/RECOVERY.md)
-and shared [adapter contract](references/QUALITY-RESULT-HISTORY.md#mdm-quality-evidence).
+For a unit-grain run, `bezalel rules catalog publish --bookkeeping-run RUN_ID`
+reconciles metadata as well as publishing results. Require both scopes to be
+authorized. Follow the [recovery gate](../bookkeeping/RECOVERY.md) and shared
+[adapter contract](references/QUALITY-RESULT-HISTORY.md#mdm-quality-evidence).
 
-Probe the API with a throwaway case on a real table, never a real case, and
-delete the case and its empty suite (`DELETE /dataQuality/testCases/{id}?hardDelete=true&recursive=true`,
-then `DELETE /dataQuality/testSuites/basic/name/{suite}?hardDelete=true&recursive=true`).
+For an authorized quality probe, use an invented case on an isolated
+qualification table. Capture the exact case and suite identities; clean up
+only those owned test objects, then read back their absence.
 
 A PUT of a case on a table auto-creates that table's basic suite
 `{tableFQN}.testSuite` and attaches the case. Do not create a second suite for
@@ -462,13 +463,11 @@ not an approval, switch-on or operational qualification.
 
 ## Qualification and references
 
-One connected invented API proof checked domain assignment, a glossary
-parent/child link, field glossary/classification annotations with their supplied
-Suggested state, product membership, task dependency and a field-lineage edge
-associated with a pipeline. It used no source records or quality results and
-removed its exact test objects. This is not proof of every object above, native
-control-lane rendering or cross-vendor support. Keep the current execution
-receipt and any additional qualification in the task record, not this skill.
+Reuse matching native evidence. For new coverage, use [Data Catalog's
+connected qualification](../data-catalog/SKILL.md#qualify-one-connected-example-first)
+and [Testing](../testing/SKILL.md); obtain scenario and write authorization
+before a new connected proof. Keep the execution receipt and its limits in
+the task record.
 
 - [Glossary concepts](https://docs.open-metadata.org/v2.0.x/how-to-guides/data-governance/glossary)
 - [Domains](https://docs.open-metadata.org/v2.0.x/how-to-guides/data-marketplace/domains)

@@ -82,11 +82,11 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
   patch of one term resets its related terms. With `--draft-terms` the publisher
   patches `/entityStatus` to `Draft` as its last write, reads each status back and
   patches again until none is left. Without it, a publish leaves the server's status.
-- The server's `GlossaryTermApprovalWorkflow` approves any created or updated
-  term that has no reviewer, a few seconds after the write. It keeps terms
-  `Approved` whatever `--draft-terms` does. To see Draft on a server, suspend it:
-  `PUT /api/v1/governance/workflowDefinitions/name/GlossaryTermApprovalWorkflow/suspend`
-  (undo with `/resume`). Check `suspended` is true before a publish.
+- The server's `GlossaryTermApprovalWorkflow` can return terms to `Approved`
+  after a `--draft-terms` publish. Inspect its state and report a draft
+  mismatch without changing policy. An explicitly authorized workflow
+  change uses `PUT /api/v1/governance/workflowDefinitions/name/GlossaryTermApprovalWorkflow/suspend`
+  or `/resume`; verify the resulting state separately from the term readback.
 - What the catalog holds for quality and mapping: a quality case sits on the table
   it checks (source datasets and silver tables from their quality rules; a master
   kind table from its identifier limits: one case per `claim.forward` and
