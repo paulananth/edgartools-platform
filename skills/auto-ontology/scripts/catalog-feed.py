@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Feed AutoOntology the inventory's definitions of the Certified tables; plan with no request.
+
+Run with uv run --no-project --with pyyaml python (from a checkout with the rules assembled).
+
+AutoOntology writes its own term and column descriptions with a model unless it is given them, so its export is the document to
+feed: `overlay` takes the exported native model file and the inventory and returns the model with each Certified table's term and
+column attributes set to the inventory's definitions (a replacing import carries these), the node patches for the table and column
+descriptions (an import leaves those as they were; `PATCH /api/nodes/{id}` writes them), and a report of what it did not feed.
+Nothing is sent: the import and the patches are the caller's, in a declared scope.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import yaml
+
+
+def certified(inventory):
+    """{table name: the inventory's table} of each table a Certified entry signs off, inside the exposure ceiling."""
+    found = {}
+    for dataset in inventory:
+        if dataset["certified"] and dataset["exposure"]["within_ceiling"]:
+            signed = set(dataset["certified"]["tables"])
+            found.update({each["name"]: each for each in dataset["tables"] if each["name"] in signed})
+    return found
+
+
+def overlay(model, inventory, schema):
+    """(the model fed, the node patches, the report) for the tables of `schema` in an exported native model file."""
+    held = certified(inventory)
+    tables = {each["name"]: each for database in model["data_layer"]["databases"] for one in database["schemas"]
+              if one["name"] == schema for each in one["tables"]}
+    patches, undefined = [], {}
+    for name in sorted(set(held) & set(tables)):
+        table, imported = held[name], tables[name]
+        if imported["description"] != table["description"]:
+            patches.append({"node_id": imported["id"], "description": table["description"]})
+        definitions = {column["name"]: column["definition"] for column in table["columns"]}
+        for column in imported["columns"]:
+            if column["name"] not in definitions:
+                undefined.setdefault(name, []).append(column["name"])
+            elif column["description"] != definitions[column["name"]]:
+                patches.append({"node_id": column["id"], "description": definitions[column["name"]]})
+    column_of = {column["id"]: (name, column["name"]) for name in set(held) & set(tables) for column in tables[name]["columns"]}
+    table_of = {each["id"]: name for name, each in tables.items()}
+    for term in model["semantic_layer"]["terms"]:
+        represented = [table_of.get(identifier) for identifier in term.get("represents", [])]
+        if len(represented) == 1 and represented[0] in held:
+            term["description"] = held[represented[0]]["description"]
+        for attribute in term.get("columns_attributes", []):
+            place = column_of.get(attribute.get("column_id"))
+            definitions = {column["name"]: column["definition"] for column in held[place[0]]["columns"]} if place else {}
+            if place and place[1] in definitions:
+                attribute["description"] = definitions[place[1]]
+    report = {"certified": sorted(held), "not_imported": sorted(set(held) - set(tables)),
+              "not_certified": sorted(set(tables) - set(held)), "columns_without_definition": undefined, "patches": len(patches)}
+    return model, patches, report
+
+
+def main():
+    from bezalel.rules import inventory
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model", type=Path, help="AutoOntology's native model export of the catalog database (YAML or JSON)")
+    parser.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
+    parser.add_argument("--rules", type=Path, default=Path("install/rules"))
+    parser.add_argument("--out", type=Path, required=True, help="Folder for model.yaml and patches.json")
+    args = parser.parse_args()
+    fed, patches, report = overlay(yaml.safe_load(args.model.read_text()), inventory.build(args.rules)["datasets"], args.schema)
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "model.yaml").write_text(yaml.safe_dump(fed, sort_keys=False))
+    (args.out / "patches.json").write_text(json.dumps(patches, indent=2))
+    json.dump(report, sys.stdout, indent=2)
+    print()
+
+
+if __name__ == "__main__":
+    main()

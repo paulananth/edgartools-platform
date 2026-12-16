@@ -174,6 +174,19 @@ reports it. It has no quality object, so an insight claims one thing: every tabl
 On an import, read `summary.conflicts` every time: a conflict returns status 200. `replace` updates term and attribute
 descriptions only; a table or column description is written once, when its row is created.
 
+**Plan the feed** (no request) from AutoOntology's native model export of the catalog database:
+
+```sh
+uv run --no-project --with pyyaml python scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
+```
+
+`model.yaml` is the export with each Certified table's term and column attributes set to the inventory's definitions; import it with
+`replace`. `patches.json` lists each table and column whose description differs: an import leaves those, and the v1.4.0 source writes them
+with `PATCH /api/nodes/{id}` (body `description`; `catalog:edit`, or the table's owner group). That route is read from the release's
+source, not yet run on a stack: qualify it on a throwaway stack before relying on it. The report names each Certified table not
+imported, each imported table that is not Certified (an import cannot remove it; a catalog reset does) and each column the inventory
+does not define.
+
 ## Qualify an import on a throwaway stack
 
 Use a copy of the upstream Compose file with its own project name, volume, container names, host ports and image tags (a build

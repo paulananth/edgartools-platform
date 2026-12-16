@@ -1,0 +1,88 @@
+"""The feed puts the inventory's definitions of the Certified tables into AutoOntology's model file; invented data only."""
+import copy
+import importlib.util
+from pathlib import Path
+
+SCRIPT = Path(__file__).parents[2] / "skills/auto-ontology/scripts/catalog-feed.py"
+spec = importlib.util.spec_from_file_location("catalog_feed", SCRIPT)
+feed = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(feed)
+
+
+def table(name, description, **columns):
+    return {"name": name, "description": description,
+            "columns": [{"name": n, "definition": d} for n, d in columns.items()]}
+
+
+def dataset(certified, *tables, within_ceiling=True):
+    return {"key": "invented", "certified": {"tables": certified} if certified is not None else None,
+            "exposure": {"layer": "silver", "within_ceiling": within_ceiling}, "tables": list(tables)}
+
+
+INVENTORY = [dataset(["visit"], table("visit", "One visit of a patient.", visit_id="The visit's number.", ward="Where the patient stayed."),
+                     table("draft_visit", "Not signed off.", visit_id="A draft."))]
+
+
+def model():
+    """What AutoOntology's export gives for the schema `silver`: two imported tables, a term and a column attribute for each."""
+    def columns(prefix):
+        return [{"id": f"{prefix}-id", "name": "visit_id", "description": "generated"},
+                {"id": f"{prefix}-ward", "name": "ward", "description": "generated"}]
+    return {"data_layer": {"databases": [{"id": "db", "schemas": [{"id": "s", "name": "silver", "tables": [
+                {"id": "t-visit", "name": "visit", "description": "generated", "columns": columns("c-visit")},
+                {"id": "t-draft", "name": "draft_visit", "description": "generated", "columns": columns("c-draft")}]}]}]},
+            "semantic_layer": {"terms": [
+                {"id": "term-visit", "name": "Visit", "description": "generated", "represents": ["t-visit"],
+                 "columns_attributes": [{"id": "a-1", "name": "visit id", "description": "generated", "column_id": "c-visit-id"}]},
+                {"id": "term-draft", "name": "Draft", "description": "generated", "represents": ["t-draft"],
+                 "columns_attributes": [{"id": "a-2", "name": "visit id", "description": "generated", "column_id": "c-draft-id"}]}]}}
+
+
+def test_a_certified_tables_term_and_attributes_take_the_inventorys_definitions_and_no_other_term_changes():
+    original = model()
+    fed, patches, report = feed.overlay(copy.deepcopy(original), INVENTORY, "silver")
+
+    terms = {t["id"]: t for t in fed["semantic_layer"]["terms"]}
+    assert terms["term-visit"]["description"] == "One visit of a patient."
+    assert terms["term-visit"]["columns_attributes"][0]["description"] == "The visit's number."
+    assert terms["term-draft"] == original["semantic_layer"]["terms"][1]  # an uncertified table's term is left as it is
+    assert report["not_certified"] == ["draft_visit"]
+
+
+def test_a_table_or_column_description_is_a_patch_because_an_import_leaves_it(tmp_path):
+    fed, patches, report = feed.overlay(model(), INVENTORY, "silver")
+
+    assert patches == [{"node_id": "t-visit", "description": "One visit of a patient."},
+                       {"node_id": "c-visit-id", "description": "The visit's number."},
+                       {"node_id": "c-visit-ward", "description": "Where the patient stayed."}]
+    assert fed["data_layer"] == model()["data_layer"]  # the document's tables and columns are as exported
+
+
+def test_a_description_already_right_gives_no_patch_and_a_second_feed_changes_nothing():
+    fed, patches, _ = feed.overlay(model(), INVENTORY, "silver")
+    by_id = {patch["node_id"]: patch["description"] for patch in patches}
+    for schema in fed["data_layer"]["databases"][0]["schemas"]:  # the stack applied the patches
+        for each in schema["tables"]:
+            each["description"] = by_id.get(each["id"], each["description"])
+            for column in each["columns"]:
+                column["description"] = by_id.get(column["id"], column["description"])
+
+    again, more, _ = feed.overlay(copy.deepcopy(fed), INVENTORY, "silver")
+
+    assert more == [] and again == fed
+
+
+def test_each_gap_is_reported_a_certified_table_not_imported_and_a_column_the_inventory_lacks():
+    inventory = [dataset(["visit", "missing_table"], table("visit", "One visit.", visit_id="The number."),
+                         table("missing_table", "Not imported."))]
+    _, _, report = feed.overlay(model(), inventory, "silver")
+
+    assert report["not_imported"] == ["missing_table"]
+    assert report["columns_without_definition"] == {"visit": ["ward"]}
+
+
+def test_only_tables_inside_the_ceiling_and_signed_off_are_fed():
+    inventory = [dataset(["visit"], table("visit", "One visit."), within_ceiling=False), dataset(None, table("draft_visit", "Draft."))]
+    _, patches, report = feed.overlay(model(), inventory, "silver")
+
+    assert patches == [] and report["certified"] == []
