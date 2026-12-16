@@ -67,8 +67,8 @@ Read these before deciding, and use their words:
   projects these words and the classes below. It does not decide them, and this
   skill does not publish the catalog. Projection rules are the data-catalog skill.
   Gold and Silver certification of a store is that projection, not a class decision.
-  A relationship type is vocabulary; the catalog keeps it as one asset, not
-  a member of every permitted endpoint domain. For actual facts and their
+  A relationship type is vocabulary; the catalog keeps it as one glossary term, not
+  a table and not a member of every permitted endpoint domain. For actual facts and their
   evidence layers, follow data-catalog's **Confirm relationships before showing
   them**. Metadata lineage describes data flow, not a link between masters.
 - RDM code set `mdm-kinds`: the master kinds, one code each with its definition

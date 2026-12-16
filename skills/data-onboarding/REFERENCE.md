@@ -246,6 +246,12 @@ properties:
   ends_parent_links: true      # optional, no hierarchy: a succession ends the ceased entity's parent links
 ```
 
+After the new version is pinned and approved, run `bezalel rules catalog publish --root install/rules` (the
+assembled folder, never `rules/`): the type appears as one glossary term, in the glossary of its first `from` kind,
+with its allowed endpoints and capacities in the description. A type is a value of the silver `relationship`
+table's `relationship_type`, so it gets no catalog table. Check the term in the
+catalog after the publish.
+
 A capacity (a person's link in a capacity, dated by sightings) is a child code
 `<TYPE_NAME>:<capacity>` under its type. The Rust engine
 (`crates/source-contract/src/relationship_types.rs`) reads the pinned rows and
