@@ -108,7 +108,7 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
   Silver tables. A run file's own edges come from the feeds its
   contract requires. A feed no step reads, a plumbing step, and a Bookkeeping
   task are not on the graph. The service layer shows pipeline services beside
-  the database service and is not the picture; the Domain and Data Product
+  the database service, with the links the server derives between them (kept, see "Service links"), and is not the picture; the Domain and Data Product
   layers are separate views. Rule-derived table and column edges describe
   supported transformations. `rules catalog publish` reconciles these edges in
   both directions; `rules catalog check` reads them through
