@@ -235,7 +235,7 @@ def test_an_uncertified_datasets_rule_with_no_result_is_not_a_difference(tmp_pat
     assert catalog.verify(plan, server)["ok"]
 
 
-REVIEW = {"profiled": "2026-12-16", "rows": 12944, "findings": 0, "words": ["Profiled, no defect found"]}
+REVIEW = {"profiled": "2026-12-16", "rows": 12944, "findings": 0}
 
 
 def reviewed(**more):
@@ -251,7 +251,7 @@ def test_a_table_with_no_check_but_a_review_of_its_profile_is_accepted(tmp_path)
 
 @pytest.mark.parametrize("more", [
     {"findings": 3},                    # a measured defect needs a check
-    {"words": []},                      # the steward's words are required
+    {"words": ["Profiled, no defect found"]},  # a review needs no person's words: only what the profile measured
     {"profiled": "16 December"},        # a day, as YYYY-MM-DD
     {"rows": -1},                       # a whole number of rows
     {"rows": True},

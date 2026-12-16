@@ -197,3 +197,7 @@ build:
     - restated_facts: c.restated_facts
     - last_old_filed: c.last_old_filed
     - tagged: c.tagged
+dq_review:
+  profiled: "2026-12-16"
+  rows: 147
+  findings: 0

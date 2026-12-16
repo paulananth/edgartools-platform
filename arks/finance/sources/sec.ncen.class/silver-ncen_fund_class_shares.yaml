@@ -58,3 +58,7 @@ partition:
 - period
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
+dq_review:
+  profiled: "2026-12-16"
+  rows: 31265
+  findings: 0

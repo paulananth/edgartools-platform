@@ -104,4 +104,7 @@ why: >-
   through the Merge Stage. Append, since a filed holding never changes.
 # No checks yet: the CUSIP is the Security's, checked by its Dataset Contract; a
 # holding's own numbers wait for the manager filings to say what a sensible value is.
-dq_checks: []
+dq_review:
+  profiled: "2026-12-16"
+  rows: 312711
+  findings: 0

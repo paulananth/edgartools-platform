@@ -61,3 +61,7 @@ partition:
 load_mode: upsert
 why: A row is one fact a filing reports about a private fund. It lands in silver linked to the adviser's filing; a filing's
   fund is found by its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
+dq_review:
+  profiled: "2026-12-16"
+  rows: 45999
+  findings: 0
