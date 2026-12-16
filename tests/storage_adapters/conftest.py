@@ -27,8 +27,23 @@ class ConnectionTarget:
     url: str = field(repr=False)
 
 
-# The official images from a mirror of Docker Hub: GitHub's runners are refused anonymous pulls from Docker Hub itself.
-OFFICIAL = "mirror.gcr.io/library/"
+# Where an official image is pulled from, in turn: GitHub's runners are refused anonymous pulls from Docker Hub itself (401), and a
+# mirror shared by many runners answers 429 at times, so each registry is tried, twice round.
+LIBRARY = ("mirror.gcr.io/library/", "public.ecr.aws/docker/library/", "")
+
+
+def pull_from_any(image: str, registries: tuple[str, ...], run=subprocess.run, sleep=time.sleep) -> str:
+    """Pull `image` from the first registry that serves it; the reference pulled. Raises RuntimeError with the last message."""
+    said = ""
+    for attempt in range(2):
+        for prefix in registries:
+            pulled = run(["docker", "pull", "--quiet", prefix + image], capture_output=True, text=True, timeout=600)
+            if not pulled.returncode:
+                return prefix + image
+            said = pulled.stderr
+        if attempt == 0:
+            sleep(10)
+    raise RuntimeError(said)
 
 
 def docker_failure(stderr: str, secret: str, limit: int = 400) -> str:
@@ -53,13 +68,13 @@ def server_connection():
     password = "Aa7!" + secrets.token_urlsafe(24)
     configs = {
         "postgresql": (
-            OFFICIAL + "postgres:16-alpine",
+            "postgres:16-alpine",
             5432,
             "postgres",
             "postgres",
             {"POSTGRES_PASSWORD": password},
         ),
-        "mysql": (OFFICIAL + "mysql:8", 3306, "root", "mysql", {"MYSQL_ROOT_PASSWORD": password}),
+        "mysql": ("mysql:8", 3306, "root", "mysql", {"MYSQL_ROOT_PASSWORD": password}),
         "mssql": (
             "mcr.microsoft.com/mssql/server:2022-latest",
             1433,
@@ -77,11 +92,12 @@ def server_connection():
         path.chmod(0o600)
         try:
             # The pull is its own step with its own limit: an image of a gigabyte takes longer than a server needs to start.
-            pulled = subprocess.run(["docker", "pull", "--quiet", image], capture_output=True, text=True, timeout=600)
-            if pulled.returncode:
+            try:
+                image = pull_from_any(image, LIBRARY if "/" not in image else ("",))
+            except RuntimeError as error:
                 pytest.fail(
                     "Selected test server image could not be pulled; no prerequisite is skipped: "
-                    + docker_failure(pulled.stderr, password)
+                    + docker_failure(str(error), password)
                 )
             result = subprocess.run(
                 [
