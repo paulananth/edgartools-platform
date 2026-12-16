@@ -152,7 +152,7 @@ frequent pattern. A defect that moves values between columns appears in neither.
 - **Paired code columns** (a state and its country, a currency and its country): read the shape shares of both. Two columns whose
   dominant shapes trade places on the same count of rows hold each other's values: a swap. Count it on the captured members of every
   delivery (the reader reads by header name, so a swapped file shows in the capture), then write one `pattern` for each column, the shape
-  taken from the standard (a state is an ISO 3166-2 code, a country two characters), on every table that gives the pair.
+  taken from the standard (a state is an ISO 3166-2 code, a country two characters), on every table that gives the pair. The cure belongs in the reader: `coalesce` over `transform` with `regex_extract` reads each column by its shape (a subdivision has a hyphen, a country has none), so a right file passes unchanged.
 - **A TestGen type the profile selects and the data passes** (a Y/N or true/false list, a column the run or the reader fills such as
   `period` or `published`, a required column whose carrier is the schema's `nullable`, a constant over a handful of rows, a unique
   column of a delivery that holds amendments): 0 failing rows and no join reads it. No check ([WORTH](WORTH.md)).

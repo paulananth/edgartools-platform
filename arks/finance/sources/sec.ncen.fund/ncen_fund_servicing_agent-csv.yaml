@@ -51,18 +51,48 @@ read:
             path_mode: member
             null_if:
             - ''
+        # Some deliveries give the country code in STATE and the subdivision in COUNTRY. A state is a code with a hyphen
+        # (an ISO 3166-2 code) and a country has none, so each is read by its shape, wherever the file puts it.
         state:
-          text:
-            path: STATE
-            path_mode: member
-            null_if:
-            - ''
+          coalesce:
+            values:
+            - transform:
+                value:
+                  text:
+                    path: STATE
+                    path_mode: member
+                transforms:
+                - regex_extract:
+                    pattern: '^[A-Z]{2}-[A-Z0-9]{1,3}$'
+                    group: 0
+            - transform:
+                value:
+                  text:
+                    path: COUNTRY
+                    path_mode: member
+                transforms:
+                - regex_extract:
+                    pattern: '^[A-Z]{2}-[A-Z0-9]{1,3}$'
+                    group: 0
+            skip: falsey
         country:
-          text:
-            path: COUNTRY
-            path_mode: member
-            null_if:
-            - ''
+          coalesce:
+            values:
+            - transform:
+                value:
+                  text:
+                    path: STATE
+                    path_mode: member
+                transforms:
+                - regex_extract:
+                    pattern: '^[A-Z][A-Z0-9]$'
+                    group: 0
+            - text:
+                path: COUNTRY
+                path_mode: member
+                null_if:
+                - ''
+            skip: falsey
         is_affiliated:
           text:
             path: IS_AFFILIATED

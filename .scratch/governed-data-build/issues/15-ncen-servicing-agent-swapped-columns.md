@@ -14,9 +14,7 @@ Operator ruling 2026-12-16 (answering "should I cure the swap in the source rule
 
 The rule that cures it reads a row's own shape: a `STATE` that is a bare two-character code is the country, and the `COUNTRY` beside it
 (a subdivision, or empty) is the state. A right file never has a bare `STATE` (2025q4: every state is a hyphenated code or empty), so
-it passes unchanged. The reader language has no text-shape condition (`test` reads JSON kinds only: null, text, array, truthy), and a
-country list copied into the rule would break "a list the reference store owns stays there". A text-shape condition is new code in
-`crates/source-contract`, so this ticket stops for the operator's word before any code (configuration-only rule).
+it passes unchanged. A country list copied into the rule would break "a list the reference store owns stays there", so the rule tests shape. The reader language's `regex_extract` under `coalesce` reads each column by its shape, so the cure is configuration only.
 
 ## Done when
 
@@ -26,8 +24,8 @@ country list copied into the rule would break "a list the reference store owns s
 
 ## Parts
 
-- [ ] Ask the operator which cure: a text-shape condition in the reader language (new engine code, a risky review), or a lookup against the pinned country set
-- [ ] Write the failing test: the 2026q1 member's rows read with the right state and country
-- [ ] Put the rule in `ncen_fund_servicing_agent-csv.yaml` and prove it on the four captured deliveries with `checks.run`
-- [ ] Reload the hosted `ncen_fund_servicing_agent` (operator go-ahead needed)
-- [ ] Learning → skill: data-quality `GENERATE.md`, "What the profile's items do not show" (name the cure)
+- [x] Ask the operator which cure (operator, 2026-12-16: "Go ahead" on the recommended cure). The existing reader language already holds it, so no engine code is needed: `coalesce` over `transform` with `regex_extract` reads each column by its shape (2026-12-16 13:31 ET)
+- [x] Write the failing test: the 2026q1 member's swapped rows read with the right state and country (tests/engine/test_ncen_servicing_agent_reading.py; the two swapped cases returned ('US', 'US-NY') and ('DE', None)) (2026-12-16 13:31 ET)
+- [x] Put the rule in `ncen_fund_servicing_agent-csv.yaml` and prove it on the four captured deliveries: 159,192 rows; the state and country checks count 0 failing rows (145,548 and 144,794 before) (2026-12-16 13:31 ET)
+- [ ] Reload the hosted `ncen_fund_servicing_agent` (needs the operator's go-ahead, and `deploy-silver.sh` for the changed reader first)
+- [x] Learning → skill: data-quality `GENERATE.md`, "What the profile's items do not show" (names the cure) (2026-12-16 13:31 ET)
