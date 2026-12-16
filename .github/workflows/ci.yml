@@ -131,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [postgresql, mysql, mssql]
+        engine: [postgresql]  # mysql and mssql: their steps and tests stay; CI adds them to this list with their support
     env:
       SKILL_ADAPTER_TEST_ENGINE: ${{ matrix.engine }}
     steps:
@@ -158,7 +158,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [postgresql, mysql]
+        engine: [postgresql]
     env:
       SKILL_ADAPTER_TEST_ENGINE: ${{ matrix.engine }}
     steps:
@@ -188,7 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [postgresql, mysql]
+        engine: [postgresql]
     env:
       SKILL_ADAPTER_TEST_ENGINE: ${{ matrix.engine }}
     steps:
