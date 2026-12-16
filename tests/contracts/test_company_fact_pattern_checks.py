@@ -16,7 +16,7 @@ def row(**given):
 def failed(rows):
     _, report = checks.run(spec(), rows)
     return {name: found["rows_failed"] for name, found in report["checks"].items()
-            if name in {"accession_number_has_three_hyphened_parts", "period_is_a_day_or_a_span", "frame_is_a_calendar_frame"}}
+            if name in {"accession_number_is_10_2_6_digits_joined_by_hyphens", "period_is_a_day_or_a_span", "frame_is_a_calendar_frame"}}
 
 
 def test_the_spec_checks_run_on_its_columns():
@@ -30,4 +30,4 @@ def test_valid_values_pass_and_each_wrong_shape_fails_its_check_only():
             row(accession_number="000000000120000001"), row(period="2020-03"), row(frame="FY2020"),
             row(period="2020-01-01/2020-03-31/2020-06-30"), row(frame="")]
 
-    assert failed(rows) == {"accession_number_has_three_hyphened_parts": 1, "period_is_a_day_or_a_span": 2, "frame_is_a_calendar_frame": 1}
+    assert failed(rows) == {"accession_number_is_10_2_6_digits_joined_by_hyphens": 1, "period_is_a_day_or_a_span": 2, "frame_is_a_calendar_frame": 1}

@@ -432,11 +432,13 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
 - **A column that must never hold a stand-in** (the filers' own text for none, all zeros) is the inverse of `in_set`: the
   placeholder list must not appear and the value is not null. The cure is nulling the stand-in in the source rule; the check
   proves none reached the table. The inverse of `in_set` is a new test type, declared once a rule needs it.
-- **A check's name says the rule that should hold, and its `why` begins with the reason the check is needed.** A steward
-  reads the id in the catalog before anything else, so it states what is right in business words
-  (`period_start_not_after_end`, `empty_value_has_reason`), never the test type (`shape`, `stand_in`, `check_digit`). The
-  `why` opens with the harm a failing row does (what it cannot join, what it misleads), then the dimension. The catalog
-  shows the `why` first.
+- **A check's name says the rule that should hold, in the concrete facts of this column, and its `why` begins with the
+  reason the check is needed.** A steward reads the id in the catalog before anything else. Name what is true when the row
+  is right: a count, a character class, a named standard, a comparison (`period_start_not_after_end`,
+  `lei_is_18_letters_or_digits_then_2_digits`). Never name the test type (`stand_in`, `check_digit`) and never use a word that
+  fits every column: shape, format, valid, type, kind, check, data, value, correct. If the id would still read the same on
+  another column, it says nothing; measure the delivery, read the standard, and write what you found. The `why` opens with
+  the harm a failing row does (what it cannot join, what it misleads), then the dimension. The catalog shows the `why` first.
 - **Name the dimension in the `why`** (completeness, validity, consistency,
   uniqueness, timeliness, or accuracy). Accuracy requires a declared authoritative
   reference or governed cross-source comparison; without one, report it unknown.

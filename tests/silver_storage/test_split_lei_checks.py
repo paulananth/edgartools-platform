@@ -22,7 +22,7 @@ def counts(values):
 def test_each_kind_of_failure_is_counted_in_its_own_check_and_a_valid_lei_in_none():
     values = [LEI, "N/A", "N/A", WRONG_DIGIT, "X1234567", None, "  "]
 
-    assert counts(values) == {"custodian_lei_is_not_the_na_word": 2, "custodian_lei_has_the_lei_shape": 1, "custodian_lei_check_digit_is_right": 1}
+    assert counts(values) == {"custodian_lei_is_given_not_na": 2, "custodian_lei_is_18_letters_or_digits_then_2_digits": 1, "custodian_lei_last_2_digits_match_the_other_18": 1}
 
 
 def test_the_spec_checks_run_on_the_columns():
