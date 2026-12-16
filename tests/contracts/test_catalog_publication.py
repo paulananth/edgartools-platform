@@ -118,3 +118,44 @@ def test_only_a_target_a_load_job_runs_is_a_pipeline_and_its_steps_are_counted_a
     assert [p["name"] for p in plan["pipelines"] if p["name"].count(":") == 3] == ["source:visits:mastering:land"]
     counts = catalog.plan_counts(plan)
     assert (counts["pipelines"], counts["lineage_steps"]) == (1, 1)
+
+
+def test_the_links_the_server_derives_between_services_are_kept_and_not_reported(tmp_path):
+    rules = tmp_path / "rules"
+    (rules / "merge").mkdir(parents=True)
+    (rules / "merge" / "policy.yaml").write_text("version: invented\n")
+    (rules / "load-jobs.yaml").write_text(files.dumps({"subpipelines": [{"name": "visits", "source": "visits", "target": "mastering"}]}))
+    source = tmp_path / "sources" / "visits" / "source.yaml"
+    source.parent.mkdir(parents=True)
+    step = {"name": "land", "operation": "silver.land", "key": "visit", "input": {"keys": {"silver": "visit_row"}}}
+    source.write_text(files.dumps({
+        "source": "visits",
+        "dataset_contracts": {"visit": {"contract": {"record_key": "one visit", "adapter": {"record_key": ["visit_id"]}}}},
+        "bookkeeping": {"targets": {"mastering": {"grain": "run", "steps": [step]}}},
+    }))
+    plan = catalog.plan(rules)
+    database, pipelines = plan["service"]["name"], plan["pipeline_services"][0]["name"]
+
+    class Derived(CatalogServer):
+        """The server also holds the link it derives between the database service and a pipeline service."""
+        deleted = []
+        PARENT_FIELDS = {**CatalogServer.PARENT_FIELDS, "/pipelines": "service"}
+
+        def __call__(self, method, path, body=None, params=None):
+            if method == "DELETE":
+                self.deleted.append(path)
+                return {}
+            if method == "GET" and path.startswith("/lineage/databaseService/"):
+                return {"entity": {"id": "db", "name": database, "type": "databaseService"},
+                        "nodes": [{"id": "pl", "name": pipelines, "type": "pipelineService"}],
+                        "downstreamEdges": [{"fromEntity": "db", "toEntity": "pl"}], "upstreamEdges": []}
+            if method == "GET" and path == "/pipelines":
+                return {"data": [deepcopy(row) for (endpoint, _), row in self.entities.items()
+                                 if endpoint == path and row["service"] == params["service"]]}
+            return super().__call__(method, path, body, params)
+
+    server = Derived()
+    catalog.publish(plan, server)
+
+    assert server.deleted == []
+    assert catalog.verify(plan, server)["ok"]

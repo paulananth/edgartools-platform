@@ -311,7 +311,7 @@ presentation approval. Keep native proof distinct from a visual preview.
 For the selected scope, record:
 
 1. **Plan:** what the approved configuration describes, without writing.
-2. **Publish:** what the destination sent, including any authorized removals.
+2. **Publish:** what the destination sent, including the removal of objects the plan no longer names. A link the destination derives for what it holds is reality and is kept, never dropped.
 3. **Readback:** what a separate native read confirms for the same scope.
 
 Use **pending** when only a plan exists, **partial** when a publish may have

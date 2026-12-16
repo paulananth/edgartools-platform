@@ -23,8 +23,10 @@ diagram: that page names Capture, Bookkeeping, workers, MDM, Silver and Gold.
 Each service and pipeline has a short `displayName`; the technical name stays
 the identity. Do not delete a service by hand; the DatabaseService stays.
 
-The service view draws no link to the database service: `rules catalog publish`
-removes the ones the server derives ([READBACK.md](READBACK.md), "Service links").
+The service view shows the links OpenMetadata derives between the database service and each pipeline service
+([READBACK.md](READBACK.md), "Service links"). They are what is stored, so `rules catalog publish` keeps them
+(operator, 2026-12-16: "Nothing should be dropped. Reality should be reflected in openmetadata"): a publish removes only an
+object the plan no longer names, never a link the server derives for what it holds.
 
 What belongs on a target's graph is the
 [data-governance lineage skill](../data-governance/LINEAGE.md). This skill
