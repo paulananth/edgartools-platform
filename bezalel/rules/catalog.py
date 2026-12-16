@@ -26,8 +26,8 @@ The catalog is one OpenMetadata database service, `edgartools-rules`:
   uses it;
 - one subject domain per mastered kind and per relationship endpoint, the
   glossaries for those domains, and Gold on the master store and Silver on
-  the prepared store. A relationship type is one asset and one vocabulary
-  term. Its allowed endpoint kinds describe the type, not observed links:
+  the prepared store. A relationship type is one vocabulary term, not a table: it
+  is a value of the silver relationship table. Its allowed endpoint kinds describe the type, not observed links:
   configuration alone supplies no domain or glossary relationship edges.
 
 `plan` is pure: the rules in, the catalog as data out. `publish` sends it.
@@ -688,31 +688,19 @@ def _governed(pipelines: list[dict], tables: list[dict], table_lineage: list[dic
     return new_tables, new_lineage, edges
 
 
-def _relationships(root: Path, policy: dict) -> list[dict]:
-    """Pinned vocabulary assets, not evidence that any relationship exists."""
-    rows = relationship_rows(root, policy)
-    roots = {r["code"]: r for r in rows if r.get("parent_code") is None}
-    tables = []
-    for name, row in sorted(roots.items()):
-        props = row.get("properties") or {}
-        capacities = [{"code": r["code"], "label": r["label"], "properties": r.get("properties") or {}}
-                      for r in rows if r.get("parent_code") == name]
-        origin = ", ".join(_display(code) for code in (props.get("from") or []))
-        destination = ", ".join(_display(code) for code in (props.get("to") or []))
-        roles = ", ".join(item["label"] for item in capacities if item.get("label"))
-        text = row.get("definition") or row["label"]
-        if origin or destination:
-            text += f" Allowed endpoints: from {origin or 'one subject'} to {destination or 'one subject'}."
-        if roles:
-            text += f" Roles: {roles}."
-        text += RELATIONSHIP_FACTS
-        tables.append({"name": name, "displayName": row.get("label") or _display(name),
-                       "databaseSchema": fqn(SERVICE, MDM, "relationships"),
-                       "description": text,
-                       "columns": [{"name": key, "dataType": TEXT,
-                                    "description": json.dumps(value, ensure_ascii=False, sort_keys=True)}
-                                   for key, value in sorted(props.items())]})
-    return tables
+def _type_text(row: dict, rows: list[dict]) -> str:
+    """A relationship type's meaning: its definition, the kinds it may join and its capacities. A type is a value of
+    the relationship table, so it has a vocabulary term and no table of its own."""
+    props = row.get("properties") or {}
+    roles = ", ".join(r["label"] for r in rows if r.get("parent_code") == row["code"] and r.get("label"))
+    origin = ", ".join(_display(code) for code in (props.get("from") or []))
+    destination = ", ".join(_display(code) for code in (props.get("to") or []))
+    text = row.get("definition") or row["label"]
+    if origin or destination:
+        text += f" Allowed endpoints: from {origin or 'one subject'} to {destination or 'one subject'}."
+    if roles:
+        text += f" Roles: {roles}."
+    return text + RELATIONSHIP_FACTS
 
 
 def _display(name: str) -> str:
@@ -785,8 +773,6 @@ def _data_classes(root: Path, tables: list[dict], kinds) -> dict:
         schema = table["databaseSchema"]
         if name in kind_names:
             tag = "master_data"
-        elif schema == fqn(SERVICE, MDM, "relationships"):
-            tag = "relationship"
         elif schema == fqn(SERVICE, RDM, CODE_SETS):
             tag = "reference_data"
         elif name in registered:
@@ -849,8 +835,7 @@ def _meaning(root: Path, policy: dict, tables: list[dict], lineage: list[dict]) 
             continue
         by_term[row["code"]] = {
             "name": row["code"], "displayName": row.get("label") or row["code"],
-            "description": row.get("definition") or row["label"], "glossary": home,
-            "table": fqn(SERVICE, MDM, "relationships", row["code"])}
+            "description": _type_text(row, rows), "glossary": home}
     membership: dict[str, set[str]] = defaultdict(set)
     for name, kind in kind_tables.items():
         membership[name].add(kind)
@@ -1009,8 +994,6 @@ def plan(root: Path | None = None) -> dict:
     silver_schemas, profiled, profiled_lineage = _profiles(root)
     tables += profiled
     lineage += profiled_lineage
-    relationship_tables = _relationships(root, policy)
-    tables += relationship_tables
     # A feed captures one bronze family; a source that declares no feed of its own
     # reads the files of each feed that captures its family (a second kind from
     # another source's files).
@@ -1089,9 +1072,7 @@ def plan(root: Path | None = None) -> dict:
               if silver_schemas else [])],
         "schemas": _owned(schemas + [{"name": MASTER_RECORDS, "database": fqn(SERVICE, MDM),
                                "description": "The kinds MDM masters."}]
-                   + ([{"name": "relationships", "database": fqn(SERVICE, MDM),
-                        "description": "Pinned relationship types. One asset per type. The ends stay on the type."}]
-                      if relationship_tables else []) + silver_schemas
+                   + silver_schemas
                    + ([{"name": CODE_SETS, "database": fqn(SERVICE, RDM), "description": "Code sets, by name."}]
                       if silver_schemas else []), owners),
         "tables": tables,
