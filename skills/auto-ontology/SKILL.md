@@ -177,10 +177,10 @@ descriptions only; a table or column description is written once, when its row i
 **Plan the feed** (no request) from AutoOntology's native model export of the catalog database:
 
 ```sh
-PYTHONPATH=. uv run --no-project --with pyyaml python skills/auto-ontology/scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
+uv run --no-project --with pyyaml python <this skill's folder>/scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
 ```
 
-`model.yaml` is the export with each Certified table's term and column attributes set to the inventory's definitions; import it with
+Run it from a checkout with the rules assembled, with the checkout on `PYTHONPATH`. `model.yaml` is the export with each Certified table's term and column attributes set to the inventory's definitions; import it with
 `replace`. `patches.json` lists each table and column whose description differs: an import leaves those, and the v1.4.0 source writes them
 with `PATCH /api/nodes/{id}` (body `description`; `catalog:edit`, or the table's owner group). That route is read from the release's
 source, not yet run on a stack: qualify it on a throwaway stack before relying on it. The report names each Certified table not
