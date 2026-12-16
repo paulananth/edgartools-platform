@@ -51,6 +51,24 @@ A TestGen threshold is a count of bad rows tolerated; for most types it is 0. Ta
 break the rule on a delivery the operator has called clean. A TestGen default severity (Fail or Warning) is a hint
 only; `on_fail` is decided with the [decide table](SKILL.md#decide-the-table-decides-ask-only-what-it-cannot).
 
+### Write a pattern check
+
+TestGen's `Pattern_Match` is for an identifier, period, date-time or attribute column with exactly one frequent pattern
+and more than 10 distinct values; with 2 to 4 patterns it raises a pattern mismatch instead of a test. Follow that, and
+measure before writing:
+
+1. **A column with 10 or fewer distinct values is a code list** (`in_set`, values from the reference store), and a
+   column whose values take many shapes (a form type such as `10-K`, `10-K/A` or `SC 13G`) has no pattern: leave both
+   out of `pattern`.
+2. **Take the shape from the standard of the value** (an accession number is ten digits, two digits, six digits), not
+   from the commonest shape of the sample. The profile's shape is a start, never the regex.
+3. **Measure the regex on the delivery first**, counting the rows outside it grouped by their own shape (letters `a`,
+   digits `9`). A second shape the data really holds (a period that is a day or a span) goes into the one regex, and the
+   check's `why` names both. A second shape that is a defect stays a failing row. Which one it is, is the operator's to
+   decide; TestGen would generate no test for it.
+4. **Threshold 0 and `flag`**: any row outside the regex is counted and lands. An empty value passes; `not_null` reads it.
+5. `pattern` reads a text column. A number column's bound is `at_least` or `at_most`.
+
 ## 3. Hygiene issues rank the defects
 
 Profiling flags a defect with a likelihood (definite, likely or possible) and measures its prevalence, the share of
