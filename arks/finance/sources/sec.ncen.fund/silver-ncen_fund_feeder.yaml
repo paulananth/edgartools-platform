@@ -69,3 +69,40 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 master_through: ncen_fund
+dq_checks:
+- id: registered_fund_lei_is_given_not_na
+  check: stand_in
+  column: registered_fund_lei
+  values:
+  - "N/A"
+  on_fail: flag
+  why: >-
+    A filing writes N/A where its registered fund has no LEI; the row lands flagged and is counted apart from a mistyped LEI, so a
+    steward sees how many have none (completeness).
+- id: unregistered_fund_lei_is_given_not_na
+  check: stand_in
+  column: unregistered_fund_lei
+  values:
+  - "N/A"
+  on_fail: flag
+  why: >-
+    A filing writes N/A where its unregistered fund has no LEI; the row lands flagged and is counted apart from a mistyped LEI, so a
+    steward sees how many have none (completeness).
+- id: registered_file_num_is_given_not_na
+  check: stand_in
+  column: registered_file_num
+  values:
+  - "N/A"
+  on_fail: flag
+  why: >-
+    A filing writes N/A where its registered fund has no SEC file number; the row lands flagged and is counted apart from a real one, so a
+    steward sees how many have none (completeness).
+- id: registered_series_id_is_given_not_na
+  check: stand_in
+  column: registered_series_id
+  values:
+  - "N/A"
+  on_fail: flag
+  why: >-
+    A filing writes N/A where its registered fund has no series identifier; the row lands flagged and is counted apart from a real one, so a
+    steward sees how many have none (completeness).
