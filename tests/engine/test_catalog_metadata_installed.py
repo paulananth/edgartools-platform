@@ -12,7 +12,8 @@ def test_catalog_plan_and_all_mapping_documents_work_outside_the_checkout(instal
     assert plan["pipeline_services"] and all(
         service["serviceType"] == "CustomPipeline" for service in plan["pipeline_services"])
     assert plan["pipelines"] and all(p["tasks"] for p in plan["pipelines"])
-    assert any(t["databaseSchema"].endswith(".relationships") for t in plan["tables"])
+    assert not any(t["databaseSchema"].endswith(".relationships") for t in plan["tables"])  # a type is a term
+    assert any(term["name"] == "ISSUED_BY" and "Allowed endpoints" in term["description"] for term in plan["glossary_terms"])
     check = _run(python, "-m", "bezalel.cli", "rules", "mapdoc", "check", cwd=root)
     assert check.returncode == 0, check.stdout + check.stderr
     refused = _run(python, "-m", "bezalel.cli", "rules", "catalog", "check", cwd=root,

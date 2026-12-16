@@ -115,11 +115,12 @@ Relationship vocabulary comes from the pinned RDM code set
 [data-modeling](../data-modeling/SKILL.md#what-the-platform-already-says).
 Do not copy that list into this skill or invent a type.
 
-- A code with no parent is one type and one catalog asset, under
-  `mdm.relationships`. Its description is the code's definition, and it states
-  the `from` ends, the `to` ends, and the capacities. The rules catalog plan
-  already writes that description. Keep it.
-- The configuration-only publisher retains type assets and definitions even
+- A code with no parent is one type and one glossary term, in the glossary of
+  its first `from` end. A type is a value of the silver `relationship` table, so
+  it has no catalog table. The term's description is the code's definition, and
+  it states the `from` ends, the `to` ends, and the capacities. The rules
+  catalog plan already writes that description. Keep it.
+- The configuration-only publisher retains type terms and definitions even
   without confirmed links. It does not read live relationship evidence and
   emits no domain-to-type or glossary identity-to-type fact edges. For any
   separate fact projection, apply data-catalog's **Confirm relationships before
