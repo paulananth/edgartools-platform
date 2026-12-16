@@ -152,6 +152,16 @@ WORDS = {
         hints=[("meaning", "A country or area by its ISO alpha-2 code; the five regions and 17 sub-regions are its parents; its crosswalk names the currencies it uses."),
                ("avoid_when", "Reading a label as ISO's own spelling: labels are the UN's.")],
         versions={"1": ("claude (data-profiling CODE-SETS, tickets 37 and 38)", "Complete the ISO sets (operator, 2026-12-03)")}),
+    "itu-e164-calling-codes": dict(
+        name="ITU-T E.164 country calling codes",
+        definition="The country calling codes the ITU assigns under Recommendation ITU-T E.164: the digits that follow the plus "
+                   "sign of an international telephone number, each crosswalked to the ISO 3166-1 countries and areas that use it.",
+        authority="ITU-T Recommendation E.164, list of assigned country codes in numerical order, as the annex to ITU "
+                  "Operational Bulletin No. 1114 gives it (position on 15 December 2016)", ticket="phone and date fixes (06)",
+        hints=[("meaning", "A calling code of one to three digits. A shared code (1, 7, 39, 599) lists each country that uses it, "
+                           "and a global service (800, 808, 870 to 883, 888, 979, 991) names none."),
+               ("avoid_when", "Taking a calling code to name one country: four codes are shared. Spare and reserved codes are not held.")],
+        versions={"1": ("claude (universal-codes skill)", "Approved don't ask permission for reference data load")}),
     "mdm-kinds": dict(
         name="MDM kinds",
         definition="The kinds of entity MDM knows. A kind that holds golden records has its merge rules; the "
@@ -163,7 +173,7 @@ WORDS = {
 }
 # Crosswalk targets must be held before the set that points at them.
 ORDER = ["sec-place-types", "sec-place-codes", "sec-ownership-transaction-codes", "openfigi-country-composite",
-         "iso-10383-mic", "iso-4217-currencies", "iso-3166-countries", "sec-cover-exchange", "sec-sic-codes", "financial-line-items", "corporate-tax-rates",
+         "iso-10383-mic", "iso-4217-currencies", "iso-3166-countries", "itu-e164-calling-codes", "sec-cover-exchange", "sec-sic-codes", "financial-line-items", "corporate-tax-rates",
          "mdm-kinds", "mdm-relationship-types"]
 CODE_KEYS = ("code", "label", "definition", "parent_code", "valid_from", "valid_to", "status", "invalid_reason",
              "value", "unit", "properties")

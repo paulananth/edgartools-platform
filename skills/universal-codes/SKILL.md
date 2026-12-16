@@ -46,7 +46,8 @@ and how a rule uses it. The steps of a draft are [CODE-SETS](../data-profiling/C
 
 9. A **check** reads a set with `in_reference@1`, which names the set and its pinned sha256 (a country, a currency).
 10. A **fix** that needs a table (a telephone number that needs its country calling code) reads the pinned set through the same
-    pin. A fix that cannot read a pinned set leaves the value as filed and a check counts it.
+    pin: its args `table` and `sha256`, as a check's. A fix that cannot read the value from the set leaves it as filed and a
+    check counts it.
 11. A silver column names its set in `code_set`, so the catalog shows "a code of `<set>`".
 12. Name the set in `reference-pins` before a rule reads it: a pin no rule names moves no identity, so a source reprocesses
     only when a rule that names the pin changes.
@@ -57,4 +58,5 @@ A telephone number is written in ITU-T E.164: a plus sign, a country calling cod
 fifteen digits in all. The country calling codes are the standard's own list, assigned by the ITU; a code is shared by
 several countries in a numbering plan (the North American plan uses `1`), so a calling code does not name one country. A rule that
 rewrites a number reads the calling code of the number's own country from the held set; a number whose country is not known is
-left as filed.
+left as filed. The list holds no national numbering plan, so a national number that has a trunk prefix and no calling code is not
+rewritten.

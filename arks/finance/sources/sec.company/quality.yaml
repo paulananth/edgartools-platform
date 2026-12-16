@@ -2,7 +2,7 @@
 # Fixes run first, then checks, on each record before the merge. A fix keeps
 # the original on the record; `withhold` keeps a value but no matching rule
 # uses it; `exception` sets the record aside without stopping the run; `flag` only counts.
-version: sec-company-quality-v2
+version: sec-company-quality-v3
 quality:
   sec.company.v1:
     fixes:
@@ -21,13 +21,17 @@ quality:
         name: fields.name
         target: fields.state_of_incorporation
     # Operator, 2026-12-16: "use International documented format". A phone is written as ITU-T E.164 (+, country code,
-    # number). Measured on a tenth of the hosted Company masters (2,564 phones): 2,211 are rewritten; the other 353 are
-    # national numbers of a country whose calling code the rules do not hold, left as filed and counted below.
+    # number). The country's calling codes come from the pinned ITU-T E.164 code set (operator, 2026-12-16: "Approved
+    # don't ask permission for reference data load"). Measured on a tenth of the hosted Company masters (2,564 phones):
+    # 2,440 are rewritten, 229 of them because the country's own calling code leads the digits; the other 124 are
+    # national numbers with a trunk prefix or an extension, left as filed and counted below.
     - id: phone_to_international_format
       fix: phone_international@1
       args:
         field: fields.phone
         country: fields.address.country
+        table: itu-e164-calling-codes
+        sha256: 39e7c6a442e00de0dcf90c24e82734000288a7ff38db13cb2edd325c61c9bec4
     - id: standard_address
       fix: standardize_address@1
       args:
@@ -67,7 +71,7 @@ quality:
       on_fail: flag
       why: >-
         A phone that is not a plus sign, a country code and the number cannot be matched with the same number written
-        another way. After the fix, a national number of a country whose calling code is not held stays as filed; it merges
+        another way. After the fix, a national number whose digits do not carry its country's calling code stays as filed; it merges
         and is flagged for a steward (validity).
       args:
         regex: '\+[1-9]\d{7,14}'
