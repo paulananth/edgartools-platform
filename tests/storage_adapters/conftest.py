@@ -27,6 +27,12 @@ class ConnectionTarget:
     url: str = field(repr=False)
 
 
+def docker_failure(stderr: str, secret: str, limit: int = 400) -> str:
+    """What `docker run` said when it failed, the end of it, with the server's password removed."""
+    said = " ".join((stderr or "").replace(secret, "***").split())
+    return said[-limit:] or "docker printed nothing"
+
+
 @pytest.fixture(scope="session")
 def server_connection():
     selected = os.environ.get("SKILL_ADAPTER_TEST_ENGINE")
@@ -86,7 +92,8 @@ def server_connection():
             )
             if result.returncode:
                 pytest.fail(
-                    "Selected test server could not start; no prerequisite is skipped"
+                    "Selected test server could not start; no prerequisite is skipped: "
+                    + docker_failure(result.stderr, password)
                 )
             started = True
             binding = subprocess.run(
