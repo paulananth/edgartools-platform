@@ -96,12 +96,16 @@ def silver_specs(folder: Path, strict: bool = False) -> dict[str, dict]:
 
 
 def landed(value) -> set[str]:
-    """The silver tables a source's targets land (`land: {silver: <table>}`), wherever they sit in its steps."""
+    """The silver tables a source's targets land, wherever they sit in its steps: a `land: {silver: <table>}` entry as written, or
+    a `silver.land` step as the loader reads it (`input.keys.silver`)."""
     found: set[str] = set()
     if isinstance(value, dict):
         land = value.get("land")
         if isinstance(land, dict) and isinstance(land.get("silver"), str):
             found.add(land["silver"])
+        keys = (value.get("input") or {}).get("keys") if isinstance(value.get("input"), dict) else None
+        if value.get("operation") == "silver.land" and isinstance(keys, dict) and isinstance(keys.get("silver"), str):
+            found.add(keys["silver"])
         for inner in value.values():
             found |= landed(inner)
     elif isinstance(value, list):

@@ -16,6 +16,10 @@
 # the Merge Stage takes one record per class (`distinct_on`).
 # The master holds the class's name, id and ticker; the shares outstanding a class reports land in silver (silver-ncen_fund_class_shares.yaml).
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - ncen_fund_class_shares
 source: sec.ncen.class
 pass:
   name: classes

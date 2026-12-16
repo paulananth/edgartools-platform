@@ -14,6 +14,11 @@
 # family is named with its capture: today's local copies sit in two (the cohort's
 # primary documents and the filing_artifact submission files).
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - insider_position
+  - insider_reporting_owner
 source: sec.ownership
 execution: {profile: source.read, workers: 1, max_artifacts: 512}
 bronze:

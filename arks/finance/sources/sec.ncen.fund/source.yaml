@@ -33,6 +33,35 @@
 # The master holds the series; the rest of the report (type flags, fees, returns) lands in silver, one table per table of the data set
 # (silver-ncen_fund*.yaml); the series' advisers and share classes are their own parts.
 owner: data-engineering-team
+certified:
+  date: "2026-12-16"
+  tables:
+  - ncen_fund
+  - ncen_fund_administrator
+  - ncen_fund_authorized_participant
+  - ncen_fund_broker
+  - ncen_fund_broker_dealer
+  - ncen_fund_collateral_manager
+  - ncen_fund_credit_line
+  - ncen_fund_credit_line_lender
+  - ncen_fund_credit_line_user
+  - ncen_fund_custodian
+  - ncen_fund_debt_default
+  - ncen_fund_etf
+  - ncen_fund_exchange
+  - ncen_fund_feeder
+  - ncen_fund_foreign_investment
+  - ncen_fund_interfund_borrowing
+  - ncen_fund_interfund_lending
+  - ncen_fund_lending_indemnity_provider
+  - ncen_fund_master
+  - ncen_fund_pricing_service
+  - ncen_fund_principal_transaction
+  - ncen_fund_rights_offering
+  - ncen_fund_security_item
+  - ncen_fund_security_lending
+  - ncen_fund_servicing_agent
+  - ncen_fund_transfer_agent
 source: sec.ncen.fund
 pass:
   name: filings
