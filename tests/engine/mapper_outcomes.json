@@ -166,11 +166,11 @@
  ],
  "sec/normalize/sec.company/unknown_fields": [
   "assertion",
-  "a66ed3ff2fcf6d0e1720c30b6250b594ea9ad8db27300b5c50299a857cd18c2c"
+  "d01b39b7ec18d8059a5f839938b1c6907622e12acd3cc55abf6f3654dea5880d"
  ],
  "sec/normalize/sec.company/valid": [
   "assertion",
-  "a66ed3ff2fcf6d0e1720c30b6250b594ea9ad8db27300b5c50299a857cd18c2c"
+  "d01b39b7ec18d8059a5f839938b1c6907622e12acd3cc55abf6f3654dea5880d"
  ],
  "sec/normalize/sec.submissions.person/bad_identity": [
   "deferred",
