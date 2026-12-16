@@ -14,8 +14,9 @@ from bezalel.control_contract import Blocked
 from .checks import check as check_quality
 
 KEYS = {"table", "grain", "columns", "key", "links", "time", "partition", "load_mode", "why"}
-OPTIONAL = {"definition", "dq_checks", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build"}
+OPTIONAL = {"definition", "dq_checks", "dq_review", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build"}
 COLUMN_KEYS = {"name", "type", "nullable", "definition", "source", "sensitivity"}
+REVIEW_KEYS = {"profiled", "rows", "findings", "words"}
 LINK_KEYS = {"columns", "kinds", "source_code", "identifier", "venue", "to_part", "source_key", "inclusion"}
 # What builds the table: a spec that differs from the registered one only outside these (its links, its words) is
 # the same table (operator, 2026-11-28: "Compare table shape (Recommended)").
@@ -56,12 +57,31 @@ def silver_type(logical: str) -> str:
     raise Blocked(f"No silver type for {logical!r}: name the logical type in the spec")
 
 
+def review_problems(review) -> list[str]:
+    """Why a `dq_review` is not whole; none when it is. A review stands in for a check on a table whose profile found no defect."""
+    if not isinstance(review, dict) or set(review) != REVIEW_KEYS:
+        return [f"dq_review holds {sorted(REVIEW_KEYS)} and nothing else"]
+    found = []
+    if not isinstance(review["profiled"], str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", review["profiled"]):
+        found.append("dq_review profiled is the day the profile was read, YYYY-MM-DD")
+    if type(review["rows"]) is not int or review["rows"] < 0:
+        found.append("dq_review rows is the whole number of rows profiled")
+    if review["findings"] != 0 or type(review["findings"]) is not int:
+        found.append("dq_review findings is 0: a defect the profile measured is carried by a check")
+    words = review["words"]
+    if not isinstance(words, list) or not words or not all(isinstance(w, str) and w.strip() for w in words):
+        found.append("dq_review words are the steward's approval words, at least one")
+    return found
+
+
 def check(spec: dict) -> dict:
     """The spec, checked: every key the format names, real types, names a store
     keeps apart, links that name their master, and a load mode. Refuses with Blocked."""
     if not isinstance(spec, dict) or not KEYS <= set(spec) or set(spec) - KEYS - OPTIONAL:
         raise Blocked(f"A silver table spec holds {sorted(KEYS)} (and optionally {sorted(OPTIONAL)})")
     _name(spec["table"], "table")
+    if "dq_review" in spec and review_problems(spec["dq_review"]):
+        raise Blocked(review_problems(spec["dq_review"])[0])
     for field in ("grain", "why"):
         _words(spec[field], field, required=True)
     _words(spec.get("definition"), "definition")
