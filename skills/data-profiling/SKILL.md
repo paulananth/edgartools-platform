@@ -165,12 +165,15 @@ capture.
 Advance only on exit zero and a receipt from that invocation. Keep it private; `--reuse <caller-retained receipt.json>` verifies the same task without re-profiling. Chat text is not a receipt.
 On refusal, keep the existing output and report the mismatch. Register a new task and output for changed captures or settings; compare against the approved baseline after approval. Advice alone needs no call.
 
-For a captured folder or read-only database input, use the profiler directly (a database input is attached by the profiler's own reader and is refused when its login cannot read the database's system catalogs: export each table to a CSV folder and profile that; pipe the log through a mask, since an error line can print the address).
+For a captured folder or read-only database input, use the profiler directly. A database input names what it reads, `env:<VARIABLE>#<schema>`
+(each table of a schema) or `env:<VARIABLE>#<schema>.<table>`, comma separated: the address stays in the variable, no system catalog is
+listed, and each table is read through SQLAlchemy into a working copy the run deletes. Add `--with sqlalchemy` and a `--with` for the driver the
+address names; a table over `--limit-gb` is listed as not read.
 Run these commands from this skill's `scripts` folder:
 
 ```sh
 uv run --with duckdb --with pyyaml python profile_data.py run --name "<data set>" \
-  --input <name>=<folder|database file|env:VARIABLE> [--input ...] \
+  --input <name>=<folder|database file|env:VARIABLE#schema.table> [--input ...] \
   --out <private folder> --kinds <existing kind>,... [--limit-gb 5] [--sample 100000] [--seed 0]
 ```
 
@@ -236,13 +239,8 @@ its own is unique."
 
 ## Setup
 
-The commands run from this skill's own folder (installed with the skill),
-with DuckDB as a transient tool; nothing is installed into the platform:
-
-```
-cd <this skill's folder>/scripts
-uv run --with duckdb --with pyyaml python profile_data.py --help
-```
+Run the commands from this skill's own `scripts` folder, with DuckDB as a transient tool (nothing is installed into the platform):
+`uv run --with duckdb --with pyyaml python profile_data.py --help`.
 
 ## Modes
 
@@ -320,7 +318,7 @@ uv run --with duckdb --with pyyaml python profile_data.py --help
   wrapping one list), JSON Lines, XML, zip members (a zip of CSV or Parquet
   files gives each member as its own file; a readme or metadata file beside
   the tables is listed under `dataset.not_read`), a SQLite or DuckDB file, or a
-  read-only database whose address is in an environment variable.
+  read-only database whose address is in an environment variable, from the schemas and tables the input names.
 - **Objects keyed by data:** an object with at least eight nonempty record
   values sharing the same immediate fields and value kinds is inferred to be
   a dictionary of records. It becomes a child part: `_key` keeps each key,

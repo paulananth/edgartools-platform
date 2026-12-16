@@ -12,8 +12,9 @@ and later steps read tables only, never asking what format a part came from.
 - JSON, JSON Lines, XML and zip members are read by the Python standard
   library, flattened (nested objects become dotted columns, lists become child
   parts) and written as JSON Lines for DuckDB.
-- A database is attached read-only from an environment variable, which is never
-  printed; each of its tables is a part.
+- A database is read through SQLAlchemy from an environment variable, which is never printed, so every
+  supported store reads the same way: `env:VARIABLE#schema,schema.table` names the schemas and tables to read
+  (no system catalog is listed), and each is exported to a CSV in the work folder and read as a CSV table is.
 
 An input larger than the size limit is read once: a reservoir sample of its
 records is kept, and `full_pass` reads it again for named columns only.
@@ -78,7 +79,7 @@ class Part:
         return "tsv" if self.format == "csv" and self.location.lower().rsplit("#", 1)[-1].endswith(".tsv") else self.format
 
     def finding(self, rows: int) -> dict:
-        return {"kind": "table" if self.format in {"sqlite", "postgres", "duckdb"} else "file",
+        return {"kind": "table" if self.format in {"sqlite", "postgres", "mysql", "sqlserver", "duckdb"} else "file",
                 "location": self.location, "format": self.declared_format, "bytes": self.bytes, "rows": rows,
                 "sha256": self.sha256} | ({"encoding": self.encoding} if self.encoding else {})
 
@@ -783,7 +784,8 @@ def register(con: duckdb.DuckDBPyConnection, name: str, location: str, work: Pat
     `location` is a file, a folder, a zip, or `env:<VARIABLE>` naming a database.
     """
     if location.startswith("env:"):
-        return _attach(con, name, location[4:])
+        variable, _, selection = location[4:].partition("#")
+        return _database(con, name, variable, selection, work, limit, sample, seed)
     path = Path(location).expanduser()
     if format_of(path) in {"sqlite", "duckdb"}:
         return _attach_file(con, name, path, format_of(path))
@@ -959,17 +961,64 @@ def _attach_file(con, name: str, path: Path, fmt: str) -> list[Part]:
     return _attached(con, name, str(path), fmt, copy=True)
 
 
-def _attach(con, name: str, variable: str) -> list[Part]:
-    """A database whose address is in an environment variable; the address is never printed."""
+DIALECTS = {"postgresql": "postgres", "mysql": "mysql", "mssql": "sqlserver", "sqlite": "sqlite"}
+
+
+def _database(con, name: str, variable: str, selection: str, work: Path, limit: int, sample: int, seed: int) -> list[Part]:
+    """The schemas and tables `selection` names (`schema` or `schema.table`, comma separated) of a database whose address is
+    in an environment variable: each table is exported to a CSV in the work folder, then read like any CSV table. The address
+    and the login are never printed."""
+    from sqlalchemy import MetaData, Table as SqlTable, create_engine, inspect, select
+    from sqlalchemy.exc import SQLAlchemyError
+
     url = os.environ.get(variable)
     if not url:
         raise SystemExit(f"set {variable} to the read-only database address (outside the chat)")
-    kind = "postgres" if url.startswith(("postgres://", "postgresql://")) else "sqlite"
+    wanted = [item.strip() for item in selection.split(",") if item.strip()]
+    if not wanted:
+        raise SystemExit(f"{variable}: name the schemas to read, as env:{variable}#schema or env:{variable}#schema.table")
+    engine = None
     try:
-        con.execute(f"ATTACH {sql_text(url)} AS {sql_name(name)} (TYPE {kind}, READ_ONLY)")
-    except duckdb.Error as exc:
+        engine = create_engine(url)
+        dialect = DIALECTS.get(engine.dialect.name, engine.dialect.name)
+        names = inspect(engine)
+        tables = []
+        for item in wanted:
+            schema, _, table = item.partition(".")
+            schema_arg = None if engine.dialect.name == "sqlite" and schema == "main" else schema
+            tables += [(schema, schema_arg, table)] if table else [(schema, schema_arg, t) for t in sorted(names.get_table_names(schema=schema_arg))]
+        work.mkdir(parents=True, exist_ok=True)
+        parts = []
+        for schema, schema_arg, table in tables:
+            part_name = table if schema in {"main", "public"} else f"{schema}.{table}"
+            location = f"${variable}#{schema}.{table}"
+            csv_file = work / (re.sub(r"[^0-9A-Za-z]+", "_", part_name) + ".csv")
+            definition = SqlTable(table, MetaData(), schema=schema_arg, autoload_with=engine)
+            written = 0
+            too_large = False
+            with engine.connect().execution_options(stream_results=True) as connection, \
+                    open(csv_file, "w", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream)
+                writer.writerow([column.name for column in definition.columns])
+                for row in connection.execute(select(definition)):
+                    writer.writerow(["" if value is None else value for value in row])
+                    if stream.tell() > limit:
+                        too_large = True
+                        break
+            if too_large:
+                parts.append(Part(part_name, location, dialect, limit, not_read="larger than the size limit; name a smaller table"))
+                continue
+            found = _tabular(con, part_name, [Table(file=csv_file, location=location, name=part_name, readable=csv_file)],
+                             limit, sample, seed, location)
+            for part in found:
+                part.format, part.sha256 = dialect, None  # a database table has no file to fingerprint
+            parts += found
+        return parts
+    except SQLAlchemyError as exc:
         raise SystemExit(f"{variable}: the database did not answer ({type(exc).__name__})") from None
-    return _attached(con, name, f"${variable}", kind)
+    finally:
+        if engine is not None:
+            engine.dispose()  # no session stays open on the database once its tables are read
 
 
 def _attached(con, name: str, location: str, fmt: str, copy: bool = False) -> list[Part]:
