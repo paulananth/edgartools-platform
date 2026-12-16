@@ -76,6 +76,13 @@ def server_connection():
         path.write_text("".join(f"{key}={value}\n" for key, value in variables.items()))
         path.chmod(0o600)
         try:
+            # The pull is its own step with its own limit: an image of a gigabyte takes longer than a server needs to start.
+            pulled = subprocess.run(["docker", "pull", "--quiet", image], capture_output=True, text=True, timeout=600)
+            if pulled.returncode:
+                pytest.fail(
+                    "Selected test server image could not be pulled; no prerequisite is skipped: "
+                    + docker_failure(pulled.stderr, password)
+                )
             result = subprocess.run(
                 [
                     "docker",
