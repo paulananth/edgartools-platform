@@ -91,7 +91,7 @@ read as a calendar date, the spellings of one flag looked up to a boolean,
 codes read against their full list from its authority, not one sample's) and
 type it in its silver spec. Every other rule goes in the spec's `dq_checks`
 (`docs/specs/profiling/findings.md`, section 6): `identifier` (a declared
-identifier type), `in_set`, `one_value` (one value per group, which carries
+identifier type; `refused_as` counts a wrong shape and a wrong check digit apart, `stand_ins` passes listed words), `stand_in` (a column holds none of the words a filer writes for no value), `in_set`, `one_value` (one value per group, which carries
 a reference hierarchy's rule), `not_after` (a start is not after its end),
 `reason_if_empty` (a value is empty exactly when its reason column is filled),
 `parts_sum` (number columns add up to a total, give or take a tolerance for a filer's rounding; a row of empty or
@@ -418,7 +418,7 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   rules file or its code list in the reference store, and a count measured on
   the delivery goes in the comment (see above), never into the list.
 - **Order by what a defect costs.** After the test types this engine has
-  (`identifier`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`, `at_most`, `not_null`, `unique`, `pattern`, `row_count`, `newest`), the test types that find most
+  (`identifier`, `stand_in`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`, `at_most`, `not_null`, `unique`, `pattern`, `row_count`, `newest`), the test types that find most
   and are not built are: a date bound (a date in the future; a date order is `not_after`),
   a row condition over columns, and a second-table match. Statistical drift types need a baseline run
   this platform does not keep; leave them out of a first set.

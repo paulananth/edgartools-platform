@@ -25,10 +25,13 @@ and a relationship.
 
 ## Build it
 
-1. One entry in `TEST_TYPES`: the keys it takes (`arguments`), `validate` (refuses what cannot run: a column the spec
+1. One entry in `TEST_TYPES`: the keys it takes (`arguments`, and the `optional` ones), `validate` (refuses what cannot run: a column the spec
    does not have, a column of the wrong type, a parameter that is not a whole number or a decimal in text, a pattern that
    does not compile, a case above) and `fails` (the delivery's rows and its date in, the numbers of the rows that fail out). It names
    no column and no table: one generic function.
+   **Count what differs apart.** A check that reports one number for several causes hides the one worth acting on:
+   the `identifier` test type counts a wrong shape and a wrong check digit apart (`refused_as`), and the words a filer
+   writes for "no value" are a `stand_in` check of their own, measured on the delivery before the list is written.
 2. A test that gives each test type its invented rows and checks which fail and which pass, one case for each way it
    can be wrong, and one for each refusal. Name the assertion that failed before the change in the PR.
 3. **A test type that judges the delivery, not a row, fails every row of it** (`row_count`, `newest`), so the landing

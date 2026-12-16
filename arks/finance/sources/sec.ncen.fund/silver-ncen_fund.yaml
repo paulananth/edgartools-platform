@@ -703,11 +703,22 @@ partition:
 load_mode: upsert
 why: Form N-CEN's own table landed as filed, so no fact of the delivery is left out.
 dq_checks:
-- id: lei_is_a_lei
+- id: lei_shape
   check: identifier
   column: lei
   type: lei
+  refused_as: format
   on_fail: flag
   why: >-
-    A filing names its fund series by LEI. A value that fails the mod 97-10 check digit is mistyped or invented, so it cannot
-    join that legal entity; the row lands flagged for a steward and is never refused (validity).
+    A filing names its fund series by LEI. A value that is not shaped like an LEI, such as another
+    identifier typed in its place, cannot join that legal entity; the row lands flagged for a steward and is never
+    refused (validity).
+- id: lei_check_digit
+  check: identifier
+  column: lei
+  type: lei
+  refused_as: checksum
+  on_fail: flag
+  why: >-
+    A filing names its fund series by LEI. A value shaped like an LEI that fails the mod 97-10 check digit is mistyped or
+    invented, so it cannot join that legal entity; the row lands flagged for a steward and is never refused (validity).

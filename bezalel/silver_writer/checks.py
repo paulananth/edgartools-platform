@@ -8,7 +8,10 @@ reads, why it exists (`why`), and what a failure does (`on_fail`):
 
 The checks:
 - `identifier`: a column's value is a declared identifier type
-  (`rules/identifiers/<type>.yaml`): its shape, stand-ins and check digit;
+  (`rules/identifiers/<type>.yaml`): its shape and check digit. `refused_as` (`format` or `checksum`) narrows the
+  check to values refused for that reason, so a wrong shape and a wrong check digit are counted apart; `stand_ins`
+  lists words the check passes (counted by `stand_in`);
+- `stand_in`: `column` (a `VARCHAR` column) holds none of `values`, the words a filer writes for "no value";
 - `in_set`: a column's value is one of the listed values;
 - `one_value`: rows sharing a value of `per` hold one value of `column`
   (a level of a hierarchy has one parent). Within the delivery, a row is
@@ -86,10 +89,14 @@ def check(spec: dict, names: list[str]) -> None:
 
     seen = set()
     types = {c["name"]: c["type"] for c in spec["columns"]}
-    keys = "; ".join(f"{name}: {', '.join(sorted(found.arguments))}" for name, found in TEST_TYPES.items())
+    keys = "; ".join(f"{name}: {', '.join(sorted(found.arguments))}"
+                     + (f" (optional {', '.join(sorted(found.optional))})" if found.optional else "")
+                     for name, found in TEST_TYPES.items())
     for item in spec.get("dq_checks") or []:
         test_type = item.get("check") if isinstance(item, dict) else None
-        if test_type not in TEST_TYPES or set(item) != TEST_TYPES[test_type].arguments | {"id", "check", "why", "on_fail"}:
+        base = {"id", "check", "why", "on_fail"}
+        found = TEST_TYPES.get(test_type)
+        if found is None or not base | found.arguments <= set(item) <= base | found.arguments | found.optional:
             raise Blocked(f"A silver check is one of {sorted(TEST_TYPES)} with id, why, on_fail and its own keys "
                           f"({keys}): {item!r}")
         if not isinstance(item["id"], str) or not item["id"] or item["id"] in seen:
@@ -144,6 +151,22 @@ def _valid_identifier(item: dict, spec: dict, names: list[str], types: dict[str,
 
     if item["type"] not in TYPES:
         raise Blocked(f"Check {item['id']}: no identifier type {item['type']!r} in rules/identifiers")
+    if item.get("refused_as", "format") not in ("format", "checksum"):
+        raise Blocked(f"Check {item['id']}: refused_as is format or checksum, not {item['refused_as']!r}")
+    if item.get("refused_as") == "checksum" and TYPES[item["type"]].checksum_reason is None:
+        raise Blocked(f"Check {item['id']}: identifier type {item['type']} has no check digit to refuse")
+    if "stand_ins" in item:
+        _words(item, "stand_ins")
+
+
+def _words(item: dict, key: str) -> None:
+    if not isinstance(item[key], list) or not item[key] or not all(isinstance(w, str) and w.strip() for w in item[key]):
+        raise Blocked(f"Check {item['id']}: {key} lists words, as text")
+
+
+def _valid_stand_in(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    _column_in(item, types, (TEXT,), f"a {TEXT} column")
+    _words(item, "values")
 
 
 def _valid_parts_sum(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
@@ -226,8 +249,21 @@ def _identifier(item: dict, rows: list[dict], today: date) -> list[int]:
     from bezalel.mdm.identifier_types import TYPES
 
     kind = TYPES[item["type"]]
-    return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"]))
-            and kind.refusal(row[item["column"]])[1] is not None]
+    passed, only = set(item.get("stand_ins") or ()), item.get("refused_as")
+    out = []
+    for n, row in enumerate(rows):
+        value = row.get(item["column"])
+        if _empty(value) or str(value).strip() in passed:
+            continue
+        reason = kind.refusal(value)[1]
+        if reason is not None and (only is None or (reason == kind.checksum_reason) == (only == "checksum")):
+            out.append(n)
+    return out
+
+
+def _stand_in(item: dict, rows: list[dict], today: date) -> list[int]:
+    words = set(item["values"])
+    return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and str(row[item["column"]]).strip() in words]
 
 
 def _in_set(item: dict, rows: list[dict], today: date) -> list[int]:
@@ -362,10 +398,13 @@ class TestType(NamedTuple):
     arguments: frozenset
     validate: Callable[[dict, dict, list[str], dict[str, str]], None]
     fails: Callable[[dict, list[dict], date], list[int]]
+    optional: frozenset = frozenset()
 
 
 TEST_TYPES: dict[str, TestType] = {
-    "identifier": TestType(frozenset({"column", "type"}), _valid_identifier, _identifier),
+    "identifier": TestType(frozenset({"column", "type"}), _valid_identifier, _identifier,
+                           frozenset({"refused_as", "stand_ins"})),
+    "stand_in": TestType(frozenset({"column", "values"}), _valid_stand_in, _stand_in),
     "in_set": TestType(frozenset({"column", "values"}), _valid_in_set, _in_set),
     "one_value": TestType(frozenset({"column", "per"}), _valid_one_value, _one_value),
     "not_after": TestType(frozenset({"column", "later"}), _valid_not_after, _not_after),
