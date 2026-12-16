@@ -406,8 +406,8 @@ def _catalog_counts_text(counts: dict) -> str:
             f"{counts['glossary_terms']} terms, {counts['assets']} assets, "
             f"{counts['quality_definitions']} quality definitions, {counts['quality_cases']} quality cases, "
             f"{counts['products']} products, "
-            f"{counts['pipelines']} pipelines in {counts['pipeline_services']} PipelineServices, "
-            f"{sum(lineage.values())} lineage edges")
+            f"{counts['pipelines']} load-job pipelines in {counts['pipeline_services']} PipelineServices, "
+            f"{counts['lineage_steps']} lineage steps, {sum(lineage.values())} lineage edges")
 
 
 def _catalog_removed_text(removed: dict) -> str:
