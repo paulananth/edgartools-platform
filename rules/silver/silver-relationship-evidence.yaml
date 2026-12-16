@@ -39,3 +39,10 @@ why: >-
   Links are calculated in full after each load, so a snapshot removes any record that no longer states a
   link. The list of records is rows, once per link and not once per period (operator, 2026-11-22: "you should
   not be using json just straignt data so easy access is possible").
+dq_checks:
+- id: one_type_per_relationship
+  check: one_value
+  column: relationship_type
+  per: relationship_id
+  on_fail: flag
+  why: One relationship has one type, so every record that states it names the same type (consistency).

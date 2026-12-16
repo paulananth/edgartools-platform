@@ -140,3 +140,32 @@ partition:
 load_mode: snapshot
 why: >-
   Links are calculated in full after each load, so a snapshot removes any link the records no longer state.
+dq_checks:
+- id: basis_of_start_is_stated_or_observed
+  check: in_set
+  column: valid_from_basis
+  values:
+  - stated
+  - observed
+  on_fail: flag
+  why: A period's start is stated by a filing or observed from one; any other word means a rule wrote the basis wrongly (validity).
+- id: basis_of_end_is_stated_or_observed
+  check: in_set
+  column: valid_to_basis
+  values:
+  - stated
+  - observed
+  on_fail: flag
+  why: A period's end, when it has one, is stated by a filing or observed from one; any other word means a rule wrote the basis wrongly (validity).
+- id: one_type_per_relationship
+  check: one_value
+  column: relationship_type
+  per: relationship_id
+  on_fail: flag
+  why: The relationship id is a digest of its type, so one id never carries two types; two means the id and the type came apart (consistency).
+- id: one_scope_per_relationship
+  check: one_value
+  column: scope
+  per: relationship_id
+  on_fail: flag
+  why: The relationship id is a digest of its scope, so one id never carries two scopes (consistency).
