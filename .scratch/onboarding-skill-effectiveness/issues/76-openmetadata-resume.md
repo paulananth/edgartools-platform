@@ -1,7 +1,7 @@
 # openmetadata: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 04, 70, 75
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions for configured destination identity, expected object inventory, published revisions and unresolved readback differences. [Resume native publication](../../../skills/openmetadata/READBACK.md#resume-native-publication) binds evidence to each publication family in the shared record. (2026-12-16 20:27 ET)
 - [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. The [walkthrough](#staged-resume-walkthrough) selected read-only metadata reconciliation, not a resend. (2026-12-16 20:27 ET)
 - [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. Six offline routing cases matched, including separate inventory, destination and run-evidence changes. (2026-12-16 20:27 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Resume OpenMetadata publication by its attempted scope](https://github.com/paulananth/edgartools-platform/pull/2780) opened with six offline routes, scoped links, size, checklist, timestamps and whitespace verified. (2026-12-16 20:28 ET)
 - [x] Learning → skill: [Resume native publication](../../../skills/openmetadata/READBACK.md#resume-native-publication) reads the attempted family rather than taking a general catalog check or a status write as proof of a prior status or result send. Verified by the staged route and current CLI and API-call paths. (2026-12-16 20:27 ET)
 
 ## Answer
