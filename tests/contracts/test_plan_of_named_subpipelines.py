@@ -39,3 +39,15 @@ def test_a_plan_of_one_named_subpipeline_plans_one(monkeypatch, capsys):
 def load_jobs_module():
     import load_jobs
     return load_jobs
+
+
+def test_a_plan_says_whether_each_delivery_folder_is_there_and_reads_nothing_else(tmp_path, monkeypatch):
+    import capture_folders
+
+    (tmp_path / "held").mkdir()
+    (tmp_path / "held" / capture_folders.RECEIPTS).write_text("")
+    (tmp_path / "bare").mkdir()
+    module = load_jobs_module()
+    monkeypatch.setattr(module, "CAPTURES", str(tmp_path))
+    monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a plan starts no process")))
+    assert module.plan({"name": "x", "deliveries": [{"capture": "held"}, {"capture": "bare"}]}, {}) == "capture folder found; capture folder missing"
