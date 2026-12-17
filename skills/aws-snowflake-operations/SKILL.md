@@ -21,6 +21,11 @@ target `690839588395`. Final account closure requires the account root or AWS Or
 There is one environment, prod: AWS account `690839588395` and the `edgartools-prod` Snowflake connection.
 No dev environment exists on AWS or on Snowflake; a command that targets dev has nothing to reach.
 
+**Names.** The product and its code are Bezalel; the private configuration folder is `~/.config/bezalel`. The live resources
+(AWS, Snowflake, the mirror `edgartools_mirror`, the catalog service `edgartools-rules`, the acquisition roles) keep their
+`edgartools-*` names: they are this deployment's identities. A rename is a rebuild of that resource, done only when it is rebuilt
+anyway and on the operator's words.
+
 ## What is running in AWS
 
 For active compute, load jobs, schedules and idle resources that still incur
