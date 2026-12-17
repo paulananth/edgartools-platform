@@ -141,3 +141,8 @@ OpenMetadata derives a link (source `ChildAssets`) between the database service 
 lineage write under them. They reflect what is stored, so `rules catalog publish` keeps them and `rules catalog check` does not
 report them. Nothing a publish does deletes a lineage link of the catalog's own; it removes only the objects the plan no longer
 names.
+
+For a target Pipeline's direct outputs, read
+`GET /api/v1/lineage/pipeline/name/<URL-encoded-FQN>?upstreamDepth=0&downstreamDepth=1`.
+For a table's column lineage, use its Lineage tab or
+`GET /api/v1/lineage/table/name/<URL-encoded-FQN>?upstreamDepth=1&downstreamDepth=1`.
