@@ -1,5 +1,5 @@
 {
-  "Comment": "A hosted load, whole, on AWS: nothing outside AWS takes part. It refuses a second load, starts the load task, waits until its worker runs, runs the load state machine, and stops the task however the load ended. Input, all optional: {\"run\": <label, default the execution's name>, \"steps\": [<name>, ...], \"inlanes\": <default true: the steps run in the lanes at once; false runs them in order>, \"plan\": false, \"force\": false, \"files\": <names, with exactly one step: load just these files>, \"finish\": <default true for every lane, false with steps or a plan>}.",
+  "Comment": "A hosted load, whole, on AWS: nothing outside AWS takes part. It refuses a second load, starts the load task, waits until its worker runs, runs the load state machine, and stops the task however the load ended. Input, all optional: {\"run\": <label, default the execution's name>, \"steps\": [<name>, ...], \"inlanes\": <default true: the steps run in the lanes at once; false runs them in order>, \"prerequisites\": false, \"force\": false, \"files\": <names, with exactly one step: load just these files>, \"finish\": <default true for every lane, false with steps or a plan>}.",
   "StartAt": "Running loads",
   "States": {
     "Running loads": {
@@ -90,11 +90,11 @@
         {
           "And": [
             {
-              "Variable": "$$.Execution.Input.plan",
+              "Variable": "$$.Execution.Input.prerequisites",
               "IsPresent": true
             },
             {
-              "Variable": "$$.Execution.Input.plan",
+              "Variable": "$$.Execution.Input.prerequisites",
               "BooleanEquals": true
             }
           ],
@@ -107,7 +107,7 @@
       "Type": "Pass",
       "Parameters": {
         "run.$": "$$.Execution.Name",
-        "plan": false,
+        "prerequisites": false,
         "force": false,
         "files": [],
         "finish": true
@@ -119,7 +119,7 @@
       "Type": "Pass",
       "Parameters": {
         "run.$": "$$.Execution.Name",
-        "plan": false,
+        "prerequisites": false,
         "force": false,
         "files": [],
         "finish": false
@@ -132,15 +132,15 @@
       "Parameters": {
         "load.$": "States.JsonMerge($.defaults, $$.Execution.Input, false)"
       },
-      "Next": "Plan or finish?"
+      "Next": "Prerequisite check or finish?"
     },
-    "Plan or finish?": {
+    "Prerequisite check or finish?": {
       "Type": "Choice",
       "Choices": [
         {
           "And": [
             {
-              "Variable": "$.load.plan",
+              "Variable": "$.load.prerequisites",
               "BooleanEquals": true
             },
             {
@@ -148,15 +148,15 @@
               "BooleanEquals": true
             }
           ],
-          "Next": "A plan has no finish"
+          "Next": "A prerequisite check has no finish"
         }
       ],
       "Default": "Start the task"
     },
-    "A plan has no finish": {
+    "A prerequisite check has no finish": {
       "Type": "Fail",
-      "Error": "APlanHasNoFinish",
-      "Cause": "the finish writes the links tables: a plan is read only"
+      "Error": "APrerequisiteCheckHasNoFinish",
+      "Cause": "the finish writes the links tables: a prerequisite check is read only"
     },
     "Start the task": {
       "Type": "Task",

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Start a load on the pipeline: the loader image the build published for the newest main commit runs readiness, then the load.
 #
-#   infra/load-pipeline/load.sh [--plan|--force]                every lane of the load jobs file at once, then the finish, then the mirror's refresh
+#   infra/load-pipeline/load.sh [--prerequisites|--force]                every lane of the load jobs file at once, then the finish, then the mirror's refresh
 #   --force: force publish: each load ignores the Change Journal and processes every document of its source again (use a new RUN)
-#   infra/load-pipeline/load.sh [--plan] [--finish] [--force] <subpipeline>...   only those subpipelines, taken by the lanes at once
+#   infra/load-pipeline/load.sh [--prerequisites] [--finish] [--force] <subpipeline>...   only those subpipelines, taken by the lanes at once
 #
 # The subpipelines and their waits come from the load jobs file in the image: every lane starts and takes the next subpipeline that is ready when
 # the container has the memory for it, with the workers that fit (up to the load jobs file's).
@@ -13,14 +13,14 @@
 # RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, CAPTURES, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-plan=false finish=false force=false
-while [ "${1:-}" = "--plan" ] || [ "${1:-}" = "--finish" ] || [ "${1:-}" = "--force" ]; do
-  case "$1" in --plan) plan=true ;; --finish) finish=true ;; --force) force=true ;; esac
+prerequisites=false finish=false force=false
+while [ "${1:-}" = "--prerequisites" ] || [ "${1:-}" = "--finish" ] || [ "${1:-}" = "--force" ]; do
+  case "$1" in --prerequisites) prerequisites=true ;; --finish) finish=true ;; --force) force=true ;; esac
   shift
 done
-[ "$force" = false ] || [ "$plan" = false ] || { echo "--force makes a publication again: a plan has none to make" >&2; exit 2; }
-[ "$plan" = false ] || [ "$finish" = false ] || { echo "--finish writes the links tables: it has no plan" >&2; exit 2; }
-if [ "$#" -eq 0 ] && [ "$plan" = false ]; then finish=true; fi  # a load of every lane ends with the finish
+[ "$force" = false ] || [ "$prerequisites" = false ] || { echo "--force makes a publication again: a prerequisite check has none to make" >&2; exit 2; }
+[ "$prerequisites" = false ] || [ "$finish" = false ] || { echo "--finish writes the links tables: it has no prerequisite check" >&2; exit 2; }
+if [ "$#" -eq 0 ] && [ "$prerequisites" = false ]; then finish=true; fi  # a load of every lane ends with the finish
 
 commit="$(git ls-remote https://github.com/paulananth/edgartools-platform.git refs/heads/main | cut -f1)"
 image="ghcr.io/paulananth/edgartools-platform:loader-sha-${commit}"
@@ -84,14 +84,14 @@ fi
 
 if [ "$#" -gt 0 ]; then
   subpipelines="$(printf '%s\n' "$@" | jq -R 'select(length > 0)' | jq -sc .)"
-  input="{\"steps\": ${subpipelines}, \"plan\": ${plan}, \"force\": ${force}, \"files\": [], \"finish\": ${finish}}"
+  input="{\"steps\": ${subpipelines}, \"prerequisites\": ${prerequisites}, \"force\": ${force}, \"files\": [], \"finish\": ${finish}}"
 else
   subpipelines="every lane"
-  input="{\"plan\": ${plan}, \"force\": ${force}, \"files\": [], \"finish\": ${finish}}"
+  input="{\"prerequisites\": ${prerequisites}, \"force\": ${force}, \"files\": [], \"finish\": ${finish}}"
 fi
 input="$(jq -c --arg run "$RUN" '. + {run: $run}' <<< "$input")"
 execution="$(sfn start-execution --state-machine-arn "$machine" --input "$input" | jq -r .executionArn)"
-echo "started ${execution##*:} on commit ${commit:0:8}: ${at_once} lanes at once, subpipelines ${subpipelines}, plan ${plan}, force ${force}, finish ${finish}, run ${RUN}"
+echo "started ${execution##*:} on commit ${commit:0:8}: ${at_once} lanes at once, subpipelines ${subpipelines}, prerequisites ${prerequisites}, force ${force}, finish ${finish}, run ${RUN}"
 printf 'Load chat execution: %s\n' "$execution"
 
 caffeinate -dimsu -w $$ 2>/dev/null &

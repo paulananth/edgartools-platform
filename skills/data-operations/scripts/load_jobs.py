@@ -2,7 +2,7 @@
 """Load captured sources into one store using subpipelines and dependencies from rules/load-jobs.yaml.
 
     python load_jobs.py --list               the subpipelines, in order
-    python load_jobs.py --plan               what each subpipeline would load (documents and bundles); writes nothing
+    python load_jobs.py --prerequisites     whether each subpipeline's delivery folders are there (today's too for a daily feed); writes nothing
     python load_jobs.py                      all the load jobs, then the derived tables, the links tables and master_binding
     python load_jobs.py --from <subpipeline>        carry on from a subpipeline (a done subpipeline costs one call: nothing is loaded twice)
     python load_jobs.py --only <subpipeline>        one subpipeline
@@ -1555,80 +1555,24 @@ def run(args: list[str], env: dict, log: Path | None = None, append: bool = Fals
 NO_DELIVERY = "no complete folder matches its inputs"
 
 
-def plan(subpipeline: dict, env: dict) -> str:
-    """What each delivery of the subpipeline would load."""
+def prerequisites(subpipeline: dict, env: dict, today: datetime | None = None) -> str:
+    """Whether each delivery of the subpipeline has its captured folder, and, for a feed that delivers a folder a day (`daily-<date>`), whether today's (ET) is there: a daily run needs it."""
     try:
         parts = loads(subpipeline)
     except ValueError as refused:  # a named document no folder lists
         return f"Load stopped: {refused}"
-    return "; ".join(plan_one(one, env) for one in parts) or f"no delivery: {NO_DELIVERY}"
-
-
-def dataset_codes(source: str) -> list[str]:
-    """The Dataset Contracts a source states: the codes its records carry in the Stage."""
-    body = yaml.safe_load((RULES.parent / "sources" / source / "source.yaml").read_text()) or {}
-    return sorted(body.get("dataset_contracts") or {})
-
-
-@functools.cache
-def _held_at(url: str, code: str, revision: int) -> tuple[int, int] | None:
-    """(records of `code` the Stage holds at `revision`, the highest revision it holds for `code`), one scan of that source's
-    records; None when the store cannot be read (the plan then says it did not compare, never that nothing is held)."""
-    import contextlib
-
-    try:
-        import psycopg2
-
-        with contextlib.closing(psycopg2.connect(url.replace("postgresql+psycopg2", "postgresql"), connect_timeout=10)) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("SET statement_timeout = '180s'")
-                cursor.execute("SELECT count(*) FILTER (WHERE r = %s), coalesce(max(r), 0) FROM "
-                               "(SELECT (body::jsonb->>'revision')::bigint AS r FROM mdm.mastering_record WHERE source_code = %s) t",
-                               (revision, code))
-                at, highest = cursor.fetchone()
-                return int(at), int(highest)
-    except Exception:  # noqa: BLE001  nothing about the connection is reported
-        return None
-
-
-def held_at(env: dict, codes: list[str], revision: int) -> dict[str, tuple[int, int]] | None:
-    """For each source code the Stage holds records of at `revision`: (how many, the highest revision it holds); None when
-    the store cannot be read, or names no database."""
-    url = data_url(env)
-    if not url:
-        return None
-    found = {code: _held_at(url, code, revision) for code in codes}
-    if any(held is None for held in found.values()):
-        return None
-    return {code: held for code, held in found.items() if held[0]}
-
-
-def revision_advice(revision: int, held: dict[str, tuple[int, int]]) -> str:
-    """What to say when the revision a load would give is one the Stage already holds records at. A plan counts every document of a
-    delivery, whatever the Change Journal will leave out, so this is advice for the case that matters, never a refusal: if the source's
-    rules changed since those records were loaded, the Stage refuses the changed records at that revision ("Source native revision
-    has contradictory publications"), after the delivery is prepared."""
-    if not held:
-        return ""
-    highest = max(top for _, top in held.values())
-    return (f"revision {revision} already holds {sum(n for n, _ in held.values())} records of {', '.join(sorted(held))}: a source whose "
-            f"rules changed since then is refused there. Reload with force publish (an automatic revision) or give the delivery a revision above {highest}")
-
-
-def plan_one(subpipeline: dict, env: dict) -> str:
-    done = subprocess.run([*ENGINE, "load", *arguments(subpipeline), "--plan"], env=env, cwd=ROOT, capture_output=True, text=True)
-    found = re.search(r"\{.*\}", done.stdout, re.S)
-    try:
-        body = json.loads(found.group(0))
-        line = (f"documents {body.get('documents')} bundles {body.get('bundles')} blocked {body.get('blocked')} "
-                f"open runs: {len(body.get('finishable_runs') or [])} to finish first, "
-                f"{len(body.get('left_as_they_are') or {})} left")
-        if isinstance(body.get("revision"), int) and body.get("documents") and not body.get("finishable_runs"):
-            held = held_at(env, dataset_codes(subpipeline["source"]), body["revision"])
-            line += " | revision not compared: the store could not be read" if held is None else (f" | {revision_advice(body['revision'], held)}" if held else "")
+    line = "; ".join(prerequisite_one(one, env) for one in parts) or f"no delivery: {NO_DELIVERY}"
+    dated = sorted({match.group(1) for one in parts if (match := re.fullmatch(r"daily-(\d{8})", one.get("delivery") or ""))})
+    if not dated:
         return line
-    except (AttributeError, ValueError):
-        return "no plan: " + (done.stderr.strip().splitlines() or ["?"])[-1][:140]
+    today = (today or datetime.now(ZoneInfo("America/New_York"))).strftime("%Y%m%d")
+    return f"{line} | today's folder ({today}): " + ("found" if today in dated else f"missing, the latest is {dated[-1]}")
+
+
+def prerequisite_one(delivery: dict, env: dict) -> str:
+    """Whether the delivery's captured folder is complete (it holds its receipts). A prerequisite check only looks that up: it reads no document and asks no store."""
+    store = capture_folders.located(CAPTURES)
+    return "capture folder found" if capture_folders.RECEIPTS in store.files(delivery["capture"]) else "capture folder missing"
 
 
 def store_id(url: str) -> str:
@@ -2016,13 +1960,13 @@ def wait_problems(subpipelines: list[dict], named: list[str] | None = None, done
     return [f"the subpipelines cannot finish: {', '.join(stuck)} wait on each other"] if stuck else []
 
 
-def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None, plan: bool = False) -> int:
-    """Before a load's first subpipeline: refuse it when a wait could never end, else mark its start (a plan checks, writes nothing)."""
+def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None, prerequisites: bool = False) -> int:
+    """Before a load's first subpipeline: refuse it when a wait could never end, else mark its start (a prerequisite check marks nothing)."""
     problems = wait_problems(subpipelines, named, done_subpipelines(state))
     if problems:
         print("Not started: a subpipeline would wait for what cannot come: " + "; ".join(problems), file=sys.stderr)
         return 2
-    if not plan:
+    if not prerequisites:
         begin_load(state, named)
     return 0
 
@@ -2467,7 +2411,7 @@ def finish(env: dict, state: Path) -> bool:
 def main() -> int:
     global RUN
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for flag in ("list", "plan", "finish"):
+    for flag in ("list", "prerequisites", "finish"):
         parser.add_argument(f"--{flag}", action="store_true")
     parser.add_argument("--from", dest="start")
     parser.add_argument("--only")
@@ -2493,7 +2437,7 @@ def main() -> int:
     parser.add_argument("--hours", type=float, help="with --auto: a deadline this many hours from now")
     parser.add_argument("--begin", action="store_true",
                         help="before a load's first subpipeline: refuse it when a wait could never end, else mark its start (the "
-                             "pipeline runs it; with --plan it only checks)")
+                             "pipeline runs it; with --prerequisites it only checks)")
     parser.add_argument("--mark-stopped", action="store_true",
                         help="with --lane: record the subpipeline it took and did not finish as stopped (the pipeline, after a lane's process ended)")
     parser.add_argument("--subpipelines", "--steps", help="with --begin or --closure: the named subpipelines of the load, in order, comma-separated")
@@ -2507,7 +2451,7 @@ def main() -> int:
     if args.documents:
         os.environ[DOCUMENTS] = args.documents
     if args.force:
-        if args.finish or args.list or args.status or args.begin or args.plan:
+        if args.finish or args.list or args.status or args.begin or args.prerequisites:
             print("--force goes with loads (the whole run, --lane, --only or --auto): the rest has no document to force", file=sys.stderr)
             return 2
         os.environ[FORCE] = forced_at()
@@ -2545,7 +2489,7 @@ def main() -> int:
         print("\n".join(status(subpipelines, counted, reader_url)))
         return 0
     env = {**os.environ, **load_env(STORES / "worker.env")}
-    if not (args.plan or args.catalog_status):
+    if not (args.prerequisites or args.catalog_status):
         # Every other path starts a load, resumes one or writes the finish: the infrastructure must have passed its checks.
         import readiness
 
@@ -2567,7 +2511,7 @@ def main() -> int:
             print(f"--workers goes with --only and is {low} to {top} on {args.capacity}", file=sys.stderr)
             return 2
         subpipelines = [{**subpipeline, "workers": args.workers} if subpipeline["name"] == args.only else subpipeline for subpipeline in subpipelines]
-    if not args.plan and data_url(env):
+    if not args.prerequisites and data_url(env):
         try:
             outcome = ensure_store(state, store_id(data_url(env)), adopt=args.adopt_state,
                                    generation=database_generation(data_url(env)))
@@ -2580,12 +2524,12 @@ def main() -> int:
         elif outcome == "adopted":
             print(f"{state.name} adopted as this store's, on your word", flush=True)
     if args.begin:  # once, before the first subpipeline: every wait can end, and a failure before this line is an earlier load's
-        return begin(subpipelines, state, args.subpipelines.split(",") if args.subpipelines else None, plan=args.plan)
+        return begin(subpipelines, state, args.subpipelines.split(",") if args.subpipelines else None, prerequisites=args.prerequisites)
     if args.mark_stopped:  # the worker, after a lane's process ended without success
         mark_lane_stopped(subpipelines, state, args.lane)
         return 0
-    if args.plan:
-        # a lane plans its share of the subpipelines, so the lanes together plan every one
+    if args.prerequisites:
+        # a lane checks its share of the subpipelines, so the lanes together check every one
         shared = subpipelines[int(args.lane) - 1::len(lanes)] if args.lane else subpipelines
         named = args.subpipelines.split(",") if args.subpipelines else None
         for subpipeline in shared:
@@ -2593,7 +2537,7 @@ def main() -> int:
                 continue
             if named and subpipeline["name"] not in named:
                 continue
-            print(f"{subpipeline['name']:30} {plan(subpipeline, env)}", flush=True)
+            print(f"{subpipeline['name']:30} {prerequisites(subpipeline, env)}", flush=True)
         return 0
     if args.catalog_status:
         for name, outcome in catch_up(subpipelines, state).items():
