@@ -531,12 +531,12 @@ def rule_workers(store: dict) -> int:
 
 def workers_in_use(listing: str, charges: dict[tuple[str, str], int] | None = None) -> int:
     """The store workers every load running here holds: the sessions it was measured to open (`charges`, by source and target,
-    `session_charges`), else its driver's `--workers` (a `--plan` loads nothing), once a source and target: a load started
+    `session_charges`), else its driver's `--workers` (a `--prerequisites` loads nothing), once a source and target: a load started
     through a launcher (`uv run`) shows twice, the launcher and the driver."""
     loads = {}
     for line in listing.splitlines():
         found, which = re.search(r"--workers (\d+)", line), re.search(r"--source (\S+) --target (\S+)", line)
-        if LOAD_COMMAND.search(line) and found and which and not re.search(r" --plan( |$)", line):
+        if LOAD_COMMAND.search(line) and found and which and not re.search(r" --prerequisites( |$)", line):
             loads[which.groups()] = max(loads.get(which.groups(), 0), int(found.group(1)))
     charges = charges or {}
     return sum(charges.get(load, declared) for load, declared in loads.items())
@@ -1334,12 +1334,12 @@ def process_listing() -> str:
 
 
 def load_driver(listing: str, source: str, target: str) -> tuple[int, int | None] | None:
-    """The pid and the `--workers` of the running load's driver of one source and target, from its command line; a `--plan`, which
+    """The pid and the `--workers` of the running load's driver of one source and target, from its command line; a `--prerequisites`, which
     loads nothing, is none."""
     for line in listing.splitlines():
         parts = line.split(None, 4)
         if (len(parts) == 5 and parts[0].isdigit() and LOAD_COMMAND.search(parts[4]) and is_load_process(parts[4], source, target)
-                and not re.search(r" --plan( |$)", parts[4])):
+                and not re.search(r" --prerequisites( |$)", parts[4])):
             found = re.search(r"--workers (\d+)", parts[4])
             return int(parts[0]), int(found.group(1)) if found else None
     return None

@@ -101,7 +101,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    done
    ```
    Done when `doctor` prints `"ok": true` under `worker.env` (it checks MDM, Rules, Bookkeeping and the Change Journal; steps
-   4 and 6 prove RDM and Silver) and `load --plan` reads a capture.
+   4 and 6 prove RDM and Silver) and `load --prerequisites` reads a capture.
 8. **Catalog (its own step, no gate of a load).** A catalog (the [openmetadata skill](../../../skills/openmetadata/SKILL.md)) describes the rules, so a reset of the stores
    changes none of it, but its text may have moved since it was last published. With the catalog's private file sourced:
    `bezalel rules catalog --root rules publish`, then `... check`. Done when `check` prints `confirmed` with no differences.

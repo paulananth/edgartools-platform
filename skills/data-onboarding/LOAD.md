@@ -65,14 +65,14 @@ line to the source's `inputs.yaml`, capture one real day into a disposable folde
 
 A source whose files a provider lists in a JSON file (a monthly bulk file) says `listing` in its capture file, not `forms`:
 the listing's URL, the path to its items (`*` takes every value of a mapping), the field and expression that pick a file, and
-a folder name for each (`monthly-{end:.6}`). The script's `--plan` then sends one request, the listing, and names the
+a folder name for each (`monthly-{end:.6}`). The script's `--checklist` then sends one request, the listing, and names the
 deliveries to capture; nothing is pasted by hand. Find the listing in the provider's own documentation or in the source's
 captured files, never by guessing an address.
 
 An HTML publication listing selects candidate links by XPath (`format: html`). Select broadly enough to surface changed
 publication names, and let the filename pattern refuse them; a narrow XPath can silently hide a changed delivery.
-Named year/quarter groups identify calendar-quarter deliveries. A listing plan reads the provider page: obtain permission
-for that request before `--plan`; archive requests have their own scope.
+Named year/quarter groups identify calendar-quarter deliveries. A listing checklist reads the provider page: obtain permission
+for that request before `--checklist`; archive requests have their own scope.
 
 **The Mac runs only the schedule.** Nothing is downloaded to the Mac: a production capture writes straight to the bronze
 bucket (`--captures s3://<bucket>/load/captures`), never to a folder on the machine that is copied up later. What the Mac

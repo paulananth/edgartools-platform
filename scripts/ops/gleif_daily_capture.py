@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture GLEIF's latest full Level 1 golden copy into its own publisher folder, which the GLEIF load reads.
 
-    gleif_daily_capture.py --plan    the newest daily folder and the listing it would ask; sends no request
+    gleif_daily_capture.py --checklist    the newest daily folder and the listing it would ask; sends no request
     gleif_daily_capture.py           capture the latest publication, unless its folder is complete already
 
 GLEIF's publication listing names the latest full JSON golden copy: its address, record count and size. The file goes to
@@ -105,10 +105,10 @@ def gleif_requests(*, before_request: Callable[[], None] = lambda: None) -> tupl
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--plan", action="store_true", help="print the newest daily folder and the listing; send no request")
+    parser.add_argument("--checklist", action="store_true", help="print the newest daily folder and the listing; send no request")
     parser.add_argument("--captures", default=capture_folders.CAPTURES, help="the captures folder (default: CAPTURES)")
     args = parser.parse_args(argv)
-    if args.plan:
+    if args.checklist:
         found = capture_folders.complete(args.captures, FOLDERS)
         print(json.dumps({"newest": found[-1] if found else None, "asks": LISTING}))
         return 0

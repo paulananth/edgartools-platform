@@ -210,11 +210,11 @@ Size `--workers` and `--bundles` by **Fit the load into the window**.
   lacking `receipts.jsonl`, use `scripts/capture_receipts.py <capture folder>` once.
   It never replaces a receipt file; a partial or unverified capture stays blocked.
 - **A changed publication needs a new revision.** Diagnose a contradictory
-  revision from the stored evidence and use the engine's `load --plan` to read the
+  revision from the stored evidence and use the engine's `load --prerequisites` to read the
   proposed revision. Apply an authorized higher `revision:` from `inputs.yaml`,
   or explicit force when the operator has named that scope. A changed input
   or refusal alone does not authorize force.
-- **Plan when in doubt.** The engine's `load --plan` needs no `--capture-run` and writes nothing.
+- **Check when in doubt.** The engine's `load --prerequisites` needs no `--capture-run` and writes nothing.
   It lists finishable, retained and blocked runs with reasons plus documents
   and bundles. It authorizes no replacement run and does not certify readiness.
 
