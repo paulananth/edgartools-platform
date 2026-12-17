@@ -6,9 +6,8 @@ from pathlib import Path
 
 
 def config_home(home: Path | None = None, environ=os.environ) -> Path:
-    """`CONFIG_HOME` when set, else `~/.config/bezalel`, or `~/.config/edgartools` while only that folder exists."""
+    """`CONFIG_HOME` when set, else `~/.config/bezalel`."""
     if environ.get("CONFIG_HOME"):
         return Path(environ["CONFIG_HOME"])
     home = Path.home() if home is None else Path(home)
-    folder, held = home / ".config" / "bezalel", home / ".config" / "edgartools"
-    return held if held.is_dir() and not folder.exists() else folder
+    return home / ".config" / "bezalel"
