@@ -134,12 +134,12 @@ count from the current loader's job list. Start the complete plan with `bash inf
 arguments): with no `RUN` set it makes a fresh label (`run-label.sh`, never one used before) and prints it. Set
 `RUN=<that label>` only to resume this same load.
 
-A load runs only in the loader image the build published from `main`, started by `infra/load-pipeline/load.sh [--plan|--force] [--finish] <subpipeline>...`
-(data-operations, HOSTED-LOADS.md, "Where a load runs"). In a checkout `load_jobs.py` reads (`--plan`, `--list`, `--status`) and
+A load runs only in the loader image the build published from `main`, started by `infra/load-pipeline/load.sh [--prerequisites|--force] [--finish] <subpipeline>...`
+(data-operations, HOSTED-LOADS.md, "Where a load runs"). In a checkout `load_jobs.py` reads (`--prerequisites`, `--list`, `--status`) and
 refuses to start, resume or finish a load. The commands below are what the image's worker runs:
 
 ```bash
-python <data-operations skill>/scripts/load_jobs.py --plan     # documents and bundles per subpipeline; writes nothing
+python <data-operations skill>/scripts/load_jobs.py --prerequisites     # delivery folders found, per subpipeline; writes nothing
 python <data-operations skill>/scripts/load_jobs.py --auto      # watch the loads; start each ready subpipeline when a slot is free
 python <data-operations skill>/scripts/load_jobs.py            # one process, the subpipelines in file order; stays awake
 python <data-operations skill>/scripts/load_jobs.py --from <subpipeline>   # carry on; a subpipeline that is done costs one call
@@ -238,7 +238,7 @@ the rules:
    machine's, shown by short memory (swap used while little is free) and a load average above the cores, slows every lane:
    size the compute or the store, never the order of subpipelines.
 
-**`--plan` proves the documents, not the rest.** It counts what each subpipeline would read; it does not open a file a subpipeline reads
+**`--prerequisites` proves the delivery folders, not the rest.** It checks that each subpipeline's folders are complete; it does not read a document or open a file a subpipeline reads
 beside its capture, and it does not write, so it cannot find a missing right. A fresh store's first minutes find them:
 a subpipeline that uses up its attempts (the load jobs file sets them for each subpipeline) stops what waits on it and is named. Read its reason where the subpipeline's log points, the stores folder's
 `load-errors.log` (one file for every subpipeline, rotated at 10 MiB into `load-errors.log.1` and gzipped `.2.gz` to `.5.gz`: find the subpipeline's own command and its last lines), fix the cause, and run the

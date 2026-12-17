@@ -1,5 +1,5 @@
 {
-  "Comment": "A load. Before any step, the loader refuses a load in which a step would wait for what cannot come. With `steps`, readiness then those steps taken by the lanes at once (`\"inlanes\": false` runs them one after another instead, the first failure ending it). Without, readiness then every lane at once, each lane taking the next step whose waits are done until none is left; a failed step stops the steps that wait on it, the lanes go on with the others, and the load fails at the end if any lane failed. Then, when asked, the load's finish. Last, unless a plan, the mirror is refreshed so Gold reads the load now; a refresh that fails leaves the load done, and the mirror applies it at its interval. The loader names the lanes and steps; this file names none. With `steps`, only those steps run (a forced load restarts what is left without repeating what is done). Input: {\"steps\": [<name>, ...] (optional), \"inlanes\": true (optional, with steps; false runs them in order), \"plan\": false, \"finish\": false}.",
+  "Comment": "A load. Before any step, the loader refuses a load in which a step would wait for what cannot come. With `steps`, readiness then those steps taken by the lanes at once (`\"inlanes\": false` runs them one after another instead, the first failure ending it). Without, readiness then every lane at once, each lane taking the next step whose waits are done until none is left; a failed step stops the steps that wait on it, the lanes go on with the others, and the load fails at the end if any lane failed. Then, when asked, the load's finish. Last, unless a prerequisite check, the mirror is refreshed so Gold reads the load now; a refresh that fails leaves the load done, and the mirror applies it at its interval. The loader names the lanes and steps; this file names none. With `steps`, only those steps run (a forced load restarts what is left without repeating what is done). Input: {\"steps\": [<name>, ...] (optional), \"inlanes\": true (optional, with steps; false runs them in order), \"prerequisites\": false, \"finish\": false}.",
   "StartAt": "Readiness",
   "States": {
     "Readiness": {
@@ -49,7 +49,7 @@
       "Parameters": {
         "action": "begin",
         "steps.$": "$.steps",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files"
       },
@@ -62,7 +62,7 @@
       "HeartbeatSeconds": 300,
       "Parameters": {
         "action": "lanes",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files"
       },
@@ -80,7 +80,7 @@
       "HeartbeatSeconds": 300,
       "Parameters": {
         "action": "lanes",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files",
         "steps.$": "$.steps"
@@ -99,7 +99,7 @@
       "MaxConcurrency": 1,
       "Parameters": {
         "lane.$": "$$.Map.Item.Value",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files",
         "steps.$": "$.lanes.steps"
@@ -114,7 +114,7 @@
             "Parameters": {
               "action": "lane",
               "lane.$": "$.lane",
-              "plan.$": "$.plan",
+              "prerequisites.$": "$.prerequisites",
               "force.$": "$.force",
               "files.$": "$.files",
               "steps.$": "$.steps"
@@ -156,7 +156,7 @@
       "Type": "Pass",
       "Parameters": {
         "failed.$": "States.ArrayContains($.results[*].failed, true)",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files",
         "finish.$": "$.finish"
@@ -183,7 +183,7 @@
       "Type": "Pass",
       "Parameters": {
         "steps.$": "$.steps",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files",
         "count.$": "States.ArrayLength($.steps)",
@@ -209,7 +209,7 @@
       "Parameters": {
         "action": "step",
         "step.$": "States.ArrayGetItem($.steps, $.next)",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files"
       },
@@ -222,7 +222,7 @@
       "Type": "Pass",
       "Parameters": {
         "steps.$": "$.steps",
-        "plan.$": "$.plan",
+        "prerequisites.$": "$.prerequisites",
         "force.$": "$.force",
         "files.$": "$.files",
         "count.$": "$.count",
@@ -257,7 +257,7 @@
       "Type": "Choice",
       "Choices": [
         {
-          "Variable": "$.plan",
+          "Variable": "$.prerequisites",
           "BooleanEquals": true,
           "Next": "Done"
         }

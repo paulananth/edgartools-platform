@@ -50,7 +50,7 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   captures are mounted read-only; the stores folder, `LOGS` and the manifest root are written. A forced or killed load leaves unfinished
   runs, which the next default load drives first, with the same mounts.
 - **Never start a hosted run that is expected to fail** (operator). A run answers a question only after the cheap checks pass:
-  `load_jobs.py --closure` names the subpipelines; `{"steps": [...], "plan": true}` passes readiness and the waits; the subpipeline has loaded the
+  `load_jobs.py --closure` names the subpipelines; `{"steps": [...], "prerequisites": true}` passes readiness and the waits; the subpipeline has loaded the
   changed input on a disposable local store; the change is merged and its image is the one the machine runs. A failed run's cause
   is read from its logs, its state file and its stored records, never found by running it again. When the log does not name the cause,
   fix what the log lacks (an error that names no key), reproduce the failure locally, and run again only with a changed image. A run
@@ -73,8 +73,8 @@ without waiting for it, and publishes it to both registries; a load only reads i
   and no Mac:
   `aws stepfunctions start-execution --region us-east-1 --state-machine-arn arn:aws:states:us-east-1:690839588395:stateMachine:edgartools-prod-load-run --name aws-<date ET>`.
   The execution's name is the run's label (lowercase letters, digits and hyphens; never one used before). Optional `--input` JSON: `steps` (taken by the lanes at once; `"inlanes": false` runs them in order), `inlanes`,
-  `plan`, `force`, `files` (a list of captured file names, with exactly one step in `steps` and no `plan`: it loads just those, each from the newest folder whose receipts list it, and stops on a name no folder lists or its target does not read; such a run is not that step's load, so publish no catalog status for it), `finish` (default: true for every lane, false with `steps` or `plan`); `{"plan": true}` plans every subpipeline, read only, and
-  `{"steps": ["<subpipeline>"], "plan": true}` one subpipeline. Each AWS task starts with an empty state file, so named `steps` start only with every subpipeline they
+  `prerequisites`, `force`, `files` (a list of captured file names, with exactly one step in `steps` and no `prerequisites`: it loads just those, each from the newest folder whose receipts list it, and stops on a name no folder lists or its target does not read; such a run is not that step's load, so publish no catalog status for it), `finish` (default: true for every lane, false with `steps` or `prerequisites`); `{"prerequisites": true}` checks every subpipeline, read only, and
+  `{"steps": ["<subpipeline>"], "prerequisites": true}` one subpipeline. Each AWS task starts with an empty state file, so named `steps` start only with every subpipeline they
   wait for named before them (`waits_for` in `rules/load-jobs.yaml`): build the input with
   `load_jobs.py --closure --subpipelines <subpipeline>,<subpipeline>` (read only; run as "In a checkout" below says), which prints the `--input` JSON naming
   them and every subpipeline they wait for, in order. A subpipeline whose input is already loaded finishes with no documents. The execution refuses a second load (another execution, or a load task still running), starts one
@@ -90,12 +90,12 @@ without waiting for it, and publishes it to both registries; a load only reads i
   addresses and secrets hidden. Nothing a load writes goes to the bucket. A task lost mid-run cannot resume its unfinished runs: start the load again
   under a new name (a load is idempotent; each subpipeline carries on from what its store already holds). To stop one, stop the execution: its task ends
   itself within about two minutes (`aws ecs stop-task` ends it at once).
-- **On this Mac:** `infra/load-pipeline/load.sh [--plan] [--finish] [<subpipeline>...]` pulls the image, starts Step Functions Local and one
+- **On this Mac:** `infra/load-pipeline/load.sh [--prerequisites] [--finish] [<subpipeline>...]` pulls the image, starts Step Functions Local and one
   worker, runs readiness, then every lane and the finish. Stop OpenMetadata first: its stack (about 1.3 GB of heap) and the lanes share the container runtime's memory.
-- **Both:** no subpipeline names means every lane at once, then the finish. A load runs no plan: its first state is readiness. `--force` (never with
-  `--plan`) is force publish for every job of the run, with one time and one revision per job; it gets its own fresh label; run it only when the operator names
+- **Both:** no subpipeline names means every lane at once, then the finish. A load runs no prerequisite check: its first state is readiness. `--force` (never with
+  `--prerequisites`) is force publish for every job of the run, with one time and one revision per job; it gets its own fresh label; run it only when the operator names
   it, and say the estimate against the 2-hour window first. Restart a forced load with `--force <the subpipelines left>`: it runs only those, and a forced load that names none repeats every job in full (on AWS the named subpipelines include those they wait for, which are forced again). `LOAD_DEADLINE_HOURS` (default 2) is the operator's window: a miss is reported once, never a stop.
-- **Last, unless a plan, the load refreshes the mirror** so Gold reads it at once; a refresh that fails leaves the load done.
+- **Last, unless a prerequisite check, the load refreshes the mirror** so Gold reads it at once; a refresh that fails leaves the load done.
 - **The catalog and Grafana are on the Mac, and no load depends on them.** After a load, `infra/load-pipeline/aws-catalog.sh <run>` publishes each
   done subpipeline's status (it reads the run's log from CloudWatch into a folder it removes). An AWS run's documents are on its task's disk while it runs; the
   keeper puts them in the bucket's `load/manifests` when the task ends, and `aws-catalog.sh` maps their addresses there (`BOOKKEEPING_ARTIFACT_MAP`),
@@ -127,17 +127,16 @@ The loader's logins secret is scheduled for deletion between loads, so a run is:
 7. **Schedule the secret's deletion again** once the execution has ended and the catalog is read:
    `aws secretsmanager delete-secret --secret-id edgartools-prod-load/logins --recovery-window-in-days 30`. Record the ET times of start, end and deletion in the ticket.
 
-## Plan a load without loading it (read-only)
+## Check a load's prerequisites without loading it (read-only)
 In a checkout: run `uv sync --extra s3 --extra mdm-runtime --extra mirror` once, then from the repository root `uv run --no-sync python <data-operations skill>/scripts/load_jobs.py ...`.
-`--list` prints every subpipeline with its priority, source, target and capture (no store is read); `--plan --only <subpipeline>` prints a subpipeline's documents, bundles
-and the open runs a load would finish first, reading the captures and the stores `worker.env` names (a few seconds a subpipeline); `--plan` alone plans every subpipeline and takes minutes.
+`--list` prints every subpipeline with its priority, source, target and capture (no store is read); `--prerequisites --only <subpipeline>` says whether its delivery folders are complete, and, for a feed that delivers a folder a day, whether today's is there; it reads no document and asks no store (a second a subpipeline); `--prerequisites` alone checks every subpipeline.
 It changes nothing and needs no readiness pass. A bare `python3` fails on the missing `PyYAML`, and `uv run --no-project --with pyyaml` cannot work either: the script
 imports this project's own packages, so only the project's environment runs it.
-To plan inside the loader image as a load would (a changed pipeline, a doubt about one subpipeline), `infra/load-pipeline/load.sh --plan <subpipeline>` on this Mac, or
-an AWS execution with `{"steps": ["<subpipeline>"], "plan": true}`, which runs readiness first and starts the load machine's task, so use it only for a changed pipeline.
-A plan that names subpipelines plans only those, in every lane; with no names it plans every subpipeline, which reads every capture and takes far longer.
+To check inside the loader image as a load would (a changed pipeline, a doubt about one subpipeline), `infra/load-pipeline/load.sh --prerequisites <subpipeline>` on this Mac, or
+an AWS execution with `{"steps": ["<subpipeline>"], "prerequisites": true}`, which runs readiness first and starts the load machine's task, so use it only for a changed pipeline.
+A prerequisite check that names subpipelines checks only those, in every lane.
 
-Plan and load several sources in one run by naming them all (`load.sh --plan a b c`, then `load.sh a b c`): a plan of three took about 70 s, the same as one. The plan refuses a set whose source waits for one that is not done and not in the set (it names the pair); add the waited-for sources, or load them first. `load.sh` runs one execution at a time, so a plan or a second load cannot start while one runs. After a hosted reset, run `rules deploy --check` first: a load stops in seconds when the merge rules are not deployed. A bundle killed with status -9 is retried by the load and resumes where it stopped. Without the catalog address and token in the load's environment each bundle reports its quality results as not published; they stay in the load log.
+Check and load several sources in one run by naming them all (`load.sh --prerequisites a b c`, then `load.sh a b c`). The check refuses a set whose source waits for one that is not done and not in the set (it names the pair); add the waited-for sources, or load them first. `load.sh` runs one execution at a time, so a prerequisite check or a second load cannot start while one runs. After a hosted reset, run `rules deploy --check` first: a load stops in seconds when the merge rules are not deployed. A bundle killed with status -9 is retried by the load and resumes where it stopped. Without the catalog address and token in the load's environment each bundle reports its quality results as not published; they stay in the load log.
 
 ## How a load behaves
 - **A lane is a slot, never a list of subpipelines.** No subpipeline names a lane. Subpipelines are scheduled automatically by dependency and
