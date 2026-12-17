@@ -155,7 +155,7 @@ def page(source_name: str | None = None) -> str:
   <a class="skip" href="#main">Skip to content</a>
   <main id="main">
     <header>
-      <div><p class="eyebrow">EDGARTOOLS / DATA ONBOARDING</p><h1>Onboard a source, one evidence-backed step at a time</h1><p class="subtitle">A workflow map for a new source or domain. Discover and plan the whole data set, then repeat the part lifecycle in dependency order.</p></div>
+      <div><p class="eyebrow">BEZALEL / DATA ONBOARDING</p><h1>Onboard a source, one evidence-backed step at a time</h1><p class="subtitle">A workflow map for a new source or domain. Discover and plan the whole data set, then repeat the part lifecycle in dependency order.</p></div>
       <span class="badge">Guide only · no run state</span>
     </header>
     <aside class="notice" aria-label="Read-only guide notice"><strong>This page is a map, not a source inspection or progress report.</strong><p>It reads no captures, configuration, database, or credentials; it starts no profile, check, or load. Each completion gate names evidence to review.</p></aside>

@@ -91,8 +91,7 @@ configuration stays apart from both, so a reset of the data or the control datab
 A store's schemas and objects belong to the group `store_owner`: only the deployer (and the administrator) creates in them. `provision_hosted_store.py` takes CREATE on every schema of the administrator or the group from PUBLIC (PUBLIC's right is what gives every login the right) and checks the loader against those schemas. The platform's own schemas (another owner) are never changed and never checked.
 
 The selected stores folder is authoritative (a hosted store's is `~/.config/bezalel/hosted/`, the only copy of its files).
-The configuration folder is `CONFIG_HOME` when set, else `~/.config/bezalel`, or `~/.config/edgartools` while only
-that folder exists (`bezalel.config_home`; `infra/scripts/config-home.sh` for the shell).
+The configuration folder is `CONFIG_HOME` when set, else `~/.config/bezalel` (`bezalel.config_home`; `infra/scripts/config-home.sh` for the shell).
 Every load uses the one loader login, which `provision_hosted_store.py --loader` makes and checks; only the deployment login
 changes a schema of a store the group owns, and a setup there by the administrator is refused: it would run the
 group's triggers and functions with the administrator's rights. The administrator never runs a function of a store. No agent, reviewer or subagent opens the stores folder or prints a connection URL: a reviewer that

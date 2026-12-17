@@ -1,5 +1,4 @@
-"""The configuration folder: the product's own, or the held folder while only that one exists. Python and the shell
-find the same folder."""
+"""The configuration folder is the product's own unless CONFIG_HOME names another. Python and the shell find the same folder."""
 
 import subprocess
 from pathlib import Path
@@ -16,14 +15,12 @@ def _shell(home: Path, config_home_set: str = "") -> Path:
     return Path(done.stdout)
 
 
-def test_the_held_folder_is_read_only_while_the_products_folder_is_missing(tmp_path):
+def test_the_folder_is_the_products_own_whatever_else_exists(tmp_path):
     def both(expected: Path, environ: dict | None = None):
         assert config_home(tmp_path, environ or {}) == expected
         assert _shell(tmp_path, (environ or {}).get("CONFIG_HOME", "")) == expected
 
-    both(tmp_path / ".config" / "bezalel")  # neither exists
+    both(tmp_path / ".config" / "bezalel")
     (tmp_path / ".config" / "edgartools").mkdir(parents=True)
-    both(tmp_path / ".config" / "edgartools")
-    (tmp_path / ".config" / "bezalel").mkdir()
     both(tmp_path / ".config" / "bezalel")
     both(Path("/elsewhere"), {"CONFIG_HOME": "/elsewhere"})

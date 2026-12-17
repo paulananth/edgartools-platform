@@ -138,7 +138,7 @@ def page(run_id: str | None = None, stores_folder=None) -> str:
   <a class="skip" href="#main">Skip to content</a>
   <main id="main" data-run-id="{safe_run_id}">
     <header>
-      <div><p class="eyebrow">EDGARTOOLS / DATA OPERATIONS</p><h1>Clear hosted stores for a fresh load</h1><p class="subtitle">Review ordered steps and their verified work counters.</p></div>
+      <div><p class="eyebrow">BEZALEL / DATA OPERATIONS</p><h1>Clear hosted stores for a fresh load</h1><p class="subtitle">Review ordered steps and their verified work counters.</p></div>
       <span class="badge">{badge}</span>
     </header>
     <aside class="notice" aria-label="Progress safety notice">

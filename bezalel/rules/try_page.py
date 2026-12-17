@@ -253,7 +253,7 @@ def _page(family: str, title: str, declared: list[dict], words: list,
         'animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}'
         '</style></head>\n'
         '<body><a class="skip" href="#main">Skip to content</a>\n'
-        f'<main id="main"><header class="masthead"><p class="eyebrow">EDGARTOOLS / RULES TRY</p>'
+        f'<main id="main"><header class="masthead"><p class="eyebrow">BEZALEL / RULES TRY</p>'
         f'<span class="family">Family: {safe_family}</span></header>\n'
         f'<h1>{safe_title}</h1><p class="subtitle">Try one rule on supplied input. A draft is not activated.</p>\n'
         '<div id="try-status" class="state" role="status" aria-live="polite" aria-atomic="true" data-kind="ready">'
