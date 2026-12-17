@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Remove the loader's internal files once a load is done: the extract cache (`extracts/`, one small file per extracted batch,
-# hundreds of thousands of them) and any bundle folder left under `load/`. The run documents (the frozen rules and input manifests at
-# the top of the folder) and the receipts under `load/` stay: a run driven again reads them, and the run's quality evidence is in them.
+# Leave only the source files once a load is done: remove every bundle folder the loader made (`load/<source>/<target>/<run>/bundle-*`:
+# the document list, the prepared inputs and each unit's output) and the extract cache (`extracts/`). The captured source files are
+# elsewhere and untouched; the run documents at the top of the manifest folder stay (a run reads them to resume or verify).
 #
-#   infra/load-pipeline/clean.sh        refuses while an execution runs; load.sh runs it after a load that succeeded
+#   infra/load-pipeline/clean.sh        run it after the catalog status is published (the merge and land receipts in a bundle are the
+#                                       quality evidence `load_jobs.py --catalog-status` publishes); it refuses while an execution runs
 #
 # A failed load keeps every file, to resume. MANIFESTS (unset: BOOKKEEPING_MANIFEST_ROOT of worker.env) names the folder.
 set -euo pipefail
@@ -32,4 +33,4 @@ bundles=0
 if [ -d "$MANIFESTS/load" ]; then
   bundles="$(find "$MANIFESTS/load" -type d -name 'bundle-*' -prune -print -exec rm -rf {} + | wc -l | tr -d ' ')"
 fi
-echo "clean: removed ${extracts} extract files and ${bundles} bundle folders; run documents and receipts kept"
+echo "clean: removed ${extracts} extract files and ${bundles} bundle folders; run documents kept"

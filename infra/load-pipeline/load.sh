@@ -106,7 +106,6 @@ while [ "$status" = RUNNING ]; do
   status="$(sfn describe-execution --execution-arn "$execution" | jq -r .status)" || status=RUNNING  # a missed reading waits a minute
 done
 echo "execution ${execution##*:} ${status}"
-[ "$status" != SUCCEEDED ] || [ "$prerequisites" = true ] || bash "$here/clean.sh" || echo "clean: the loader's files stay (see above)" >&2
 [ "$status" = SUCCEEDED ] || {
   sfn get-execution-history --execution-arn "$execution" --reverse-order --max-results 20 | jq -r '.events[]
     | (.taskFailedEventDetails // .taskTimedOutEventDetails // .executionFailedEventDetails
