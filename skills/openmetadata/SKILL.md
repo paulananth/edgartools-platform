@@ -5,38 +5,45 @@ description: Write and read this platform's catalog on OpenMetadata. Use before 
 
 # OpenMetadata
 
-OpenMetadata owns native object mapping, authorized publication and
-reconciliation of its owned scope. Take the [Data Catalog contract](../data-catalog/SKILL.md#decisions-artifacts-and-handoffs),
-the selected Rules revision and authorized destination scope. Use verified
-run or quality evidence from [Data Operations](../data-operations/SKILL.md)
-only for the status or result being published.
+## Start here: project and confirm the catalog
 
-Return separate plan, send and native readback outcomes with gaps. Data
-Catalog judges semantic completeness; source execution and catalog server
-lifecycle stay with their owners. Follow [Data Catalog's shared rules](../data-catalog/SKILL.md#shared-rules).
-Before writing, establish the intended destination, Rules revision, owned
-scope and authorization for that action. Readback and routine reconciliation
-do not authorize initializer, repair, reset or workflow-setting changes.
+Use only when OpenMetadata is the selected destination. Take the [Data
+Catalog contract](../data-catalog/SKILL.md#decisions-artifacts-and-handoffs),
+its expected inventory and confirmation criteria, and the selected Rules
+revision. Data Catalog judges semantic completeness. [Shared rules](../data-catalog/SKILL.md#shared-rules)
+still apply: stop before any unauthorized write. Readback does not authorize
+initializer, repair, reset, workflow changes, source execution or switch-on.
 
-The `/lineage` page is the service view. It is not the platform architecture
-diagram: that page names Capture, Bookkeeping, workers, MDM, Silver and Gold.
-Each service and pipeline has a short `displayName`; the technical name stays
-the identity. Do not delete a service by hand; the DatabaseService stays.
+1. **Plan.** Use the matching assembled `install/rules` from `bezalel ark assemble`,
+   not the core-only `rules/` directory. Reuse a matching plan or run
+   `bezalel rules catalog plan --root install/rules`. Expect whole-root JSON,
+   `PENDING` and no send. Compare the requested inventory; route gaps to Data Catalog.
+2. **Bind destination.** For connected work, use the authorized instance and
+   private `OPENMETADATA_URL` and `OPENMETADATA_TOKEN` via the [local connection
+   guide](LOCAL-SERVER.md#local-instance-and-private-credentials) or hosted bot.
+   Check `GET /api/v1/system/version`; use evidence matching that release
+   (the mappings below are for 2.0.7). Missing access or unqualified API
+   behavior blocks connected work, not the offline plan.
+3. **Reconcile.** Only when the entire affected scope, including owned
+   removals, is authorized, run `bezalel rules catalog publish --root install/rules`.
+   The result separates native changes sent from readback. To check without
+   writing, run `bezalel rules catalog check --root install/rules`. Follow
+   [readback guidance](#readback-and-reconciliation-traps) before interpreting
+   results or retrying an interrupted send.
+4. **Hand off.** [Report](#operator-outcome-report) the selected revision,
+   logical destination and version, plan, send, confirmed native scope and gaps
+   to Data Catalog. For verified [Data Operations](../data-operations/SKILL.md)
+   evidence, use the separate [pipeline-status](#pipeline-execution-boundary)
+   or [quality-result](#quality-publication) path; neither is implied by metadata.
 
-The service view shows the links OpenMetadata derives between the database service and each pipeline service
-([READBACK.md](READBACK.md), "Service links"). They are what is stored, so `rules catalog publish` keeps them
-(operator, 2026-12-16: "Nothing should be dropped. Reality should be reflected in openmetadata"): a publish removes only an
-object the plan no longer names, never a link the server derives for what it holds.
+## Native objects and their connections
 
-What belongs on a target's graph is the
-[data-governance lineage skill](../data-governance/LINEAGE.md). This skill
-stores that picture. Do not add a pipeline or an edge to force a task onto
-the canvas.
-
-For a target's exact graph, read
-`GET /api/v1/lineage/pipeline/name/<URL-encoded-FQN>?upstreamDepth=0&downstreamDepth=1`.
-Column-by-column table lineage is on the table's Lineage tab and at
-`GET /api/v1/lineage/table/name/<URL-encoded-FQN>?upstreamDepth=1&downstreamDepth=1`.
+The `/lineage` service view is not the platform architecture diagram.
+Keep the database service and server-derived links for objects still held;
+reconcile only the plan's owned scope. For the governed graph use
+[Data Governance](../data-governance/LINEAGE.md); do not add a Pipeline
+or edge to force a task onto the canvas. For targeted GETs see
+[service and asset lineage](READBACK.md#service-links).
 
 Write a plain display name and a plain first sentence on every domain, table,
 product, relationship type, PipelineService and Pipeline. The technical name
@@ -44,18 +51,10 @@ stays the identity. Do not open a description with a file path, a rules version,
 or a JSON list. A person
 should understand the first sentence without knowing the rules layout.
 
-Read the target's running version from `GET /api/v1/system/version`. The local
-service was verified on 2.0.7; the versioned schemas below match it. When a
-target differs, check that release's schema and API behavior before publishing.
-Use version-matched API evidence, not rolling documentation alone.
-Use the [local connection guide](LOCAL-SERVER.md#local-instance-and-private-credentials)
-or the authorized hosted bot. For initialization, deployment, restart or
-recovery, use [OpenMetadata Deploy](../openmetadata-deploy/SKILL.md).
-The initializer changes credentials when needed and clears active AI
-Governance objects; it is never a prerequisite for read-only use of an
-existing catalog.
-
-## Native objects and their connections
+For local initialization, deployment, restart or recovery use
+[OpenMetadata Deploy](../openmetadata-deploy/SKILL.md). The initializer can
+change credentials and clears active AI Governance objects; it is not needed
+for read-only use of an existing catalog.
 
 | Native object | Meaning and mapping |
 |---|---|
@@ -273,15 +272,8 @@ Read [READBACK.md](READBACK.md) before trusting any read from the API as proof o
 
 ## Operator outcome report
 
-Keep plan, send and confirmation separate. `<rules>` is `install/rules`,
-made by `bezalel ark assemble`; a core-only folder is refused.
-
-1. `bezalel rules catalog plan --root <rules>` emits the configured inventory
-   as JSON without an API request.
-2. `bezalel rules catalog publish --root <rules>` reconciles authorized,
-   owned metadata, then reads it back. A write acknowledgment is not proof.
-3. `bezalel rules catalog check --root <rules>` independently reads it back
-   without writing. Confirm only the matching dimensions on that revision.
+Use the [entrypoint commands](#start-here-project-and-confirm-the-catalog)
+for plan, send and independent readback.
 
 The CLI reports status on stderr and JSON on stdout. Use [Data Catalog's
 outcome rules](../data-catalog/SKILL.md#report-publication-as-separate-outcomes)
