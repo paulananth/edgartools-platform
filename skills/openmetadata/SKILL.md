@@ -14,6 +14,9 @@ revision. Data Catalog judges semantic completeness. [Shared rules](../data-cata
 still apply: stop before any unauthorized write. Readback does not authorize
 initializer, repair, reset, workflow changes, source execution or switch-on.
 
+If work is already recorded, [resume native publication](READBACK.md#resume-native-publication)
+before planning or sending again.
+
 1. **Plan.** Use the matching assembled `install/rules` from `bezalel ark assemble`,
    not the core-only `rules/` directory. Reuse a matching plan or run
    `bezalel rules catalog plan --root install/rules`. Expect whole-root JSON,
@@ -291,9 +294,8 @@ for metadata, [pipeline status](#pipeline-execution-boundary) and
 [quality results](#quality-publication); one matching family confirms
 nothing about the others or about source execution.
 
-Repeat plan and readback for a changed Rules revision. Reuse evidence only
-when the Rules and checked destination scope are unchanged. If current
-state is uncertain, use read-only check; do not resend just to recover proof.
+For an interrupted or changed scope, use the [native resume decision](READBACK.md#resume-native-publication)
+before any retry.
 
 Do not create a shared glossary, a domain named `Shared`, or a `Shared` tag.
 
