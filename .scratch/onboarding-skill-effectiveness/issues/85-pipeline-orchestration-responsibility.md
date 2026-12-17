@@ -1,7 +1,7 @@
 # pipeline-orchestration: Define one responsibility
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P3
 Blocked by: 01, 43, 49, 55
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] List decisions, inputs and outputs owned here using current repository evidence. The [skill contract](../../../skills/pipeline-orchestration/SKILL.md) and [ownership index](../../../skills/data-platform/OWNERSHIP.md#the-contract) specify inputs, dispatch decisions and lifecycle evidence. (2026-12-17 18:53 ET)
 - [x] Assign each overlapping responsibility one authoritative owner and a named handoff. [Execution ownership](../../../skills/pipeline-orchestration/SKILL.md#keep-execution-ownership-intact) separates the operational verdict, run control, durable delivery and hosted deployment. (2026-12-17 18:53 ET)
 - [x] Demonstrate the boundary on a disabled schedule, a failed dependency, a restart and an explicit switch-on boundary; link retained work rather than duplicating it. [Boundary traces](#boundary-traces) distinguish observed behavior from the disabled-timer and switch-on decisions. (2026-12-17 18:53 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Define pipeline orchestration’s dispatch responsibility](https://github.com/paulananth/edgartools-platform/pull/2799) opened with scoped links, skill size, tracker, timestamps and whitespace checked. (2026-12-17 18:55 ET)
 - [x] Learning → skill: [Execution ownership](../../../skills/pipeline-orchestration/SKILL.md#keep-execution-ownership-intact) separates disabling future dispatch from stopping or restarting active work; the retained prepare and recovery evidence supports that boundary. (2026-12-17 18:53 ET)
 
 ## Answer
