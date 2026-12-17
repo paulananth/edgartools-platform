@@ -1,7 +1,7 @@
 # openmetadata: Make the entrypoint executable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 03, 69, 74
 Labels: wayfinder:task
@@ -38,7 +38,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce an entrypoint that consumes the business catalog contract, configured instance and private credential-variable names and yields published native objects, readback reconciliation and separate status for each publication family. [Start here](../../../skills/openmetadata/SKILL.md#start-here-project-and-confirm-the-catalog) routes plan, authorized writes, independent readback and handoff. (2026-12-16 19:59 ET)
 - [x] Verify referenced paths and supported commands; retain mandatory stops and discoverability of optional detail. The current console CLI advertised the four catalog actions and evidence options; an offline plan succeeded and a check with no credentials stopped before publish or readback. [Walkthrough](#ownership-walkthrough). (2026-12-16 19:59 ET)
 - [x] Walk one applicable example to its handoff without loading unrelated references or repeating another skill's procedure. The [Ownership walkthrough](#ownership-walkthrough) reused the approved contract and reported what was configured, not sent or confirmed. (2026-12-16 19:59 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Make the OpenMetadata catalog entrypoint executable](https://github.com/paulananth/edgartools-platform/pull/2778) opened with offline CLI, scoped links, skill size, checklist, timestamps and whitespace verified. (2026-12-16 20:00 ET)
 - [x] Learning → skill: [Start here](../../../skills/openmetadata/SKILL.md#start-here-project-and-confirm-the-catalog) distinguishes whole-root publish scope from the reviewed subset and a plan-only result from destination evidence. Verified by the offline plan and missing-connection stop. (2026-12-16 19:59 ET)
 
 ## Answer
