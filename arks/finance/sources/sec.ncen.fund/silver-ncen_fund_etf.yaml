@@ -48,28 +48,28 @@ columns:
   source: REDEEMED_SHARES_PER_CREATION_UNIT
   sensitivity: none
 - name: purchased_avg_pct_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
     period, the average percentage of that value composed of cash
   source: PURCHASED_AVG_PCT_CASH
   sensitivity: none
 - name: purchased_stdv_pct_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
     period, the standard deviation of the percentage of that value composed of cash
   source: PURCHASED_STDV_PCT_CASH
   sensitivity: none
 - name: purchased_avg_pct_non_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
     period, the average percentage of that value composed of non-cash assets and other positions exchanged on an in-kind basis
   source: PURCHASED_AVG_PCT_NON_CASH
   sensitivity: none
 - name: purchased_stdv_pct_non_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for each creation unit purchased by authorization participants during the reporting
     period, the standard deviation of the percentage of that value composed of non-cash assets and other positions exchanged
@@ -77,28 +77,28 @@ columns:
   source: PURCHASED_STDV_PCT_NON_CASH
   sensitivity: none
 - name: redeemed_avg_pct_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
     period, the average percentage of that value composed of cash
   source: REDEEMED_AVG_PCT_CASH
   sensitivity: none
 - name: redeemed_stdv_pct_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
     period, the standard deviation of the percentage of that value composed of cash
   source: REDEEMED_STDV_PCT_CASH
   sensitivity: none
 - name: redeemed_avg_pct_non_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
     period, the average percentage of that value composed of non-cash assets and other positions exchanged on an in-kind basis
   source: REDEEMED_AVG_PCT_NON_CASH
   sensitivity: none
 - name: redeemed_stdv_pct_non_cash
-  type: DECIMAL(22,12)
+  type: DECIMAL(28,18)
   nullable: false
   definition: Based on the dollar value paid for creation units redeemed by authorization participants during the reporting
     period, the standard deviation of the percentage of that value composed of non-cash assets and other positions exchanged
