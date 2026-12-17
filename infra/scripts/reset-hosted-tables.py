@@ -3,7 +3,7 @@
 
     uv run python infra/scripts/reset-hosted-tables.py --store mdm --drop-schema
     uv run python infra/scripts/reset-hosted-tables.py --store mdm --drop-schema \
-        --apply --words "<the operator's exact approval>" --plan-sha256 <reviewed digest>
+        --apply --words "<the operator's exact approval>" --checklist-sha256 <reviewed digest>
 
 The schema and its objects are dropped from the live store inventory. This
 script does not recreate schemas or tables; the source init commands do that.
@@ -102,7 +102,7 @@ def relation_scope(item: dict) -> dict:
     return {key: item[key] for key in ("oid", "table", "kind", "persistence", "inherited")}
 
 
-def read_plan(conn, engine, store: str, tables: list[dict], *, require_all: bool = False) -> dict:
+def read_checklist(conn, engine, store: str, tables: list[dict], *, require_all: bool = False) -> dict:
     schema = STORE_SCHEMAS[store]
     if engine.dialect.name != "postgresql":
         raise ValueError("Hosted schema reset supports PostgreSQL only")
@@ -114,11 +114,11 @@ def read_plan(conn, engine, store: str, tables: list[dict], *, require_all: bool
     if require_all:
         current = inventory(conn, schema)
         if [relation_scope(item) for item in tables] != [relation_scope(item) for item in current]:
-            raise ValueError("Live relation inventory changed while planning")
+            raise ValueError("Live relation inventory changed while reading the checklist")
     if dependents := external_dependencies(conn, schema):
         names = ", ".join(f"{item['schema']}.{item['identity']}" for item in dependents)
         raise ValueError(f"Schema has dependent objects outside the reset scope: {names}")
-    plan = {
+    checklist = {
         "store": store,
         "database": database,
         "postgres_major": version // 10000,
@@ -127,12 +127,12 @@ def read_plan(conn, engine, store: str, tables: list[dict], *, require_all: bool
         "action": "drop_schema",
         "tables": tables,
     }
-    scope = {key: value for key, value in plan.items() if key != "tables"}
+    scope = {key: value for key, value in checklist.items() if key != "tables"}
     scope["relations"] = [relation_scope(item) for item in tables]
-    plan["plan_sha256"] = hashlib.sha256(
+    checklist["checklist_sha256"] = hashlib.sha256(
         json.dumps(scope, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
-    return plan
+    return checklist
 
 
 def print_inventory(engine, store: str) -> int:
@@ -207,76 +207,76 @@ def wait_for_quiet(engine, minutes: float, every: float = 30, mirror_suspended: 
         time.sleep(every)
 
 
-def show_plan(plan: dict) -> None:
-    print(f"Store: {plan['store']}; database: {plan['database']}; PostgreSQL {plan['postgres_major']}")
-    if plan["schema_oid"] is None:
-        print(f"Schema {plan['schema']} is absent; nothing to drop")
+def show_checklist(checklist: dict) -> None:
+    print(f"Store: {checklist['store']}; database: {checklist['database']}; PostgreSQL {checklist['postgres_major']}")
+    if checklist["schema_oid"] is None:
+        print(f"Schema {checklist['schema']} is absent; nothing to drop")
     else:
-        print(f"Drop schema {plan['schema']} CASCADE; {len(plan['tables'])} live relations")
-        for item in plan["tables"]:
-            print(f"  {plan['schema']}.{item['table']} (relkind={item['kind']})")
-    print(f"Schema scope SHA-256: {plan['plan_sha256']}")
+        print(f"Drop schema {checklist['schema']} CASCADE; {len(checklist['tables'])} live relations")
+        for item in checklist["tables"]:
+            print(f"  {checklist['schema']}.{item['table']} (relkind={item['kind']})")
+    print(f"Schema scope SHA-256: {checklist['checklist_sha256']}")
 
 
-def apply_plan(engine, store: str, tables: list[dict], words: str, expected_digest: str, *,
+def apply_checklist(engine, store: str, tables: list[dict], words: str, expected_digest: str, *,
                mirror_suspended: bool = False) -> dict:
-    plan = None
+    checklist = None
     schema = STORE_SCHEMAS[store]
     try:
         with engine.begin() as conn:
             if blocking := blocking_sessions(conn, mirror_suspended):
                 raise BlockedError(f"Refusing reset while connected to this store: {blocking}")
             conn.exec_driver_sql("SET LOCAL lock_timeout = '2s'")
-            plan = read_plan(conn, engine, store, tables, require_all=True)
-            if plan["plan_sha256"] != expected_digest:
-                raise ValueError("Schema scope changed since it was reviewed; plan again")
+            checklist = read_checklist(conn, engine, store, tables, require_all=True)
+            if checklist["checklist_sha256"] != expected_digest:
+                raise ValueError("Schema scope changed since it was reviewed; read the checklist again")
             append_receipt({"at": datetime.now(ZoneInfo("America/New_York")).isoformat(), "status": "pending",
-                            "words": words, **plan})
+                            "words": words, **checklist})
             schema_name = quote(engine, schema)
             conn.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema_name} CASCADE")
             if conn.scalar(sa.text("SELECT to_regnamespace(:schema) IS NOT NULL"), {"schema": schema}):
                 raise ValueError("Schema remains after the reset")
     except Exception as exc:
-        if plan is not None:
+        if checklist is not None:
             append_receipt({"at": datetime.now(ZoneInfo("America/New_York")).isoformat(), "status": "failed",
-                            "reason": type(exc).__name__, "words": words, **plan})
+                            "reason": type(exc).__name__, "words": words, **checklist})
         raise
     try:
         append_receipt({"at": datetime.now(ZoneInfo("America/New_York")).isoformat(), "status": "complete",
-                        "words": words, **plan})
+                        "words": words, **checklist})
     except OSError as exc:
         raise ReceiptError("Database committed but the completion receipt failed") from exc
-    return plan
+    return checklist
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--store", choices=sorted(STORE_SCHEMAS), required=True)
     parser.add_argument("--inventory", action="store_true", help="list the live tables; change nothing")
-    parser.add_argument("--drop-schema", action="store_true", help="plan or apply a full live-schema reset")
+    parser.add_argument("--drop-schema", action="store_true", help="show the checklist of, or apply, a full live-schema reset")
     parser.add_argument("--apply", action="store_true", help="drop the selected store schema")
     parser.add_argument("--words", help="the operator's exact approval words; required with --apply")
-    parser.add_argument("--plan-sha256", help="the reviewed schema-scope digest; required with --apply")
+    parser.add_argument("--checklist-sha256", help="the reviewed schema-scope digest; required with --apply")
     parser.add_argument("--with-suspended-mirror", action="store_true",
                         help="allow the verified suspended mirror's walsender and idle workers")
     parser.add_argument("--wait-minutes", type=float, default=0,
                         help="with --apply: wait this long for other sessions to leave")
-    parser.add_argument("--progress-run-id", help="record plan or reset progress in this clear run")
+    parser.add_argument("--progress-run-id", help="record checklist or reset progress in this clear run")
     args = parser.parse_args(argv)
     if args.inventory and (args.apply or args.drop_schema):
         return fail("--inventory cannot be combined with a schema reset")
     if not args.inventory and not args.drop_schema:
         return fail("Choose --inventory or --drop-schema")
-    if args.apply and (not args.words or not args.words.strip() or not args.plan_sha256):
-        return fail("--apply requires exact --words and --plan-sha256")
-    if args.apply and (len(args.plan_sha256) != 64 or any(c not in "0123456789abcdef" for c in args.plan_sha256)):
-        return fail("--plan-sha256 must be the 64-character lowercase hex digest shown by the plan")
+    if args.apply and (not args.words or not args.words.strip() or not args.checklist_sha256):
+        return fail("--apply requires exact --words and --checklist-sha256")
+    if args.apply and (len(args.checklist_sha256) != 64 or any(c not in "0123456789abcdef" for c in args.checklist_sha256)):
+        return fail("--checklist-sha256 must be the 64-character lowercase hex digest shown by the checklist")
     if args.apply and (not args.progress_run_id or not args.with_suspended_mirror):
         return fail("--apply requires --progress-run-id and a verified suspended mirror")
     if args.with_suspended_mirror and not args.apply:
         return fail("--with-suspended-mirror requires --apply")
-    if not args.apply and (args.words is not None or args.plan_sha256 is not None):
-        return fail("--words and --plan-sha256 require --apply")
+    if not args.apply and (args.words is not None or args.checklist_sha256 is not None):
+        return fail("--words and --checklist-sha256 require --apply")
     from bezalel.database_connections import store_engine
 
     stores_folder = Path(os.environ.get("STORES_FOLDER") or config_home() / "hosted")
@@ -289,20 +289,20 @@ def main(argv: list[str] | None = None) -> int:
             if args.inventory:
                 return print_inventory(engine, args.store)
             if not args.apply and args.progress_run_id:
-                record_unit(args.progress_run_id, "plans", args.store, "running", stores_folder)
+                record_unit(args.progress_run_id, "checklists", args.store, "running", stores_folder)
             try:
                 with engine.connect() as conn:
                     tables = reset_tables(args.store, inventory(conn, STORE_SCHEMAS[args.store]))
-                    plan = read_plan(conn, engine, args.store, tables, require_all=True)
+                    checklist = read_checklist(conn, engine, args.store, tables, require_all=True)
                 if not args.apply:
                     if args.progress_run_id:
-                        record_unit(args.progress_run_id, "plans", args.store, "completed", stores_folder)
-                    show_plan(plan)
+                        record_unit(args.progress_run_id, "checklists", args.store, "completed", stores_folder)
+                    show_checklist(checklist)
                     print("Plan only; nothing changed")
                     return 0
                 from bezalel.hosted_store_clear_progress import require_steps_complete, snapshot as clear_snapshot
                 try:
-                    require_steps_complete(args.progress_run_id, ("preflight", "backups", "plans"), stores_folder)
+                    require_steps_complete(args.progress_run_id, ("preflight", "backups", "checklists"), stores_folder)
                     progress = clear_snapshot(args.progress_run_id, stores_folder)
                 except (FileNotFoundError, ValueError) as blocked:
                     return fail(str(blocked))
@@ -311,18 +311,18 @@ def main(argv: list[str] | None = None) -> int:
                 record_unit(args.progress_run_id, "reset", args.store, "running", stores_folder)
                 try:
                     wait_for_quiet(engine, args.wait_minutes, mirror_suspended=True)
-                    plan = apply_plan(engine, args.store, tables, args.words.strip(), args.plan_sha256,
+                    checklist = apply_checklist(engine, args.store, tables, args.words.strip(), args.checklist_sha256,
                                       mirror_suspended=True)
                 except Exception:
                     record_unit(args.progress_run_id, "reset", args.store, "failed", stores_folder)
                     raise
                 record_unit(args.progress_run_id, "reset", args.store, "completed", stores_folder)
-                show_plan(plan)
-                print(f"Dropped schema {plan['schema']} and its objects; receipt recorded in the private stores folder")
+                show_checklist(checklist)
+                print(f"Dropped schema {checklist['schema']} and its objects; receipt recorded in the private stores folder")
                 return 0
             except Exception:
                 if not args.apply and args.progress_run_id:
-                    record_unit(args.progress_run_id, "plans", args.store, "failed", stores_folder)
+                    record_unit(args.progress_run_id, "checklists", args.store, "failed", stores_folder)
                 raise
         finally:
             engine.dispose()

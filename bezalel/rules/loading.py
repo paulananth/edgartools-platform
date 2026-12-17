@@ -314,24 +314,24 @@ class Loader:
                 raise RunStopped(f"{self.source} {self.target} reads no document of this capture named {', '.join(unread)}")
         return cut
 
-    def plan(self, *, capture: Path, facts: list[str] | None = None, revision: int | None = None) -> dict:
+    def prerequisites(self, *, capture: Path, facts: list[str] | None = None, revision: int | None = None) -> dict:
         """What `load` would do, read-only: no bundle is prepared, no run submitted or driven. The runs it
         would finish, the runs it would leave and why (their documents then load again in new runs), a
         blocked run that would stop it, the documents and bundles, and the revision the load would give them (the one it
-        is given, else the delivery's date), so a plan can be compared with the revisions the store holds."""
-        plan = {"source": self.source, "target": self.target, "blocked": None}
+        is given, else the delivery's date), so a prerequisite check can be compared with the revisions the store holds."""
+        found = {"source": self.source, "target": self.target, "blocked": None}
         try:
-            plan["finishable_runs"], plan["left_as_they_are"] = self.open_runs()
+            found["finishable_runs"], found["left_as_they_are"] = self.open_runs()
         except RunStopped as stopped:
             # The blocked run stopped the listing: the other runs are unknown (None), not none.
-            plan["blocked"], plan["finishable_runs"], plan["left_as_they_are"] = str(stopped), None, None
+            found["blocked"], found["finishable_runs"], found["left_as_they_are"] = str(stopped), None, None
         cut = self.cut(capture)
-        plan.update(documents=len({k for b in cut for k in b}), bundle_size=self.reading["execution"]["max_artifacts"],
+        found.update(documents=len({k for b in cut for k in b}), bundle_size=self.reading["execution"]["max_artifacts"],
                     bundles=len(cut), revision=self.delivery(capture, facts or [], revision)[1])
         preparation = self.reading["bookkeeping"]["targets"][self.target].get("preparation")
         if preparation:
-            plan["preparation"] = preparation
-        return plan
+            found["preparation"] = preparation
+        return found
 
     def build_links(self) -> dict | None:
         """The links table, built whole once this load's merges are done: any newly mastered record can be the end a
@@ -450,11 +450,11 @@ def _handle(args) -> int:
         loader = Loader(source=args.source, target=args.target, stores=args.stores.expanduser(),
                         workers=args.workers, minutes=args.minutes, at_a_time=args.bundles,
                         only=set(args.document) if args.document else None)
-        if args.plan:
-            print(json.dumps(loader.plan(capture=args.capture, facts=facts, revision=args.revision), indent=1, sort_keys=True))
+        if args.prerequisites:
+            print(json.dumps(loader.prerequisites(capture=args.capture, facts=facts, revision=args.revision), indent=1, sort_keys=True))
             return 0
         if not args.capture_run:
-            raise RunStopped("--capture-run is required unless --plan")
+            raise RunStopped("--capture-run is required unless --prerequisites")
         as_of = utc(args.as_of) if args.as_of else datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         result = loader.load(capture=args.capture, capture_run=args.capture_run, as_of=as_of,
                              facts=facts, run_files=args.file or [], revision=args.revision, force=args.force,
@@ -478,8 +478,8 @@ def register(subparsers) -> None:
     parser.add_argument("--target", default="mastering", help="Its Bookkeeping target (default mastering)")
     parser.add_argument("--capture", required=True, type=raw_capture.located,
                         help="The capture folder (receipts.jsonl and its files): on this disk, or s3://bucket/prefix")
-    parser.add_argument("--capture-run", help="The capture's approved run ID (not needed with --plan)")
-    parser.add_argument("--plan", action="store_true",
+    parser.add_argument("--capture-run", help="The capture's approved run ID (not needed with --prerequisites)")
+    parser.add_argument("--prerequisites", action="store_true",
                         help="Print what this load would do (runs it would finish or leave and why, documents, "
                              "bundles) and change nothing")
     parser.add_argument("--stores", required=True, type=Path,

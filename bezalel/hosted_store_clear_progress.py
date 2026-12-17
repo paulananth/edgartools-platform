@@ -96,8 +96,8 @@ STEPS = (
         "total": 3, "unit": "stores",
     },
     {
-        "id": "plans", "title": "Review live store inventories",
-        "description": "Read the live schema plans and review their digests; nothing changes.",
+        "id": "checklists", "title": "Review live store inventories",
+        "description": "Read the live schema checklists and review their digests; nothing changes.",
         "total": 5, "unit": "store inventories",
     },
     {
@@ -190,7 +190,7 @@ def record_unit(run_id: str, step_id: str, unit_id: str, state: str,
         raise ProgressError("Unknown progress step or unit.")
     if state not in {"running", "completed", "failed", "waived"}:
         raise ProgressError("Unit state must be running, completed, failed or waived.")
-    if step_id in {"reset", "plans", "initialize"} and unit_id not in _UNIT_STORES:
+    if step_id in {"reset", "checklists", "initialize"} and unit_id not in _UNIT_STORES:
         raise ProgressError("Unknown reset store.")
     if step_id == "backups" and (unit_id not in _BACKUP_STORES or state == "waived" and unit_id not in _BACKUP_STORES):
         raise ProgressError("Unknown backup store.")

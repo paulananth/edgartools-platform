@@ -39,13 +39,13 @@ Each daily run, in this order:
    load reads (`s3://<bronze>/load/captures`, or a local folder for a test). The SEC capture reads its User-Agent from
    `EDGAR_IDENTITY`, which must hold an email address: `source ~/.config/bezalel/edgar.env` in the same terminal; no
    command prints it. A capture on AWS restores the identity secret (`edgartools-prod-edgar-identity`) only for that
-   capture and schedules its deletion again afterwards (30-day window), as for the logins secret. Plan first: a plan
+   capture and schedules its deletion again afterwards (30-day window), as for the logins secret. Checklist first: a checklist
    sends no request.
 
    ```bash
-   uv run --no-sync python scripts/ops/sec_daily_capture.py --plan
+   uv run --no-sync python scripts/ops/sec_daily_capture.py --checklist
    uv run --no-sync python scripts/ops/sec_daily_capture.py
-   uv run --no-sync python scripts/ops/gleif_daily_capture.py --plan
+   uv run --no-sync python scripts/ops/gleif_daily_capture.py --checklist
    uv run --no-sync python scripts/ops/gleif_daily_capture.py
    ```
 

@@ -68,13 +68,13 @@ def reconcile_publication(stores: Path, *, approved_digest: str | None) -> list[
     except SystemExit as error:
         raise ValueError(str(error)) from None
     missing = sorted(expected - set(held))
-    plan = {"instance": matches[0].get("POSTGRES_INSTANCE"), "source": managed["postgres_database"],
+    checklist = {"instance": matches[0].get("POSTGRES_INSTANCE"), "source": managed["postgres_database"],
             "target": target, "publication": managed["mirror"], "bound": len(held), "add": missing}
-    digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps(checklist, sort_keys=True).encode()).hexdigest()
     if approved_digest is None:
-        return [{**plan, "plan_sha256": digest}]
+        return [{**checklist, "checklist_sha256": digest}]
     if digest != approved_digest:
-        raise ValueError("Source publication plan changed; review the new plan before applying.")
+        raise ValueError("Source publication checklist changed; review the new checklist before applying.")
     if statement:
         run_mirror_statement(statement)
         held = publication_tables(stores, managed)
@@ -102,9 +102,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--progress-unit", choices=sorted(PROGRESS), help="The mirror step this statement verifies")
     parser.add_argument("--stores-folder", type=Path)
     parser.add_argument("--rebind-publication", action="store_true",
-                        help="plan missing source bindings from PostgreSQL; takes no SQL input")
-    parser.add_argument("--apply", action="store_true", help="apply the add-only publication plan")
-    parser.add_argument("--plan-sha256", help="digest of the reviewed add-only publication plan")
+                        help="list the missing source bindings from PostgreSQL as a checklist; takes no SQL input")
+    parser.add_argument("--apply", action="store_true", help="apply the add-only publication checklist")
+    parser.add_argument("--checklist-sha256", help="digest of the reviewed add-only publication checklist")
     args = parser.parse_args(argv)
     if bool(args.progress_run_id) != bool(args.progress_unit):
         parser.error("--progress-run-id and --progress-unit must be used together")
@@ -113,16 +113,16 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--rebind-publication needs --stores-folder")
         if args.apply and args.progress_unit != "reconciled":
             parser.error("publication apply needs a run ID and --progress-unit reconciled")
-        if args.apply != bool(args.plan_sha256):
-            parser.error("publication apply requires --plan-sha256")
+        if args.apply != bool(args.checklist_sha256):
+            parser.error("publication apply requires --checklist-sha256")
         if not args.apply and args.progress_unit:
-            parser.error("publication planning does not record progress")
+            parser.error("the publication checklist does not record progress")
         from bezalel.hosted_store_clear_progress import record_unit, require_steps_complete
         try:
             if args.apply:
                 require_steps_complete(args.progress_run_id, ("mirror_suspend", "reset", "initialize", "rdm"),
                                        args.stores_folder)
-            rows = reconcile_publication(args.stores_folder, approved_digest=args.plan_sha256)
+            rows = reconcile_publication(args.stores_folder, approved_digest=args.checklist_sha256)
             if args.apply:
                 record_unit(args.progress_run_id, "mirror_restore", "reconciled", "completed", args.stores_folder)
         except (snowflake_deploy.DeploymentRefused, ValueError, FileNotFoundError) as error:
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(json.dumps(rows))
         return 0
-    if args.apply or args.plan_sha256 or args.progress_unit == "reconciled":
+    if args.apply or args.checklist_sha256 or args.progress_unit == "reconciled":
         parser.error("use --rebind-publication to reconcile a reset mirror")
     statement = sys.stdin.read().strip()
     unit = args.progress_unit
@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         from bezalel.hosted_store_clear_progress import record_unit, require_steps_complete, snapshot
         try:
             prerequisites = {
-                "suspended": ("preflight", "backups", "plans"),
+                "suspended": ("preflight", "backups", "checklists"),
                 "restarted": ("reset", "initialize", "rdm"),
             }
             if unit in prerequisites:

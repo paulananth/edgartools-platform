@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Capture the documents each business day's SEC form index names, as each source's `capture.yaml` says.
 
-    sec_daily_capture.py --source S --plan                       the dates it would capture; sends no request
+    sec_daily_capture.py --source S --checklist                  the dates it would capture; sends no request
     sec_daily_capture.py --source S [--until D] [--max-dates N]  capture them, oldest first
     sec_daily_capture.py --source S --since D ...                the first capture, when no daily folder exists yet
-    sec_daily_capture.py --source S --filing-list F [--since D] [--until D] [--plan]
+    sec_daily_capture.py --source S --filing-list F [--since D] [--until D] [--checklist]
                                                                  one company's filings, as its captured list names them
 
 A source adds a capture with a file, `sources/<source>/capture.yaml`, and no code (the file's keys are listed in
@@ -14,7 +14,7 @@ and `sec.thirteenf.securities` are three such files.
 A source whose files a provider lists in a JSON file, not in a daily index (a monthly bulk file), says `listing` instead of
 `forms`: the listing's URL, the path to its items (`*` takes every value of a mapping), the item field and regular
 expression that pick a file, and a folder name for each (`monthly-{end:.6}`). Each picked file not yet in a complete folder is
-one delivery; `--plan` for such a source sends one request, the listing, and names the deliveries it would capture.
+one delivery; `--checklist` for such a source sends one request, the listing, and names the deliveries it would capture.
 An HTML listing sets `format: html`: `items` is an XPath selecting publication elements and `field` is their attribute
 (such as `href`). Select publication candidates broadly enough that a changed filename is refused, not hidden.
 Named `year` and `quarter` pattern groups supply the calendar quarter's end date when there is no `end` group.
@@ -516,7 +516,7 @@ def main_listing(args, spec: dict, progress: CaptureProgress | None) -> int:
         raise ValueError("The provider answered 404 for its listing")
     held = held_deliveries(args.captures, spec)
     deliveries = pending(held, listed(spec, body), args.since, args.until, args.max_dates)
-    if args.plan:
+    if args.checklist:
         print(json.dumps({"newest": held[-1] if held else None, "deliveries": [one["name"] for one in deliveries]}))
         return 0
     done = capture_listing(args.captures, deliveries, get, now, source=args.source)
@@ -530,7 +530,7 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
     cik, chosen = listed_filings(args.filing_list, spec, args.since, args.until)
     if args.max_dates:
         raise ValueError("--max-dates bounds dates, not a filing list: bound it with --since and --until")
-    if args.plan:
+    if args.checklist:
         print(json.dumps({"selected": len(chosen), "from": chosen[0][0], "to": chosen[-1][0]}))
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
@@ -547,7 +547,7 @@ def main_filing_list(args, spec: dict, progress: CaptureProgress | None) -> int:
 
 def main_named(args, progress: CaptureProgress | None) -> int:
     ciks = [int(line) for line in args.ciks.read_text().split() if line.strip()]
-    if args.plan:
+    if args.checklist:
         print(json.dumps({"companies": len(set(ciks)), "requests_at_most": len(set(ciks)) + 1}))
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
@@ -562,7 +562,7 @@ def main_named(args, progress: CaptureProgress | None) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", default=DEFAULT_SOURCE, help="the source whose capture file to run (default: sec.company)")
-    parser.add_argument("--plan", action="store_true", help="print the dates it would capture and send no request")
+    parser.add_argument("--checklist", action="store_true", help="print the dates it would capture and send no request")
     parser.add_argument("--captures", default=capture_folders.CAPTURES, help="the captures folder (default: CAPTURES)")
     parser.add_argument("--since", type=date.fromisoformat,
                         help="the first date (default: the first captured; required when no daily folder exists)")
@@ -573,7 +573,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-dates", type=at_least_one, help="capture at most this many dates")
     parser.add_argument("--rate", type=int, default=9, choices=range(1, 10), metavar="1-9", help="requests a second (default 9)")
     args = parser.parse_args(argv)
-    return run(args) if args.plan else CaptureProgress(args.source).run(lambda progress: run(args, progress))
+    return run(args) if args.checklist else CaptureProgress(args.source).run(lambda progress: run(args, progress))
 
 
 def run(args, progress: CaptureProgress | None = None) -> int:
@@ -591,7 +591,7 @@ def run(args, progress: CaptureProgress | None = None) -> int:
     except ValueError as refused:
         print(refused, file=sys.stderr)
         return 2
-    if args.plan:
+    if args.checklist:
         print(json.dumps({"newest": max(held).isoformat() if held else None, "dates": [day.isoformat() for day in dates]}))
         return 0
     identity = os.environ.get("EDGAR_IDENTITY")
