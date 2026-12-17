@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Remove the loader's internal files once a load is done: the extract cache (`extracts/`) and the source extract each finished bundle
-# kept (`load/<source>/<target>/<run>/bundle-*/manifest/read`, most of the bytes). Everything else stays: the run documents (the frozen
-# rules and input manifests at the top of the folder), and every other unit output of a bundle, which the run's quality evidence reads.
+# Leave only the source files once a load is done: remove every bundle folder the loader made (`load/<source>/<target>/<run>/bundle-*`:
+# the document list, the prepared inputs and each unit's output) and the extract cache (`extracts/`). The captured source files are
+# elsewhere and untouched; the run documents at the top of the manifest folder stay (a run reads them to resume or verify).
 #
-#   infra/load-pipeline/clean.sh        refuses while an execution runs; load.sh runs it after a load that succeeded
+#   infra/load-pipeline/clean.sh        run it after the catalog status is published (the merge and land receipts in a bundle are the
+#                                       quality evidence `load_jobs.py --catalog-status` publishes); it refuses while an execution runs
 #
 # A failed load keeps every file, to resume. MANIFESTS (unset: BOOKKEEPING_MANIFEST_ROOT of worker.env) names the folder.
 set -euo pipefail
@@ -28,8 +29,8 @@ extracts=0
 if [ -d "$MANIFESTS/extracts" ]; then
   extracts="$(find "$MANIFESTS/extracts" -type f -print -delete | wc -l | tr -d ' ')"
 fi
-reads=0
+bundles=0
 if [ -d "$MANIFESTS/load" ]; then
-  reads="$(find "$MANIFESTS/load" -type d -name read -path '*/bundle-*/manifest/read' -prune -print -exec rm -rf {} + | wc -l | tr -d ' ')"
+  bundles="$(find "$MANIFESTS/load" -type d -name 'bundle-*' -prune -print -exec rm -rf {} + | wc -l | tr -d ' ')"
 fi
-echo "clean: removed ${extracts} extract files and ${reads} source extracts; run documents and receipts kept"
+echo "clean: removed ${extracts} extract files and ${bundles} bundle folders; run documents kept"
