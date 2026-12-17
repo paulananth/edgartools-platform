@@ -66,8 +66,9 @@ def test_nport_subfund_uses_filing_observation_and_flags_unknown_inception(tmp_p
     fund = normalized(tmp_path, 'sec.nport.fund', 'fund', fund_row())
     company = normalized(tmp_path, 'sec.nport.registrant', 'registrant', registrant_row())
     assert fund['effective_at'] == '2026-05-15T00:00:00+00:00'
-    assert fund['provenance']['quality']['flags'] == ['subfund_start_is_authoritative']
-    assert company['provenance']['quality']['flags'] == ['fund_registration_start_is_authoritative']
+    # The filing observation is data, not a standing flag: every row carries it, so a flag would fail every row on every load.
+    assert (fund['provenance'].get('quality') or {}).get('flags', []) == []
+    assert (company['provenance'].get('quality') or {}).get('flags', []) == []
     assert company['effective_at'] == '2026-05-20T00:00:00+00:00'
     assert company['profiles'][0]['valid_from'] == '2026-04-10T00:00:00+00:00'
     links, reviews = projected(fund, company)

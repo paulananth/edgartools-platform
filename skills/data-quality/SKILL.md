@@ -183,13 +183,13 @@ provenance and use an **observed** start in the existing temporal model. Check
 required endpoint registrations cover that interval. Never substitute today's
 date for a missing or invalid source date.
 
-Flag the missing authoritative start with a nonblocking check; the approved
-provisional link remains valid. This flags the missing business fact, not an
-incorrectly supplied file date. Measure its coverage and failures on the
-retained scope and publish the genuine results and the provisional policy in
-the catalog. A successful load does not clear this defect. When authoritative
-evidence arrives, replace the observed fallback under the correction workflow,
-update affected registration periods and retain the earlier evidence.
+Write no check for the missing authoritative start: every row carries the
+observed start, so a check fails every row on every load and tells a steward
+nothing (operator, 2026-12-16: "i dont want this kind of noise"). The data keeps
+the fact: the period's `valid_from_basis` is `observed` and its provisional
+property is set. When authoritative evidence arrives, replace the observed
+fallback under the correction workflow, update affected registration periods
+and retain the earlier evidence.
 
 ## Setup
 
