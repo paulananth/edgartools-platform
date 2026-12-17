@@ -137,6 +137,8 @@ To plan inside the loader image as a load would (a changed pipeline, a doubt abo
 an AWS execution with `{"steps": ["<subpipeline>"], "plan": true}`, which runs readiness first and starts the load machine's task, so use it only for a changed pipeline.
 A plan that names subpipelines plans only those, in every lane; with no names it plans every subpipeline, which reads every capture and takes far longer.
 
+Plan and load several sources in one run by naming them all (`load.sh --plan a b c`, then `load.sh a b c`): a plan of three took about 70 s, the same as one. The plan refuses a set whose source waits for one that is not done and not in the set (it names the pair); add the waited-for sources, or load them first. `load.sh` runs one execution at a time, so a plan or a second load cannot start while one runs. After a hosted reset, run `rules deploy --check` first: a load stops in seconds when the merge rules are not deployed. A bundle killed with status -9 is retried by the load and resumes where it stopped. Without the catalog address and token in the load's environment each bundle reports its quality results as not published; they stay in the load log.
+
 ## How a load behaves
 - **A lane is a slot, never a list of subpipelines.** No subpipeline names a lane. Subpipelines are scheduled automatically by dependency and
   lane availability. There are as many lanes as its limits state (`lanes`), else as the workers the load carries (`--lane-count`), all start at once, and each takes the next
