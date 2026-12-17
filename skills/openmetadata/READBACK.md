@@ -2,6 +2,41 @@
 
 Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
 
+## Resume native publication
+
+Use [Data Catalog's publication fields](../data-catalog/SKILL.md#resume-a-publication)
+in the [existing Resume record](../data-platform/RESUME.md#the-record), or the
+existing task record for standalone work. Do not create another state file.
+Bind each family to the logical destination and API version, owned native
+identities and mapping, expected inventory and checked Rules revision. Keep
+artifact references and hashes for the plan, attempted or acknowledged send,
+and readback; record the published revision if known, unresolved differences,
+and the first unchecked action and owner. Keep credentials and raw responses
+out of the record.
+
+For a matching scope with an uncertain send or unchecked readback, the next
+action is OpenMetadata's **read-only** reconciliation of the attempted family:
+
+| Family | Compare against the recorded attempt |
+| --- | --- |
+| Metadata | Use `bezalel rules catalog check --root install/rules` with the original assembled revision when whole-root read is in scope. Use native GETs for narrower scope or dimensions not covered by `check`. |
+| Pipeline status | Read `GET /api/v1/pipelines/name/<URL-encoded-FQN>?fields=pipelineStatus`. Compare the run ID, expected state and task failures, and the send timestamp if retained. A newer status is not confirmation of the earlier write; do not overwrite it to recover proof. `rules catalog status` writes. |
+| Quality result | Compare the [exact case and timestamp](references/QUALITY-RESULT-HISTORY.md) to admitted run evidence or the retained results file. Use `check` with the same `--bookkeeping-run` or `--results` only if the whole checked scope is authorized. Do not regenerate the result by rerunning a load. |
+
+Reuse matching completed evidence for unchanged inputs and destination state.
+If currency is uncertain, read back only the affected scope. Keep the old
+evidence against its own revision: changed expected inventory or Rules inputs
+reopen the affected projection with Data Catalog; a changed mapping, destination
+version or reset reopens the affected native qualification or readback with
+OpenMetadata. A changed run observation or missing run evidence goes to Data
+Operations and does not reopen unrelated metadata.
+
+Missing required artifacts, an unproved destination match or unavailable
+readback block the dependent action. Keep its item unchecked; name the owner
+who can unblock it. Hand confirmed native dimensions and unresolved gaps to
+Data Catalog for semantic completeness. Neither drift nor an interrupted
+send authorizes another write.
+
 ## Readback and reconciliation traps
 
 - Read column annotations with **both `fields=columns,tags`**. In 2.0.2, asking
@@ -64,10 +99,10 @@ Part of the `openmetadata` skill: [SKILL.md](SKILL.md) says when to read this.
   correct when nothing is unexplained.
 
 - **A publish that reports an HTTP error may have applied earlier writes.**
-  Keep the failed stage and confirmed write-request count. Use read-only
-  `rules catalog check` on the same Rules revision before considering a
-  retry. Identify the method and path from private diagnostics of an
-  authorized attempt; do not replay writes solely to obtain that detail.
+  Keep the failed stage and confirmed write-request count. Resume with
+  [readback for the attempted family](#resume-native-publication). Identify
+  the method and path from private diagnostics of the authorized attempt,
+  without replaying writes.
   A retired case or table with dependents can return HTTP 400 “not empty”;
   the publisher handles removal of its owned objects. Preserve unrelated
   objects and curation.
