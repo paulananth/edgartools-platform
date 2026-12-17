@@ -466,6 +466,24 @@ STEWARD_STEPS = {
 }
 RUN_FILE_READ = "reads the pinned run file the target relies on"
 
+# A task's plain name and first sentence, by the operation its step declares. An operation not listed keeps its step name.
+TASK_WORDS = {
+    "source.read": ("Source extract", "reads the source files into records"),
+    "source.combine": ("Combine", "combines what the extracts read"),
+    "mdm.prepare": ("Prepare", "prepares records and holds back any that fail a data quality check"),
+    "mastering.merge": ("Merge", "merges the prepared records into the master"),
+    "silver.land": ("Land in Silver", "lands the records and runs that table's data quality checks"),
+    "silver.derive": ("Derive", "derives a Silver table from landed records"),
+}
+
+
+def _task_words(step: dict) -> tuple[dict, str]:
+    """The display name a task carries and the sentence its description opens with."""
+    words = TASK_WORDS.get(step["operation"])
+    if not words:
+        return {}, ""
+    return {"displayName": words[0]}, f"{words[0]}: {words[1]}; defined in the rules file. "
+
 
 def _steward_steps(target: dict) -> list[dict]:
     """The steps of a target a steward can see fail: capture, combine, prepare,
@@ -490,8 +508,8 @@ def _step_pipelines(pipeline: dict, target: dict, words: dict) -> list[dict]:
                             f"{STEWARD_STEPS.get(step['operation'], RUN_FILE_READ)}. "
                             f"Declared checks: {step.get('checks') or []}. Definition only.",
              "pipelineLocation": pipeline["pipelineLocation"],
-             "tasks": [{"name": step["name"], "taskType": step["operation"],
-                        "description": f"Step `{step['name']}` of {pipeline['displayName']}. "
+             "tasks": [{"name": step["name"], "taskType": step["operation"], **_task_words(step)[0],
+                        "description": f"{_task_words(step)[1]}Step `{step['name']}` of {pipeline['displayName']}. "
                                        f"Declared checks: {step.get('checks') or []}.",
                         "downstreamTasks": []}]}
             for step in _steward_steps(target)]
@@ -536,8 +554,8 @@ def _pipelines(root: Path, sources: dict[Path, dict], providers: dict[str, str])
                                  or not pipeline_metadata["display_name"].strip()))):
                     raise CatalogError(f"{path}: catalog.pipelines.{name} supports a nonempty display_name only")
                 steps = target.get("steps") or []
-                tasks = [{"name": step["name"], "taskType": step["operation"],
-                          "description": f"Key: {step.get('key')}. Leases: {step.get('leases') or []}. "
+                tasks = [{"name": step["name"], "taskType": step["operation"], **_task_words(step)[0],
+                          "description": f"{_task_words(step)[1]}Key: {step.get('key')}. Leases: {step.get('leases') or []}. "
                                          f"Checks: {step.get('checks') or []}.",
                           "downstreamTasks": [other["name"] for other in steps
                                               if step["name"] in (other.get("requires") or [])]}
