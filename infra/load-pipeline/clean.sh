@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Remove the loader's internal files once a load is done: the extract cache (`extracts/`, one small file per extracted batch,
-# hundreds of thousands of them) and any bundle folder left under `load/`. The run documents (the frozen rules and input manifests at
-# the top of the folder) and the receipts under `load/` stay: a run driven again reads them, and the run's quality evidence is in them.
+# Remove the loader's internal files once a load is done: the extract cache (`extracts/`) and the source extract each finished bundle
+# kept (`load/<source>/<target>/<run>/bundle-*/manifest/read`, most of the bytes). Everything else stays: the run documents (the frozen
+# rules and input manifests at the top of the folder), and every other unit output of a bundle, which the run's quality evidence reads.
 #
 #   infra/load-pipeline/clean.sh        refuses while an execution runs; load.sh runs it after a load that succeeded
 #
@@ -28,8 +28,8 @@ extracts=0
 if [ -d "$MANIFESTS/extracts" ]; then
   extracts="$(find "$MANIFESTS/extracts" -type f -print -delete | wc -l | tr -d ' ')"
 fi
-bundles=0
+reads=0
 if [ -d "$MANIFESTS/load" ]; then
-  bundles="$(find "$MANIFESTS/load" -type d -name 'bundle-*' -prune -print -exec rm -rf {} + | wc -l | tr -d ' ')"
+  reads="$(find "$MANIFESTS/load" -type d -name read -path '*/bundle-*/manifest/read' -prune -print -exec rm -rf {} + | wc -l | tr -d ' ')"
 fi
-echo "clean: removed ${extracts} extract files and ${bundles} bundle folders; run documents and receipts kept"
+echo "clean: removed ${extracts} extract files and ${reads} source extracts; run documents and receipts kept"
