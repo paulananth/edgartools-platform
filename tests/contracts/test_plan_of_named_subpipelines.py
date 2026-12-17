@@ -51,3 +51,19 @@ def test_a_plan_says_whether_each_delivery_folder_is_there_and_reads_nothing_els
     monkeypatch.setattr(module, "CAPTURES", str(tmp_path))
     monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a plan starts no process")))
     assert module.plan({"name": "x", "deliveries": [{"capture": "held"}, {"capture": "bare"}]}, {}) == "capture folder found; capture folder missing"
+
+
+def test_a_daily_plan_says_whether_todays_folder_is_there(tmp_path, monkeypatch):
+    import capture_folders
+    from datetime import datetime
+
+    for name in ("daily-20261203", "daily-20261204"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / capture_folders.RECEIPTS).write_text("")
+    module = load_jobs_module()
+    monkeypatch.setattr(module, "CAPTURES", str(tmp_path))
+    subpipeline = {"name": "x", "deliveries": [{"delivery": "daily-20261203", "capture": "daily-20261203"},
+                                                {"delivery": "daily-20261204", "capture": "daily-20261204"}]}
+    assert module.plan(subpipeline, {}, today=datetime(2026, 12, 4, 9)).endswith("today's folder (20261204): found")
+    assert module.plan(subpipeline, {}, today=datetime(2026, 12, 5, 9)).endswith("today's folder (20261205): missing, the latest is 20261204")
+    assert "today" not in module.plan({"name": "q", "deliveries": [{"delivery": "named-20261204", "capture": "daily-20261204"}]}, {})

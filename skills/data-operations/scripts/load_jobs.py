@@ -1555,13 +1555,18 @@ def run(args: list[str], env: dict, log: Path | None = None, append: bool = Fals
 NO_DELIVERY = "no complete folder matches its inputs"
 
 
-def plan(subpipeline: dict, env: dict) -> str:
-    """Whether each delivery of the subpipeline has its captured folder."""
+def plan(subpipeline: dict, env: dict, today: datetime | None = None) -> str:
+    """Whether each delivery of the subpipeline has its captured folder, and, for a feed that delivers a folder a day (`daily-<date>`), whether today's (ET) is there: a daily run needs it."""
     try:
         parts = loads(subpipeline)
     except ValueError as refused:  # a named document no folder lists
         return f"Load stopped: {refused}"
-    return "; ".join(plan_one(one, env) for one in parts) or f"no delivery: {NO_DELIVERY}"
+    line = "; ".join(plan_one(one, env) for one in parts) or f"no delivery: {NO_DELIVERY}"
+    dated = sorted({match.group(1) for one in parts if (match := re.fullmatch(r"daily-(\d{8})", one.get("delivery") or ""))})
+    if not dated:
+        return line
+    today = (today or datetime.now(ZoneInfo("America/New_York"))).strftime("%Y%m%d")
+    return f"{line} | today's folder ({today}): " + ("found" if today in dated else f"missing, the latest is {dated[-1]}")
 
 
 def plan_one(delivery: dict, env: dict) -> str:
