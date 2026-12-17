@@ -2587,8 +2587,11 @@ def main() -> int:
     if args.plan:
         # a lane plans its share of the subpipelines, so the lanes together plan every one
         shared = subpipelines[int(args.lane) - 1::len(lanes)] if args.lane else subpipelines
+        named = args.subpipelines.split(",") if args.subpipelines else None
         for subpipeline in shared:
             if args.only and subpipeline["name"] != args.only:
+                continue
+            if named and subpipeline["name"] not in named:
                 continue
             print(f"{subpipeline['name']:30} {plan(subpipeline, env)}", flush=True)
         return 0
