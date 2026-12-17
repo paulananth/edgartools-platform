@@ -25,6 +25,8 @@ services:
       AWS_DEFAULT_REGION: us-east-1
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: local
+      OPENMETADATA_URL: ${OPENMETADATA_URL:-}
+      OPENMETADATA_TOKEN: ${OPENMETADATA_TOKEN:-}
     volumes:
       # Read: the logins and identity files, the captures. Written: the stores folder (the readiness record), the run documents, the run's state and logs.
       - ${CONFIG_HOME}:${CONFIG_HOME}:ro

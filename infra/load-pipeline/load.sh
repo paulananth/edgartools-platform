@@ -42,6 +42,15 @@ MANIFESTS="$(sed -n 's/^export BOOKKEEPING_MANIFEST_ROOT=//p' "$STORES/worker.en
 MANIFESTS="${MANIFESTS#file://}"
 case "$MANIFESTS" in /*) ;; *) echo "worker.env in $STORES must set BOOKKEEPING_MANIFEST_ROOT to a local folder" >&2; exit 2 ;; esac
 mkdir -p "$MANIFESTS"; export MANIFESTS
+# The catalog's address and token (the two keys of openmetadata.env, nothing else) reach the worker, so each bundle publishes its quality
+# results; without the file they stay unset and the load logs "not published".
+catalog_file="${OPENMETADATA_ENV_FILE:-$CONFIG_HOME/openmetadata.env}"
+if [ -f "$catalog_file" ]; then
+  for key in OPENMETADATA_URL OPENMETADATA_TOKEN; do
+    value="$(sed -n "s/^\(export \)\{0,1\}$key=//p" "$catalog_file" | tail -1 | tr -d "\"'")"
+    [ -z "$value" ] || export "$key=$value"
+  done
+fi
 
 endpoint=http://localhost:8083
 sfn() { AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local aws stepfunctions --region us-east-1 --endpoint-url "$endpoint" --output json "$@"; }
