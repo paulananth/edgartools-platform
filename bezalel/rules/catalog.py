@@ -59,6 +59,16 @@ SERVICE = "edgartools-rules"
 PIPELINES_SERVICE = SERVICE + "-pipelines"
 SOURCES, MDM, MASTER_RECORDS = "sources", "mdm", "master_records"
 SILVER, RDM, CODE_SETS = "silver", "rdm", "code_sets"
+CONTROL = "control"
+CONTROL_SCHEMAS = [
+    {"name": "rules", "database": f"{SERVICE}.{CONTROL}",
+     "description": "Rules and configuration metadata: the business rules, mappings and settings the pipelines run by."},
+    {"name": "bookkeeping", "database": f"{SERVICE}.{CONTROL}",
+     "description": "Operational metadata and checkpoints: run status, timestamps, row counts and errors, and the last processed "
+                    "record or time that lets a load resume."},
+    {"name": "change_journal", "database": f"{SERVICE}.{CONTROL}",
+     "description": "The audit log: the change history and execution journal of what each pipeline processed."},
+]
 TEXT = "STRING"  # the catalog shows what a value means, not a database type
 GOLD, SILVER_MARK = "Certification.Gold", "Certification.Silver"
 # The kinds of an identity: the domain whose glossary holds the term, for a heading
@@ -1135,12 +1145,16 @@ def plan(root: Path | None = None) -> dict:
         "databases": [
             {"name": SOURCES, "service": SERVICE, "description": "Every source: its feeds and datasets."},
             {"name": MDM, "service": SERVICE, "description": "MDM: every kind and its fields."},
+            {"name": CONTROL, "displayName": "Pipeline Control and Metadata Database", "service": SERVICE,
+             "description": "The database that manages and tracks the pipelines: their rules and configuration, run status, "
+                            "timestamps, row counts and errors, checkpoints, and the audit log."},
             *([{"name": SILVER, "service": SERVICE,
                 "description": "Silver: every registered or profiled table and its fields, with their data quality rules."},
                {"name": RDM, "service": SERVICE, "description": "RDM: the code sets the profiled data needs."}]
               if silver_schemas else [])],
         "schemas": _owned(schemas + [{"name": MASTER_RECORDS, "database": fqn(SERVICE, MDM),
                                "description": "The kinds MDM masters."}]
+                   + CONTROL_SCHEMAS
                    + silver_schemas
                    + ([{"name": CODE_SETS, "database": fqn(SERVICE, RDM), "description": "Code sets, by name."}]
                       if silver_schemas else []), owners),
