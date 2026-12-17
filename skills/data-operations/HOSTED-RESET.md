@@ -128,6 +128,9 @@ Progress lives in `$STORES_DIR/clear-runs/<RUN_ID>`. Read-only monitor:
    Run `uv run --no-sync python "$OPS/readiness.py" --stores "$STORES_DIR" --progress-run-id "$RUN_ID" --progress-step readiness`;
    it must print the line `READY: a load may start`. Only then, on the operator's request, publish what changed (`aws-publish.sh`,
    `aws-deploy.sh`) and start one execution of `edgartools-prod-load-run` under a fresh name ([Where a load runs](HOSTED-LOADS.md#where-a-load-runs)).
+   Initialize leaves Rules unchanged, so a new commit's merge rules may not be deployed: source the rules deployer's file and run
+   `bezalel rules deploy --check --root install/rules`; when it says `deployed: false`, run the same command without `--check`
+   (it adds the policy and writes nothing else). A load stops at once when this is missing.
    The load rechecks readiness in the loader image first and refreshes the mirror last. Report the load's actual status;
    initialization is not a load.
 
