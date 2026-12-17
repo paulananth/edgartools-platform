@@ -19,6 +19,7 @@ How can the generic Rules publisher be exercised against a real, isolated OpenMe
 
 - [x] Inventory the configured catalog and available local guest targets. The supported status command reported three healthy operator-catalog services and HTTP 200 from the version endpoint; the local guest inventory returned zero configured guests. No isolated target was identified. (2026-12-16 21:50 ET)
 - [x] Provision the operator-approved disposable Linux guest with an independent Docker engine. The guest `dockerd` ran locally with an ID different from the workstation engine and held zero containers and zero volumes. The guest is stopped and retained. (2026-12-17 18:27 ET)
+- [x] Record guest-only catalog bootstrap approval and stage the inputs. The operator said “approved” to starting OpenMetadata 2.0.7 with fresh volumes and test-only credentials in `openmetadata-fixture-98`. All seven tracked bootstrap files matched their SHA-256 hashes in the guest; shell and Python syntax passed. (2026-12-17 18:38 ET)
 - [ ] Select a real version-matched target isolated from the operator instance's catalog, credentials, volumes and source execution, and record how the target's identity and empty fixture scope are proved before writes.
 - [ ] Qualify the generic publisher and a harness capable of interrupting one selected request without replacing the real server or weakening the normal ownership checks.
 - [ ] Establish authorized lifecycle, reconciliation and disposal for test-owned resources only. Demonstrate that a wrong destination, missing proof of isolation, or ambiguous ownership refuses the write before it reaches the operator instance.
@@ -65,15 +66,28 @@ the test client's transport boundary while forwarding the other requests to
 the real server. Independently read the native state before and after recovery.
 A synthetic response or an HTTP acknowledgement alone is not a proof.
 
-Next action: authorize bootstrapping OpenMetadata 2.0.7 **only** inside
-`openmetadata-fixture-98`, including that new instance's dedicated
-bootstrap credentials and fresh volumes. Recheck the guest boundary and
-qualify the release and empty owned scope with read-only evidence before
-asking to run the approved publication scenarios. Guest provisioning
-approval did not cover catalog bootstrap, fixture publication or teardown.
-This ticket and [OpenMetadata: Specify generic verification](77-openmetadata-generic-verification.md)
-remain **incomplete**. No OpenMetadata fixture was started, no metadata
-was written, and no publisher, interruption or teardown test ran.
+### Approved bootstrap — blocked on memory
+
+The approval is for OpenMetadata 2.0.7 in `openmetadata-fixture-98` only,
+including new test-only credentials and fresh volumes. It excludes
+fixture publication, interruption testing and teardown. The guest engine
+still had zero containers and volumes and no fixture credential file
+after staging the seven-file, 50 KiB bootstrap archive.
+
+The shared catalog's three running containers used 2.13 GiB total in the
+read-only lifecycle status check. OrbStack Linux had only 1.26 GiB
+`MemAvailable` at the final preflight; the guest's cgroup cap was 3 GiB.
+Starting another catalog under those conditions risks reclaim or OOM in
+the shared environment. No image pull, catalog start or credential issue
+was attempted. The guest was stopped and its staged files retained.
+
+Resume when OrbStack has at least 2.50 GiB available (the measured stack
+footprint plus startup headroom for this run), or use a separately
+approved larger runner. Do not stop the shared catalog to make room.
+Recheck isolation and qualify the fixture release and empty owned scope
+before asking to publish. This ticket and
+[OpenMetadata: Specify generic verification](77-openmetadata-generic-verification.md)
+remain **incomplete**.
 
 Provenance: `7ec2b5209`; the existing workstation lifecycle command ran
 under Python 3.12 for status only. The tracker update changed no access.
