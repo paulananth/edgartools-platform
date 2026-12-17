@@ -29,6 +29,7 @@ def test_the_state_machine_hands_the_names_to_each_lane():
 
 def test_a_plan_of_one_named_subpipeline_plans_one(monkeypatch, capsys):
     planned = []
+    monkeypatch.setattr(load_jobs_module(), "load_env", lambda path: {})
     monkeypatch.setattr(load_jobs_module(), "plan", lambda subpipeline, env: planned.append(subpipeline["name"]) or "ok")
     monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--plan", "--subpipelines", "company"])
     assert load_jobs_module().main() == 0
