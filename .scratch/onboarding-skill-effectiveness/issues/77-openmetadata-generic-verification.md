@@ -35,13 +35,13 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation.
+- [x] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation. The operator said “approve all four go ahead” for the [four scenarios](#approved-scenarios) on an isolated target. This approves the test design only. (2026-12-16 21:18 ET)
 - [ ] Use the existing generic path to publish an invented connected example to the configured local instance, reconcile API readback, recover partial publication and prove metadata actions never start a data load.
 - [ ] Record stored outcomes, affected checks and limitations; no mock-call-only, static-text or tautological proof.
 - [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
 - [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
 
-## Proposed scenarios — approval required
+## Approved scenarios
 
 Use one invented, connected Rules example with a reviewed expected inventory,
 one asset, one quality definition, one Pipeline output edge and a separately
@@ -58,10 +58,11 @@ except for read-only comparison of run or delivery evidence for the invented tar
 | S3 — Retire only an owned object | The fixture's quality case and a foreign-service sentinel have both been independently confirmed. | Publish a reviewed fixture revision that retires only that case, then check native state. | The retired case is absent; the foreign object, still-planned identities and server-derived links for assets still held remain. |
 | S4 — Unchanged second publication | A fully confirmed fixture revision, with exact native identities, associations and source execution evidence recorded. | Publish the identical revision and run the independent readback again. | The checked inventory and relationships are unchanged, there are no duplicate cases or links and no owned removals or new source execution. Allow HTTP requests that leave stored state unchanged. |
 
-Scenario approval covers this design only; it does not authorize a deployment,
-credential change, catalog write or cleanup. Reconfirm the exact isolated
-instance, plan and teardown scope before any state change. Do not reset,
-initialize, inject a failure into, or publish invented Rules to the shared catalog.
+Approval covers the four scenarios on an isolated target only. It does not
+authorize a deployment, credential change, catalog write or cleanup. Confirm
+the exact fixture instance, plan and teardown scope before any state change.
+Do not initialize, inject a failure into, or publish invented Rules to the
+shared catalog.
 
 ## Capability gap and retained evidence
 
@@ -72,6 +73,11 @@ owned objects. The configured operator instance is running; the supported
 local lifecycle tool is for that one instance. No safe fixture write path
 to it was demonstrated. No catalog request, test implementation or test
 execution took place.
+
+The [tracker PR](https://github.com/paulananth/edgartools-platform/pull/2784)
+records the approval and makes the isolation prerequisite available to the
+frontier. The verification ticket remains incomplete: live proof, stored
+outcomes, final evidence publication and the reusable lesson are unchecked.
 
 - [Data Catalog native verification](71-data-catalog-generic-verification.md#answer)
   confirmed named metadata and a wrong-expectation control read-only; it
