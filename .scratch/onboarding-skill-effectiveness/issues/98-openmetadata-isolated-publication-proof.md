@@ -18,6 +18,7 @@ How can the generic Rules publisher be exercised against a real, isolated OpenMe
 ## Acceptance checklist
 
 - [x] Inventory the configured catalog and available local guest targets. The supported status command reported three healthy operator-catalog services and HTTP 200 from the version endpoint; the local guest inventory returned zero configured guests. No isolated target was identified. (2026-12-16 21:50 ET)
+- [x] Provision the operator-approved disposable Linux guest with an independent Docker engine. The guest `dockerd` ran locally with an ID different from the workstation engine and held zero containers and zero volumes. The guest is stopped and retained. (2026-12-17 18:27 ET)
 - [ ] Select a real version-matched target isolated from the operator instance's catalog, credentials, volumes and source execution, and record how the target's identity and empty fixture scope are proved before writes.
 - [ ] Qualify the generic publisher and a harness capable of interrupting one selected request without replacing the real server or weakening the normal ownership checks.
 - [ ] Establish authorized lifecycle, reconciliation and disposal for test-owned resources only. Demonstrate that a wrong destination, missing proof of isolation, or ambiguous ownership refuses the write before it reaches the operator instance.
@@ -26,13 +27,22 @@ How can the generic Rules publisher be exercised against a real, isolated OpenMe
 
 ## Qualification handoff — blocked
 
-Use an approved dedicated guest or test runner with an independent Docker
-engine. Prefer an existing approved fixture runner; otherwise provision a
-disposable guest only after the operator chooses its location and authorizes
-its lifecycle. Preserve the workstation catalog. A different source name,
-Rules worktree, port, or Compose home alone is not isolation: the supported
-lifecycle command fixes the Compose project, and the publisher uses the
-same native service and shared vocabulary for each whole-root plan.
+The operator said “go ahead with the disposable linux vm.” The selected
+runner is the local isolated guest `openmetadata-fixture-98`: Ubuntu 24.04
+arm64, capped at 2 CPUs, 3 GiB memory and 8 GiB disk. It was created with
+file sharing, SSH agent forwarding and host-network access disabled.
+No cloud resources or shared catalog lifecycle actions were used.
+
+Both guest root and the `fixture` user lacked the checked host mount and
+SSH socket. No workstation credential-variable names were visible in the
+fixture shell. Before catalog bootstrap, TCP probes could not reach a
+catalog over guest loopback or the checked host aliases. Docker Engine
+29.1.3 and Compose 2.40.3 ran against a guest `dockerd` whose engine ID
+differed from the workstation engine. The empty engine inventory was
+verified before stopping only that guest. The shared catalog still
+reported three healthy services and HTTP 200 on its version endpoint.
+These are guest checks, not proof of a running isolated OpenMetadata
+instance or of every source execution network boundary.
 
 Before any fixture write, record all of the following in this ticket:
 
@@ -55,15 +65,17 @@ the test client's transport boundary while forwarding the other requests to
 the real server. Independently read the native state before and after recovery.
 A synthetic response or an HTTP acknowledgement alone is not a proof.
 
-Next action: choose the approved isolated runner and record its identity
-before any lifecycle or publication authorization. The four approved
-verification scenarios do not supply that authorization. This ticket and
-[OpenMetadata: Specify generic verification](77-openmetadata-generic-verification.md)
-remain **incomplete**. No fixture was provisioned, no catalog metadata was
-written, and no interruption or teardown was tested.
+Next action: authorize bootstrapping OpenMetadata 2.0.7 **only** inside
+`openmetadata-fixture-98`, including that new instance's dedicated
+bootstrap credentials and fresh volumes. Recheck the guest boundary and
+qualify the release and empty owned scope with read-only evidence before
+asking to run the approved publication scenarios. Guest provisioning
+approval did not cover catalog bootstrap, fixture publication or teardown.
+This ticket and [OpenMetadata: Specify generic verification](77-openmetadata-generic-verification.md)
+remain **incomplete**. No OpenMetadata fixture was started, no metadata
+was written, and no publisher, interruption or teardown test ran.
 
-Provenance: `d2464b038`; checked the repository lifecycle and publisher
-entrypoints. The workstation status check used Python 3.12 and performed
-only a version endpoint GET and local service inspection. Access audit:
-not applicable to this tracker change; no role, credential, connection,
-grant or audited setting changed.
+Provenance: `7ec2b5209`; the existing workstation lifecycle command ran
+under Python 3.12 for status only. The tracker update changed no access.
+The disposable guest's bootstrap access is not covered by the platform
+audit adapters; no independent access-audit PASS is claimed.
