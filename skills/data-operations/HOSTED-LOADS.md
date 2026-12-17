@@ -135,6 +135,7 @@ It changes nothing and needs no readiness pass. A bare `python3` fails on the mi
 imports this project's own packages, so only the project's environment runs it.
 To plan inside the loader image as a load would (a changed pipeline, a doubt about one subpipeline), `infra/load-pipeline/load.sh --plan <subpipeline>` on this Mac, or
 an AWS execution with `{"steps": ["<subpipeline>"], "plan": true}`, which runs readiness first and starts the load machine's task, so use it only for a changed pipeline.
+A plan that names subpipelines plans only those, in every lane; with no names it plans every subpipeline, which reads every capture and takes far longer.
 
 ## How a load behaves
 - **A lane is a slot, never a list of subpipelines.** No subpipeline names a lane. Subpipelines are scheduled automatically by dependency and

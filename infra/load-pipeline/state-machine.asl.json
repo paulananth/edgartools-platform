@@ -68,7 +68,8 @@
       },
       "TimeoutSeconds": 600,
       "ResultSelector": {
-        "names.$": "$.lanes"
+        "names.$": "$.lanes",
+        "steps.$": "$.steps"
       },
       "ResultPath": "$.lanes",
       "Next": "Run lanes"
@@ -86,7 +87,8 @@
       },
       "TimeoutSeconds": 600,
       "ResultSelector": {
-        "names.$": "$.lanes"
+        "names.$": "$.lanes",
+        "steps.$": "$.steps"
       },
       "ResultPath": "$.lanes",
       "Next": "Run lanes"
@@ -99,7 +101,8 @@
         "lane.$": "$$.Map.Item.Value",
         "plan.$": "$.plan",
         "force.$": "$.force",
-        "files.$": "$.files"
+        "files.$": "$.files",
+        "steps.$": "$.lanes.steps"
       },
       "Iterator": {
         "StartAt": "Lane",
@@ -113,7 +116,8 @@
               "lane.$": "$.lane",
               "plan.$": "$.plan",
               "force.$": "$.force",
-              "files.$": "$.files"
+              "files.$": "$.files",
+              "steps.$": "$.steps"
             },
             "TimeoutSeconds": 604800,
             "Catch": [

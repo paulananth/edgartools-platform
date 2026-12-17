@@ -44,6 +44,12 @@ def named_files(task: dict) -> list[str]:
     return ["--documents", ",".join(files)] if files else []
 
 
+def named_steps(task: dict) -> list[str]:
+    """`--subpipelines`: a plan of named subpipelines plans only those; a plan writes no run state that says which were named."""
+    steps = task.get("steps") or []
+    return ["--subpipelines", ",".join(steps)] if task.get("plan") and steps and all(isinstance(one, str) and one for one in steps) else []
+
+
 def begin_command(task: dict) -> list[str]:
     """Before a load's first subpipeline: every wait must be able to end (named subpipelines in their order), then the start is marked.
     Files are asked of one subpipeline: a load that names them names exactly that step, and is no plan."""
@@ -62,7 +68,7 @@ def command(task: dict) -> list[str]:
     if task.get("action") == "readiness":
         return [sys.executable, str(HERE / "readiness.py")]
     if task.get("action") == "lane" and isinstance(task.get("lane"), str) and task["lane"]:
-        return [sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], *(["--plan"] if task.get("plan") else []), *forced(task), *named_files(task)]
+        return [sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], *(["--plan"] if task.get("plan") else []), *named_steps(task), *forced(task), *named_files(task)]
     if task.get("action") == "finish":
         return [sys.executable, str(HERE / "load_jobs.py"), "--finish"]
     if task.get("action") == "refresh":
@@ -90,7 +96,7 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
         if code:
             client.send_task_failure(taskToken=token, error=f"Exit{code}", cause="load_jobs.py --begin refused or failed: read the worker's log")
         else:
-            client.send_task_success(taskToken=token, output=json.dumps({"lanes": lanes()}))
+            client.send_task_success(taskToken=token, output=json.dumps({"lanes": lanes(), "steps": task.get("steps") or []}))
         return code
     try:
         argv = command(task)
