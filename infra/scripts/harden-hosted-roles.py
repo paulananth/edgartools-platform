@@ -33,7 +33,7 @@ GUARDS = {
     "deployer": {"limit": 10, "settings": {"statement_timeout": "30min", "idle_in_transaction_session_timeout": "5min",
                                             "pgaudit.log": "write,ddl,role"}},
     "ops_reader": {"limit": 10, "settings": {"statement_timeout": "60s", "idle_in_transaction_session_timeout": "60s"}},
-    # The catalog reader (auto-ontology's catalog-readers.py): SELECT on the exposed tables, nothing else.
+    # The catalog reader (auto-ontology's catalog-readers.py): SELECT on every relation of the stores it names, nothing else.
     "discovery_reader": {"limit": 10, "settings": {"statement_timeout": "60s", "idle_in_transaction_session_timeout": "60s"}},
 }
 VALUE = re.compile(r"^[0-9A-Za-z,. ]+$")
