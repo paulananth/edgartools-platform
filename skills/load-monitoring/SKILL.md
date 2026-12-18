@@ -123,6 +123,24 @@ decorated, and a number is never rounded to look calm.
 Grafana recolours and redraws; it does not animate. A pulse, a rewind shake or
 dependency lines need a custom panel plugin, which is a separate decision.
 
+## Check the board by eye
+
+Open `http://127.0.0.1:3001/d/load-monitor/load-monitor` (the viewer's port is 3001, not Grafana's 3000) with the
+browse skill (gstack's `/browse`) and read each panel as the operator does.
+
+- **Push the code first.** The board is the one `up` last pushed: a merged dashboard change shows only after `up --run <label>`.
+- **Panels draw when they scroll into view.** The lane board is taller than a screen, and the charts under it draw only once seen:
+  scroll each panel to the middle of the screen before reading it.
+- **A hover needs a point that has data.** The centre of a six-hour chart is before the load began and shows no tooltip. In the headless
+  browser, send `mouseover` and `mousemove` to the panel's `.u-over` element near its right edge (a bar for the lanes; the last
+  minutes for a line chart). A tooltip reads the subpipeline or line name, the value and, on the lanes, the duration; a formula or a
+  query's text in its place is a defect.
+- **A tile shows one number.** Two numbers in a tile mean its range holds an older series beside the current one (a label that changed
+  or a fallback with no labels); the tile's query adds them (`sum(...)`, `max(...)`).
+- **Most tables are empty when nothing runs.** Running now, Why a subpipeline is not working and Lanes in use now show "No data"
+  after a load ends; judge them during a load. Waiting for lists every subpipeline that has not started, so after a load of selected
+  subpipelines it still lists the rest of the file.
+
 ## Rules for changing it
 
 - **Skill first, then the dashboard.** A new reading starts as a metric in
