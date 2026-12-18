@@ -16,3 +16,7 @@ The operator's ruling: a CUSIP may be processed and stored; it is never shown to
 - [x] Gold views mask a silver column marked `personal` or `sensitive_personal` and each identifier namespace in `masked_identifiers` (one helper in the view renderer; `destination/gold/gold.yaml` holds the mask text and the list); test `test_a_cusip_shows_the_mask_in_the_holding_fact_and_the_security_dimension` fails on the clear value before it (2026-12-03 06:40 ET)
 - [ ] ~~Direct mirror reads of the 2 silver columns, the identifier table and the master body~~ deferred to ticket 36: the mirror copies them as stored, and what a consumer reads there needs a mirror or grant change
 - [x] Learning → skill: the data-profiling sensitivity row and the security-master line already state it; data-modeling GOLD.md gains the masking rule (2026-12-03 06:40 ET)
+
+## Answer
+
+A CUSIP is processed and stored in full and masked wherever a user sees it: the `data-profiling` sensitivity row and the security-master line state it, and `data-modeling` GOLD.md gains the masking rule. Direct mirror reads are deferred to ticket 36.

@@ -35,6 +35,7 @@ production rules or switch on new checks.
 - [Decide MDM Quality Evidence and Bookkeeping Admission](issues/03-decide-mdm-quality-evidence-and-bookkeeping-admission.md): implemented a source-contract-driven, immutable unit receipt; D5 synthetic disposable PG16 recovery qualification passed on current `origin/main` (`ba51a974`), while production target/switch enablement remains pending explicit operator authorization.
 - [Decide OpenMetadata Projection and Readback](issues/04-decide-openmetadata-projection-and-readback.md): reuses source-contract-generated test cases, maps incomplete admitted evidence to `Aborted`, and requires exact timestamped readback.
 - [Handle accepted policies without `kinds`](issues/05-policy-without-kinds.md): missing optional maps are empty across merge/readback, matching validation; PR #2025 keeps production quality evidence disabled.
+- [Two MDM fixes: a phone in international format, a creation date held to its registration date](issues/06-phone-and-date-fixes.md): both landed; the catalog read back from main with 106 quality cases
 
 ## Recovery qualification and production enablement
 

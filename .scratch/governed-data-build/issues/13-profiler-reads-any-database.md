@@ -22,3 +22,7 @@ Blocked by: none
 - [x] Mask addresses and logins in every error line, with a test (test_an_error_line_never_prints_the_address) (2026-12-16 11:32 ET)
 - [x] Prove it on PostgreSQL and on a MySQL store with the same invented tables (adapter_test.sh: both engines pass); the hosted silver tables are profiled next (2026-12-16 11:32 ET)
 - [x] Learning → skill: data-profiling SKILL.md, "Run this phase" (a database input names its schemas and tables; the export workaround is gone) (2026-12-16 11:32 ET)
+
+## Answer
+
+The profiler reads any supported database: proved on PostgreSQL and on a MySQL store with the same invented tables (`adapter_test.sh`, both pass). `data-profiling` `SKILL.md`, "Run this phase", states it.
