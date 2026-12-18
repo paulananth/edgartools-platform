@@ -1,7 +1,7 @@
 # The Certified entry, its checks and its report
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 03, 04
 
 ## What to build
