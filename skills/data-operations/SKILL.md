@@ -71,10 +71,14 @@ Use `load_jobs.py --closure --subpipelines <name>,...` to build the named load i
 `--closure` reads the load jobs file alone, so it needs no capture storage; `--list` lists the capture storage for each delivery's folders
 (a folder or `s3://` prefix), so it needs that storage readable.
 
-**One source and target runs one subpipeline at a time.** The scheduler (`ready` in `load_jobs.py`) takes no subpipeline whose source and
-target a running load already holds, since two loads of one pair write the same outputs. A pipeline split into subpipelines of one
-source and target is taken in turn by the lanes: the split makes each one shorter and restartable, never faster. Only subpipelines of
-different pairs run together, so a split that is to run in parallel needs a change to the scheduler first.
+**One source and target runs one subpipeline at a time, unless the file says `concurrent: true`.** The scheduler (`ready` in `load_jobs.py`)
+takes no subpipeline whose source and target a running load already holds, since two loads of one pair write the same outputs. A pipeline
+split into subpipelines of one source and target is taken in turn by the lanes: the split makes each one shorter and restartable, never
+faster. Two subpipelines of one pair run together only when each states `concurrent: true` and their capture runs (one for each delivery of
+their inputs) share none; a load running outside the scheduler always holds its pair, and one the scheduler holds is told apart by the `--capture-run` on its command line, for its processes, memory, errors
+and status. Write `concurrent: true` only after a proof on a disposable store that two of them loading at once leave the same rows as
+loading in turn. Disjoint capture runs do not prove it: an upsert by key commutes only when no key is written by both, a derived
+table rebuilt for the companies a run's files changed may not, and a snapshot never does.
 
 ## Find the root cause, silently
 
