@@ -17,5 +17,5 @@ which failed at the readiness check and so closed nothing.
 - [x] The control-only guard builds the command with domains blocked (`tests/architecture/test_bookkeeping_control_only.py`) (2026-12-18 06:27 ET)
 - [x] The bookkeeping skill says when to close a run and when not to (2026-12-18 06:27 ET)
 - [x] Run `7b32af42` closed with the command: state `abandoned`, message kept in its checks (2026-12-18 06:27 ET)
-- [ ] ~~The replay of `company-facts-part-1` failed in `readiness.py` (exit 1)~~ deferred: not read yet; the stale run did not need it
+- [x] The replay of `company-facts-part-1` failed in `readiness.py` on QUIET (`loads_running` 0, `loader_sessions` 1): the check counts every session of the loader login, and a loop of `bookkeeping status` reads I ran with `worker.env` (the loader login) was still open beside it; a read of the loader's sessions after the loop ended found none (2026-12-18 06:29 ET). Inferred from timing, the loop's session was not read while open. A check that counts any loader session cannot tell a load from a read made with the same login
 - [x] Learning → skill: bookkeeping `SKILL.md`, the abandoned-run paragraph (2026-12-18 06:27 ET)
