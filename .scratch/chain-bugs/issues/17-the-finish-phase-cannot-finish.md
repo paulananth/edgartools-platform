@@ -17,7 +17,7 @@ Measured on the Mac against the hosted store (`derive` alone in the worker, memo
 ## Checklist
 
 - [x] A build reads at most 50 partitions' rows at once (`PARTITIONS = 50`): `test_a_build_reads_at_most_fifty_partitions_at_once` failed first (`one read held 123 partitions' rows`) and passes on PostgreSQL and MySQL with the 66 derive tests (2026-12-18 13:40 ET)
-- [ ] A derive's write does not sit idle in a transaction while the rows are being built: write each batch of partitions in its own short transaction, and remove the partitions the read no longer holds, with a test that failed first
+- [x] A derive's write does not sit idle in a transaction while the rows are being built: each batch of 50 partitions lands in its own short transaction and consumes its change rows (a stopped build resumes with the rest), and a full rebuild removes the partitions the reads no longer hold; `test_a_build_that_stops_keeps_the_partitions_it_landed_and_the_next_build_does_the_rest` failed first (`assert {} == {'a': Decimal('9')}`), passes with the 69 derive tests and the 53 integration tests on PostgreSQL and MySQL (2026-12-18 14:27 ET)
 - [ ] Read the server's message for the refused delivery (the monitor connection) and confirm it is `idle-in-transaction timeout`
 - [ ] One derive finishes on this store (hours the first time) and the next load reaches `chain done`; the finish seconds of lookups, derive and links come from `run_report.py`
 - [ ] Run lookups, derive and links together instead of one after another (waiting), and report each finish step in `run_report.py`
