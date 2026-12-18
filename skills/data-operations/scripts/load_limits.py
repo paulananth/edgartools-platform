@@ -13,13 +13,16 @@ Limits are one JSON object, every key optional; `{}` is the load jobs file's own
 
 `lanes` is the lanes a load starts with (the lane count is fixed when it starts; a change reaches the next load).
 
-A load reads them from `LOAD_LIMITS`: `ssm:<parameter name>` (its AWS parameter, `PARAMETER` here) or a file. One reader
-in the load keeps the last good value beside its state file (`<state>.limits`), which every subpipeline reads. The load decides
-none of them: whoever sets them does (`load_scale.py`, or by hand).
+A load reads them from `LOAD_LIMITS`: `ssm:<parameter name>` (its AWS parameter) or a file. This command reads and writes the same
+place: `LOAD_LIMITS` when set, else the AWS parameter `PARAMETER`, so it needs an AWS login only for the parameter. A load on this Mac
+(`infra/load-pipeline/load.sh`) uses the file `limits.json` in its logs folder, and says so. One reader in the load keeps the last good
+value beside its state file (`<state>.limits`), which every subpipeline reads. The load decides none of them: whoever sets them does
+(`load_scale.py`, or by hand).
 """
 import argparse
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -193,9 +196,22 @@ def jobs() -> list[dict]:
     return rules["subpipelines"] if "subpipelines" in rules else rules["steps"]
 
 
-def store(client, limits: dict) -> str:
-    """Write the limits to the load's parameter; the new version."""
-    return str(client.put_parameter(Name=PARAMETER, Value=json.dumps(limits, sort_keys=True), Type="String", Overwrite=True)["Version"])
+def where() -> str:
+    """The place the limits are kept: `LOAD_LIMITS` (`ssm:<name>` or a file) when set, else the load's AWS parameter."""
+    return os.environ.get("LOAD_LIMITS") or f"ssm:{PARAMETER}"
+
+
+def store(client, limits: dict, source: str | None = None) -> str:
+    """Write the limits to the place they are kept (a file is replaced whole); the new version."""
+    source, value = source or where(), json.dumps(limits, sort_keys=True)
+    if source.startswith("ssm:"):
+        return str(client().put_parameter(Name=source[len("ssm:"):], Value=value, Type="String", Overwrite=True)["Version"])
+    path = Path(source)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    spare = path.with_name(path.name + ".new")
+    spare.write_text(value)
+    spare.replace(path)
+    return hashlib.sha256(value.encode()).hexdigest()[:8]
 
 
 def main(argv: list[str] | None = None, client=parameters) -> int:
@@ -213,9 +229,11 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
     setting.add_argument("--clear", action="store_true", help="drop every limit first")
     setting.add_argument("--reason", help="why: needed to scale anything down")
     args = parser.parse_args(argv)
-    found = read(f"ssm:{PARAMETER}", client)
+    source = where()
+    found = ("{}", "none") if not source.startswith("ssm:") and not Path(source).exists() else read(source, client)  # no file: none stated
     if found is None:
-        print("the limits cannot be read: check the AWS login and that the load machine is deployed", file=sys.stderr)
+        print("the limits cannot be read: " + ("check the AWS login and that the load machine is deployed" if source.startswith("ssm:")
+                                                else "the limits file is not readable"), file=sys.stderr)
         return 1
     value, version = found
     if args.command == "show":
@@ -237,7 +255,7 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
     except ValueError as wrong:
         print(f"limits unchanged: {wrong}", file=sys.stderr)
         return 1
-    print(f"version {store(client(), new)}: {said(new)}")
+    print(f"version {store(client, new, source)}: {said(new)}")
     return 0
 
 

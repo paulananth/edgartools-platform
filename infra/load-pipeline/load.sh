@@ -33,6 +33,8 @@ export STORES="${STORES:-$CONFIG_HOME/hosted}"
 export CAPTURES="${CAPTURES:-$HOME/.local/share/edgartools/mdm/captures}"
 export LOGS="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
 mkdir -p "$LOGS"
+export LOAD_LIMITS="${LOAD_LIMITS:-$LOGS/limits.json}"  # the limits the load follows; `load_limits.py` sets them here with no AWS login
+[ -e "$LOAD_LIMITS" ] || echo '{}' > "$LOAD_LIMITS"
 RUN="$(bash "$here/run-label.sh")"
 export RUN
 echo "run: $RUN (resume this load with RUN=$RUN)"

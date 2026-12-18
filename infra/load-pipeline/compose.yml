@@ -25,6 +25,7 @@ services:
       AWS_DEFAULT_REGION: us-east-1
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: local
+      LOAD_LIMITS: ${LOAD_LIMITS:-}  # the limits file load.sh names: `load_limits.py` sets it with no AWS login
       OPENMETADATA_URL: ${OPENMETADATA_URL:-}
       OPENMETADATA_TOKEN: ${OPENMETADATA_TOKEN:-}
     volumes:
