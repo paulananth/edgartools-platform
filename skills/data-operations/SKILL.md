@@ -239,7 +239,8 @@ What it does, in order:
 3. **Cuts bundles.** Each bundle holds at most the source's
    `execution.max_artifacts` documents.
 4. **Loads each bundle.** It prepares the bundle (`mdm prepare-capture`),
-   submits it (`rules run`), works each step in its declared order and
+   then, only when a bundle has something new, checks the tables, the deployed policy and the registration (once for the load),
+   and submits it (`rules run`), works each step in its declared order and
    finalizes. `--bundles N` loads N bundles at once. Each is its own run,
    because bundles of one target are one wave, not a
    queue, and on PostgreSQL their silver rows merge by key side by side (a snapshot takes the whole table). A bundle that stops does not stop the others. Once `--minutes`

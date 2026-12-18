@@ -141,3 +141,40 @@ def test_a_load_lists_its_open_runs_in_one_command(tmp_path, monkeypatch):
         capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
 
     assert commands.calls.count(("bookkeeping", "runs")) == 1
+
+
+def test_a_delivery_whose_documents_are_all_loaded_checks_nothing_it_would_only_need_to_submit(tmp_path, monkeypatch):
+    commands = Recorded(processed={"letters/a.json"})
+    folder = capture(tmp_path / "c", "letters/a.json")
+
+    result = loader(tmp_path, monkeypatch, commands).load(
+        capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+
+    assert result["bundles"][0]["new"] == 0
+    asked = [c[:2] for c in commands.calls]
+    assert ("silver", "created") not in asked and ("rules", "deploy") not in asked and ("rules", "register") not in asked
+    assert asked.count(("bookkeeping", "runs")) == 1 and asked.count(("mdm", "prepare-capture")) == 1
+
+
+def test_a_delivery_with_something_new_checks_tables_rules_and_registration_before_it_submits(tmp_path, monkeypatch):
+    commands = Recorded(processed=set())
+    folder = capture(tmp_path / "c", "letters/a.json")
+
+    loader(tmp_path, monkeypatch, commands).load(
+        capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+
+    asked = [c[:2] for c in commands.calls]
+    submitted = asked.index(("rules", "run"))
+    for before in (("silver", "created"), ("rules", "deploy"), ("rules", "register")):
+        assert asked.count(before) == 1 and asked.index(before) < submitted
+
+
+def test_rules_that_are_not_deployed_stop_a_delivery_with_something_new_before_it_submits(tmp_path, monkeypatch):
+    commands = Recorded(processed=set())
+    commands.deployed = False
+    folder = capture(tmp_path / "c", "letters/a.json")
+
+    with pytest.raises(driving.RunStopped):
+        loader(tmp_path, monkeypatch, commands).load(
+            capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+    assert ("rules", "run") not in [c[:2] for c in commands.calls]
