@@ -1,7 +1,7 @@
 # mdm-engineering: Make progress resumable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 04, 16, 39
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Specify resume, invalidate and blocked conditions for claim, affected policy and engine revisions, proof cohort, store identity and remaining unproved branches. [Resume a proof](../../../skills/mdm-engineering/SKILL.md#resume-a-proof) binds those fields per branch in the shared record. (2026-12-18 07:21 ET)
 - [x] Resume a staged interruption from the recorded artifacts and identify exactly the first unfinished action. The [walkthrough](#staged-proof-walkthrough) kept the staged checked PostgreSQL branch and selected only MySQL proof. (2026-12-18 07:21 ET)
 - [x] Show changed inputs cannot reuse stale proof and unchanged inputs do not repeat completed work. Seven offline routes matched, covering unchanged scope, changed policy, engine, cohort and store generation, a missing artifact, and the first unchecked branch. (2026-12-18 07:21 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Resume MDM proof from the shared record](https://github.com/paulananth/edgartools-platform/pull/2823) opened after offline routes, bundle portability, scoped links, skill size, tracker, timestamps and whitespace checks passed. (2026-12-18 07:23 ET)
 - [x] Learning → skill: [Resume a proof](../../../skills/mdm-engineering/SKILL.md#resume-a-proof) keeps proof at branch scope and distinguishes reusable evidence, unresolved branches and Rules-version registration. Verified by staged resumption and the separate carry-forward capability record. (2026-12-18 07:21 ET)
 
 ## Answer
