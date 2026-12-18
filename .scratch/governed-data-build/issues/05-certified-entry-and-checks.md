@@ -23,3 +23,7 @@ A `certified` entry in the dataset's rules file: the approver, the date and the 
 
 - [x] A Certified dataset's rule with no result fails the check, and the load stays green (2026-12-14 18:06 ET): operator, 2026-12-14: "Failing rules check, load stays green". `rules catalog check` (the read-back) reports `<rule>: Certified dataset rule has no result` for each rule of a Certified silver table whose test case holds no result, so the check fails (exit non-zero, status partial) until a load sends one; a rule that ran and failed rows has a result and is not a difference (it is in the load report), and an uncertified table's rule with no result is not one either. A load never fails on it. `tests/contracts/test_certified_entry.py` (the read-back was ok before the change).
 - [ ] ~~Certification adds the dataset to AutoOntology's reads, and losing it stops them~~ deferred to ticket 07 (the AutoOntology adapter): this ticket publishes the sign-off as a tag and reports; the reads are the adapter's.
+
+## Answer
+
+A Certified dataset's rule with no result fails the check (`rules catalog check`) and the load stays green; the sign-off is published as a tag and reported. Adding a Certified dataset to AutoOntology's reads is deferred to ticket 07.
