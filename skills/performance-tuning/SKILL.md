@@ -25,6 +25,15 @@ Before a load of many deliveries, a long capture, a backfill or a rebuild:
    days, and stop when they do not fit.
 4. Mark every figure measured or estimated, and say where it was measured: a laptop's speed is a laptop's figure only.
 
+## Read where a run's time went
+
+After a load, or while one runs, read its time from its own state file, never from memory: `uv run --no-project python <this skill>/scripts/run_report.py --run <RUN label>`
+(`--file <state file>` for another; `--lanes N` when the load had more lanes than it used). It prints the wall time, the lane seconds that held a subpipeline and
+those that held none, each subpipeline's seconds, wait before it was taken, new and already loaded documents, deliveries and seconds a delivery, the longest
+subpipeline, and the seven wastes' signals it can measure: **over-processing** (the share of subpipeline seconds that loaded no new document), **waiting** (idle lane seconds)
+and **defects** (refused limits, failures, and a subpipeline that loaded documents when none were expected). Motion, transport, inventory and over-production are not in the state
+file: profile one delivery (`profile_load.py`, data-operations) and read the stores and processes. A rate is a measure of one run on one machine; say so, and never carry it to another.
+
 ## Tune a slow step
 
 1. **Name the claim and the number**: which step, how long now, how long is acceptable, on what store size. With no
