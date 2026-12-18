@@ -26,3 +26,7 @@ The destination-neutral inventory: each Governed Dataset with its description, o
 - [ ] ~~The catalog plan reads every part from the inventory~~ deferred: the plan reads owners and Certified tables from the inventory; descriptions, sensitivity labels and the quality cases are still built from the same rules files beside it, and the test proves the two agree (34 silver rules and 34 cases). Moving each to the inventory is a refactor of the plan with no new behaviour.
 
 - [x] Hold the mastered kinds (MDM) in the inventory (2026-12-14 16:44 ET): operator, 2026-12-14: "bezalel rules inventory why no mention of mdm" - the first cut read sources and silver tables only. `masters` lists each kind of the merge rules with its identifiers (authority, forward and reverse limit, and the case each limit is checked under), the datasets whose records become it (`fed_by`) and its exposure (`mdm` layer inside the ceiling). On the real rules: the inventory's kinds equal the catalog's master-record tables, and its identifier-limit cases equal the 28 master-record cases the catalog publishes (`tests/contracts/test_inventory.py`, failed before: no `masters` key). The kind's fields and their winning datasets are still built inside the catalog plan, and so are RDM code sets.
+
+## Answer
+
+The inventory holds the mastered kinds (MDM), sources and silver tables, and the catalog plan reads owners and Certified tables from it. Domains derived from lineage and the plan's other parts are struck as deferred in the checklist.

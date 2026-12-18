@@ -34,3 +34,7 @@ Two rulings, given by the operator, need two generic fixes in the MDM quality ev
 - [x] `phone_international@1` reads the pinned set (args `table`, `sha256`): a number that begins with its country's own calling code takes the plus, ten digits of a country with code 1 take it; measured on the hosted sample: 2,440 of 2,564 rewritten (229 more than before), 124 left as filed (trunk-prefix national numbers, extensions); `sec-company-quality-v3`, workbook regenerated, answers re-recorded (2026-12-16 08:18 ET)
 - [x] Publish the catalog and read it back from main after #2748: confirmed, 106 quality cases (103 before), 150 tables, 327 pipelines, 293 lineage edges, 0 per-load results (2026-12-16 08:36 ET)
 - [x] Learning → skill: data-quality MDM-CHECKS, section "A fix that rewrites a value" (2026-12-16 07:59 ET)
+
+## Answer
+
+Both fixes landed. The catalog was published and read back from main after #2748: 106 quality cases, 150 tables, 327 pipelines, 293 lineage edges, 0 per-load results. `data-quality` MDM-CHECKS, "A fix that rewrites a value", states the rule.
