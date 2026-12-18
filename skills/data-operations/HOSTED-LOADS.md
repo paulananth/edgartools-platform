@@ -146,9 +146,12 @@ Check and load several sources in one run by naming them all (`load.sh --prerequ
 - **While more subpipelines are ready than lanes can feed, a subpipeline below priority 1 starts with its share of the workers** (the workers
   the load carries over the lanes with work), so every lane has one; a later start gets more as ready subpipelines run out, and a running
   subpipeline keeps what it started with. A priority 1 subpipeline, a one-document subpipeline and a stated count start as stated.
-- **A load decides no worker count of its own.** A subpipeline starts when the container's free memory covers half its workers and the store
-  carries its floor, then with as many as fit; with no other load running it starts at that half (`admit` in `load_jobs.py`). A running
-  subpipeline's workers change only when a limit states them (below): the state file says `controller moves <subpipeline> from N to M workers`.
+- **A load raises and lowers its own workers, so nobody has to watch it.** A subpipeline starts when the container's free memory covers half its
+  workers and the store carries its floor, then with as many as fit (`admit` in `load_jobs.py`). A running subpipeline of more than one bundle is
+  raised two workers just after one of its bundles completes, while a lane stands idle (no other subpipeline can start), the machine and the
+  database are not pressed, and free memory and the store carry them; never above its `max_workers` (the store's workers when it has none), and
+  never after it was killed. An attempt the system kills (`rc=-9`) starts again with half the workers of that one. A limit that states a
+  subpipeline's workers wins over the automatic count, but a killed subpipeline is moved up by neither. The state file says `controller moves <subpipeline> from N to M workers (<why>)`.
 - **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries four workers to a
   core and half its memory in `work_mem` shares, unless a limit states `store_workers`; a subpipeline waits (`waits for the store`) rather than
   overload it. A subpipeline is admitted once the store has room for half its workers (one worker for a one-document subpipeline, which then starts with all

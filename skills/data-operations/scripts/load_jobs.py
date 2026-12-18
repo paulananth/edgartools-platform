@@ -222,6 +222,9 @@ def load_jobs(path: Path = RULES / "load-jobs.yaml", sources: Path = RULES.paren
         measured = subpipeline.get("worker_gb")
         if measured is not None and not (isinstance(measured, (int, float)) and 0.01 <= measured <= 64):
             raise ValueError(f"{subpipeline['name']}: worker_gb must be a number from 0.01 to 64 gigabytes, not {measured!r}")
+        most = subpipeline.get("max_workers")
+        if most is not None and (type(most) is not int or most < 1):
+            raise ValueError(f"{subpipeline['name']}: max_workers is a whole number of workers from 1, not {most!r}")
     return subpipelines
 
 
@@ -850,6 +853,26 @@ def stated_count(limits: dict, subpipeline: dict) -> int | None:
     return want if want is None or carried is None else min(want, max(carried, subpipeline["workers"]))
 
 
+RAISE_STEP = 2  # the workers a running subpipeline gains in one move
+KILLED = (-signal.SIGKILL, 128 + signal.SIGKILL)  # an attempt the system ended for memory, as a child or through a shell
+
+
+def killed_in(state_text: str, name: str) -> bool:
+    """Whether an attempt of the subpipeline was killed (the system ended it, the sign of too little memory): it is not raised again."""
+    return re.search(rf"\b{re.escape(name)} attempt \d+ stopped rc=(-9|137)\b", state_text) is not None
+
+
+def raise_wish(subpipeline: dict, count: int, *, idle_lane: bool, pressed: bool, killed: bool) -> int | None:
+    """The workers a running subpipeline asks for when no limit names it: one step more, only when a lane stands idle (no other
+    subpipeline can start, so none needs the share), the machine and the database are not pressed, and the subpipeline was never
+    killed. Never above its `max_workers` (the store's workers when it has none). None when it asks for no more. The free memory and
+    the store still bound what a raise is given."""
+    if killed or pressed or not idle_lane:
+        return None
+    top = min(subpipeline.get("max_workers") or count + RAISE_STEP, store_workers() or count + RAISE_STEP)
+    return min(count + RAISE_STEP, top) if top > count else None
+
+
 def apply_limits(source: str | None, subpipelines: list[dict], state: Path, memory: Memory, read=load_limits.read) -> dict:
     """The limits the load follows from now (`load_limits`): a new version of its source is kept for the subpipelines and named in the
     state file once; a value that cannot be read, or is refused, leaves the last good one."""
@@ -884,7 +907,8 @@ def just_completed(memory: Memory, name: str, done: int, now: datetime) -> bool:
 def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_url: str | None = None, source: str | None = None) -> None:
     """Follow the stated limits: move at most one running subpipeline to the workers stated for it, just after one of its bundles
     completes, never a subpipeline of one document or one bundle. A raise stays inside the free memory and what the store can still
-    take, and none is made while a subpipeline is being admitted. Nothing is moved that no limit names: the load decides no worker count of its own."""
+    take, and none is made while a subpipeline is being admitted. A limit that names a subpipeline sets its count; one that none names is
+    raised while a lane stands idle and the machine is not pressed (`raise_wish`); a killed subpipeline is not moved up."""
     limits = apply_limits(source, subpipelines, state, memory)
     if not state.exists():
         return
@@ -907,6 +931,15 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
         progress = bundle_progress(text)
         boundary = progress is not None and just_completed(memory, name, progress[0], now)
         want = stated_count(limits, subpipeline)
+        automatic = want is None
+        if boundary and not moved and (automatic or want > count):
+            killed = killed_in(state.read_text(), name)  # a killed subpipeline is never moved up: its next attempt starts with fewer
+            if killed:
+                continue
+            if automatic:  # no limit names it: it asks for more only while the machine has room
+                idle_lane = not ready(subpipelines, done_subpipelines(state), set(running), failed_subpipelines(state), 1)
+                pressed = machine_pressure() == "high" or (reading or {}).get("lock_waiters", 0) >= 3
+                want = raise_wish(subpipeline, count, idle_lane=idle_lane, pressed=pressed, killed=False)
         if moved or not boundary or want is None or want == count or subpipeline.get("one_document") or not movable(text):
             continue
         free = free_gb()
@@ -923,7 +956,7 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
             if want <= count:
                 continue
         if ask_move(subpipeline, want, state):
-            note(f"controller moves {name} from {count} to {want} workers (stated limit)", state)
+            note(f"controller moves {name} from {count} to {want} workers ({'a lane stands idle and memory is free' if automatic else 'stated limit'})", state)
             memory.finished.pop(name, None)
             moved = True
 
@@ -2318,7 +2351,7 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
     from bezalel.rules import error_log
 
     errors, offset, previous = STORES / "load-errors.log", (0, 0), ""
-    attempt, asked_for, attempt_peak = 1, None, 0.0  # the peak of every load of this attempt, moves included
+    attempt, asked_for, attempt_peak, ceiling = 1, None, 0.0, None  # the peak of every load of this attempt, moves included
     moved = []  # the output of this attempt's processes that a move ended, kept as `<log>.attempt-<n>.move-<m>`
     while attempt <= subpipeline["attempts"]:
         fresh = attempt == 1 and not moved  # a pause or a drain holds back a subpipeline that has not started, never one under way
@@ -2327,6 +2360,8 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
         if fresh and not may_start(subpipeline, state):
             return False
         want = asked_for or wanted(subpipeline, state, share)
+        if ceiling:  # an attempt was killed: the next starts with half the workers of that one
+            want = min(want, ceiling)
         if granted is not None:  # the lane admitted it before it took it: its first attempt starts with those workers
             workers, granted = granted, None
         else:
@@ -2358,7 +2393,10 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
         if kept:
             log.with_name(log.name + f".attempt-{attempt}.errors").write_text(kept)
         current = why[-1] if why else ""
-        if retry_is_pointless(previous, current, kept):
+        if code in KILLED and workers > 1:  # the system ended it for memory: another attempt with half the workers can change that
+            ceiling = workers // 2
+            note(f"{name} was killed with {workers} workers: its next attempt starts with at most {ceiling}", state)
+        elif retry_is_pointless(previous, current, kept):
             note(f"{name} stopped: a retry cannot change this failure; {cause_of(kept) or current[:200]} (its errors: "
                  f"{log.name}.attempt-{attempt}.errors)", state)
             return False
