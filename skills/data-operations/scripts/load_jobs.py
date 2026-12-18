@@ -2481,6 +2481,13 @@ def run_only(subpipeline: dict, env: dict, state: Path) -> bool:
         raise
 
 
+def derive_workers() -> int:
+    """The derive's workers: one for each worker share of the memory free now, one a core at most (a worker evaluates in its own
+    process), one when the memory cannot be read."""
+    free = free_gb()
+    return 1 if free is None else max(1, min(int(free / WORKER_GB), os.cpu_count() or 1))
+
+
 def finish(env: dict, state: Path) -> bool:
     """After the loads: the derived tables (line items and measures), the links tables and master_binding are built once (a silver row finds its master by a join on master_binding, so no id is filled). The lookups are brought up to date first: the build reads
     only the masters that changed since the last one, and a reader refuses until it has run.
@@ -2491,7 +2498,7 @@ def finish(env: dict, state: Path) -> bool:
     codes["lookups"] = run(['mdm', 'build-lookups'], env, LOGS / f'chain-{RUN}-lookups.log')
     note(f"lookups rc={codes['lookups']}", state)
     note("derived start", state)
-    codes["derived"] = run(['silver', 'derive'], env, LOGS / f'chain-{RUN}-derived.log')
+    codes["derived"] = run(['silver', 'derive', '--workers', str(derive_workers())], env, LOGS / f'chain-{RUN}-derived.log')
     note(f"derived rc={codes['derived']}", state)
     note("links start", state)
     codes["links"] = run(['silver', 'links'], env, LOGS / f'chain-{RUN}-links.log')
