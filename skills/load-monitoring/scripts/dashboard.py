@@ -70,17 +70,17 @@ def header() -> list[dict]:
         stat("Stalled or locked", "Running subpipelines with no sign of work, or waiting on database locks. Red from one." + click,
              counted("Stalled or locked"), 9, zero_green(d.RED), graph="none", links=shows("Stalled or locked")),
         stat("Lock waiters", "Sessions waiting on database locks: one is normal (amber), three is the scheduler's limit (red).",
-             "load_lock_waiters", 12, steps((None, d.GREEN), (d.LOCK_WAITERS[0], d.AMBER), (d.LOCK_WAITERS[1], d.RED)), graph="none"),
+             "max(load_lock_waiters)", 12, steps((None, d.GREEN), (d.LOCK_WAITERS[0], d.AMBER), (d.LOCK_WAITERS[1], d.RED)), graph="none"),
         stat("Memory free", "Share of memory free. Short under a quarter (amber), pressed under a tenth (red): admission holds subpipelines back.",
-             "load_machine_memory_free_ratio", 15,
+             "max(load_machine_memory_free_ratio)", 15,
              steps((None, d.RED), (d.MEMORY_FREE[0], d.AMBER), (d.MEMORY_FREE[1], d.GREEN)), unit="percentunit"),
         stat("Workers running", "The workers of the running subpipelines, every lane together. It should sit at the worker limit beside it while "
              "subpipelines wait: a lower number with subpipelines waiting means the limit is not being used.",
-             "load_workers_running or vector(0)", 18, steps((None, d.NEUTRAL), (1, d.GREEN))),
-        stat("Worker limit", "The workers the load may hold at once (data-operations `worker_budget`). Its legend names what sets it: "
-             "store (the database's cores and memory), memory or vcpu (the compute). More workers need more of that limit; the "
+             "sum(load_workers_running) or vector(0)", 18, steps((None, d.NEUTRAL), (1, d.GREEN))),
+        stat("Worker limit", "The workers the load may hold at once (data-operations `worker_budget`). The tile shows the number only; what sets it (store, "
+             "memory or vcpu) is the `limit` label of `load_worker_budget` in Prometheus. More workers need more of that limit; the "
              "store's rows a minute below say whether the ones running pay.",
-             "load_worker_budget", 21, steps((None, d.NEUTRAL)), graph="none"),
+             "max(load_worker_budget)", 21, steps((None, d.NEUTRAL)), graph="none"),
     ]
 
 
