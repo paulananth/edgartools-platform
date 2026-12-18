@@ -1,6 +1,6 @@
 # 05: Running now shows one row for each subpipeline
 
-Status: open
+Status: resolved
 Type: task
 Owner: claude (operator, 2026-12-17: "still grafana is wrong")
 
