@@ -167,6 +167,9 @@ front of it silently orders by the wrong one, so order by the alias instead.
   `control` (`bookkeeping`, `change_journal`) and `config` (`rules`), each store a schema, not MDM alone. Before any drop, list its databases and name every
   store it holds to the operator: `DROP POSTGRES INSTANCE` deletes them all, with no undrop and no backup unless one
   was taken first.
+- **The instance's own extension schemas** (`lake_iceberg`, `lake_table`, `__pg_lake_table_writes`, `snowflake_cdc`, and
+  `pg_stat_statements` in `public`) belong to its platform role and are readable by every login. The owner login cannot revoke on
+  them (`REVOKE` only warns); a reader's read-back names them apart from the stores' schemas.
 - **A fresh instance** is created with the snowflake-postgres skill's `pg_connect.py --create` (it saves the
   administrator's login privately, never shown). Its hostname can take several minutes to resolve after `READY`, and a
   machine that looked it up too early keeps "not found" cached: compare with a public resolver before waiting longer

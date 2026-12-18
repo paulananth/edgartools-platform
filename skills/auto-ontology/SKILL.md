@@ -184,3 +184,12 @@ expected query and rows. A synthetic stream fixture tests the client only; it
 does not prove that live SQL ran or returned those rows.
 
 Treat generated concepts, joins, and SQL attributes as proposals until reviewed against repository definitions and evidence. Preserve provenance and relationship direction. Do not publish AutoOntology edits into OpenMetadata or rules automatically; route an approved business-definition change through its owning repository rules and existing publisher.
+
+## Lessons
+
+- **The reader's count is not the catalog's count.** Problem: the verifier passed on 14 tables, 11 of them the instance's own extension views, and the reader's read-back called that "the exposure list". Root cause: PostgreSQL grants an extension's views to every login, and both checks counted every readable relation. Fix: the checks count the stores' schemas only and the verifier reports the rest as `outside_the_stores`. Lesson: compare names to the expected set, never a count to a count.
+- **The owner login cannot revoke on a schema it does not own.** The hosted instance's extension schemas belong to its platform role; `REVOKE` by another login only warns and changes nothing. Read the grants back after any revoke before trusting it.
+- **A store's schemas share one database.** One source is one database and one login; it names its stores (`stores`), and the relations come from the database at each provisioning, so a table added later is readable after the next one.
+- **A script that holds a connection URL catches its errors and prints the error's type.** A driver's traceback quotes the URL, password included.
+- **Remove a catalog database through the ingestion service** (`POST /ingest/delete?database_name=<name>`, 202), not the connection route: a database that came from an import has no connection, so the connection route answers 404.
+

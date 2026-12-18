@@ -18,4 +18,4 @@ and AutoOntology's connections pointed at an instance that no longer exists.
 - [ ] Compilation finishes with a success recorded
 - [ ] Ask one answerable and one unsupported question; read the SQL and rows
 - [ ] OpenMetadata: read back what the hosted rules published (catalog publication readback)
-- [x] Learning → skill: `auto-ontology/SKILL.md` names the single-source entry, the `--with pyyaml` the verifier needs and the all-relations scope (2026-12-18 15:44 ET; this PR). Its line that an insight claims every table read was Certified no longer holds for uncertified tables: reword when insights are qualified
+- [x] Learning → skill: the Lessons section of `auto-ontology/SKILL.md`, the extension schemas in `aws-snowflake-operations`, and the connection-error rule in `CLAUDE.md` (2026-12-18 15:57 ET). Earlier: `auto-ontology/SKILL.md` names the single-source entry, the `--with pyyaml` the verifier needs and the all-relations scope (2026-12-18 15:44 ET; this PR). Its line that an insight claims every table read was Certified no longer holds for uncertified tables: reword when insights are qualified
