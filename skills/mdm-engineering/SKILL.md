@@ -149,6 +149,7 @@ configuration.
 ## Start here: choose the proof
 
 Use this for a claim about MDM behaviour, storage or an engine. A rule the configuration already expresses stays in [REFINING-RULES.md](REFINING-RULES.md); a new feed starts with [Data Onboarding](../data-onboarding/SKILL.md).
+For interrupted qualification, [resume the proof](#resume-a-proof) before selecting a new cohort.
 
 Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the kind's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL or MySQL), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
 
@@ -383,6 +384,14 @@ Name the claim in one sentence, then take the smallest cohort that can falsify i
 | A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: they build the bundle from the last commit, and the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker. Run the full local set after the last edit, not before it |
 | Speed | Time per batch over a whole feed: flat, not growing with the store. Each worker's process time is in the run's progress lines; `mastering.merge` gives one total a file. |
 | A Rules version whose changed rules were proved in merged PRs | Run the applicable row's proof for the version. Retain the merged PR evidence; it does not register proof against this version. |
+
+### Resume a proof
+
+In the [shared Resume record](../data-platform/RESUME.md#the-record) or existing task record, bind each proved branch to its claim, affected policy and engine revisions, pinned cohort, store identity and generation where relevant, and artifact references and hashes. Keep unchecked branches, the first unchecked action and its owner visible.
+
+Reuse checked branches only while their inputs and evidence match; reopen only dependent proof when they change. Keep earlier evidence against its original scope. If required evidence is missing, unreadable or inconsistent, block that branch and route it to its owner; do not silently repin or repeat completed work. Retained PR evidence is not Rules-version registration.
+
+Hand supported configuration to [Data Onboarding](../data-onboarding/SKILL.md) or [Refining Rules](REFINING-RULES.md); link a separately scoped case for a demonstrated engine or store gap. Send recovery of a frozen run to [Data Operations](../data-operations/OPERATIONALIZE.md#resume-from-the-source-log) with its run ID, not a copy of control state.
 
 **Compare two stores** by what they hold, never by the ids each store makes. Records: each body without its
 assertion id and publication key. Silver rows: column by column, without the load time; `master_binding` by
