@@ -51,7 +51,8 @@ file: profile one delivery (`profile_load.py`, data-operations) and read the sto
    - do only what changed (by key or partition);
    - do it as one set statement, not one statement a row or a lookup inside a loop;
    - give it an index, a better plan or more memory;
-   - run it beside others: more workers, then a larger machine.
+   - run it beside others: steps that read the same finished input and write tables of their own run together; more
+     workers, then a larger machine.
 5. **Change one thing, measure again** on the same data and size. Keep the change only if the number moved, and prove
    the output is the same ([the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
 6. Record before and after, with the store size, in the ticket.

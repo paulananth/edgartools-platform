@@ -30,6 +30,7 @@ import argparse
 import contextlib
 import fcntl
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import functools
 import hashlib
 import json
@@ -2481,28 +2482,31 @@ def run_only(subpipeline: dict, env: dict, state: Path) -> bool:
         raise
 
 
-def derive_workers() -> int:
-    """The derive's workers: one for each worker share of the memory free now, one a core at most (a worker evaluates in its own
-    process), one when the memory cannot be read."""
+def derive_workers(beside: int = 0) -> int:
+    """The derive's workers: one for each worker share of the memory free now, less a share for each of the `beside` builds running
+    with it, one a core at most (a worker evaluates in its own process), one when the memory cannot be read."""
     free = free_gb()
-    return 1 if free is None else max(1, min(int(free / WORKER_GB), os.cpu_count() or 1))
+    return 1 if free is None else max(1, min(int(free / WORKER_GB) - beside, os.cpu_count() or 1))
 
 
 def finish(env: dict, state: Path) -> bool:
-    """After the loads: the derived tables (line items and measures), the links tables and master_binding are built once (a silver row finds its master by a join on master_binding, so no id is filled). The lookups are brought up to date first: the build reads
-    only the masters that changed since the last one, and a reader refuses until it has run.
+    """After the loads, together: the lookups brought up to date (they read only the masters that changed since the last build), the
+    derived tables (line items and measures) and the links tables with master_binding (a silver row finds its master by a join on it,
+    so no id is filled). Each reads the stored records and writes tables of its own, so none waits for another.
     The load is done (`chain done`) only when every build exits 0; otherwise a `finish stopped:` line names the build that failed."""
     began = time.monotonic()
-    codes = {}
-    note("lookups start", state)
-    codes["lookups"] = run(['mdm', 'build-lookups'], env, LOGS / f'chain-{RUN}-lookups.log')
-    note(f"lookups rc={codes['lookups']}", state)
-    note("derived start", state)
-    codes["derived"] = run(['silver', 'derive', '--workers', str(derive_workers())], env, LOGS / f'chain-{RUN}-derived.log')
-    note(f"derived rc={codes['derived']}", state)
-    note("links start", state)
-    codes["links"] = run(['silver', 'links'], env, LOGS / f'chain-{RUN}-links.log')
-    note(f"links rc={codes['links']}", state)
+    builds = {"lookups": ['mdm', 'build-lookups'],
+              "derived": ['silver', 'derive', '--workers', str(derive_workers(beside=2))],  # the lookups and the links
+              "links": ['silver', 'links']}
+
+    def build(name: str) -> int:
+        note(f"{name} start", state)
+        code = run(builds[name], env, LOGS / f'chain-{RUN}-{name}.log')
+        note(f"{name} rc={code}", state)
+        return code
+
+    with ThreadPoolExecutor(len(builds)) as pool:
+        codes = dict(zip(builds, pool.map(build, builds)))
     note(f"finish took {(time.monotonic() - began) / 60:.1f} min", state)
     failed = [f"{name} rc={code}" for name, code in codes.items() if code]
     if failed:
