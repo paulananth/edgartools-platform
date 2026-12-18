@@ -46,6 +46,10 @@ def run_command(book, operation: str, args, read=None):
     elif operation == "fail":
         book.fail(read(args.envelope), args.message)
         result = {"failed": True}
+    elif operation == "abandon":
+        book.abandon(args.run_id, args.message)
+        run = book.status(args.run_id, limit=1)["run"]
+        result = {"run_id": args.run_id, "state": run["state"], "checks": run["checks"]}
     else:  # finalize: deliver every control event, `--limit` a batch, then record the run's checks
         from bezalel.change_journal.store import ChangeJournal, get_engine as journal_engine
         ledger = journal_engine()
@@ -145,6 +149,10 @@ def register(subparsers):
         if name == "status":
             command.add_argument("--step", help="Only this step's units and counts")
         command.set_defaults(handler=_handle)
+    abandon = commands.add_parser("abandon", help="Close a run that cannot or need not finish; a complete run stays complete")
+    abandon.add_argument("run_id")
+    abandon.add_argument("--message", required=True, help="Why it is closed, kept with the run")
+    abandon.set_defaults(handler=_handle)
     claim = commands.add_parser("claim", help="Claim task envelopes for a worker profile")
     claim.add_argument("run_id")
     claim.add_argument("--profile", required=True)
