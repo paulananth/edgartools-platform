@@ -21,3 +21,15 @@ running subpipelines of one pair together is a scheduler change, not a setting.
 - [ ] Decision: let subpipelines of one pair with disjoint inputs run together (option 1), or give each part its own target, or accept the order; the operator's word on the change
 - [ ] ~~Run subpipelines of one pair together~~ deferred to the decision above: every identification by source and target (`load_pids`, `held_gb`, `load_driver`, `process_use`, `external_loads`, `errors_since`, `latest_run`) names the subpipeline too, proved on a disposable store with two parts loading at once
 - [ ] Learning → skill: data-operations `SKILL.md`, "Load terminology", the paragraph on one source and target (done in this change)
+
+## Scheduler change (operator, 2026-12-17: "yes everything must be skill driven")
+
+Design from the `gof-refactor-reviewer` consult: no class, one identity. A load is named by its `--capture-run` beside its source and
+target; `ready` holds a pair only when the subpipelines do not both state `concurrent: true` or share a capture run.
+
+- [x] Tests first: six of the seven failed (the feature was absent: `ready` took one, the process lookups had no `runs`), all pass after (2026-12-17 21:30 ET)
+- [x] `ready`, `is_load_process`, `load_pids`, `held_gb`, `load_driver`, `load_workers`, `process_use`, `sampled_peak`, `errors_since`, `external_runs`, `loading` name the capture run; the 47 contract tests that import the load scripts pass (2026-12-17 21:30 ET)
+- [x] The data-operations skill states the `concurrent` rule and the proof it needs (2026-12-17 21:30 ET)
+- [ ] Proof on a disposable store: two company-facts parts loading at once leave the same `company_fact`, `company_line_item` and `company_measure` rows as the same two in turn (derived tables are rebuilt for the companies a run's files changed, and a company's files sit in several parts)
+- [ ] ~~`concurrent: true` on the company-facts subpipelines~~ deferred to the proof above: the derived rebuild may need its own subpipeline that waits for the parts
+- [ ] ~~`run_to_publish` falls back to Bookkeeping's latest run of the source and target~~ deferred: a fallback when the logs name no run, it can name a sibling's run for a part

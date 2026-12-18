@@ -312,25 +312,40 @@ def remaining(subpipelines: list[dict], done: set[str], running: dict[str, float
     return max(chain_length(subpipelines, cost).values(), default=0.0)
 
 
+def runs_of(subpipeline: dict) -> set[str]:
+    """The capture runs a subpipeline loads, one for each of its deliveries: what names its load beside its source and target."""
+    return {delivery["capture_run"] for delivery in subpipeline.get("deliveries", ())}
+
+
+def alongside(one: dict, other: dict) -> bool:
+    """Whether two subpipelines of one source and target may run together: each states `concurrent: true` (its outputs do not depend on
+    the order of the other's) and they load different capture runs, so no delivery is written by both."""
+    return bool(one.get("concurrent") and other.get("concurrent")) and runs_of(one).isdisjoint(runs_of(other))
+
+
 def ready(subpipelines: list[dict], done: set[str], running: set[str], failed: set[str], free: int,
           busy: frozenset | set = frozenset(), estimate: dict[str, float] | None = None,
-          among: set[str] | None = None) -> list[str]:
+          among: set[str] | None = None, runs_busy: dict[tuple[str, str], set[str]] | None = None) -> list[str]:
     """The subpipelines to start now: each follows only done subpipelines, is not blocked by a failure, and does not share its source
-    and target with a load already running (two loads of one pair write the same outputs). The load jobs file's `priority` first
+    and target with a load already running (two loads of one pair write the same outputs), unless both state `concurrent: true` and
+    their capture runs are disjoint (`alongside`); a load running outside this one (`busy`) is told by its capture run (`runs_busy`)
+    the same way. The load jobs file's `priority` first
     (1 before 2 before 3), then the longest chain (see `chain_length`); at most `free`. With `among` (the subpipelines a load may
     take), only those are chosen, so one outside the load never holds its source and target from one inside it."""
     follows, stuck = needs(subpipelines), blocked(subpipelines, failed)
     length = chain_length(subpipelines, estimate)
-    taken = set(busy) | {(s["source"], s["target"]) for s in subpipelines if s["name"] in running}
+    held = [s for s in subpipelines if s["name"] in running]
     chosen: list[dict] = []
     for subpipeline in sorted(subpipelines, key=lambda s: (s.get("priority", 3), -length[s["name"]])):
         pair = (subpipeline["source"], subpipeline["target"])
+        outside = pair in busy and not (subpipeline.get("concurrent") and (runs_busy or {}).get(pair)
+                                        and (runs_busy or {})[pair].isdisjoint(runs_of(subpipeline)))
         if (subpipeline["name"] in done or subpipeline["name"] in running or subpipeline["name"] in failed or subpipeline["name"] in stuck
                 or (among is not None and subpipeline["name"] not in among)
-                or not follows[subpipeline["name"]] <= done or pair in taken or len(chosen) >= free):
+                or not follows[subpipeline["name"]] <= done or outside or len(chosen) >= free
+                or any(not alongside(other, subpipeline) for other in held + chosen if (other["source"], other["target"]) == pair)):
             continue
         chosen.append(subpipeline)
-        taken.add(pair)
     return [subpipeline["name"] for subpipeline in chosen]
 
 
@@ -758,6 +773,23 @@ def external_loads() -> set[tuple[str, str]]:
             for m in [re.search(r"--source (\S+) --target (\S+)", line)] if m}
 
 
+def external_runs() -> dict[tuple[str, str], set[str]]:
+    """The capture runs of the loads running on this machine, by (source, target): what tells a subpipeline's load from a sibling's."""
+    listing = subprocess.run(["ps", "-Ao", "args"], check=False, capture_output=True, text=True).stdout
+    found: dict[tuple[str, str], set[str]] = {}
+    for line in listing.splitlines():
+        if LOAD_COMMAND.search(line) and (m := re.search(r"--source (\S+) --target (\S+)", line)) and (run := capture_run_of(line)):
+            found.setdefault((m.group(1), m.group(2)), set()).add(run)
+    return found
+
+
+def loading(subpipeline: dict, running: dict[tuple[str, str], set[str]]) -> bool:
+    """Whether a load of this subpipeline runs now: one of its capture runs is loading (`external_runs`), so a sibling of its source and
+    target that runs does not make it run."""
+    runs = running.get((subpipeline["source"], subpipeline["target"]), set())
+    return bool(runs and (runs & runs_of(subpipeline) or not runs_of(subpipeline)))
+
+
 @dataclass
 class Memory:
     """What the controller keeps from one cycle to the next."""
@@ -833,7 +865,7 @@ def ask_move(subpipeline: dict, count: int, state: Path) -> bool:
     workers it started, which can outlive it). The loop starts the load again, where it stopped. False when its load has already
     ended: nothing is left asked."""
     listing = process_listing()
-    driver = load_driver(listing, subpipeline["source"], subpipeline["target"])
+    driver = load_driver(listing, subpipeline["source"], subpipeline["target"], runs_of(subpipeline))
     if not driver:
         return False
     move_path(state, subpipeline["name"]).write_text(str(count))
@@ -842,7 +874,7 @@ def ask_move(subpipeline: dict, count: int, state: Path) -> bool:
     except ProcessLookupError:
         move_path(state, subpipeline["name"]).unlink(missing_ok=True)
         return False
-    for pid in load_pids(listing, subpipeline["source"], subpipeline["target"]):
+    for pid in load_pids(listing, subpipeline["source"], subpipeline["target"], runs_of(subpipeline)):
         if pid != driver[0]:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGTERM)
@@ -920,7 +952,7 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
     over, now = done_subpipelines(state) | failed_subpipelines(state), clock()
     since = last_starts(state.read_text(), now.year)
     running = {s["name"]: (s, count) for s in subpipelines if s["name"] in since and s["name"] not in over
-               for count in [load_workers(listing, s["source"], s["target"])] if count}
+               for count in [load_workers(listing, s["source"], s["target"], runs_of(s))] if count}
     if not running:
         return
     starts = {name: since[name] for name in running}
@@ -1031,7 +1063,7 @@ def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, dead
         length = chain_length(subpipelines, estimate)
         cycle += 1
         if cycle % 10 == 1:
-            running_now = {n for n in by_name if n not in done and (n in children or (by_name[n]["source"], by_name[n]["target"]) in external_loads())}
+            running_now = {n for n in by_name if n not in done and (n in children or loading(by_name[n], external_runs()))}
             minutes_in = minutes_running(state.read_text() if state.exists() else "", running_now, clock())
             ends = clock() + timedelta(minutes=remaining(subpipelines, done, minutes_in, estimate))
             note(f"projected end {ends:%H:%M} ET (an estimate from the {len(measured(state.read_text()) if state.exists() else {})} "
@@ -1039,7 +1071,7 @@ def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, dead
                  f"{reading['connections'] if reading else '?'} of {connections} target connections in use", state)
         busy = external_loads()
         free = slots - max(len(children), len(busy))
-        starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate) if free > 0 and level != "high" else []
+        starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate, runs_busy=external_runs()) if free > 0 and level != "high" else []
         for name in starts:
             low, top = range_of(name)
             count = min(max(by_name[name].get("workers", low), low), top)
@@ -1292,14 +1324,21 @@ def window_cpu(before: dict[int, float], after: dict[int, float]) -> float:
     return sum(max(after[pid] - used, 0.0) for pid, used in before.items() if pid in after)
 
 
-def is_load_process(args: str, source: str, target: str) -> bool:
+def is_load_process(args: str, source: str, target: str, runs: set[str] | None = None) -> bool:
     """A process of the platform's load of one source and target: its driver or a worker, never another command that
-    happens to carry the same words."""
+    happens to carry the same words. With `runs` (a subpipeline's capture runs) only a load of one of those runs, since subpipelines
+    of one source and target that run together differ by the capture run each is loading."""
     return bool(re.search(r"edgar[-_]warehouse|bezalel", args)) and bool(
-        re.search(rf"--source {re.escape(source)} --target {re.escape(target)}( |$)", args))
+        re.search(rf"--source {re.escape(source)} --target {re.escape(target)}( |$)", args)) and (
+        not runs or (run := capture_run_of(args)) is None or run in runs)
 
 
-def load_pids(listing: str, source: str, target: str) -> dict[int, float]:
+def capture_run_of(args: str) -> str | None:
+    found = re.search(r"--capture-run (\S+)", args)
+    return found.group(1) if found else None
+
+
+def load_pids(listing: str, source: str, target: str, runs: set[str] | None = None) -> dict[int, float]:
     """The CPU seconds of every process of the load of one source and target: its driver and the workers it started,
     found by parentage (a spawned worker's command line names no source). `listing` is `ps -Ao pid,ppid,time,rss,args`."""
     rows = {}
@@ -1307,7 +1346,7 @@ def load_pids(listing: str, source: str, target: str) -> dict[int, float]:
         parts = line.split(None, 4)
         if len(parts) >= 4 and parts[0].isdigit() and parts[1].isdigit():
             rows[int(parts[0])] = (int(parts[1]), cpu_seconds(parts[2]), parts[4] if len(parts) == 5 else "")
-    found = {pid for pid, (_, _, args) in rows.items() if is_load_process(args, source, target)}
+    found = {pid for pid, (_, _, args) in rows.items() if is_load_process(args, source, target, runs)}
     grown = True
     while grown:
         grown = False
@@ -1318,7 +1357,7 @@ def load_pids(listing: str, source: str, target: str) -> dict[int, float]:
     return {pid: rows[pid][1] for pid in sorted(found)}
 
 
-def held_gb(listing: str, source: str, target: str) -> float | None:
+def held_gb(listing: str, source: str, target: str, runs: set[str] | None = None) -> float | None:
     """The resident memory, in GB, of the running load of one source and target (its driver and the workers it started), from
     `listing` (`ps -Ao pid,ppid,time,rss,args`, rss in KB); None when no such load runs."""
     rss = {}
@@ -1326,7 +1365,7 @@ def held_gb(listing: str, source: str, target: str) -> float | None:
         parts = line.split(None, 4)
         if len(parts) >= 4 and parts[0].isdigit() and parts[3].isdigit():
             rss[int(parts[0])] = int(parts[3])
-    pids = load_pids(listing, source, target)
+    pids = load_pids(listing, source, target, runs)
     return sum(rss.get(pid, 0) for pid in pids) / 2**20 if pids else None
 
 
@@ -1337,14 +1376,14 @@ def unreached_peaks(subpipelines: list[dict], listing: str, besides: str | None 
     for subpipeline in subpipelines:
         if "peak_gb" not in subpipeline or subpipeline["name"] == besides:
             continue
-        now = held_gb(listing, subpipeline["source"], subpipeline["target"])
+        now = held_gb(listing, subpipeline["source"], subpipeline["target"], runs_of(subpipeline))
         if now is not None:
             held += max(0.0, subpipeline["peak_gb"] - now)
     return held
 
 
 @contextlib.contextmanager
-def sampled_peak(source: str, target: str):
+def sampled_peak(source: str, target: str, runs: set[str] | None = None):
     """While the block runs, the most resident memory the load of one source and target is seen to hold, read every
     `PEAK_SAMPLE_SECONDS`: a list whose one value is the peak in GB so far. A peak between two readings is missed, and resident
     memory counts a page the processes share once for each, so the sum can be more than the memory they take together."""
@@ -1353,7 +1392,7 @@ def sampled_peak(source: str, target: str):
     def sample() -> None:
         while not done.wait(PEAK_SAMPLE_SECONDS):
             with contextlib.suppress(Exception):  # a reading that fails is skipped: it never fails the load
-                now = held_gb(process_listing(), source, target)
+                now = held_gb(process_listing(), source, target, runs)
                 if now is not None:
                     peak[0] = max(peak[0], now)
 
@@ -1370,29 +1409,29 @@ def process_listing() -> str:
     return subprocess.run(["ps", "-Ao", "pid,ppid,time,rss,args"], check=False, capture_output=True, text=True).stdout
 
 
-def load_driver(listing: str, source: str, target: str) -> tuple[int, int | None] | None:
+def load_driver(listing: str, source: str, target: str, runs: set[str] | None = None) -> tuple[int, int | None] | None:
     """The pid and the `--workers` of the running load's driver of one source and target, from its command line; a `--prerequisites`, which
     loads nothing, is none."""
     for line in listing.splitlines():
         parts = line.split(None, 4)
-        if (len(parts) == 5 and parts[0].isdigit() and LOAD_COMMAND.search(parts[4]) and is_load_process(parts[4], source, target)
+        if (len(parts) == 5 and parts[0].isdigit() and LOAD_COMMAND.search(parts[4]) and is_load_process(parts[4], source, target, runs)
                 and not re.search(r" --prerequisites( |$)", parts[4])):
             found = re.search(r"--workers (\d+)", parts[4])
             return int(parts[0]), int(found.group(1)) if found else None
     return None
 
 
-def load_workers(listing: str, source: str, target: str) -> int | None:
+def load_workers(listing: str, source: str, target: str, runs: set[str] | None = None) -> int | None:
     """The `--workers` the running load of one source and target was started with."""
-    driver = load_driver(listing, source, target)
+    driver = load_driver(listing, source, target, runs)
     return driver[1] if driver else None
 
 
-def process_use(source: str, target: str) -> tuple[dict[int, float], float]:
+def process_use(source: str, target: str, runs: set[str] | None = None) -> tuple[dict[int, float], float]:
     """Each process's CPU seconds so far, by pid, and the memory in MB, of the load running one source and target (its
     driver and the workers it started); two readings give the CPU percent."""
     listing = process_listing()
-    seconds = load_pids(listing, source, target)
+    seconds = load_pids(listing, source, target, runs)
     memory = 0.0
     for pid in seconds:
         footprint = subprocess.run(["footprint", "-p", str(pid)], check=False, capture_output=True, text=True).stdout \
@@ -1429,10 +1468,10 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
     started = {}
     for found in re.finditer(r"^(\d\d-\d\d \d\d:\d\d:\d\d) ET (\S+) attempt (\d+) start", text, re.M):
         started[found.group(2)] = (datetime.strptime(found.group(1), "%m-%d %H:%M:%S").replace(year=clock().year), int(found.group(3)))
-    busy = external_loads()
-    running = [s for s in subpipelines if s["name"] not in done and s["name"] in started and (s["source"], s["target"]) in busy]
+    busy = external_runs()
+    running = [s for s in subpipelines if s["name"] not in done and s["name"] in started and loading(s, busy)]
     before = database_writes(reader_url) if reader_url else {}
-    cpu_before = {s["name"]: process_use(s["source"], s["target"])[0] for s in running}
+    cpu_before = {s["name"]: process_use(s["source"], s["target"], runs_of(s))[0] for s in running}
     time.sleep(sample if before or running else 0)
     rate = writes_per_minute(before, database_writes(reader_url), sample) if before else {}
     pressure = database_load(reader_url) or {}
@@ -1447,7 +1486,7 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
         log = LOGS / f"chain-{RUN}-{subpipeline['name']}.log"
         age = (time.time() - log.stat().st_mtime) / 60 if log.exists() else elapsed
         progress = bundle_progress(log.read_text()) if log.exists() else None
-        seconds, memory = process_use(subpipeline["source"], subpipeline["target"])
+        seconds, memory = process_use(subpipeline["source"], subpipeline["target"], runs_of(subpipeline))
         cpu = cpu_percent(0.0, window_cpu(cpu_before[subpipeline["name"]], seconds), sample)
         store = store_of(subpipeline["target"])
         mine = rate.get(store, 0.0)
@@ -1770,7 +1809,7 @@ def redact(text: str) -> str:
     return re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "<hidden>", text)
 
 
-def errors_since(path: Path, start, source: str | None = None, target: str | None = None) -> str:
+def errors_since(path: Path, start, source: str | None = None, target: str | None = None, runs: set[str] | None = None) -> str:
     """What was written to the shared error log after `start` (a position taken before the attempt: the log is rotated by
     size, and the position follows it across one rotation), addresses hidden, and, given a source and target, only
     the blocks of that subpipeline's own commands (a block opens with `$ <command> --source X --target Y`): the file is shared
@@ -1780,7 +1819,8 @@ def errors_since(path: Path, start, source: str | None = None, target: str | Non
     text = error_log.since(path, start)
     if source and target:
         wanted = re.compile(rf"--source {re.escape(source)} --target {re.escape(target)}( |$)")
-        text = "".join(block for block in re.split(r"(?m)^(?=\$ )", text) if wanted.search(block.split("\n", 1)[0]))
+        text = "".join(block for block in re.split(r"(?m)^(?=\$ )", text)
+                       if wanted.search(block.split("\n", 1)[0]) and (not runs or capture_run_of(block.split("\n", 1)[0]) in (None, *runs)))
     return redact(text)
 
 
@@ -1864,7 +1904,7 @@ def queue(subpipelines: list[dict], state: Path) -> tuple[dict[str, dict], list[
     stuck = blocked(subpipelines, failed) & {subpipeline["name"] for subpipeline in mine}
     pending = {subpipeline["name"]: subpipeline for subpipeline in mine if subpipeline["name"] not in done | failed | held | stuck}
     running = held - done - failed
-    chosen = ready(subpipelines, done, running, failed, len(subpipelines), external_loads(), among=set(pending))
+    chosen = ready(subpipelines, done, running, failed, len(subpipelines), external_loads(), among=set(pending), runs_busy=external_runs())
     return pending, chosen, running, stuck - done - failed - held
 
 
@@ -2376,7 +2416,7 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
         note(f"{name} attempt {attempt} start" + (f" with {workers} of its {max(want, subpipeline['workers'])} workers" if workers != subpipeline["workers"] else ""), state)
         offset = error_log.position(errors)
         take_move(state, name)  # a request left for a load that had ended is not this one's
-        with sampled_peak(subpipeline["source"], subpipeline["target"]) as peak:
+        with sampled_peak(subpipeline["source"], subpipeline["target"], runs_of(subpipeline)) as peak:
             code, text = run_deliveries({**subpipeline, "workers": workers}, {**env, "PGAPPNAME": application_name(name)}, log)
         attempt_peak = max(attempt_peak, peak[0])
         asked = take_move(state, name)
@@ -2393,7 +2433,7 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
         note(f"{name} attempt {attempt} stopped rc={code}: "
              f"{redact(why[-1])[:200] if why else ''}{sampled}", state)
         log.rename(log.with_name(log.name + f".attempt-{attempt}"))
-        kept = errors_since(errors, offset, subpipeline["source"], subpipeline["target"])
+        kept = errors_since(errors, offset, subpipeline["source"], subpipeline["target"], runs_of(subpipeline))
         if kept:
             log.with_name(log.name + f".attempt-{attempt}.errors").write_text(kept)
         current = why[-1] if why else ""
