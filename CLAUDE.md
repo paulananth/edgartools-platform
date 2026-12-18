@@ -204,7 +204,9 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
 - Never print a secret, a password, a token or a database address, and never
   ask the operator to type one into the chat. Read them from environment
   variables; if one is missing, ask the operator to set it in their own
-  terminal. Redact by key name (any key containing `password`, `secret`,
+  terminal. A script that opens a connection catches its errors and prints the
+  error's type: a driver's traceback quotes the URL, password included
+  (twice, 2026-12-18). Redact by key name (any key containing `password`, `secret`,
   `token`, `key`, `dsn` or `url`), never by an exact list, and never pipe a
   secrets fetch to `head`, `cat` or a variable you print.
 - This repository is public: counts and invented examples only, never a

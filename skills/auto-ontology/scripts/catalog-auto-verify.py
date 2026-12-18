@@ -84,9 +84,15 @@ def main():
             match = [db for db in databases if db["name"] == name]
             if len(match) != 1:
                 raise ValueError("Source database missing or ambiguous in catalog")
+            stores = next(item["stores"] for item in json.loads(args.config.read_text())["sources"] if item["variable"] == key)
             tables = []
+            outside = 0  # the instance's own extension relations, readable by every login: reported, never part of the check
             for schema in call("/api/schemas/" + match[0]["id"])["schemas"]:
-                tables.extend(call("/api/tables/" + schema["id"])["data"])
+                found = call("/api/tables/" + schema["id"])["data"]
+                if schema["schema_name"] in stores:
+                    tables.extend(found)
+                else:
+                    outside += len(found)
             target_columns = sum(
                 call("/api/columns/" + table["id"])["total"] for table in tables
             )
@@ -101,8 +107,8 @@ def main():
                 cur.execute("""SELECT count(DISTINCT c.oid), count(a.attnum)
                     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                     LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-                    WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg\\_%'
-                    AND NOT c.relispartition AND c.relkind IN ('r','p','v','m','f') AND has_table_privilege(c.oid,'SELECT')""")
+                    WHERE n.nspname = ANY(%s)
+                    AND NOT c.relispartition AND c.relkind IN ('r','p','v','m','f') AND has_table_privilege(c.oid,'SELECT')""", (stores,))
                 expected_tables, expected_columns = cur.fetchone()
             # This is the consumer's own local application store, never a source store.
             with (
@@ -136,6 +142,7 @@ def main():
                         "expected_tables": expected_tables,
                         "expected_columns": expected_columns,
                         "embedded_rows": embedded,
+                        "outside_the_stores": outside,
                         "confirmed": ok,
                     }
                 ),
