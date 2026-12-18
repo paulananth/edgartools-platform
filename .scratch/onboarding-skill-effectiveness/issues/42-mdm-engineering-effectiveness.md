@@ -1,7 +1,7 @@
 # mdm-engineering: Measure effectiveness
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 06, 18, 41
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record a reproducible baseline and predeclared improvement targets for proof duration, repeated expensive proofs, missed merge failures and unnecessary engine edits. The [protocol](#comparison-protocol) pins both revisions and freezes six prompts before execution; zero-call dry run recorded rubric SHA-256 prefix `0944e1d0b49d`. (2026-12-18 16:29 ET)
 - [x] Compare the revised skill on matching scenarios; attribute waiting time and unavailable evidence explicitly. Six fresh model calls exited zero using the same subscription, model and frozen task packets. Separate CLI wall, service and local overhead are under [Answer](#answer). (2026-12-18 16:29 ET)
 - [x] Report measured gains and regressions, remaining limitations and whether the targets were met. Revised removed one redundant proof proposal and both handoff/evidence misses; the sole eligible timing pair met the response-time guardrail. Live proof duration was not measured. (2026-12-18 16:29 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Measure MDM proof handoffs on matched evidence](https://github.com/paulananth/edgartools-platform/pull/2837) contains the frozen protocol and six responses' scored outcomes. Scoped links, checklist, timestamps and whitespace passed. (2026-12-18 16:29 ET)
 - [x] Learning → skill: none. The matched outputs support the existing scoped-reuse and capability-gap guidance; one pair per case does not justify a further wording change. (2026-12-18 16:29 ET)
 
 ## Comparison protocol
