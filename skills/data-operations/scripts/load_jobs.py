@@ -744,7 +744,7 @@ def clock() -> datetime:
 
 # The `load` command as a process line shows it: `bezalel load`, or, in the loader image, the same command written as
 # a python one-liner (`from bezalel.cli import main; sys.exit(main()) load`).
-LOAD_COMMAND = re.compile(r"edgar[-_]warehouse(?:\.cli import main; sys\.exit\(main\(\)\))? load ")
+LOAD_COMMAND = re.compile(r"(?:edgar[-_]warehouse|bezalel)(?:\.cli import main; sys\.exit\(main\(\)\))? load ")
 
 
 def external_loads() -> set[tuple[str, str]]:
@@ -1291,7 +1291,7 @@ def window_cpu(before: dict[int, float], after: dict[int, float]) -> float:
 def is_load_process(args: str, source: str, target: str) -> bool:
     """A process of the platform's load of one source and target: its driver or a worker, never another command that
     happens to carry the same words."""
-    return bool(re.search(r"edgar[-_]warehouse", args)) and bool(
+    return bool(re.search(r"edgar[-_]warehouse|bezalel", args)) and bool(
         re.search(rf"--source {re.escape(source)} --target {re.escape(target)}( |$)", args))
 
 
