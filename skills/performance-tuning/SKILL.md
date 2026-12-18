@@ -46,7 +46,8 @@ file: profile one delivery (`profile_load.py`, data-operations) and read the sto
    a time that grows when runs go side by side is contention.
 4. **Fix in this order**, and stop when the number is met:
    - do not do it (no reader uses the result);
-   - do it once (after the loads, not in each run);
+   - do it once (after the loads, not in each run; an input several builds read is read once for all of them, a batch at a
+     time);
    - do only what changed (by key or partition);
    - do it as one set statement, not one statement a row or a lookup inside a loop;
    - give it an index, a better plan or more memory;
