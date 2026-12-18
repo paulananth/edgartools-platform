@@ -25,7 +25,7 @@ its own and on every access change (access-audit skill). A missing or unreadable
 stops at its first attempt, naming the file, and the subpipelines that wait for it stop with it.
 
 The checks: the loader's store is an instance of the Snowflake account the load signs in to (`ACCOUNT`, read as the mirror
-operator, so a worker file or logins secret naming a former account's instance stops the load); the loader holds its connection limit, memory ceiling and timeouts; RDM holds its codes and silver a table per spec; no load runs and the loader has no session; every duty file's login connects to its databases; the run's state file is this store's; the merge
+operator, so a worker file or logins secret naming a former account's instance stops the load); the loader holds its connection limit, memory ceiling and timeouts; RDM holds its codes and silver a table per spec; no load runs and the loader has no load session (a session a load tagged `chain-<subpipeline>`; a status read with the same login is none); every duty file's login connects to its databases; the run's state file is this store's; the merge
 policy, every Dataset Contract and every worker profile are registered and granted; the managed mirror holds exactly its listed tables. A fact that
 cannot be read is a failure: fix what it names and run it again; there is no switch to skip it.
 - **`REFERENCE` fails (silver holds fewer tables than specs):** a spec merged to `main` is registered in the hosted store by
