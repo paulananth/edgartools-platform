@@ -36,9 +36,9 @@ def subpipeline_series(name: str, selector: str = "", at: str = "") -> str:
 def stat(title: str, description: str, expr: str, x: int, thresholds: dict, unit: str = "none", decimals: int = 0,
          graph: str = "area", links: list | None = None) -> dict:
     return {"type": "stat", "title": title, "description": description, "datasource": SOURCE,
-            "gridPos": {"h": 4, "w": 3, "x": x, "y": 0}, "targets": [target(expr)],
+            "gridPos": {"h": 4, "w": 3, "x": x, "y": 0}, "targets": [target(expr, legend=title)],
             "fieldConfig": {"defaults": {"thresholds": thresholds, "color": {"mode": "thresholds"}, "unit": unit,
-                                         "decimals": decimals, "mappings": [], "links": links or []}, "overrides": []},
+                                         "decimals": decimals, "mappings": [], "links": links or [], "displayName": title}, "overrides": []},
             "options": {"colorMode": "background", "graphMode": graph, "textMode": "value", "justifyMode": "center",
                         "reduceOptions": {"calcs": ["lastNotNull"], "values": False}}}
 
