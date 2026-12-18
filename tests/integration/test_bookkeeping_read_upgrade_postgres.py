@@ -73,7 +73,10 @@ def test_init_adds_the_abandoned_state_to_a_populated_store_that_holds_the_schem
             before = Bookkeeping(owner)._run(rid)
             assert list(migrate(owner, runtime_role="abandon_runtime")) == ["schema.sql", "01-abandoned-run.sql"]
             assert Bookkeeping(runtime)._run(rid) == before
-            Bookkeeping(runtime).abandon(rid, "invented refusal")
+            from argparse import Namespace
+            from bezalel.bookkeeping.clean.cli import run_command
+            closed = run_command(Bookkeeping(runtime), "abandon", Namespace(run_id=rid, message="invented refusal"))
+            assert closed == {"run_id": rid, "state": "abandoned", "checks": {"abandoned": "invented refusal"}}
             assert Bookkeeping(runtime)._run(rid)["state"] == "abandoned"
         finally:
             for engine in (runtime, owner, admin):

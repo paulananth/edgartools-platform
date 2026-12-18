@@ -59,7 +59,7 @@ def test_control_starts_and_builds_every_command_with_domains_blocked():
     result = run_guarded('''
 from bezalel.cli import main
 from bezalel.bookkeeping.clean import cli, config, database, engine, feeds, artifacts
-for command in ("claim", "renew", "report", "fail", "status", "resume", "finalize"):
+for command in ("claim", "renew", "report", "fail", "status", "resume", "finalize", "abandon"):
     try:
         main(["bookkeeping", command, "--help"])
     except SystemExit as exit:
