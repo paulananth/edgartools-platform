@@ -255,7 +255,7 @@ def masters(mdm, source_code: str, keys: set[str], fields: list[str]) -> dict[st
             for key, master in bound.items()}
 
 
-PARTITIONS = 500  # the partitions read in one round trip a read
+PARTITIONS = 50  # the partitions read in one round trip a read: a company's facts weigh about 13 MB, so the rows held stay under 1 GB
 
 
 _EXACT = {"UBIGINT", "HUGEINT", "UHUGEINT"}  # whole numbers wider than 64 bits, read as exact decimals

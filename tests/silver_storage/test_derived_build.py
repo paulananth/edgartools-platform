@@ -377,3 +377,20 @@ def test_a_change_list_registered_after_its_builds_names_their_partitions_and_al
     assert derived.run(runtime, None, DatabaseSink(runtime), "pair_total")["pair_total"]["partitions"] == 0
     derived.run(runtime, None, DatabaseSink(runtime), "pair_total", every=True)
     assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
+
+
+def test_a_build_reads_at_most_fifty_partitions_at_once(silver):
+    """A partition's rows are held in memory while it is built: a company's facts weigh about 13 MB, so fifty hold the
+    worker under 1 GB and five hundred overran the loader container's 6 GB."""
+    from sqlalchemy import event
+
+    runtime = registered(silver, copy.deepcopy(SPEC))
+    sink = DatabaseSink(runtime)
+    land(sink, "pair_part", [{"pair_key": f"k{n:03d}", "line": line, "amount": Decimal("1")} for n in range(120) for line in (1, 2)])
+    asked = []
+    event.listen(runtime, "before_cursor_execute",
+                 lambda conn, cursor, statement, parameters, context, many: asked.append(
+                     len(parameters) if "pair_part" in statement and " IN " in statement.upper() else 0))
+    derived.run(runtime, None, sink, "pair_total", every=True)
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}  # the build is whole
+    assert 1 < max(asked) <= 50, f"one read held {max(asked)} partitions' rows"
