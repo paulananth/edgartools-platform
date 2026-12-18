@@ -765,6 +765,11 @@ def clock() -> datetime:
 LOAD_COMMAND = re.compile(r"(?:edgar[-_]warehouse|bezalel)(?:\.cli import main; sys\.exit\(main\(\)\))? load ")
 
 
+def free_slots(slots: int, own: int, outside: int) -> int:
+    """The lanes still free: each subpipeline this load runs holds one, and so does each source and target an outside load holds."""
+    return slots - own - outside
+
+
 def external_loads(own: list[dict] = (), listing: str | None = None) -> set[tuple[str, str]]:
     """The (source, target) of every `load` running on this machine that this load did not start, whoever started it: a load whose capture
     run is one of the `own` subpipelines' (the ones this load runs now) is its own, and holds nothing from its siblings. `listing` is
@@ -1079,7 +1084,7 @@ def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, dead
                  f"subpipelines done){f' against the deadline {deadline:%H:%M} ET' if deadline else ''}; "
                  f"{reading['connections'] if reading else '?'} of {connections} target connections in use", state)
         busy = external_loads([by_name[n] for n in children])
-        free = slots - max(len(children), len(busy))
+        free = free_slots(slots, len(children), len(busy))
         starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate) if free > 0 and level != "high" else []
         for name in starts:
             low, top = range_of(name)

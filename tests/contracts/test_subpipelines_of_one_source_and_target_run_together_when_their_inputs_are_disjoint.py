@@ -90,3 +90,9 @@ def test_a_load_of_a_subpipeline_this_load_runs_is_not_an_outside_load():
     assert load_jobs.external_loads(own, listing("r1", "r9")) == {("s", "t")}
     assert load_jobs.external_loads(own, listing(None)) == {("s", "t")}
     assert load_jobs.external_loads([], listing("r1")) == {("s", "t")}
+
+
+def test_a_lane_is_held_by_each_subpipeline_this_load_runs_and_by_each_outside_load():
+    assert load_jobs.free_slots(4, own=2, outside=1) == 1
+    assert load_jobs.free_slots(4, own=0, outside=1) == 3
+    assert load_jobs.free_slots(4, own=3, outside=0) == 1
