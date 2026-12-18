@@ -137,6 +137,7 @@ browse skill (gstack's `/browse`) and read each panel as the operator does.
   query's text in its place is a defect.
 - **A tile shows one number.** Two numbers in a tile mean its range holds an older series beside the current one (a label that changed
   or a fallback with no labels); the tile's query adds them (`sum(...)`, `max(...)`).
+- **A table of several queries shows one row for each subpipeline.** Open Running now while a load runs: one row with every column filled. A row per reading means the join failed (the readings carry different labels); the table joins them on the subpipeline.
 - **Most tables are empty when nothing runs.** Running now, Why a subpipeline is not working and Lanes in use now show "No data"
   after a load ends; judge them during a load. Waiting for lists every subpipeline that has not started, so after a load of selected
   subpipelines it still lists the rest of the file.
