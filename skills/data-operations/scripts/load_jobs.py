@@ -765,11 +765,26 @@ def clock() -> datetime:
 LOAD_COMMAND = re.compile(r"(?:edgar[-_]warehouse|bezalel)(?:\.cli import main; sys\.exit\(main\(\)\))? load ")
 
 
-def external_loads() -> set[tuple[str, str]]:
-    """The (source, target) of every `load` running on this machine, whoever started it."""
-    listing = subprocess.run(["ps", "-Ao", "args"], check=False, capture_output=True, text=True).stdout
-    return {(m.group(1), m.group(2)) for line in listing.splitlines() if LOAD_COMMAND.search(line)
-            for m in [re.search(r"--source (\S+) --target (\S+)", line)] if m}
+def free_slots(slots: int, own: int, outside: int) -> int:
+    """The lanes still free: each subpipeline this load runs holds one, and so does each source and target an outside load holds."""
+    return slots - own - outside
+
+
+def external_loads(own: list[dict] = (), listing: str | None = None) -> set[tuple[str, str]]:
+    """The (source, target) of every `load` running on this machine that this load did not start, whoever started it: a load whose capture
+    run is one of the `own` subpipelines' (the ones this load runs now) is its own, and holds nothing from its siblings. `listing` is
+    `ps -Ao args`, read when not given."""
+    if listing is None:
+        listing = subprocess.run(["ps", "-Ao", "args"], check=False, capture_output=True, text=True).stdout
+    mine = {(subpipeline["source"], subpipeline["target"]): set().union(*(runs_of(s) for s in own if (s["source"], s["target"]) == (
+        subpipeline["source"], subpipeline["target"]))) for subpipeline in own}
+    found = set()
+    for line in listing.splitlines():
+        if LOAD_COMMAND.search(line) and (m := re.search(r"--source (\S+) --target (\S+)", line)):
+            if (run := capture_run_of(line)) and run in mine.get((m.group(1), m.group(2)), ()):
+                continue
+            found.add((m.group(1), m.group(2)))
+    return found
 
 
 def external_runs() -> dict[tuple[str, str], set[str]]:
@@ -1068,8 +1083,8 @@ def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, dead
             note(f"projected end {ends:%H:%M} ET (an estimate from the {len(measured(state.read_text()) if state.exists() else {})} "
                  f"subpipelines done){f' against the deadline {deadline:%H:%M} ET' if deadline else ''}; "
                  f"{reading['connections'] if reading else '?'} of {connections} target connections in use", state)
-        busy = external_loads()
-        free = slots - max(len(children), len(busy))
+        busy = external_loads([by_name[n] for n in children])
+        free = free_slots(slots, len(children), len(busy))
         starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate) if free > 0 and level != "high" else []
         for name in starts:
             low, top = range_of(name)
@@ -1903,7 +1918,8 @@ def queue(subpipelines: list[dict], state: Path) -> tuple[dict[str, dict], list[
     stuck = blocked(subpipelines, failed) & {subpipeline["name"] for subpipeline in mine}
     pending = {subpipeline["name"]: subpipeline for subpipeline in mine if subpipeline["name"] not in done | failed | held | stuck}
     running = held - done - failed
-    chosen = ready(subpipelines, done, running, failed, len(subpipelines), external_loads(), among=set(pending))
+    own = [subpipeline for subpipeline in subpipelines if subpipeline["name"] in running]
+    chosen = ready(subpipelines, done, running, failed, len(subpipelines), external_loads(own), among=set(pending))
     return pending, chosen, running, stuck - done - failed - held
 
 
