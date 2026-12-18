@@ -77,8 +77,8 @@ def header() -> list[dict]:
         stat("Workers running", "The workers of the running subpipelines, every lane together. It should sit at the worker limit beside it while "
              "subpipelines wait: a lower number with subpipelines waiting means the limit is not being used.",
              "sum(load_workers_running) or vector(0)", 18, steps((None, d.NEUTRAL), (1, d.GREEN))),
-        stat("Worker limit", "The workers the load may hold at once (data-operations `worker_budget`). Its `limit` label (store, memory or vcpu) names "
-             "what sets it. More workers need more of that limit; the "
+        stat("Worker limit", "The workers the load may hold at once (data-operations `worker_budget`). The tile shows the number only; what sets it (store, "
+             "memory or vcpu) is the `limit` label of `load_worker_budget` in Prometheus. More workers need more of that limit; the "
              "store's rows a minute below say whether the ones running pay.",
              "max(load_worker_budget)", 21, steps((None, d.NEUTRAL)), graph="none"),
     ]
