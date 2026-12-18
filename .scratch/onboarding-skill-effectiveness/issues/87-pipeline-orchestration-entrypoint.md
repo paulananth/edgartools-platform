@@ -1,7 +1,7 @@
 # pipeline-orchestration: Make the entrypoint executable
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P3
 Blocked by: 03, 45, 51, 57, 86
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Produce an entrypoint that consumes verified runnable targets, declared dependencies, schedule requirements and authorized deployment scope and yields reviewed orchestration configuration, verified lifecycle behavior and rollback instructions. [Start here](../../../skills/pipeline-orchestration/SKILL.md#start-here-plan-dispatch-and-lifecycle) names the inputs, disabled plan, rollback handoff and evidence boundary. (2026-12-17 20:28 ET)
 - [x] Verify referenced paths and supported commands; retain mandatory stops and discoverability of optional detail. Current CLI help, configured names and the ordered dependency closure passed; missing selection refused before dispatch. See [the walkthrough](#offline-dependency-walkthrough). (2026-12-17 20:28 ET)
 - [x] Walk one applicable example to its handoff without loading unrelated references or repeating another skill's procedure. The [GLEIF closure](#offline-dependency-walkthrough) yielded the reviewed dependency input and stopped before readiness requalification or deployment. (2026-12-17 20:28 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Make the orchestration entrypoint executable](https://github.com/paulananth/edgartools-platform/pull/2807) opened with the offline CLI walkthrough, scoped links, skill size, tracker, timestamps and whitespace checked. (2026-12-17 20:30 ET)
 - [x] Learning → skill: [Start here](../../../skills/pipeline-orchestration/SKILL.md#start-here-plan-dispatch-and-lifecycle) identifies the offline closure as valid configuration evidence, not a due-work selector or permission to launch. Verified by the current CLI and the handoff trace. (2026-12-17 20:28 ET)
 
 ## Answer
