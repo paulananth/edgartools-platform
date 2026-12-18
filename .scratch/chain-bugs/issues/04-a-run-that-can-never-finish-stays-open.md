@@ -44,7 +44,7 @@ file after `schema.sql`; runs stay.
   failed; init adds it to a populated store that holds `schema.sql` alone, its runs kept
   (`test_init_adds_the_abandoned_state_to_a_populated_store_that_holds_the_schema_alone`), 2026-11-23 18:40 ET
 - [x] The hosted Bookkeeping store holds no waiting or blocked run and no run left open without a driver: read live, `bezalel bookkeeping runs` gave running 1, waiting 0, blocked 0; the one running run (`fresh-v1-nport-security`, mastering, no lease or item) was covered by a completed run of the same capture and target and is closed with `bezalel bookkeeping abandon` (2026-12-18 06:47 ET). The 292 runs of the first rerun are gone with the store's later resets
-- [ ] ~~Rerun the 10 steps under `fresh-v1` and report each one's Change Journal result~~ deferred: the ten steps are not named here, and the store has been reset and loaded under `fresh-v1` since; the operator names any step still missing
+- [ ] ~~Rerun the 10 steps under `fresh-v1` and report each one's Change Journal result~~ deferred to [chain-bugs 13](13-every-subpipeline-has-a-fresh-v1-result.md): the ten steps belong to the 43-step chain that the load jobs replaced, so the check is made on today's subpipelines
 - [x] Skills: `bookkeeping/SKILL.md` (grain `run`: an abandoned run) and `data-operations/SKILL.md` (that run is abandoned), 2026-11-23 18:40 ET
 - [x] Learning → skill: the two lines above, 2026-11-23 18:40 ET
 - [x] The command that closes a run is `bezalel bookkeeping abandon <run-id> --message` (ticket 10 of chain-bugs, #2816), so a run left open by a stopped load can be closed too (2026-12-18 06:47 ET)
