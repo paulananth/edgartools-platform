@@ -5,47 +5,49 @@ description: Build and operate per-pipeline timers, dependency sequences and sta
 
 # Pipeline orchestration
 
-Schedule, start, stop and sequence complete, qualified pipelines. Keep the
-pipeline definition independent of the approved execution platform. AWS is the
-first hosted implementation; local Docker is the first portability proof.
-Creating a skill or configuration does not authorize deployment or activation.
+Own when a qualified pipeline may start, which verified dependencies gate it,
+and when dispatch stops. Take the runnable target and readiness evidence from
+[Data Operations](../data-operations/SKILL.md#decisions-artifacts-and-handoffs),
+the frozen Rules and input identity, schedule requirements and approved platform
+scope. Return a reviewed timer, ordered dependency gates, bounded start/stop
+policy and platform handoff. Keep the definition platform-neutral; AWS is the
+hosted implementation and local Docker is a portability proof. Qualification
+or deployment is not permission to enable a timer or run a source.
 
 ## Establish the runnable pipeline
 
-Read [data-operations](../data-operations/SKILL.md) for current delivery readiness,
-load contracts and operational evidence. Inspect the selected pipeline's current
-configuration, commands and deployed revision before changing it.
+Inspect the pipeline's checked configuration, commands and deployed revision.
+For new source work use [Data Onboarding](../data-onboarding/SKILL.md); for
+changed rules use [Refining Rules](../refining-rules/SKILL.md). Schedule only
+when the selected target is runnable and required qualification and
+[approval gates](../data-platform/SKILL.md#hard-stops) are met. Captured inputs
+do not authorize acquisition.
 
-- **New source or domain:** route through [data-profiling](../data-profiling/SKILL.md),
-  [data-quality](../data-quality/SKILL.md) and
-  [data-onboarding](../data-onboarding/SKILL.md). Build the entire declared
-  pipeline, including mastering and relationships; finish configuration before
-  onboarding tests and proving runs. Schedule only after required qualification
-  and approval/activation gates. Captured inputs do not authorize acquisition.
-- **Existing approved pipeline:** reuse its approved rules and qualification
-  when still applicable; check input availability, dependencies and current
-  execution compatibility. Changed rules follow
-  [refining-rules](../refining-rules/SKILL.md).
-- **Missing capability:** identify the exact unsupported operation and smallest
-  blocking behavior. Route engine/store work to
-  [mdm-engineering](../mdm-engineering/SKILL.md) or
-  [data-platform](../data-platform/SKILL.md); qualify that gap separately before
-  freezing the pipeline. State what remains unsupported; never invent a CLI.
+Name unsupported behavior and its owner before enabling a timer. Route
+engine or store gaps to [MDM Engineering](../mdm-engineering/SKILL.md) or
+[Data Platform](../data-platform/SKILL.md); do not invent commands.
 
 ## Keep execution ownership intact
 
-[Bookkeeping](../bookkeeping/SKILL.md) owns execution state, immutable run inputs,
-leases/fencing, checkpoints, retry/recovery and verified completion.
-[Change Journal](../change-journal/SKILL.md) owns published changes and delivery
-receipts. Use their normal interfaces and authorization. Platform task status
-alone is not verified pipeline completion.
+- [Data Operations](../data-operations/SKILL.md#decisions-artifacts-and-handoffs)
+  runs and recovers the authorized source and verifies stored results.
+- [Bookkeeping](../bookkeeping/SKILL.md#decisions-artifacts-and-handoffs)
+  owns run admission, frozen inputs, leases, checkpoints and completion.
+- [Change Journal](../change-journal/SKILL.md#decisions-artifacts-and-handoffs)
+  verifies durable delivery; the producer recovers its own pending intent.
+- [AWS and Snowflake Operations](../aws-snowflake-operations/SKILL.md) owns
+  hosted deploy and compute lifecycle. Orchestration supplies the scoped
+  timer/workflow policy and checks its platform readback.
 
-Use the existing control boundary to coalesce overlapping triggers into at most
-one pending run; preserve in-flight input pins. If that boundary cannot express
-the requested behavior, record and route the gap before enabling its timer.
-Do not build another queue, run ledger, checkpoint system or shutdown protocol.
-Configure dependency order and concurrency; keep independent healthy pipelines
-running when an affected pipeline or dependent is blocked.
+A disabled timer does not start new work and does not stop active work.
+Hold a failed dependency's consumers pending verified recovery; unrelated
+ready pipelines may proceed within their authorization. On restart hand
+the original run and pins to Data Operations and Bookkeeping; do not reset
+run state or replay delivery. Platform task status alone is not completion.
+
+Use existing admission for overlap coalescing (at most one pending run) and
+preserve in-flight pins. If unsupported, record the gap before enabling.
+Do not build a second queue, ledger, checkpoint or shutdown protocol.
 
 ## Configure before deployment
 
@@ -85,9 +87,10 @@ Step Functions and AWS lifecycle work.
 4. For removal/recreation, inventory exactly the timer/workflow/compute bindings
    being removed and retained captures, stores, receipts and secrets. Obtain the
    applicable destructive-action approval. Recreate from committed configuration
-   on the approved target, requalify and obtain activation approval before enabling.
-5. Report configuration/qualification/approval/activation separately. A green
-   syntax check or test does not switch anything on.
+   on the approved target and requalify.
+5. Keep the timer disabled until the operator authorizes switch-on for that
+   exact pipeline and schedule. Report configuration, qualification, approval,
+   and active state separately. Rules activation has its own approval gate.
 
 Choose the lowest total cost meeting configured deadlines and correctness.
 For resource/throughput decisions use
@@ -96,6 +99,5 @@ Use [production-support](../production-support/SKILL.md) for alerts, CPU/memory/
 analysis and holistic diagnosis. Monitoring and scheduling are ordinary platform
 jobs; AI investigations run only on alerts or scheduled reviews, with bounds.
 
-## Handshake
-
-Owns when and in what order a run starts; [data-operations](../data-operations/SKILL.md) owns what runs and how it recovers, and [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) the deploy. The table of who owns what and hands off to whom is [OWNERSHIP.md](../data-platform/OWNERSHIP.md).
+See [the ownership index](../data-platform/OWNERSHIP.md#the-contract) for
+adjacent inputs, outputs and handoffs.
