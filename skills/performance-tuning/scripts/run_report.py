@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Where a load's time went, from its state file alone: each subpipeline's seconds, documents and rate a delivery, the lanes' idle
-time and the seven wastes' signals, every figure measured in this run.
+"""Where a load's time went, from its state file alone: each subpipeline's seconds, documents and rate a delivery, each finish build's
+seconds and exit, the lanes' idle time and the seven wastes' signals, every figure measured in this run.
 
     run_report.py --run <RUN label> [--lanes N]       the state file `chain-<RUN>.log` in the load's logs folder (`LOGS`)
     run_report.py --file <state file> [--lanes N]
@@ -19,6 +19,8 @@ from pathlib import Path
 LINE = re.compile(r"^(\d\d-\d\d \d\d:\d\d:\d\d) ET (.*)$")
 DONE = re.compile(r"^(\S+) done: Done: (\d+) documents loaded, (\d+) already loaded before(?:, in (\d+) deliveries)?")
 TAKEN = re.compile(r"^(\S+) taken by lane (\S+)$")
+BUILD_START = re.compile(r"^(\S+) start$")
+BUILD_END = re.compile(r"^(\S+) rc=(-?\d+)$")
 SIGNS = ("refused", " failed", " stopped:")
 
 
@@ -32,6 +34,8 @@ def read(lines: list[str], lanes: int | None = None) -> dict:
     taken: dict[str, tuple[datetime, int]] = {}
     done: dict[str, tuple[datetime, int, int, int | None]] = {}
     signs: list[str] = []
+    started: dict[str, datetime] = {}
+    ended: dict[str, tuple[datetime, int]] = {}
     for line in lines:
         found = LINE.match(line)
         if not found:
@@ -44,6 +48,10 @@ def read(lines: list[str], lanes: int | None = None) -> dict:
             taken[m.group(1)] = (when, int(m.group(2)) if m.group(2).isdigit() else 0)
         elif m := DONE.match(text):
             done[m.group(1)] = (when, int(m.group(2)), int(m.group(3)), int(m.group(4)) if m.group(4) else None)
+        elif m := BUILD_START.match(text):
+            started[m.group(1)] = when
+        elif m := BUILD_END.match(text):
+            ended[m.group(1)] = (when, int(m.group(2)))
         elif any(sign in text for sign in SIGNS):
             signs.append(text)
     begin = begin or min((t for t, _ in taken.values()), default=end)
@@ -65,7 +73,9 @@ def read(lines: list[str], lanes: int | None = None) -> dict:
                                 "loaded no new document",
              "defects": signs + [f"{row['name']} loaded {row['new']} new documents" for row in finished if row["new"]],
              "waiting": f"{max(0, lanes * wall - busy)} lane seconds of {lanes * wall} held no subpipeline"}
-    return {"wall": wall, "lanes": lanes, "busy": busy, "idle": max(0, lanes * wall - busy), "subpipelines": rows,
+    finish = [{"name": name, "seconds": int(((ended[name][0] if name in ended else end) - start).total_seconds()),
+               "rc": ended[name][1] if name in ended else None} for name, start in started.items()]
+    return {"wall": wall, "lanes": lanes, "busy": busy, "idle": max(0, lanes * wall - busy), "subpipelines": rows, "finish": finish,
             "longest": rows[0]["name"] if rows else None, "wastes": waste}
 
 
@@ -75,6 +85,9 @@ def say(report: dict) -> str:
     for row in report["subpipelines"]:
         out.append(f"{row['seconds']:7d}  {row['waited']:6d}  {row['new']}/{row['already']}  {row['deliveries'] or '-'}  "
                    f"{row['seconds_a_delivery'] or '-'}  {row['name']}{' (running)' if row['running'] else ''}")
+    if report["finish"]:
+        out += ["", "seconds  exit  finish build"]
+        out += [f"{row['seconds']:7d}  {'running' if row['rc'] is None else row['rc']:>4}  {row['name']}" for row in report["finish"]]
     out += ["", *(f"{name}: {', '.join(value) if isinstance(value, list) else value}" for name, value in report["wastes"].items() if value)]
     return "\n".join(out)
 

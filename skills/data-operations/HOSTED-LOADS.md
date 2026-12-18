@@ -253,8 +253,8 @@ uses the AWS parameter.
 - **A dead run's wrapper that is still alive keeps waiting on the old execution**: stop it before starting again.
 - **A forced load reprocesses every document of every job**, so its time is the whole of the lanes: plan its window from the last forced run's
   longest chain.
-- **The finish brings the lookups up to date, then builds the derived tables (`silver derive`: a derived table may read masters that other loads make, so it waits for every load; the builds that share a partition run together a batch of companies at a time, and the finish starts one
-  worker process a core, as many as the memory free carries at half a gigabyte each), then the links tables, `master_binding` and `set_aside`.** The links build is three minutes; the lookups read only the masters that changed since the last build, and the first build after a reset reads every master. Verify the elapsed time and
+- **The finish runs three builds together, once every load is done: the lookups, the derived tables (`silver derive`: a derived table may read masters that other loads make; the builds that share a partition run together a batch of companies at a time, and the finish starts one
+  worker process a core, as many as the memory free carries at half a gigabyte each) and the links tables with `master_binding` and `set_aside`.** Each reads the stored records and writes tables of its own, so none waits for another; `run_report.py` gives each one's seconds and exit. The links build is three minutes; the lookups read only the masters that changed since the last build, and the first build after a reset reads every master. Verify the elapsed time and
   equivalent output on a comparable hosted store. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
   inside one database as one statement, never through Python; keep of each record only what the result reads.
 
