@@ -1,7 +1,7 @@
 # Two MDM fixes: a phone in international format, a creation date held to its registration date
 
 Type: task
-Status: open
+Status: resolved
 Priority: P2
 Blocked by: none
 Labels: wayfinder:task
