@@ -1,4 +1,4 @@
-"""Company facts load in eight parts that run in eight lanes at once: every dated folder, today's and any later one, is in
+"""Company facts load in eight parts: every dated folder, today's and any later one, is in
 exactly one part, so a split never leaves a delivery out or loads one twice."""
 
 import datetime
@@ -47,3 +47,11 @@ def test_every_dated_folder_is_in_exactly_one_part():
 
 def test_a_part_keeps_the_capture_run_the_whole_source_was_loaded_under():
     assert {one["capture_run"] for one in parts()} == {"fresh-v1-company-facts"}
+
+
+def test_the_parts_are_taken_one_after_another_because_they_share_a_source_and_target():
+    subpipelines = load_jobs.load_jobs()
+    names = {one["name"] for one in parts()}
+    first = sorted(names)[0]
+    assert load_jobs.ready(subpipelines, set(), set(), set(), len(subpipelines), among=names) == [first]
+    assert load_jobs.ready(subpipelines, set(), {first}, set(), len(subpipelines), among=names) == []

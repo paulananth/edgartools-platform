@@ -71,6 +71,11 @@ Use `load_jobs.py --closure --subpipelines <name>,...` to build the named load i
 `--closure` reads the load jobs file alone, so it needs no capture storage; `--list` lists the capture storage for each delivery's folders
 (a folder or `s3://` prefix), so it needs that storage readable.
 
+**One source and target runs one subpipeline at a time.** The scheduler (`ready` in `load_jobs.py`) takes no subpipeline whose source and
+target a running load already holds, since two loads of one pair write the same outputs. A pipeline split into subpipelines of one
+source and target is taken in turn by the lanes: the split makes each one shorter and restartable, never faster. Only subpipelines of
+different pairs run together, so a split that is to run in parallel needs a change to the scheduler first.
+
 ## Find the root cause, silently
 
 A step that fails, a reading that disagrees with another, a retry about to be the fix, or a surprising time: find the root
