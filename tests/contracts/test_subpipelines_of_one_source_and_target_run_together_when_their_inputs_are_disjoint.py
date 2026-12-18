@@ -76,3 +76,23 @@ def test_the_error_blocks_of_one_part_are_told_apart_by_its_capture_run(tmp_path
                    "$ bezalel load --source s --target t --capture-run r2 --workers 2\nboom two\n")
     text = load_jobs.errors_since(log, start, "s", "t", runs={"r2"})
     assert "boom two" in text and "boom one" not in text
+
+
+def listing(*runs):
+    """A `ps -Ao args` listing of loads of source `s` and target `t`, one for each capture run (None: a load that names none)."""
+    return "\n".join("python -c import sys; from bezalel.cli import main; sys.exit(main()) load --source s --target t --capture /c"
+                     + (f" --capture-run {run}" if run else "") for run in runs)
+
+
+def test_a_load_of_a_subpipeline_this_load_runs_is_not_an_outside_load():
+    own = [part("a", ["r1"])]
+    assert load_jobs.external_loads(own, listing("r1")) == set()
+    assert load_jobs.external_loads(own, listing("r1", "r9")) == {("s", "t")}
+    assert load_jobs.external_loads(own, listing(None)) == {("s", "t")}
+    assert load_jobs.external_loads([], listing("r1")) == {("s", "t")}
+
+
+def test_a_lane_is_held_by_each_subpipeline_this_load_runs_and_by_each_outside_load():
+    assert load_jobs.free_slots(4, own=2, outside=1) == 1
+    assert load_jobs.free_slots(4, own=0, outside=1) == 3
+    assert load_jobs.free_slots(4, own=3, outside=0) == 1
