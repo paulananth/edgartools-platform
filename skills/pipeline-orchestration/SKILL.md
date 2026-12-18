@@ -10,22 +10,20 @@ and when dispatch stops. Take the runnable target and readiness evidence from
 [Data Operations](../data-operations/SKILL.md#decisions-artifacts-and-handoffs),
 the frozen Rules and input identity, schedule requirements and approved platform
 scope. Return a reviewed timer, ordered dependency gates, bounded start/stop
-policy and platform handoff. Keep the definition platform-neutral; AWS is the
-hosted implementation and local Docker is a portability proof. Qualification
-or deployment is not permission to enable a timer or run a source.
+policy and platform handoff. Keep the definition platform-neutral.
 
 ## Establish the runnable pipeline
 
-Inspect the pipeline's checked configuration, commands and deployed revision.
-For new source work use [Data Onboarding](../data-onboarding/SKILL.md); for
-changed rules use [Refining Rules](../refining-rules/SKILL.md). Schedule only
-when the selected target is runnable and required qualification and
-[approval gates](../data-platform/SKILL.md#hard-stops) are met. Captured inputs
-do not authorize acquisition.
+Apply [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops)
+for approval, Rules activation, provider requests and credentials, and
+[Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops)
+for configuration-only work and public evidence. Qualification and deployment
+do not authorize a hosted run, provider request or timer switch-on.
 
-Name unsupported behavior and its owner before enabling a timer. Route
-engine or store gaps to [MDM Engineering](../mdm-engineering/SKILL.md) or
-[Data Platform](../data-platform/SKILL.md); do not invent commands.
+Inspect the selected configuration, commands and deployed revision.
+Route new sources to [Data Onboarding](../data-onboarding/SKILL.md) and
+changed Rules to [Refining Rules](../refining-rules/SKILL.md). If the target
+is not runnable, name the gap and owner; leave its timer disabled.
 
 ## Keep execution ownership intact
 
@@ -65,7 +63,8 @@ list is not a new executable schema:
   infrastructure launch retries from work retries so attempts do not multiply.
 - Resource profile, budget, telemetry references and approved platform binding.
   Keep business rules/source names out of orchestration logic.
-- Scoped deployment/removal inventory, authorization and retained durable assets.
+- Authorized deployment/removal scope, rollback target, retained evidence
+  and the owner who verifies the resulting platform state.
 
 A source-sequence wiring check is an offline configuration check, not a due-work
 selector or runtime readiness test. A load command processes a captured delivery;
@@ -75,12 +74,13 @@ Step Functions and AWS lifecycle work.
 
 ## Prove and operate
 
-1. Validate configuration references, acyclic dependency order and runnable
-   worker contracts. Test the selected platform definition offline where possible.
-2. Prove the same frozen configuration and retained input on local Docker and
-   AWS through their supported interfaces: start, verified completion, duplicate
-   trigger, affected failure isolation, bounded retry, stop and unchanged replay.
-   Reuse applicable evidence; do not claim an unrun platform is qualified.
+1. Check wiring and worker contracts offline. Follow [Testing](../testing/SKILL.md)
+   and obtain required scenario approval before implementing or running a new
+   scenario. Reuse matching evidence; qualify changed behavior on bounded,
+   disposable inputs and stores.
+2. Verify start, duplicate triggers, dependency failure, restart and stop for
+   the selected scope. Local Docker proof does not qualify hosted execution;
+   use the hosted path only with authorization for that proof.
 3. Check stop semantics on both the workflow and underlying compute. Disable
    future triggers first, then use supported owner/platform stop operations and
    confirm the scoped work actually stopped. Preserve durable recovery evidence.
@@ -88,9 +88,9 @@ Step Functions and AWS lifecycle work.
    being removed and retained captures, stores, receipts and secrets. Obtain the
    applicable destructive-action approval. Recreate from committed configuration
    on the approved target and requalify.
-5. Keep the timer disabled until the operator authorizes switch-on for that
-   exact pipeline and schedule. Report configuration, qualification, approval,
-   and active state separately. Rules activation has its own approval gate.
+5. Keep the timer disabled until the operator authorizes the exact switch-on.
+   Report definition check, lifecycle readback, approval and active state
+   separately. Neither platform completion nor delivery alone proves a load.
 
 Choose the lowest total cost meeting configured deadlines and correctness.
 For resource/throughput decisions use

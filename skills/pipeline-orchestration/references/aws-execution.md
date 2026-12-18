@@ -1,12 +1,10 @@
 # AWS execution and lifecycle
 
-Before AWS inspection or changes, read
-[aws-snowflake-operations](../../aws-snowflake-operations/SKILL.md) for current
-account, roles and retired targets. Verify deployed revision and existing
-machines first. No application deployment script is a supported
-workflow builder. Passive Terraform does not deploy runnable workflows/timers;
-use an approved committed workload script for that lifecycle. A missing builder
-is an implementation gap, not permission for an unrecorded manual rollout.
+Follow [AWS and Snowflake Operations](../../aws-snowflake-operations/SKILL.md)
+before any AWS command. Match the approved account, action and deployed
+revision. Plan and validation do not deploy a workflow or timer. Use the
+platform owner's committed deployment path; route a missing builder to its
+owner instead of rolling out manually.
 
 ## Efficient workflow shape
 
@@ -43,7 +41,7 @@ scheduler. See [schedule types](https://docs.aws.amazon.com/scheduler/latest/Use
 | One generic state machine; the data's own configuration (the load jobs file) names the work, and the definition names no step, lane or source | Many machines, each built by hand, drift: shared stages copied into several machines change apart, and many machines never run |
 | Every Task has `TimeoutSeconds` and `HeartbeatSeconds` | The language sets no timeout by default: a lost task waits forever |
 | Retries live in one place: the worker's own attempts. The state machine retries nothing, or only a dead worker (`States.HeartbeatTimeout`), once | A state-machine `Retry` on `States.TaskFailed` around a command that retries multiplies the attempts |
-| The task contract is the same locally and on AWS: an activity task here, an ECS `runTask.sync` there, the same input and the same command | Only the `Resource` changes, so the local run proves the definition |
+| Reuse the worker contract across local and hosted definitions | Local qualification cannot prove AWS integration, permissions or cancellation |
 | The image is pinned by commit, and the gate checks the running code is that commit | A machine left on a stale image gives a false positive |
 | Parallel work stays bounded inside the worker (its bundles, its workers); the machine runs only independent units in parallel | Many concurrent copies of one stage collide on the same files |
 | A failure in one parallel branch is caught there, so the others go on; the execution fails at the end | An inline `Map` stops every branch when one fails |
@@ -57,8 +55,9 @@ behaviour (check that with the TestState API or on AWS). Measured on it:
   failure as a Choice loop, not a `Map`.
 - boto3 reads its address from `AWS_ENDPOINT_URL_SFN` (the service's id), never `AWS_ENDPOINT_URL_STEPFUNCTIONS`; a
   wrong name sends the client to real AWS with the placeholder login. A test asserts the client's `endpoint_url`.
-- A long poll still held by a worker that was replaced takes the next task and loses it: the task times out on its
-  heartbeat. Make a new activity for each execution and delete the older ones, after checking nothing runs.
+- A replaced worker's long poll can take the next task and lose it on heartbeat
+  timeout. Use a fresh activity per execution; retire an older activity only
+  after checking no run uses it and obtaining authorization for exact removal.
 - `docker compose up` of one service reads every service's variables: set each the file requires before the first `up`.
 
 ## Evidence and release
@@ -68,8 +67,7 @@ resources; inspect diagnostics and the returned `result`, not just process exit.
 [ASL validation](https://docs.aws.amazon.com/cli/latest/reference/stepfunctions/validate-state-machine-definition.html)
 proves syntax, not IAM, data readiness, cancellation, idempotency or a real run.
 
-Before rollout, retain the rendered definition/configuration, selected image,
-scoped execution-role/access policy, lifecycle inventory and qualification plan.
-Use service-assumed restricted roles and the existing secret-reference mechanism.
-Readiness requires the normal worker/verifier and durable-receipt evidence from
-an authorized bounded run. Creating these skills does not deploy that run.
+Retain the rendered definition, selected image, approved scope and rollback
+references. Use [AWS access identities](../../aws-snowflake-operations/SKILL.md#access-identities-read-only-first)
+and configured secret references. Keep hosted readiness and completion with
+the [Data Operations evidence](../../data-operations/SKILL.md#decisions-artifacts-and-handoffs).
