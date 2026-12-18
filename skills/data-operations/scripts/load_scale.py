@@ -121,7 +121,8 @@ def once(run: str, apply: bool, clients: dict, database=read_database, say=print
     elif not apply:
         say(f"{at} database limit would go from {limit} to {new}: {why}")
     else:
-        version = load_limits.store(clients["ssm"], {**limits, "store_workers": new, "reason": why[:load_limits.REASON_CHARS]})
+        version = load_limits.store(lambda: clients["ssm"], {**limits, "store_workers": new, "reason": why[:load_limits.REASON_CHARS]},
+                                    f"ssm:{load_limits.PARAMETER}")
         raced = "" if int(version) == int(found[1]) + 1 else "; a change made meanwhile was overwritten: set it again"
         say(f"{at} database limit from {limit} to {new} (version {version}): {why}{raced}")
 

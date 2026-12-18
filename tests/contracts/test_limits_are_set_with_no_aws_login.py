@@ -35,6 +35,35 @@ def test_lowering_a_count_in_a_file_still_needs_a_reason(monkeypatch, tmp_path, 
     assert json.loads(file.read_text())["steps"] == {"big": 4}
 
 
-def test_the_limits_are_read_from_the_parameter_when_no_file_is_named(monkeypatch):
+def test_with_no_file_named_the_limits_go_through_the_aws_parameter(monkeypatch):
     monkeypatch.delenv("LOAD_LIMITS", raising=False)
-    assert load_limits.where() == f"ssm:{load_limits.PARAMETER}"
+    monkeypatch.setattr(load_limits, "jobs", lambda: STEPS)
+    monkeypatch.setattr(load_limits, "rules", lambda: (8, {"big": 2}))
+    puts = []
+
+    class Parameters:
+        def get_parameter(self, Name):
+            return {"Parameter": {"Value": "{}", "Version": 3}}
+
+        def put_parameter(self, **given):
+            puts.append(given)
+            return {"Version": 4}
+
+    assert load_limits.main(["set", "--step", "big=8"], client=lambda: Parameters()) == 0
+    assert puts[0]["Name"] == load_limits.PARAMETER
+    assert json.loads(puts[0]["Value"]) == {"steps": {"big": 8}}
+
+
+def test_a_named_parameter_is_written_through_its_client_even_when_a_file_is_named(monkeypatch, tmp_path):
+    monkeypatch.setenv("LOAD_LIMITS", str(tmp_path / "limits.json"))
+    puts = []
+
+    class Parameters:
+        def put_parameter(self, **given):
+            puts.append(given)
+            return {"Version": 7}
+
+    version = load_limits.store(lambda: Parameters(), {"steps": {"big": 8}}, "ssm:/the/limits")
+    assert version == "7"
+    assert puts[0]["Name"] == "/the/limits"
+    assert not (tmp_path / "limits.json").exists()
