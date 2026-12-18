@@ -377,3 +377,59 @@ def test_a_change_list_registered_after_its_builds_names_their_partitions_and_al
     assert derived.run(runtime, None, DatabaseSink(runtime), "pair_total")["pair_total"]["partitions"] == 0
     derived.run(runtime, None, DatabaseSink(runtime), "pair_total", every=True)
     assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
+
+
+def test_a_build_reads_at_most_fifty_partitions_at_once(silver):
+    """A partition's rows are held in memory while it is built: a company's facts weigh about 13 MB, so fifty hold the
+    worker under 1 GB and five hundred overran the loader container's 6 GB."""
+    from sqlalchemy import event
+
+    runtime = registered(silver, copy.deepcopy(SPEC))
+    sink = DatabaseSink(runtime)
+    land(sink, "pair_part", [{"pair_key": f"k{n:03d}", "line": line, "amount": Decimal("1")} for n in range(120) for line in (1, 2)])
+    asked = []
+    event.listen(runtime, "before_cursor_execute",
+                 lambda conn, cursor, statement, parameters, context, many: asked.append(
+                     len(parameters) if "pair_part" in statement and " IN " in statement.upper() else 0))
+    derived.run(runtime, None, sink, "pair_total", every=True)
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}  # the build is whole
+    assert 1 < max(asked) <= 50, f"one read held {max(asked)} partitions' rows"
+
+
+def test_a_build_that_stops_keeps_the_partitions_it_landed_and_the_next_build_does_the_rest(silver, monkeypatch):
+    """Each batch of partitions lands in its own transaction, so a stopped build loses only the batch it was in, and no
+    transaction waits for the rest of the build (the store ends a session idle in a transaction)."""
+    owner, runtime, role = silver
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    runtime = registered(silver, copy.deepcopy(SPEC))
+    sink = DatabaseSink(runtime)
+    monkeypatch.setattr(derived, "PARTITIONS", 1)
+    evaluate = derived.evaluate
+
+    def stops_at_b(*args, **kwargs):
+        if "b" in args[-1]:
+            raise RuntimeError("the build stopped")
+        yield from evaluate(*args, **kwargs)
+
+    monkeypatch.setattr(derived, "evaluate", stops_at_b)
+    with pytest.raises(RuntimeError):
+        derived.run(runtime, None, sink, "pair_total")
+    assert held(runtime) == {"a": Decimal("9")}  # a landed before b stopped the build
+    assert [partition for _, partition, _ in changes(runtime)[0]] == ["b", "c"]  # a's change row was consumed with it
+    monkeypatch.setattr(derived, "evaluate", evaluate)
+    derived.run(runtime, None, sink, "pair_total")
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
+    assert changes(runtime) == ([], 0)
+
+
+def test_a_full_rebuild_removes_a_partition_the_reads_no_longer_hold(silver):
+    owner, runtime, role = silver
+    for spec in ({**copy.deepcopy(PART), "load_mode": "snapshot"}, copy.deepcopy(SPEC)):
+        register(owner, spec, runtime_role=role)
+    sink = DatabaseSink(runtime)
+    land(sink, "pair_part", copy.deepcopy(ROWS))
+    derived.run(runtime, None, sink, "pair_total")
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
+    land(sink, "pair_part", [row for row in ROWS if row["pair_key"] != "b"])  # b is gone from the source
+    derived.run(runtime, None, sink, "pair_total", every=True)
+    assert held(runtime) == {"a": Decimal("9")}

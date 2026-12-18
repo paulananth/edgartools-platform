@@ -478,6 +478,33 @@ def test_the_same_rows_delivered_by_two_deliveries_at_once_land_once(stores):
     assert sum(r["inserted"] for r in results.values()) == 3  # each row landed once, whichever delivery got it
 
 
+def test_two_deliveries_changing_the_same_rows_in_opposite_orders_refuse_the_one_the_database_ends(stores):
+    """A deadlock between a delivery's updates and another merge's is refused in words ("deliver again"), and the other merge lands."""
+    import threading
+
+    owner, runtime = stores
+    silver.register(owner, visit_spec(load_mode="upsert"), runtime_role=RUNTIME)
+    sink = PostgresSink(runtime)
+    spec = sink.spec("visit")
+    sink.write(spec, visits()[:2])
+    other = runtime.connect()
+    other_tx = other.begin()
+    other.execute(text('UPDATE silver."visit" SET amount = 20 WHERE visit_id = 2'))  # the other merge holds row 2
+    changed = visits((1, "amount", "11"), (2, "amount", "12"))[:2]
+    results = {}
+    delivery = threading.Thread(target=_deliver, args=(sink, spec, changed, results, "a"))
+    delivery.start()
+    try:
+        assert _waits_on_a_lock(runtime, "UPDATE silver"), "the delivery did not wait for the row the other merge holds"
+        other.execute(text('UPDATE silver."visit" SET amount = 21 WHERE visit_id = 1'))  # it reaches for row 1, which the delivery holds
+        other_tx.commit()
+    finally:
+        other.close()
+        delivery.join(30)
+    assert isinstance(results["a"], Blocked) and "deliver again" in str(results["a"])
+    assert table(runtime)[1]["amount"] == 21 and table(runtime)[2]["amount"] == 20  # the other merge's rows stand
+
+
 def _many_visits(count):
     return [{"visit_id": n, "member_id": "a", "amount": "1", "visited_on": "2026-10-01", "tags": None} for n in range(1, count + 1)]
 

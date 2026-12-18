@@ -67,3 +67,15 @@ def test_a_named_parameter_is_written_through_its_client_even_when_a_file_is_nam
     assert version == "7"
     assert puts[0]["Name"] == "/the/limits"
     assert not (tmp_path / "limits.json").exists()
+
+
+def test_a_step_the_load_jobs_no_longer_name_is_ignored_and_said_not_a_refusal_of_every_limit(monkeypatch, tmp_path, capsys):
+    file = tmp_path / "limits.json"
+    file.write_text(json.dumps({"steps": {"big": 8, "gone": 16}, "store_workers": 16}))
+    held = load_limits.parse(file.read_text(), STEPS)
+    assert held["store_workers"] == 16 and held["steps"] == {"big": 8}
+    assert "gone" in load_limits.said(held) and "no such subpipeline" in load_limits.said(held)
+    assert run(["set", "--store-workers", "32"], monkeypatch, file) == 0  # the stale name does not refuse a change, and the change drops it
+    assert json.loads(file.read_text()) == {"steps": {"big": 8}, "store_workers": 32}
+    assert "dropped gone" in capsys.readouterr().out
+    assert run(["set", "--unset-step", "gone"], monkeypatch, file) == 0  # a name already gone is no error

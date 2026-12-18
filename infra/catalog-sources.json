@@ -1,19 +1,9 @@
 {
   "sources": [
     {
-      "variable": "MDM_DATABASE_URL",
+      "variable": "DATA_DATABASE_URL",
       "role": "discovery_reader",
-      "store": "mdm"
-    },
-    {
-      "variable": "RDM_DATABASE_URL",
-      "role": "discovery_reader",
-      "store": "rdm"
-    },
-    {
-      "variable": "SILVER_DATABASE_URL",
-      "role": "discovery_reader",
-      "store": "silver"
+      "stores": ["mdm", "rdm", "silver"]
     }
   ]
 }

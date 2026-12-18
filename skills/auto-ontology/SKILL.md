@@ -17,37 +17,18 @@ The reference release is v1.4.0. Read upstream skills and docs at that tag, neve
 
 ## Source scope and repeatable sync
 
-Apply [Final exposable tables](../data-platform/FINAL-TABLES.md) before any sync:
-only configured final master and silver outputs may enter AutoOntology.
-The same authoritative table list controls managed mirrors and its eligibility
-is projected to OpenMetadata. This narrows the store-level scope below.
-The existing schema-scoped source config and helpers do not yet enforce this
-table boundary; stop ingestion until exact reader grants and imported-table
-identity checks are qualified. Existing sampling authorization covers only
-eligible tables; it does not authorize internal tables.
+AutoOntology reads every table and view of the stores it imports (operator, 2026-12-18: "all 126, no exceptions"): the exposure
+list, a DQ check or a certification no longer narrows it. The reader's tables are read from the database at each provisioning, so a
+table added later is readable after the next one. Sampling authorization covers all of them.
 
-Resolve the configured exposure tag and its approved table assignments from
-the same requirements/mapping version the mirror workflow uses. Only explicit,
-approved assignments select a table; absent, pending, declined or stale
-assignments and an empty selection never widen to a schema. Map selected
-assets to exact physical source tables before granting reads or starting
-ingestion. Data-class, layer and certification labels do not substitute for
-the exposure tag. Manual OpenMetadata tags cannot expand configuration.
-
-Compare imported table identities and effective SELECT privileges against
-that exact tagged set, not only store membership or counts. On unexpected
-tables or tag removal, stop further ingestion/compilation for the affected
-scope and report remaining imported state and grants. Do not claim a tag
-change deletes imported data or embeddings; any cleanup retains its normal
-authorization and ownership checks. Keep generic selection and verification
-helpers in this skill's `scripts/` or the application package; `infra/` only
-wires the deployment. Existing schema-scoped helpers remain unqualified for
-tag-based selection until the exact-table enforcement is implemented.
+Compare the imported table identities and the reader's effective SELECT privileges against the stores' relations, not only counts.
+An imported table outside the stores' schemas, such as an extension's own views, is unexpected: stop compilation for it and report it.
+Keep generic selection and verification helpers in this skill's `scripts/` or the application package; `infra/` only wires the deployment.
 
 **AutoOntology imports only MDM, RDM and Silver. Nothing else.** Rules,
 Bookkeeping, Change Journal, raw captures, provider endpoints, Snowflake Gold
 and OpenMetadata itself are excluded. The complete source list is
-`infra/catalog-sources.json`; the same code handles each entry. The verifier
+`infra/catalog-sources.json`; one entry is one database with one reader login and names the stores (schemas of that database) it reads. The verifier
 requires the private reader file, active connection strings and imported
 catalog database list to match that list exactly.
 
@@ -55,13 +36,10 @@ The operator has authorized stored-value sampling and NVIDIA inference for
 these three stores. Apply that standing authorization on subsequent syncs.
 Keep generated concepts as proposals until reviewed.
 
-Use one SELECT-only source login for the stores, holding CONNECT on each store's database and SELECT on exactly the exposure list's tables of
-that store that state a DQ Check or a review of their profile (`dq_review`) (a store with none gets no login and no connection; a local test store without TLS needs `--plain-loopback`) (`destination/authorised_data_sharing.yaml`), granted table by table; each store's URL in `reader.env` names that login and its own database. Never a schema-wide or future-table grant, since a draft or control table in the same
-schema would then be readable. The provisioning command proves the effective grants against the list (an extension's own views, such as
-the statement statistics, are not counted). A reader file left by an earlier deployment that names another instance is set aside, kept,
-not adopted. With `--certified` the reader holds only the tables a source's Certified entry signs off (inside the ceiling): a table whose
-certification is withdrawn is revoked on the next run, which reports it as `revoked`; reads stop at once, and what AutoOntology imported of it stays
-until its catalog is reset. The role says what it can still read, so a lost reader file does not stop the revoking. A missing reader is provisioned by
+Use one SELECT-only source login for the database, holding CONNECT and SELECT on every relation of each store (a schema) its source names
+(a local test store without TLS needs `--plain-loopback`), granted table by table, never a schema-wide or future-table grant. The provisioning
+command proves the effective grants against the stores' relations (an extension's own views, such as the statement statistics, are not
+counted). A reader file left by an earlier deployment that names another instance is set aside, kept, not adopted. A missing reader is provisioned by
 the committed script through the original private migration-role file; it is
 not a reason to ask for sampling authorization again or give AutoOntology a
 worker/owner login. Existing application accounts and grants are preserved.
@@ -78,7 +56,7 @@ environment alone does not protect server-side storage.
 ```bash
 CATALOG_OWNER_ENV="$HOME/.local/share/edgartools/hosted-prod/owner.env" \
   bash infra/scripts/catalog-services.sh sync-auto
-uv run --no-project --with 'psycopg[binary]' python <SKILL_DIR>/scripts/catalog-auto-verify.py \
+uv run --no-project --with 'psycopg[binary]' --with pyyaml python <SKILL_DIR>/scripts/catalog-auto-verify.py \
   --config <deployment-source-config> \
   --auto-env ../auto-ontology/.env \
   --reader-env "$HOME/.local/share/edgartools/auto-ontology/reader.env"
@@ -206,3 +184,12 @@ expected query and rows. A synthetic stream fixture tests the client only; it
 does not prove that live SQL ran or returned those rows.
 
 Treat generated concepts, joins, and SQL attributes as proposals until reviewed against repository definitions and evidence. Preserve provenance and relationship direction. Do not publish AutoOntology edits into OpenMetadata or rules automatically; route an approved business-definition change through its owning repository rules and existing publisher.
+
+## Lessons
+
+- **The reader's count is not the catalog's count.** Problem: the verifier passed on 14 tables, 11 of them the instance's own extension views, and the reader's read-back called that "the exposure list". Root cause: PostgreSQL grants an extension's views to every login, and both checks counted every readable relation. Fix: the checks count the stores' schemas only and the verifier reports the rest as `outside_the_stores`. Lesson: compare names to the expected set, never a count to a count.
+- **The owner login cannot revoke on a schema it does not own.** The hosted instance's extension schemas belong to its platform role; `REVOKE` by another login only warns and changes nothing. Read the grants back after any revoke before trusting it.
+- **A store's schemas share one database.** One source is one database and one login; it names its stores (`stores`), and the relations come from the database at each provisioning, so a table added later is readable after the next one.
+- **A script that holds a connection URL catches its errors and prints the error's type.** A driver's traceback quotes the URL, password included.
+- **Remove a catalog database through the ingestion service** (`POST /ingest/delete?database_name=<name>`, 202), not the connection route: a database that came from an import has no connection, so the connection route answers 404.
+
