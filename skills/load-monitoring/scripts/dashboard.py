@@ -106,7 +106,7 @@ def table(title: str, description: str, targets: list[dict], rename: dict, y: in
           merge: bool = True) -> dict:
     """A table of instant readings: the scrape's own labels and the time are hidden, the rest renamed for the operator."""
     hidden = {"Time": True, "__name__": True, "state": True, "instance": True, "job": True, "Value": not merge}
-    subpipelines_ = ([{"id": "merge", "options": {}}] if merge else []) + [
+    subpipelines_ = ([{"id": "joinByField", "options": {"byField": "subpipeline", "mode": "outer"}}] if merge else []) + [
         {"id": "organize", "options": {"excludeByName": hidden, "renameByName": rename}}]
     return {"type": "table", "title": title, "description": description, "datasource": SOURCE,
             "gridPos": {"h": 10, "w": w, "x": x, "y": y}, "targets": targets, "transformations": subpipelines_,
@@ -127,13 +127,19 @@ def running_table() -> dict:
              ("load_subpipeline_cpu_percent", "CPU %"), ("load_subpipeline_memory_mb", "Memory MB"), ("load_subpipeline_rows_per_minute", "Rows/min"),
              ("load_subpipeline_cause", "Why")]
     targets = [target(subpipeline_series(e), chr(65 + i), fmt="table", instant=True) for i, (e, _) in enumerate(exprs)]
-    rename = {f"Value #{chr(65 + i)}": name for i, (_, name) in enumerate(exprs)}
-    rename.update({"lane": "Lane", "subpipeline": "Subpipeline"})
-    return table("Running now", "Each running subpipeline. Attempt 2 or more means a restart. Log age turns amber at ten minutes and "
+    rename = {f"Value #{chr(65 + i)}": name for i, (_, name) in enumerate(exprs[:-1])}
+    rename.update({"lane": "Lane", "subpipeline": "Subpipeline", "cause": "Why"})
+    panel = table("Running now", "Each running subpipeline. Attempt 2 or more means a restart. Log age turns amber at ten minutes and "
                  "red at twenty: the first sign of a stall. A subpipeline with no CPU, no session of its own working and a silent log is stalled. Why is the last of the subpipeline's five whys.",
                  targets, rename, LANES_Y_AFTER, 0, 14,
                  [colored("Log age min", steps((None, d.GREEN), (d.LOG_AGE_MINUTES[0], d.AMBER), (d.LOG_AGE_MINUTES[1], d.RED))),
                   colored("Attempt", steps((None, d.GREEN), (2, d.AMBER)))])
+    # The join suffixes each reading's own lane and where columns with its position: one row a subpipeline keeps the first.
+    options = panel["transformations"][-1]["options"]
+    options["excludeByName"].update({f"{label} {n}": True for label in ("lane", "where") for n in range(2, len(exprs) + 1)})
+    options["renameByName"].update({"lane 1": "Lane", "where 1": "where"})
+    options["excludeByName"][f"Value #{chr(64 + len(exprs))}"] = True  # the cause's own value is always 1: its label is the column
+    return panel
 
 
 def waiting_table() -> dict:
