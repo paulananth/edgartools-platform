@@ -68,6 +68,8 @@ both sides of these handoffs.
 A **load** covers its source **pipelines**. A **subpipeline** is one source and target that a lane can take, listed under
 `subpipelines` in `rules/load-jobs.yaml`. A subpipeline runs one or more **steps** declared in `source.yaml`, such as `source.read`.
 Use `load_jobs.py --closure --subpipelines <name>,...` to build the named load input. The Step Functions input field is `steps`.
+`--closure` reads the load jobs file alone, so it needs no capture storage; `--list` lists the capture storage for each delivery's folders
+(a folder or `s3://` prefix), so it needs that storage readable.
 
 ## Find the root cause, silently
 

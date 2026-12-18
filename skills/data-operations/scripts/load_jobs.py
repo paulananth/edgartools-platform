@@ -201,13 +201,17 @@ def jobs_file(path: Path = RULES / "load-jobs.yaml") -> dict:
     return files.combined(path)
 
 
+def defined(chain: dict) -> list[dict]:
+    """The subpipelines as the load jobs file states them: names and waits, with no input resolved and no capture storage read."""
+    return chain["subpipelines"] if "subpipelines" in chain else chain["steps"]
+
+
 def load_jobs(path: Path = RULES / "load-jobs.yaml", sources: Path = RULES.parent / "sources") -> list[dict]:
     """The configured subpipelines with the file's defaults and each one's resolved deliveries."""
     chain = jobs_file(path)
-    definitions = chain["subpipelines"] if "subpipelines" in chain else chain["steps"]
     defaults = chain.get("defaults") or {}
     subpipelines = [resolve_input({**defaults, "capture_run": f"{chain['capture_label']}-{definition['name']}", **definition}, sources)
-                    for definition in definitions]
+                    for definition in defined(chain)]
     for place, delivery in enumerate(one for subpipeline in subpipelines for one in subpipeline.get("deliveries", ())):
         delivery["position"] = place  # a forced load's revision ends with it: each delivery publishes its own
     for subpipeline in subpipelines:
@@ -2493,6 +2497,12 @@ def main() -> int:
             print("--force goes with loads (the whole run, --lane, --only or --auto): the rest has no document to force", file=sys.stderr)
             return 2
         os.environ[FORCE] = forced_at()
+    if args.closure:  # a configuration check: the file alone, never the capture storage that resolving the inputs lists
+        if not args.subpipelines:
+            print("--closure names its subpipelines with --subpipelines", file=sys.stderr)
+            return 2
+        print(json.dumps({"steps": with_waits(defined(jobs_file()), args.subpipelines.split(","))}))
+        return 0
     subpipelines = clamped(load_jobs(), args.capacity)
     names = [subpipeline["name"] for subpipeline in subpipelines]
     for chosen in (args.start, args.only):
@@ -2505,12 +2515,6 @@ def main() -> int:
         return 2
     if args.lane_count:
         print(len(lanes))
-        return 0
-    if args.closure:
-        if not args.subpipelines:
-            print("--closure names its subpipelines with --subpipelines", file=sys.stderr)
-            return 2
-        print(json.dumps({"steps": with_waits(subpipelines, args.subpipelines.split(","))}))
         return 0
     if args.list:
         for subpipeline in subpipelines:
