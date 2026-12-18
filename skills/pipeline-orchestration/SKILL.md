@@ -20,10 +20,10 @@ timer switch-on.
    required dependencies, schedule and authorized platform scope. Route missing
    readiness to Data Operations, a new source to [Data Onboarding](../data-onboarding/SKILL.md)
    and changed Rules to [Refining Rules](../refining-rules/SKILL.md).
-2. **Check dependency order.** In the assembled checkout's Python environment,
-   run `python skills/data-operations/scripts/load_jobs.py --list` to find
+2. **Check dependency order.** Follow the [Data Operations invocation](../data-operations/HOSTED-LOADS.md#check-a-loads-prerequisites-without-loading-it-read-only).
+   Run `python <data-operations skill>/scripts/load_jobs.py --list` to find
    configured names. Check the declared waits for missing names or cycles, then
-   run `python skills/data-operations/scripts/load_jobs.py --closure --subpipelines <names>`
+   run `python <data-operations skill>/scripts/load_jobs.py --closure --subpipelines <names>`
    (comma-separated names). The `steps` JSON lists the selected work and its
    prerequisites in order. This is offline configuration, not readiness,
    a due-work decision or authority to start.
