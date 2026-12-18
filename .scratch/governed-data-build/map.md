@@ -19,6 +19,10 @@ Any dataset that enters through Bezalel becomes a Governed Dataset in OpenMetada
 
 - A table exposed to AutoOntology must state a DQ Check (operator, 2026-12-14; "Hold the tested ones, list the rest"): the exposure manifest counts each table's checks, AutoOntology's connection holds the tested tables and its configure report lists the rest. Measured on the assembled exposure list: 99 tables, 22 silver tables tested, 74 silver, 2 MDM and `published_code` not. AutoOntology should hold all Gold (operator): Gold is 116 views (96 facts, 21 with a test; 20 dimensions, calendar, base, detail and code-set views with none); the manifest still names mirror tables, not Gold views, so reading Gold is a separate step.
 - A mastered kind's identifier limits are not DQ Checks (operator, 2026-12-14: "A", over a way for the merge to report a result for them): the merge enforces them and sends a master that breaks one to review, no load reports a result for them, so the catalog holds no case for them. The inventory states each limit under its kind.
+- [The Certified entry, its checks and its report](issues/05-certified-entry-and-checks.md): a Certified dataset's rule with no result fails the check and the load stays green; adding it to AutoOntology's reads is deferred to ticket 07
+- [The inventory every destination reads](issues/06-the-inventory.md): the inventory holds the mastered kinds, sources and silver tables, and the catalog plan reads owners and Certified tables from it
+- [The profiler reads any supported database](issues/13-profiler-reads-any-database.md): proved on PostgreSQL and MySQL with the same invented tables
+
 ## Not yet specified
 
 - The six core silver tables (`silver/` beside the sources) are a dataset named `core`, owned by `silver/owner.yaml`, with a catalog entry each; none has a DQ rule yet, since a rule needs a loaded master set to count on.

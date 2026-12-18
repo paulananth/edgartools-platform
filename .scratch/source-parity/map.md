@@ -11,6 +11,7 @@ Skills: data-onboarding, data-operations (INSTALL-SOURCE, PROVIDERS). Execution 
 ## Decisions so far
 
 - Sources already at standard: sec.filing (AWS run pending) and sec.ipo (silver, daily folders); no ticket.
+- [A CUSIP is processed and stored, and masked wherever a user sees it](issues/29-mask-licensed-identifiers-for-users.md): stored in full, masked wherever a user sees it; direct mirror reads deferred to ticket 36
 
 ## Not yet specified
 
