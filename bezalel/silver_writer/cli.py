@@ -49,7 +49,8 @@ def _handle(args):
             print("\n".join(map(str, build_order({path: spec_file(path, None) for path in args.specs}))))
             return 0
         elif args.silver_command == "created":
-            result = database.created(engine("silver"), spec_file(args.spec, args.part))
+            store = engine("silver")
+            result = [database.created(store, spec_file(path, args.part)) for path in args.specs]
         elif args.silver_command == "derive":
             from bezalel.workers import silver_derive
 
@@ -112,8 +113,8 @@ def _commands(parser):
     ordered = commands.add_parser("order", help="The spec files in the order to register them: each after those its build reads")
     ordered.add_argument("specs", type=Path, nargs="+", help="Spec files (JSON or YAML)")
     ordered.set_defaults(handler=_handle)
-    created = commands.add_parser("created", help="Whether a spec's silver table is in the store, with that spec")
-    created.add_argument("spec", type=Path, help="A spec file (JSON or YAML), or a findings.yaml with --part")
+    created = commands.add_parser("created", help="Whether each spec's silver table is in the store, with that spec (one answer each)")
+    created.add_argument("specs", type=Path, nargs="+", help="Spec files (JSON or YAML), or findings.yaml files with --part")
     created.add_argument("--part", help="The part whose silver spec to use, when the file is a findings.yaml")
     created.set_defaults(handler=_handle)
     landed = commands.add_parser("land", help="Write a part's rows into its silver table")

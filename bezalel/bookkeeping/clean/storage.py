@@ -259,7 +259,7 @@ def runs(engine, limit, *, state=None):
         ("run_id", "state", "created_at", "completed_at", "expected_count", "summary")),
         *(json_text(engine, table.c.submission, key).label(key) for key in ("kind", "name", "target")))
     if state is not None:
-        statement = statement.where(table.c.state == state)
+        statement = statement.where(table.c.state.in_([state] if isinstance(state, str) else state))
     statement = statement.order_by(table.c.created_at.desc(), table.c.run_id).limit(limit)
     with engine.connect() as conn:
         return rows(conn, statement)

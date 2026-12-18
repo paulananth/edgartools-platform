@@ -249,7 +249,7 @@ Every step says what differs for each target.
   only in its links, words, load mode or DQ checks is recorded over the held one; any other changed
   spec is refused for a registered table: register it as a new table.
   `bezalel load` creates no table: it checks each table it writes
-  (`silver created <spec>`, with the runtime login) and stops when one is missing
+  (`silver created <spec>...`, one answer for each spec, with the runtime login) and stops when one is missing
   or holds another spec. Register a new source's tables once, before its first load.
   MySQL uses the same spec, and stages a delivery in a table named from the spec's shape and made at registration, so a MySQL
   store registers its specs again when the shape definition changes: a load issues no DDL. A store `silver register` refuses runs on

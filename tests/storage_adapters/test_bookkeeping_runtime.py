@@ -570,6 +570,8 @@ def test_a_run_at_grain_run_refused_for_good_is_abandoned_and_never_worked_again
     assert run["state"] == "abandoned" and "contradictory publications" in run["checks"]["abandoned"]
     assert run_id in {str(r["run_id"]) for r in book.runs(state="abandoned")}
     assert run_id not in {str(r["run_id"]) for r in book.runs(state="running")}
+    assert run_id in {str(r["run_id"]) for r in book.runs(state=["running", "abandoned"])}  # one listing for several states
+    assert run_id not in {str(r["run_id"]) for r in book.runs(state=["running", "waiting"])}
     count = len(worked)
     with pytest.raises(Blocked, match="abandoned"):
         local.work_run(book, run_id, modules={book.profile: copy})

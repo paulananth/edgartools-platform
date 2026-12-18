@@ -163,8 +163,8 @@ class Loader:
         anything is submitted, naming every table that is not, not the first. A load creates no table: tables are
         created once, when the store is set up."""
         refused = []
-        for spec in specs:
-            held = json.loads(self.commands("worker", "silver", "created", str(spec)))
+        answers = json.loads(self.commands("worker", "silver", "created", *(str(spec) for spec in specs)))  # one command for all
+        for spec, held in zip(specs, answers):
             if not held["created"] or not held["same"]:
                 state = "holds another spec than" if held["created"] else "is not in the store for"
                 refused.append(f"silver.{held['table']} {state} {spec.name}")
@@ -175,8 +175,10 @@ class Loader:
                 "--runtime-role <runtime login>)")
         return [spec.name for spec in specs]
 
-    def mine(self, state: str) -> list[dict]:
-        listed = json.loads(self.commands("worker", "bookkeeping", "runs", "--state", state, "--limit", "1000"))
+    def mine(self, *states: str) -> list[dict]:
+        """This source and target's runs in any of the states, from one listing."""
+        listed = json.loads(self.commands("worker", "bookkeeping", "runs", *(a for state in states for a in ("--state", state)),
+                                          "--limit", "1000"))
         return [r for r in listed if (r.get("name"), r.get("target")) == (self.source, self.target)]
 
     def runtime(self, profile: str) -> str:
@@ -194,7 +196,8 @@ class Loader:
         new run."""
         active = digest(self.reading)[:12]  # the version a run of the files as they are would carry
         left = {}
-        for run in self.mine("blocked"):
+        found = self.mine("blocked", *OPEN)
+        for run in (r for r in found if r["state"] == "blocked"):
             version = self.commands.status(str(run["run_id"]))["run"]["submission"].get("rule_version")
             if version == active:
                 raise RunStopped(f"Run {run['run_id']} of {self.source} {self.target} is blocked: read "
@@ -202,7 +205,7 @@ class Loader:
                                  "before loading more")
             left[str(run["run_id"])] = f"blocked under other rules ({version})"
         unfinished = []
-        for run in sorted((r for state in OPEN for r in self.mine(state)), key=lambda r: str(r["created_at"])):
+        for run in sorted((r for r in found if r["state"] in OPEN), key=lambda r: str(r["created_at"])):
             held = self.commands.status(str(run["run_id"]))["run"]
             pinned = held.get("runtimes") or {}
             other = sorted(p for p, digest in pinned.items() if digest != self.runtime(p))
