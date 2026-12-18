@@ -658,11 +658,102 @@ subpipelines:
   target: silver
   minutes: 60
   attempts: 3
-- name: company-facts
+  # The source's folders in eight parts of about the same documents: eight lanes at once, two workers each. Each keeps the capture
+  # run `fresh-v1-company-facts`, so a delivery loaded before the parts existed stays loaded.
+- name: company-facts-part-1
   priority: 2
   source: sec.company-facts
   target: silver
-  workers: 4
+  capture_run: fresh-v1-company-facts
+  input:
+  - cohort-json
+  - early-years
+  - 2017-01-to-03
+  workers: 2
+  bundles: 1
+  minutes: 240
+  attempts: 4
+- name: company-facts-part-2
+  priority: 2
+  source: sec.company-facts
+  target: silver
+  capture_run: fresh-v1-company-facts
+  input:
+  - 2017-04
+  - 2017-05-days-01-09
+  workers: 2
+  bundles: 1
+  minutes: 240
+  attempts: 4
+- name: company-facts-part-3
+  priority: 2
+  source: sec.company-facts
+  target: silver
+  capture_run: fresh-v1-company-facts
+  input:
+  - 2017-05-days-10-31
+  - 2017-06
+  workers: 2
+  bundles: 1
+  minutes: 240
+  attempts: 4
+- name: company-facts-part-4
+  priority: 2
+  source: sec.company-facts
+  target: silver
+  capture_run: fresh-v1-company-facts
+  input:
+  - 2017-07
+  - 2017-08-days-01-09
+  workers: 2
+  bundles: 1
+  minutes: 240
+  attempts: 4
+- name: company-facts-part-5
+  priority: 2
+  source: sec.company-facts
+  target: silver
+  capture_run: fresh-v1-company-facts
+  input:
+  - 2017-08-days-10-31
+  - 2017-09
+  - 2017-10
+  workers: 2
+  bundles: 1
+  minutes: 240
+  attempts: 4
+- name: company-facts-part-6
+  priority: 2
+  source: sec.company-facts
+  target: silver
+  capture_run: fresh-v1-company-facts
+  input:
+  - 2017-11-days-01-09
+  workers: 2
+  bundles: 1
+  minutes: 240
+  attempts: 4
+- name: company-facts-part-7
+  priority: 2
+  source: sec.company-facts
+  target: silver
+  capture_run: fresh-v1-company-facts
+  input:
+  - 2017-11-days-10-31
+  - 2017-12
+  workers: 2
+  bundles: 1
+  minutes: 240
+  attempts: 4
+- name: company-facts-part-8
+  priority: 2
+  source: sec.company-facts
+  target: silver
+  capture_run: fresh-v1-company-facts
+  input:
+  - 2018-2019
+  - 2020-onward
+  workers: 2
   bundles: 1
   minutes: 240
   attempts: 4
