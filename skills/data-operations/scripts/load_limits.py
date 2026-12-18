@@ -38,8 +38,8 @@ SCALARS = {"store_workers": ("the database's workers", "store {}"), "lanes": ("t
 
 
 def parse(text: str, steps: list[dict]) -> dict:
-    """The limits a value states, or a ValueError naming what is wrong: an unknown key, subpipeline or lane, or a count that is no
-    positive whole number."""
+    """The limits a value states, or a ValueError naming what is wrong: an unknown key or lane, or a count that is no positive whole
+    number. A limit of a subpipeline the load jobs no longer name is left out and listed under `ignored`."""
     try:
         held = json.loads(text)
     except ValueError:
@@ -61,9 +61,11 @@ def parse(text: str, steps: list[dict]) -> dict:
         raise ValueError("steps is not an object of subpipeline names and counts")
     names = {step["name"] for step in steps}
     for name, value in by_step.items():
-        if name not in names:
-            raise ValueError(f"no subpipeline named {name}")
         count(value, f"the workers of {name}")
+    if gone := sorted(set(by_step) - names):  # a subpipeline the load jobs no longer name (renamed, split): its limit is dropped, the rest stand
+        held = {**held, "steps": {name: value for name, value in by_step.items() if name in names}, "ignored": gone}
+        if not held["steps"]:
+            del held["steps"]
     paused = held.get("paused_lanes", [])
     if not isinstance(paused, list) or not all(isinstance(lane, str) for lane in paused):
         raise ValueError("paused_lanes is not a list of lane names")
@@ -85,6 +87,8 @@ def said(limits: dict) -> str:
         parts.append(f"paused lanes {', '.join(sorted(limits['paused_lanes']))}")
     if limits.get("drain"):
         parts.append("draining")
+    if limits.get("ignored"):
+        parts.append(f"ignored {', '.join(limits['ignored'])} (no such subpipeline)")
     stated = "; ".join(parts) or "the load jobs file's own"
     return f"{stated} (reason: {' '.join(limits['reason'].split())})" if limits.get("reason") else stated
 
@@ -144,6 +148,7 @@ def changed(limits: dict, args) -> dict:
     """The limits after the changes a `set` command names."""
     new = {} if args.clear else dict(limits)
     new.pop("reason", None)  # a reason is of one change
+    new.pop("ignored", None)  # a limit that named no subpipeline is not carried into the next value
     for key in SCALARS:
         if getattr(args, key) is not None:
             new[key] = getattr(args, key)
@@ -237,11 +242,13 @@ def main(argv: list[str] | None = None, client=parameters) -> int:
         return 1
     value, version = found
     if args.command == "show":
-        print(f"version {version}: {value}")
+        print(f"version {version} ({'the AWS parameter ' + source[4:] if source.startswith('ssm:') else source}): {value}")
         return 0
     try:
         try:
             limits = parse(value, jobs())
+            if limits.get("ignored"):
+                print(f"dropped {', '.join(limits['ignored'])} from the limits: no such subpipeline")
         except ValueError:
             if not args.clear:
                 raise
