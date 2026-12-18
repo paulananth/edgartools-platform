@@ -47,4 +47,6 @@ def test_running_now_shows_why_once_as_the_cause_text():
     panel = next(p for p in dashboard.build()["panels"] if p["title"] == "Running now")
     organize = panel["transformations"][-1]["options"]
     shown = [name for key, name in organize["renameByName"].items() if not organize["excludeByName"].get(key)]
+    cause_value = f"Value #{chr(64 + len(panel['targets']))}"  # the cause is the last query of the table
     assert shown.count("Why") == 1 and organize["renameByName"]["cause"] == "Why"
+    assert organize["excludeByName"][cause_value] is True

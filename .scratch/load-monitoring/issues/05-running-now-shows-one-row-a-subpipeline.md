@@ -17,4 +17,5 @@ Read on the live board with the browse skill: nine rows, one value each.
 - [x] The table joins its readings on the subpipeline, keeps the first Lane and where, shows Why once as the cause text (`dashboard.py`) (2026-12-17 21:28 ET)
 - [x] Read live after `monitoring.py up --run local-20261217`: one row for company-facts-part-1, headers Subpipeline, Lane, where, Attempt, Workers, Elapsed min, Bound min, Log age min, CPU %, Memory MB, store, Rows/min, Why (2026-12-17 21:28 ET)
 - [x] The skill says a table of several queries is checked for one row a subpipeline (`load-monitoring/SKILL.md`, "Check the board by eye") (2026-12-17 21:28 ET)
+- [x] Review: the Why test also asserts the cause series' numeric column is hidden; with the exclusion removed it failed (`KeyError: 'Value #I'`), with it passes (2026-12-17 21:32 ET)
 - [x] Learning → skill: `load-monitoring/SKILL.md`, "Check the board by eye" (2026-12-17 21:28 ET)
