@@ -1,7 +1,7 @@
 # mdm-engineering: Make the entrypoint executable
 
 Type: task
-Status: resolved
+Status: claimed
 Priority: P2
 Blocked by: 03, 15, 38
 Labels: wayfinder:task

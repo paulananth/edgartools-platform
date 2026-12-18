@@ -35,3 +35,7 @@ Also found dead beside them and removed: `Store.bind_record`, `Store.has_open_re
 - [x] Both commands, `mastering/clear.py`, `steward.resolve`, the three store methods and their tests are removed; the CLI, the docs, the skills and the rules comment name only what remains (2026-12-07 18:29 ET)
 - [x] `check-connectivity` is retired with `_print_mdm_report`; the MDM store's check hint is `mdm init`, as RDM's and silver's are (2026-12-07 18:38 ET)
 - [x] Learning → skill: `skills/data-operations/SKILL.md` ("A source loaded under rules that no longer fit it": load it again; no command clears a source) (2026-12-07 18:30 ET)
+
+## Answer
+
+`check-connectivity` is retired with `_print_mdm_report`; the MDM store's check hint is `mdm init`, as RDM's and silver's are. No command clears a source: `data-operations` says to load it again.
