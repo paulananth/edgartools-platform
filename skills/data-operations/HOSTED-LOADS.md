@@ -214,7 +214,10 @@ uses the AWS parameter.
   started, the load is draining`, and the load ends failed, with no finish and no mirror refresh. A new execution loads what is left, and a forced
   one forces again every subpipeline it names, so pause a lane to hold work and drain only to end it.
 - **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key or subpipeline, or a lane that is no positive number, is refused and the last
-  limits stand.
+  limits stand: the whole version, so a subpipeline's name that the load jobs file no longer has (a renamed or split one) keeps every other limit in the
+  file from taking effect, and `set` refuses each change with `no subpipeline named <name>`, `--unset-step` included. Read the file the load follows
+  (`LOAD_LIMITS="$LOGS/limits.json" load_limits.py show`, never the AWS parameter a bare `show` reads on this Mac), and when a step names a subpipeline
+  that is gone, rewrite the file in one command that states every limit still wanted: `set --clear --store-workers N --step <subpipeline>=N ...`.
 - **`load_scale.py`** raises the database's workers by two, to at most 16, whenever the limit holds subpipelines back, no reading shows the database
   busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. It lowers them by two only when both of the last two
   readings are busy (CPU under 15% idle, disk wait over 15%, or three sessions waiting on locks), and writes both readings as the reason. Set
