@@ -126,7 +126,7 @@ dependency lines need a custom panel plugin, which is a separate decision.
 ## Check the board by eye
 
 Open `http://127.0.0.1:3001/d/load-monitor/load-monitor` (the viewer's port is 3001, not Grafana's 3000) with the
-[browse skill](../../../.claude/skills/browse/SKILL.md) and read each panel as the operator does.
+browse skill (gstack's `/browse`) and read each panel as the operator does.
 
 - **Push the code first.** The board is the one `up` last pushed: a merged dashboard change shows only after `up --run <label>`.
 - **Panels draw when they scroll into view.** The lane board is taller than a screen, and the charts under it draw only once seen:
