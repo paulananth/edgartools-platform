@@ -172,19 +172,22 @@ def grant_tables(cur, schema, role, tables):
 
 
 def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=False, certified=None):
+    """One reader login for one database: SELECT on the listed tables of each store (a schema of that database) the source names."""
     key = source["variable"]
-    schema, tables = exposed(exposure, source["store"], certified)
-    if not tables:  # no table of this store to read: no connection for a reader, and a role that could read a table loses it
-        revoked = []
-        with (psycopg.connect(pg_url(owner_url(owner, source["store"])), connect_timeout=10) as connection,
-              connection.cursor() as cur):
-            cur.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (source["role"],))
-            if cur.fetchone():  # the role, not the saved file, says what can still be read
-                revoked = grant_tables(cur, schema, source["role"], [])
-        return None, {"skipped": "no table of this store is Certified and states a DQ Check", "revoked": revoked}
-    expected = [f"{schema}.{table}" for table in tables]
-    endpoint = pg_url(owner_url(owner, source["store"]))
+    stores = source.get("stores") or [source["store"]]
+    layers = [(store, *exposed(exposure, store, certified)) for store in stores]
+    endpoint = pg_url(owner_url(owner, stores[0]))
     parsed = urlsplit(endpoint)
+    role = source["role"]
+    if not any(tables for _, _, tables in layers):  # no table to read: no connection for a reader, and a role that could read a table loses it
+        revoked = []
+        with psycopg.connect(endpoint, connect_timeout=10) as connection, connection.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (role,))
+            if cur.fetchone():  # the role, not the saved file, says what can still be read
+                for _, schema, tables in layers:
+                    revoked += grant_tables(cur, schema, role, tables)
+        return None, {"skipped": "no table of this store is Certified and states a DQ Check", "revoked": revoked}
+    expected = [f"{schema}.{table}" for _, schema, tables in layers for table in tables]
     saved = load_env(reader_file) if reader_file.exists() else {}
     if key in saved:
         previous = urlsplit(saved[key])
@@ -194,14 +197,13 @@ def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=Fals
             previous.path,
             previous.query,
             unquote(previous.username or ""),
-        ) != (parsed.hostname, parsed.port, parsed.path, parsed.query, source["role"]):
+        ) != (parsed.hostname, parsed.port, parsed.path, parsed.query, role):
             raise ValueError("Saved reader differs from the selected source or role")
         try:
             return saved[key], {**verify(saved[key], expected, plain_loopback), "revoked": []}
         except (psycopg.OperationalError, ValueError):
             # A previous transaction may have rolled back after the local save, or the list of tables changed since: grant again.
             pass
-    role = source["role"]
     known = shared_password(saved, role)  # one login serves every store: its password is the one already saved for it
     password = known or secrets.token_urlsafe(36)
     new_url = urlunsplit(
@@ -246,7 +248,9 @@ def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=Fals
                 sql.Identifier(role),
             )
         )
-        revoked = grant_tables(cur, schema, role, tables)
+        revoked = []
+        for _, schema, tables in layers:
+            revoked += grant_tables(cur, schema, role, tables)
     return new_url, {**verify(new_url, expected, plain_loopback), "revoked": revoked}
 
 

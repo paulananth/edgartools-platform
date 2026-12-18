@@ -47,7 +47,7 @@ tag-based selection until the exact-table enforcement is implemented.
 **AutoOntology imports only MDM, RDM and Silver. Nothing else.** Rules,
 Bookkeeping, Change Journal, raw captures, provider endpoints, Snowflake Gold
 and OpenMetadata itself are excluded. The complete source list is
-`infra/catalog-sources.json`; the same code handles each entry. The verifier
+`infra/catalog-sources.json`; one entry is one database with one reader login and names the stores (schemas of that database) it reads. The verifier
 requires the private reader file, active connection strings and imported
 catalog database list to match that list exactly.
 
@@ -78,7 +78,7 @@ environment alone does not protect server-side storage.
 ```bash
 CATALOG_OWNER_ENV="$HOME/.local/share/edgartools/hosted-prod/owner.env" \
   bash infra/scripts/catalog-services.sh sync-auto
-uv run --no-project --with 'psycopg[binary]' python <SKILL_DIR>/scripts/catalog-auto-verify.py \
+uv run --no-project --with 'psycopg[binary]' --with pyyaml python <SKILL_DIR>/scripts/catalog-auto-verify.py \
   --config <deployment-source-config> \
   --auto-env ../auto-ontology/.env \
   --reader-env "$HOME/.local/share/edgartools/auto-ontology/reader.env"
