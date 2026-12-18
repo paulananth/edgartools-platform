@@ -1,7 +1,7 @@
 # mdm-engineering: Specify generic verification
 
 Type: task
-Status: claimed
+Status: resolved
 Priority: P2
 Blocked by: 05, 17, 40
 Labels: wayfinder:task
@@ -36,7 +36,7 @@ These blockers order skill-improvement work. They do not activate optional sourc
 - [x] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation. The operator said “approve all three go ahead” for [S1–S3](#approved-scenarios) on disposable PostgreSQL only. (2026-12-18 07:44 ET)
 - [x] Use the existing generic path to use shared PostgreSQL scenarios to assert no false merge, deferred unresolved links and idempotent retries; qualify other engines only when affected. All four invocations of the three approved cases passed through the PostgreSQL-only adapter runner; no other adapter was exercised. (2026-12-18 07:46 ET)
 - [x] Record stored outcomes, affected checks and limitations; no mock-call-only, static-text or tautological proof. [Answer](#answer) separates durable reads, the calculated edge and the uninterrupted comparison. (2026-12-18 07:46 ET)
-- [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
+- [x] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md. [Verify MDM identity, endpoint waiting and rollback on PostgreSQL](https://github.com/paulananth/edgartools-platform/pull/2824) contains the scoped tests and four passing invocations; tracker links, checklist, timestamps and whitespace passed. (2026-12-18 07:48 ET)
 - [x] Learning → skill: none. The valid control, single injected fault and durable readback verify the existing [qualification rule](../../../skills/mdm-engineering/SKILL.md#independent-installed-qualification); no skill or runtime change is needed. (2026-12-18 07:46 ET)
 
 ## Approved scenarios
