@@ -325,11 +325,11 @@ def alongside(one: dict, other: dict) -> bool:
 
 def ready(subpipelines: list[dict], done: set[str], running: set[str], failed: set[str], free: int,
           busy: frozenset | set = frozenset(), estimate: dict[str, float] | None = None,
-          among: set[str] | None = None, runs_busy: dict[tuple[str, str], set[str]] | None = None) -> list[str]:
+          among: set[str] | None = None) -> list[str]:
     """The subpipelines to start now: each follows only done subpipelines, is not blocked by a failure, and does not share its source
     and target with a load already running (two loads of one pair write the same outputs), unless both state `concurrent: true` and
-    their capture runs are disjoint (`alongside`); a load running outside this one (`busy`) is told by its capture run (`runs_busy`)
-    the same way. The load jobs file's `priority` first
+    their capture runs are disjoint (`alongside`). A load running outside this one (`busy`) always holds its pair: what it states is not
+    known here. The load jobs file's `priority` first
     (1 before 2 before 3), then the longest chain (see `chain_length`); at most `free`. With `among` (the subpipelines a load may
     take), only those are chosen, so one outside the load never holds its source and target from one inside it."""
     follows, stuck = needs(subpipelines), blocked(subpipelines, failed)
@@ -338,8 +338,7 @@ def ready(subpipelines: list[dict], done: set[str], running: set[str], failed: s
     chosen: list[dict] = []
     for subpipeline in sorted(subpipelines, key=lambda s: (s.get("priority", 3), -length[s["name"]])):
         pair = (subpipeline["source"], subpipeline["target"])
-        outside = pair in busy and not (subpipeline.get("concurrent") and (runs_busy or {}).get(pair)
-                                        and (runs_busy or {})[pair].isdisjoint(runs_of(subpipeline)))
+        outside = pair in busy
         if (subpipeline["name"] in done or subpipeline["name"] in running or subpipeline["name"] in failed or subpipeline["name"] in stuck
                 or (among is not None and subpipeline["name"] not in among)
                 or not follows[subpipeline["name"]] <= done or outside or len(chosen) >= free
@@ -1071,7 +1070,7 @@ def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, dead
                  f"{reading['connections'] if reading else '?'} of {connections} target connections in use", state)
         busy = external_loads()
         free = slots - max(len(children), len(busy))
-        starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate, runs_busy=external_runs()) if free > 0 and level != "high" else []
+        starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate) if free > 0 and level != "high" else []
         for name in starts:
             low, top = range_of(name)
             count = min(max(by_name[name].get("workers", low), low), top)
@@ -1904,7 +1903,7 @@ def queue(subpipelines: list[dict], state: Path) -> tuple[dict[str, dict], list[
     stuck = blocked(subpipelines, failed) & {subpipeline["name"] for subpipeline in mine}
     pending = {subpipeline["name"]: subpipeline for subpipeline in mine if subpipeline["name"] not in done | failed | held | stuck}
     running = held - done - failed
-    chosen = ready(subpipelines, done, running, failed, len(subpipelines), external_loads(), among=set(pending), runs_busy=external_runs())
+    chosen = ready(subpipelines, done, running, failed, len(subpipelines), external_loads(), among=set(pending))
     return pending, chosen, running, stuck - done - failed - held
 
 

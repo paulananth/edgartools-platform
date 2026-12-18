@@ -16,8 +16,8 @@ def part(name, runs, concurrent=True):
             "deliveries": [{"capture_run": run} for run in runs]}
 
 
-def pick(subpipelines, running=(), busy=(), busy_runs=None):
-    return load_jobs.ready(subpipelines, set(), set(running), set(), len(subpipelines), set(busy), runs_busy=busy_runs)
+def pick(subpipelines, running=(), busy=()):
+    return load_jobs.ready(subpipelines, set(), set(running), set(), len(subpipelines), set(busy))
 
 
 def test_parts_that_state_concurrent_with_disjoint_runs_are_taken_together():
@@ -39,11 +39,11 @@ def test_parts_that_share_a_capture_run_are_taken_in_turn():
     assert pick(parts, running={"a"}) == []
 
 
-def test_a_load_running_outside_this_one_holds_its_source_and_target_unless_its_run_is_another():
+def test_a_load_running_outside_this_one_holds_its_source_and_target_whatever_its_run():
+    """What the outside load states is not known here, so a disjoint capture run is no consent: only subpipelines this scheduler holds
+    run together."""
     parts = [part("b", ["r2"])]
     assert pick(parts, busy={("s", "t")}) == []
-    assert pick(parts, busy={("s", "t")}, busy_runs={("s", "t"): {"r2"}}) == []
-    assert pick(parts, busy={("s", "t")}, busy_runs={("s", "t"): {"r1"}}) == ["b"]
 
 
 LISTING = "\n".join([
