@@ -350,16 +350,16 @@ def test_a_change_recorded_while_a_build_runs_is_kept_for_the_next(silver, monke
     owner, runtime, role = silver
     register(owner, spec_file(CHANGES, None), runtime_role=role)
     runtime = registered(silver, copy.deepcopy(SPEC))
-    sink, evaluate = DatabaseSink(runtime), derived.evaluate
+    sink, read = DatabaseSink(runtime), derived._read
 
     def meanwhile(*args, **kwargs):
         land(sink, "pair_part", [{"pair_key": "a", "line": 3, "amount": Decimal("1")}])  # read after the change rows
-        yield from evaluate(*args, **kwargs)
+        return read(*args, **kwargs)
 
-    monkeypatch.setattr(derived, "evaluate", meanwhile)
+    monkeypatch.setattr(derived, "_read", meanwhile)
     derived.run(runtime, None, sink, "pair_total")
     assert changes(runtime) == ([("pair_total", "a", "pair_part")], 1)
-    monkeypatch.setattr(derived, "evaluate", evaluate)
+    monkeypatch.setattr(derived, "_read", read)
     derived.run(runtime, None, sink, "pair_total")
     assert (held(runtime), changes(runtime)) == ({"a": Decimal("10.5"), "b": Decimal("15")}, ([], 0))  # (2+4+1)*1.5
 
@@ -404,19 +404,19 @@ def test_a_build_that_stops_keeps_the_partitions_it_landed_and_the_next_build_do
     runtime = registered(silver, copy.deepcopy(SPEC))
     sink = DatabaseSink(runtime)
     monkeypatch.setattr(derived, "PARTITIONS", 1)
-    evaluate = derived.evaluate
+    read = derived._read
 
-    def stops_at_b(*args, **kwargs):
+    def stops_at_b(*args, **kwargs):  # the batch's partitions are the read's last argument
         if "b" in args[-1]:
             raise RuntimeError("the build stopped")
-        yield from evaluate(*args, **kwargs)
+        return read(*args, **kwargs)
 
-    monkeypatch.setattr(derived, "evaluate", stops_at_b)
+    monkeypatch.setattr(derived, "_read", stops_at_b)
     with pytest.raises(RuntimeError):
         derived.run(runtime, None, sink, "pair_total")
     assert held(runtime) == {"a": Decimal("9")}  # a landed before b stopped the build
     assert [partition for _, partition, _ in changes(runtime)[0]] == ["b", "c"]  # a's change row was consumed with it
-    monkeypatch.setattr(derived, "evaluate", evaluate)
+    monkeypatch.setattr(derived, "_read", read)
     derived.run(runtime, None, sink, "pair_total")
     assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
     assert changes(runtime) == ([], 0)

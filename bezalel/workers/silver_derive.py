@@ -18,6 +18,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+from bezalel.workers.lanes import in_lanes
+
 
 def engines():
     """The silver engine and the MDM engine (None when the duty file names no MDM store): a build may read each key's
@@ -64,12 +66,12 @@ def _floor(silver, sink, table: str, source: str, rows: int, *, keyed: bool) -> 
     dialect = silver.dialect.name
     held, read = _silver(dialect, table, "company_key"), _silver(dialect, source, "company_key")
     with silver.connect() as conn:
-        count = conn.execute(select(func.count()).select_from(read)).scalar()
+        holds = conn.execute(select(1).select_from(read).limit(1)).first() is not None  # a count would read every row
         strangers = conn.execute(  # not exists: `not in` scans the whole source once for every row
             select(func.count(held.c.company_key.distinct())).where(
                 ~exists().where(read.c.company_key == held.c.company_key))).scalar() if keyed else 0
-    if count and not rows and not sink.spec(table).get("may_be_empty"):
-        raise ValueError(f"silver.{table} is empty although silver.{source} holds {count} rows")
+    if holds and not rows and not sink.spec(table).get("may_be_empty"):
+        raise ValueError(f"silver.{table} is empty although silver.{source} holds rows")
     if strangers:
         raise ValueError(f"silver.{table} holds {strangers} companies that silver.{source} does not")
 
@@ -135,20 +137,25 @@ def builds(sink) -> list[tuple[str, list[str]]]:
     return ordered
 
 
-def rebuild(silver, mdm, every: bool = False) -> dict:
+def rebuild(silver, mdm, every: bool = False, workers: int = 1, progress=None) -> dict:
     """Build once each derived table that reads a table holding rows, each after the derived tables it reads: a
     declared build only the partitions its change rows name, or with `every` all of them (a damaged table rebuilt).
-    Returns each built table's row count by name."""
-    from sqlalchemy import select
+    Builds that share one partition are built together a batch of partitions at a time (`derived.build`), the
+    partitions dealt out to `workers` processes (each with engines of its own); other builds one after another.
+    `progress` (a module-level function, so a process can take it) hears one line a batch. Returns each built table's
+    row count by name, each checked against the table it reads."""
+    from sqlalchemy import func, select
 
+    from bezalel.silver_writer import derived
     from bezalel.silver_writer.relational import DatabaseSink
 
-    sink, built = DatabaseSink(silver), {}
+    sink = DatabaseSink(silver)
     plan = builds(sink)
     first_read = {table: reads[0] for table, reads in plan}
     owner_of = {table: steps["table"] for table, _ in plan
                 if isinstance(steps := (sink.spec(table).get("build") or {}).get("steps_of"), dict)}
     planned = {table for table, _ in plan}
+    tables = []
     for table, reads in plan:
         if owner_of.get(table) in planned:
             continue  # built with the table whose steps it takes
@@ -156,11 +163,57 @@ def rebuild(silver, mdm, every: bool = False) -> dict:
             if all(conn.execute(select(1).select_from(_silver(silver.dialect.name, read)).limit(1)).first() is None
                    for read in reads):
                 continue
-        takers = [taker for taker, owner in owner_of.items() if owner == table and taker in planned]
-        built[table] = json.loads(_make(silver, mdm, sink, table, reads[0], every=every, together=bool(takers)))["rows"]
-        for taker in takers:
-            built[taker] = json.loads(_checked(silver, sink, taker, first_read[taker]))["rows"]
+        tables.append(table)
+    if not tables:
+        return {}
+    steps = derived.chain(sink, tables)
+    derived.reachable(steps, mdm)
+    if derived.batched(steps) is None:
+        for table in tables:
+            derived.run(silver, mdm, sink, table, together=True, every=every)
+    elif (work := derived.todo(silver, sink, steps, every)) is not None:
+        keys, pending, every_partition = work
+        if min(workers, len(keys)) > 1:  # processes of their own; else this process, with the engines given
+            in_lanes(_share, (tables,), keys, workers, (pending, progress or _quiet))
+        else:
+            derived.build(silver, mdm, sink, steps, keys, pending, progress or _quiet)
+        if every_partition:
+            derived.clear(silver, sink, steps, keys, pending)
+    built = {}
+    for one in derived.built(steps):
+        with silver.connect() as conn:
+            built[one["table"]] = conn.execute(select(func.count()).select_from(_silver(silver.dialect.name, one["table"]))).scalar()
+        reads = first_read[one["table"]]
+        _floor(silver, sink, one["table"], reads, built[one["table"]], keyed=_keyed(sink, one["table"], reads))
     return built
+
+
+def _share(tables: list[str], keys: list[str], pending: list, progress) -> None:
+    """Build the tables for a share of the partitions, with engines of its own (a process of its own when the work is
+    dealt out): the change rows it answers are those naming its partitions."""
+    from bezalel.silver_writer import derived
+    from bezalel.silver_writer.relational import DatabaseSink
+
+    silver, mdm = engines()
+    try:
+        sink, held = DatabaseSink(silver), set(keys)
+        derived.build(silver, mdm, sink, derived.chain(sink, tables), keys, [row for row in pending if row[1] in held],
+                      progress)
+    finally:
+        silver.dispose()
+        if mdm is not None:
+            mdm.dispose()
+
+
+def _quiet(text: str) -> None:
+    """No progress lines."""
+
+
+def say(text: str) -> None:
+    """A progress line on standard error, which a load's log keeps."""
+    import sys
+
+    print(text, file=sys.stderr, flush=True)
 
 
 def execute(envelope: dict, artifacts) -> dict:
