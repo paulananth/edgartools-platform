@@ -1,7 +1,7 @@
 # The inventory every destination reads
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 04, 05
 
 ## What to build

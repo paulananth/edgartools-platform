@@ -1,7 +1,7 @@
 # A CUSIP is processed and stored, and masked wherever a user sees it
 
 Type: task
-Status: open
+Status: resolved
 Blocked by:
 
 ## Question
