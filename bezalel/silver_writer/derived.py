@@ -367,7 +367,7 @@ def _outside(steps: list[dict]) -> dict[str, dict]:
     return {name: spec for step in steps for name, spec in step["reads"].items() if name not in landed}
 
 
-def _reachable(steps: list[dict], mdm_engine) -> None:
+def reachable(steps: list[dict], mdm_engine) -> None:
     """A build that reads its keys' masters needs MDM: refused before anything is read."""
     for step in steps:
         for name in step["spec"]["build"].get("lookups") or {}:
@@ -395,9 +395,9 @@ def _keyed(step: dict) -> list[str]:
     return [name for name, lookup in (build.get("lookups") or {}).items() if lookup["keys"]["column"] == build["partition"]]
 
 
-def _found(silver_engine, mdm_engine, step: dict, keys: list[str] | None = None, names: list[str] | None = None) -> dict:
-    """Each lookup's masters (or only those `names`): for `keys` when the lookup's keys are the build's partition and
-    `keys` are given, else for every key its column holds."""
+def _found(silver_engine, mdm_engine, step: dict, keys: list[str] | None = None) -> dict:
+    """Each lookup's masters: for `keys` when the lookup's keys are the build's partition and `keys` are given, else for
+    every key its column holds."""
     from sqlalchemy import select
 
     from .tables import data_table
@@ -405,8 +405,6 @@ def _found(silver_engine, mdm_engine, step: dict, keys: list[str] | None = None,
     spec = step["spec"]
     found = {}
     for name, lookup in (spec["build"].get("lookups") or {}).items():
-        if names is not None and name not in names:
-            continue
         if keys is not None and name in _keyed(step):
             held = set(keys)
         else:
@@ -441,7 +439,8 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
           progress=lambda text: None) -> dict:
     """Build the steps' tables for these partitions, PARTITIONS at a time, the steps in order within each batch: a table
     no step lands is read once a batch, with every column a step sends; a read an earlier step lands is read back after
-    it landed, so a build reads what the store holds; a lookup keyed by the partition is read for the batch. Each table
+    it landed, so a build reads what the store holds; a lookup is read each batch, one keyed by the partition for the
+    batch's keys. Each table
     lands within the batch in its own transaction, and then the batch's change rows go: the pending ones it answers and
     those its own landings recorded for the steps' tables. Returns each table's writer result by name."""
     import time
@@ -450,13 +449,11 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
 
     from .writer import land
 
-    _reachable(steps, mdm_engine)
+    reachable(steps, mdm_engine)
     partition = batched(steps)
     names = [one["table"] for one in built(steps)]
     outside = _outside(steps)
-    base = [_found(silver_engine, mdm_engine, step, names=[name for name in step["spec"]["build"].get("lookups") or {}
-                                                        if name not in _keyed(step)]) for step in steps]  # keyed: per batch
-    engines = [DerivationEngine(plan(step["spec"], step["reads"], found, step["takers"])) for step, found in zip(steps, base)]
+    engines = [DerivationEngine(plan(step["spec"], step["reads"], {}, step["takers"])) for step in steps]
     sent = [dict(engine.read_columns) for engine in engines]
     columns = {name: list(dict.fromkeys(c for each in sent for c in each.get(name, []))) for name in outside}
     types = {name: {c["name"]: c["type"] for c in spec["columns"]} for step in steps for name, spec in step["reads"].items()}
@@ -469,10 +466,10 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
     for start in range(0, len(keys), PARTITIONS):
         began, batch, rows = time.monotonic(), keys[start:start + PARTITIONS], 0
         read = _read(silver_engine, outside, columns, partition, batch)
-        for step, engine, found, wanted, pick, tables in zip(steps, engines, base, sent, picks, landing):
-            if keyed := _keyed(step):
-                found = {**found, **_found(silver_engine, mdm_engine, step, batch, keyed)}
-                engine = DerivationEngine(plan(step["spec"], step["reads"], found, step["takers"]))
+        for step, engine, wanted, pick, tables in zip(steps, engines, sent, picks, landing):
+            if step["spec"]["build"].get("lookups"):  # read after the steps before it landed, the keys they hold now
+                engine = DerivationEngine(plan(step["spec"], step["reads"], _found(silver_engine, mdm_engine, step, batch),
+                                               step["takers"]))
             inside = {name: spec for name, spec in step["reads"].items() if name not in outside}
             held = {**read, **(_read(silver_engine, inside, {name: wanted[name] for name in inside}, partition, batch)
                                 if inside else {})}
@@ -520,7 +517,7 @@ def run(silver_engine, mdm_engine, sink, table: str, together: bool = False, eve
     from .writer import land
 
     steps = chain(sink, [table], together)
-    _reachable(steps, mdm_engine)
+    reachable(steps, mdm_engine)
     tables = [one["table"] for one in built(steps)]
     if batched(steps) is None:  # a table not kept by partition is landed whole
         step = steps[0]

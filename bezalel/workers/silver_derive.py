@@ -167,13 +167,13 @@ def rebuild(silver, mdm, every: bool = False, workers: int = 1, progress=None) -
     if not tables:
         return {}
     steps = derived.chain(sink, tables)
-    derived._reachable(steps, mdm)
+    derived.reachable(steps, mdm)
     if derived.batched(steps) is None:
         for table in tables:
             derived.run(silver, mdm, sink, table, together=True, every=every)
     elif (work := derived.todo(silver, sink, steps, every)) is not None:
         keys, pending, every_partition = work
-        if workers > 1:
+        if min(workers, len(keys)) > 1:  # processes of their own; else this process, with the engines given
             in_lanes(_share, (tables,), keys, workers, (pending, progress or _quiet))
         else:
             derived.build(silver, mdm, sink, steps, keys, pending, progress or _quiet)
