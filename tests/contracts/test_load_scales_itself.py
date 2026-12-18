@@ -32,6 +32,11 @@ def test_a_subpipeline_without_a_most_is_held_to_what_the_store_carries(monkeypa
     assert wish(4, subpipeline={"max_workers": None}) == 6
 
 
+def test_a_most_above_what_the_store_carries_is_held_to_the_store(monkeypatch):
+    monkeypatch.setattr(load_jobs, "store_workers", lambda *a, **k: 6)
+    assert wish(4, subpipeline={"max_workers": 16}) == 6
+
+
 def test_a_kill_in_the_run_log_is_found_for_that_subpipeline_only():
     text = "12-17 19:00:48 ET big attempt 1 stopped rc=-9: killed\n12-17 19:01:00 ET small attempt 1 stopped rc=1: x\n"
     assert load_jobs.killed_in(text, "big")
@@ -52,8 +57,9 @@ def test_the_most_a_subpipeline_may_have_is_a_whole_number_from_one(bad, tmp_pat
         load_jobs.load_jobs(file, tmp_path)
 
 
-def test_a_killed_attempt_starts_again_with_half_of_the_workers(monkeypatch, tmp_path):
-    asked, results = [], iter([(-9, "big stopped"), (0, "Done: ok")])
+def run_with(results, monkeypatch, tmp_path):
+    """Run the attempts of one subpipeline whose attempts end as `results` say; the workers each attempt was asked for, and the state."""
+    asked, results = [], iter(results)
     monkeypatch.setattr(load_jobs, "LOGS", tmp_path)
     monkeypatch.setattr(load_jobs, "STORES", tmp_path)
     monkeypatch.setattr(load_jobs, "wait_for", lambda *a, **k: False)
@@ -75,6 +81,19 @@ def test_a_killed_attempt_starts_again_with_half_of_the_workers(monkeypatch, tmp
     monkeypatch.setattr(load_jobs, "run_deliveries", deliveries)
     state = tmp_path / "state.log"
     state.write_text("")
-    assert load_jobs.run_attempts({**SUBPIPELINE, "workers": 8}, {}, state) is True
+    done = load_jobs.run_attempts({**SUBPIPELINE, "workers": 8, "attempts": 4}, {}, state)
+    return done, asked, state.read_text()
+
+
+def test_a_killed_attempt_starts_again_with_half_of_the_workers(monkeypatch, tmp_path):
+    done, asked, text = run_with([(-9, "big stopped"), (0, "Done: ok")], monkeypatch, tmp_path)
+    assert done is True
     assert asked == [8, 4]
-    assert "was killed with 8 workers: its next attempt starts with at most 4" in state.read_text()
+    assert "was killed with 8 workers: its next attempt starts with at most 4" in text
+
+
+def test_a_second_kill_halves_again_and_is_not_given_up_as_pointless(monkeypatch, tmp_path):
+    kills = [(-9, "big stopped")] * 2 + [(0, "Done: ok")]
+    done, asked, _ = run_with(kills, monkeypatch, tmp_path)
+    assert done is True
+    assert asked == [8, 4, 2]

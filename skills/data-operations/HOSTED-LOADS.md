@@ -151,7 +151,7 @@ Check and load several sources in one run by naming them all (`load.sh --prerequ
   raised two workers just after one of its bundles completes, while a lane stands idle (no other subpipeline can start), the machine and the
   database are not pressed, and free memory and the store carry them; never above its `max_workers` (the store's workers when it has none), and
   never after it was killed. An attempt the system kills (`rc=-9`) starts again with half the workers of that one. A limit that states a
-  subpipeline's workers wins over the automatic count. The state file says `controller moves <subpipeline> from N to M workers (<why>)`.
+  subpipeline's workers wins over the automatic count, but a killed subpipeline is moved up by neither. The state file says `controller moves <subpipeline> from N to M workers (<why>)`.
 - **The store bounds the load, not only its compute.** The load jobs file's `stores:` entry (`LOAD_STORE`, `hosted`) carries four workers to a
   core and half its memory in `work_mem` shares, unless a limit states `store_workers`; a subpipeline waits (`waits for the store`) rather than
   overload it. A subpipeline is admitted once the store has room for half its workers (one worker for a one-document subpipeline, which then starts with all

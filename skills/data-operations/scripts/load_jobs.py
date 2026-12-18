@@ -869,7 +869,7 @@ def raise_wish(subpipeline: dict, count: int, *, idle_lane: bool, pressed: bool,
     the store still bound what a raise is given."""
     if killed or pressed or not idle_lane:
         return None
-    top = subpipeline.get("max_workers") or store_workers() or count
+    top = min(subpipeline.get("max_workers") or count + RAISE_STEP, store_workers() or count + RAISE_STEP)
     return min(count + RAISE_STEP, top) if top > count else None
 
 
@@ -907,7 +907,8 @@ def just_completed(memory: Memory, name: str, done: int, now: datetime) -> bool:
 def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_url: str | None = None, source: str | None = None) -> None:
     """Follow the stated limits: move at most one running subpipeline to the workers stated for it, just after one of its bundles
     completes, never a subpipeline of one document or one bundle. A raise stays inside the free memory and what the store can still
-    take, and none is made while a subpipeline is being admitted. Nothing is moved that no limit names: the load decides no worker count of its own."""
+    take, and none is made while a subpipeline is being admitted. A limit that names a subpipeline sets its count; one that none names is
+    raised while a lane stands idle and the machine is not pressed (`raise_wish`); a killed subpipeline is not moved up."""
     limits = apply_limits(source, subpipelines, state, memory)
     if not state.exists():
         return
@@ -925,16 +926,20 @@ def control_cycle(subpipelines: list[dict], state: Path, memory: Memory, reader_
     if said := store_note(memory, reader_url, workers_in_use(listing, held), (reading or {}).get("lock_waiters"), time.monotonic()):
         note(said, state)
     moved = False
-    idle_lane = not ready(subpipelines, done_subpipelines(state), set(running), failed_subpipelines(state), 1)
-    pressed = machine_pressure() == "high" or (reading or {}).get("lock_waiters", 0) >= 3
     for name, (subpipeline, count) in running.items():
         text = subpipeline_log_text(name)
         progress = bundle_progress(text)
         boundary = progress is not None and just_completed(memory, name, progress[0], now)
         want = stated_count(limits, subpipeline)
         automatic = want is None
-        if automatic and boundary:  # no limit names it: it asks for more only while the machine has room
-            want = raise_wish(subpipeline, count, idle_lane=idle_lane, pressed=pressed, killed=killed_in(state.read_text(), name))
+        if boundary and not moved and (automatic or want > count):
+            killed = killed_in(state.read_text(), name)  # a killed subpipeline is never moved up: its next attempt starts with fewer
+            if killed:
+                continue
+            if automatic:  # no limit names it: it asks for more only while the machine has room
+                idle_lane = not ready(subpipelines, done_subpipelines(state), set(running), failed_subpipelines(state), 1)
+                pressed = machine_pressure() == "high" or (reading or {}).get("lock_waiters", 0) >= 3
+                want = raise_wish(subpipeline, count, idle_lane=idle_lane, pressed=pressed, killed=False)
         if moved or not boundary or want is None or want == count or subpipeline.get("one_document") or not movable(text):
             continue
         free = free_gb()
@@ -2388,14 +2393,14 @@ def run_attempts(subpipeline: dict, env: dict, state: Path, others_run: bool = T
         if kept:
             log.with_name(log.name + f".attempt-{attempt}.errors").write_text(kept)
         current = why[-1] if why else ""
-        if retry_is_pointless(previous, current, kept):
+        if code in KILLED and workers > 1:  # the system ended it for memory: another attempt with half the workers can change that
+            ceiling = workers // 2
+            note(f"{name} was killed with {workers} workers: its next attempt starts with at most {ceiling}", state)
+        elif retry_is_pointless(previous, current, kept):
             note(f"{name} stopped: a retry cannot change this failure; {cause_of(kept) or current[:200]} (its errors: "
                  f"{log.name}.attempt-{attempt}.errors)", state)
             return False
         previous = current
-        if code in KILLED:
-            ceiling = max(1, workers // 2)
-            note(f"{name} was killed with {workers} workers: its next attempt starts with at most {ceiling}", state)
         attempt += 1
         attempt_peak, moved = 0.0, []
     note(out_of_attempts(name, subpipeline["attempts"]), state)
