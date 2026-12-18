@@ -26,6 +26,7 @@ import json
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -258,8 +259,9 @@ class Loader:
             shutil.rmtree(where / "manifest" / name, ignore_errors=True)
 
     def bundle(self, number: int, total: int, keys: list[str], *, folder: Path, capture: Path, capture_run: str,
-               as_of: str, revision: int, extra: list[str]) -> dict:
-        """Prepare one bundle, then submit and drive it unless every document is loaded already."""
+               as_of: str, revision: int, extra: list[str], before_submit=lambda: None) -> dict:
+        """Prepare one bundle, then submit and drive it unless every document is loaded already. `before_submit` runs once
+        a bundle has something to submit, and before anything is."""
         folder.mkdir(parents=True, exist_ok=True)
         # A folder of its own: a forced load keeps one `--as-of` for every process, and no run's file is written over.
         where = Path(tempfile.mkdtemp(prefix=f"bundle-{number:03d}-", dir=folder))
@@ -275,6 +277,7 @@ class Loader:
             shutil.rmtree(where)
             return entry
         self.say(f"Bundle {number}/{total}: {fresh} of {len(keys)} documents to load")
+        before_submit()
         submitted = json.loads(self.commands(
             "worker", "rules", "run", "--source", self.source, "--target", self.target,
             "--input-manifest", prepared["manifest"]["uri"], "--input-sha256", prepared["manifest"]["sha256"]))
@@ -384,12 +387,24 @@ class Loader:
              revision: int | None = None, force: bool = False, builds: bool = True) -> dict:
         result = {"source": self.source, "target": self.target, "finished_open_runs": [], "bundles": []}
         facts, revision = self.delivery(capture, facts, revision)
-        result["silver_tables"] = self.created(silver_specs(self.source, self.reading, self.target))
-        self.require_deployed_rules()  # `created` only checks the tables; nothing is written before this stops the load
-        # This source's Dataset Contracts, registered in MDM from the files. A load registers no merge rule: the rules files' policy
-        # must already be deployed (`rules deploy`), or the load stops before it reads a document.
-        result["registered"] = json.loads(self.commands("governance", "rules", "register", "--no-policy", "--source", self.source))
+        result["silver_tables"], result["registered"] = [], {}
+        checked, asked = threading.Lock(), []
+
+        def ready() -> None:
+            """What a load needs before it writes anything, asked once, and only when there is something to write: each silver table is
+            in the store with the spec the rules hold, the rules files' policy is deployed (`created` only checks the tables; nothing is
+            written before this stops the load), and this source's Dataset Contracts are registered in MDM. A load registers no merge
+            rule: the policy must already be deployed (`rules deploy`). A delivery whose documents are all loaded writes nothing and asks none of it."""
+            with checked:
+                if asked:
+                    return
+                result["silver_tables"] = self.created(silver_specs(self.source, self.reading, self.target))
+                self.require_deployed_rules()
+                result["registered"] = json.loads(self.commands("governance", "rules", "register", "--no-policy", "--source", self.source))
+                asked.append(True)
         unfinished, result["left_as_they_are"] = self.open_runs()
+        if unfinished:
+            ready()
         for run_id, why in result["left_as_they_are"].items():
             self.say(f"Run {run_id} is left as it is: {why}")
         for run_id in unfinished:
@@ -430,7 +445,7 @@ class Loader:
         result["bundles"] = self.at_once([
             (f"bundle {number}", lambda number=number, keys=keys: self.bundle(
                 number, len(cut), keys, folder=folder, capture=capture, capture_run=capture_run, as_of=as_of,
-                revision=revision, extra=extra))
+                revision=revision, extra=extra, before_submit=ready))
             for number, keys in enumerate(cut, 1)])
         with contextlib.suppress(OSError):
             folder.rmdir()  # every bundle verified: nothing of this load is left on disk
