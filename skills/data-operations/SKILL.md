@@ -75,7 +75,7 @@ Use `load_jobs.py --closure --subpipelines <name>,...` to build the named load i
 takes no subpipeline whose source and target a running load already holds, since two loads of one pair write the same outputs. A pipeline
 split into subpipelines of one source and target is taken in turn by the lanes: the split makes each one shorter and restartable, never
 faster. Two subpipelines of one pair run together only when each states `concurrent: true` and their capture runs (one for each delivery of
-their inputs) share none; a load running outside the scheduler always holds its pair, and one the scheduler holds is told apart by the `--capture-run` on its command line, for its processes, memory, errors
+their inputs) share none; a load running outside the scheduler always holds its pair, while a load of a subpipeline the scheduler runs is its own and holds nothing from its siblings; it is told apart by the `--capture-run` on its command line, for its processes, memory, errors
 and status. Write `concurrent: true` only after a proof on a disposable store that two of them loading at once leave the same rows as
 loading in turn. Disjoint capture runs do not prove it: an upsert by key commutes only when no key is written by both, a derived
 table rebuilt for the companies a run's files changed may not, and a snapshot never does.
