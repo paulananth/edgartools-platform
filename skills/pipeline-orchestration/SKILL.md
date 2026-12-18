@@ -5,25 +5,35 @@ description: Build and operate per-pipeline timers, dependency sequences and sta
 
 # Pipeline orchestration
 
-Own when a qualified pipeline may start, which verified dependencies gate it,
-and when dispatch stops. Take the runnable target and readiness evidence from
-[Data Operations](../data-operations/SKILL.md#decisions-artifacts-and-handoffs),
-the frozen Rules and input identity, schedule requirements and approved platform
-scope. Return a reviewed timer, ordered dependency gates, bounded start/stop
-policy and platform handoff. Keep the definition platform-neutral.
+Use for a recurring timer, dependency sequence or start/stop policy on a
+qualified pipeline. Own dispatch, not source execution. Keep the policy
+platform-neutral and take readiness from [Data Operations](../data-operations/SKILL.md#decisions-artifacts-and-handoffs).
 
-## Establish the runnable pipeline
+## Start here: plan dispatch and lifecycle
 
 Apply [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops)
-for approval, Rules activation, provider requests and credentials, and
-[Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops)
-for configuration-only work and public evidence. Qualification and deployment
-do not authorize a hosted run, provider request or timer switch-on.
+and [Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops).
+Qualification and deployment authorize no hosted run, provider request or
+timer switch-on.
 
-Inspect the selected configuration, commands and deployed revision.
-Route new sources to [Data Onboarding](../data-onboarding/SKILL.md) and
-changed Rules to [Refining Rules](../refining-rules/SKILL.md). If the target
-is not runnable, name the gap and owner; leave its timer disabled.
+1. **Match inputs.** Use the verified target, frozen Rules and input identity,
+   required dependencies, schedule and authorized platform scope. Route missing
+   readiness to Data Operations, a new source to [Data Onboarding](../data-onboarding/SKILL.md)
+   and changed Rules to [Refining Rules](../refining-rules/SKILL.md).
+2. **Check dependency order.** In the assembled checkout's Python environment,
+   run `python skills/data-operations/scripts/load_jobs.py --list` to find
+   configured names. Check the declared waits for missing names or cycles, then
+   run `python skills/data-operations/scripts/load_jobs.py --closure --subpipelines <names>`
+   (comma-separated names). The `steps` JSON lists the selected work and its
+   prerequisites in order. This is offline configuration, not readiness,
+   a due-work decision or authority to start.
+3. **Hand off a disabled plan.** Use [Configure before deployment](#configure-before-deployment)
+   for timer state, dependency gates, start/stop conditions and exact rollback
+   scope. If any required behavior lacks a supported path, name the blocker and
+   keep the timer disabled. For a hosted handoff use the [AWS owner path](references/aws-execution.md).
+4. **Verify and return the outcome.** Follow [Prove and operate](#prove-and-operate)
+   for authorized lifecycle proof and readback. Hand the reviewed plan, checked
+   lifecycle and gaps to the platform owner; send run recovery to Data Operations.
 
 ## Keep execution ownership intact
 
@@ -65,12 +75,6 @@ list is not a new executable schema:
   Keep business rules/source names out of orchestration logic.
 - Authorized deployment/removal scope, rollback target, retained evidence
   and the owner who verifies the resulting platform state.
-
-A source-sequence wiring check is an offline configuration check, not a due-work
-selector or runtime readiness test. A load command processes a captured delivery;
-it does not implement a universal timer or dispatcher. Discover actual support
-before proposing rollout. Read [AWS execution](references/aws-execution.md) for
-Step Functions and AWS lifecycle work.
 
 ## Prove and operate
 
