@@ -572,6 +572,7 @@ subpipelines:
   attempts: 3
 - name: nport-security
   priority: 1
+  workers: 8
   source: sec.nport.security
   target: mastering
   minutes: 480
