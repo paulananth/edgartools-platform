@@ -189,6 +189,10 @@ The load reads its limits while it runs, so a change takes effect within about a
 parameter (`scripts/load_limits.py`, `PARAMETER`; a standard parameter, which AWS does not charge for); the next load reads them too, so
 clear what was meant for one.
 
+On this Mac they are the file `limits.json` in the load's logs folder (`load.sh` names it in `LOAD_LIMITS`, which the worker reads), and the
+same command sets them with no AWS login: `LOAD_LIMITS="$LOGS/limits.json" load_limits.py set --step <subpipeline>=8`. Without `LOAD_LIMITS` the command
+uses the AWS parameter.
+
 | To | Command (`uv run --no-sync python <data-operations skill>/scripts/...`) |
 |---|---|
 | Read the limits | `load_limits.py show` |
