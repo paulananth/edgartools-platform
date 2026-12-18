@@ -15,7 +15,9 @@ and AutoOntology's connections pointed at an instance that no longer exists.
 - [x] AutoOntology ingests all of them: 127 of 127 tables, 1,353 of 1,353 columns, 1,607 embedded rows, the 60 s statement timeout no obstacle (2026-12-18 15:51 ET; `catalog-auto-verify.py`)
 - [x] The instance's own extension views (11, readable by every login, in schemas the owner login does not own, so PUBLIC's USAGE could not be revoked) are reported by the verifier as outside the stores, not part of its check (2026-12-18 15:51 ET; operator: "do the verifier change and enable compilation")
 - [x] Semantic compilation enabled (2026-12-18 15:51 ET; status running)
-- [ ] Compilation finishes with a success recorded
+- [x] Compilation finishes with a success recorded (2026-12-18 16:52 ET; two runs, 1,293 of 1,353 columns and 0 of 127 tables described: 41 batches failed on a degraded model function, so a success is not a description count)
+- [x] Compare re-running with feeding the inventory (2026-12-18 16:52 ET; re-run: no change; feed plan: 83 Certified silver tables, 83 table and 973 column definitions, none for mdm, rdm or the other 19 silver tables)
+- [ ] Apply the feed on a throwaway stack first (the node `PATCH` route is read from the source, never run), then on the hosted catalog
 - [ ] Ask one answerable and one unsupported question; read the SQL and rows
 - [ ] OpenMetadata: read back what the hosted rules published (catalog publication readback)
 - [x] Learning → skill: the Lessons section of `auto-ontology/SKILL.md`, the extension schemas in `aws-snowflake-operations`, and the connection-error rule in `CLAUDE.md` (2026-12-18 15:57 ET). Earlier: `auto-ontology/SKILL.md` names the single-source entry, the `--with pyyaml` the verifier needs and the all-relations scope (2026-12-18 15:44 ET; this PR). Its line that an insight claims every table read was Certified no longer holds for uncertified tables: reword when insights are qualified
