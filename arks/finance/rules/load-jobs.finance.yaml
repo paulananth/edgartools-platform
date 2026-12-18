@@ -658,10 +658,12 @@ subpipelines:
   target: silver
   minutes: 60
   attempts: 3
-  # The source's folders in eight parts of about the same documents, two workers each; one source and target runs one subpipeline at a time, so the lanes take them in turn. Each keeps the capture
+  # The source's folders in eight parts of about the same documents, two workers each, and they run together: each is `concurrent: true`, since two parts loading at once leave the silver tables
+  # as the same two in turn, and their capture runs differ (one for each dated folder). Each keeps the capture
   # run `fresh-v1-company-facts`, so a delivery loaded before the parts existed stays loaded.
 - name: company-facts-part-1
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
@@ -675,6 +677,7 @@ subpipelines:
   attempts: 4
 - name: company-facts-part-2
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
@@ -687,6 +690,7 @@ subpipelines:
   attempts: 4
 - name: company-facts-part-3
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
@@ -699,6 +703,7 @@ subpipelines:
   attempts: 4
 - name: company-facts-part-4
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
@@ -711,6 +716,7 @@ subpipelines:
   attempts: 4
 - name: company-facts-part-5
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
@@ -724,6 +730,7 @@ subpipelines:
   attempts: 4
 - name: company-facts-part-6
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
@@ -735,6 +742,7 @@ subpipelines:
   attempts: 4
 - name: company-facts-part-7
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
@@ -747,6 +755,7 @@ subpipelines:
   attempts: 4
 - name: company-facts-part-8
   priority: 2
+  concurrent: true
   source: sec.company-facts
   target: silver
   capture_run: fresh-v1-company-facts
