@@ -1,4 +1,4 @@
-"""The AutoOntology reader can read only the tables that state a DQ Check; invented data only."""
+"""The AutoOntology reader can read the exposure list's tables, with or without a DQ Check, and no other; invented data only."""
 import importlib.util
 from pathlib import Path
 
@@ -18,20 +18,22 @@ def exposure(tmp_path, tested, bare):
     path = tmp_path / "destination" / "authorised_data_sharing.yaml"
     path.write_text(yaml.safe_dump({
         "layers": {"silver": {"connection": "SILVER_DATABASE_URL", "source_schema": "silver"},
-                   "mdm": {"connection": "MDM_DATABASE_URL", "source_schema": "mdm"}},
+                   "mdm": {"connection": "MDM_DATABASE_URL", "source_schema": "mdm"},
+                   "rdm": {"connection": "RDM_DATABASE_URL", "source_schema": "rdm"}},
         "tables": [{"layer": "silver", "table": t, "requirement": f"sources/silver-{t}.yaml", "scope": "history", "grain": "one row"}
                    for t in (tested, bare)] + [{"layer": "mdm", "table": "invented_master", "requirement": "sources", "scope": "current",
                                                 "grain": "one row"}]}))
     return path
 
 
-def test_the_reader_is_granted_the_tested_tables_only(tmp_path):
+def test_the_reader_is_granted_every_listed_table_with_or_without_a_dq_check(tmp_path):
     path = exposure(tmp_path, "tested_visit", "bare_visit")
 
-    assert readers.exposed(path, "silver") == ("silver", ["tested_visit"])
+    assert readers.exposed(path, "silver") == ("silver", ["bare_visit", "tested_visit"])
+    assert readers.exposed(path, "mdm") == ("mdm", ["invented_master"])
 
 
-def test_a_store_with_no_tested_table_gets_no_reader(tmp_path, monkeypatch):
+def test_a_store_with_no_listed_table_gets_no_reader(tmp_path, monkeypatch):
     path = exposure(tmp_path, "tested_visit", "bare_visit")
 
     class NoRole:  # a database whose reader role does not exist: nothing to revoke
@@ -44,16 +46,16 @@ def test_a_store_with_no_tested_table_gets_no_reader(tmp_path, monkeypatch):
     monkeypatch.setattr(readers, "owner_url", lambda owner, store: "postgresql://owner@localhost/invented")
     monkeypatch.setattr(readers.psycopg, "connect", lambda *args, **kwargs: NoRole())
 
-    assert readers.exposed(path, "mdm") == ("mdm", [])
-    assert readers.provision({"variable": "MDM_DATABASE_URL", "role": "invented_reader", "store": "mdm"}, {}, tmp_path / "reader.env",
-                             path) == (None, {"skipped": "no table of this store is Certified and states a DQ Check", "revoked": []})
+    assert readers.exposed(path, "rdm") == ("rdm", [])
+    assert readers.provision({"variable": "RDM_DATABASE_URL", "role": "invented_reader", "store": "rdm"}, {}, tmp_path / "reader.env",
+                             path) == (None, {"skipped": "no table of this store is on the exposure list and Certified", "revoked": []})
 
 
 def test_the_reader_is_granted_the_certified_tested_tables_only(tmp_path):
     path = exposure(tmp_path, "tested_visit", "bare_visit")
 
     assert readers.exposed(path, "silver", certified={"tested_visit"}) == ("silver", ["tested_visit"])
-    assert readers.exposed(path, "silver", certified={"bare_visit"}) == ("silver", [])  # certified but states no DQ Check
+    assert readers.exposed(path, "silver", certified={"bare_visit"}) == ("silver", ["bare_visit"])  # certified, no DQ Check needed
     assert readers.exposed(path, "silver", certified=set()) == ("silver", [])  # certification withdrawn
 
 

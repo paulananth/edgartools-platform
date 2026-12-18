@@ -82,17 +82,14 @@ def certified_tables(rules=RULES, bodies=None):
 
 
 def exposed(path, layer, certified=None):
-    """(schema, tables) of the exposure list's final tables of one store that state a DQ Check (none when none does), in its own schema.
+    """(schema, tables) of the exposure list's final tables of one store, in its own schema.
 
-    AutoOntology holds only the tested tables, so its reader can read no other. Given the Certified tables, it holds only those
-    among them."""
+    Given the Certified tables, only those among them."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data-platform" / "scripts" / "exposure"))
     import exposure_manifest
 
-    path = Path(path)
-    document = exposure_manifest.load_config(path)
-    tests = exposure_manifest.requirement_tests(document, path.parent.parent)
-    tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer and tests[item["requirement"]]
+    document = exposure_manifest.load_config(Path(path))
+    tables = sorted(item["table"] for item in document["tables"] if item["layer"] == layer
                     and (certified is None or item["table"] in certified))
     return document["layers"][layer]["source_schema"], tables
 
@@ -186,7 +183,7 @@ def provision(source, owner, reader_file, exposure=EXPOSURE, plain_loopback=Fals
             if cur.fetchone():  # the role, not the saved file, says what can still be read
                 for _, schema, tables in layers:
                     revoked += grant_tables(cur, schema, role, tables)
-        return None, {"skipped": "no table of this store is Certified and states a DQ Check", "revoked": revoked}
+        return None, {"skipped": "no table of this store is on the exposure list and Certified", "revoked": revoked}
     expected = [f"{schema}.{table}" for _, schema, tables in layers for table in tables]
     saved = load_env(reader_file) if reader_file.exists() else {}
     if key in saved:
