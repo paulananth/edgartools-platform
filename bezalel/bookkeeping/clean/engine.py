@@ -485,9 +485,10 @@ class Bookkeeping:
             raise ValueError("status limit must be 1..1000")
         return {"run": self._run(run_id), **storage.status(self.engine, run_id, limit, step)}
 
-    def runs(self, *, limit: int = 100, state: str | None = None) -> list[dict]:
-        """Bounded discovery after a lost submission acknowledgement."""
-        if not 1 <= limit <= 1000 or state not in (None, "running", "waiting", "blocked", "complete", "abandoned"):
+    def runs(self, *, limit: int = 100, state: str | list[str] | None = None) -> list[dict]:
+        """Bounded discovery after a lost submission acknowledgement; `state` is one state or a list of them."""
+        if not 1 <= limit <= 1000 or not set([state] if isinstance(state, str) or state is None else state) <= {
+                None, "running", "waiting", "blocked", "complete", "abandoned"}:
             raise ValueError("Run listing requires a valid state and limit in 1..1000")
         return storage.runs(self.engine, limit, state=state)
 

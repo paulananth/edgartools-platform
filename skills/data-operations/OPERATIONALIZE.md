@@ -103,7 +103,7 @@ the whole list.
    Retirement and pruning are separate store actions.
 4. **Check the silver tables.** Data-onboarding registers each part's approved spec
    ([TARGETS.md](../data-onboarding/TARGETS.md)); this skill creates none. For each part,
-   `bezalel silver created <spec>` then `bezalel silver describe <table>` with the runtime login.
+   `bezalel silver created <spec>...` (one answer for each spec) then `bezalel silver describe <table>` with the runtime login.
    Report a table only after its registry entry, comments and restricted grants read back. A part with no
    approved spec, a table not created, or a pipeline silver step
    with no worker, stays blocked and is reported. A source whose target has a

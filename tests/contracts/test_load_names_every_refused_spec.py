@@ -10,7 +10,13 @@ from bezalel.rules.loading import Loader, RunStopped
 def loader(held: dict):
     """A loader whose store answers, for each table, whether it is created and whether its spec is the same."""
     loading = object.__new__(Loader)
-    loading.commands = lambda duty, store, command, spec: json.dumps({"table": Path(spec).stem, **held[Path(spec).stem]})
+    loading.asked = []
+
+    def commands(duty, store, command, *specs):
+        loading.asked.append(specs)
+        return json.dumps([{"table": Path(spec).stem, **held[Path(spec).stem]} for spec in specs])
+
+    loading.commands = commands
     return loading
 
 
@@ -32,3 +38,10 @@ def test_tables_that_all_match_pass():
     held = {"alpha": {"created": True, "same": True}, "beta": {"created": True, "same": True}}
 
     assert loader(held).created([Path("alpha.yaml"), Path("beta.yaml")]) == ["alpha.yaml", "beta.yaml"]
+
+
+def test_the_store_is_asked_once_for_every_table_a_load_writes():
+    held = {name: {"created": True, "same": True} for name in ("alpha", "beta", "gamma")}
+    asking = loader(held)
+    asking.created([Path(f"{name}.yaml") for name in held])
+    assert len(asking.asked) == 1 and len(asking.asked[0]) == 3
