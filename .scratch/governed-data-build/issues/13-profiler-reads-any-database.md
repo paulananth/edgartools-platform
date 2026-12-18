@@ -1,7 +1,7 @@
 # The profiler reads any supported database
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: none
 
 ## What to build

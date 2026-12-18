@@ -1,6 +1,6 @@
 # Retire `mdm steward resolve` and `mdm clear-source`, and measure the rest of `mdm` against the seven wastes
 
-Status: open
+Status: resolved
 Priority: P2
 Type: task
 Blocked by: none
