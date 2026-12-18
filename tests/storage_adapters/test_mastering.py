@@ -128,13 +128,21 @@ def test_an_identifier_reaching_two_masters_merges_them_and_a_split_returns_them
 def test_a_conflict_a_first_rule_settles_withholds_the_other_value(database_factory):
     with opened(database_factory) as db:
         cusip, isin = "INV000017", "XX0000000018"
-        merge.merge_file(db, SECURITY, [record(NPORT, "a", "security", cusip=cusip), record(NPORT, "b", "security", isin=isin)])
+        first = record(NPORT, "a", "security", cusip=cusip)
+        second = record(NPORT, "b", "security", isin=isin)
+        subjects = [first["subject"], second["subject"]]
+        merge.merge_file(db, SECURITY, [first, second])
+        bindings = db.bound(subjects)
+        first_holder, second_holder = (bindings[subject] for subject in subjects)
+        assert first_holder != second_holder
         both = record(NPORT, "c", "security", cusip=cusip, isin=isin)
         merge.merge_file(db, SECURITY, [both])
+        db.rollback()
         found = live(db)
-        assert len(found) == 2
-        holder = found[db.bound([both["subject"]])[both["subject"]]]
-        assert "isin" not in holder["identifiers"]
+        assert set(found) == {first_holder, second_holder} and db.merges() == []
+        assert db.bound([*subjects, both["subject"]]) == {**bindings, both["subject"]: first_holder}
+        assert "isin" not in found[first_holder]["identifiers"]
+        assert found[second_holder]["identifiers"]["isin"] == [isin]
         assert db.withheld([both["subject"]]) == {both["subject"]: [{"namespace": "isin", "raw": isin}]}
 
 
@@ -583,15 +591,25 @@ def test_a_link_waits_for_its_other_end_and_keeps_its_earliest_start(database_fa
                          identifiers={"cusip": "037833100"}, relationships=[link])
 
     with opened(database_factory) as db:
-        merge.merge_file(db, SECURITY, [filed("2026-03-01T00:00:00+00:00", 1)])
+        start = "2026-03-01T00:00:00+00:00"
+        claim = filed(start, 1)
+        merge.merge_file(db, SECURITY, [claim])
+        db.rollback()
+        subject = claim["subject"]
+        assert issuer not in db.bound([issuer])
+        source = db.bound([subject])[subject]
         edges, waiting = links.calculate(db, POLICY, AS_OF, [])
         assert edges == [] and waiting == {"unresolved_endpoint": 1}
         merge.merge_file(db, COMPANY, [record(custodian, "issuer", lei="529900T8BM49AURSDO55")])
         edges, waiting = links.calculate(db, POLICY, AS_OF, [])
         assert not waiting
-        (row,) = links.rows_of(edges)["relationship"]
+        projected = links.rows_of(edges)
+        (row,) = projected["relationship"]
         assert (row["relationship_type"], row["valid_from_basis"]) == ("ISSUED_BY", "observed")
-        assert {row["source_master_id"], row["target_master_id"]} == set(live(db))
+        assert (row["source_master_id"], row["target_master_id"]) == (source, db.bound([issuer])[issuer])
+        assert row["valid_from"] == start
+        (evidence,) = projected["relationship_evidence"]
+        assert evidence["assertion_id"] == claim["assertion_id"]
         merge.merge_file(db, SECURITY, [filed("2026-06-01T00:00:00+00:00", 2)])
         later, _ = links.calculate(db, POLICY, AS_OF, [row])
         assert [r["valid_from"] for r in links.rows_of(later)["relationship"]] == [row["valid_from"]]
@@ -890,29 +908,41 @@ def test_changed_pair_evidence_is_retained_when_its_lookup_key_already_exists(da
         assert live(db) == before
 
 
-def test_pair_evidence_keys_and_waiter_release_roll_back_together_and_retry_completes(database_factory, monkeypatch):
+@pytest.mark.parametrize("interrupt", [False, True], ids=["control", "interrupted"])
+def test_pair_evidence_keys_and_waiter_release_roll_back_together_and_retry_completes(database_factory, monkeypatch, interrupt):
     with opened(database_factory) as db:
         filer = placed_filer()
         merge.merge_file(db, COMPANY, [filer])
-        before = db.rows("select body from mastering_record where assertion_id=%s", [filer["assertion_id"]])
-        release = merge._release_waiting
-
-        def interrupted(store, settings, arrived, tried=None):
-            current = json.loads(store.rows("select body from mastering_record where assertion_id=%s",
-                                            [filer["assertion_id"]])[0][0])
-            assert current["provenance"]["matching"]["name_count"]["cascade"]["lei"] == LEI
-            assert store.rows("select value from mastering_name_key where role='cascade'") == [(LEI,)]
-            raise RuntimeError("interrupted waiter release")
-
-        checked(monkeypatch, merge, "_release_waiting", interrupted)
         pair = {"0000000017": {"lei": LEI, "pass": "name and city or postcode"}}
-        with pytest.raises(RuntimeError, match="interrupted waiter release"):
-            merge.apply_pairs(db, COMPANY, SEC, pair)
-        assert db.rows("select body from mastering_record where assertion_id=%s", [filer["assertion_id"]]) == before
-        assert db.rows("select value from mastering_name_key where role='cascade'") == []
-        monkeypatch.setattr(merge, "_release_waiting", release)
+
+        def stored(store):
+            (body,), = store.rows("select body from mastering_record where assertion_id=%s", [filer["assertion_id"]])
+            keys = store.rows("select value,subject from mastering_name_key where role='cascade'")
+            return json.loads(body), keys
+
+        def check_pair(store):
+            body, keys = stored(store)
+            assert body["provenance"]["matching"]["name_count"]["cascade"]["lei"] == LEI
+            assert keys == [(LEI, filer["subject"])]
+            return body, keys
+
+        if interrupt:
+            before = stored(db)
+
+            def interrupted(store, settings, arrived, tried=None):
+                check_pair(store)
+                raise RuntimeError("interrupted waiter release")
+
+            with monkeypatch.context() as fault:
+                checked(fault, merge, "_release_waiting", interrupted)
+                with pytest.raises(RuntimeError, match="interrupted waiter release"):
+                    merge.apply_pairs(db, COMPANY, SEC, pair)
+            assert stored(db) == before
         assert merge.apply_pairs(db, COMPANY, SEC, pair)["records"] == 1
+        db.rollback()
+        saved = check_pair(db)
         assert merge.apply_pairs(db, COMPANY, SEC, pair) == {"records": 0}
+        assert stored(db) == saved
 
 
 def test_a_merge_keeps_its_file_in_memory_and_leaves_no_working_tables(database_factory):
