@@ -41,7 +41,7 @@ GUARDS = ("work_mem", "statement_timeout", "idle_in_transaction_session_timeout"
 CHECKS = {
     "GUARDS": "The loader holds its connection limit, memory ceiling and timeouts",
     "REFERENCE": "RDM holds its published codes, and silver holds a table for every spec",
-    "QUIET": "No load is running and the loader has no session",
+    "QUIET": "No load is running and the loader has no load session",
     "LOGINS": "Every duty file's login connects to the databases of its duty",
     "STATE": "The run's state file is this store's, or will be set aside, before any step runs",
     "REGISTERED": "The merge policy and every Dataset Contract are registered, and every worker profile is granted",
@@ -167,6 +167,15 @@ def build_engine(repo: Path = REPO) -> int:
     return 0
 
 
+def loader_sessions(cur) -> int:
+    """The sessions of the loader login that belong to a load: each load tags its sessions (`load_jobs.application_name`), so a
+    read made with the same login (a status, a monitor) is not a load."""
+    import load_jobs
+    cur.execute("select count(*) from pg_stat_activity where usename = %s and application_name like %s",
+                (LOADER, load_jobs.application_name("") + "%"))
+    return cur.fetchone()[0]
+
+
 def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, int]:
     """(the loader's guards, the reference counts, the loader's sessions), read with the reader's and the loader's logins."""
     sys.path.insert(0, str(HERE))
@@ -180,8 +189,7 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
             limit = cur.fetchone()[0]
             cur.execute("select s.setconfig from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where r.rolname = %s and s.setdatabase = 0", (LOADER,))
             config = cur.fetchone()
-            cur.execute("select count(*) from pg_stat_activity where usename = %s", (LOADER,))
-            sessions = cur.fetchone()[0]
+            sessions = loader_sessions(cur)
         loader = {"limit": limit, "settings": dict(item.split("=", 1) for item in (config[0] if config else []))}
     except Exception as unreadable:  # noqa: BLE001  a driver error can quote the address: the kind of error alone is said
         print(f"loader facts unreadable: {type(unreadable).__name__}", flush=True)
