@@ -205,6 +205,7 @@ uses the AWS parameter.
 | Back to the load jobs file | `load_limits.py set --clear` (with a reason where that lowers anything) |
 | Scale the database's workers from CPU | `load_scale.py <run>` says the change; `--apply --minutes 120` makes it every ten minutes until the load ends |
 
+- **The board's Worker limit is the smaller** of the database's workers and what the compute carries (`load_worker_budget`, its `limit` label `store`, `memory` or `vcpu`): a database limit above the compute's changes nothing.
 - **A subpipeline's new count** is taken at its start, or, for a running subpipeline, just after one of its bundles completes: its load restarts and carries on.
   A subpipeline of one document or one bundle keeps the count it started with. A subpipeline is moved up only to a count its restart will be given, inside
   the task's free memory and what the store can still take, and its restart never waits. A stated count is held to what the store carries (the
@@ -213,8 +214,9 @@ uses the AWS parameter.
 - **A paused lane** takes no further subpipeline and gives back one it had not started; the subpipeline under way finishes. **Drain** starts no subpipeline in any lane: those left say `stopped: not
   started, the load is draining`, and the load ends failed, with no finish and no mirror refresh. A new execution loads what is left, and a forced
   one forces again every subpipeline it names, so pause a lane to hold work and drain only to end it.
-- **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key or subpipeline, or a lane that is no positive number, is refused and the last
-  limits stand.
+- **The state file says what took effect** (`limits applied: version N: ...`). A value with an unknown key, or a lane that is no positive number, is refused and the last
+  limits stand. A limit of a subpipeline the load jobs no longer name (renamed or split) is left out, the rest apply, and the line says `ignored <name> (no such subpipeline)`;
+  the next `set` drops it from the file.
 - **`load_scale.py`** raises the database's workers by two, to at most 16, whenever the limit holds subpipelines back, no reading shows the database
   busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. It lowers them by two only when both of the last two
   readings are busy (CPU under 15% idle, disk wait over 15%, or three sessions waiting on locks), and writes both readings as the reason. Set
