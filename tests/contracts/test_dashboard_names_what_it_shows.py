@@ -32,3 +32,21 @@ def test_a_tile_reads_one_series_so_it_shows_one_number():
     tiles = [panel for panel in dashboard.build()["panels"] if panel["type"] == "stat"]
     several = [tile["title"] for tile in tiles if not tile["targets"][0]["expr"].lstrip().startswith(("sum(", "max("))]
     assert several == []
+
+
+def test_running_now_joins_its_readings_into_one_row_a_subpipeline():
+    """The readings carry different labels (the store on rows a minute, the cause on Why): a merge of frames with different
+    labels leaves one row for each reading, so the table joins them on the subpipeline."""
+    panel = next(p for p in dashboard.build()["panels"] if p["title"] == "Running now")
+    join = panel["transformations"][0]
+    assert (join["id"], join["options"]["byField"], join["options"]["mode"]) == ("joinByField", "subpipeline", "outer")
+
+
+def test_running_now_shows_why_once_as_the_cause_text():
+    """Why is a label of the cause series; the series' own value is always 1 and is no column."""
+    panel = next(p for p in dashboard.build()["panels"] if p["title"] == "Running now")
+    organize = panel["transformations"][-1]["options"]
+    shown = [name for key, name in organize["renameByName"].items() if not organize["excludeByName"].get(key)]
+    cause_value = f"Value #{chr(64 + len(panel['targets']))}"  # the cause is the last query of the table
+    assert shown.count("Why") == 1 and organize["renameByName"]["cause"] == "Why"
+    assert organize["excludeByName"][cause_value] is True
