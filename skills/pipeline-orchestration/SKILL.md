@@ -16,6 +16,8 @@ and [Data Onboarding's hard stops](../data-onboarding/SKILL.md#hard-stops).
 Qualification and deployment authorize no hosted run, provider request or
 timer switch-on.
 
+For existing work, [resume](#resume-dispatch) before replanning.
+
 1. **Match inputs.** Use the verified target, frozen Rules and input identity,
    required dependencies, schedule and authorized platform scope. Route missing
    readiness to Data Operations, a new source to [Data Onboarding](../data-onboarding/SKILL.md)
@@ -47,11 +49,9 @@ timer switch-on.
   hosted deploy and compute lifecycle. Orchestration supplies the scoped
   timer/workflow policy and checks its platform readback.
 
-A disabled timer does not start new work and does not stop active work.
-Hold a failed dependency's consumers pending verified recovery; unrelated
-ready pipelines may proceed within their authorization. On restart hand
-the original run and pins to Data Operations and Bookkeeping; do not reset
-run state or replay delivery. Platform task status alone is not completion.
+A disabled timer prevents future dispatch; it does not stop active work.
+Block failed dependencies' consumers until verified recovery. Platform task
+status alone is not completion.
 
 Use existing admission for overlap coalescing (at most one pending run) and
 preserve in-flight pins. If unsupported, record the gap before enabling.
@@ -76,6 +76,22 @@ list is not a new executable schema:
 - Authorized deployment/removal scope, rollback target, retained evidence
   and the owner who verifies the resulting platform state.
 
+## Resume dispatch
+
+In the [shared Resume record](../data-platform/RESUME.md#the-record) or
+existing task record, record workflow revision, dependency closure and
+prerequisite evidence, platform, intended and observed timer state,
+deployment readback, exact switch-on authority and next unchecked action with
+its owner. Link run IDs, not copies of control state or receipts.
+
+- **Reuse** matching proof. If deployment or timer state is uncertain, the
+  platform owner reads it back before any retry.
+- **Reopen** affected proof when definition, schedule, platform or
+  prerequisites change. Preserve earlier evidence and frozen runs.
+- **Block** on drift, missing evidence or missing authority. Never enable
+  from stale approval. Route existing runs to [Data Operations](../data-operations/OPERATIONALIZE.md#resume-from-the-source-log)
+  with their Bookkeeping pins; only the producer retries committed delivery.
+
 ## Prove and operate
 
 1. Check wiring and worker contracts offline. Follow [Testing](../testing/SKILL.md)
@@ -96,12 +112,10 @@ list is not a new executable schema:
    Report definition check, lifecycle readback, approval and active state
    separately. Neither platform completion nor delivery alone proves a load.
 
-Choose the lowest total cost meeting configured deadlines and correctness.
-For resource/throughput decisions use
-[compute economics](../production-support/references/compute-economics.md).
-Use [production-support](../production-support/SKILL.md) for alerts, CPU/memory/log
-analysis and holistic diagnosis. Monitoring and scheduling are ordinary platform
-jobs; AI investigations run only on alerts or scheduled reviews, with bounds.
+Choose the least cost that meets deadlines and correctness. See
+[compute economics](../production-support/references/compute-economics.md)
+for sizing and [Production Support](../production-support/SKILL.md)
+for bounded alerts and diagnosis.
 
 See [the ownership index](../data-platform/OWNERSHIP.md#the-contract) for
 adjacent inputs, outputs and handoffs.
