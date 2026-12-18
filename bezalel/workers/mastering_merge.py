@@ -261,25 +261,11 @@ def _retained_observation(envelope: dict, artifacts, quality_identity: dict) -> 
     return value if isinstance(value, str) and value else None
 
 
-def _spread(work: list, count: int) -> list[list]:
-    """The work dealt out to `count` processes in turn, so each gets a share of every stretch of the manifest."""
-    return [work[turn::count] for turn in range(count)]
-
-
 def _in_lanes(task, before: tuple, items: list, lanes: int, after: tuple = ()) -> dict:
-    """`task(*before, share, *after)` for each share of the items dealt out to the lanes, one process a share when
-    there is more than one; the answers joined."""
-    from concurrent.futures import ProcessPoolExecutor
-    from multiprocessing import get_context
+    """`task(*before, share, *after)` for each share of the items dealt out to the lanes; the answers joined."""
+    from bezalel.workers.lanes import in_lanes
 
-    shares = [share for share in _spread(items, max(1, min(lanes, len(items)))) if share]
-    if len(shares) <= 1:
-        return task(*before, shares[0], *after) if shares else {}
-    joined: dict = {}
-    with ProcessPoolExecutor(len(shares), mp_context=get_context("spawn")) as pool:
-        for part in [pool.submit(task, *before, share, *after) for share in shares]:
-            joined.update(part.result())
-    return joined
+    return {key: value for answer in in_lanes(task, before, items, lanes, after) for key, value in answer.items()}
 
 
 def execute(envelope: dict, artifacts) -> dict:

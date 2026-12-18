@@ -9,7 +9,7 @@ import copy
 import json
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 
 from bezalel.control_contract import Blocked
 from bezalel.rules import files
@@ -48,11 +48,29 @@ class Master:
         pass
 
 
+CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+
+
 @pytest.fixture
 def silver_store(postgres, monkeypatch):
+    with _store(postgres, monkeypatch, change_list=False) as runtime:
+        yield runtime
+
+
+@pytest.fixture
+def listed_store(postgres, monkeypatch):
+    """A store that keeps the change list: a build rebuilds only the companies a delivery changed."""
+    with _store(postgres, monkeypatch, change_list=True) as runtime:
+        yield runtime
+
+
+@contextlib.contextmanager
+def _store(postgres, monkeypatch, *, change_list: bool):
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
+        if change_list:
+            silver.register(owner, spec_file(CHANGES, None), runtime_role=RUNTIME)
         for name in TABLES:
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         monkeypatch.setattr(silver_derive, "engines", lambda: (runtime, Master()))
@@ -377,18 +395,86 @@ def test_a_rebuild_of_a_store_with_no_facts_builds_nothing(silver_store):
     assert silver_derive.rebuild(silver_store, Master()) == {}
 
 
-def test_a_rebuild_builds_a_table_with_the_tables_taking_its_steps_from_one_evaluation(silver_store, monkeypatch):
+BUILT = ("company_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input")
+
+
+@contextlib.contextmanager
+def statements(engine):
+    """Every statement the engine sends while the block runs, its whitespace folded."""
+    seen = []
+
+    def note(conn, cursor, statement, parameters, context, executemany):
+        seen.append(" ".join(statement.split()))
+
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+
+
+def fact_reads(seen: list[str]) -> list[str]:
+    """The statements that read the facts' rows for a build (in key order), not a count or a distinct."""
+    return [s for s in seen if "FROM silver.company_fact" in s and "ORDER BY" in s]
+
+
+def held(engine) -> dict:
+    """Each derived table's rows, the landing time left out."""
+    with engine.connect() as conn:
+        return {name: sorted(tuple(v for v in row if not hasattr(v, "tzinfo")) for row in conn.execute(text(f"SELECT * FROM silver.{name}")))
+                for name in BUILT}
+
+
+def test_a_rebuild_reads_the_facts_once_a_batch_for_every_build(silver_store):
     land(PostgresSink(silver_store), "company_fact", copy.deepcopy(line_tests.FACTS))
-    evaluated, evaluate = [], derived.evaluate
 
-    def counted(silver, spec, *args, **kwargs):
-        evaluated.append(spec["table"])
-        return evaluate(silver, spec, *args, **kwargs)
+    with statements(silver_store) as seen:
+        silver_derive.rebuild(silver_store, Master())
 
-    monkeypatch.setattr(derived, "evaluate", counted)
-    built = silver_derive.rebuild(silver_store, Master())
+    # Four companies are one batch: the splits, the line items and the measures read their facts in one query.
+    assert len(fact_reads(seen)) == 1
 
-    assert evaluated.count("company_line_item") == 1 and "company_line_item_input" not in evaluated
-    assert evaluated.count("company_measure") == 1 and "company_measure_input" not in evaluated
-    assert built["company_line_item"] > 0 and built["company_line_item_input"] > 0
-    assert built["company_measure"] > 0 and built["company_measure_input"] > 0
+
+def test_a_rebuild_leaves_no_change_row_so_the_next_one_reads_no_fact(listed_store):
+    land(PostgresSink(listed_store), "company_fact", copy.deepcopy(line_tests.FACTS))
+    first = silver_derive.rebuild(listed_store, Master())
+
+    with listed_store.connect() as conn:  # the rows its own landings recorded (a split read by the line items) go too
+        assert conn.execute(text("SELECT count(*) FROM silver.changed_partition")).scalar() == 0
+    with statements(listed_store) as seen:
+        assert silver_derive.rebuild(listed_store, Master()) == first
+    assert fact_reads(seen) == []
+
+
+def test_building_the_tables_together_equals_building_each_on_its_own(listed_store):
+    land(PostgresSink(listed_store), "company_fact", copy.deepcopy(line_tests.FACTS))
+    silver_derive.rebuild(listed_store, Master())
+    together = held(listed_store)
+
+    sink = PostgresSink(listed_store)
+    for table in ("company_split", "company_line_item", "company_measure"):
+        derived.run(listed_store, Master(), sink, table, together=True, every=True)
+
+    assert held(listed_store) == together
+    # The facts hold no stock split, so the splits table is empty and every other table holds rows.
+    assert {name: bool(rows) for name, rows in together.items()} == {name: name != "company_split" for name in BUILT}
+
+
+def test_the_companies_dealt_out_to_workers_build_what_one_worker_builds(listed_store, monkeypatch):
+    from bezalel.workers.lanes import spread
+
+    land(PostgresSink(listed_store), "company_fact", copy.deepcopy(line_tests.FACTS))
+    shares = []
+
+    def in_turn(task, before, items, lanes, after=()):  # each share as a process would take it, here one after another
+        parts = [share for share in spread(items, lanes) if share]
+        shares.extend(parts)
+        return [task(*before, share, *after) for share in parts]
+
+    monkeypatch.setattr(silver_derive, "in_lanes", in_turn)
+    silver_derive.rebuild(listed_store, Master(), workers=2)
+    dealt, two = held(listed_store), list(shares)
+    silver_derive.rebuild(listed_store, Master(), every=True)
+
+    assert two == [["0000000001", "0000000003"], ["0000000002", "0000000004"]]
+    assert held(listed_store) == dealt
