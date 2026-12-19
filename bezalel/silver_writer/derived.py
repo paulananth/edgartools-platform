@@ -354,11 +354,13 @@ def built(steps: list[dict]) -> list[dict]:
 
 
 def batched(steps: list[dict]) -> str | None:
-    """The partition every build of the steps evaluates by, when each table they land keeps it in its key, so they are
-    built a batch of partitions at a time; None otherwise."""
+    """The partition every build of the steps evaluates by, when each table they land is a snapshot keeping it in its
+    key, so they are built a batch of partitions at a time (only a snapshot is delivered within partitions); None
+    otherwise, and each table is landed whole."""
     partitions = {step["spec"]["build"]["partition"] for step in steps}
     partition = next(iter(partitions)) if len(partitions) == 1 else None
-    return partition if partition is not None and all(partition in one["key"] for one in built(steps)) else None
+    return partition if partition is not None and all(
+        partition in one["key"] and one["load_mode"] == "snapshot" for one in built(steps)) else None
 
 
 def _outside(steps: list[dict]) -> dict[str, dict]:
@@ -462,6 +464,9 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
                      [_sending(types[name][c]) for c in wanted[name]]) for name in step["reads"]}
              for step, wanted in zip(steps, sent)]
     changes = _change_list(sink)
+    answers: dict[str, list] = {}  # the pending change rows by the partition they name
+    for row in pending:
+        answers.setdefault(row[1], []).append(row)
     landed: dict = {}
     for start in range(0, len(keys), PARTITIONS):
         began, batch, rows, recorded = time.monotonic(), keys[start:start + PARTITIONS], 0, []
@@ -486,8 +491,7 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
                 rows += len(out)
         read = held = kept = out = sending = None  # the batch's rows go before the next batch is read
         if changes is not None:
-            answered = set(batch)
-            _settle(silver_engine, changes, names, batch, recorded, [row for row in pending if row[1] in answered])
+            _settle(silver_engine, changes, names, batch, recorded, [row for key in batch for row in answers.get(key, [])])
         progress(f"derive: {min(start + PARTITIONS, len(keys))} of {len(keys)} {partition}s, "
                  f"{time.monotonic() - began:.0f} s, {rows} rows")
     return landed
