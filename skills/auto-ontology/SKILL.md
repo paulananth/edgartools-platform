@@ -172,6 +172,7 @@ $run restore <backup>         # puts a backup's descriptions back
   line in the backend's log since the run began: AutoOntology answers success when a term's index was not refreshed, and only its log
   tells. If there is one, run the same command again with `--all`: `feed` sends every definition of ours, `restore` every description
   of its backup, changed or not. After a restore, `feed --all` would write our definitions back over it.
+- **One `feed` or `restore` at a time for an address:** two would share its pending file, and the last to finish would clear it.
 - **After a failure, run the same command again.** An edit saves its text before it refreshes the search index, so a failed one looks
   written; the script keeps the run's edits in a pending file for that address and sends them all again.
 - A token acts as its owner, so its owner needs `catalog:edit`. Delete it under Account, API tokens, once it is no longer needed.
