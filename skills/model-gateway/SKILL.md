@@ -29,7 +29,8 @@ prints a key or a token, and none is ever read, printed or copied by hand.
 2. **Write the configuration and wire the app.**
    `init --role REASONING=<model> --role NON_REASONING=<model> --app-env <app>/.env` writes the folder, makes the master key
    once, and sets those roles' three settings in the app's `.env`, leaving every other line. The app reaches the gateway at
-   `http://host.docker.internal:4000/v1` (`--endpoint` for another).
+   `http://host.docker.internal:4000/v1` (`--endpoint` for another). A running gateway reads its models only when it
+   starts: after `init` changes them, `stop` and `up`.
 3. **The operator signs in, in their own terminal.** Hand over each step as a `!` command; never run one for them.
    - ChatGPT plan: run `gateway.py login`; the operator opens the address it prints and enters its code. It waits for
      them past the shell's two minutes and ends with `ChatGPT login saved`. A personal plan signs in with no setting; if the
@@ -37,11 +38,13 @@ prints a key or a token, and none is ever read, printed or copied by hand.
      a workspace admin turns it on for a Business workspace).
    - API key: put the key in the `SET:` line `init` printed, in `gateway.env`.
 4. **Start and prove it.** `up`, then `check`: a plain and a structured-output chat call per model, `PASS` only when all
-   answer. After restarting the app so it reads its `.env`, `check --container <app container>` makes the same structured
+   answer. After recreating the app so it reads its `.env`, `check --container <app container>` makes the same structured
    call through the app's own clients. AutoOntology calls models from two containers, `auto-ontology` and
-   `auto-ontology-ingestion-service`: recreate both (`docker compose up -d --no-deps --force-recreate auto-ontology
-   ingestion-service`; a restart keeps the old `.env`) and check each.
-5. **Stop** with `stop`. The gateway runs only while the app needs its models.
+   `auto-ontology-ingestion-service`: recreate them with the auto-ontology skill's sync (`catalog-services.sh
+   sync-auto`, which loads the checkout's override; a restart keeps the old `.env`) and check each.
+5. **Stop** with `stop`. The gateway runs only while the app needs its models. `up` records the process it starts in
+   `gateway.pid`, and `check` and `stop` act only on that process while it listens on the port as this user: another
+   service on the port is never signalled and never sent the master key, whatever its command line says.
 
 Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled
 stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the
@@ -55,7 +58,8 @@ questions go to the providers the roles name.
 | `refused 400` on a `chatgpt/` model | No login, or the login expired | The operator runs `login`; `stop`, `up` |
 | `refused 429` | The plan's usage limit, or the gateway cooling a model after errors | Wait, or move the role to an API-key model; the gateway retries three times |
 | plain `ok`, structured not | The model gives no structured output on the chat path | Choose another model for that role |
-| `--container` fails, host `check` passes | The app has not read its `.env`, or cannot reach the gateway | Restart the app's containers |
+| `--container` fails, host `check` passes | The app has not read its `.env`, or cannot reach the gateway | Recreate the app's containers with `catalog-services.sh sync-auto` |
+| structured `not the schema` or `empty answer` | The model answered outside the schema | Choose another model for that role |
 
 The gateway's log is `proxy.log` in its folder: read the line for the refused model.
 
