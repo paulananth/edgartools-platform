@@ -222,7 +222,28 @@ def test_a_pending_file_is_whole_when_its_replacement_is_interrupted(tmp_path, m
     checked(monkeypatch, apply.os, "replace", interrupted)
     with pytest.raises(KeyboardInterrupt):
         apply.private(path, "[2]")
-    assert path.read_text() == "[1]"
+    assert path.read_text() == "[1]" and list(tmp_path.iterdir()) == [path]
+
+
+def test_two_runs_replacing_one_file_leave_one_whole_text(tmp_path, monkeypatch):
+    path, replace = tmp_path / "pending.json", apply.os.replace
+
+    def overtaken(source, target):
+        """Another run replaces the same file after this one has written its text."""
+        monkeypatch.setattr(apply.os, "replace", replace)
+        apply.private(path, "[]")
+        replace(source, target)
+    checked(monkeypatch, apply.os, "replace", overtaken)
+    apply.private(path, '["a longer list"]')
+    assert path.read_text() == '["a longer list"]'
+
+
+def test_a_file_left_open_to_others_beside_the_token_does_not_open_it(tmp_path):
+    left = tmp_path / "token.new"
+    left.write_text("")
+    left.chmod(0o644)
+    apply.private(tmp_path / "token", "invented")
+    assert (tmp_path / "token").stat().st_mode & 0o777 == 0o600
 
 
 def test_a_schema_that_holds_no_certified_table_is_not_a_complete_feed(command):
@@ -238,6 +259,17 @@ def test_a_feed_of_all_indexes_a_term_again_whose_text_is_already_right(server, 
     assert command("feed", "--schema", "silver", "--all")[0] == 0
     assert server.index[TERM] == "One visit of a patient."
     assert not {"/api/nodes/t-draft", "/api/terms/term-draft"} & set(server.index)  # not ours to send
+
+
+def test_a_restore_of_all_indexes_the_backups_text_again(server, command, tmp_path):
+    assert command("feed", "--schema", "silver")[0] == 0
+    [backup] = backups(tmp_path)
+    server.broken = {TERM}  # answers 200, its index stale
+    assert command("restore", str(backup))[0] == 0 and server.index[TERM] == "One visit of a patient."
+
+    server.broken = ()
+    assert command("restore", str(backup), "--all")[0] == 0
+    assert server.index[TERM] == server.text(TERM) == "generated"
 
 
 def test_a_redirect_is_refused_and_the_token_goes_nowhere_else(server):
