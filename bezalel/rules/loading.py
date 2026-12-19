@@ -388,20 +388,25 @@ class Loader:
         result = {"source": self.source, "target": self.target, "finished_open_runs": [], "bundles": []}
         facts, revision = self.delivery(capture, facts, revision)
         result["silver_tables"], result["registered"] = [], {}
-        checked, asked = threading.Lock(), []
+        checked, answer = threading.Lock(), []  # the answer, asked once: None when ready, else the error that refused the load
 
         def ready() -> None:
             """What a load needs before it writes anything, asked once, and only when there is something to write: each silver table is
             in the store with the spec the rules hold, the rules files' policy is deployed (`created` only checks the tables; nothing is
             written before this stops the load), and this source's Dataset Contracts are registered in MDM. A load registers no merge
-            rule: the policy must already be deployed (`rules deploy`). A delivery whose documents are all loaded writes nothing and asks none of it."""
+            rule: the policy must already be deployed (`rules deploy`). A delivery whose documents are all loaded, and whose target
+            prepares nothing, writes nothing and asks none of it. A refusal stops every bundle, asked once."""
             with checked:
-                if asked:
-                    return
-                result["silver_tables"] = self.created(silver_specs(self.source, self.reading, self.target))
-                self.require_deployed_rules()
-                result["registered"] = json.loads(self.commands("governance", "rules", "register", "--no-policy", "--source", self.source))
-                asked.append(True)
+                if not answer:
+                    try:
+                        result["silver_tables"] = self.created(silver_specs(self.source, self.reading, self.target))
+                        self.require_deployed_rules()
+                        result["registered"] = json.loads(self.commands("governance", "rules", "register", "--no-policy", "--source", self.source))
+                        answer.append(None)
+                    except Exception as error:
+                        answer.append(error)
+            if answer[0] is not None:
+                raise answer[0]
         unfinished, result["left_as_they_are"] = self.open_runs()
         if unfinished:
             ready()
@@ -425,6 +430,8 @@ class Loader:
                 self.remove_files(run_id)
         self.at_once([(f"run {run_id}", lambda run_id=run_id: finish(run_id)) for run_id in unfinished])
         result["finished_open_runs"] = [run_id for run_id in unfinished if run_id in result["finished_open_runs"]]
+        if self.reading["bookkeeping"]["targets"][self.target].get("preparation"):
+            ready()  # a target's preparation writes the stores
         result["preparation"] = prepare_load(reading=self.reading, target=self.target, capture=capture,
                                               folder=self.root / "preparation", facts=facts, as_of=as_of,
                                               deadline=self.commands.deadline, say=self.say,
@@ -442,11 +449,13 @@ class Loader:
             extra.append("--all")
             self.say(f"Force publish: every document of {self.source} is processed again as run {capture_run}")
         folder = self.root / as_of.replace(":", "")
-        result["bundles"] = self.at_once([
-            (f"bundle {number}", lambda number=number, keys=keys: self.bundle(
-                number, len(cut), keys, folder=folder, capture=capture, capture_run=capture_run, as_of=as_of,
-                revision=revision, extra=extra, before_submit=ready))
-            for number, keys in enumerate(cut, 1)])
+        def bundle(number: int, keys: list[str]) -> dict:
+            if answer and answer[0] is not None:  # a refused load prepares no further bundle
+                raise answer[0]
+            return self.bundle(number, len(cut), keys, folder=folder, capture=capture, capture_run=capture_run,
+                               as_of=as_of, revision=revision, extra=extra, before_submit=ready)
+        result["bundles"] = self.at_once([(f"bundle {number}", lambda number=number, keys=keys: bundle(number, keys))
+                                          for number, keys in enumerate(cut, 1)])
         with contextlib.suppress(OSError):
             folder.rmdir()  # every bundle verified: nothing of this load is left on disk
         self.say(f"Done: {sum(b['new'] for b in result['bundles'])} documents loaded, "
