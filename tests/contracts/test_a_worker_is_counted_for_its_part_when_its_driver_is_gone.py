@@ -22,11 +22,11 @@ class AtGrainRun(Recorded):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.workers = []
+        self.workers, self.issued = 2, []  # the worker count a driver passes on, and the worker commands it issues
 
     def __call__(self, duty, *args):
         if args[:2] == ("rules", "run") and "--work-run-id" in args:
-            self.workers.append(args)
+            self.issued.append(args)
             return json.dumps({"run": {"state": "complete"}})
         return super().__call__(duty, *args)
 
@@ -39,7 +39,7 @@ def worker_commands(tmp_path, monkeypatch, *, force=False):
     checked(monkeypatch, loading, "Artifacts", lambda: type("Frozen", (), {"json": lambda self, ref: frozen})())
     found.load(capture=capture(tmp_path / "c", "letters/a.json"), capture_run="r1", as_of="2026-10-25T00:00:00Z", facts=[],
                run_files=[], force=force)
-    return [" ".join(("python -m bezalel", *worker)) for worker in commands.workers]
+    return [" ".join(("python -c from bezalel.cli import main; raise SystemExit(main())", *worker)) for worker in commands.issued]
 
 
 DRIVER = ("python -c from bezalel.cli import main; sys.exit(main()) load --source example --target by_letter --capture /c "
@@ -60,6 +60,7 @@ def test_a_worker_whose_driver_is_gone_is_counted_for_its_part_before_and_after_
     workers = worker_commands(tmp_path, monkeypatch, force=force)
     assert len(workers) == issued
     for worker in workers:
+        assert " --workers 2 " in worker
         orphaned = [(300, 1, worker), (301, 300, "python pool worker")]
         restarted = [(400, 1, DRIVER.format(run="r1")), (401, 400, worker)]
         sibling = [(500, 1, DRIVER.format(run="r2")), (501, 500, "python pool worker")]
