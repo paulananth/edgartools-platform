@@ -47,12 +47,12 @@ def init(args: argparse.Namespace) -> None:
     roles = dict(pair.split("=", 1) for pair in args.role)
     HOME.mkdir(parents=True, exist_ok=True)
     HOME.chmod(0o700)
-    env = read_env(ENV)
-    env.setdefault("LITELLM_MASTER_KEY", "sk-" + secrets.token_urlsafe(32))
+    held = read_env(ENV)
+    env = {"LITELLM_MASTER_KEY": held.get("LITELLM_MASTER_KEY") or "sk-" + secrets.token_urlsafe(32)}
     for model in roles.values():
         key = KEYS.get(model.split("/", 1)[0])
         if key:
-            env.setdefault(key, "")
+            env[key] = held.get(key, "")
     write_private(ENV, "".join(f"{key}={value}\n" for key, value in env.items()))
     models = []
     for model in sorted(set(roles.values())):
