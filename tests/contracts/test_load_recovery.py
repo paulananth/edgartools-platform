@@ -178,3 +178,30 @@ def test_rules_that_are_not_deployed_stop_a_delivery_with_something_new_before_i
         loader(tmp_path, monkeypatch, commands).load(
             capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
     assert ("rules", "run") not in [c[:2] for c in commands.calls]
+
+
+def test_a_target_that_prepares_is_checked_before_its_preparation_writes(tmp_path, monkeypatch):
+    commands = Recorded(processed={"letters/a.json"})  # nothing new: only the preparation would write
+    commands.deployed = False
+    folder = capture(tmp_path / "c", "letters/a.json")
+    found = loader(tmp_path, monkeypatch, commands)
+    found.reading = {**READING, "bookkeeping": {"targets": {"by_letter": {
+        **READING["bookkeeping"]["targets"]["by_letter"], "preparation": [{"method": "invented", "options": {}}]}}}}
+    prepared = []
+    monkeypatch.setattr(loading, "prepare_load", lambda **given: prepared.append(given) or [])
+
+    with pytest.raises(driving.RunStopped):
+        found.load(capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+    assert prepared == []
+
+
+def test_a_refused_check_stops_every_bundle_after_asking_once(tmp_path, monkeypatch):
+    commands = Recorded(processed=set())
+    commands.deployed = False
+    folder = capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json", "letters/d.json")  # two bundles
+
+    with pytest.raises(driving.RunStopped):
+        loader(tmp_path, monkeypatch, commands).load(
+            capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+    asked = [c[:2] for c in commands.calls]
+    assert (asked.count(("rules", "deploy")), asked.count(("mdm", "prepare-capture"))) == (1, 1)
