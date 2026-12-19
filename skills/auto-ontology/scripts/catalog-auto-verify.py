@@ -5,6 +5,7 @@ import argparse
 import http.cookiejar
 import importlib.util
 import json
+import subprocess
 import urllib.request
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -16,6 +17,8 @@ spec = importlib.util.spec_from_file_location(
 )
 readers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(readers)
+# The upstream Compose file's fixed names of the two containers that connect to the sources.
+CONTAINERS = ("auto-ontology", "auto-ontology-ingestion-service")
 
 
 def judge(stores, catalog, readable, embedded):
@@ -33,6 +36,17 @@ def judge(stores, catalog, readable, embedded):
             "not_embedded": len(objects - embedded), "outside_the_stores": len(catalog) - len(inside),
             "not_an_extension": len(foreign),
             "confirmed": listed == expected and not foreign and objects <= embedded}
+
+
+def unconnected(running, approved):
+    """The containers whose running CONNECTION_STRINGS are not the approved readers, in order."""
+    return [name for name, value in running.items() if value.split(",") != approved]
+
+
+def running_connections():
+    """Each model container's CONNECTION_STRINGS as it runs: a Compose file can override the env file's value."""
+    return {name: subprocess.run(["docker", "exec", name, "printenv", "CONNECTION_STRINGS"],
+                                 capture_output=True, text=True).stdout.strip() for name in CONTAINERS}
 
 
 def main():
@@ -58,11 +72,11 @@ def main():
             raise ValueError(
                 "Reader file differs from the approved source configuration"
             )
-        if env.get("CONNECTION_STRINGS", "").split(",") != [
-            sources[source["variable"]]
-            for source in json.loads(args.config.read_text())["sources"]
-        ]:
-            raise ValueError("Consumer connections differ from approved readers")
+        approved = [sources[source["variable"]] for source in json.loads(args.config.read_text())["sources"]]
+        differing = unconnected(running_connections(), approved)
+        if differing:
+            print(json.dumps({"status": "failed", "not_running_the_approved_readers": differing}))
+            return 1
         origin = env["APP_URL"].rstrip("/")
         opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())

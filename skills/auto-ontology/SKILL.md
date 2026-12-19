@@ -54,20 +54,24 @@ fully configured before any live connection write; a private client
 environment alone does not protect server-side storage.
 
 ```bash
-CATALOG_OWNER_ENV="$HOME/.local/share/edgartools/hosted-prod/owner.env" \
-  bash infra/scripts/catalog-services.sh sync-auto
+bash infra/scripts/catalog-services.sh sync-auto
 uv run --no-project --with 'psycopg[binary]' --with pyyaml python <SKILL_DIR>/scripts/catalog-auto-verify.py \
-  --config <deployment-source-config> \
+  --config infra/catalog-sources.json \
   --auto-env ../auto-ontology/.env \
   --reader-env "$HOME/.local/share/edgartools/auto-ontology/reader.env"
 ```
 
-Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to
-select alternative private deployment paths. The owner file is used only by
-provisioning; AutoOntology receives only the dedicated reader URLs. The sync
-recreates the three application containers with the existing images, preserving
-volumes, source stores and other containers. Check the configured database host
-port against the existing application Postgres container before running it.
+The owner login is the hosted store's `owner.env` in the private configuration folder (`CATALOG_OWNER_ENV` names
+another). Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to select alternative private
+deployment paths. The owner file is used only by provisioning; AutoOntology receives only the dedicated reader URLs. The
+sync recreates the three application containers with the existing images, preserving volumes, source stores and other
+containers. Check the configured database host port against the existing application Postgres container before running it.
+
+**Recreate the containers only through `catalog-services.sh`.** It loads the checkout's `docker-compose.override.yml`
+beside the upstream file, as every start must: a recreate with the upstream file alone publishes the upstream ports.
+The override sets ports only; a `CONNECTION_STRINGS` line in it would replace the readers in `.env`, and the containers
+would run with no source connection. The verifier reads `CONNECTION_STRINGS` from the running containers, not the file,
+and names any container without the approved readers.
 
 Problem: a healthy installation imported tables while storing zero searchable
 embeddings. Root cause: upstream example API-key overrides masked the working
@@ -117,7 +121,7 @@ Required keys: `AUTH_SECRET`, `APP_URL`, `AUTO_ONTOLOGY_ADMIN_EMAIL`, `AUTO_ONTO
 
 For a laptop, set `APP_URL` to `http://127.0.0.1:3000`. Do not publish that origin beyond localhost unless the operator asks for that exact exposure.
 
-Blank `CONNECTION_STRINGS` copied from the upstream example before the first start. A placeholder sample database is not an approved source. Leave it empty until a scoped synthetic source, or a separately approved MDM, RDM, or Silver source, exists. Check host ports `3000`, `3001`, `3002`, `5050`, and `POSTGRES_PORT`, and the fixed container names, before Compose. Do not stop another stack to free them. Start and stop the sibling stack through `bash infra/scripts/catalog-services.sh start|stop`; set `AUTO_ONTOLOGY_DIR` only when the checkout is not the default sibling directory.
+Blank `CONNECTION_STRINGS` in `.env`, copied from the upstream example, before the first start; `sync-auto` writes the readers there. A placeholder sample database is not an approved source. Leave it empty until a scoped synthetic source, or a separately approved MDM, RDM, or Silver source, exists. Check host ports `3000`, `3001`, `3002`, `5050`, and `POSTGRES_PORT`, and the fixed container names, before Compose. Do not stop another stack to free them. Start and stop the sibling stack through `bash infra/scripts/catalog-services.sh start|stop`; set `AUTO_ONTOLOGY_DIR` only when the checkout is not the default sibling directory.
 
 
 ## Initialize (preserve by default)

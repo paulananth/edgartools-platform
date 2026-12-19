@@ -38,6 +38,19 @@ def test_a_catalog_relation_outside_the_stores_the_database_no_longer_holds_fail
     assert (result["confirmed"], result["not_an_extension"]) == (False, 1)
 
 
+APPROVED = ["postgresql://reader@db.invalid/clinic"]
+
+
+def test_a_container_running_without_the_approved_connections_is_named():
+    running = {"auto-ontology": APPROVED[0], "auto-ontology-ingestion-service": ""}
+    assert verify.unconnected(running, APPROVED) == ["auto-ontology-ingestion-service"]
+
+
+def test_containers_running_the_approved_connections_name_none():
+    running = {"auto-ontology": APPROVED[0], "auto-ontology-ingestion-service": APPROVED[0]}
+    assert verify.unconnected(running, APPROVED) == []
+
+
 def test_a_store_table_the_catalog_holds_in_place_of_anothers_fails_although_the_totals_agree():
     catalog = {("clinic", "visit"): ("t1", ["c1", "c2", "c3"]), ("clinic", "stale_ward"): ("t2", ["c4", "c5"]), ("lake", "files"): None}
     assert verify.judge(STORES, catalog, READABLE, EMBEDDED)["confirmed"] is False
