@@ -31,7 +31,12 @@ def read_env(path: Path) -> dict[str, str]:
     if not path.exists():
         return {}
     pairs = (line.split("=", 1) for line in path.read_text().splitlines() if "=" in line and not line.startswith("#"))
-    return {key.strip(): value.strip() for key, value in pairs}
+    return {key.strip(): unquote(value.strip()) for key, value in pairs}
+
+
+def unquote(value: str) -> str:
+    """A value written as "x" or 'x' is x, as a shell reads it."""
+    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
 
 
 def write_private(path: Path, text: str) -> None:
@@ -120,9 +125,32 @@ def listener() -> int | None:
     return int(found[0]) if found else None
 
 
+def owns(command: str) -> bool:
+    """A listener is this gateway when its command line runs litellm on this gateway's config file."""
+    words = command.split()
+    return any("litellm" in word for word in words) and any(
+        words[i:i + 2] == ["--config", str(CONFIG)] for i in range(len(words)))
+
+
+def gateway() -> int | None:
+    """This gateway's process: the port's listener, only when it owns it. Another service on the port is never signalled
+    and never sent the master key."""
+    pid = listener()
+    if pid is None:
+        return None
+    command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+    return pid if owns(command) else None
+
+
+def held_by_another() -> bool:
+    return listener() is not None and gateway() is None
+
+
 def up(_: argparse.Namespace) -> None:
-    if listener():
-        sys.exit(f"port {PORT} is already served; `check` says whether it is this gateway, `stop` frees it")
+    if gateway():
+        sys.exit(f"the gateway already serves port {PORT}")
+    if held_by_another():
+        sys.exit(f"another service holds port {PORT}; free it or stop that service yourself")
     env = os.environ | {key: value for key, value in read_env(ENV).items() if value}
     binary = Path(sys.executable).parent / "litellm"
     command = [str(binary), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
@@ -137,7 +165,13 @@ def up(_: argparse.Namespace) -> None:
                 return
         except OSError:
             time.sleep(1)
-    sys.exit(f"gateway did not answer in 90 s; read {LOG}")
+    process.terminate()
+    try:
+        process.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+    sys.exit(f"gateway did not answer in 90 s and was stopped; read {LOG}")
 
 
 def call(model: str, key: str, structured: bool) -> str:
@@ -160,15 +194,24 @@ def call(model: str, key: str, structured: bool) -> str:
         except (ValueError, KeyError, TypeError):
             kind = "unknown"
         return f"refused {error.code} ({kind})"
-    except (OSError, KeyError, ValueError) as error:
+    except (OSError, KeyError, IndexError, TypeError, ValueError) as error:
         return f"failed ({type(error).__name__})"
+    return judge(content, structured)
+
+
+def judge(content: str, structured: bool) -> str:
+    """A plain answer is any text; a structured one is exactly the schema: one field, `answer`, holding text."""
+    if not isinstance(content, str):
+        return "not text"
     if not structured:
         return "ok" if content.strip() else "empty"
     try:
         parsed = json.loads(content)
-        return "ok" if isinstance(parsed, dict) and "answer" in parsed else "no answer field"
     except ValueError:
         return "not JSON"
+    if not isinstance(parsed, dict) or set(parsed) != {"answer"}:
+        return "not the schema"
+    return "ok" if isinstance(parsed["answer"], str) and parsed["answer"].strip() else "empty answer"
 
 
 CONTAINER_CHECK = """
@@ -186,6 +229,8 @@ for role, build in (("REASONING", get_llm_client), ("NON_REASONING", get_non_rea
 
 
 def check(args: argparse.Namespace) -> None:
+    if not gateway():
+        sys.exit(f"the gateway is not serving port {PORT}; run `up`")
     key = read_env(ENV).get("LITELLM_MASTER_KEY", "")
     models = [entry["model_name"] for entry in json.loads(CONFIG.read_text())["model_list"]]
     passed = bool(models)
@@ -204,9 +249,9 @@ def check(args: argparse.Namespace) -> None:
 
 
 def stop(_: argparse.Namespace) -> None:
-    pid = listener()
+    pid = gateway()
     if not pid:
-        print("gateway was not running")
+        print(f"another service holds port {PORT}; left running" if listener() else "gateway was not running")
         return
     os.kill(pid, signal.SIGTERM)
     for _ in range(30):
