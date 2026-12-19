@@ -47,17 +47,13 @@ def private(path, text, over=True):
     """Write a file only its owner can read. Written `over` another, the old one is whole until the new one is; else an existing one
     is refused."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if not over:
-        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
-            file.write(text)
-        return
     made, new = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.")  # this writer's own, its owner's only
     try:
         with os.fdopen(made, "w") as file:
             file.write(text)
             file.flush()
             os.fsync(file.fileno())
-        os.replace(new, path)
+        (os.replace if over else os.link)(new, path)  # a link refuses a name that exists
     finally:
         Path(new).unlink(missing_ok=True)
 
@@ -217,7 +213,7 @@ def main(argv=None):
         done, again = {}, ()
         if args.command == "restore" and args.all:
             catalog, semantic = descriptions(wanted)
-            again = {path for path, text in (catalog | semantic).items() if text}
+            again = {*catalog, *semantic}
         if args.command == "feed":
             from bezalel.rules import inventory
 
