@@ -38,16 +38,19 @@ gh() {
 # The Tessl Reviewer's findings, for the agent to weigh: each is a top-level review comment (a reply in its thread is a
 # later round saying it still applies). Printed as path:line, its first line, and the replies in its thread.
 tessl_findings() {
-  local found
-  found=$(gh api "repos/{owner}/{repo}/pulls/$pr/comments?per_page=100" --paginate --jq '
-    [.[] | select(.user.login | startswith("tessl-reviewer"))] as $all
+  local pages found
+  pages=$(gh api "repos/{owner}/{repo}/pulls/$pr/comments?per_page=100" --paginate --slurp) || { echo "Tessl findings: could not be read"; return 0; }
+  found=$(jq -r --arg who "$TESSL_LOGIN" '
+    [add // [] | .[] | select(.user.login == $who)] as $all
     | $all[] | select(.in_reply_to_id == null) | . as $c
     | "\(.path):\(.line // .original_line): \(.body | split("\n")[0] | gsub("\\*\\*"; ""))"
-      + " (replies: \([$all[] | select(.in_reply_to_id == $c.id)] | length))"') || { echo "Tessl findings: could not be read"; return; }
+      + " (replies: \([$all[] | select(.in_reply_to_id == $c.id)] | length))"' <<<"$pages") || { echo "Tessl findings: could not be read"; return 0; }
   echo "Tessl findings: $(grep -c . <<<"$found" || true)"
   [[ -n "$found" ]] && echo "$found"
   return 0
 }
+
+TESSL_LOGIN="tessl-reviewer[bot]"  # the app's own account, matched whole: a person's account of a like name is not the reviewer
 
 deadline=$(( $(date +%s) + ${2:-60} * 60 ))
 
@@ -77,8 +80,9 @@ while (( $(date +%s) < deadline )); do
     gh pr update-branch "$pr" >/dev/null && echo "base moved: updated, waiting for CI again"
     continue
   fi
-  tessl=$(gh api "repos/{owner}/{repo}/commits/$head/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select(.app.slug == "tessl-reviewer") | .status] | first // "not started"') || continue
+  # Every page of the head's check runs; a read that fails counts as not finished, so the wait still ends it.
+  tessl=$(gh api "repos/{owner}/{repo}/commits/$head/check-runs?per_page=100" --paginate --slurp \
+            | jq -r '[.[].check_runs[] | select(.app.slug == "tessl-reviewer") | .status] | first // "not started"') || tessl=unread
   if [[ "$tessl" != completed ]]; then  # not started yet counts as running: the reviewer registers after CI can go green
     if [[ "${green_head:-}" != "$head" ]]; then green_head=$head; green_since=$(date +%s); fi  # each head waits for its own
     if (( $(date +%s) - green_since < ${TESSL_WAIT_SECONDS:-900} )); then continue; fi
