@@ -239,7 +239,8 @@ What it does, in order:
 3. **Cuts bundles.** Each bundle holds at most the source's
    `execution.max_artifacts` documents.
 4. **Loads each bundle.** It prepares the bundle (`mdm prepare-capture`),
-   then, only when a bundle has something new, checks the tables, the deployed policy and the registration (once for the load),
+   then, only when a bundle has something new, checks the tables, the deployed policy and the registration (once for the load, and before a target's
+   preparation, which writes; a refusal stops every bundle),
    and submits it (`rules run`), works each step in its declared order and
    finalizes. `--bundles N` loads N bundles at once. Each is its own run,
    because bundles of one target are one wave, not a
