@@ -10,8 +10,8 @@ Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project -
 Each description is its own edit, so nothing is added, removed or renamed. An edit saves its text before it refreshes the search
 index, and only a table's or column's own index failure is answered as one: a term's, or that of a column's attribute, answers 200.
 So a table or column is edited first and last, and when any edit fails every edit of the run stays in a pending file for the next run
-to send again. An edit marks its term as generated and edited by the token's owner, which a restore does not undo. Prints counts and
-error types only.
+to send again. When only a hidden one fails, AutoOntology's log alone shows it, and `feed --all` sends every definition of ours again.
+An edit marks its term as generated and edited by the token's owner, which a restore does not undo. Prints counts and error types only.
 """
 
 import argparse
@@ -41,12 +41,24 @@ class Refused(Exception):
     """AutoOntology did not do what was asked; the message holds no response body."""
 
 
-def private(path, text):
-    """Write a file only its owner can read."""
+def private(path, text, over=True):
+    """Write a file only its owner can read. Written `over` another, the old one is whole until the new one is; else an existing one
+    is refused."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path.unlink(missing_ok=True)
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+    new = path.with_name(f"{path.name}.new") if over else path
+    with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if over else os.O_EXCL), 0o600), "w") as file:
         file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+    if over:
+        os.replace(new, path)
+
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    """Follow no redirect: the token and the password are for the address given. A redirect is then answered as an HTTP error."""
+
+    def redirect_request(self, *args):
+        return None
 
 
 class Site:
@@ -56,7 +68,7 @@ class Site:
         self.url, self.headers = url.rstrip("/"), {"Origin": url.rstrip("/")}
         if token:
             self.headers["Authorization"] = f"Bearer {token}"
-        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.opener = urllib.request.build_opener(Stay, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def call(self, method, path, body, timeout=300):
         request = urllib.request.Request(self.url + path, json.dumps(body).encode(), {**self.headers, "Content-Type": "application/json"}, method=method)
@@ -95,9 +107,10 @@ def descriptions(model):
     return catalog, semantic
 
 
-def write(site, wanted, held, pending_file):
-    """Make the site, which holds `held`, hold the `wanted` model's descriptions; what it did and what differs when read back."""
-    pending = set(json.loads(pending_file.read_text())) if pending_file.exists() else set()
+def write(site, wanted, held, pending_file, again=()):
+    """Make the site, which holds `held`, hold the `wanted` model's descriptions; what it did and what differs when read back.
+    The paths in `again` are sent though unchanged, which refreshes their index."""
+    pending = {*again, *(json.loads(pending_file.read_text()) if pending_file.exists() else ())}
     want, have = descriptions(wanted), descriptions(held)
     everything, holding = want[0] | want[1], have[0] | have[1]
     catalog, semantic = ([path for path in part if path in holding and (part[path] != holding[path] or path in pending)] for part in want)
@@ -145,6 +158,18 @@ def fed(model, inventory, schema):
     return wanted, report
 
 
+def ours(model, inventory, schema):
+    """The edit path of every description the plan feeds, changed or not: what it fills in a model that describes nothing."""
+    blank = copy.deepcopy(model)
+    tables = [table for database in blank["data_layer"]["databases"] for one in database["schemas"] for table in one["tables"]]
+    terms = blank["semantic_layer"]["terms"]
+    for each in [*tables, *(column for table in tables for column in table["columns"]), *terms,
+                 *(attribute for term in terms for attribute in term.get("columns_attributes", []))]:
+        each["description"] = None
+    catalog, semantic = descriptions(fed(blank, inventory, schema)[0])
+    return {path for path, text in (catalog | semantic).items() if text}
+
+
 def mint(url, days):
     site = Site(url)
     email, password = input("AutoOntology email: ").strip(), getpass.getpass("Password (hidden): ")
@@ -156,39 +181,45 @@ def mint(url, days):
     print(f"Token saved in {TOKEN}; it expires in {days} days")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://127.0.0.1:3000")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("token").add_argument("--days", type=int, default=7)
     feeding = commands.add_parser("feed")
     feeding.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
+    feeding.add_argument("--all", action="store_true", help="Send every definition of ours, changed or not, which refreshes its search index")
     feeding.add_argument("--rules", type=Path, default=Path("install/rules"))
     commands.add_parser("restore").add_argument("backup", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.command == "token":
             mint(args.url, args.days)
             return 0
         if not TOKEN.exists():
             sys.exit("No token: run `token` in your own terminal first")
-        site = Site(args.url, TOKEN.read_text().strip())
+        site, place = Site(args.url, TOKEN.read_text().strip()), urlsplit(args.url).netloc.replace(":", "-")
+        wanted = json.loads(args.backup.read_text()) if args.command == "restore" else None
         held = site.export()
-        backup = STATE / f"backup-{datetime.now():%Y-%m-%d-%H%M%S}.json"
-        private(backup, json.dumps(held))
+        backup = STATE / f"backup-{place}-{datetime.now():%Y-%m-%d-%H%M%S-%f}.json"
+        private(backup, json.dumps(held), over=False)
         print(f"Backup: {backup}", file=sys.stderr)
+        done, again = {}, ()
         if args.command == "feed":
             from bezalel.rules import inventory
 
-            wanted, report = fed(held, inventory.build(args.rules)["datasets"], args.schema)
-            done = {"certified": len(report["certified"]), "not_certified": len(report["not_certified"])}
-        else:
-            wanted, done = json.loads(args.backup.read_text()), {}
-        done |= write(site, wanted, held, STATE / f"pending-{urlsplit(args.url).netloc.replace(':', '-')}.json")
+            datasets = inventory.build(args.rules)["datasets"]
+            wanted, report = fed(held, datasets, args.schema)
+            again = ours(held, datasets, args.schema) if args.all else ()
+            done = {"certified": len(report["certified"]), "not_imported": len(report["not_imported"]),
+                    "not_certified": len(report["not_certified"])}
+        done |= write(site, wanted, held, STATE / f"pending-{place}.json", again)
     except Refused as error:
         sys.exit(f"Stopped: {error}")
     print(json.dumps(done, indent=2))
-    return 1 if done["pending"] or done["not_found"] or done["differ_when_read_back"] else 0
+    if done["terms_and_attributes_edited"]:
+        print("Not complete until AutoOntology's log since this run began holds no `Failed to refresh` line", file=sys.stderr)
+    return 1 if any(done.get(each) for each in ("pending", "not_imported", "not_found", "differ_when_read_back")) else 0
 
 
 if __name__ == "__main__":

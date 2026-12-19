@@ -166,15 +166,19 @@ $run restore <backup>         # puts a backup's descriptions back
 ```
 
 - **Get the operator's word before `feed` or `restore` on a live target.** Each edits descriptions only, one at a
-  time, and AutoOntology sends each edited item's text to the embedding model: names, descriptions and the sample values it holds.
-- **Complete** means exit 0: `pending`, `not_found` and `differ_when_read_back` are 0.
+  time, and AutoOntology sends each edited item's text to the embedding model: names, descriptions and the sample values it holds. An edit also
+  marks its term as generated and edited by the token's owner; a restore puts the text back, not those marks.
+- **Complete** means exit 0 (`pending`, `not_imported`, `not_found` and `differ_when_read_back` are 0) and no `Failed to refresh`
+  line in the backend's log since the run began: AutoOntology answers success when a term's index was not refreshed, and only its log
+  tells. If there is one, run `feed` with `--all`, which sends every definition of ours again, changed or not.
 - **After a failure, run the same command again.** An edit saves its text before it refreshes the search index, so a failed one looks
   written; the script keeps the run's edits in a pending file for that address and sends them all again.
 - A token acts as its owner, so its owner needs `catalog:edit`. Delete it under Account, API tokens, once it is no longer needed.
 
-**What the feed leaves alone:** each table that is not Certified in the rules, the MDM and RDM tables (the inventory defines none), a
-column no term carries (an attribute is corrected, never added), and a term that spans several tables. Two terms of one table get the
-same definition. Links, keys and measures are no part of it.
+**What the feed writes:** for each Certified table in the schema, its own and its columns' descriptions where the inventory defines
+them, whether or not a term carries the column; each term of that table alone (two terms of one table get the same definition); and each attribute of its columns, also
+inside a term that spans several tables, whose own description stays. **What it leaves alone:** a table that is not Certified, the MDM
+and RDM tables (the inventory defines none), and a column no term carries gains no attribute. Links, keys and measures are no part of it.
 
 **Plan only** (no request), from a saved native export; the report names every table and column left out:
 
