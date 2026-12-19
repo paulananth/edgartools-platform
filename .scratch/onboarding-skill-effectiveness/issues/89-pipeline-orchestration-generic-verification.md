@@ -33,13 +33,14 @@ These blockers order skill-improvement work. They do not activate optional sourc
 
 ## Acceptance checklist
 
-- [ ] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation.
-- [ ] Use the existing generic path to assert dependency order, failure propagation and restart behavior with the shared workflow harness without implicitly enabling a real schedule.
-- [ ] Record stored outcomes, affected checks and limitations; no mock-call-only, static-text or tautological proof.
+- [x] Record distinct Given–When–Then scenarios and obtain the required scenario approval before test implementation. The operator said “approve all four go ahead” for [S1–S4](#approved-scenarios), limited to the design and bounded local checks. (2026-12-19 08:30 ET)
+- [x] Use the shared controller harness to assert dependency order, failure propagation and restart behavior (S2–S3), without enabling a schedule. Both [controller contracts](../../../tests/contracts/test_load_scheduling.py) passed with network and subprocess execution denied. (2026-12-19 08:31 ET)
+- [x] Record the S2–S3 controller outcomes and limits. [Controller verification results](#controller-verification-results) distinguishes fixture state and dispatch eligibility from durable source results and timer readback. (2026-12-19 08:31 ET)
+- [ ] Verify disabled timer behavior and exact switch-on authority (S1 and S4) after [Qualify recurring dispatch on an isolated timer](99-pipeline-orchestration-isolated-timer-proof.md).
 - [ ] Publish the scoped change and evidence in its own branch and PR; run the affected checks required by CLAUDE.md.
 - [ ] Learning → skill: name the verified reusable lesson and its owning skill section, or record none.
 
-## Proposed scenarios — approval required
+## Approved scenarios
 
 Use invented dependencies and pinned inputs in the existing workflow and
 controller harnesses. Keep platform readback, controller state and stored
@@ -63,16 +64,31 @@ recurring timer. The [resume walkthrough](88-pipeline-orchestration-resume.md#st
 routes a supplied authorization state; it does not enforce switch-on or
 observe a timer. Do not substitute those results for the missing proof.
 
-S2 and S3 can use the existing bounded controller path after approval.
 The [Bookkeeping same-run proof](47-bookkeeping-generic-verification.md#answer)
-already verified retained extraction, exact stored results and no replacement
-run, while the [Journal proof](53-change-journal-generic-verification.md#answer)
-verified delivery recovery without re-entering workers. Keep those as
-separate evidence and do not rerun a completed workload for this proposal.
+verified retained extraction, exact stored results and no replacement run.
+The [Journal proof](53-change-journal-generic-verification.md#answer) verified
+delivery recovery without re-entering workers. Neither workload was repeated.
 
-Baseline `a0955f276`; installed orchestration entrypoint and AWS reference
-matched the repository. No test code or skill changes, scenario execution,
-AWS or provider requests, scheduler changes, or store actions took place.
+## Controller verification results
+
+| Scenario | Observed |
+| --- | --- |
+| S2 — Failed dependency | A failed prerequisite left only the independent target eligible and blocked both descendants. Completion of the prerequisite admitted its direct consumer but not the final stage. Completion of both prerequisites admitted the final stage. |
+| S3 — Matching and stale restart | In a temporary state file, the original generation preserved the completed step and selected only its unfinished dependent. A changed generation at the same store identity set the earlier state aside and made only the prerequisite eligible. The archived completion was still readable. |
+
+`pytest -q -p no:cacheprovider tests/contracts/test_load_scheduling.py`
+under offline Python 3.12 with network sockets and child processes denied:
+**2 passed in 0.07 s**. No local Hatchet container was running; the controller
+contracts ran directly. No AWS, provider, worker or store action took place.
+This is controller evidence, not a restarted workflow, a new source result
+or live timer behavior.
+
+Baseline `a0955f276`; the installed orchestration entrypoint and AWS
+reference matched the repository at proposal time. The
+[controller evidence PR](https://github.com/paulananth/edgartools-platform/pull/2843)
+records the approved scope and publishes the isolated timer prerequisite.
+The ticket stays **incomplete**: S1 and S4, final proof publication and
+Learning → skill remain unchecked.
 
 ## Completion evidence
 
