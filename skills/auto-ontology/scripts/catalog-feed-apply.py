@@ -10,7 +10,8 @@ Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project -
 Each description is its own edit, so nothing is added, removed or renamed. An edit saves its text before it refreshes the search
 index, and only a table's or column's own index failure is answered as one: a term's, or that of a column's attribute, answers 200.
 So a table or column is edited first and last, and when any edit fails every edit of the run stays in a pending file for the next run
-to send again. When only a hidden one fails, AutoOntology's log alone shows it, and `feed --all` sends every definition of ours again.
+to send again. When only a hidden one fails, AutoOntology's log alone shows it, and the same command with `--all` sends
+its descriptions again.
 An edit marks its term as generated and edited by the token's owner, which a restore does not undo. Prints counts and error types only.
 """
 
@@ -23,6 +24,7 @@ import importlib.util
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -45,13 +47,19 @@ def private(path, text, over=True):
     """Write a file only its owner can read. Written `over` another, the old one is whole until the new one is; else an existing one
     is refused."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    new = path.with_name(f"{path.name}.new") if over else path
-    with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if over else os.O_EXCL), 0o600), "w") as file:
-        file.write(text)
-        file.flush()
-        os.fsync(file.fileno())
-    if over:
+    if not over:
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+            file.write(text)
+        return
+    made, new = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.")  # this writer's own, its owner's only
+    try:
+        with os.fdopen(made, "w") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
         os.replace(new, path)
+    finally:
+        Path(new).unlink(missing_ok=True)
 
 
 class Stay(urllib.request.HTTPRedirectHandler):
@@ -190,7 +198,9 @@ def main(argv=None):
     feeding.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
     feeding.add_argument("--all", action="store_true", help="Send every definition of ours, changed or not, which refreshes its search index")
     feeding.add_argument("--rules", type=Path, default=Path("install/rules"))
-    commands.add_parser("restore").add_argument("backup", type=Path)
+    restoring = commands.add_parser("restore")
+    restoring.add_argument("backup", type=Path)
+    restoring.add_argument("--all", action="store_true", help="Send every description of the backup, changed or not, which refreshes its search index")
     args = parser.parse_args(argv)
     try:
         if args.command == "token":
@@ -205,6 +215,9 @@ def main(argv=None):
         private(backup, json.dumps(held), over=False)
         print(f"Backup: {backup}", file=sys.stderr)
         done, again = {}, ()
+        if args.command == "restore" and args.all:
+            catalog, semantic = descriptions(wanted)
+            again = {path for path, text in (catalog | semantic).items() if text}
         if args.command == "feed":
             from bezalel.rules import inventory
 
