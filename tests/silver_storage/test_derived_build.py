@@ -479,3 +479,9 @@ def test_workers_build_on_the_stores_they_are_given_not_the_configured_ones(silv
     runtime = registered(silver, copy.deepcopy(SPEC))  # pairs a, b and c: two workers take them
     assert silver_derive.rebuild(runtime, None, workers=2) == {"pair_total": 2}
     assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
+
+
+def test_an_append_table_built_by_partition_is_landed_whole(silver):
+    runtime = registered(silver, {**copy.deepcopy(SPEC), "load_mode": "append"})
+    derived.run(runtime, None, DatabaseSink(runtime), "pair_total")
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
