@@ -27,6 +27,18 @@ def section(lines, heading):
     return start, len(lines)
 
 
+def slug(heading):
+    """A heading's anchor as GitHub writes it: lower case, punctuation dropped, spaces as hyphens."""
+    return re.sub(r"[^\w\- ]", "", HEADING.sub("", heading).strip().lower()).replace(" ", "-")
+
+
+def relink(moved):
+    """A same-page link in the moved text to a heading it does not carry points back at SKILL.md, where that heading stays."""
+    held = {slug(line) for line in moved if HEADING.match(line)}
+    return [re.sub(r"\]\(#([^)]+)\)", lambda m: m.group(0) if m.group(1) in held else f"](SKILL.md#{m.group(1)})", line)
+            for line in moved]
+
+
 def main(folder, target, title, *moves):
     skill = pathlib.Path(folder) / "SKILL.md"
     before = skill.read_text(encoding="utf-8").splitlines()
@@ -43,9 +55,9 @@ def main(folder, target, title, *moves):
     out = pathlib.Path(folder) / target
     assert not out.exists(), f"{out} exists"
     out.write_text("\n".join([f"# {title}", "", f"Part of the `{name}` skill: [SKILL.md](SKILL.md) says when to read this.", ""]
-                             + moved).rstrip("\n") + "\n", encoding="utf-8")
+                             + relink(moved)).rstrip("\n") + "\n", encoding="utf-8")
     skill.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
-    after = collections.Counter(l for l in lines + out.read_text(encoding="utf-8").splitlines() if l.strip())
+    after = collections.Counter(l for l in lines + moved if l.strip())
     lost = collections.Counter(l for l in before if l.strip()) - after
     assert not lost, f"lines lost: {list(lost)[:5]}"
     print(f"{skill}: {len(before)} -> {len(lines)} lines; {out}: {len(moved) + 4} lines; no line lost")
