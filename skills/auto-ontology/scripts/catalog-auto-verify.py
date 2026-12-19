@@ -18,6 +18,23 @@ readers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(readers)
 
 
+def judge(stores, catalog, readable, embedded):
+    """catalog {(schema, table): (table id, [column ids])} as the consumer lists it; readable {(schema, table): (columns,
+    an extension's own)} as the reader reads the database; embedded {ids of the stores' embedded objects}. The stores'
+    tables must match the database's by name and column count, and each of them and their columns be embedded; a
+    relation outside the stores passes only as an extension's own, which every login can read."""
+    inside = {key: ids for key, ids in catalog.items() if key[0] in stores}
+    expected = {key: columns for key, (columns, _) in readable.items() if key[0] in stores}
+    foreign = [key for key in catalog if key[0] not in stores and not readable.get(key, (0, False))[1]]
+    objects = {table for table, _ in inside.values()} | {column for _, columns in inside.values() for column in columns}
+    listed = {key: len(columns) for key, (_, columns) in inside.items()}
+    return {"tables": len(inside), "columns": sum(listed.values()), "expected_tables": len(expected),
+            "expected_columns": sum(expected.values()), "embedded": len(objects & embedded),
+            "not_embedded": len(objects - embedded), "outside_the_stores": len(catalog) - len(inside),
+            "not_an_extension": len(foreign),
+            "confirmed": listed == expected and not foreign and objects <= embedded}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--auto-env", required=True, type=Path)
@@ -85,17 +102,12 @@ def main():
             if len(match) != 1:
                 raise ValueError("Source database missing or ambiguous in catalog")
             stores = next(item["stores"] for item in json.loads(args.config.read_text())["sources"] if item["variable"] == key)
-            tables = []
-            outside = 0  # the instance's own extension relations, readable by every login: reported, never part of the check
-            for schema in call("/api/schemas/" + match[0]["id"])["schemas"]:
-                found = call("/api/tables/" + schema["id"])["data"]
-                if schema["schema_name"] in stores:
-                    tables.extend(found)
-                else:
-                    outside += len(found)
-            target_columns = sum(
-                call("/api/columns/" + table["id"])["total"] for table in tables
-            )
+            catalog = {
+                (table["schema_name"], table["name"]): (table["id"], [column["id"] for column in call("/api/columns/" + table["id"])["data"]["columns"]])
+                if table["schema_name"] in stores else None
+                for schema in call("/api/schemas/" + match[0]["id"])["schemas"]
+                for table in call("/api/tables/" + schema["id"])["data"]
+            }
             with (
                 psycopg.connect(
                     url,
@@ -104,12 +116,15 @@ def main():
                 ) as connection,
                 connection.cursor() as cur,
             ):
-                cur.execute("""SELECT count(DISTINCT c.oid), count(a.attnum)
+                cur.execute("""SELECT n.nspname, c.relname, count(a.attnum),
+                    EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid
+                        AND d.refclassid='pg_extension'::regclass AND d.deptype='e')
                     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                     LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-                    WHERE n.nspname = ANY(%s)
-                    AND NOT c.relispartition AND c.relkind IN ('r','p','v','m','f') AND has_table_privilege(c.oid,'SELECT')""", (stores,))
-                expected_tables, expected_columns = cur.fetchone()
+                    WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg\\_%'
+                    AND NOT c.relispartition AND c.relkind IN ('r','p','v','m','f') AND has_table_privilege(c.oid,'SELECT')
+                    GROUP BY c.oid, n.nspname, c.relname""")
+                readable = {(schema, table): (columns, extension) for schema, table, columns, extension in cur.fetchall()}
             # This is the consumer's own local application store, never a source store.
             with (
                 psycopg.connect(
@@ -124,30 +139,14 @@ def main():
                 connection.cursor() as cur,
             ):
                 cur.execute(
-                    "SELECT count(*) FROM vdb.data_objects_layer WHERE database_name=%s AND embedding IS NOT NULL",
-                    (name,),
+                    """SELECT DISTINCT langchain_metadata->>'id' FROM vdb.data_objects_layer
+                    WHERE database_name=%s AND langchain_metadata->>'schema_name' = ANY(%s) AND embedding IS NOT NULL""",
+                    (name, stores),
                 )
-                embedded = cur.fetchone()[0]
-            ok = (len(tables), target_columns) == (
-                expected_tables,
-                expected_columns,
-            ) and embedded >= expected_tables + expected_columns
-            confirmed = confirmed and ok
-            print(
-                json.dumps(
-                    {
-                        "source": key,
-                        "tables": len(tables),
-                        "columns": target_columns,
-                        "expected_tables": expected_tables,
-                        "expected_columns": expected_columns,
-                        "embedded_rows": embedded,
-                        "outside_the_stores": outside,
-                        "confirmed": ok,
-                    }
-                ),
-                flush=True,
-            )
+                embedded = {row[0] for row in cur.fetchall()}
+            result = judge(stores, catalog, readable, embedded)
+            confirmed = confirmed and result["confirmed"]
+            print(json.dumps({"source": key, **result}), flush=True)
         if args.enable_compilation:
             if not confirmed:
                 raise ValueError("Complete catalog embeddings before compiling")
