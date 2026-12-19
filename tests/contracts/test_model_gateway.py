@@ -2,7 +2,13 @@
 quoted setting as a shell does; invented values only."""
 import importlib.util
 import os
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).parents[2] / "skills/model-gateway/scripts/gateway.py"
 spec = importlib.util.spec_from_file_location("gateway", SCRIPT)
@@ -11,6 +17,40 @@ spec.loader.exec_module(gateway)
 
 
 ME = os.getuid()
+
+DRIVER = """
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("gateway", sys.argv[1])
+gateway = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gateway)
+sys.executable = sys.argv[2]
+gateway.listeners = lambda: []
+gateway.up(None)
+"""
+
+
+@pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
+def test_an_up_stopped_before_it_records_the_gateway_leaves_nothing_running(tmp_path, stop):
+    """A stand-in gateway that never answers; `up` is stopped while it waits, and the stand-in must stop with it."""
+    started = tmp_path / "started"
+    (tmp_path / "bin").mkdir()
+    litellm = tmp_path / "bin" / "litellm"
+    litellm.write_text(f"#!/bin/sh\necho $$ > '{started}'\nexec sleep 120\n")
+    litellm.chmod(0o755)
+    up = subprocess.Popen([sys.executable, "-c", DRIVER, str(SCRIPT), str(tmp_path / "bin" / "python")],
+                          env=os.environ | {"GATEWAY_DIR": str(tmp_path)}, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + 20
+    while not (started.exists() and started.read_text().strip()) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    standin = int(started.read_text())
+    up.send_signal(stop)
+    up.wait(timeout=40)
+    try:
+        os.kill(standin, 0)
+    except ProcessLookupError:
+        return
+    os.kill(standin, signal.SIGKILL)
+    raise AssertionError(f"the stand-in gateway was left running after {stop.name}")
 
 
 def test_the_process_up_started_is_the_gateway_while_it_listens():
