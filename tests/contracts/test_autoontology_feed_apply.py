@@ -272,6 +272,30 @@ def test_a_restore_of_all_indexes_the_backups_text_again(server, command, tmp_pa
     assert server.index[TERM] == server.text(TERM) == "generated"
 
 
+def test_a_restore_of_all_indexes_a_blank_description_again(server, command, tmp_path):
+    server.items()[TERM]["description"] = None
+    assert command("feed", "--schema", "silver")[0] == 0
+    [backup] = backups(tmp_path)
+    server.broken = {TERM}  # answers 200, its index stale
+    assert command("restore", str(backup))[0] == 0 and server.index[TERM] == "One visit of a patient."
+
+    server.broken = ()
+    assert command("restore", str(backup), "--all")[0] == 0
+    assert server.index[TERM] == ""
+
+
+def test_a_backup_is_on_the_disk_before_the_first_edit(server, command, tmp_path, monkeypatch):
+    synced, sync = [], apply.os.fsync
+
+    def recorded(file):
+        synced.append((apply.os.fstat(file).st_ino, server.text(TABLE)))
+        sync(file)
+    checked(monkeypatch, apply.os, "fsync", recorded)
+    assert command("feed", "--schema", "silver")[0] == 0
+    [backup] = backups(tmp_path)
+    assert (backup.stat().st_ino, "generated") in synced  # the table still held its old text
+
+
 def test_a_redirect_is_refused_and_the_token_goes_nowhere_else(server):
     other = serving()
     server.redirect_to = f"http://127.0.0.1:{other.server_port}/elsewhere"
