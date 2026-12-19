@@ -62,6 +62,16 @@ def test_the_processes_of_one_of_two_running_parts_are_told_apart_by_its_capture
     assert load_jobs.held_gb(LISTING, "s", "t", runs={"r1"}) == 3.0  # 1 GB driver + 2 GB worker of part r1
 
 
+def test_a_worker_naming_no_capture_run_belongs_only_to_the_part_that_started_it():
+    """A run's workers name the source, target and work run, not the capture run: they belong to the driver that started them,
+    never to a sibling part, so moving one part never signals the other's workers."""
+    workers = LISTING + "\n" + "\n".join([
+        "102 100 0:01.0 1048576 /usr/bin/python -m bezalel rules run --source s --target t --work-run-id w1 --workers 2",
+        "202 200 0:01.0 1048576 /usr/bin/python -m bezalel rules run --source s --target t --work-run-id w2 --workers 3"])
+    assert sorted(load_jobs.load_pids(workers, "s", "t", runs={"r1"})) == [100, 101, 102]
+    assert sorted(load_jobs.load_pids(workers, "s", "t", runs={"r2"})) == [200, 201, 202]
+
+
 def test_a_subpipeline_with_no_runs_named_is_every_load_of_its_source_and_target():
     assert sorted(load_jobs.load_pids(LISTING, "s", "t")) == [100, 101, 200, 201]
 
@@ -90,6 +100,14 @@ def test_a_load_of_a_subpipeline_this_load_runs_is_not_an_outside_load():
     assert load_jobs.external_loads(own, listing("r1", "r9")) == {("s", "t")}
     assert load_jobs.external_loads(own, listing(None)) == {("s", "t")}
     assert load_jobs.external_loads([], listing("r1")) == {("s", "t")}
+
+
+def test_each_outside_load_of_one_source_and_target_holds_its_own_lane():
+    """Two outside loads of one pair are two loads; a load's wrapper and its own process (one capture run) are one."""
+    assert len(load_jobs.outside_loads([], listing("r1", "r2"))) == 2
+    assert len(load_jobs.outside_loads([], listing("r1", "r1"))) == 1
+    assert len(load_jobs.outside_loads([part("a", ["r1"])], listing("r1", "r2"))) == 1
+    assert load_jobs.external_loads([], listing("r1", "r2")) == {("s", "t")}
 
 
 def test_a_lane_is_held_by_each_subpipeline_this_load_runs_and_by_each_outside_load():
