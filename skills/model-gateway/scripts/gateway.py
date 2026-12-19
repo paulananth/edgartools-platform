@@ -163,21 +163,25 @@ def up(_: argparse.Namespace) -> None:
     command = [str(binary), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
     with LOG.open("ab") as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
-    for _ in range(90):
-        if process.poll() is not None:
-            sys.exit(f"gateway exited with {process.returncode}; read {LOG}")
-        if process.pid in listeners() and answers():
-            # Recorded only once this process serves the port: a launch that loses the port records nothing.
-            try:
-                write_private(PID, f"{process.pid}\n")
-            except OSError as error:
-                halt(process)
-                sys.exit(f"gateway stopped: its process could not be recorded in {PID} ({type(error).__name__})")
-            print(f"gateway up on 127.0.0.1:{PORT}")
-            return
-        time.sleep(1)
-    halt(process)
-    sys.exit(f"gateway did not answer in 90 s and was stopped; read {LOG}")
+    try:  # however `up` ends before the process is recorded (an interrupt included), the process it started stops with it
+        for _ in range(90):
+            if process.poll() is not None:
+                sys.exit(f"gateway exited with {process.returncode}; read {LOG}")
+            if process.pid in listeners() and answers():
+                # Recorded only once this process serves the port: a launch that loses the port records nothing.
+                try:
+                    write_private(PID, f"{process.pid}\n")
+                except OSError as error:
+                    halt(process)
+                    sys.exit(f"gateway stopped: its process could not be recorded in {PID} ({type(error).__name__})")
+                print(f"gateway up on 127.0.0.1:{PORT}")
+                return
+            time.sleep(1)
+        halt(process)
+        sys.exit(f"gateway did not answer in 90 s and was stopped; read {LOG}")
+    except BaseException:
+        halt(process)
+        raise
 
 
 def answers() -> bool:
