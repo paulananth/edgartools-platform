@@ -1,6 +1,6 @@
 """The merge watcher waits for the Tessl Reviewer on the green head, merges, and prints its findings. A stand-in `gh`
-answers each call; for the Tessl reads it applies the watcher's own --jq filter to GitHub-shaped data, so the filters
-are what is tested. Invented PR, commits and findings."""
+answers each call; the Tessl reads get GitHub-shaped pages, as `--paginate --slurp` gives them, and the watcher's own jq
+filters run on them, so the filters are what is tested. Invented PR, commits and findings."""
 import json
 import os
 import subprocess
@@ -8,7 +8,8 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).parents[2] / "scripts/dev/merge_on_green.sh"
 
-# Two Tessl findings, Tessl's reply in the first one's thread, and a person's comment that is no finding.
+# Two Tessl findings, Tessl's reply in the first one's thread (on the second page), a person's comment, and a person whose
+# account name begins like the reviewer's: neither is a finding.
 COMMENTS = [
     {"id": 1, "in_reply_to_id": None, "user": {"login": "tessl-reviewer[bot]"}, "path": "ward.py", "line": 12,
      "body": "**Major · Should fix · A discharge skips the ward**\n\nAt ward.py:12 the discharge ..."},
@@ -17,11 +18,14 @@ COMMENTS = [
     {"id": 3, "in_reply_to_id": 1, "user": {"login": "tessl-reviewer[bot]"}, "path": "ward.py", "line": 12,
      "body": "Still applies. See the existing thread."},
     {"id": 4, "in_reply_to_id": None, "user": {"login": "a-person"}, "path": "ward.py", "line": 3, "body": "**Looks fine**"},
+    {"id": 5, "in_reply_to_id": None, "user": {"login": "tessl-reviewer-fan"}, "path": "ward.py", "line": 5,
+     "body": "**Major · Should fix · Not the reviewer**"},
 ]
+PAGES = [COMMENTS[:2], COMMENTS[2:]]
 
 FAKE_GH = r"""#!/usr/bin/env bash
-state="$GH_STATE"; filter=""; prev=""
-for arg in "$@"; do [[ "$prev" == --jq ]] && filter="$arg"; prev="$arg"; done
+state="$GH_STATE"
+pages() { if [[ " $* " == *" --paginate "* ]]; then cat; else jq -c '.[:1]'; fi; }  # without --paginate, GitHub's first page only
 count() { local n=$(( $(cat "$state/$1" 2>/dev/null || echo 0) + 1 )); echo $n > "$state/$1"; echo $n; }
 case "$*" in
   *"--json state "*) echo OPEN ;;
@@ -39,9 +43,10 @@ case "$*" in
     if (( n <= ${TESSL_ABSENT_FOR:-0} )); then tessl=""
     elif (( n > ${TESSL_RUNNING_FOR:-0} )); then tessl=',{"app": {"slug": "tessl-reviewer"}, "status": "completed"}'
     else tessl=',{"app": {"slug": "tessl-reviewer"}, "status": "in_progress"}'; fi
-    echo "{\"check_runs\": [{\"app\": {\"slug\": \"github-actions\"}, \"status\": \"in_progress\"}$tessl]}" | jq -r "$filter" ;;
+    [[ -n "${TESSL_READ_FAILS:-}" ]] && exit 1
+    echo "[{\"check_runs\": [{\"app\": {\"slug\": \"github-actions\"}, \"status\": \"in_progress\"}]}, {\"check_runs\": [${tessl#,}]}]" | pages "$@" ;;
   "pr merge"*) cat "$state/checks" > "$state/merged_after" ;;
-  *"/pulls/"*"/comments"*) jq -r "$filter" "$state/comments.json" ;;
+  *"/pulls/"*"/comments"*) pages "$@" < "$state/comments.json" ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 """
@@ -52,7 +57,7 @@ def watch(tmp_path, wait_seconds, **more):
     bin_dir.mkdir()
     (bin_dir / "gh").write_text(FAKE_GH)
     (bin_dir / "gh").chmod(0o755)
-    (tmp_path / "comments.json").write_text(json.dumps(COMMENTS))
+    (tmp_path / "comments.json").write_text(json.dumps(PAGES))
     env = os.environ | {"PATH": f"{bin_dir}:{os.environ['PATH']}", "GH_STATE": str(tmp_path), "MERGE_POLL_SECONDS": "0",
                         "TESSL_WAIT_SECONDS": str(wait_seconds), **{key: str(value) for key, value in more.items()}}
     return subprocess.run(["bash", str(SCRIPT), "4242", "1"], env=env, capture_output=True, text=True, timeout=60)
@@ -82,8 +87,15 @@ def test_a_tessl_still_running_after_the_wait_does_not_hold_the_merge(tmp_path):
 
 
 def test_a_push_during_the_wait_makes_the_new_head_wait_for_its_own_review(tmp_path):
-    # The first head is pending past the wait (the push lands 2 s in, the wait is 1 s); the new head must be asked again.
-    result = watch(tmp_path, wait_seconds=1, TESSL_RUNNING_FOR=1000, FIRST_HEAD_READS=2, PUSH_AFTER=2)
+    # The first head is read once, so it cannot merge; the push lands 4 s later, past the 3 s wait the first head started. The
+    # new head must wait its own 3 s, asking the reviewer again and again, not merge at its first look.
+    result = watch(tmp_path, wait_seconds=3, TESSL_RUNNING_FOR=1000, FIRST_HEAD_READS=1, PUSH_AFTER=4)
     assert result.returncode == 0, result.stderr
     assert "merged beef5678" in result.stdout
     assert len((tmp_path / "second_head_checks").read_text().split()) > 1
+
+
+def test_a_tessl_read_that_keeps_failing_counts_as_unfinished_and_the_wait_ends_it(tmp_path):
+    result = watch(tmp_path, wait_seconds=0, TESSL_READ_FAILS=1)
+    assert result.returncode == 0, result.stderr
+    assert "Tessl Reviewer unread after 0 s: merging without its findings of c0ffee12" in result.stdout
