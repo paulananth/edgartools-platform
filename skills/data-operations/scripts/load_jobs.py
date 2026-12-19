@@ -767,14 +767,15 @@ LOAD_COMMAND = re.compile(r"(?:edgar[-_]warehouse|bezalel)(?:\.cli import main; 
 
 
 def free_slots(slots: int, own: int, outside: int) -> int:
-    """The lanes still free: each subpipeline this load runs holds one, and so does each source and target an outside load holds."""
+    """The lanes still free: each subpipeline this load runs holds one, and so does each outside load."""
     return slots - own - outside
 
 
-def external_loads(own: list[dict] = (), listing: str | None = None) -> set[tuple[str, str]]:
-    """The (source, target) of every `load` running on this machine that this load did not start, whoever started it: a load whose capture
-    run is one of the `own` subpipelines' (the ones this load runs now) is its own, and holds nothing from its siblings. `listing` is
-    `ps -Ao args`, read when not given."""
+def outside_loads(own: list[dict] = (), listing: str | None = None) -> set[tuple[str, str, str | None]]:
+    """Every `load` running on this machine that this load did not start, whoever started it, as (source, target, capture run): one load
+    is one capture run of one source and target, however many of its processes (a `uv run` wrapper and its own) name it, and loads naming
+    no capture run are one of their pair. A load whose capture run is one of the `own` subpipelines' (the ones this load runs now) is its
+    own, and holds nothing from its siblings. `listing` is `ps -Ao args`, read when not given."""
     if listing is None:
         listing = subprocess.run(["ps", "-Ao", "args"], check=False, capture_output=True, text=True).stdout
     mine = {(subpipeline["source"], subpipeline["target"]): set().union(*(runs_of(s) for s in own if (s["source"], s["target"]) == (
@@ -782,10 +783,16 @@ def external_loads(own: list[dict] = (), listing: str | None = None) -> set[tupl
     found = set()
     for line in listing.splitlines():
         if LOAD_COMMAND.search(line) and (m := re.search(r"--source (\S+) --target (\S+)", line)):
-            if (run := capture_run_of(line)) and run in mine.get((m.group(1), m.group(2)), ()):
+            run = capture_run_of(line)
+            if run and run in mine.get((m.group(1), m.group(2)), ()):
                 continue
-            found.add((m.group(1), m.group(2)))
+            found.add((m.group(1), m.group(2), run))
     return found
+
+
+def external_loads(own: list[dict] = (), listing: str | None = None) -> set[tuple[str, str]]:
+    """The (source, target) each outside load holds (`outside_loads`)."""
+    return {(source, target) for source, target, _ in outside_loads(own, listing)}
 
 
 def external_runs() -> dict[tuple[str, str], set[str]]:
@@ -1084,8 +1091,9 @@ def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, dead
             note(f"projected end {ends:%H:%M} ET (an estimate from the {len(measured(state.read_text()) if state.exists() else {})} "
                  f"subpipelines done){f' against the deadline {deadline:%H:%M} ET' if deadline else ''}; "
                  f"{reading['connections'] if reading else '?'} of {connections} target connections in use", state)
-        busy = external_loads([by_name[n] for n in children])
-        free = free_slots(slots, len(children), len(busy))
+        outside = outside_loads([by_name[n] for n in children])
+        busy = {(source, target) for source, target, _ in outside}
+        free = free_slots(slots, len(children), len(outside))
         starts = ready(subpipelines, done, set(children), failed, 1, busy, estimate) if free > 0 and level != "high" else []
         for name in starts:
             low, top = range_of(name)
@@ -1341,11 +1349,12 @@ def window_cpu(before: dict[int, float], after: dict[int, float]) -> float:
 
 def is_load_process(args: str, source: str, target: str, runs: set[str] | None = None) -> bool:
     """A process of the platform's load of one source and target: its driver or a worker, never another command that
-    happens to carry the same words. With `runs` (a subpipeline's capture runs) only a load of one of those runs, since subpipelines
-    of one source and target that run together differ by the capture run each is loading."""
+    happens to carry the same words. With `runs` (a subpipeline's capture runs) only a process naming one of those runs, since
+    subpipelines of one source and target that run together differ by the capture run each is loading; a worker naming none belongs
+    to the driver that started it, and `load_pids` finds it by parentage."""
     return bool(re.search(r"edgar[-_]warehouse|bezalel", args)) and bool(
         re.search(rf"--source {re.escape(source)} --target {re.escape(target)}( |$)", args)) and (
-        not runs or (run := capture_run_of(args)) is None or run in runs)
+        not runs or capture_run_of(args) in runs)
 
 
 def capture_run_of(args: str) -> str | None:
@@ -1512,7 +1521,8 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
         left = minutes_left(*progress, elapsed, bundles_run(log.read_text())) if one and progress and progress[1] > 1 else None
         rows.append({
             "name": subpipeline["name"], "lane": lanes.get(subpipeline["name"], "-"), "attempt": attempt, "attempts": subpipeline["attempts"],
-            "workers": load_workers(listing, subpipeline["source"], subpipeline["target"]) or subpipeline.get("workers", 2),
+            "workers": load_workers(listing, subpipeline["source"], subpipeline["target"], runs_of(subpipeline))
+                       or subpipeline.get("workers", 2),
             "elapsed": elapsed, "bound": subpipeline["minutes"], "bundles": progress, "left": left,
             "processes": len(seconds), "cpu": cpu, "memory_mb": memory, "store": store, "rows_per_min": mine,
             "shared_with": sharing, "log_age": age, "kind": kind, "evidence": evidence,
