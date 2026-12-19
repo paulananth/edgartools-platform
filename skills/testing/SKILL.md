@@ -38,7 +38,8 @@ merging or closing. Stop test containers when a run ends, however it ends.
 - This holds for every watcher, a `caffeinate` or a poll of a hosted run as much as `merge_on_green.sh`: a background command that ends in `&` ends at once, and its completion notice is the wrapper's exit, not the watcher's. Run the long command as the background command, and make its last line the report.
 - Start `merge_on_green.sh` itself as the background command, with no trailing `&` and no redirect, so the harness
   reports its real exit. It reads the PR's head every round, so a push needs no restart; restart it only after it has
-  exited.
+  exited. Its last lines are the Tessl Reviewer's findings on the PR (`Tessl findings: N`, then one per line), the report
+  to act on; a line saying it merged without them means reading them on the PR once the reviewer finishes.
 
 ## Which tests to run
 

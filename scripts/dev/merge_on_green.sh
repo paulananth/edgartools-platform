@@ -13,6 +13,9 @@
 # calling shell leaves it in a deleted folder, and the watcher would report exit 1
 # on a merge that worked.
 #
+# The Tessl Reviewer is advisory and an app check, not a workflow run: with CI green the watcher waits for it on the same
+# head, at most TESSL_WAIT_SECONDS (default 900), then merges and prints its findings for the agent to weigh.
+#
 # Exit 0: merged, or the PR was closed or merged by someone else.
 # Exit 1: a run failed or was cancelled, or the PR conflicts with main. Exit 2: the deadline passed.
 # Usage: bash scripts/dev/merge_on_green.sh <pr> [minutes, default 60]
@@ -30,6 +33,20 @@ gh() {
     (( tries < 5 )) || return 1
     sleep "${MERGE_POLL_SECONDS:-60}"
   done
+}
+
+# The Tessl Reviewer's findings, for the agent to weigh: each is a top-level review comment (a reply in its thread is a
+# later round saying it still applies). Printed as path:line, its first line, and the replies in its thread.
+tessl_findings() {
+  local found
+  found=$(gh api "repos/{owner}/{repo}/pulls/$pr/comments?per_page=100" --paginate --jq '
+    [.[] | select(.user.login | startswith("tessl-reviewer"))] as $all
+    | $all[] | select(.in_reply_to_id == null) | . as $c
+    | "\(.path):\(.line // .original_line): \(.body | split("\n")[0] | gsub("\\*\\*"; ""))"
+      + " (replies: \([$all[] | select(.in_reply_to_id == $c.id)] | length))"') || { echo "Tessl findings: could not be read"; return; }
+  echo "Tessl findings: $(grep -c . <<<"$found" || true)"
+  [[ -n "$found" ]] && echo "$found"
+  return 0
 }
 
 deadline=$(( $(date +%s) + ${2:-60} * 60 ))
@@ -60,8 +77,16 @@ while (( $(date +%s) < deadline )); do
     gh pr update-branch "$pr" >/dev/null && echo "base moved: updated, waiting for CI again"
     continue
   fi
+  tessl=$(gh api "repos/{owner}/{repo}/commits/$head/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.app.slug == "tessl-reviewer") | .status] | first // "not started"') || continue
+  if [[ "$tessl" != completed ]]; then  # not started yet counts as running: the reviewer registers after CI can go green
+    if [[ "${green_head:-}" != "$head" ]]; then green_head=$head; green_since=$(date +%s); fi  # each head waits for its own
+    if (( $(date +%s) - green_since < ${TESSL_WAIT_SECONDS:-900} )); then continue; fi
+    echo "Tessl Reviewer $tessl after ${TESSL_WAIT_SECONDS:-900} s: merging without its findings of ${head:0:8}"
+  fi
   gh pr merge "$pr" --squash --match-head-commit "$head" || continue
   echo "merged ${head:0:8}"
+  tessl_findings
   exit 0
 done
 echo "deadline passed"
