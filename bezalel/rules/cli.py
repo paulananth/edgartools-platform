@@ -724,5 +724,7 @@ def register(subparsers):
                                  "this process, and complete it (safe to repeat on a stopped run)")
             command.add_argument("--workers", type=int, default=1,
                                  help="With --work-run-id: units of one step worked at once, each in its own process")
+            command.add_argument("--capture-run", help="With --work-run-id: the capture run of the load that drives this "
+                                 "work, which names the process to the load's scheduler")
             command.add_argument("--limit", type=int, default=100)
         command.set_defaults(handler=_handle)
