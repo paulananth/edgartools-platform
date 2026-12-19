@@ -26,13 +26,15 @@ pr="$1"
 
 # A gh that cannot run for a moment (an exec failure, the network) must not end the watcher: each call is tried five times, and a
 # round whose reads still fail is skipped, so the next round reads again. The deadline is the only way out besides a verdict.
+# Only the attempt that succeeds is printed: a failed attempt's partial pages never reach the reader.
 gh() {
-  local tries=0
-  until command gh "$@"; do
+  local tries=0 out
+  until out=$(command gh "$@"); do
     tries=$(( tries + 1 ))
     (( tries < 5 )) || return 1
     sleep "${MERGE_POLL_SECONDS:-60}"
   done
+  [[ -z "$out" ]] || printf '%s\n' "$out"
 }
 
 # The Tessl Reviewer's findings, for the agent to weigh: each is a top-level review comment (a reply in its thread is a
