@@ -149,33 +149,47 @@ Reset means delete **all state owned by the exact AutoOntology instance**—its 
 
 AutoOntology writes its own term and column descriptions with a model unless it is given them, so it is fed from the inventory
 ([the adapter contract](../data-catalog/references/PORTABILITY.md#what-a-destination-adapter-does)); a model-written description
-is a proposal. Nobody certifies a description inside AutoOntology: a certified description is kept over the feed and the import
-reports it. It has no quality object, so an insight claims one thing: every table it read was Certified when read
+is a proposal. Nobody certifies a description inside AutoOntology: the rules own it, and the feed writes over one certified there.
+AutoOntology has no quality object, so an insight claims one thing: every table it read was Certified when read
 ([Governed Dataset](../data-platform/GOVERNED.md)).
 
 On an import, read `summary.conflicts` every time: a conflict returns status 200. `replace` updates term and attribute
 descriptions only; a table or column description is written once, when its row is created.
 
-**Plan the feed** (no request) from AutoOntology's native model export of the catalog database:
+**Feed a running AutoOntology** with one command, from a checkout with the rules assembled:
+
+```sh
+export PYTHONPATH=.; run="uv run --no-project --with pyyaml python <this skill's folder>/scripts/catalog-feed-apply.py"
+$run token                    # the operator, in their own terminal: signs in at hidden prompts, saves a 7-day token privately
+$run feed --schema <schema>   # backs up, writes the definitions, reads them back
+$run restore <backup>         # puts a backup's descriptions back
+```
+
+- **Get the operator's word before `feed` or `restore` on a live target.** Each edits descriptions only, one at a
+  time, and AutoOntology sends each edited item's text to the embedding model: names, descriptions and the sample values it holds.
+- **Complete** means exit 0: `pending`, `not_found` and `differ_when_read_back` are 0.
+- **After a failure, run the same command again.** An edit saves its text before it refreshes the search index, so a failed one looks
+  written; the script keeps the run's edits in a pending file for that address and sends them all again.
+- A token acts as its owner, so its owner needs `catalog:edit`. Delete it under Account, API tokens, once it is no longer needed.
+
+**What the feed leaves alone:** each table that is not Certified in the rules, the MDM and RDM tables (the inventory defines none), a
+column no term carries (an attribute is corrected, never added), and a term that spans several tables. Two terms of one table get the
+same definition. Links, keys and measures are no part of it.
+
+**Plan only** (no request), from a saved native export; the report names every table and column left out:
 
 ```sh
 uv run --no-project --with pyyaml python <this skill's folder>/scripts/catalog-feed.py <export.yaml> --schema <schema> --rules install/rules --out <folder>
 ```
-
-Run it from a checkout with the rules assembled, with the checkout on `PYTHONPATH`. `model.yaml` is the export with each Certified table's term and column attributes set to the inventory's definitions; import it with
-`replace`. `patches.json` lists each table and column whose description differs: an import leaves those, and the v1.4.0 source writes them
-with `PATCH /api/nodes/{id}` (body `description`; `catalog:edit`, or the table's owner group). That route is read from the release's
-source, not yet run on a stack: qualify it on a throwaway stack before relying on it. The report names each Certified table not
-imported, each imported table that is not Certified (an import cannot remove it; a catalog reset does) and each column the inventory
-does not define (an empty definition is never fed), and each term that spans several tables, which is left as AutoOntology wrote it.
 
 ## Qualify an import on a throwaway stack
 
 Use a copy of the upstream Compose file with its own project name, volume, container names, host ports and image tags (a build
 must not retag the running image), the model addresses pointed at a dead local port, invented data, and `--env-file` for its
 variables. Sign in as the generated bootstrap admin, make an API token (`POST /api/api-tokens` needs a session), import with
-`replace` and `embed` off, import again changed, and read back with `POST /api/model/export`. A term edit tries to re-embed and
-is slow while the model address is dead: run it in the background. When done, `down -v`, remove the images and the env file.
+`replace` and `embed` off, import again changed, and read back with `POST /api/model/export`. A table's or column's description edit re-embeds and
+answers 500 while the model address is dead (a term's answers 200 with its index stale): to try `feed`, point the embedding address at a stand-in that answers vectors of the column's
+size. Such vectors prove the writes, never the search. When done, `down -v`, then remove the env file and any image built for it.
 
 ## Verify and hand off
 

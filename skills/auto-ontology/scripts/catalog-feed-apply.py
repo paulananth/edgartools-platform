@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Write the inventory's definitions into a running AutoOntology, or put a backup back; read back what it holds.
+
+Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml python.
+
+  token     sign in at hidden prompts and save an API token that expires (7 days by default) in a private file
+  feed      save a backup, write the definitions `catalog-feed.py` plans, read them back
+  restore   write a backup's descriptions back, read them back
+
+Each description is its own edit, so nothing is added, removed or renamed. An edit saves its text before it refreshes the search
+index, and only a table's or column's own index failure is answered as one: a term's, or that of a column's attribute, answers 200.
+So a table or column is edited first and last, and when any edit fails every edit of the run stays in a pending file for the next run
+to send again. An edit marks its term as generated and edited by the token's owner, which a restore does not undo. Prints counts and
+error types only.
+"""
+
+import argparse
+import concurrent.futures
+import copy
+import getpass
+import http.cookiejar
+import importlib.util
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import yaml
+
+PRIVATE = Path.home() / ".config/bezalel"
+TOKEN = PRIVATE / "auto-ontology.token"
+STATE = Path.home() / ".local/share/edgartools/auto-ontology-feed"
+TRIES, AT_ONCE = 3, 6
+
+
+class Refused(Exception):
+    """AutoOntology did not do what was asked; the message holds no response body."""
+
+
+def private(path, text):
+    """Write a file only its owner can read."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.unlink(missing_ok=True)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+        file.write(text)
+
+
+class Site:
+    """The web application's public API, called as the token's owner."""
+
+    def __init__(self, url, token=None):
+        self.url, self.headers = url.rstrip("/"), {"Origin": url.rstrip("/")}
+        if token:
+            self.headers["Authorization"] = f"Bearer {token}"
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def call(self, method, path, body, timeout=300):
+        request = urllib.request.Request(self.url + path, json.dumps(body).encode(), {**self.headers, "Content-Type": "application/json"}, method=method)
+        try:
+            with self.opener.open(request, timeout=timeout) as answer:
+                return answer.read().decode()
+        except urllib.error.HTTPError as error:
+            raise Refused(f"{method} {'/'.join(path.split('/')[:3])}: HTTP {error.code}") from None
+        except (OSError, ValueError) as error:
+            raise Refused(f"{method} {'/'.join(path.split('/')[:3])}: {type(error).__name__}") from None
+
+    def export(self):
+        return yaml.safe_load(self.call("POST", "/api/model/export", {"format": "auto_ontology"}))
+
+    def describe(self, path, text):
+        if self.parsed(self.call("PATCH", path, {"description": text}, timeout=60)) is None:  # a node that is gone answers 200 and null
+            raise Refused("PATCH: nothing has that id")
+
+    @staticmethod
+    def parsed(text):
+        try:
+            return json.loads(text)
+        except ValueError:
+            raise Refused("the answer is not JSON") from None
+
+
+def descriptions(model):
+    """({edit path: description} of the tables and columns, the same of the terms and column attributes) of an exported model."""
+    tables = [table for database in model["data_layer"]["databases"] for schema in database["schemas"] for table in schema["tables"]]
+    catalog = {f"/api/nodes/{each['id']}": each["description"] or "" for table in tables for each in (table, *table["columns"])}
+    semantic = {}
+    for term in model["semantic_layer"]["terms"]:
+        semantic[f"/api/terms/{term['id']}"] = term["description"] or ""
+        for each in term.get("columns_attributes", []):
+            semantic[f"/api/terms/{term['id']}/column-attributes/{each['id']}"] = each["description"] or ""
+    return catalog, semantic
+
+
+def write(site, wanted, held, pending_file):
+    """Make the site, which holds `held`, hold the `wanted` model's descriptions; what it did and what differs when read back."""
+    pending = set(json.loads(pending_file.read_text())) if pending_file.exists() else set()
+    want, have = descriptions(wanted), descriptions(held)
+    everything, holding = want[0] | want[1], have[0] | have[1]
+    catalog, semantic = ([path for path in part if path in holding and (part[path] != holding[path] or path in pending)] for part in want)
+    if semantic and not catalog:  # terms alone would not show an index failure, so one table is sent as it is
+        catalog = [path for path in want[0] if path in holding][:1]
+    private(pending_file, json.dumps(catalog + semantic))  # what is not yet known to be written, should this run stop
+
+    def edit(path):
+        for _ in range(TRIES):
+            try:
+                site.describe(path, everything[path])
+                return None
+            except Refused as error:
+                refused = str(error)
+        return refused
+
+    if catalog and (refused := edit(catalog[0])):
+        raise Refused(f"the first edit failed {TRIES} times: {refused}. Run the command again once that is fixed")
+    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+        failed = {path for path, refused in zip(catalog[1:], pool.map(edit, catalog[1:])) if refused}
+        failed |= {path for path, refused in zip(semantic, pool.map(edit, semantic)) if refused}
+    if semantic and catalog and edit(catalog[0]):
+        failed.add(catalog[0])
+    left = {*catalog, *semantic} if failed else set()
+    private(pending_file, json.dumps(sorted(left)))
+    now = descriptions(site.export())
+    read = now[0] | now[1]
+    return {"tables_and_columns_edited": len(catalog), "terms_and_attributes_edited": len(semantic), "failed_edits": len(failed),
+            "pending": len(left), "not_found": sum(path not in holding for path in everything),
+            "differ_when_read_back": sum(read.get(path) != text for path, text in everything.items() if path in holding)}
+
+
+def fed(model, inventory, schema):
+    """The model with the Certified definitions in its terms, attributes, tables and columns; what the plan did not feed."""
+    spec = importlib.util.spec_from_file_location("catalog_feed", Path(__file__).with_name("catalog-feed.py"))
+    feed = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(feed)
+    wanted, patches, report = feed.overlay(copy.deepcopy(model), inventory, schema)
+    text = {patch["node_id"]: patch["description"] for patch in patches}
+    for database in wanted["data_layer"]["databases"]:
+        for one in database["schemas"]:
+            for table in one["tables"]:
+                for each in (table, *table["columns"]):
+                    each["description"] = text.get(each["id"], each["description"])
+    return wanted, report
+
+
+def mint(url, days):
+    site = Site(url)
+    email, password = input("AutoOntology email: ").strip(), getpass.getpass("Password (hidden): ")
+    site.call("POST", "/api/auth/sign-in/email", {"email": email, "password": password})
+    made = site.parsed(site.call("POST", "/api/api-tokens", {"name": "catalog-feed", "expires_in_days": days}))
+    if not (isinstance(made, dict) and made.get("token")):
+        raise Refused("the answer holds no token")
+    private(TOKEN, made["token"])
+    print(f"Token saved in {TOKEN}; it expires in {days} days")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--url", default="http://127.0.0.1:3000")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("token").add_argument("--days", type=int, default=7)
+    feeding = commands.add_parser("feed")
+    feeding.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
+    feeding.add_argument("--rules", type=Path, default=Path("install/rules"))
+    commands.add_parser("restore").add_argument("backup", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.command == "token":
+            mint(args.url, args.days)
+            return 0
+        if not TOKEN.exists():
+            sys.exit("No token: run `token` in your own terminal first")
+        site = Site(args.url, TOKEN.read_text().strip())
+        held = site.export()
+        backup = STATE / f"backup-{datetime.now():%Y-%m-%d-%H%M%S}.json"
+        private(backup, json.dumps(held))
+        print(f"Backup: {backup}", file=sys.stderr)
+        if args.command == "feed":
+            from bezalel.rules import inventory
+
+            wanted, report = fed(held, inventory.build(args.rules)["datasets"], args.schema)
+            done = {"certified": len(report["certified"]), "not_certified": len(report["not_certified"])}
+        else:
+            wanted, done = json.loads(args.backup.read_text()), {}
+        done |= write(site, wanted, held, STATE / f"pending-{urlsplit(args.url).netloc.replace(':', '-')}.json")
+    except Refused as error:
+        sys.exit(f"Stopped: {error}")
+    print(json.dumps(done, indent=2))
+    return 1 if done["pending"] or done["not_found"] or done["differ_when_read_back"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
