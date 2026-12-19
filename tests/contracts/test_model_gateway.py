@@ -1,6 +1,7 @@
-"""The model gateway acts only on its own listener, passes only a structured answer that is the schema, and reads a
+"""The model gateway acts only on the process it started, passes only a structured answer that is the schema, and reads a
 quoted setting as a shell does; invented values only."""
 import importlib.util
+import os
 from pathlib import Path
 
 SCRIPT = Path(__file__).parents[2] / "skills/model-gateway/scripts/gateway.py"
@@ -9,20 +10,34 @@ gateway = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gateway)
 
 
-def test_the_listener_running_litellm_on_this_config_is_the_gateway():
-    assert gateway.owns(f"/venv/bin/python /venv/bin/litellm --config {gateway.CONFIG} --host 127.0.0.1 --port 4000")
+ME = os.getuid()
 
 
-def test_another_service_on_the_port_is_not_the_gateway():
-    assert not gateway.owns("/usr/local/bin/node dev-server.js --port 4000")
+def test_the_process_up_started_is_the_gateway_while_it_listens():
+    assert gateway.owned(4101, [4101], ME)
 
 
-def test_a_litellm_on_another_config_is_not_this_gateway():
-    assert not gateway.owns("/venv/bin/litellm --config /elsewhere/litellm.yaml --port 4000")
+def test_another_service_on_the_port_is_not_the_gateway_whatever_it_runs():
+    assert not gateway.owned(4101, [5202], ME)
 
 
-def test_a_litellm_on_a_file_beside_this_config_is_not_this_gateway():
-    assert not gateway.owns(f"/venv/bin/litellm --config {gateway.CONFIG}.bak --port 4000")
+def test_a_listener_of_another_user_is_not_the_gateway():
+    assert not gateway.owned(4101, [4101], ME + 1)
+
+
+def test_with_no_recorded_process_no_listener_is_the_gateway():
+    assert not gateway.owned(None, [4101], ME)
+
+
+def test_the_recorded_process_is_found_beside_another_listener_on_the_port():
+    assert gateway.owned(4101, [5202, 4101], ME)
+
+
+def test_a_folder_with_a_space_records_and_reads_the_process(tmp_path, monkeypatch):
+    monkeypatch.setattr(gateway, "PID", tmp_path / "model gateway" / "gateway.pid")
+    gateway.PID.parent.mkdir()
+    gateway.write_private(gateway.PID, "4101\n")
+    assert gateway.recorded() == 4101
 
 
 def test_an_answer_given_as_parts_is_reported_not_raised():

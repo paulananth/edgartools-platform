@@ -42,9 +42,9 @@ prints a key or a token, and none is ever read, printed or copied by hand.
    call through the app's own clients. AutoOntology calls models from two containers, `auto-ontology` and
    `auto-ontology-ingestion-service`: recreate them with the auto-ontology skill's sync (`catalog-services.sh
    sync-auto`, which loads the checkout's override; a restart keeps the old `.env`) and check each.
-5. **Stop** with `stop`. The gateway runs only while the app needs its models. `up`, `check` and `stop` act only on
-   a listener running litellm on this gateway's config: another service on the port is never signalled and never sent
-   the master key.
+5. **Stop** with `stop`. The gateway runs only while the app needs its models. `up` records the process it starts in
+   `gateway.pid`, and `check` and `stop` act only on that process while it listens on the port as this user: another
+   service on the port is never signalled and never sent the master key, whatever its command line says.
 
 Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled
 stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the

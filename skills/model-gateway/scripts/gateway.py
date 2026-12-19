@@ -22,7 +22,7 @@ import urllib.request
 from pathlib import Path
 
 HOME = Path(os.environ.get("GATEWAY_DIR", Path.home() / ".config/bezalel/model-gateway"))
-ENV, CONFIG, LOG = HOME / "gateway.env", HOME / "litellm.yaml", HOME / "proxy.log"
+ENV, CONFIG, LOG, PID = HOME / "gateway.env", HOME / "litellm.yaml", HOME / "proxy.log", HOME / "gateway.pid"
 PORT = 4000
 KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 
@@ -119,31 +119,38 @@ def login(_: argparse.Namespace) -> None:
     print("ChatGPT login saved")
 
 
-def listener() -> int | None:
-    """The process listening on the gateway's port, found by the port itself."""
+def listeners() -> list[int]:
+    """The processes listening on the gateway's port, found by the port itself."""
     found = subprocess.run(["lsof", "-t", f"-iTCP:{PORT}", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.split()
-    return int(found[0]) if found else None
+    return [int(pid) for pid in found]
 
 
-def owns(command: str) -> bool:
-    """A listener is this gateway when its command line runs litellm on this gateway's config file."""
-    words = command.split()
-    return any("litellm" in word for word in words) and any(
-        words[i:i + 2] == ["--config", str(CONFIG)] for i in range(len(words)))
+def recorded() -> int | None:
+    """The process `up` started, as it recorded it in the owner-only folder."""
+    try:
+        return int(PID.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def owner(pid: int) -> int | None:
+    found = subprocess.run(["ps", "-p", str(pid), "-o", "uid="], capture_output=True, text=True).stdout.strip()
+    return int(found) if found.isdigit() else None
+
+
+def owned(pid: int | None, listening: list[int], uid: int | None) -> bool:
+    """The process `up` started is this gateway while it listens on the port and runs as this user. Nothing a process
+    says about itself counts: another service on the port is never signalled and never sent the master key."""
+    return pid is not None and pid in listening and uid == os.getuid()
 
 
 def gateway() -> int | None:
-    """This gateway's process: the port's listener, only when it owns it. Another service on the port is never signalled
-    and never sent the master key."""
-    pid = listener()
-    if pid is None:
-        return None
-    command = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
-    return pid if owns(command) else None
+    pid = recorded()
+    return pid if owned(pid, listeners(), owner(pid) if pid else None) else None
 
 
 def held_by_another() -> bool:
-    return listener() is not None and gateway() is None
+    return bool(listeners()) and gateway() is None
 
 
 def up(_: argparse.Namespace) -> None:
@@ -156,6 +163,7 @@ def up(_: argparse.Namespace) -> None:
     command = [str(binary), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
     with LOG.open("ab") as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
+    write_private(PID, f"{process.pid}\n")
     for _ in range(90):
         if process.poll() is not None:
             sys.exit(f"gateway exited with {process.returncode}; read {LOG}")
@@ -251,11 +259,12 @@ def check(args: argparse.Namespace) -> None:
 def stop(_: argparse.Namespace) -> None:
     pid = gateway()
     if not pid:
-        print(f"another service holds port {PORT}; left running" if listener() else "gateway was not running")
+        print(f"another service holds port {PORT}; left running" if listeners() else "gateway was not running")
         return
     os.kill(pid, signal.SIGTERM)
     for _ in range(30):
-        if not listener():
+        if pid not in listeners():
+            PID.unlink(missing_ok=True)
             print("gateway stopped")
             return
         time.sleep(1)
