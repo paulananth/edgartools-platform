@@ -36,7 +36,6 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 
 **Data Analyst — discovery and business questions**
 - [auto-ontology-product-query](auto-ontology-product-query/SKILL.md) answers questions over configured products. No general analyst workflow skill is maintained here.
-- [model-gateway](model-gateway/SKILL.md) serves ChatGPT-plan, OpenAI and Anthropic models to AutoOntology's model roles.
 
 **BI Developer — production reporting**
 - [mdm-data-publication](mdm-data-publication/SKILL.md), [semantic-views](semantic-views/SKILL.md), [auto-ontology](auto-ontology/SKILL.md) and [aws-snowflake-operations](aws-snowflake-operations/SKILL.md) cover governed product exposure, scoped semantic/query and Snowflake/dbt work; [data-catalog](data-catalog/SKILL.md) and [openmetadata](openmetadata/SKILL.md) cover catalog publication and readback. No generic dashboard-builder skill is maintained in this repository.
@@ -47,6 +46,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 - [data-scientist](data-scientist/SKILL.md) teaches general exploration and prediction concepts; platform NER belongs to Data Profiling, not this stage.
 
 **AI/ML Engineer — production AI**
+- [model-gateway](model-gateway/SKILL.md) serves ChatGPT-plan, OpenAI and Anthropic models to AutoOntology's model roles.
 - No end-to-end production ML/AI skill is maintained in this repository; production NER deployment is not covered. Semantic and query skills are not model-training, RAG or agent-deployment workflows.
 
 ### Domain and teaching routes

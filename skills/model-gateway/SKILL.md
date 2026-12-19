@@ -31,12 +31,16 @@ prints a key or a token, and none is ever read, printed or copied by hand.
    once, and sets those roles' three settings in the app's `.env`, leaving every other line. The app reaches the gateway at
    `http://host.docker.internal:4000/v1` (`--endpoint` for another).
 3. **The operator signs in, in their own terminal.** Hand over each step as a `!` command; never run one for them.
-   - ChatGPT plan: in ChatGPT, Settings → Security, turn on device code login (a workspace admin does it for a Business
-     workspace), then run `gateway.py login`, open the address it prints and enter its code.
+   - ChatGPT plan: run `gateway.py login`; the operator opens the address it prints and enters its code. It waits for
+     them past the shell's two minutes and ends with `ChatGPT login saved`. A personal plan signs in with no setting; if the
+     code is refused, turn on device code login under Settings → Security on chatgpt.com (the Mac app has no such switch;
+     a workspace admin turns it on for a Business workspace).
    - API key: put the key in the `SET:` line `init` printed, in `gateway.env`.
 4. **Start and prove it.** `up`, then `check`: a plain and a structured-output chat call per model, `PASS` only when all
    answer. After restarting the app so it reads its `.env`, `check --container <app container>` makes the same structured
-   call through the app's own clients; for AutoOntology that is the ingestion service and the app container.
+   call through the app's own clients. AutoOntology calls models from two containers, `auto-ontology` and
+   `auto-ontology-ingestion-service`: recreate both (`docker compose up -d --no-deps --force-recreate auto-ontology
+   ingestion-service`; a restart keeps the old `.env`) and check each.
 5. **Stop** with `stop`. The gateway runs only while the app needs its models.
 
 Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled

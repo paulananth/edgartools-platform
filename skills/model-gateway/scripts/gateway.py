@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -21,9 +22,9 @@ import urllib.request
 from pathlib import Path
 
 HOME = Path(os.environ.get("GATEWAY_DIR", Path.home() / ".config/bezalel/model-gateway"))
-ENV, CONFIG, PID, LOG = HOME / "gateway.env", HOME / "litellm.yaml", HOME / "proxy.pid", HOME / "proxy.log"
+ENV, CONFIG, LOG = HOME / "gateway.env", HOME / "litellm.yaml", HOME / "proxy.log"
 PORT = 4000
-KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
+KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -43,16 +44,26 @@ def alias(model: str) -> str:
     return "openai/" + model.split("/", 1)[1]
 
 
+def role(text: str) -> tuple[str, str]:
+    name, _, model = text.partition("=")
+    if not name or "/" not in model:
+        raise argparse.ArgumentTypeError(f"{text!r} is not ROLE=provider/model")
+    return name, model
+
+
 def init(args: argparse.Namespace) -> None:
-    roles = dict(pair.split("=", 1) for pair in args.role)
+    roles = dict(args.role)
+    names = {model: alias(model) for model in roles.values()}
+    if len(set(names.values())) < len(names):
+        sys.exit("two models of different providers share one name; serve one of them")
     HOME.mkdir(parents=True, exist_ok=True)
     HOME.chmod(0o700)
-    held = read_env(ENV)
-    env = {"LITELLM_MASTER_KEY": held.get("LITELLM_MASTER_KEY") or "sk-" + secrets.token_urlsafe(32)}
+    env = {key: value for key, value in read_env(ENV).items() if value}
+    env.setdefault("LITELLM_MASTER_KEY", "sk-" + secrets.token_urlsafe(32))
     for model in roles.values():
         key = KEYS.get(model.split("/", 1)[0])
         if key:
-            env[key] = held.get(key, "")
+            env.setdefault(key, "")
     write_private(ENV, "".join(f"{key}={value}\n" for key, value in env.items()))
     models = []
     for model in sorted(set(roles.values())):
@@ -76,7 +87,10 @@ def init(args: argparse.Namespace) -> None:
 
 
 def wire(app_env: Path, roles: dict[str, str], master_key: str, endpoint: str) -> None:
-    """Point each role of the app's env file at the gateway, keeping every other line."""
+    """Point each role of the app's env file at the gateway, keeping every other line; the first wiring keeps a copy."""
+    backup = app_env.with_name(app_env.name + ".before-gateway")
+    if not backup.exists():
+        shutil.copy2(app_env, backup)
     values = {}
     for role, model in roles.items():
         values |= {f"{role}_ENDPOINT": endpoint, f"{role}_API_KEY": master_key, f"{role}_MODEL": alias(model)}
@@ -89,8 +103,8 @@ def wire(app_env: Path, roles: dict[str, str], master_key: str, endpoint: str) -
         else:
             lines.append(line)
     lines += [f"{key}={value}" for key, value in values.items() if key not in seen]
-    write_private(app_env, "\n".join(lines) + "\n")
-    print(f"wired roles {', '.join(roles)} in {app_env}: {len(values)} settings")
+    app_env.write_text("\n".join(lines) + "\n")
+    print(f"wired roles {', '.join(roles)} in {app_env}: {len(values)} settings; the unwired file is {backup.name}")
 
 
 def login(_: argparse.Namespace) -> None:
@@ -100,28 +114,23 @@ def login(_: argparse.Namespace) -> None:
     print("ChatGPT login saved")
 
 
-def running() -> int | None:
-    if not PID.exists():
-        return None
-    pid = int(PID.read_text())
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return None
-    return pid
+def listener() -> int | None:
+    """The process listening on the gateway's port, found by the port itself."""
+    found = subprocess.run(["lsof", "-t", f"-iTCP:{PORT}", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.split()
+    return int(found[0]) if found else None
 
 
 def up(_: argparse.Namespace) -> None:
-    if running():
-        print("gateway already running")
-        return
+    if listener():
+        sys.exit(f"port {PORT} is already served; `check` says whether it is this gateway, `stop` frees it")
     env = os.environ | {key: value for key, value in read_env(ENV).items() if value}
     binary = Path(sys.executable).parent / "litellm"
     command = [str(binary), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
     with LOG.open("ab") as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
-    PID.write_text(str(process.pid))
     for _ in range(90):
+        if process.poll() is not None:
+            sys.exit(f"gateway exited with {process.returncode}; read {LOG}")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health/liveliness", timeout=2):
                 print(f"gateway up on 127.0.0.1:{PORT}")
@@ -146,14 +155,18 @@ def call(model: str, key: str, structured: bool) -> str:
         with urllib.request.urlopen(request, timeout=600) as response:
             content = json.load(response)["choices"][0]["message"]["content"] or ""
     except urllib.error.HTTPError as error:
-        kind = json.loads(error.read() or b"{}").get("error", {}).get("type", "unknown")
+        try:
+            kind = json.loads(error.read())["error"]["type"]
+        except (ValueError, KeyError, TypeError):
+            kind = "unknown"
         return f"refused {error.code} ({kind})"
     except (OSError, KeyError, ValueError) as error:
         return f"failed ({type(error).__name__})"
     if not structured:
         return "ok" if content.strip() else "empty"
     try:
-        return "ok" if "answer" in json.loads(content) else "no answer field"
+        parsed = json.loads(content)
+        return "ok" if isinstance(parsed, dict) and "answer" in parsed else "no answer field"
     except ValueError:
         return "not JSON"
 
@@ -175,7 +188,7 @@ for role, build in (("REASONING", get_llm_client), ("NON_REASONING", get_non_rea
 def check(args: argparse.Namespace) -> None:
     key = read_env(ENV).get("LITELLM_MASTER_KEY", "")
     models = [entry["model_name"] for entry in json.loads(CONFIG.read_text())["model_list"]]
-    passed = True
+    passed = bool(models)
     for model in models:
         plain, structured = call(model, key, False), call(model, key, True)
         passed &= plain == structured == "ok"
@@ -191,18 +204,24 @@ def check(args: argparse.Namespace) -> None:
 
 
 def stop(_: argparse.Namespace) -> None:
-    pid = running()
-    if pid:
-        os.killpg(pid, signal.SIGTERM)
-    PID.unlink(missing_ok=True)
-    print("gateway stopped" if pid else "gateway was not running")
+    pid = listener()
+    if not pid:
+        print("gateway was not running")
+        return
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(30):
+        if not listener():
+            print("gateway stopped")
+            return
+        time.sleep(1)
+    sys.exit(f"port {PORT} is still served after 30 s")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     setup = commands.add_parser("init", help="write the models and keys file; optionally wire an app's env file")
-    setup.add_argument("--role", action="append", required=True, help="ROLE=provider/model, such as REASONING=chatgpt/gpt-6.2-sol")
+    setup.add_argument("--role", action="append", required=True, type=role, help="ROLE=provider/model, such as REASONING=chatgpt/gpt-6.2-sol")
     setup.add_argument("--app-env", help="the app's env file whose <ROLE>_ENDPOINT, _API_KEY and _MODEL to set")
     setup.add_argument("--endpoint", default=f"http://host.docker.internal:{PORT}/v1", help="the gateway as the app reaches it")
     commands.add_parser("login", help="ChatGPT device login (interactive: run it in your own terminal)")
