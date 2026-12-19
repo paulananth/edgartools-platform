@@ -2,12 +2,12 @@
 import os
 
 from sqlalchemy import create_engine, event
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 
 from bezalel.control_contract import DRIVERS
 
 
-def connect(value: str, selected: str, *, runtime_role: str | None = None):
+def connect(value: str | URL, selected: str, *, runtime_role: str | None = None):
     """An engine for one URL on the selected database engine. With `runtime_role`, every connection acts as that role:
     PostgreSQL sets it; MySQL and SQL Server must have logged in as it, and a connection that did not is refused."""
     url = make_url(value)

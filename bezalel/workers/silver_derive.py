@@ -155,15 +155,17 @@ def rebuild(silver, mdm, every: bool = False, workers: int = 1, progress=None) -
     owner_of = {table: steps["table"] for table, _ in plan
                 if isinstance(steps := (sink.spec(table).get("build") or {}).get("steps_of"), dict)}
     planned = {table for table, _ in plan}
-    tables = []
+    tables, coming = [], set()  # a table built here holds rows by the time a build after it reads it
     for table, reads in plan:
         if owner_of.get(table) in planned:
             continue  # built with the table whose steps it takes
         with silver.connect() as conn:
-            if all(conn.execute(select(1).select_from(_silver(silver.dialect.name, read)).limit(1)).first() is None
-                   for read in reads):
+            if not coming & set(reads) and all(
+                    conn.execute(select(1).select_from(_silver(silver.dialect.name, read)).limit(1)).first() is None
+                    for read in reads):
                 continue
         tables.append(table)
+        coming |= {table, *(taker for taker, owner in owner_of.items() if owner == table)}
     if not tables:
         return {}
     steps = derived.chain(sink, tables)
@@ -174,7 +176,8 @@ def rebuild(silver, mdm, every: bool = False, workers: int = 1, progress=None) -
     elif (work := derived.todo(silver, sink, steps, every)) is not None:
         keys, pending, every_partition = work
         if min(workers, len(keys)) > 1:  # processes of their own; else this process, with the engines given
-            in_lanes(_share, (tables,), keys, workers, (pending, progress or _quiet))
+            in_lanes(_share, ((silver.url, None if mdm is None else mdm.url), tables), keys, workers,
+                     (pending, progress or _quiet))
         else:
             derived.build(silver, mdm, sink, steps, keys, pending, progress or _quiet)
         if every_partition:
@@ -188,13 +191,15 @@ def rebuild(silver, mdm, every: bool = False, workers: int = 1, progress=None) -
     return built
 
 
-def _share(tables: list[str], keys: list[str], pending: list, progress) -> None:
-    """Build the tables for a share of the partitions, with engines of its own (a process of its own when the work is
-    dealt out): the change rows it answers are those naming its partitions."""
+def _share(stores: tuple, tables: list[str], keys: list[str], pending: list, progress) -> None:
+    """Build the tables for a share of the partitions, with engines of its own on the caller's stores (`stores`: the
+    silver and MDM engines' URLs, MDM's None when there is none), a process of its own when the work is dealt out: the
+    change rows it answers are those naming its partitions."""
+    from bezalel.database_connections import connect
     from bezalel.silver_writer import derived
     from bezalel.silver_writer.relational import DatabaseSink
 
-    silver, mdm = engines()
+    silver, mdm = (None if url is None else connect(url, url.get_backend_name()) for url in stores)
     try:
         sink, held = DatabaseSink(silver), set(keys)
         derived.build(silver, mdm, sink, derived.chain(sink, tables), keys, [row for row in pending if row[1] in held],

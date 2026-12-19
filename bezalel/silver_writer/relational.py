@@ -86,12 +86,14 @@ class Changes:
             if row[column] is not None:
                 values.add(str(row[column]))
 
-    def record(self, conn) -> None:
+    def record(self, conn) -> str:
+        """Record the change rows in the delivery's transaction; returns their change id."""
         change, now = uuid4().hex, datetime.now(UTC)
         rows = [{"build": build, "partition_value": value, "change_id": change, "read_table": self.table,
                  "recorded_at": now} for build, column in self.watchers for value in sorted(self.seen[column])]
         for start in range(0, len(rows), BATCH):
             conn.execute(insert(self.target), rows[start:start + BATCH])
+        return change
 
 
 def every_partition(engine, spec: dict) -> int:
@@ -190,14 +192,13 @@ class DatabaseSink:
                             for row in conn.execute(select(*(target.c[c] for c in changes.columns())).distinct().where(*absent)):
                                 changes.add(row._mapping)
                         deleted = conn.execute(delete(target).where(*absent)).rowcount
-                    if changes:
-                        changes.record(conn)
+                    recorded = changes.record(conn) if changes else None
                 finally:
                     conn.execute(delete(stage))
         except (DBAPIError, StatementError) as exc:
             raise Blocked(delivery_refusal(spec["table"], exc)) from None
         return {"table": spec["table"], "rows": count, "inserted": inserted, "changed": changed,
-                "deleted": deleted}
+                "deleted": deleted, "change": recorded}
 
     def _write_postgres(self, spec, rows, within=None):
         """Each batch straight into silver.<table>, with no staging table: the missing keys are inserted (a key another
@@ -322,8 +323,7 @@ class DatabaseSink:
                     if not counts["rows"] and not spec.get("may_be_empty") and within is None:
                         raise Blocked(f"silver.{spec['table']} is a snapshot: an empty delivery would empty it; refused")
                     counts["deleted"] = remove_absent(conn, delivered)
-                if changes:
-                    changes.record(conn)
+                recorded = changes.record(conn) if changes else None
         except (DBAPIError, StatementError) as exc:
             raise Blocked(delivery_refusal(spec["table"], exc)) from None
-        return {"table": spec["table"], **counts}
+        return {"table": spec["table"], **counts, "change": recorded}

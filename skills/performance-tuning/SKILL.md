@@ -52,7 +52,9 @@ file: profile one delivery (`profile_load.py`, data-operations) and read the sto
    - do it as one set statement, not one statement a row or a lookup inside a loop;
    - give it an index, a better plan or more memory;
    - run it beside others: steps that read the same finished input and write tables of their own run together; more
-     workers, then a larger machine.
+     workers, then a larger machine. A worker process opens the stores its caller was given, never the configured
+     ones. A step that consumes change rows removes only those it read and those its own writes recorded, by change
+     id. A step chosen because its inputs hold rows counts an input an earlier step of the run fills.
 5. **Change one thing, measure again** on the same data and size. Keep the change only if the number moved, and prove
    the output is the same ([the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
 6. Record before and after, with the store size, in the ticket.

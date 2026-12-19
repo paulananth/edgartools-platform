@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -433,3 +434,48 @@ def test_a_full_rebuild_removes_a_partition_the_reads_no_longer_hold(silver):
     land(sink, "pair_part", [row for row in ROWS if row["pair_key"] != "b"])  # b is gone from the source
     derived.run(runtime, None, sink, "pair_total", every=True)
     assert held(runtime) == {"a": Decimal("9")}
+
+
+DOUBLE = {**copy.deepcopy(SPEC), "table": "pair_double", "definition": "Each pair's total, as pair_total holds it.",
+          "why": "An invented derived table that reads only a derived table.",
+          "build": {"reads": ["pair_total"], "partition": "pair_key", "steps": [], "select": {
+              "from": {"source": "pair_total", "as": "t"}, "group_by": ["t.pair_key"],
+              "columns": [{"pair_key": "t.pair_key"}, {"total": {"sum": "t.total"}}]}}}
+
+
+def doubles(runtime) -> dict:
+    table = data_table(copy.deepcopy(DOUBLE), runtime.dialect.name)
+    with runtime.connect() as conn:
+        return dict(conn.execute(select(table.c.pair_key, table.c.total).order_by(table.c.pair_key)).all())
+
+
+def test_a_table_read_only_from_a_table_built_in_the_same_rebuild_is_built(silver):
+    owner, runtime, role = silver
+    runtime = registered(silver, copy.deepcopy(SPEC))  # pair_part holds rows; pair_total is empty until it is built
+    register(owner, copy.deepcopy(DOUBLE), runtime_role=role)
+    assert silver_derive.rebuild(runtime, None) == {"pair_total": 2, "pair_double": 2}
+    assert doubles(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
+
+
+def test_a_change_another_delivery_records_for_a_table_the_build_lands_is_kept(silver):
+    owner, runtime, role = silver
+    register(owner, spec_file(CHANGES, None), runtime_role=role)
+    runtime = registered(silver, copy.deepcopy(SPEC))
+    register(owner, copy.deepcopy(DOUBLE), runtime_role=role)
+    sink = DatabaseSink(runtime)
+    steps = derived.chain(sink, ["pair_total", "pair_double"])
+    keys, pending, _ = derived.todo(runtime, sink, steps)
+    table = data_table(spec_file(CHANGES, None), runtime.dialect.name)
+    with runtime.begin() as conn:  # another writer's delivery to pair_total, after the build read its change rows
+        conn.execute(table.insert().values(build="pair_double", partition_value="a", change_id="another-delivery",
+                                           read_table="pair_total", recorded_at=datetime.now(UTC)))
+    derived.build(runtime, None, sink, steps, keys, pending)
+    assert changes(runtime) == ([("pair_double", "a", "pair_total")], 1)
+
+
+def test_workers_build_on_the_stores_they_are_given_not_the_configured_ones(silver, monkeypatch):
+    for variable in ("DATA_URL", "CONTROL_URL", "CONFIG_URL"):
+        monkeypatch.delenv(variable, raising=False)  # a spawned worker sees no configured store
+    runtime = registered(silver, copy.deepcopy(SPEC))  # pairs a, b and c: two workers take them
+    assert silver_derive.rebuild(runtime, None, workers=2) == {"pair_total": 2}
+    assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
