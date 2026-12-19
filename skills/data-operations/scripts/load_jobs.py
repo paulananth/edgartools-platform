@@ -1350,8 +1350,8 @@ def window_cpu(before: dict[int, float], after: dict[int, float]) -> float:
 def is_load_process(args: str, source: str, target: str, runs: set[str] | None = None) -> bool:
     """A process of the platform's load of one source and target: its driver or a worker, never another command that
     happens to carry the same words. With `runs` (a subpipeline's capture runs) only a process naming one of those runs, since
-    subpipelines of one source and target that run together differ by the capture run each is loading; a worker naming none belongs
-    to the driver that started it, and `load_pids` finds it by parentage."""
+    subpipelines of one source and target that run together differ by the capture run each is loading. A run's worker names its load's
+    capture run, so it is found with its driver gone; a process naming none is found by parentage (`load_pids`)."""
     return bool(re.search(r"edgar[-_]warehouse|bezalel", args)) and bool(
         re.search(rf"--source {re.escape(source)} --target {re.escape(target)}( |$)", args)) and (
         not runs or capture_run_of(args) in runs)
@@ -1363,8 +1363,8 @@ def capture_run_of(args: str) -> str | None:
 
 
 def load_pids(listing: str, source: str, target: str, runs: set[str] | None = None) -> dict[int, float]:
-    """The CPU seconds of every process of the load of one source and target: its driver and the workers it started,
-    found by parentage (a spawned worker's command line names no source). `listing` is `ps -Ao pid,ppid,time,rss,args`."""
+    """The CPU seconds of every process of the load of one source and target: its driver, its runs'
+    workers, and every process descended from them (a pool process's command line names no source). `listing` is `ps -Ao pid,ppid,time,rss,args`."""
     rows = {}
     for line in listing.splitlines():
         parts = line.split(None, 4)

@@ -224,10 +224,11 @@ class Loader:
         body = Artifacts().json(submission["rules"])["body"]
         began = time.monotonic()
         if body["bookkeeping"]["targets"][self.target].get("grain") == "run":
-            # Bookkeeping holds this run's start and completion only: one process does its steps and completes it.
+            # Bookkeeping holds this run's start and completion only: one process does its steps and completes it. It names
+            # this load's capture run, so the scheduler counts it with its part even once this driver is gone.
             final = json.loads(self.commands("worker", "rules", "run", "--source", self.source, "--target",
                                              self.target, "--work-run-id", run_id, "--workers",
-                                             str(self.commands.workers)))
+                                             str(self.commands.workers), "--capture-run", self.capture_run))
         else:
             final = self.commands.drive(run_id, run_steps(body, self.target))
         state = final["run"]["state"]
@@ -386,6 +387,7 @@ class Loader:
     def load(self, *, capture: Path, capture_run: str, as_of: str, facts: list[str], run_files: list[str],
              revision: int | None = None, force: bool = False, builds: bool = True) -> dict:
         result = {"source": self.source, "target": self.target, "finished_open_runs": [], "bundles": []}
+        self.capture_run = capture_run
         facts, revision = self.delivery(capture, facts, revision)
         result["silver_tables"], result["registered"] = [], {}
         checked, answer = threading.Lock(), []  # the answer, asked once: None when ready, else the error that refused the load
