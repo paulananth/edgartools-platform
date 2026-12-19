@@ -31,7 +31,7 @@ Part of the `data-operations` skill: [SKILL.md](SKILL.md) says when to read this
    source-owned steps, original input/rule/reference/runtime pins and authoritative
    leases. Run declared local prerequisites only through supported approved paths.
    A preferred `after` order does not pull another source into this run. When
-   the task is one source at a time, use [Operate an onboarded source](#operate-an-onboarded-source)
+   the task is one source at a time, use [Operate an onboarded source](SKILL.md#operate-an-onboarded-source)
    and finish that run before the next source. Missing common-command support
    remains a blocker, not permission to invent source-specific orchestration.
 5. **Work.** Each worker checks its own units. Adjust dispatch
