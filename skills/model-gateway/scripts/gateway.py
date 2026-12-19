@@ -163,23 +163,38 @@ def up(_: argparse.Namespace) -> None:
     command = [str(binary), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
     with LOG.open("ab") as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
-    write_private(PID, f"{process.pid}\n")
     for _ in range(90):
         if process.poll() is not None:
             sys.exit(f"gateway exited with {process.returncode}; read {LOG}")
-        try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health/liveliness", timeout=2):
-                print(f"gateway up on 127.0.0.1:{PORT}")
-                return
-        except OSError:
-            time.sleep(1)
+        if process.pid in listeners() and answers():
+            # Recorded only once this process serves the port: a launch that loses the port records nothing.
+            try:
+                write_private(PID, f"{process.pid}\n")
+            except OSError as error:
+                halt(process)
+                sys.exit(f"gateway stopped: its process could not be recorded in {PID} ({type(error).__name__})")
+            print(f"gateway up on 127.0.0.1:{PORT}")
+            return
+        time.sleep(1)
+    halt(process)
+    sys.exit(f"gateway did not answer in 90 s and was stopped; read {LOG}")
+
+
+def answers() -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health/liveliness", timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+def halt(process: subprocess.Popen) -> None:
     process.terminate()
     try:
         process.wait(timeout=30)
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
-    sys.exit(f"gateway did not answer in 90 s and was stopped; read {LOG}")
 
 
 def call(model: str, key: str, structured: bool) -> str:
