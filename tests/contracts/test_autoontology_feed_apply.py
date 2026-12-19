@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from bezalel.rules import inventory
 from tests.contracts.test_autoontology_feed import INVENTORY, model
+from tests.support.patching import checked
 
 SCRIPT = Path(__file__).parents[2] / "skills/auto-ontology/scripts/catalog-feed-apply.py"
 spec = importlib.util.spec_from_file_location("catalog_feed_apply", SCRIPT)
@@ -39,6 +41,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return 200, "{}"
 
     def do_POST(self):
+        if self.server.redirect_to:
+            self.send_response(302)
+            self.send_header("Location", self.server.redirect_to)
+            self.end_headers()
+            return
         status, text = self.answer()
         self.send_response(status)
         self.send_header("Content-Length", str(len(text)))
@@ -47,12 +54,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     do_PATCH = do_POST
 
+    def do_GET(self):
+        self.server.followed.append(self.headers["Authorization"])
+        self.send_response(200)
+        self.end_headers()
+
     def log_message(self, *args):
         pass
 
 
 class Server(http.server.ThreadingHTTPServer):
-    held, broken, index = None, (), None
+    held, broken, index, redirect_to = None, (), None, None
 
     def items(self):
         [schema] = self.held["data_layer"]["databases"][0]["schemas"]
@@ -66,11 +78,16 @@ class Server(http.server.ThreadingHTTPServer):
         return self.items()[path]["description"]
 
 
+def serving():
+    made = Server(("127.0.0.1", 0), Handler)
+    made.held, made.index, made.followed = model(), {}, []
+    threading.Thread(target=made.serve_forever, daemon=True).start()
+    return made
+
+
 @pytest.fixture
 def server():
-    made = Server(("127.0.0.1", 0), Handler)
-    made.held, made.index = model(), {}
-    threading.Thread(target=made.serve_forever, daemon=True).start()
+    made = serving()
     yield made
     made.shutdown()
     made.server_close()
@@ -158,3 +175,76 @@ def test_a_private_file_is_readable_by_its_owner_only_even_over_an_open_one(tmp_
     path.chmod(0o644)
     apply.private(path, "invented")
     assert path.stat().st_mode & 0o777 == 0o600 and path.read_text() == "invented"
+
+
+@pytest.fixture
+def command(server, tmp_path, monkeypatch, capsys):
+    """The command line against the stand-in, its private files in a folder of the test: (the exit status, what it printed)."""
+    monkeypatch.setattr(apply, "TOKEN", tmp_path / "token")
+    monkeypatch.setattr(apply, "STATE", tmp_path / "state")
+    checked(monkeypatch, inventory, "build", lambda root: {"datasets": INVENTORY})
+    apply.private(apply.TOKEN, "invented-token")
+
+    def call(*words):
+        status = apply.main(["--url", f"http://127.0.0.1:{server.server_port}", *words])
+        return status, json.loads(capsys.readouterr().out)
+    return call
+
+
+def backups(tmp_path):
+    return sorted((tmp_path / "state").glob("backup-*"))
+
+
+def test_the_backup_a_feed_made_restores_what_it_replaced_and_is_itself_unchanged(server, command, tmp_path):
+    assert command("feed", "--schema", "silver")[0] == 0
+    [backup] = backups(tmp_path)
+    saved = backup.read_text()
+
+    assert command("restore", str(backup))[0] == 0
+    assert server.text(TABLE) == server.text(TERM) == "generated"
+    assert backup.read_text() == saved and len(backups(tmp_path)) == 2
+
+
+def test_a_backup_is_never_written_over(tmp_path):
+    kept = tmp_path / "backup"
+    apply.private(kept, "first", over=False)
+    with pytest.raises(FileExistsError):
+        apply.private(kept, "second", over=False)
+    assert kept.read_text() == "first"
+
+
+def test_a_pending_file_is_whole_when_its_replacement_is_interrupted(tmp_path, monkeypatch):
+    path = tmp_path / "pending.json"
+    apply.private(path, "[1]")
+
+    def interrupted(source, target):
+        raise KeyboardInterrupt
+    checked(monkeypatch, apply.os, "replace", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        apply.private(path, "[2]")
+    assert path.read_text() == "[1]"
+
+
+def test_a_schema_that_holds_no_certified_table_is_not_a_complete_feed(command):
+    status, done = command("feed", "--schema", "misspelled")
+    assert status == 1 and done["not_imported"] == 1
+
+
+def test_a_feed_of_all_indexes_a_term_again_whose_text_is_already_right(server, command):
+    server.broken = {TERM}  # answers 200, its index stale
+    assert command("feed", "--schema", "silver")[0] == 0 and TERM not in server.index
+
+    server.broken = ()
+    assert command("feed", "--schema", "silver", "--all")[0] == 0
+    assert server.index[TERM] == "One visit of a patient."
+    assert not {"/api/nodes/t-draft", "/api/terms/term-draft"} & set(server.index)  # not ours to send
+
+
+def test_a_redirect_is_refused_and_the_token_goes_nowhere_else(server):
+    other = serving()
+    server.redirect_to = f"http://127.0.0.1:{other.server_port}/elsewhere"
+    with pytest.raises(apply.Refused):
+        apply.Site(f"http://127.0.0.1:{server.server_port}", "invented-token").export()
+    other.shutdown()
+    other.server_close()
+    assert other.followed == []
