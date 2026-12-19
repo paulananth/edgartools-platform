@@ -17,6 +17,9 @@ auto_root="${AUTO_ONTOLOGY_DIR:-$repo_root/../auto-ontology}"
 auto_env="$auto_root/.env"
 om_compose="$(bash "$repo_root/infra/openmetadata/compose-file.sh")"
 ao_compose="$auto_root/docker-compose.yml"
+# The checkout's local override (ports on localhost) applies to every start and recreate, as Compose's own default does.
+ao_files=(-f "$ao_compose")
+[[ -f "$auto_root/docker-compose.override.yml" ]] && ao_files+=(-f "$auto_root/docker-compose.override.yml")
 
 need_auto() {
   [[ -f "$auto_env" ]] || { echo "missing AutoOntology env: $auto_env" >&2; exit 2; }
@@ -26,13 +29,14 @@ need_auto() {
 case "${1:-}" in
   sync-auto)
     need_auto
-    : "${CATALOG_OWNER_ENV:?Set the private migration-role environment file path}"
-    uv run --no-project --with 'psycopg[binary]' python "$repo_root/skills/auto-ontology/scripts/catalog-readers.py" \
+    CATALOG_OWNER_ENV="${CATALOG_OWNER_ENV:-$CONFIG_HOME/hosted/owner.env}"
+    [[ -f "$CATALOG_OWNER_ENV" ]] || { echo "missing owner login file: $CATALOG_OWNER_ENV" >&2; exit 2; }
+    PYTHONPATH="$repo_root" uv run --no-project --with 'psycopg[binary]' --with 'sqlalchemy>=2.0.0' python "$repo_root/skills/auto-ontology/scripts/catalog-readers.py" \
       --config "${CATALOG_SOURCES_CONFIG:-$repo_root/infra/catalog-sources.json}" \
       --owner-env "$CATALOG_OWNER_ENV" \
       --reader-env "${CATALOG_READER_ENV:-$HOME/.local/share/edgartools/auto-ontology/reader.env}" \
       --auto-env "$auto_env"
-    docker compose --env-file "$auto_env" -f "$ao_compose" up -d --wait --wait-timeout 180 --no-build --no-deps \
+    docker compose --env-file "$auto_env" "${ao_files[@]}" up -d --wait --wait-timeout 180 --no-build --no-deps \
       --force-recreate auto-ontology ingestion-service auto-ontology-frontend
     ;;
   start)
@@ -40,12 +44,12 @@ case "${1:-}" in
     [[ -f "$platform_env" ]] || { echo "missing platform env" >&2; exit 2; }
     docker compose --env-file "$platform_env" -p edgartools-openmetadata \
       -f "$om_compose" up -d --wait
-    docker compose --env-file "$auto_env" -f "$ao_compose" up -d --build
+    docker compose --env-file "$auto_env" "${ao_files[@]}" up -d --build
     ;;
   stop)
     need_auto
     [[ -f "$platform_env" ]] || { echo "missing platform env" >&2; exit 2; }
-    docker compose --env-file "$auto_env" -f "$ao_compose" down
+    docker compose --env-file "$auto_env" "${ao_files[@]}" down
     docker compose --env-file "$platform_env" -p edgartools-openmetadata \
       -f "$om_compose" down
     ;;
