@@ -51,6 +51,13 @@ def test_containers_running_the_approved_connections_name_none():
     assert verify.unconnected(running, APPROVED) == []
 
 
+def test_a_container_that_does_not_answer_is_named_not_waited_on(monkeypatch):
+    def stalls(*args, **kwargs):
+        raise verify.subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+    monkeypatch.setattr(verify.subprocess, "run", stalls)
+    assert verify.unconnected(verify.running_connections(), APPROVED) == list(verify.CONTAINERS)
+
+
 def test_a_store_table_the_catalog_holds_in_place_of_anothers_fails_although_the_totals_agree():
     catalog = {("clinic", "visit"): ("t1", ["c1", "c2", "c3"]), ("clinic", "stale_ward"): ("t2", ["c4", "c5"]), ("lake", "files"): None}
     assert verify.judge(STORES, catalog, READABLE, EMBEDDED)["confirmed"] is False

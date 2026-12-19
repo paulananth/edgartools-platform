@@ -23,3 +23,4 @@ wrote it could not run, and the running containers had no source connection whil
 - [x] OpenMetadata resynced: `rules catalog publish` wrote 150 tables, 321 pipelines in 24 services and 28 terms, removed nothing; readback has 1 difference, a Certified dataset rule with no result, which only a load's verified quality receipts supply (2026-12-19 09:34 ET)
 - [x] Review: Standards, Spec and GoF on `risky-reviewer` (connections and credentials) (2026-12-19 09:34 ET)
 - [x] Learning → skill: auto-ontology SKILL.md, sync section: containers are recreated only through `catalog-services.sh`, the override sets ports only, and the verifier reads the running containers (2026-12-19 09:34 ET)
+- [x] Tessl advisory: a container that does not answer `docker exec` in 30 s reads as empty and is named, never waited on. Failed first: `test_a_container_that_does_not_answer_is_named_not_waited_on` (`KeyError: 'timeout'`: no bound was passed) (2026-12-19 09:42 ET)

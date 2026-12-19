@@ -44,9 +44,17 @@ def unconnected(running, approved):
 
 
 def running_connections():
-    """Each model container's CONNECTION_STRINGS as it runs: a Compose file can override the env file's value."""
-    return {name: subprocess.run(["docker", "exec", name, "printenv", "CONNECTION_STRINGS"],
-                                 capture_output=True, text=True).stdout.strip() for name in CONTAINERS}
+    """Each model container's CONNECTION_STRINGS as it runs: a Compose file can override the env file's value. A
+    container that does not answer in 30 s reads as empty, so it is named, never waited on."""
+    return {name: connection(name) for name in CONTAINERS}
+
+
+def connection(name, timeout=30):
+    try:
+        return subprocess.run(["docker", "exec", name, "printenv", "CONNECTION_STRINGS"],
+                              capture_output=True, text=True, timeout=timeout).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return ""
 
 
 def main():
