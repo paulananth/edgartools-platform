@@ -472,7 +472,9 @@ def test_the_companies_dealt_out_to_workers_build_what_one_worker_builds(listed_
         return [task(*before, share, *after) for share in parts]
 
     monkeypatch.setattr(silver_derive, "in_lanes", in_turn)
-    silver_derive.rebuild(listed_store, Master(), workers=2)
+    mdm = Master()
+    mdm.url = listed_store.url  # a worker opens its MDM engine from the URL it is given; the masters are stubbed
+    silver_derive.rebuild(listed_store, mdm, workers=2)
     dealt, two = held(listed_store), list(shares)
     silver_derive.rebuild(listed_store, Master(), every=True)
 

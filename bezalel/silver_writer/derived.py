@@ -464,7 +464,7 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
     changes = _change_list(sink)
     landed: dict = {}
     for start in range(0, len(keys), PARTITIONS):
-        began, batch, rows = time.monotonic(), keys[start:start + PARTITIONS], 0
+        began, batch, rows, recorded = time.monotonic(), keys[start:start + PARTITIONS], 0, []
         read = _read(silver_engine, outside, columns, partition, batch)
         for step, engine, wanted, pick, tables in zip(steps, engines, sent, picks, landing):
             if step["spec"]["build"].get("lookups"):  # read after the steps before it landed, the keys they hold now
@@ -480,11 +480,14 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
                 for out, (_, names_), values in zip(kept, tables, engine.evaluate(sending)):
                     out.extend(dict(zip(names_, value)) for value in values)
             for (table, _), out in zip(tables, kept):
-                _add(landed, table, land(sink, table, out, within={partition: batch}))
+                result = land(sink, table, out, within={partition: batch})
+                _add(landed, table, result)
+                recorded += [result["change"]] if result.get("change") else []
                 rows += len(out)
+        read = held = kept = out = sending = None  # the batch's rows go before the next batch is read
         if changes is not None:
             answered = set(batch)
-            _settle(silver_engine, changes, names, batch, [row for row in pending if row[1] in answered])
+            _settle(silver_engine, changes, names, batch, recorded, [row for row in pending if row[1] in answered])
         progress(f"derive: {min(start + PARTITIONS, len(keys))} of {len(keys)} {partition}s, "
                  f"{time.monotonic() - began:.0f} s, {rows} rows")
     return landed
@@ -546,7 +549,7 @@ def _add(landed: dict, table: str, result: dict) -> None:
     for name, value in result.items():
         if isinstance(value, int) and not isinstance(value, bool):
             held[name] = held.get(name, 0) + value
-        elif name != "table":
+        elif name not in ("table", "change"):  # a batch's change id says nothing of the whole table
             held[name] = value
 
 
@@ -579,15 +582,15 @@ def _pending(silver_engine, changes, tables: list[str]) -> list[tuple[str, str, 
             select(changes.c.build, changes.c.partition_value, changes.c.change_id).where(changes.c.build.in_(tables)))]
 
 
-def _settle(silver_engine, changes, tables: list[str], batch: list[str], pending: list) -> None:
+def _settle(silver_engine, changes, tables: list[str], batch: list[str], recorded: list[str], pending: list) -> None:
     """Remove a batch's change rows its builds answered, in one transaction: the pending ones it read, and those its own
-    landings recorded (a table the builds land, read by a build among them, in the batch); one a delivery recorded
-    since stays."""
+    landings recorded (their change ids) for the builds among them in the batch; one another delivery recorded stays."""
     from sqlalchemy import and_, delete
 
     with silver_engine.begin() as conn:
-        conn.execute(delete(changes).where(and_(changes.c.build.in_(tables), changes.c.read_table.in_(tables),
-                                                changes.c.partition_value.in_(batch))))
+        if recorded:
+            conn.execute(delete(changes).where(and_(changes.c.build.in_(tables), changes.c.change_id.in_(recorded),
+                                                    changes.c.partition_value.in_(batch))))
         _consume(conn, changes, pending)
 
 

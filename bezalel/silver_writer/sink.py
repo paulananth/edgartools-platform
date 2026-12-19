@@ -12,7 +12,8 @@ class Sink(Protocol):
 
     def write(self, spec: dict, rows: Iterable[dict], within: dict[str, list] | None = None) -> dict:
         """Write one delivery of rows (the spec's columns) as the spec's load mode says, all or nothing, and count
-        what changed. With `within` ({key column: values}), a snapshot replaces only those partitions' rows."""
+        what changed, and the change id it recorded for the builds that read the table (`change`, None when none
+        does). With `within` ({key column: values}), a snapshot replaces only those partitions' rows."""
 
 
 # Compatibility import for existing callers. All selected destinations use the
