@@ -286,32 +286,27 @@ def _one_value(item: dict, rows: list[dict], today: date) -> list[int]:
     return sorted(out)
 
 
-def _day(value):
-    """A delivered date as a day: a date, or its text as YYYY-MM-DD or YYYYMMDD (a filing header's form); else as delivered."""
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    for form in ("%Y-%m-%d", "%Y%m%d"):
-        try:
-            return datetime.strptime(str(value).strip(), form).date()
-        except ValueError:
-            continue
-    return value
-
-
 def _not_after(item: dict, rows: list[dict], today: date) -> list[int]:
     out = []
     for n, row in enumerate(rows):
         first, second = row.get(item["column"]), row.get(item["later"])
         if _empty(first) or _empty(second):
             continue
-        first, second = _day(first), _day(second)
-        if type(first) is not type(second):  # a value that is no date: compare the two as text
-            first, second = str(first), str(second)
+        first, second = _ordered(first, second)
         if first > second:
             out.append(n)
     return out
+
+
+def _ordered(first, second) -> tuple:
+    """Two delivered values as they order: as days when both read as dates (a date, YYYY-MM-DD or YYYYMMDD), as amounts
+    when both read as numbers, else as text."""
+    for read in (_day, _decimal):
+        try:
+            return read(first), read(second)
+        except (ValueError, InvalidOperation):
+            continue
+    return str(first), str(second)
 
 
 def _reason_if_empty(item: dict, rows: list[dict], today: date) -> list[int]:

@@ -1,5 +1,5 @@
 """A business date later than the day its filing was made lands flagged, in every silver table that holds both, whatever
-form each date is delivered in. Invented rows."""
+form each date is delivered in; a part larger than its whole is flagged as a number. Invented rows."""
 from datetime import date
 
 import pytest
@@ -37,3 +37,11 @@ def test_a_flagged_row_lands(spec, business, recorded):
     kept, report = checks.run(spec_file(FINANCE / spec, None), rows)
     assert len(kept) == 2 and report["rows_flagged"] == 1
     assert report["checks"][date_rule(spec, business, recorded)["id"]]["rows_failed"] == 1
+
+
+@pytest.mark.parametrize("spec", ["sec.prospectus/silver-offering.yaml", "sec.registration/silver-offering.yaml"])
+def test_a_part_is_compared_with_its_whole_as_a_number(spec):
+    rule = date_rule(spec, "over_allotment_shares", "shares_offered")
+    rows = [{"over_allotment_shares": 900, "shares_offered": "1000"}, {"over_allotment_shares": "1500", "shares_offered": 1000},
+            {"over_allotment_shares": 1000, "shares_offered": 1000}]
+    assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [1]
