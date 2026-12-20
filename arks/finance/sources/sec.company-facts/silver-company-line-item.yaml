@@ -326,10 +326,12 @@ build:
       from: {source: report_ranked, as: r}
       where: {eq: [r.rank, 1]}
       columns: [{company_key: r.company_key}, {accession_number: r.accession_number}, {period_end: r.period_end}]
-  # Each fiscal year: the latest end an annual report covers as its own year, else the latest end.
+  # Each fiscal year: the latest end an annual report covers as its own year, else the latest end. A period that had not
+  # ended when it was filed (an amount for a year still to come) opens no year.
   - name: annual_end
     query:
       from: {source: annual, as: a}
+      where: {le: [a.period_end, a.filed]}
       distinct: true
       columns:
       - company_key: a.company_key

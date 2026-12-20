@@ -58,6 +58,8 @@ FACTS = [
     # Liabilities: the computed terms are in two units, so nothing.
     balance_2025(US, "LiabilitiesAndStockholdersEquity", 1000, unit="EUR", accession_number="0000000001-26-000009",
                  filed="2026-01-01"),
+    # A period that ends after its filing (an amount for a year still to come) opens no fiscal year.
+    fact(US, "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree", 9, "2028-12-31", "2028-01-01"),
     # Cash: one copy filed in two units keeps the unit its filing uses most.
     balance_2025(US, "CashAndCashEquivalentsAtCarryingValue", 70),
     balance_2025(US, "CashAndCashEquivalentsAtCarryingValue", 65, unit="EUR"),
