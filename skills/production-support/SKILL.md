@@ -114,6 +114,10 @@ failed hosted load. Its reading is read-only, through three logins:
 
 ## Establish cause and consult both experts
 
+**Missing data: first split "never offered" from "offered and not loaded".** Compare, for the source, the files that exist at the provider's
+listing, the captured folders in each place captures are held, the deliveries the load resolved, and the documents its log counts. The first step that drops
+them is the cause: a loader that loaded every file it was given is not the fault ([where retained files are](../data-operations/SKILL.md#where-retained-files-are)).
+
 Use five whys for a supported causal chain; use a timeline, fault tree or causal
 analysis when multiple interacting causes make a linear chain misleading.
 Each link needs evidence or an explicit hypothesis and falsifying check. Stop at

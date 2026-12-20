@@ -293,7 +293,7 @@ def mirror_fact(listing=None) -> str:
     sys.path.insert(0, str(REPO / "skills" / "data-platform" / "scripts" / "exposure"))
     import mirror_sql
     try:
-        managed, exposure = mirror_sql.load(mirror_sql.MANAGED), mirror_sql.load(mirror_sql.EXPOSURE)
+        managed, exposure = mirror_sql.load_list(mirror_sql.MANAGED), mirror_sql.load_list(mirror_sql.EXPOSURE)
         rows = (listing or run_as_mirror_operator)(mirror_sql.verify(managed))
         if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
             return "unreadable (the mirror operator could not list the mirror)"

@@ -118,7 +118,9 @@ Two permissions a mirror needs beyond the sub-skill's grant sequence:
 
 **The managed mirror record is the system of record.** `sources/managed-mirror.yaml` lists the tables, mirror name, source database,
 refresh interval, table format and approval. The target database comes from `rules/snowflake.yaml`; the mirror scope is checked
-against `destination/authorised_data_sharing.yaml`.
+against `destination/authorised_data_sharing.yaml`. Each of these lists is the platform's part and every ark's part beside it: code reads
+them together (`mirror_sql.load_list`), since the platform's file alone names only its own few tables, and a rebind or readiness check that reads it alone
+passes a mirror that lacks all the rest.
 Gold's dbt source file may read only listed tables (`mirror_sql.py check --reads <sources file>`), and the record may list only
 tables the exposure list approves. The exposure list is the upper bound, not the mirror list: an unexposed table is refused,
 and an exposed table nothing in Snowflake reads stays out. The catalog publishes approved exposure from the stores, not the mirror.
