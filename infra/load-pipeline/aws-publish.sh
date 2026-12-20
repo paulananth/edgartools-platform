@@ -16,9 +16,8 @@ account=690839588395
 bucket="edgartools-prod-bronze-$account"
 . "$here/../scripts/config-home.sh"
 config="$CONFIG_HOME"
-data="${DATA_HOME:-$HOME/.local/share/edgartools/mdm}"
-
 if [ "$what" = captures ]; then
+  data="${DATA_HOME:?name the folder that holds captures/ on the machine that publishes}"
   # The captures the load jobs file reads, and no other folder. Each is checked before it is copied: the two listings are
   # compared, and only a file the bucket lacks, or holds at another size, is copied (a capture is immutable; its receipts
   # file grows). A folder is complete once the bucket holds its receipts, so they are copied after every file they name.
