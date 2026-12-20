@@ -59,6 +59,7 @@ def left_over(cur, remove=False):
 def remove_left_over(cur, running):
     """Remove what is left over while no compilation can add a term. The lock holds back every write of a term until this transaction
     ends; `running` alone is not enough, since AutoOntology also answers "not running" when it cannot reach the service that compiles."""
+    cur.execute("SET LOCAL lock_timeout = '5s'")  # other writes queue behind a waiting lock
     cur.execute("LOCK TABLE term IN SHARE ROW EXCLUSIVE MODE")
     if running():
         raise ValueError("Wait for the semantic compilation to end")
