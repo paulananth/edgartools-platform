@@ -165,8 +165,9 @@ $run feed --schema <schema>   # backs up, writes the definitions, reads them bac
 $run restore <backup>         # puts a backup's descriptions back
 ```
 
-- **Get the operator's word before `feed` or `restore` on a live target.** Each edits descriptions only, one at a
-  time, and AutoOntology sends each edited item's text to the embedding model: names, descriptions and the sample values it holds. An edit also
+- **Get the operator's word before `feed` or `restore` on a live target.** Each first clears the samples of every
+  text column that holds a CUSIP, then edits descriptions, one at a time. AutoOntology sends each edited item's text to the embedding
+  model: names, descriptions and the sample values it still holds. Importing or profiling a table again brings its samples back. An edit also
   marks its term as generated and edited by the token's owner; a restore puts the text back, not those marks.
 - **Complete** means exit 0 (`pending`, `not_imported`, `not_found` and `differ_when_read_back` are 0) and no `Failed to refresh`
   line in the backend's log since the run began: AutoOntology answers success when a term's index was not refreshed, and only its log
