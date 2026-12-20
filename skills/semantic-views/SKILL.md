@@ -53,7 +53,7 @@ From a checkout with the rules assembled:
 
 ```sh
 export PYTHONPATH=.
-views() { uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this skill's folder>/scripts/semantic_views.py "$@" --auto-env ../auto-ontology/.env; }
+views() { uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this skill's folder>/scripts/semantic_views.py "$@" --auto-env "$AUTO_ONTOLOGY_DIR/.env" --reader-env "$CATALOG_READER_ENV"; }   # and AUTO_ONTOLOGY_URL ([auto-ontology](../auto-ontology/SKILL.md))
 views check    # changes nothing
 views apply    # backs up AutoOntology's database, adds what is missing, reads it back
 ```
