@@ -85,7 +85,6 @@ $run check --container auto-ontology --container auto-ontology-ingestion-service
 | plain `ok`, structured not | The model gives no structured output on the chat path | Choose another model for that role |
 | `--container` fails, host `check` passes | The app has not read its `.env`, or cannot reach the gateway | Recreate the app's containers with `catalog-services.sh sync-auto` |
 | structured `not the schema` or `empty answer` | The model answered outside the schema | Choose another model for that role |
-
 | embedding `check`: `stored vectors came from another model` | The app's vectors were made by another model | `unwire`, or embed every object again |
 | embedding `check` names the model, or fails in a container only | The container still has its earlier settings | `wire`, then `catalog-services.sh sync-auto` |
 

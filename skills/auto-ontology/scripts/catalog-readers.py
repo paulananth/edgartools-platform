@@ -273,7 +273,8 @@ def prepare_models(auto_env):
         if key.endswith("_API_KEY") and placeholder(value)
     }
     values.update(updates)
-    endpoint = values.get("EMBED_ENDPOINT") or values["DEFAULT_MODELS_ENDPOINT"]
+    # The containers' name for this machine does not resolve on it.
+    endpoint = (values.get("EMBED_ENDPOINT") or values["DEFAULT_MODELS_ENDPOINT"]).replace("://host.docker.internal", "://127.0.0.1")
     body = {
         "model": values["EMBED_MODEL"],
         "input": ["Catalog connectivity check"],

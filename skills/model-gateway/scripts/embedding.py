@@ -95,11 +95,13 @@ def settings(endpoint: str) -> dict[str, str]:
 
 def wire(args: argparse.Namespace) -> None:
     """Point the app's embedding role at this service; the settings it replaces are kept for `unwire`."""
-    path, new = Path(args.app_env).expanduser(), settings(args.endpoint)
-    held = read_env(path)
-    if held.get("EMBED_API_KEY") != new["EMBED_API_KEY"]:
+    path = Path(args.app_env).expanduser()
+    if not path.is_file():
+        sys.exit(f"no such file: {path}")
+    if not REPLACED.exists():
+        held = read_env(path)
         write_private(REPLACED, "".join(f"{field}={held.get(field, '')}\n" for field in FIELDS))
-    set_env(path, new)
+    set_env(path, settings(args.endpoint))
     print(f"wired EMBED in {path}; the settings it replaced are kept in {REPLACED}")
 
 

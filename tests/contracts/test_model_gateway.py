@@ -169,3 +169,17 @@ def test_a_file_damaged_on_disk_is_replaced_by_the_recorded_one(tmp_path):
     kept.write_bytes(b"damaged")
     embedding.fetch(source.as_uri(), kept, hashlib.sha256(b"recorded").hexdigest())
     assert kept.read_bytes() == b"recorded"
+
+
+def test_wiring_again_with_a_new_key_keeps_the_hosted_settings(app):
+    wire(app)
+    embedding.KEY.write_text("LLAMA_API_KEY=local-second\n")
+    wire(app)
+    assert local_service.read_env(embedding.REPLACED)["EMBED_API_KEY"] == "hosted-invented"
+    assert local_service.read_env(app)["EMBED_API_KEY"] == "local-second"
+
+
+def test_wiring_a_file_that_is_not_there_keeps_nothing_for_unwire(app):
+    with pytest.raises(SystemExit, match="no such file"):
+        wire(app.with_name("missing.env"))
+    assert not embedding.REPLACED.exists()
