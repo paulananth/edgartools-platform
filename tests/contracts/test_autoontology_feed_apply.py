@@ -317,6 +317,7 @@ def holding(server, samples, **column):
 @pytest.mark.parametrize("samples, column", [
     (["12345A106", "ward 7"], {}),        # a CUSIP whose check digit holds, beside another value
     (["key:12345A106"], {}),              # inside a longer value
+    (["key:12345a106"], {}),              # in lower case
     (["US12345A1065"], {}),               # a United States ISIN holds one
     (["12345A108"], {"name": "cusip"}),   # as filed, its check digit wrong
 ])
@@ -356,3 +357,17 @@ def test_a_restore_puts_no_cusip_sample_back(server, command, tmp_path):
     found = holding(server, ["12345A106"])
     command("feed", "--schema", "silver")
     assert command("restore", str(backups(tmp_path)[0]))[0] == 0 and found["sample_values"] == []
+
+
+def test_a_restore_indexes_a_pending_column_its_backup_does_not_hold(server, command, tmp_path):
+    older = model()
+    del older["data_layer"]["databases"][0]["schemas"][0]["tables"][1]["columns"][1]
+    (tmp_path / "older.json").write_text(json.dumps(older))
+    holding(server, ["12345A106"], description="its own text")
+    server.broken = {"/api/nodes/c-draft-ward"}
+    with pytest.raises(SystemExit):
+        command("restore", str(tmp_path / "older.json"))
+
+    server.broken = ()
+    assert command("restore", str(tmp_path / "older.json"))[0] == 0
+    assert server.index["/api/nodes/c-draft-ward"] == "its own text"
