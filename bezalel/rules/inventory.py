@@ -6,7 +6,8 @@ first) reads this and never another destination.
 
 The `masters` are the mastered kinds: for each, its identifiers with their limits, the datasets that fill it and its
 exposure. A dataset holds: its `owner` team and `certified` entry (or none); its `exposure` (the layer the ceiling lets leave the
-stores); its feeds and, for each silver table, the description, its domains (the configured data products naming it), columns with their sensitivity labels, the targets that
+stores); its feeds and, for each silver table, the description, its domains (the configured data products naming it), the `parent`
+table whose key it carries (or none), columns with their sensitivity labels, the targets that
 land it (its lineage), and its quality rules, each with the `case` name a result is posted under. The mastered-record
 rules of its Dataset Contracts are in `mastered_quality_rules`. Results are a per-load fact the catalog holds, not part of
 the inventory; the `case` names are the link.
@@ -90,6 +91,7 @@ def _dataset(path: Path, body: dict, layers: set[str], domains: dict[str, list[s
 def _table(spec: dict, landed_by: list[str], domains: list[str]) -> dict:
     return {"name": spec["table"], "description": spec.get("definition"), "grain": spec.get("grain"),
             "key": list(spec["key"]), "load_mode": spec["load_mode"], "landed_by": landed_by, "domains": domains,
+            "parent": spec.get("master_through"),
             "columns": [{"name": c["name"], "type": c["type"], "nullable": c["nullable"],
                          "definition": c.get("definition"), "sensitivity": c.get("sensitivity")} for c in spec["columns"]],
             "quality_rules": [{"id": rule["id"], "kind": rule["check"], "failure_action": rule["on_fail"],
