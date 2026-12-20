@@ -1,5 +1,6 @@
 """The AutoOntology reader reads every relation of the stores its source names, writes none and reads no other store; invented data only."""
 import importlib.util
+import time
 from pathlib import Path
 
 import psycopg
@@ -11,6 +12,12 @@ SCRIPT = Path(__file__).parents[2] / "skills/auto-ontology/scripts/catalog-reade
 spec = importlib.util.spec_from_file_location("catalog_readers", SCRIPT)
 readers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(readers)
+spec = importlib.util.spec_from_file_location("catalog_auto_verify", SCRIPT.with_name("catalog-auto-verify.py"))
+verify = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(verify)
+spec = importlib.util.spec_from_file_location("catalog_scope", SCRIPT.with_name("catalog-scope.py"))
+scope = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(scope)
 
 
 def test_the_reader_reads_every_table_and_view_of_its_stores_and_a_table_added_later_after_the_next_provisioning(tmp_path, monkeypatch):
@@ -37,3 +44,49 @@ def test_the_reader_reads_every_table_and_view_of_its_stores_and_a_table_added_l
         _, result = readers.provision(source, {}, reader_file, plain_loopback=True)
 
         assert result["readable_relations"] == 5  # a saved reader that no longer matches is granted the new table
+
+
+def test_every_readable_relation_is_listed_with_its_live_column_count_in_a_store_or_not():
+    with pg16.server() as server, psycopg.connect(server.url(driver="postgresql"), autocommit=True) as admin, admin.cursor() as cur:
+        cur.execute("CREATE SCHEMA silver")
+        cur.execute("CREATE TABLE silver.visit_row (id bigint, ward text, gone text)")
+        cur.execute("ALTER TABLE silver.visit_row DROP COLUMN gone")
+        cur.execute("CREATE SCHEMA ext")
+        cur.execute("CREATE VIEW ext.stats AS SELECT 1 AS calls")
+        assert {key: columns for key, columns in readers.readable(cur).items() if key[0] in ("silver", "ext")} == {
+            ("silver", "visit_row"): 2, ("ext", "stats"): 1}
+
+
+def test_a_server_that_asks_for_a_password_without_tls_is_not_one_that_insists_on_tls():
+    with pg16.server() as server, psycopg.connect(server.url(driver="postgresql"), autocommit=True) as admin:
+        if server.port is None:
+            pytest.skip("TLS is a matter of a network port")
+        url = server.url(driver="postgresql")
+        assert not scope.refuses_plain(url)
+
+        rules = admin.execute("SHOW hba_file").fetchone()[0]
+        admin.execute(f"COPY (SELECT 'hostssl all all all scram-sha-256') TO '{rules}'")
+        admin.execute("SELECT pg_reload_conf()")
+        deadline = time.monotonic() + 10
+        while not scope.refuses_plain(url) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert scope.refuses_plain(url)
+
+
+def test_only_what_a_deleted_table_left_is_counted_and_removed_with_its_search_rows():
+    with pg16.server() as server, psycopg.connect(server.url(driver="postgresql"), autocommit=True) as admin, admin.cursor() as cur:
+        cur.execute("""CREATE TABLE catalog_table (id text); CREATE TABLE sql_attribute__term (term_id text);
+            CREATE TABLE term (id text, name_certified bool DEFAULT false, description_certified bool DEFAULT false, imported_id text); CREATE TABLE table__term (table_id text, term_id text);
+            CREATE TABLE column_attribute (id text, table_id text); CREATE SCHEMA vdb; CREATE TABLE vdb.semantic_layer (langchain_metadata json);
+            INSERT INTO catalog_table VALUES ('visit'); INSERT INTO term (id) VALUES ('kept'), ('alone'), ('in-sql');
+            INSERT INTO term VALUES ('named', true, false, NULL), ('described', false, true, NULL), ('imported', false, false, 'i');
+            INSERT INTO sql_attribute__term VALUES ('in-sql'); INSERT INTO table__term VALUES ('visit', 'kept');
+            INSERT INTO column_attribute VALUES ('kept-a', 'visit'), ('alone-a', 'gone'), ('no-table', '');
+            INSERT INTO vdb.semantic_layer SELECT json_build_object('id', id) FROM (SELECT id FROM term UNION ALL SELECT id FROM column_attribute) x""")
+
+        assert verify.left_over(cur) == 2
+        assert verify.left_over(cur, remove=True) == 2
+        assert verify.left_over(cur) == 0
+
+        cur.execute("SELECT langchain_metadata->>'id' FROM vdb.semantic_layer ORDER BY 1")
+        assert {row[0] for row in cur.fetchall()} == {"kept", "in-sql", "named", "described", "imported", "kept-a", "no-table"}

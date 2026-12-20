@@ -1,0 +1,16 @@
+# 09. AutoOntology imports the stores' tables only
+
+Status: open
+
+AutoOntology held 138 tables: the stores' 127 and 11 that belong to the hosted database's extensions, which every login can read and
+the owner login cannot revoke. The operator: "yes, remove Database system tables", then "fix the skills" (2026-12-20).
+
+- [x] The operator allowed the reader's password to be stored unencrypted in AutoOntology's own database ("Yes, save it there"): a saved connection is the only one that can skip a table; the login is SELECT-only, and that database and the same password's private file are on this machine (2026-12-20 08:25 ET)
+- [x] `catalog-scope.py`, run by `sync-auto` before the ingestion service starts, saves each source's connection with the names of every readable relation outside its stores as the tables to skip. It refuses a name a store shares and a remote source that accepts a connection without TLS: `test_autoontology_scope.py`, 6 tests, and one on a real server that first accepts plain connections, then refuses them. The hosted server refuses a connection without TLS, and all 11 relations outside the stores are extensions' own (2026-12-20 08:25 ET)
+- [x] The verifier fails on any listed relation outside the stores: `test_a_catalog_that_holds_a_relation_outside_the_stores_fails_though_every_login_can_read_it` (the merged code's verdict on the same catalog is `confirmed: True`, so `assert (True, 1) == (False, 1)` fails) (2026-12-20 08:25 ET)
+- [x] A deleted table leaves its terms and attributes behind, and no AutoOntology route deletes them after it; the verifier counts them, fails, and `--remove-left-over` deletes exactly those: one test on a real database (2026-12-20 08:25 ET)
+- [x] Proof on a throwaway stack (v1.4.0 images, invented source with TLS required and two real extensions, stand-in embeddings): the import held 6 tables, 3 of them extensions'; a source that accepts plain connections was refused; after the saved connection the next import held the 3 store tables, one named like a skipped one, and no search row of the others; the verifier counted 6 left over, removed 6, and passed (2026-12-20 08:25 ET)
+- [x] Review by `risky-reviewer` on three axes: nothing blocks, GoF says leave it. Fixed: the TLS check sent the reader's password to a server that might accept plain connections (it sends an invented one, and asks only a server that has just answered); the left-over rule would have deleted an imported, certified or SQL-attribute term and an attribute saved with no table (each is kept, with a row in the test); removal waits for a running compilation; the skill says a catalog delete or a new extension needs another sync (2026-12-20 08:25 ET)
+- [x] The live AutoOntology, read only: the rule counts 0 left over today; the 11 system tables have 11 terms and 113 attributes, none of which the rule would keep after they go; 143 terms, none imported; the hosted server turns a connection without TLS away (2026-12-20 08:25 ET)
+- [ ] Sync the running AutoOntology once the embedding service answers, remove what is left over, then feed it again (ticket 08)
+- [x] Learning → skill: auto-ontology SKILL.md, "Source scope and repeatable sync" (2026-12-20 08:25 ET)
