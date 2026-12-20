@@ -35,4 +35,4 @@ PY
 )
 # The documents a task wrote under its own disk are kept in the bucket when it ends: the reader maps their addresses there.
 bucket="edgartools-prod-bronze-$(aws sts get-caller-identity --query Account --output text)"
-(cd "$here/../.." && BOOKKEEPING_ARTIFACT_MAP="file:///data/manifests=s3://$bucket/load/manifests" LOGS="$logs" uv run --no-sync python skills/data-operations/scripts/load_jobs.py --run "$run" --catalog-status)
+(cd "$here/../.." && BOOKKEEPING_ARTIFACT_MAP="file:///data/manifests=s3://$bucket/load/manifests" LOGS="$logs" CAPTURES="s3://$bucket/load/captures" uv run --no-sync python skills/data-operations/scripts/load_jobs.py --run "$run" --catalog-status)

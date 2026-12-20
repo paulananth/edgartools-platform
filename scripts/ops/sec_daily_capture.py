@@ -563,7 +563,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", default=DEFAULT_SOURCE, help="the source whose capture file to run (default: sec.company)")
     parser.add_argument("--checklist", action="store_true", help="print the dates it would capture and send no request")
-    parser.add_argument("--captures", default=capture_folders.CAPTURES, help="the captures folder (default: CAPTURES)")
+    parser.add_argument("--captures", default=capture_folders.CAPTURES, required=not capture_folders.CAPTURES,
+                        help="the captures place, a folder or s3://bucket/prefix (default: CAPTURES; one of them is given)")
     parser.add_argument("--since", type=date.fromisoformat,
                         help="the first date (default: the first captured; required when no daily folder exists)")
     parser.add_argument("--until", type=date.fromisoformat, help="the last date (default: the latest due)")
