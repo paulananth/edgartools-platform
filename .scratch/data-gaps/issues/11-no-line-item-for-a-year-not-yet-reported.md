@@ -13,7 +13,9 @@ Loader issue: a rule. Read on the hosted store as the catalog reader, 2026-12-20
 
 ## Checklist
 
-- [ ] A failing test: a company whose only fact of a year looks ahead gets no row for that year
-- [ ] A fiscal year exists only when an annual or quarterly report covers it
+- [x] A failing test: an annual fact ending after its filing opened a year of 23 empty line items; `test_one_row_per_company_line_item_and_fiscal_year` gave 138 rows, not 115, before the fix (2026-12-20 15:06 ET)
+- [x] A period that had not ended when it was filed opens no fiscal year (`annual_end`); line item and measure tests 25 passed, split build 6 passed on PostgreSQL and MySQL (2026-12-20 15:06 ET)
+- [ ] The changed spec registered on the hosted store
+- [x] The 437 rows before 1990 stay: 12 companies, 21 amounts, each on or before its filing and filed more than ten years after its period: a period a filing reported, which the rule keeps (read on the hosted store as the catalog reader) (2026-12-20 15:06 ET)
 - [ ] Rebuilt; no line item or measure after the latest reported year
-- [ ] Learning → skill
+- [x] Learning → skill: company-financials, a period not ended when filed opens no fiscal year (2026-12-20 15:06 ET)
