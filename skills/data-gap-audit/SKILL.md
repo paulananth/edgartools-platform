@@ -27,12 +27,12 @@ PYTHONPATH=. uv run python <this skill's folder>/scripts/data_gaps.py --captures
 |---|---|
 | `empty table`, `empty columns` | Each silver spec's table and columns |
 | `missing detail` | Each declared parent and child, on the join the data bears out; a detail the source makes optional is rightly absent for some parents |
-| `no master` | Each Gold link with its declared share; `within_declared_share` is a gap the rules already allow |
+| `no master` | Each Gold link with its declared share: a value no single master holds, none or more than one; `within_declared_share` is a gap the rules already allow |
 | `date after it was recorded` | Each fact's business and recorded time |
 | `input no load takes` | Each source's `inputs.yaml` against the load jobs |
 | `no captured folder`, `folder not in every place` | Each source's `inputs.yaml` |
 
-`not measured` names a question the store refused: the count is unknown, not zero.
+`not measured` names a question the store refused, or a declared join no one column bears out, with why: the count is unknown, not zero. Silver is read in the schema `--schema` gives, every other layer in its schema of the same name. An answer agrees when it states the rows missing or their share, never the rows right.
 
 Run it without `--ask` first: it is the quick measure, and shows how many questions `--ask` will put, since it asks only about gaps the rules do not allow. `differs` is itself a finding: read the SQL it kept. Either AutoOntology reads the data wrongly ([semantic-views](../semantic-views/SKILL.md) owns its instructions), or the question allows two meanings. A link through a trading venue is measured by Gold's own link test.
 

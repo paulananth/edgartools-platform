@@ -112,10 +112,10 @@ def readers(declared):
 
 
 def agrees(answer, finding):
-    """Whether the answer states the count missing, the count right, or the share missing in percent."""
-    numbers = {Decimal(each) for each in re.findall(r"-?\d+(?:\.\d+)?", answer or "")}
+    """Whether the answer states the count the question asks for, the rows missing, or their share in percent; a digit inside a name is no count."""
+    numbers = {Decimal(each) for each in re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?(?!\w|\.\d)", answer or "")}
     rows, missing = finding["rows"], finding["missing"]
-    return bool(numbers & {missing, rows - missing}) or (rows > 0 and any(abs(each - Decimal(100 * missing) / rows) < Decimal("0.01") for each in numbers))
+    return missing in numbers or (rows > 0 and any(abs(each - Decimal(100 * missing) / rows) < Decimal("0.01") for each in numbers))
 
 
 def answer_of(text):
@@ -162,20 +162,42 @@ def ordered(types, times):
 
 
 def no_master_question(table, column, kinds):
-    return f"How many rows of {table} have a {column} that no {kinds} master holds, leaving out the values listed in the set_aside table?"
+    return (f"How many rows of {table} have a {column} that no single {kinds} master holds (no master, or more than one), "
+            f"leaving out the values listed in the set_aside table?")
+
+
+def located(source, schema):
+    """(schema, table) of a layer's table on the store: silver in the schema given, every other layer in its schema of the same name."""
+    layer, table = source.split(".")
+    return (schema if layer == "silver" else layer), table
 
 
 class OnTheStore:
-    """Gold's link counts read where the store keeps each layer: its schema of the same name, never the mirror's database."""
+    """Gold's link counts read where the store keeps each layer, never the mirror's database."""
 
-    def __init__(self, context):
-        self.context = context
+    def __init__(self, context, schema):
+        self.context, self.schema = context, schema
 
     def __getattr__(self, name):
         return getattr(self.context, name)
 
     def mirror(self, source):
-        return source
+        return ".".join(located(source, self.schema))
+
+
+def measured(semantic, engine, schema, pair):
+    """The join the store bears out for one declared pair, or why none: a refused probe is a reason, never a stopped audit."""
+    try:
+        return semantic.measure(engine, schema, *pair)
+    except sa.exc.SQLAlchemyError as error:  # its message can hold the address
+        return None, f"refused: {type(error).__name__}", 0, 0
+
+
+def joined(pairs, found):
+    """(child, parent, column) of each declared join one column measures, and a finding naming why for each it does not."""
+    joins = [(child, parent, each[0]) for (child, parent, _), each in zip(pairs, found, strict=True) if each[0]]
+    return joins, [{"kind": "not measured", "name": f"{parent} without {child} ({each[1]})", "missing": 0}
+                   for (child, parent, _), each in zip(pairs, found, strict=True) if not each[0]]
 
 
 def measures(schema, config, inventory, joins):
@@ -190,7 +212,7 @@ def measures(schema, config, inventory, joins):
     for child, parent, column in joins:
         question = f"How many rows of {parent} have no row in {child} with the same {column}, and how many rows of {parent} are there?"
         made.append((f"{parent} without {child}", detail_of(schema, child, parent, column), lambda counts, at=(child, parent), question=question: [gap("missing detail", f"{at[1]} without {at[0]}", question, counts)]))
-    context = OnTheStore(views.Context(config, "sqlite", False, False))  # standard SQL: double-quoted names, CAST, no dialect function
+    context = OnTheStore(views.Context(config, "sqlite", False, False), schema)  # standard SQL: double-quoted names, CAST, no dialect function
     for item in config["objects"]:
         for source, link in views.link_pairs(item):
             if views.link_type(link) == "venue":  # its wording lookup is written for Gold's database: Gold's own link test measures it
@@ -200,7 +222,7 @@ def measures(schema, config, inventory, joins):
             question = no_master_question(table, link["column"], kinds)
             name = f"{table}.{link['column']} to {kinds}"
             made.append((name, sa.text(count), lambda counts, name=name, question=question, share=share: [gap("no master", name, question, counts, share)]))
-        times, (layer, table) = item.get("times") or {}, item["source"].split(".") if item["kind"] == "fact" else (None, None)
+        times, (layer, table) = item.get("times") or {}, located(item["source"], schema) if item["kind"] == "fact" else (None, None)
         if ordered(types.get(table, {}), times):
             question = f"How many rows of {table} have a {times['business']} later than their {times['recorded']}?"
             made.append((table, order_of(layer, table, times["business"], times["recorded"]), lambda counts, table=table, question=question: [gap("date after it was recorded", table, question, counts)]))
@@ -234,9 +256,8 @@ def main(argv=None):
         with concurrent.futures.ThreadPoolExecutor(6) as pool, concurrent.futures.ThreadPoolExecutor(16) as disk:
             held = {place: {named: disk.submit(complete, folders, place, named) for named in inputs} for place in args.captures}
             pairs = semantic.declared_joins(datasets, declared)
-            joined = pool.map(lambda each: semantic.measure(engine, args.schema, *each), pairs)
-            joins = [(child, parent, found[0]) for (child, parent, _), found in zip(pairs, joined) if found[0]]
-            found = [each for made in pool.map(lambda each: counted(engine, each), measures(args.schema, views.load(), datasets, joins)) for each in made]
+            joins, unmeasured = joined(pairs, list(pool.map(lambda each: measured(semantic, engine, args.schema, each), pairs)))
+            found = unmeasured + [each for made in pool.map(lambda each: counted(engine, each), measures(args.schema, views.load(), datasets, joins)) for each in made]
         found += folder_gaps(inputs, {place: {named: each.result() for named, each in every.items()} for place, every in held.items()}) if args.captures else []
         found += unread_inputs(declared_inputs, files.combined(files.ROOT / "load-jobs.yaml")["subpipelines"])
         if args.ask:
