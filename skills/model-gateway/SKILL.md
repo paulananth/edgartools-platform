@@ -1,6 +1,6 @@
 ---
 name: model-gateway
-description: Serve OpenAI (ChatGPT plan or API key) and Anthropic models to an app that speaks OpenAI chat, such as AutoOntology, through a local LiteLLM gateway. Use when choosing or changing the models AutoOntology or another app calls, signing in a ChatGPT plan, or when a model call is refused.
+description: Serve OpenAI (ChatGPT plan or API key) and Anthropic models to an app that speaks OpenAI chat, such as AutoOntology, through a local LiteLLM gateway, and serve AutoOntology's embedding model on this machine. Use when choosing or changing the models AutoOntology or another app calls, signing in a ChatGPT plan, when a model call is refused, or when an embedding call fails or the hosted embedding service is down.
 ---
 
 # Model gateway
@@ -24,8 +24,8 @@ prints a key or a token, and none is ever read, printed or copied by hand.
 
 1. **Pick the models.** A model's name is LiteLLM's: `chatgpt/<model>` for a ChatGPT plan, `anthropic/<model>` or
    `openai/<model>` for an API key. LiteLLM's model list (`model_prices_and_context_window_backup.json` in the installed
-   package) names what each provider serves; use only a name it lists with structured output. Keep `EMBED` and `RERANK` on
-   their current endpoint: Anthropic serves no embedding, and a changed embedding model means embedding every object again.
+   package) names what each provider serves; use only a name it lists with structured output. Keep `RERANK` on
+   its current endpoint, and serve `EMBED` [on this machine](#serve-the-embedding-model-on-this-machine), never through `init`.
 2. **Write the configuration and wire the app.**
    `init --role REASONING=<model> --role NON_REASONING=<model> --app-env <app>/.env` writes the folder, makes the master key
    once, and sets those roles' three settings in the app's `.env`, leaving every other line. The app reaches the gateway at
@@ -50,6 +50,31 @@ Changing the models changes what the next compilation and the next questions use
 stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the
 questions go to the providers the roles name.
 
+## Serve the embedding model on this machine
+
+AutoOntology embeds every imported table, column and term, every edited description and every question. `scripts/embedding.py`
+serves NVIDIA's open embedding model with llama.cpp on `127.0.0.1:4001`, so none of those texts leaves the machine for it.
+It is the same model as the hosted one, so the vectors already stored stay valid, in both directions.
+
+```
+run="uv run --no-project python <this skill>/scripts/embedding.py"
+$run init                          # downloads the program and the model, each only as its recorded checksum
+$run up                            # starts it; needs about 2 GB of memory, so stop what is not in use first
+$run wire --app-env <app>/.env     # points EMBED at it, keeping the settings it replaces
+bash infra/scripts/catalog-services.sh sync-auto      # recreates the containers: a restart keeps the old settings
+$run check --container auto-ontology --container auto-ontology-ingestion-service
+```
+
+- **Start it before AutoOntology is used, and after the machine restarts.** The containers come back by themselves and this
+  does not. While it is stopped, imports, edits and questions fail.
+- **Only `check` proves the search.** It embeds stored texts again through each container's own client and compares them with the
+  stored vectors. AutoOntology marks a text as stored text or question only for a model name that holds
+  `nemotron-3.5-embed-1b-nvfp4`, and the service answers to any name: another name gives meaningless matches with no error.
+- **Go back to the hosted model** with `unwire --app-env <app>/.env`, then `sync-auto`, then `stop`.
+- **Another embedding model is another vector space.** Its vectors cannot be compared with the stored ones, so every object is
+  embedded again, and AutoOntology's tables hold 2,048 numbers a vector. OpenAI's embedding models need an API key (a
+  ChatGPT plan serves none) and a gateway entry that sets that size; the texts then go to OpenAI.
+
 ## When a call is refused
 
 | `check` says | Cause | Fix |
@@ -60,10 +85,12 @@ questions go to the providers the roles name.
 | plain `ok`, structured not | The model gives no structured output on the chat path | Choose another model for that role |
 | `--container` fails, host `check` passes | The app has not read its `.env`, or cannot reach the gateway | Recreate the app's containers with `catalog-services.sh sync-auto` |
 | structured `not the schema` or `empty answer` | The model answered outside the schema | Choose another model for that role |
+| embedding `check`: `stored vectors came from another model` | The app's vectors were made by another model | `unwire`, or embed every object again |
+| embedding `check` names the model, or fails in a container only | The container still has its earlier settings | `wire`, then `catalog-services.sh sync-auto` |
 
-The gateway's log is `proxy.log` in its folder: read the line for the refused model.
+The embedding model's log is `embedding.log`, and the gateway's log is `proxy.log` in its folder: read the line for the refused model.
 
 ## Handshake
 
 The app's setup and what it reads stay with its own skill ([auto-ontology](../auto-ontology/SKILL.md)); this skill owns
-only which model answers each role and the gateway that serves it.
+only which model answers each role and what serves it.

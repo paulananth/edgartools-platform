@@ -1,6 +1,8 @@
-"""The model gateway acts only on the process it started, passes only a structured answer that is the schema, and reads a
-quoted setting as a shell does; invented values only."""
-import importlib.util
+"""The model gateway and the local embedding model act only on the process they started; the gateway passes only a structured
+answer that is the schema; the embedding settings go into an app's env file and come back out; invented values only."""
+import argparse
+import hashlib
+import importlib
 import os
 import signal
 import subprocess
@@ -10,21 +12,19 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parents[2] / "skills/model-gateway/scripts/gateway.py"
-spec = importlib.util.spec_from_file_location("gateway", SCRIPT)
-gateway = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gateway)
+SCRIPTS = Path(__file__).parents[2] / "skills/model-gateway/scripts"
+sys.path.insert(0, str(SCRIPTS))
+gateway, embedding, local_service = (importlib.import_module(name) for name in ("gateway", "embedding", "local_service"))
 
 
 ME = os.getuid()
 
 DRIVER = """
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("gateway", sys.argv[1])
-gateway = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gateway)
+import sys
+sys.path.insert(0, sys.argv[1])
+import gateway, local_service
 sys.executable = sys.argv[2]
-gateway.listeners = lambda: []
+local_service.listeners = lambda port: []
 gateway.up(None)
 """
 
@@ -37,7 +37,7 @@ def test_an_up_stopped_before_it_records_the_gateway_leaves_nothing_running(tmp_
     litellm = tmp_path / "bin" / "litellm"
     litellm.write_text(f"#!/bin/sh\necho $$ > '{started}'\nexec sleep 120\n")
     litellm.chmod(0o755)
-    up = subprocess.Popen([sys.executable, "-c", DRIVER, str(SCRIPT), str(tmp_path / "bin" / "python")],
+    up = subprocess.Popen([sys.executable, "-c", DRIVER, str(SCRIPTS), str(tmp_path / "bin" / "python")],
                           env=os.environ | {"GATEWAY_DIR": str(tmp_path)}, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + 20
     while not (started.exists() and started.read_text().strip()) and time.monotonic() < deadline:
@@ -54,30 +54,30 @@ def test_an_up_stopped_before_it_records_the_gateway_leaves_nothing_running(tmp_
 
 
 def test_the_process_up_started_is_the_gateway_while_it_listens():
-    assert gateway.owned(4101, [4101], ME)
+    assert local_service.owned(4101, [4101], ME)
 
 
 def test_another_service_on_the_port_is_not_the_gateway_whatever_it_runs():
-    assert not gateway.owned(4101, [5202], ME)
+    assert not local_service.owned(4101, [5202], ME)
 
 
 def test_a_listener_of_another_user_is_not_the_gateway():
-    assert not gateway.owned(4101, [4101], ME + 1)
+    assert not local_service.owned(4101, [4101], ME + 1)
 
 
 def test_with_no_recorded_process_no_listener_is_the_gateway():
-    assert not gateway.owned(None, [4101], ME)
+    assert not local_service.owned(None, [4101], ME)
 
 
 def test_the_recorded_process_is_found_beside_another_listener_on_the_port():
-    assert gateway.owned(4101, [5202, 4101], ME)
+    assert local_service.owned(4101, [5202, 4101], ME)
 
 
-def test_a_folder_with_a_space_records_and_reads_the_process(tmp_path, monkeypatch):
-    monkeypatch.setattr(gateway, "PID", tmp_path / "model gateway" / "gateway.pid")
-    gateway.PID.parent.mkdir()
-    gateway.write_private(gateway.PID, "4101\n")
-    assert gateway.recorded() == 4101
+def test_a_folder_with_a_space_records_and_reads_the_process(tmp_path):
+    pid = tmp_path / "model gateway" / "gateway.pid"
+    pid.parent.mkdir()
+    local_service.write_private(pid, "4101\n")
+    assert local_service.Service("gateway", 4000, "/", tmp_path / "log", pid).recorded() == 4101
 
 
 def test_an_answer_given_as_parts_is_reported_not_raised():
@@ -99,5 +99,87 @@ def test_a_structured_answer_that_is_the_schema_passes():
 def test_a_quoted_setting_reads_without_its_quotes(tmp_path):
     env = tmp_path / "gateway.env"
     env.write_text("OPENAI_API_KEY=\"sk-invented\"\nANTHROPIC_API_KEY='sk-other'\nLITELLM_MASTER_KEY=sk-bare\n")
-    assert gateway.read_env(env) == {"OPENAI_API_KEY": "sk-invented", "ANTHROPIC_API_KEY": "sk-other",
+    assert local_service.read_env(env) == {"OPENAI_API_KEY": "sk-invented", "ANTHROPIC_API_KEY": "sk-other",
                                      "LITELLM_MASTER_KEY": "sk-bare"}
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    """An app's env file on a hosted embedding model, and the local service's own key."""
+    monkeypatch.setattr(embedding, "KEY", tmp_path / "embedding.env")
+    monkeypatch.setattr(embedding, "REPLACED", tmp_path / "embedding-replaced.env")
+    embedding.KEY.write_text("LLAMA_API_KEY=local-invented\n")
+    env = tmp_path / "app.env"
+    env.write_text("# models\nEMBED_ENDPOINT=https://hosted.invalid/v1\nEMBED_API_KEY=hosted-invented\nAPP_URL=http://127.0.0.1:3000\n")
+    return env
+
+
+def wire(app):
+    embedding.wire(argparse.Namespace(app_env=str(app), endpoint="http://host.invalid:4001/v1"))
+
+
+def test_wiring_sets_the_app_to_the_local_model_under_the_name_that_makes_it_write_its_prefixes(app):
+    wire(app)
+    assert local_service.read_env(app) == {
+        "EMBED_ENDPOINT": "http://host.invalid:4001/v1", "EMBED_API_KEY": "local-invented",
+        "EMBED_MODEL": "nemotron-3.5-embed-1b-nvfp4", "APP_URL": "http://127.0.0.1:3000"}
+
+
+def test_wiring_twice_then_unwiring_puts_the_hosted_settings_back(app):
+    wire(app)
+    wire(app)
+    embedding.unwire(argparse.Namespace(app_env=str(app)))
+    assert local_service.read_env(app) == {"EMBED_ENDPOINT": "https://hosted.invalid/v1", "EMBED_API_KEY": "hosted-invented",
+                                           "EMBED_MODEL": "", "APP_URL": "http://127.0.0.1:3000"}
+
+
+def test_the_kept_settings_are_readable_by_their_owner_alone(app):
+    wire(app)
+    assert embedding.REPLACED.stat().st_mode & 0o777 == 0o600
+
+
+GOOD = {"model": "nemotron-3.5-embed-1b-nvfp4", "dimensions": 2048, "query_to_passage": 0.8, "stored": 32, "least_alike": 0.9998}
+
+
+def test_a_container_whose_search_matches_what_it_holds_passes():
+    assert embedding.judge(GOOD) == []
+
+
+def test_a_container_that_holds_nothing_yet_passes():
+    assert embedding.judge(GOOD | {"stored": 0, "least_alike": None}) == []
+
+
+@pytest.mark.parametrize("bad", [{"model": "nvidia/nemotron-3.5-embed-1b"}, {"dimensions": 1536}, {"query_to_passage": 1.0},
+                                 {"least_alike": 0.26}])
+def test_a_container_on_another_model_size_prefix_or_vector_space_fails(bad):
+    assert len(embedding.judge(GOOD | bad)) == 1
+
+
+def test_a_download_that_is_not_the_recorded_file_is_not_kept(tmp_path):
+    source, kept = tmp_path / "source", tmp_path / "kept"
+    source.write_bytes(b"changed")
+    with pytest.raises(SystemExit, match="does not match"):
+        embedding.fetch(source.as_uri(), kept, hashlib.sha256(b"recorded").hexdigest())
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["source"]
+
+
+def test_a_file_damaged_on_disk_is_replaced_by_the_recorded_one(tmp_path):
+    source, kept = tmp_path / "source", tmp_path / "kept"
+    source.write_bytes(b"recorded")
+    kept.write_bytes(b"damaged")
+    embedding.fetch(source.as_uri(), kept, hashlib.sha256(b"recorded").hexdigest())
+    assert kept.read_bytes() == b"recorded"
+
+
+def test_wiring_again_with_a_new_key_keeps_the_hosted_settings(app):
+    wire(app)
+    embedding.KEY.write_text("LLAMA_API_KEY=local-second\n")
+    wire(app)
+    assert local_service.read_env(embedding.REPLACED)["EMBED_API_KEY"] == "hosted-invented"
+    assert local_service.read_env(app)["EMBED_API_KEY"] == "local-second"
+
+
+def test_wiring_a_file_that_is_not_there_keeps_nothing_for_unwire(app):
+    with pytest.raises(SystemExit, match="no such file"):
+        wire(app.with_name("missing.env"))
+    assert not embedding.REPLACED.exists()

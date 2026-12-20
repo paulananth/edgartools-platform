@@ -68,7 +68,7 @@ The tables to skip are fixed until the next sync: sync again when a database gai
 deletes the saved connection too, so the next import reads everything. The import samples every column again, so run `feed` after a sync: it clears the CUSIP samples. Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to select alternative private
 deployment paths. The owner file is used only by provisioning; AutoOntology receives only the dedicated reader URLs. The
 sync recreates the three application containers with the existing images, preserving volumes, source stores and other
-containers. Check the configured database host port against the existing application Postgres container before running it.
+containers. Check the configured database host port against the existing application Postgres container before running it. The import and the feed embed every text, so first prove the embedding model answers ([its check](../model-gateway/SKILL.md#serve-the-embedding-model-on-this-machine)).
 
 **Recreate the containers only through `catalog-services.sh`.** It loads the checkout's `docker-compose.override.yml`
 beside the upstream file, as every start must: a recreate with the upstream file alone publishes the upstream ports.
@@ -125,7 +125,7 @@ An image cache is not a running deployment. For local Compose, confirm active co
 
 Clone `NVIDIA/auto-ontology` outside this repository. Compose in that checkout is the installer. Keep a mode `0600`, gitignored `.env` there and in this repository. Copy the required keys into the checkout without printing them.
 
-Required keys: `AUTH_SECRET`, `APP_URL`, `AUTO_ONTOLOGY_ADMIN_EMAIL`, `AUTO_ONTOLOGY_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `PGADMIN_PASSWORD`, and `DEFAULT_MODELS_API_KEY`. Generate the first six when missing. The admin email must be an address Better Auth accepts; `@localhost` is rejected at sign-in even after the account is seeded. Recreate the frontend after changing it so seed-admin runs again. The operator sets the NVIDIA key in their own terminal. The default stack calls NVIDIA NIM and needs an `nvapi-` key; a role runs on a ChatGPT plan, OpenAI or Anthropic model through the [model gateway](../model-gateway/SKILL.md). Prove acceptance with the models endpoint status only. Never print the key or the response body.
+Required keys: `AUTH_SECRET`, `APP_URL`, `AUTO_ONTOLOGY_ADMIN_EMAIL`, `AUTO_ONTOLOGY_ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `PGADMIN_PASSWORD`, and `DEFAULT_MODELS_API_KEY`. Generate the first six when missing. The admin email must be an address Better Auth accepts; `@localhost` is rejected at sign-in even after the account is seeded. Recreate the frontend after changing it so seed-admin runs again. The operator sets the NVIDIA key in their own terminal. The default stack calls NVIDIA NIM and needs an `nvapi-` key; a role runs on a ChatGPT plan, OpenAI or Anthropic model, and the embedding model on this machine, through the [model gateway](../model-gateway/SKILL.md). Prove acceptance with the models endpoint status only. Never print the key or the response body.
 
 For a laptop, set `APP_URL` to `http://127.0.0.1:3000`. Do not publish that origin beyond localhost unless the operator asks for that exact exposure.
 
