@@ -268,7 +268,7 @@ inside MDM Engineering.
 | [mdm-data-publication](skills/mdm-data-publication/SKILL.md) | Selects and verifies the exact governed MDM outputs for operational and analytical consumers. |
 | [auto-ontology](skills/auto-ontology/SKILL.md) | Guides AutoOntology setup, reset and qualification as a read-only semantic consumer of permitted MDM, RDM and Silver tables. Preserves store authority, table-scope controls and existing inference permissions. |
 | [auto-ontology-product-query](skills/auto-ontology-product-query/SKILL.md) | Builds and qualifies business-question workflows over configured data products in AutoOntology Chat/MCP. Checks product scope, definitions, joins, generated SQL, answers and unsupported-question behavior. |
-| [semantic-views](skills/semantic-views/SKILL.md) | Drafts, certifies and deploys Explore-only Snowflake semantic views, one per business domain, from the Gold rules. Defines facts, dimensions, joins, metrics and verified questions without multiplying a fact's grain. |
+| [semantic-views](skills/semantic-views/SKILL.md) | Builds the semantic views in AutoOntology, one per business domain: metrics, a worked query, and the keys and joins a data profile bears out. |
 
 ### Domain rules, progress reporting and learning
 

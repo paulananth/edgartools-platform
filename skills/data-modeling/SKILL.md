@@ -23,7 +23,7 @@ anything: it proposes, and the operator rules.
 | A check or a fix for a defect the decision exposes (a clash on a lookup-only identifier, a provisional start date) | [Data Quality](../data-quality/SKILL.md) | It reads the decision, the findings' `quality` items and `invalid_rows.jsonl` |
 | The data class tag, relationship assets and catalog words | [Data Catalog](../data-catalog/SKILL.md) | It projects the decision and never decides a class |
 | The proof level a merge change needs | [MDM Engineering](../mdm-engineering/SKILL.md#choose-the-cheapest-proof) | Section 9's archetypes and population counts |
-| Building the accepted Gold shape; a question contract on a domain's built facts | [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) (dbt); [semantic-views](../semantic-views/SKILL.md) | [GOLD.md](GOLD.md) |
+| Building the accepted Gold shape; a question contract for AutoOntology | [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md) (dbt); [semantic-views](../semantic-views/SKILL.md) | [GOLD.md](GOLD.md) |
 
 ## Hard stops
 

@@ -373,37 +373,7 @@ def test_a_restore_indexes_a_pending_column_its_backup_does_not_hold(server, com
     assert server.index["/api/nodes/c-draft-ward"] == "its own text"
 
 
-def joined(*links):
-    """The invented model with a child table `bed` beside `visit`, and these links between columns and attributes."""
-    made = model()
-    [schema] = made["data_layer"]["databases"][0]["schemas"]
-    schema["tables"].append({"id": "t-bed", "name": "bed", "description": "", "columns": [
-        {"id": "c-bed-visit", "name": "visit_id", "type": "text", "description": ""}]})
-    made["semantic_layer"]["terms"].append({"id": "term-bed", "name": "Bed", "description": "", "represents": ["t-bed"], "columns_attributes": [
-        {"id": "a-bed", "name": "visit id", "description": "", "column_id": "c-bed-visit"}]})
-    made["semantic_layer"]["semantic_fks"] = [
-        {"column_id": column, "column_attribute_id": attribute, "use_in_join_paths": used} for column, attribute, used in links]
-    return made
-
-
-BED = [{**INVENTORY[0], "certified": None, "tables": [{"name": "bed", "description": None, "parent": "visit", "columns": []}]}]
-
-
-@pytest.mark.parametrize("links, missing, alone", [
-    ([("c-bed-visit", "a-1", True)], [], 1),  # to the parent; only draft_visit is reached by none
-    ([], ["bed"], 3),
-    ([("c-bed-visit", "a-1", False)], ["bed"], 3),  # AutoOntology holds the link but no question's join uses it
-    ([("c-bed-visit", "a-2", True)], ["bed"], 1),  # to another table than the parent
-    ([("c-visit-ward", "a-bed", True)], ["bed"], 1),  # from the parent back to the child
-    ([("c-visit-ward", "a-1", True)], ["bed"], 3),  # a table's link to itself joins it to no other
-])
-def test_a_table_with_no_usable_join_to_the_parent_the_rules_declare_is_missing(links, missing, alone):
-    found = apply.status(joined(*links), INVENTORY + BED, "silver", [])
-    assert (found["joins_declared"], found["joins_missing"], found["tables"], found["tables_no_join_reaches"]) == (1, missing, 3, alone)
-
-
 def test_status_fails_until_the_definitions_are_fed_and_itself_sends_and_saves_nothing(server, command, tmp_path):
-    server.held = joined()
     status, found = command("status", "--schema", "silver")
     assert (status, found["definitions_out_of_date"]) == (1, 5)
     assert server.sent == [] and not (tmp_path / "state").exists()
@@ -414,7 +384,7 @@ def test_status_fails_until_the_definitions_are_fed_and_itself_sends_and_saves_n
 
 
 def test_status_fails_while_an_edit_is_pending_though_every_text_is_right(server, command):
-    server.held, server.broken = joined(), {WARD}  # its text is saved, its index is not
+    server.broken = {WARD}  # its text is saved, its index is not
     assert command("feed", "--schema", "silver")[0] == 1
     status, found = command("status", "--schema", "silver")
     assert status == 1 and found["definitions_out_of_date"] == 0 and found["pending"] > 0
