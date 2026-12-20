@@ -11,9 +11,23 @@ Read on the hosted store as the catalog reader, 2026-12-20.
 
 **Question asked:** How many company master records have no name? 169; AutoOntology gave the store's own count.
 
+**Cause.** The 169 are the Company masters held in review, and each holds no field. All of them carry a Form ADV filing:
+an adviser lists the CIKs it calls its own (Item 1.D(3)), and 238 filings list two or more, among them their funds'.
+Each listed CIK became an identifier of the adviser's Company; two CIKs on one Company are an identity conflict, and a
+master in conflict publishes no field. 210 of those 238 filings sit on the 169 masters. Without them, 165 of the 169 hold
+one CIK and one CRD at most; 4 hold two CRDs (2 of them two CIKs as well), a second cause. No filing that lists several
+CIKs sits on an accepted master, so dropping its CIKs creates no second Company. Read on the hosted store as the
+catalog reader.
+
+**Decision.** Operator, 2026-12-20 15:11 ET: "Several lend none (Recommended)": a filing lends a CIK only when it lists
+one. A filing's full CIK list is kept in its capture; no silver table holds Form ADV filings.
+
 ## Checklist
 
-- [ ] Read their records: which source made each, and whether it states a name
-- [ ] The rule that drops the name, or the source that has none, named
-- [ ] Fixed or flagged; asked again
-- [ ] Learning → skill
+- [x] The cause: filings listing several CIKs put several on one Company, which then publishes no field (counts above) (2026-12-20 15:21 ET)
+- [x] A filing lends a CIK only when it lists one (cik-count.yaml, cik-pairs.yaml, combine.yaml); `test_a_filing_listing_several_ciks_lends_none` failed first (the filing carried both CIKs), 3 passed after; ADV and mastering tests 26 passed; rules check passes (2026-12-20 15:21 ET)
+- [x] A master held for two CIKs is accepted once its filing, read at a higher revision, lends none (`test_an_adviser_held_for_two_ciks_is_accepted_once_its_filing_lends_none`, PostgreSQL) (2026-12-20 15:21 ET)
+- [ ] Form ADV reloaded on the hosted store at a raised revision; 165 masters leave review and take their names
+- [ ] The 4 masters that hold two CRDs: their cause found and ticketed
+- [ ] A Form ADV filing's full CIK list is readable outside its capture (a silver table of the filings), if a reader asks for it
+- [x] Learning → skill: data-onboarding, "An identifier a filer states about itself": a record that lists several values of a key its master holds once lends none (2026-12-20 15:21 ET)
