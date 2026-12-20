@@ -1,0 +1,19 @@
+# Half the companies that file reports have no financials
+
+Type: task
+Status: open
+Kind: missing data
+Blocked by: 01, 03
+
+Missing data: never captured. Read on the hosted store as the catalog reader, 2026-12-20.
+
+Of 6,769 companies that filed a 10-K or 10-Q since July 2025, 3,329 have no line item. Company facts are captured for whoever filed on a captured day, each file holding the company's whole history. The daily folders run from 2016 to January 2018 and one later folder, so a company that began filing after that was never asked for. 7,681 companies have facts.
+
+**Question asked:** How many companies filed a 10-K in 2025 or 2026 but have no company line items? 3,159; AutoOntology gave the store's own count.
+
+## Checklist
+
+- [ ] The operator's word on the provider requests: the provider's one bulk file of all company facts, or one file for each missing company
+- [ ] Captured and loaded; line items and measures rebuilt
+- [ ] The 6,769 counted again: each without line items has a stated reason (no facts held, or a form with no financial data)
+- [ ] Learning → skill

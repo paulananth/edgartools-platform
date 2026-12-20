@@ -17,4 +17,5 @@ The loads of 2026-12-17 and 2026-12-18 were given 52 documents and loaded 52: th
 - [ ] The missing folders are loaded into the hosted store (asked)
 - [ ] The 13F history: the operator's word on the provider requests, and the quarterly data sets or filing by filing
 - [ ] 3,586 companies with company facts have no Company master: 3,587 of the 3,658 unfound filers are in no captured submissions folder here
+- [ ] Tessl on the skills PR (two Minor): production-support says matching document counts rule out load-side causes, which they do not alone; HOSTED-MIRRORING lists Snowflake settings in the record's composition; fix both lines or answer each thread
 - [ ] Learning → skill

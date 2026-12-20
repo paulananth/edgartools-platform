@@ -1,6 +1,6 @@
 # 04. The reviewer's findings on the semantic views
 
-Status: resolved
+Status: open
 
 The advisory reviewer's five valid findings on PR #2875, and five on files that PR removed or rewrote.
 
@@ -14,4 +14,5 @@ The advisory reviewer's five valid findings on PR #2875, and five on files that 
 - [x] The corrected queries are written live and read back (2026-12-20 14:12 ET): `semantic_views.py apply`, 7 queries sent, then 0 missing, 51 joins borne out
 - [x] Review (2026-12-20 14:12 ET): `risky-reviewer` on three axes, nothing blocks; GoF: leave it. The one unproved assumption (the column that ties a metric to its
       term) is proved by the live `check`
+- [ ] Tessl on the merged PR (Major): the finance view resolves advisers after removing duplicates, so a fund can be counted twice; check it with a question that counts funds by adviser, and fix the view or answer the thread
 - [x] Learning → skill (2026-12-20 14:12 ET): `skills/semantic-views/SKILL.md` (a trailing line number alone never joins)
