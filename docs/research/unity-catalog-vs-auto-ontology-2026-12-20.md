@@ -86,7 +86,8 @@ Pass: the identifier is masked in rows and absent from samples; the answerable q
 
 ## 6. Conditions that would change the answer
 
-- The operator chooses Databricks as the analytics serving layer, and the MDM hosted target is Lakebase (both are open in `CLAUDE.md`).
+- The operator changes a settled choice: Gold is served from Snowflake (`CLAUDE.md`), and Databricks would serve analytics instead.
+- The hosted MDM target becomes Lakebase. `CLAUDE.md` leaves this one open, between Snowflake Postgres and Lakebase.
 - The masking test above passes on federated or Lakebase tables, and the author-sampling inference is resolved by Databricks in writing.
 - UC OSS ships the ontology out of prototype. The 1.0 date is not stated in the pages read. It needs no PostgreSQL source for the definitions half, since the agent brings its own SQL tool.
 - The operator accepts a Databricks-only semantic store, behind one adapter fed from the rules.
@@ -97,7 +98,7 @@ Gold is already in Snowflake and already has a Cortex Analyst path in `skills/se
 
 ## 8. Open decisions
 
-1. Does the platform's serving layer stay in Snowflake for Gold, and does MDM's hosted target stay on Snowflake Postgres or move to Lakebase? The answer decides whether Databricks is needed at all.
+1. Is MDM hosted on Snowflake Postgres or on Lakebase? Gold's place in Snowflake is settled and is not reopened here; only Lakebase would bring Databricks in.
 2. Resolve the view-masking conflict: the filters page and the ABAC page disagree about views. Ask Databricks in writing or test it.
 3. Who owns the Databricks adapter if chosen, and does it publish only from the rules?
 
