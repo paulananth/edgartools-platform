@@ -56,6 +56,15 @@ def left_over(cur, remove=False):
     return len(found)
 
 
+def remove_left_over(cur, running):
+    """Remove what is left over while no compilation can add a term. The lock holds back every write of a term until this transaction
+    ends; `running` alone is not enough, since AutoOntology also answers "not running" when it cannot reach the service that compiles."""
+    cur.execute("LOCK TABLE term IN SHARE ROW EXCLUSIVE MODE")
+    if running():
+        raise ValueError("Wait for the semantic compilation to end")
+    return left_over(cur, remove=True)
+
+
 def unconnected(running, approved):
     """The containers whose running CONNECTION_STRINGS are not the approved readers, in order."""
     return [name for name, value in running.items() if value.split(",") != approved]
@@ -160,9 +169,8 @@ def main():
             if args.remove_left_over:
                 if not confirmed:
                     raise ValueError("Confirm the catalog before removing what is left over")
-                if call("/api/semantic-compilation/status").get("running"):  # it writes a term before the term's table
-                    raise ValueError("Wait for the semantic compilation to end")
-                print(json.dumps({"left_over_removed": left_over(cur, remove=True)}))
+                removed = remove_left_over(cur, lambda: call("/api/semantic-compilation/status").get("running"))
+                print(json.dumps({"left_over_removed": removed}))
             left = left_over(cur)
         confirmed = confirmed and not left
         print(json.dumps({"left_over": left}), flush=True)

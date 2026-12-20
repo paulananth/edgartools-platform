@@ -11,8 +11,10 @@ import argparse
 import importlib.util
 import json
 import re
+import socket
+import struct
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import psycopg
 
@@ -43,7 +45,7 @@ def save(call, wanted):
     saved = {each["database_name"] for each in call("/api/connections")["data"]}
     name = wanted["database"]
     if name in saved:
-        call(f"/api/connections/{name}", {"connection": wanted}, "PUT")
+        call("/api/connections/" + quote(name, safe=""), {"connection": wanted}, "PUT")
     else:
         call("/api/connections", {"connection": wanted}, "POST")
     held = [each["connection"] for each in call("/api/connections")["data"] if each["database_name"] == name]
@@ -52,15 +54,19 @@ def save(call, wanted):
 
 
 def refuses_plain(url):
-    """Whether the server turns a connection without TLS away before it asks for a password. A saved connection has no TLS setting, so
-    the server must insist. The password sent is an invented one: a server that accepts plain connections would see it."""
+    """Whether the server says a connection without TLS is not allowed (SQLSTATE 28000), before it asks for a password. A saved
+    connection has no TLS setting, so the server must insist. Ask only after the same login has connected with TLS: the code also
+    means a user, database or address with no access. Any other answer, or none, is no proof. No password is sent."""
     parsed = urlsplit(url)
+    asked = b"".join(each.encode() + b"\0" for each in (
+        "user", unquote(parsed.username), "database", unquote(parsed.path.lstrip("/")))) + b"\0"
     try:
-        psycopg.connect(host=parsed.hostname, port=parsed.port or 5432, user=unquote(parsed.username), password="invented",
-                        dbname=unquote(parsed.path.lstrip("/")), sslmode="disable", connect_timeout=10).close()
-    except psycopg.OperationalError as error:
-        return not error.pgconn.used_password
-    return False
+        with socket.create_connection((parsed.hostname, parsed.port or 5432), timeout=10) as server, server.makefile("rb") as answer:
+            server.sendall(struct.pack("!ii", len(asked) + 8, 196608) + asked)  # 196608: version 3.0 of the protocol
+            kind, length = struct.unpack("!ci", answer.read(5))
+            return kind == b"E" and b"C28000" in answer.read(length - 4).split(b"\0")
+    except (OSError, struct.error):
+        return False
 
 
 def main():

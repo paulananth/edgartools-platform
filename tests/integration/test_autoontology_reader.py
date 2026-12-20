@@ -90,3 +90,26 @@ def test_only_what_a_deleted_table_left_is_counted_and_removed_with_its_search_r
 
         cur.execute("SELECT langchain_metadata->>'id' FROM vdb.semantic_layer ORDER BY 1")
         assert {row[0] for row in cur.fetchall()} == {"kept", "in-sql", "named", "described", "imported", "kept-a", "no-table"}
+
+
+def test_a_compilation_that_starts_during_the_removal_waits_and_one_that_runs_stops_it():
+    with pg16.server() as server:
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin:
+            admin.execute("""CREATE TABLE catalog_table (id text); CREATE TABLE sql_attribute__term (term_id text);
+                CREATE TABLE term (id text, name_certified bool DEFAULT false, description_certified bool DEFAULT false, imported_id text);
+                CREATE TABLE table__term (table_id text, term_id text); CREATE TABLE column_attribute (id text, table_id text);
+                CREATE SCHEMA vdb; CREATE TABLE vdb.semantic_layer (langchain_metadata json); INSERT INTO term (id) VALUES ('alone')""")
+
+            def compilation_starts():
+                with psycopg.connect(url, options="-c lock_timeout=200") as compiler, pytest.raises(psycopg.errors.LockNotAvailable):
+                    compiler.execute("INSERT INTO term (id) VALUES ('being-made')")
+                return False
+
+            with psycopg.connect(url) as removal, removal.cursor() as cur, pytest.raises(ValueError):
+                verify.remove_left_over(cur, lambda: True)
+            assert admin.execute("SELECT id FROM term").fetchall() == [("alone",)]
+
+            with psycopg.connect(url) as removal, removal.cursor() as cur:
+                assert verify.remove_left_over(cur, compilation_starts) == 1
+            assert admin.execute("SELECT id FROM term").fetchall() == []
