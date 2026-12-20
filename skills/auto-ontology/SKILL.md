@@ -22,7 +22,8 @@ list, a DQ check or a certification no longer narrows it. The reader's tables ar
 table added later is readable after the next one. Sampling authorization covers all of them.
 
 Compare the imported table identities and the reader's effective SELECT privileges against the stores' relations, not only counts.
-An imported table outside the stores' schemas, such as an extension's own views, is unexpected: stop compilation for it and report it.
+A database's extensions hold relations every login can read. The sync skips each relation outside the stores' schemas, whose names it
+reads from the database, and the verifier fails while AutoOntology still lists one.
 Keep generic selection and verification helpers in this skill's `scripts/` or the application package; `infra/` only wires the deployment.
 
 **AutoOntology imports only MDM, RDM and Silver. Nothing else.** Rules,
@@ -38,8 +39,7 @@ Keep generated concepts as proposals until reviewed.
 
 Use one SELECT-only source login for the database, holding CONNECT and SELECT on every relation of each store (a schema) its source names
 (a local test store without TLS needs `--plain-loopback`), granted table by table, never a schema-wide or future-table grant. The provisioning
-command proves the effective grants against the stores' relations (an extension's own views, such as the statement statistics, are not
-counted). A reader file left by an earlier deployment that names another instance is set aside, kept, not adopted. A missing reader is provisioned by
+command proves the effective grants against the stores' relations. A reader file left by an earlier deployment that names another instance is set aside, kept, not adopted. A missing reader is provisioned by
 the committed script through the original private migration-role file; it is
 not a reason to ask for sampling authorization again or give AutoOntology a
 worker/owner login. Existing application accounts and grants are preserved.
@@ -47,11 +47,11 @@ Reader URLs use the standard store variable names in
 `~/.local/share/edgartools/auto-ontology/reader.env`, mode `0600`. All live URLs,
 credentials and service settings stay in private local files.
 
-UI-managed source connections send credentials to the AutoOntology API.
-Without Vault, upstream stores the complete connection object, including
-passwords, unencrypted in its catalog PostgreSQL database. Verify Vault is
-fully configured before any live connection write; a private client
-environment alone does not protect server-side storage.
+**Only `sync-auto` saves a connection in AutoOntology.** A saved connection can skip tables; one in `CONNECTION_STRINGS` cannot. Without
+Vault, AutoOntology stores it, password included, unencrypted in its own PostgreSQL database. The operator accepted that for the
+SELECT-only reader while that database is reachable from this machine alone; any other login, or a database others can reach,
+needs Vault configured first. A dump or volume copy of that database holds the password: keep it private. A saved connection carries no TLS setting,
+so the sync refuses a remote source that accepts a connection without TLS.
 
 ```bash
 bash infra/scripts/catalog-services.sh sync-auto
@@ -62,7 +62,10 @@ uv run --no-project --with 'psycopg[binary]' --with pyyaml python <SKILL_DIR>/sc
 ```
 
 The owner login is the hosted store's `owner.env` in the private configuration folder (`CATALOG_OWNER_ENV` names
-another). Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to select alternative private
+another). The sync provisions the reader, recreates the web application and backend, saves the connection with the tables to skip
+([catalog-scope.py](scripts/catalog-scope.py)), then recreates the ingestion service, which imports as it starts and removes the skipped tables it held.
+The tables to skip are fixed until the next sync: sync again when a database gains an extension, and after a `POST /ingest/delete`, which
+deletes the saved connection too, so the next import reads everything. The import samples every column again, so run `feed` after a sync: it clears the CUSIP samples. Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to select alternative private
 deployment paths. The owner file is used only by provisioning; AutoOntology receives only the dedicated reader URLs. The
 sync recreates the three application containers with the existing images, preserving volumes, source stores and other
 containers. Check the configured database host port against the existing application Postgres container before running it.
@@ -80,6 +83,11 @@ default key and require a synthetic embedding request to succeed before sync.
 Lesson: catalog counts and a successful ingestion log do not prove search
 readiness. Verify exact live table/column counts and persisted embeddings for
 each source, plus zero effective reader write privileges and TLS.
+
+**A deleted table leaves its generated terms and attributes behind**, and no AutoOntology route deletes them afterwards (an import ignores
+them, a semantic reset keeps them), while they still take places in a question's search. The verifier counts them (`left_over`) and fails until
+they are gone; run it again with `--remove-left-over`, while no compilation runs, to delete exactly those, and their search rows, from
+AutoOntology's own database. A term that a person certified or imported, or that a SQL attribute uses, is kept and not counted.
 
 The verification command reports semantic compilation separately. To start it
 after catalog/embedding verification passes, add `--enable-compilation`. This
@@ -212,8 +220,8 @@ Treat generated concepts, joins, and SQL attributes as proposals until reviewed 
 
 ## Lessons
 
-- **Compare names to the expected set, never a count to a count.** An extension's own relations are readable by every login, so a check that counts every readable relation, or every embedding of the database, passes while store tables are missing. The verifier compares the stores' tables by name and column count, requires each store table and column to be embedded by its catalog id (an embedding's `id` is the catalog object's), and passes a relation outside the stores only as an extension's own (`outside_the_stores`; any other is `not_an_extension` and fails).
-- **The owner login cannot revoke on a schema it does not own.** The hosted instance's extension schemas belong to its platform role; `REVOKE` by another login only warns and changes nothing. Read the grants back after any revoke before trusting it.
+- **Compare names to the expected set, never a count to a count.** An extension's own relations are readable by every login, so a check that counts every readable relation, or every embedding of the database, passes while store tables are missing. The verifier compares the stores' tables by name and column count, requires each store table and column to be embedded by its catalog id (an embedding's `id` is the catalog object's), and fails on any relation outside the stores (`outside_the_stores`).
+- **The owner login cannot revoke on a schema it does not own.** The hosted instance's extension schemas belong to its platform role; `REVOKE` by another login only warns and changes nothing. Read the grants back after any revoke before trusting it. What cannot be revoked is skipped at import.
 - **A store's schemas share one database.** One source is one database and one login; it names its stores (`stores`), and the relations come from the database at each provisioning, so a table added later is readable after the next one.
 - **A script that holds a connection URL catches its errors and prints the error's type.** A driver's traceback quotes the URL, password included.
 - **Remove a catalog database through the ingestion service** (`POST /ingest/delete?database_name=<name>`, 202), not the connection route: a database that came from an import has no connection, so the connection route answers 404.

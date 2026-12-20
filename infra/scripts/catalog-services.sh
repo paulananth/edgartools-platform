@@ -31,13 +31,17 @@ case "${1:-}" in
     need_auto
     CATALOG_OWNER_ENV="${CATALOG_OWNER_ENV:-$CONFIG_HOME/hosted/owner.env}"
     [[ -f "$CATALOG_OWNER_ENV" ]] || { echo "missing owner login file: $CATALOG_OWNER_ENV" >&2; exit 2; }
-    PYTHONPATH="$repo_root" uv run --no-project --with 'psycopg[binary]' --with 'sqlalchemy>=2.0.0' python "$repo_root/skills/auto-ontology/scripts/catalog-readers.py" \
-      --config "${CATALOG_SOURCES_CONFIG:-$repo_root/infra/catalog-sources.json}" \
-      --owner-env "$CATALOG_OWNER_ENV" \
-      --reader-env "${CATALOG_READER_ENV:-$HOME/.local/share/edgartools/auto-ontology/reader.env}" \
-      --auto-env "$auto_env"
-    docker compose --env-file "$auto_env" "${ao_files[@]}" up -d --wait --wait-timeout 180 --no-build --no-deps \
-      --force-recreate auto-ontology ingestion-service auto-ontology-frontend
+    sources="${CATALOG_SOURCES_CONFIG:-$repo_root/infra/catalog-sources.json}"
+    readers="${CATALOG_READER_ENV:-$HOME/.local/share/edgartools/auto-ontology/reader.env}"
+    scripts="$repo_root/skills/auto-ontology/scripts"
+    PYTHONPATH="$repo_root" uv run --no-project --with 'psycopg[binary]' --with 'sqlalchemy>=2.0.0' python "$scripts/catalog-readers.py" \
+      --config "$sources" --owner-env "$CATALOG_OWNER_ENV" --reader-env "$readers" --auto-env "$auto_env"
+    recreate=(docker compose --env-file "$auto_env" "${ao_files[@]}" up -d --wait --wait-timeout 180 --no-build --no-deps --force-recreate)
+    "${recreate[@]}" auto-ontology auto-ontology-frontend
+    # The ingestion service imports as it starts, so the tables to skip are saved before it.
+    uv run --no-project --with 'psycopg[binary]' python "$scripts/catalog-scope.py" \
+      --config "$sources" --reader-env "$readers" --auto-env "$auto_env"
+    "${recreate[@]}" ingestion-service
     ;;
   start)
     need_auto

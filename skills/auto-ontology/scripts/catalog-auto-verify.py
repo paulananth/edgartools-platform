@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Read back catalog inventory and embeddings; optionally enable semantic compilation."""
+"""Read back catalog inventory and embeddings; optionally remove what deleted tables left, or enable semantic compilation."""
 
 import argparse
-import http.cookiejar
 import importlib.util
 import json
 import subprocess
-import urllib.request
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -22,20 +20,40 @@ CONTAINERS = ("auto-ontology", "auto-ontology-ingestion-service")
 
 
 def judge(stores, catalog, readable, embedded):
-    """catalog {(schema, table): (table id, [column ids])} as the consumer lists it; readable {(schema, table): (columns,
-    an extension's own)} as the reader reads the database; embedded {ids of the stores' embedded objects}. The stores'
-    tables must match the database's by name and column count, and each of them and their columns be embedded; a
-    relation outside the stores passes only as an extension's own, which every login can read."""
+    """catalog {(schema, table): (table id, [column ids])} as the consumer lists it; readable {(schema, table): columns} as the
+    reader reads the database; embedded {ids of the stores' embedded objects}. The stores' tables must match the database's by name
+    and column count, each of them and their columns be embedded, and no relation outside the stores be listed."""
     inside = {key: ids for key, ids in catalog.items() if key[0] in stores}
-    expected = {key: columns for key, (columns, _) in readable.items() if key[0] in stores}
-    foreign = [key for key in catalog if key[0] not in stores and not readable.get(key, (0, False))[1]]
+    expected = {key: columns for key, columns in readable.items() if key[0] in stores}
     objects = {table for table, _ in inside.values()} | {column for _, columns in inside.values() for column in columns}
     listed = {key: len(columns) for key, (_, columns) in inside.items()}
+    outside = len(catalog) - len(inside)
     return {"tables": len(inside), "columns": sum(listed.values()), "expected_tables": len(expected),
             "expected_columns": sum(expected.values()), "embedded": len(objects & embedded),
-            "not_embedded": len(objects - embedded), "outside_the_stores": len(catalog) - len(inside),
-            "not_an_extension": len(foreign),
-            "confirmed": listed == expected and not foreign and objects <= embedded}
+            "not_embedded": len(objects - embedded), "outside_the_stores": outside,
+            "confirmed": listed == expected and not outside and objects <= embedded}
+
+
+LEFT_OVER = {
+    "term": """NOT EXISTS (SELECT 1 FROM table__term l WHERE l.term_id=o.id)
+        AND NOT EXISTS (SELECT 1 FROM sql_attribute__term l WHERE l.term_id=o.id)
+        AND NOT o.name_certified AND NOT o.description_certified AND o.imported_id IS NULL""",
+    "column_attribute": "o.table_id<>'' AND NOT EXISTS (SELECT 1 FROM catalog_table t WHERE t.id=o.table_id)",
+}
+
+
+def left_over(cur, remove=False):
+    """How many generated terms and column attributes belong to no table AutoOntology still holds. Deleting a table leaves them, and
+    no route of AutoOntology deletes them after it; they still take places in a question's search. A term a
+    person certified or imported, or that a SQL attribute uses, is never one, nor is an attribute saved with no table. `remove` deletes them and their
+    search rows."""
+    found = []
+    for table, alone in LEFT_OVER.items():
+        cur.execute(f"{'DELETE' if remove else 'SELECT id'} FROM {table} o WHERE {alone}{' RETURNING id' if remove else ''}")
+        found += [row[0] for row in cur.fetchall()]
+    if remove:
+        cur.execute("DELETE FROM vdb.semantic_layer WHERE langchain_metadata->>'id' = ANY(%s)", (found,))
+    return len(found)
 
 
 def unconnected(running, approved):
@@ -57,6 +75,14 @@ def connection(name, timeout=30):
         return ""
 
 
+def application(env, writes=False):
+    """A connection to AutoOntology's own local database, never a source store; read-only unless it writes."""
+    return psycopg.connect(
+        host=env["POSTGRES_HOST"], port=env["POSTGRES_PORT"], dbname=env["POSTGRES_DATABASE"], user=env["POSTGRES_USER"],
+        password=env["POSTGRES_PASSWORD"], connect_timeout=10,
+        options=f"-c default_transaction_read_only={'off' if writes else 'on'}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--auto-env", required=True, type=Path)
@@ -67,6 +93,8 @@ def main():
         required=True,
     )
     parser.add_argument("--enable-compilation", action="store_true")
+    parser.add_argument("--remove-left-over", action="store_true",
+                        help="Delete the terms and attributes that deleted tables left in AutoOntology's own database")
     args = parser.parse_args()
     try:
         env = readers.load_env(args.auto_env.expanduser())
@@ -85,28 +113,7 @@ def main():
         if differing:
             print(json.dumps({"status": "failed", "not_running_the_approved_readers": differing}))
             return 1
-        origin = env["APP_URL"].rstrip("/")
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
-        )
-
-        def call(path, body=None, method=None):
-            request = urllib.request.Request(
-                origin + path,
-                data=None if body is None else json.dumps(body).encode(),
-                method=method,
-                headers={"Content-Type": "application/json", "Origin": origin},
-            )
-            with opener.open(request, timeout=30) as response:
-                return json.load(response)
-
-        call(
-            "/api/auth/sign-in/email",
-            {
-                "email": env["AUTO_ONTOLOGY_ADMIN_EMAIL"],
-                "password": env["AUTO_ONTOLOGY_ADMIN_PASSWORD"],
-            },
-        )
+        call = readers.signed_in(env)
         databases = call("/api/datasources/dbs")["data"]
         if {db["name"] for db in databases} != {
             unquote(urlsplit(sources[key]).path.lstrip("/")) for key in allowed
@@ -138,28 +145,8 @@ def main():
                 ) as connection,
                 connection.cursor() as cur,
             ):
-                cur.execute("""SELECT n.nspname, c.relname, count(a.attnum),
-                    EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid
-                        AND d.refclassid='pg_extension'::regclass AND d.deptype='e')
-                    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-                    LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
-                    WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg\\_%'
-                    AND NOT c.relispartition AND c.relkind IN ('r','p','v','m','f') AND has_table_privilege(c.oid,'SELECT')
-                    GROUP BY c.oid, n.nspname, c.relname""")
-                readable = {(schema, table): (columns, extension) for schema, table, columns, extension in cur.fetchall()}
-            # This is the consumer's own local application store, never a source store.
-            with (
-                psycopg.connect(
-                    host=env["POSTGRES_HOST"],
-                    port=env["POSTGRES_PORT"],
-                    dbname=env["POSTGRES_DATABASE"],
-                    user=env["POSTGRES_USER"],
-                    password=env["POSTGRES_PASSWORD"],
-                    connect_timeout=10,
-                    options="-c default_transaction_read_only=on",
-                ) as connection,
-                connection.cursor() as cur,
-            ):
+                readable = readers.readable(cur)
+            with application(env) as connection, connection.cursor() as cur:
                 cur.execute(
                     """SELECT DISTINCT langchain_metadata->>'id' FROM vdb.data_objects_layer
                     WHERE database_name=%s AND langchain_metadata->>'schema_name' = ANY(%s) AND embedding IS NOT NULL""",
@@ -169,6 +156,16 @@ def main():
             result = judge(stores, catalog, readable, embedded)
             confirmed = confirmed and result["confirmed"]
             print(json.dumps({"source": key, **result}), flush=True)
+        with application(env, writes=args.remove_left_over) as connection, connection.cursor() as cur:
+            if args.remove_left_over:
+                if not confirmed:
+                    raise ValueError("Confirm the catalog before removing what is left over")
+                if call("/api/semantic-compilation/status").get("running"):  # it writes a term before the term's table
+                    raise ValueError("Wait for the semantic compilation to end")
+                print(json.dumps({"left_over_removed": left_over(cur, remove=True)}))
+            left = left_over(cur)
+        confirmed = confirmed and not left
+        print(json.dumps({"left_over": left}), flush=True)
         if args.enable_compilation:
             if not confirmed:
                 raise ValueError("Complete catalog embeddings before compiling")

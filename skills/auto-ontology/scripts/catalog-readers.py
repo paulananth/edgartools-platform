@@ -9,6 +9,7 @@ readable after the next provisioning.
 """
 
 import argparse
+import http.cookiejar
 import json
 import os
 import secrets
@@ -132,6 +133,43 @@ def relations(cur, schema):
         WHERE n.nspname=%s AND c.relkind IN ('r','p','v','m','f')
         AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.deptype='e') ORDER BY 1""", (schema,))
     return [name for (name,) in cur.fetchall()]
+
+
+def readable(cur):
+    """{(schema, table): column count} of every relation outside the system schemas that this login can read."""
+    cur.execute("""SELECT n.nspname, c.relname, count(a.attnum)
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        LEFT JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+        WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg\\_%'
+        AND NOT c.relispartition AND c.relkind IN ('r','p','v','m','f') AND has_table_privilege(c.oid,'SELECT')
+        GROUP BY c.oid, n.nspname, c.relname""")
+    return {(schema, table): columns for schema, table, columns in cur.fetchall()}
+
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    """Follow no redirect: a password is for the address given. A redirect is then answered as an HTTP error."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+def signed_in(env):
+    """A function that calls AutoOntology's web application as its administrator: call(path, body, method) -> the parsed answer."""
+    origin = env["APP_URL"].rstrip("/")
+    opener = urllib.request.build_opener(Stay, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def call(path, body=None, method=None):
+        request = urllib.request.Request(
+            origin + path,
+            data=None if body is None else json.dumps(body).encode(),
+            method=method,
+            headers={"Content-Type": "application/json", "Origin": origin},
+        )
+        with opener.open(request, timeout=30) as response:
+            return json.load(response)
+
+    call("/api/auth/sign-in/email", {"email": env["AUTO_ONTOLOGY_ADMIN_EMAIL"], "password": env["AUTO_ONTOLOGY_ADMIN_PASSWORD"]})
+    return call
 
 
 def grant_tables(cur, schema, role, tables):
