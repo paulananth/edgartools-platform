@@ -10,7 +10,7 @@
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
 # finished on it), and while another execution runs (one load at a time). It waits, up to
 # LOAD_DEADLINE_HOURS (default 2: the operator's window; a miss is reported once and the load goes on), and exits 0 only when the execution succeeded.
-# RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, CAPTURES, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults.
+# RUN (unset: a fresh label, run-label.sh; set: resumes that load), STORES, LOGS and MANIFESTS pass through to the worker, with load_jobs.py's defaults; CAPTURES is required.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 prerequisites=false finish=false force=false
@@ -30,7 +30,7 @@ docker pull -q "$image" >/dev/null || {
 export COMMIT="$commit"
 . "$here/../scripts/config-home.sh"
 export STORES="${STORES:-$CONFIG_HOME/hosted}"
-export CAPTURES="${CAPTURES:-$HOME/.local/share/edgartools/mdm/captures}"
+export CAPTURES="${CAPTURES:?name the captures place the load reads: a folder or s3://bucket/prefix}"
 export LOGS="${LOGS:-$HOME/.local/share/edgartools/load-logs}"
 mkdir -p "$LOGS"
 export LOAD_LIMITS="${LOAD_LIMITS:-$LOGS/limits.json}"  # the limits the load follows; `load_limits.py` sets them here with no AWS login
@@ -78,7 +78,7 @@ ACTIVITY_ARN="$(sfn create-activity --name "edgartools-load-$(date +%Y%m%d%H%M%S
 export ACTIVITY_ARN
 # Every lane starts (the emulator takes no computed value, and a lane queued in the worker times out on its heartbeat): the
 # loader admits each subpipeline by the memory the container has then, with the workers that fit (`admit` in load_jobs.py).
-at_once="$(docker run --rm --network none -e LOAD_STORE=hosted --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
+at_once="$(docker run --rm --network none -e LOAD_STORE=hosted -e CAPTURES --entrypoint python "$image" /app/skills/data-operations/scripts/load_jobs.py --lane-count)"
 definition="$(sed "s|\${activity}|${ACTIVITY_ARN}|g" "$here/state-machine.asl.json" | jq -c --argjson n "$at_once" '.States["Run lanes"].MaxConcurrency = $n')"
 if [ -n "$machine" ]; then
   sfn update-state-machine --state-machine-arn "$machine" --definition "$definition" >/dev/null

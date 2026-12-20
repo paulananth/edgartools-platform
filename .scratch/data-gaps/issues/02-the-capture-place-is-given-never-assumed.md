@@ -20,9 +20,9 @@ The other scripts with a home folder or a local address as default are the same 
 
 ## Checklist
 
-- [ ] `CAPTURES` is required: the load, its prerequisite check and the captures stop by name when it is not set
+- [x] `CAPTURES` is required: the load, its prerequisite check and the captures stop by name when it is not set; `tests/contracts/test_the_capture_place_is_given.py` failed first (the module read a home folder; the load and both captures ran without a place), 5 passed after, 60 related tests pass (2026-12-20 15:06 ET)
 - [ ] The folders only the home folder holds are copied to the bucket, each checked against its receipts
 - [ ] The 18 folders are loaded into the hosted store (the operator's word)
 - [ ] Every other default that names a machine is removed or given a reason
 - [ ] The gap audit finds no folder that one place lacks
-- [ ] Learning → skill
+- [x] Learning → skill: data-operations, "Where retained files are": the captures place is always given, never assumed (2026-12-20 15:06 ET)

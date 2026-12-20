@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
-CAPTURES = os.environ.get("CAPTURES") or str(Path.home() / ".local/share/edgartools/mdm/captures")
+CAPTURES = os.environ.get("CAPTURES")  # given, never assumed: no machine holds the captures by default
 RECEIPTS = "receipts.jsonl"
 DELIVERY = "delivery.json"
 BRONZE = "warehouse/bronze/"  # a receipt's bronze key is kept under `bronze/` in its folder
