@@ -1,7 +1,10 @@
 """A sync saves each source's connection in AutoOntology so that it imports the stores' tables only; invented names only."""
 import importlib.util
 import re
+import socket
+import threading
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import pytest
 
@@ -46,7 +49,8 @@ class App:
             return {"data": [{"database_name": name, "connection": {k: v for k, v in each.items() if k != "password"}}
                              for name, each in self.held.items()]}
         name = body["connection"]["database"]
-        assert (method, path) == (("PUT", f"/api/connections/{name}") if name in self.held else ("POST", "/api/connections"))
+        addressed = unquote(urlsplit(path).path)  # as a server reads a request's path
+        assert (method, addressed) == (("PUT", f"/api/connections/{name}") if name in self.held else ("POST", "/api/connections"))
         self.held[name] = body["connection"] if self.keeps else {**body["connection"], "table_deny_regex": ""}
 
 
@@ -55,6 +59,28 @@ def test_a_first_sync_creates_the_connection_and_the_next_changes_it():
     scope.save(app, scope.connection(URL, ["files"]))
     scope.save(app, scope.connection(URL, ["files", "logs"]))
     assert [each["table_deny_regex"] for each in app.held.values()] == ["^(?:files|logs)$"]
+
+
+def test_a_database_whose_name_has_a_urls_own_signs_is_changed_by_the_next_sync():
+    app = App()
+    for names in (["files"], ["logs"]):
+        scope.save(app, scope.connection("postgresql://reader:p@db.invalid/clinic%23old%3F", names))
+    assert {name: each["table_deny_regex"] for name, each in app.held.items()} == {"clinic#old?": "^(?:logs)$"}
+
+
+@pytest.mark.parametrize(("answer", "insists"), [
+    (b"E\x00\x00\x00\x13SFATAL\x00C28000\x00\x00", True),  # the server's rules allow no such connection
+    (b"E\x00\x00\x00\x13SFATAL\x00C53300\x00\x00", False),  # too many connections: says nothing about TLS
+    (b"", False),  # the connection drops
+])
+def test_only_a_server_that_says_the_connection_is_not_allowed_insists_on_tls(answer, insists):
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        def serve():
+            with listener.accept()[0] as client:
+                client.recv(4096)
+                client.sendall(answer)
+        threading.Thread(target=serve, daemon=True).start()
+        assert scope.refuses_plain(f"postgresql://reader:p@127.0.0.1:{listener.getsockname()[1]}/clinic") is insists
 
 
 def test_a_connection_saved_without_its_tables_to_skip_fails_the_sync():
