@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Put the semantic views into a running AutoOntology: each domain's zone, worked query and metrics, and the keys and joins the data bears out.
+
+Run from a checkout with the rules assembled:
+  PYTHONPATH=. uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this file> <command> --auto-env <AutoOntology's .env>
+
+  check   change nothing: what AutoOntology lacks, and which declared joins the data refuses
+  apply   back up AutoOntology's own database, add what is missing, read it back
+
+A key is the one the store enforces. A join is measured on the store AutoOntology reads: the smallest part of the parent's key that is unique in
+the parent and that the child's rows find. Nothing is removed. Prints names and counts, never a value.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import importlib.util
+import itertools
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+
+import sqlalchemy as sa
+
+SKILLS = Path(__file__).resolve().parents[2]
+BACKUPS = Path.home() / ".local/share/edgartools/auto-ontology-feed"
+REACH = Decimal("0.9")  # the profiler's own bar for a link between two parts
+COLOR = "#2563eb"
+
+
+def loaded(name):
+    path = SKILLS / f"auto-ontology/scripts/{name}.py"
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def tables_of(view):
+    """The (schema, table) pairs the view's SQL names, each once."""
+    texts = [view["sql"], *(metric["sql"] for metric in view["metrics"].values())]
+    return sorted({pair for text in texts for pair in re.findall(r"\b(?:FROM|JOIN)\s+(\w+)\.(\w+)", text)})
+
+
+def declared_joins(inventory, extra):
+    """[(child, parent, the parent's key columns the child has)] of the specs' parents and the declaration's own joins."""
+    tables = {table["name"]: table for dataset in inventory for table in dataset["tables"]}
+    made = [(name, table["parent"], [column for column in tables[table["parent"]]["key"] if column in {each["name"] for each in table["columns"]}])
+            for name, table in tables.items() if table.get("parent")]
+    return sorted(made + [(each["child"], each["parent"], each["columns"]) for each in extra])
+
+
+def measure(engine, schema, child, parent, columns):
+    """The column that joins child to parent, or why none does: (column or None, reason, rows, rows found)."""
+    one, other = (sa.table(name, *(sa.column(each) for each in columns), schema=schema) for name in (child, parent))
+    with engine.connect() as store:
+        rows = store.execute(sa.select(sa.func.count()).select_from(one)).scalar_one()
+        if not rows:
+            return None, "the child holds no row", 0, 0
+        best = (None, "no part of the parent's key is unique and found", rows, 0)
+        for size in range(1, len(columns) + 1):
+            for part in itertools.combinations(columns, size):
+                groups = sa.select(sa.func.count().label("held")).select_from(other).group_by(*(other.c[each] for each in part)).subquery()
+                if store.execute(sa.select(sa.func.max(groups.c.held))).scalar() != 1:
+                    continue
+                same = sa.exists().where(*(other.c[each] == one.c[each] for each in part))
+                found = store.execute(sa.select(sa.func.count()).select_from(one).where(same)).scalar_one()
+                if found >= REACH * rows:
+                    if size > 1:
+                        return None, "the join needs several columns, and AutoOntology's link holds one", rows, found
+                    return part[0], None, rows, found
+                best = (*best[:3], max(best[3], found))
+        return best
+
+
+def keys(engine, schemas):
+    """{(schema, table): its primary key's columns, in order} as the store enforces them."""
+    inspector = sa.inspect(engine)
+    return {(schema, name): found["constrained_columns"] for schema in schemas
+            for (_, name), found in inspector.get_multi_pk_constraint(schema=schema).items() if found["constrained_columns"]}
+
+
+def catalog(cursor, database):
+    """What AutoOntology holds: {(schema, table): (id, key)}, {(schema, table, column): (column id, its attribute's id)}, the links in its join paths."""
+    cursor.execute("SELECT s.name, t.name, t.id, t.pk FROM catalog_table t JOIN catalog_schema s ON s.id = t.schema_id "
+                   "JOIN catalog_database d ON d.id = s.database_id WHERE d.name = %s", (database,))
+    tables = {(schema, name): (one, list(pk or [])) for schema, name, one, pk in cursor.fetchall()}
+    cursor.execute("SELECT c.table_id, c.name, c.id, MIN(h.attribute_id) FROM catalog_column c LEFT JOIN column__has_attribute h ON h.column_id = c.id "
+                   "GROUP BY c.table_id, c.name, c.id")
+    place = {one: pair for pair, (one, _) in tables.items()}
+    columns = {(*place[table], name): (one, attribute) for table, name, one, attribute in cursor.fetchall() if table in place}
+    cursor.execute("SELECT column_id, attribute_id FROM column__semantic_fk WHERE use_in_join_paths")
+    return tables, columns, set(cursor.fetchall())
+
+
+def lacking(held, wanted_keys, joins):
+    """What to write: ([(table id, key)], [(column id, attribute id)], [what AutoOntology has no place for])."""
+    tables, columns, links = held
+    new_keys = [(tables[pair][0], key) for pair, key in sorted(wanted_keys.items()) if pair in tables and tables[pair][1] != key]
+    new_links, absent = [], []
+    for schema, child, parent, column in joins:
+        source, target = columns.get((schema, child, column)), columns.get((schema, parent, column))
+        if not source or not target or not target[1]:
+            absent.append(f"{child}.{column} to {parent}")
+        elif (source[0], target[1]) not in links:
+            new_links.append((source[0], target[1]))
+    return new_keys, new_links, absent
+
+
+def put(connection, new_keys, new_links):
+    """Write the keys and links in one transaction."""
+    with connection.transaction(), connection.cursor() as cursor:
+        cursor.executemany("UPDATE catalog_table SET pk = %s WHERE id = %s", [(key, one) for one, key in new_keys])
+        cursor.executemany("INSERT INTO column__semantic_fk (column_id, attribute_id, use_in_join_paths) VALUES (%s, %s, true) "
+                           "ON CONFLICT (column_id, attribute_id) DO UPDATE SET use_in_join_paths = true", new_links)
+
+
+def title(domain):
+    return domain.replace("_", " ").capitalize()
+
+
+def wanted_views(views, held, terms):
+    """The zones, worked queries and metrics of the declared views, each as the body its route takes; a metric sits on its table's term."""
+    zones, analyses, metrics = {}, {}, {}
+    for domain, view in views.items():
+        named = tables_of(view)
+        if gone := [".".join(pair) for pair in named if pair not in held]:
+            raise SystemExit(f"{domain}: AutoOntology holds no {', '.join(gone)}")
+        zones[title(domain)] = {"name": title(domain), "description": view["description"], "color": COLOR, "items": [held[pair][0] for pair in named]}
+        analyses[view["question"]] = {"name": view["question"], "description": f"{title(domain)}: {view['instructions']}", "sql": view["sql"]}
+        for name, metric in view["metrics"].items():
+            if name in metrics:
+                raise SystemExit(f"Two views name a metric {name}")
+            [(schema, table)] = re.findall(r"\bFROM\s+(\w+)\.(\w+)", metric["sql"])
+            if held[schema, table][0] not in terms:
+                raise SystemExit(f"{name}: AutoOntology has no term for {schema}.{table}: compile it first")
+            metrics[name] = {"name": name, "description": metric["description"], "expression": metric["sql"], "term_id": terms[held[schema, table][0]]}
+    return zones, analyses, metrics
+
+
+def present(cursor):
+    """The names AutoOntology holds, with what a view would change: zones {name: (id, description, table ids)}, analyses, metrics."""
+    cursor.execute("SELECT z.id, z.name, z.description, array_remove(array_agg(t.table_id), NULL) FROM zone z LEFT JOIN zone_target t ON t.zone_id = z.id GROUP BY z.id")
+    zones = {name: (one, text, set(items)) for one, name, text, items in cursor.fetchall()}
+    cursor.execute("SELECT a.id, a.name, a.description, q.sql_full_query FROM custom_analysis a LEFT JOIN custom_analysis__sql l ON l.analysis_id = a.id "
+                   "LEFT JOIN sql_query q ON q.id = l.sql_query_id")
+    analyses = {name: (one, text, sql) for one, name, text, sql in cursor.fetchall()}
+    cursor.execute("SELECT id, name, description, expression FROM sql_attribute")
+    metrics = {name: (one, text, sql) for one, name, text, sql in cursor.fetchall()}
+    return zones, analyses, metrics
+
+
+def stale(wanted, have):
+    """Each kind's bodies to send: {kind: [(id of the one to change or None, body)]}."""
+    zones, analyses, metrics = wanted
+    return {"zones": [(have[0].get(name, (None,))[0], body) for name, body in zones.items()
+                      if have[0].get(name, (None, None, None))[1:] != (body["description"], set(body["items"]))],
+            "custom-analyses": [(have[1].get(name, (None,))[0], body) for name, body in analyses.items()
+                                if have[1].get(name, (None, None, None))[1:] != (body["description"], body["sql"])],
+            "sql-attributes": [(have[2].get(name, (None,))[0], body) for name, body in metrics.items()
+                               if have[2].get(name, (None, None, None))[1:] != (body["description"], body["expression"])]}
+
+
+def owner(cursor, token):
+    """The user id of the token's owner, which creating a zone must name."""
+    cursor.execute('SELECT "referenceId" FROM frontend.apikey WHERE enabled AND start <> \'\' AND left(%s, length(start)) = start', (token,))
+    found = {one for one, in cursor.fetchall()}
+    if len(found) != 1:
+        raise SystemExit("AutoOntology does not know the saved token's owner: run `catalog-feed-apply.py token` again")
+    return found.pop()
+
+
+def send(site, kind, one, body, user):
+    """Create it, or change the one held."""
+    if one is None:
+        site.call("POST", f"/api/{kind}", body | ({"created_by": user} if kind == "zones" else {}))
+    else:
+        site.call("PATCH" if kind == "zones" else "PUT", f"/api/{kind}/{one}", body)
+
+
+def backup(env, container):
+    """A whole copy of AutoOntology's own database, in a private folder."""
+    BACKUPS.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = BACKUPS / f"database-{datetime.now():%Y-%m-%d-%H%M%S}.dump"
+    try:
+        with open(path, "xb") as file:
+            path.chmod(0o600)
+            subprocess.run(["docker", "exec", container, "pg_dump", "-Fc", "-U", env["POSTGRES_USER"], env["POSTGRES_DATABASE"]],
+                           stdout=file, stderr=subprocess.DEVNULL, timeout=300, check=True)
+    except (OSError, subprocess.SubprocessError):
+        path.unlink(missing_ok=True)
+        raise SystemExit("AutoOntology's database could not be backed up; nothing was written") from None
+    return path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=("check", "apply"))
+    parser.add_argument("--auto-env", required=True, type=Path)
+    parser.add_argument("--reader-env", type=Path, default=Path.home() / ".local/share/edgartools/auto-ontology/reader.env")
+    parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
+    parser.add_argument("--url", default="http://127.0.0.1:3000")
+    parser.add_argument("--container", default="postgres", help="The container of AutoOntology's own database")
+    args = parser.parse_args(argv)
+    from bezalel.rules import files, inventory
+
+    feed, readers, verify = loaded("catalog-feed-apply"), loaded("catalog-readers"), loaded("catalog-auto-verify")
+    try:
+        declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
+        env = readers.load_env(args.auto_env.expanduser())
+        [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
+        engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
+        pairs = declared_joins(inventory.build()["datasets"], declared["semantic_joins"])
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            measured = list(pool.map(lambda each: measure(engine, args.schema, *each), pairs))
+        joins = [(args.schema, child, parent, found[0]) for (child, parent, _), found in zip(pairs, measured) if found[0]]
+        refused = [f"{child} to {parent}: {why} ({hits} of {rows} rows)" for (child, parent, _), (column, why, rows, hits) in zip(pairs, measured) if not column]
+
+        def state():
+            with verify.application(env) as own, own.cursor() as cursor:
+                held = catalog(cursor, engine.url.database)
+                enforced = keys(engine, sorted({schema for schema, _ in held[0]}))
+                cursor.execute("SELECT c.table_id, MIN(r.term_id) FROM catalog_column c JOIN column__has_attribute h ON h.column_id = c.id "
+                               "JOIN column_attribute__term r ON r.attribute_id = h.attribute_id GROUP BY c.table_id")
+                wanted = wanted_views(declared["semantic_views"], held[0], dict(cursor.fetchall()))
+                return lacking(held, enforced, joins), stale(wanted, present(cursor))
+
+        (new_keys, new_links, absent), bodies = state()
+        if args.command == "apply":
+            if not feed.TOKEN.exists():
+                sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+            token = feed.TOKEN.read_text().strip()
+            site = feed.Site(args.url, token)
+            with verify.application(env) as own, own.cursor() as cursor:
+                user = owner(cursor, token)
+            print(f"Backup: {backup(env, args.container)}", file=sys.stderr)
+            with verify.application(env, writes=True) as own:
+                put(own, new_keys, new_links)
+            for kind, each in bodies.items():
+                for one, body in each:
+                    send(site, kind, one, body, user)
+            (new_keys, new_links, absent), bodies = state()
+    except feed.Refused as error:
+        sys.exit(f"Stopped: {error}")
+    except Exception as error:  # a driver's message can hold the address
+        sys.exit(f"Stopped ({type(error).__name__})")
+    left = {"keys_missing": len(new_keys), "joins_borne_out": len(joins), "joins_missing": len(new_links) + len(absent), "joins_refused": refused,
+            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}}
+    print(json.dumps(left, indent=2))
+    return 1 if any(left[each] for each in left if each.endswith("_missing")) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

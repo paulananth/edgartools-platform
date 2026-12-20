@@ -96,15 +96,16 @@ def silver_specs(folder: Path, strict: bool = False) -> dict[str, dict]:
 
 
 def landed(value) -> set[str]:
-    """The silver tables a source's targets land, wherever they sit in its steps: a `land: {silver: <table>}` entry as written, or
-    a `silver.land` step as the loader reads it (`input.keys.silver`)."""
+    """The silver tables a source's targets land, wherever they sit in its steps: a `land: {silver: <table>}` entry as written, a
+    `derive: {reads: <table>, silver: <table>}` entry that builds one from another table, or either as
+    the loader reads it, a `silver.land` or `silver.derive` step (`input.keys.silver`)."""
     found: set[str] = set()
     if isinstance(value, dict):
-        land = value.get("land")
-        if isinstance(land, dict) and isinstance(land.get("silver"), str):
-            found.add(land["silver"])
+        for entry in (value.get("land"), value.get("derive")):
+            if isinstance(entry, dict) and isinstance(entry.get("silver"), str):
+                found.add(entry["silver"])
         keys = (value.get("input") or {}).get("keys") if isinstance(value.get("input"), dict) else None
-        if value.get("operation") == "silver.land" and isinstance(keys, dict) and isinstance(keys.get("silver"), str):
+        if value.get("operation") in ("silver.land", "silver.derive") and isinstance(keys, dict) and isinstance(keys.get("silver"), str):
             found.add(keys["silver"])
         for inner in value.values():
             found |= landed(inner)

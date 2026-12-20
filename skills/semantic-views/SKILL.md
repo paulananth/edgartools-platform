@@ -1,63 +1,70 @@
 ---
 name: semantic-views
-description: Draft, certify, and deploy an Explore-only Snowflake semantic view for one Gold fact grain. Use when creating OSSIE YAML, verified queries, AutoOntology examples, SYSTEM$CREATE_SEMANTIC_VIEW_FROM_OSSIE_YAML, dimensions, joins, facts, metrics, or Cortex Analyst questions.
+description: Build the semantic views in AutoOntology, one per business domain, with the keys and joins a data profile bears out. Use when adding or changing a domain's tables, metrics, instructions or worked query, when AutoOntology joins tables wrongly or not at all, or when its primary keys or joins are missing.
 ---
 
-# Snowflake semantic views
+# Semantic views in AutoOntology
 
-A Semantic View is an Explore-only question contract for one Gold fact grain. It is not a physical denormalized table and not an input to a Trading Decision. Read `CONTEXT.md`, ADR 0017 (`docs/adr/0017-semantic-view-is-explore-only.md`), [data modeling](../data-modeling/SKILL.md), and [Snowflake operations](../aws-snowflake-operations/SKILL.md) first.
+A Semantic View is what AutoOntology is told about one business domain: its tables, how they join, its metrics, and the rules an answer must keep. It explores; it is not an input to a Trading Decision. Read `CONTEXT.md` first; [auto-ontology](../auto-ontology/SKILL.md) owns the server, its sources and its descriptions.
 
-The fact's measures keep the additivity the design declared (semi-additive and non-additive measures are not summed across the wrong dimension): [DIMENSIONAL.md](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure).
+## How AutoOntology holds several domains
 
-## The four objects
+It holds **one model for a database**, and every question searches all of it. A view is made of these parts:
 
-| Object | Comes from | Rule |
+| Part | Held as | Read when answering |
 |---|---|---|
-| Dimension | Gold-approved MDM master, or gold-approved RDM code set | An RDM Dimension names its approved code-set version. A date is a Dimension with a time meaning. |
-| Join | The fact grain's named link to one Dimension | Must not multiply the grain. Two Joins may reach the same Dimension when each names a different role. Use the time scope that Gold table already declares. Stop if it declares none. |
-| Fact | That one Gold table | Row-level amount, quantity, date, or link key. Never a copied MDM or RDM field, and never Silver. |
-| Metric | An aggregation over those facts | Qualify it by its logical table. `SUM(orders.total_amount)` deploys. `SUM(TOTAL_AMOUNT)` is rejected. |
+| The domain's tables; an MDM or RDM table is in every domain that uses it | A zone, which only groups tables for browsing: it limits neither a question nor a person | No |
+| Metrics | A SQL attribute on the term of the metric's table | Yes |
+| Instructions, and a worked query that names masters and codes | A custom analysis | Yes |
+| Primary keys and joins | One set for the model, shared by every view | Yes |
 
-Descriptions and synonyms are words on these objects, not a fifth object. A Join is not an MDM relationship. MDM may be the evidence for the link.
+So a domain's rules go in its instructions and metrics, never in the hope that its zone keeps another domain out.
 
-## Choose the tool
+## The profile feeds the keys and joins
 
-| Job | Tool | Do not |
-|---|---|---|
-| Draft the four objects from the approved Gold tables | AutoOntology | Scan unapproved tables, or hand-write the first model |
-| Certify the model | A person | Treat AutoOntology output, or a passing question test, as certification |
-| Deploy | `SYSTEM$CREATE_SEMANTIC_VIEW_FROM_OSSIE_YAML` | Query through AutoOntology after deploy |
-| Ask questions | Snowflake-managed MCP `CORTEX_ANALYST_MESSAGE` | Expose `SYSTEM_EXECUTE_SQL` on that server, or bind the view into the Agent Decision Surface |
+**Claim no key or join the data does not bear out.** A spec's parent says which tables belong together, not which column joins them: a key column of the same name can be the child's own line number, and a join on it finds almost nothing without an error. The script measures each declared join on the store AutoOntology reads, every time it runs:
 
-Binding a certified view version into the Agent Decision Surface is a separate decision. This skill does not perform it.
+| Claim | Borne out when |
+|---|---|
+| Primary key | The store enforces it |
+| Join to a parent | The smallest part of the parent's key that is unique in the parent and that at least nine in ten of the child's rows find |
 
-## Deploy
+It refuses a join, and says why, when the child holds no row, when no part of the key is both unique and found, or when it takes several columns, since AutoOntology's link holds one. A refusal is a finding: correct the query that assumed the join, not the bar.
 
-1. Name the question, the one Gold fact table, its grain, its declared time scope, the Dimensions, the Joins, and the reader role. Stop if the grain, key, or time scope is unknown.
-2. Inspect those tables read-only. Keep exact types: integers are `BIGINT`; decimals are `NUMBER(precision, scale)`. Never print secrets or raw rows.
-3. Draft Ossie YAML version `0.1.1`. Each field and metric needs a `SNOWFLAKE` expression. Other dialects are silently skipped. A person certifies it against this contract.
-4. Prove the certified YAML on a disposable database and invented rows. Read the procedure result, then drop that database.
-5. Deploy only to the approved schema. The view name comes from the YAML `name`. Replacement preserves grants. Grant only the approved reader role and read the grants back.
-6. Point the MCP Analyst tool at that view. Compare generated SQL and results with an independent expected answer. A match does not certify the view and does not bind it for a Trading Decision.
-7. Save reviewed question-SQL pairs as verified queries. A synonym or metric change needs the YAML certified again.
+**A lookup with a filter is not a link.** An MDM identifier is found by its `namespace` and value, a code by its `code_set` and code. A link cannot hold the filter, so the domain's worked query shows it.
 
-## Hard stops
+AutoOntology reads PostgreSQL keys from a view that hides them from a login that only selects, so an import finds none and clears any it held. Never widen the reader's rights for it.
 
-- No Silver query, no second fact grain, and no Join that multiplies facts.
-- No production deploy without the named schema, role, and person-certified YAML.
-- No `ACCOUNTADMIN`, broad grants, credential-bearing SQL, or secrets in the YAML, prompts, logs, or verified queries.
-- No claim of correctness from the procedure message alone.
-- Dev Snowflake is decommissioned. Name the production connection explicitly.
+## Declare a domain
 
-## Examples and verified queries
+`semantic_views` in the ark's part of `destination/ontology/semantic-views.yaml`; a join between two silver tables that no spec declares as parent and child goes in `semantic_joins`.
 
-A verified query is a question and its SQL. Create both in AutoOntology with the draft model. Do not give AutoOntology a Gold connection.
+| Key | Write |
+|---|---|
+| `instructions` | What makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat |
+| `question`, `sql` | One business question and its full query, with the MDM and RDM lookups the domain needs. The view's tables are the ones its SQL names |
+| `metrics` | A name no other view uses, a description that names the filters it needs, and one `SELECT <aggregate> FROM <table>`. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): never sum a ratio, nor a balance over time |
 
-1. Write one example question per Dimension role, Join, Metric, and refused case. Name the fact grain in the question.
-2. Keep the question and the SQL that uses the certified objects. That pair is the verified query.
-3. A changed synonym or metric invalidates the pair. Certify it again.
-4. After deploy, add those same question-and-SQL pairs to the semantic view. AutoOntology authors them. It is not the serving question path.
+Write standard SQL on the silver, MDM and RDM tables. Use only Certified silver tables, and never a masked column: AutoOntology returns the SQL to its readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
+
+## Put it in, and check it
+
+From a checkout with the rules assembled:
+
+```sh
+export PYTHONPATH=.
+views() { uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this skill's folder>/scripts/semantic_views.py "$@" --auto-env ../auto-ontology/.env; }
+views check    # changes nothing
+views apply    # backs up AutoOntology's database, adds what is missing, reads it back
+```
+
+1. `check`. Read every refused join.
+2. Prove the [embedding model](../model-gateway/SKILL.md#serve-the-embedding-model-on-this-machine) answers: each metric and query is embedded.
+3. `apply`, on the operator's word for a live server. It needs the feed's saved token. A second `apply` adds nothing.
+4. **Ask a question of each changed domain** and compare the answer with the same figure computed straight from the store. A view that reads back proves the write, not the answer.
+
+Run `apply` again after every sync: an import clears the keys. It removes nothing, so a metric, query or zone dropped or renamed in the declaration is deleted in AutoOntology by hand. To undo a run, restore the backup it names into AutoOntology's own database.
 
 ## Completion
 
-The certified model, deployed view, grants, and question tests name the same Explore-only view. The Agent Decision Surface is unchanged. Open gaps stay explicit.
+`check` exits 0, each refused join is explained, and a question in each changed domain matches the store. Name each domain that stops short.

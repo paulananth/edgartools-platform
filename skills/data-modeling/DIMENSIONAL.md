@@ -113,8 +113,8 @@ business date falling inside one version's validity, and prove one version per f
 
 Two facts are never joined to each other. Aggregate each to the grain of the shared conformed dimensions, then combine
 the two results by those dimensions. A measure that appears in two facts is conformed: one definition, one unit. A
-question that needs two facts at different grains is two queries and a join of their aggregates; a semantic view over
-one fact ([semantic-views](../semantic-views/SKILL.md)) does not do this for you.
+question that needs two facts at different grains is two queries and a join of their aggregates; a semantic view
+([semantic-views](../semantic-views/SKILL.md)) does not do this for you.
 
 ## Proving a Gold model
 
@@ -170,7 +170,7 @@ mirror replication and access:
 
 The decision is the handoff, as in GOLD.md: the design (bus matrix, grain sentences, dimension roles, additivity per
 measure, history type per dimension) goes to the operator; dbt and the target are
-[aws-snowflake-operations](../aws-snowflake-operations/SKILL.md); a certified question is
+[aws-snowflake-operations](../aws-snowflake-operations/SKILL.md); a question contract for AutoOntology is
 [semantic-views](../semantic-views/SKILL.md).
 
 ## Examples

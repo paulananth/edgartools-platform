@@ -65,7 +65,7 @@ The owner login is the hosted store's `owner.env` in the private configuration f
 another). The sync provisions the reader, recreates the web application and backend, saves the connection with the tables to skip
 ([catalog-scope.py](scripts/catalog-scope.py)), then recreates the ingestion service, which imports as it starts and removes the skipped tables it held.
 The tables to skip are fixed until the next sync: sync again when a database gains an extension, and after a `POST /ingest/delete`, which
-deletes the saved connection too, so the next import reads everything. The import samples every column again, so run `feed` after a sync: it clears the CUSIP samples. Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to select alternative private
+deletes the saved connection too, so the next import reads everything. The import samples every column again and clears the primary keys, so after a sync run `feed`, which clears the CUSIP samples, and [`semantic_views.py apply`](../semantic-views/SKILL.md#put-it-in-and-check-it). Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to select alternative private
 deployment paths. The owner file is used only by provisioning; AutoOntology receives only the dedicated reader URLs. The
 sync recreates the three application containers with the existing images, preserving volumes, source stores and other
 containers. Check the configured database host port against the existing application Postgres container before running it. The import and the feed embed every text, so first prove the embedding model answers ([its check](../model-gateway/SKILL.md#serve-the-embedding-model-on-this-machine)).
@@ -119,7 +119,7 @@ before relying on it (`main` is no release pin).
 
 ## Check a running AutoOntology
 
-Asked whether AutoOntology is up to date, connected or ready, run all four from a checkout with the rules assembled. They are
+Asked whether AutoOntology is up to date, connected or ready, run all five from a checkout with the rules assembled. They are
 independent, so run them at once. None needs the operator's word: they change nothing.
 `status` reads with the saved token, which only the operator can renew (`token`), and knows the pending edits of this machine only.
 
@@ -127,16 +127,14 @@ independent, so run them at once. None needs the operator's word: they change no
 |---|---|---|
 | Does it hold every table and column, searchable, from the approved login? | `catalog-auto-verify.py` ([arguments](#source-scope-and-repeatable-sync)) | exit 0 |
 | Does its search use the model that made its vectors? | `embedding.py check` for both containers ([model-gateway](../model-gateway/SKILL.md#serve-the-embedding-model-on-this-machine)) | `PASS` |
-| Are our definitions in it, and can a question join each table to its parent? | `catalog-feed-apply.py status --schema <schema>` ([how to run it](#feed-definitions-what-an-insight-claims)) | exit 0 |
+| Are our definitions in it? | `catalog-feed-apply.py status --schema <schema>` ([how to run it](#feed-definitions-what-an-insight-claims)) | exit 0 |
+| Does it hold our keys, joins, metrics and worked queries? | [`semantic_views.py check`](../semantic-views/SKILL.md#put-it-in-and-check-it) | exit 0 |
 | Can an agent connect? | `mcp-server.py check`, then the signed-in agent's `check_readiness` ([set up the MCP server](#set-up-the-mcp-server)) | `PASS`, and ready |
 
-Report the four answers separately, each with its numbers; "connected" alone hides which one is meant. A complete import says nothing about joins.
+Report the five answers separately, each with its numbers; "connected" alone hides which one is meant. A complete import says nothing about joins.
 
-**Reading `status`.** `joins_missing` names each table whose spec declares a parent (`master_through`) that AutoOntology has no usable
-join to: a question across the two cannot be trusted. Only links AutoOntology uses in its join paths count. It infers them itself,
-so a join it holds is a proposal, and a declared one can be missing though both tables hold rows. `status` looks for a link
-from the child to its parent, not at which columns it uses. `tables_no_join_reaches` counts every table alone, declared or not; a control table belongs there, so it is a figure to
-explain, not a failure. A table outside the Certified ones keeps the model's own text, and `definitions_out_of_date` does not count it.
+**Reading `status`.** A table outside the Certified ones keeps the model's own text, and `definitions_out_of_date` does not count it.
+AutoOntology infers joins itself, so one it holds that we did not declare is a proposal.
 
 ## Set up the MCP server
 
@@ -216,7 +214,7 @@ export PYTHONPATH=.; run() { uv run --no-project --with pyyaml python <this skil
 run token                    # the operator, in their own terminal: signs in at hidden prompts, saves a 7-day token privately
 run feed --schema <schema>   # backs up, writes the definitions, reads them back
 run restore <backup>         # puts a backup's descriptions back
-run status --schema <schema> # changes nothing: what is out of date or not joined
+run status --schema <schema> # changes nothing: what is out of date
 ```
 
 - **Get the operator's word before `feed` or `restore` on a live target.** Each first clears the samples of every
@@ -235,7 +233,7 @@ run status --schema <schema> # changes nothing: what is out of date or not joine
 **What the feed writes:** for each Certified table in the schema, its own and its columns' descriptions where the inventory defines
 them, whether or not a term carries the column; each term of that table alone (two terms of one table get the same definition); and each attribute of its columns, also
 inside a term that spans several tables, whose own description stays. **What it leaves alone:** a table that is not Certified, the MDM
-and RDM tables (the inventory defines none), and a column no term carries gains no attribute. Links, keys and measures are no part of it.
+and RDM tables (the inventory defines none), and a column no term carries gains no attribute. Keys, joins and metrics are the [semantic-views](../semantic-views/SKILL.md) skill's.
 
 **Plan only** (no request), from a saved native export; the report names every table and column left out:
 

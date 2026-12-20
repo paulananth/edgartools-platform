@@ -25,7 +25,7 @@ approved mirror and writes Gold views to the destination `gold` names in
 needs the operator's approval of its exact database and schema; an existing
 database, example name or control-schema location is not that approval. Execution follows
 [aws-snowflake-operations](../aws-snowflake-operations/SKILL.md). A question
-contract on one built fact is
+contract for AutoOntology is
 [semantic-views](../semantic-views/SKILL.md).
 
 ## Choose the technique
@@ -61,9 +61,8 @@ The Gold modeling method below applies when transformations are needed.
   second copy. RDM code-set dimensions retain their approved version; date
   dimensions retain their declared business-time or recorded-time role.
 - An entity dimension view is an ordinary SQL view, not a Snowflake Semantic
-  View. A Semantic View is the separately certified question contract over
-  one Gold fact grain and its dimensions; apply
-  [semantic-views](../semantic-views/SKILL.md) for that later stage. A dimension
+  View. A Semantic View is AutoOntology's question contract for one business
+  domain ([semantic-views](../semantic-views/SKILL.md)). A dimension
   view alone does not certify questions or authorize another consumer source.
 - The one generator (`bezalel/gold/views.py`) is driven by those entries. Adding a domain or entity changes configuration
   and its grain, key and join tests, not a copied domain-specific implementation.
@@ -91,7 +90,7 @@ mirror of that store.
 
 | Technique | Shape | On this platform |
 |---|---|---|
-| Conformed dimensional bus (Kimball) | One fact per grain. Dimensions shared across facts. | The Gold model of record. A semantic view is already one fact grain, its dimensions, and joins that preserve that grain. |
+| Conformed dimensional bus (Kimball) | One fact per grain. Dimensions shared across facts. | The Gold model of record. |
 | Corporate information factory (Inmon) | A normalized integrated core, then dependent marts. | The core is MDM, RDM and silver. The mirror is its read-only copy. Gold is the mart layer. |
 | Data Vault | Hubs for business keys, links for relationships, satellites for described history. | Identity, the cross-reference, relationships and silver values already play those parts. A vault in Gold would master a second time. |
 | Anchor modeling | One table per attribute, with its own history (sixth normal form). | Attribute history already lives on master versions and code-set versions. |
@@ -269,7 +268,6 @@ rows the key would drop or multiply (zero, or the operator decides).
   history itself stays in MDM; Gold reads it.
 - **Time scope is the scope already decided for the exposure entry**
   (current, or approved history). The Gold table declares that same scope.
-  A table with no declared scope is not a semantic-view source.
 - **Integers are `BIGINT`. Decimals are exact `NUMBER(precision, scale)`**,
   with precision and scale taken from the profiled maximum and room for a
   wider value. A float is not a Gold type.
@@ -302,10 +300,8 @@ slowly changing history, late and missing keys, drilling across, and the proofs 
 ## Hand off
 
 The decision is the handoff. dbt implementation and the warehouse target are
-[aws-snowflake-operations](../aws-snowflake-operations/SKILL.md). A certified
-question on one of those facts is
-[semantic-views](../semantic-views/SKILL.md): one fact, joins that preserve
-its grain, no silver query. A missing exposure approval stops the build and
+[aws-snowflake-operations](../aws-snowflake-operations/SKILL.md). A question
+contract for AutoOntology is [semantic-views](../semantic-views/SKILL.md). A missing exposure approval stops the build and
 returns to [Final exposable tables](../data-platform/FINAL-TABLES.md).
 
 ## Examples
@@ -359,4 +355,4 @@ already live on the Company master.
 
 A wide table that places `company_measure` beside `thirteenf_holding`, or an
 activity stream that appends both, mixes a fiscal-year snapshot with a
-holding event. Each stays a fact. A semantic view then takes one of them.
+holding event. Each stays a fact.

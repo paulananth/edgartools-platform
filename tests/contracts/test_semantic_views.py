@@ -1,0 +1,161 @@
+"""The semantic views put into AutoOntology: only a key and a join the data bears out, and each view complete."""
+import importlib.util
+import re
+from pathlib import Path
+
+import pytest
+import sqlalchemy as sa
+
+from bezalel.rules import files, inventory
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("semantic_views", ROOT / "skills/semantic-views/scripts/semantic_views.py")
+views = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(views)
+
+
+@pytest.fixture
+def store(tmp_path):
+    """Invented visits (key: visit, row) and beds whose `row` is the bed's own line."""
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'store.db'}")
+
+    def holding(parents, children):
+        with engine.begin() as made:
+            made.exec_driver_sql('CREATE TABLE visit (visit TEXT, "row" BIGINT, PRIMARY KEY (visit, "row"))')
+            made.exec_driver_sql('CREATE TABLE bed (visit TEXT, "row" BIGINT)')
+            for table, rows in (("visit", parents), ("bed", children)):
+                for row in rows:
+                    made.exec_driver_sql(f"INSERT INTO {table} VALUES (?, ?)", row)
+        return views.measure(engine, None, "bed", "visit", ["visit", "row"])
+    return holding
+
+
+def test_a_join_uses_the_column_the_rows_find_and_not_the_childs_own_line_number(store):
+    column, why, rows, found = store([("a", 1), ("b", 2), ("c", 3)], [("a", 1), ("a", 7), ("b", 8), ("c", 9)])
+    assert (column, why, rows, found) == ("visit", None, 4, 4)
+
+
+def test_a_join_to_a_column_that_repeats_in_the_parent_is_refused(store):
+    column, why, _, _ = store([("a", 1), ("a", 2)], [("a", 5), ("a", 6)])
+    assert column is None and "unique" in why
+
+
+def test_a_join_most_rows_do_not_find_is_refused_with_its_count(store):
+    assert store([("a", 1)], [("a", 1)] + [("z", 9)] * 4) == (None, "no part of the parent's key is unique and found", 5, 1)
+
+
+def test_a_join_of_several_columns_is_refused(store):
+    both = [("a", 1), ("a", 2), ("b", 1), ("b", 2)]
+    assert store(both, both) == (None, "the join needs several columns, and AutoOntology's link holds one", 4, 4)
+
+
+def test_an_empty_child_proves_no_join(store):
+    assert store([("a", 1)], [])[:2] == (None, "the child holds no row")
+
+
+def test_a_composite_key_is_read_from_the_store_in_its_order(tmp_path):
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'keys.db'}")
+    with engine.begin() as made:
+        made.exec_driver_sql("CREATE TABLE stay (ward TEXT, night BIGINT, note TEXT, PRIMARY KEY (night, ward))")
+        made.exec_driver_sql("CREATE TABLE loose (note TEXT)")
+    assert views.keys(engine, [None]) == {(None, "stay"): ["night", "ward"]}
+
+
+TABLES = {("silver", "visit"): ("t-visit", ["visit"]), ("silver", "bed"): ("t-bed", [])}
+COLUMNS = {("silver", "visit", "visit"): ("c-visit", "a-visit"), ("silver", "bed", "visit"): ("c-bed", "a-bed")}
+
+
+def test_only_the_missing_key_and_link_are_written():
+    key = {("silver", "visit"): ["visit"], ("silver", "bed"): ["visit", "row"], ("silver", "not_imported"): ["x"]}
+    join = [("silver", "bed", "visit", "visit")]
+    assert views.lacking((TABLES, COLUMNS, set()), key, join) == ([("t-bed", ["visit", "row"])], [("c-bed", "a-visit")], [])
+    assert views.lacking((TABLES, COLUMNS, {("c-bed", "a-visit")}), key, join)[1] == []
+
+
+def test_a_join_to_a_column_no_attribute_stands_for_is_named():
+    columns = COLUMNS | {("silver", "visit", "visit"): ("c-visit", None)}
+    assert views.lacking((TABLES, columns, set()), {}, [("silver", "bed", "visit", "visit")]) == ([], [], ["bed.visit to visit"])
+
+
+DECLARED = {"ward_stays": {"description": "Stays.", "instructions": "Filter one night.", "question": "Which wards are full?",
+                           "sql": "SELECT 1 FROM silver.bed b JOIN silver.visit v ON v.visit = b.visit",
+                           "metrics": {"beds": {"description": "Beds.", "sql": "SELECT COUNT(*) FROM silver.bed"}}}}
+
+
+def test_a_view_is_a_zone_of_its_tables_a_worked_query_and_metrics_on_their_tables_term():
+    zones, analyses, metrics = wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
+    assert zones["Ward stays"]["items"] == ["t-bed", "t-visit"]
+    assert analyses["Which wards are full?"]["description"] == "Ward stays: Filter one night."
+    assert metrics["beds"]["term_id"] == "term-bed"
+    sent = views.stale(wanted, ({}, {}, {}))
+    assert {kind: [one for one, _ in each] for kind, each in sent.items()} == {"zones": [None], "custom-analyses": [None], "sql-attributes": [None]}
+
+
+def test_what_autoontology_holds_is_not_sent_again_and_a_changed_metric_replaces_its_own():
+    wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
+    held = ({"Ward stays": ("z", "Stays.", {"t-bed", "t-visit"})},
+            {"Which wards are full?": ("q", "Ward stays: Filter one night.", DECLARED["ward_stays"]["sql"])},
+            {"beds": ("m", "Beds.", "SELECT COUNT(ward) FROM silver.bed")})
+    sent = views.stale(wanted, held)
+    assert (sent["zones"], sent["custom-analyses"], [one for one, _ in sent["sql-attributes"]]) == ([], [], ["m"])
+
+
+def test_a_view_of_a_table_autoontology_does_not_hold_is_refused():
+    with pytest.raises(SystemExit, match="silver.visit"):
+        views.wanted_views(DECLARED, {("silver", "bed"): ("t-bed", [])}, {"t-bed": "term-bed"})
+
+
+class Keys:
+    """AutoOntology's own database, answering the owners of the tokens that start as asked."""
+
+    def __init__(self, *owners):
+        self.owners = owners
+
+    def execute(self, statement, values):
+        pass
+
+    def fetchall(self):
+        return [(each,) for each in self.owners]
+
+
+@pytest.mark.parametrize("owners", [(), ("ann", "bo")])
+def test_a_token_without_one_owner_stops_the_run(owners):
+    assert views.owner(Keys("ann", "ann"), "invented") == "ann"
+    with pytest.raises(SystemExit, match="owner"):
+        views.owner(Keys(*owners), "invented")
+
+
+def test_only_a_new_zone_names_its_creator_and_a_held_one_is_changed_in_place():
+    sent = []
+    site = type("Site", (), {"call": lambda self, *each: sent.append(each)})()
+    for kind, one in (("zones", None), ("zones", "z"), ("sql-attributes", None), ("sql-attributes", "m")):
+        views.send(site, kind, one, {"name": "n"}, "ann")
+    assert sent == [("POST", "/api/zones", {"name": "n", "created_by": "ann"}), ("PATCH", "/api/zones/z", {"name": "n"}),
+                    ("POST", "/api/sql-attributes", {"name": "n"}), ("PUT", "/api/sql-attributes/m", {"name": "n"})]
+
+
+def test_a_backup_that_fails_leaves_no_file_and_stops(tmp_path, monkeypatch):
+    monkeypatch.setattr(views, "BACKUPS", tmp_path)
+    monkeypatch.setenv("PATH", str(tmp_path))  # no container engine to ask
+    with pytest.raises(SystemExit, match="nothing was written"):
+        views.backup({"POSTGRES_USER": "u", "POSTGRES_DATABASE": "d"}, "none")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_metric_on_a_table_with_no_term_is_named():
+    with pytest.raises(SystemExit, match="no term for silver.bed"):
+        views.wanted_views(DECLARED, TABLES, {})
+
+
+def test_each_declared_view_reads_only_certified_silver_and_no_masked_column():
+    declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_views"]
+    datasets = inventory.build()["datasets"]
+    certified = {table for dataset in datasets for table in (dataset["certified"] or {}).get("tables", [])}
+    masked = {(table["name"], column["name"]) for dataset in datasets for table in dataset["tables"] for column in table["columns"]
+              if column["sensitivity"] != "none"}
+    assert declared and ("thirteenf_holding", "cusip") in masked
+    for view in declared.values():
+        silver = {table for schema, table in views.tables_of(view) if schema == "silver"}
+        assert silver - {"master_binding"} <= certified  # the binding is the engine's own table
+        texts = " ".join([view["sql"], *(metric["sql"] for metric in view["metrics"].values())])
+        assert not [column for table, column in masked if table in silver and re.search(rf"\b{column}\b", texts, re.IGNORECASE)]
