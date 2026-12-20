@@ -71,7 +71,7 @@ jobs:
           docker run --rm --entrypoint sh "${IMAGE}:loader-sha-${{ steps.names.outputs.commit }}" -c \
             'set -e; test "$(cat /app/COMMIT)" = "${{ steps.names.outputs.commit }}"; bezalel --help >/dev/null
              python -c "import source_contract, psycopg2, boto3, snowflake.connector, bezalel.mdm.raw_capture, bezalel.rules.files, bezalel.workers"
-             cd /app/skills/data-operations/scripts; python readiness.py --list >/dev/null; python load_jobs.py --list >/dev/null
+             cd /app/skills/data-operations/scripts; python readiness.py --list >/dev/null; CAPTURES="$(mktemp -d)" python load_jobs.py --list >/dev/null
              ps -o pid= -p 1 >/dev/null; pgrep -f . >/dev/null'
 
       # Every silver build the image carries is checked by its engine, and each is evaluated through `Derivation`.

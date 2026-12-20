@@ -22,7 +22,7 @@ lanes and drain. It decides none of them.
 Each subpipeline is the same resumable `load` command, run again until it finishes (a stopped attempt names why in its log and
 the next carries on from where it stopped). The load stops at the first subpipeline that does not finish in its attempts.
 STORES (default the configuration folder's hosted/, `bezalel.config_home`) is the stores folder, whose worker.env holds the logins; CAPTURES
-(a folder, or s3://bucket/prefix, read where it is) and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
+(required: a folder, or s3://bucket/prefix, read where it is) and LOGS name the captured files and the logs; RUN names the run's state and log files, never a load's inputs (the
 capture runs are the load jobs file's `capture_label`). The machine stays awake for all the load jobs
 (a sleep drops a hosted connection). Run it from the checkout whose code should load.
 """
@@ -61,7 +61,7 @@ ROOT = Path(os.environ.get("ROOT") or Path(__file__).resolve().parents[3])
 RULES = Path(os.environ.get("BEZALEL_RULES_ROOT") or ROOT / "install" / "rules")
 HOME = Path.home()
 STORES = Path(os.environ.get("STORES") or config_home(HOME) / "hosted")
-CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix
+CAPTURES = capture_folders.CAPTURES  # a folder, or s3://bucket/prefix; given, never assumed
 LOGS = Path(os.environ.get("LOGS") or HOME / ".local/share/edgartools/load-logs")
 RUN = os.environ.get("RUN", "fresh-v1")
 DOCUMENTS = "LOAD_DOCUMENTS"  # set by `--documents`: the file names this load takes, comma-separated, and no other
@@ -132,6 +132,13 @@ def resolve_input(subpipeline: dict, sources: Path) -> dict:
     return {**subpipeline, "deliveries": deliveries, "minutes": subpipeline["minutes"] * len(deliveries)}
 
 
+def captures() -> str:
+    """The captures place the load was given; a load with none stops before it reads anything."""
+    if not CAPTURES:
+        raise SystemExit("CAPTURES is not set: name the captures place, a folder or s3://bucket/prefix")
+    return str(CAPTURES)
+
+
 def held_deliveries(subpipeline: dict, name: str, entry: dict) -> list[tuple[str, dict]]:
     """An input's deliveries, by name: the input itself, or one a folder its pattern finds, named after that folder, with the
     facts and revision the folder states over the input's facts; the input's `revision` is a floor under each folder's own, raised when a rule change makes a delivery's records differ from what the store holds. `newest: true` takes the last folder by name alone, for
@@ -146,7 +153,7 @@ def held_deliveries(subpipeline: dict, name: str, entry: dict) -> list[tuple[str
     return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
                                           **({"revision": max(stated.get("revision", floor), floor or 0)}
                                              if "revision" in stated or floor is not None else {})})
-            for folder, stated in found(str(CAPTURES), entry["folders"])[-1 if entry.get("newest") else 0:]
+            for folder, stated in found(captures(), entry["folders"])[-1 if entry.get("newest") else 0:]
             if PurePosixPath(folder).name not in entry.get("except", ())]
 
 
@@ -186,7 +193,7 @@ def holding(name: str, found: list[dict], documents: list[str]) -> list[dict]:
     for at in reversed(range(len(found))):
         if not wanted:
             break
-        held = capture_folders.listed(str(CAPTURES), found[at]["capture"])
+        held = capture_folders.listed(captures(), found[at]["capture"])
         here = sorted(one for one in wanted if one in held)
         if here:
             taken_from[at], wanted = here, wanted - set(here)
@@ -1615,7 +1622,7 @@ def worker_budget(subpipelines: list[dict], capacity: str = "local") -> dict:
 
 def capture_of(subpipeline: dict) -> str:
     """The subpipeline's capture folder under the captures folder, which a load reads where it is: on this disk or in S3."""
-    return f"{str(CAPTURES).rstrip('/')}/{subpipeline['capture']}"
+    return f"{captures().rstrip('/')}/{subpipeline['capture']}"
 
 
 def arguments(subpipeline: dict) -> list[str]:
@@ -1672,7 +1679,7 @@ def prerequisites(subpipeline: dict, env: dict, today: datetime | None = None) -
 
 def prerequisite_one(delivery: dict, env: dict) -> str:
     """Whether the delivery's captured folder is complete (it holds its receipts). A prerequisite check only looks that up: it reads no document and asks no store."""
-    store = capture_folders.located(CAPTURES)
+    store = capture_folders.located(captures())
     return "capture folder found" if capture_folders.RECEIPTS in store.files(delivery["capture"]) else "capture folder missing"
 
 

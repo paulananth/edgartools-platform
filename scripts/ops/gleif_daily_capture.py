@@ -106,7 +106,8 @@ def gleif_requests(*, before_request: Callable[[], None] = lambda: None) -> tupl
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checklist", action="store_true", help="print the newest daily folder and the listing; send no request")
-    parser.add_argument("--captures", default=capture_folders.CAPTURES, help="the captures folder (default: CAPTURES)")
+    parser.add_argument("--captures", default=capture_folders.CAPTURES, required=not capture_folders.CAPTURES,
+                        help="the captures place, a folder or s3://bucket/prefix (default: CAPTURES; one of them is given)")
     args = parser.parse_args(argv)
     if args.checklist:
         found = capture_folders.complete(args.captures, FOLDERS)
