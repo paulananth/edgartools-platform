@@ -106,12 +106,14 @@ class Service:
         if listeners(self.port):
             sys.exit(f"another service holds port {self.port}; free it or stop that service yourself")
         # However `up` ends before the process is recorded (an interrupt, a stop signal, an exit), that process stops with it.
-        previous = signal.signal(signal.SIGTERM, lambda *_: sys.exit(f"up was stopped before the {self.name} was recorded"))
+        # A stop is only noted where it lands, so it can never fall between the process starting and `up` holding it.
+        stops: list[int] = []
+        previous = {stop: signal.signal(stop, lambda signum, _: stops.append(signum)) for stop in (signal.SIGINT, signal.SIGTERM)}
         process = None
         try:
             with self.log.open("ab") as log:
                 process = subprocess.Popen(command, env=os.environ | env, stdout=log, stderr=log, start_new_session=True)
-            self.wait(process)
+            self.wait(process, stops)
             # Recorded only once this process serves the port: a launch that loses the port records nothing.
             try:
                 write_private(self.pid, f"{process.pid}\n")
@@ -122,11 +124,18 @@ class Service:
                 halt(process)
             raise
         finally:
-            signal.signal(signal.SIGTERM, previous)
+            for stop, handler in previous.items():
+                signal.signal(stop, handler)
+        if stops:  # a stop that landed after `wait` last looked: the recorded process stops and its record goes
+            halt(process)
+            self.pid.unlink(missing_ok=True)
+            sys.exit(f"up was stopped; the {self.name} was halted")
         print(f"{self.name} up on 127.0.0.1:{self.port}")
 
-    def wait(self, process: subprocess.Popen) -> None:
+    def wait(self, process: subprocess.Popen, stops: list[int]) -> None:
         for _ in range(90):
+            if stops:
+                sys.exit(f"up was stopped before the {self.name} was recorded")
             if process.poll() is not None:
                 sys.exit(f"{self.name} exited with {process.returncode}; read {self.log}")
             if process.pid in listeners(self.port) and self.answers():
