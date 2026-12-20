@@ -35,11 +35,11 @@ IDS = [f"bd:{BD}", f"lei:{LEI}", "name:EXAMPLE TRUST CO"]
 def archive() -> bytes:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
-        z.writestr("IA_ADV_Base_A_20260501_20260531.csv", csv_text(BASE, [filing("F1"), filing("F2")]))
+        z.writestr("IA_ADV_Base_A_20260501_20260531.csv", csv_text(BASE, [filing("F1"), filing("F2"), filing("F3")]))
         z.writestr("IA_Schedule_D_5K3_20260501_20260531.csv", csv_text(CUSTODY, ROWS))
-        # Item 1.D(3): F1 lists its CIK twice and as filed, without SEC's leading zeros, and a blank row; F2 lists two, its own and a fund's.
-        z.writestr("IA_1D3_CIK_20260501_20260531.csv", csv_text(["FilingID", "CIK"], [["F1", "900001"], ["F1", "900001"], ["F1", ""],
-                                                                                    ["F2", "900003"], ["F2", "900004"]]))
+        # Item 1.D(3): F1 lists its CIK twice and as filed, without SEC's leading zeros, a blank row and a row of spaces; F2 lists two, its own and a fund's; F3's rows are blank.
+        z.writestr("IA_1D3_CIK_20260501_20260531.csv", csv_text(["FilingID", "CIK"], [["F1", "900001"], ["F1", "900001"], ["F1", ""], ["F1", "   "],
+                                                                                    ["F2", "900003"], ["F2", "900004"], ["F3", ""], ["F3", "  "]]))
         z.writestr("IA_Schedule_D_7A_CIK_20260501_20260531.csv",
                    csv_text(["FilingID", "ReferenceID", "CIK"], [["F1", "1", "900002"]]))
         z.writestr("ERA_ADV_Base_20260501_20260531.csv", csv_text(BASE, []))
@@ -89,7 +89,7 @@ def prepared(databases, tmp_path, target):
 
 
 def test_the_filing_carries_its_custodians(databases, tmp_path):
-    record, _ = sorted(prepared(databases, tmp_path, "mastering"), key=lambda r: r["filing_id"])
+    record = {r["filing_id"]: r for r in prepared(databases, tmp_path, "mastering")}["F1"]
     assert (record["filing_id"], record["crd"]) == ("F1", "999001")
     assert record["custodians"] == IDS  # the BD custodian once, however many rows name it
     assert record["ciks"] == ["900001"]  # once, as filed: the identifier format pads it for MDM
@@ -99,6 +99,11 @@ def test_the_filing_carries_its_custodians(databases, tmp_path):
 def test_a_filing_listing_several_ciks_lends_none(databases, tmp_path):
     several = {r["filing_id"]: r for r in prepared(databases, tmp_path, "mastering")}["F2"]
     assert several["ciks"] == []  # its own and a fund's: each another Company, so neither identifies the adviser
+
+
+def test_a_filing_whose_cik_rows_are_blank_lands_with_none(databases, tmp_path):
+    blank = {r["filing_id"]: r for r in prepared(databases, tmp_path, "mastering")}["F3"]
+    assert blank["ciks"] == []
 
 
 def test_a_custodian_named_by_several_rows_is_one_record(databases, tmp_path):

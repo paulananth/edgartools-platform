@@ -1021,7 +1021,9 @@ coercion or materializing a subtree. Kinds are `truthy`, `missing`, `present`, `
 `not_null`, `array`, `object` and `text`; optional `from: document` tests the original
 document. Null includes absent values; `missing` distinguishes absence from
 explicit null. Quote `'null'` in YAML so the kind is text. Truth follows the captured JSON type: zero, false, null and
-empty text/containers are false; whitespace text is true.
+empty text/containers are false; whitespace text is true. `found` trims as a `text` column does by default, so
+`found: {path: <field>, transforms: [{trim: true}]}` (it needs one transform) selects out a row whose text a `text`
+column with `null_if: [""]` reads as null.
 
 `present` accepts an existing value, including null and an empty array.
 Default `path_mode: tree` traverses dotted paths. `literal` retains JSON
