@@ -13,10 +13,13 @@ every subpipeline and writes nothing: that is a normal result, not a failure. Da
 1. **Unfinished work first.** A run that stopped or failed owns its inputs, leases and pins: resume it with its own `RUN`, after the fix is merged. Never start a
    competing run over the same resources, and never take a new label to hide a failed one.
 2. **The delivery is there.** Acquisition supplies the files and completion evidence. A prerequisite check of the day's subpipelines (`load.sh --prerequisites <names>`, seconds) says for each feed that delivers a folder a day whether today's (ET) is found or missing, with the latest it has. A subpipeline whose receipts are missing or unreadable stops at its first attempt, naming the file; the subpipelines that wait for it stop with it.
+   A folder pattern that finds no folder adds nothing, and the check says so only when the whole subpipeline resolves to no delivery: read each subpipeline's resolved deliveries
+   (`load_jobs.py --list`) against its source's `inputs.yaml`, and compare the two places captures are held ([where retained files are](SKILL.md#where-retained-files-are)).
    Replaying an old capture is not fresh data. A source whose delivery is absent or partial is deferred with its genuine dependants; independent work proceeds.
 3. **Start it.** One execution of `edgartools-prod-load-run`, named `aws-<date ET>` (`-2`, `-3` for another run the same day: HOSTED-LOADS, "Where a load
    runs", has the command). It runs the gate as the first state, then every lane, the finish and the mirror's refresh. Never `force`, never a reset.
-4. **Read the result.** `chain done` in the state file; each subpipeline's loaded counts. New or changed files are loaded; unchanged files cost one call each; a changed rule,
+4. **Read the result.** `chain done` in the state file; each subpipeline's loaded counts. New or changed files are loaded; unchanged files cost one call each. A green load proves only the files it was
+   given: where one source lists what another holds in detail (filings and their holdings), count the listed ones that have detail. A changed rule,
    policy, RDM version or other shared input changes the processing identity, so the files it covers load again by design. Columns, keys or meaning that drifted
    hold the affected subpipeline for onboarding, refining-rules or data-quality: they are not repaired in the load.
 5. **After it.** `infra/load-pipeline/aws-catalog.sh <run>` publishes each subpipeline's quality results and status to the catalog (OpenMetadata up).

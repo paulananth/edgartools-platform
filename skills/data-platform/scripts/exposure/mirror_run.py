@@ -53,7 +53,7 @@ def publication_tables(stores: Path, managed: dict) -> list[str]:
 
 
 def reconcile_publication(stores: Path, *, approved_digest: str | None) -> list[dict]:
-    managed, exposure = mirror_sql.load(mirror_sql.MANAGED), mirror_sql.load(mirror_sql.EXPOSURE)
+    managed, exposure = mirror_sql.load_list(mirror_sql.MANAGED), mirror_sql.load_list(mirror_sql.EXPOSURE)
     target = mirror_sql.load(mirror_sql.NAMES)["mirror"]["database"]
     rows = run_mirror_statement(mirror_sql.lifecycle(managed, "status"))
     matches = [row for row in rows if row.get("MIRROR_NAME") == managed["mirror"]]
@@ -85,7 +85,7 @@ def reconcile_publication(stores: Path, *, approved_digest: str | None) -> list[
 
 
 def verify_progress_unit(unit: str, rows: list[dict]) -> None:
-    managed, exposure = mirror_sql.load(mirror_sql.MANAGED), mirror_sql.load(mirror_sql.EXPOSURE)
+    managed, exposure = mirror_sql.load_list(mirror_sql.MANAGED), mirror_sql.load_list(mirror_sql.EXPOSURE)
     if unit == "suspended":
         mirror = managed["mirror"]
         state = next((str(row.get("STATUS", row.get("status", ""))).upper()
