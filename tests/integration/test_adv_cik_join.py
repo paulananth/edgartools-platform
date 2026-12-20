@@ -2,7 +2,8 @@
 
 The rule is the real policy's (iapd-adv-cik, on), on invented records through the Merge Stage:
 - an adviser's filing joins the one Company holding its CIK, in either order of arrival;
-- a filing that lists CIKs two Companies hold (an adviser's own and a fund's) goes to review and merges nothing;
+- a record that carries CIKs two Companies hold goes to review and merges nothing (a Form ADV filing lends a CIK only
+  when it lists one: test_iapd_adv_targets_postgres);
 - a CIK no Company holds goes onto the adviser its CRD creates;
 - a second pass changes nothing.
 """
@@ -119,3 +120,13 @@ def test_a_second_pass_of_a_filing_that_gave_way_on_its_cik_changes_nothing(data
     masters.seed(database.application, records, policy)
     assert (companies(database), bound(database, FILINGS, "F100001"), ciks_of(database, bound(database, NCEN, "N100001"))) == before
     assert before[0] == 2 and before[2] == []
+
+
+def test_an_adviser_held_for_two_ciks_is_accepted_once_its_filing_lends_none(database):
+    policy = load(database, [[adviser("100001", NEW_CIK, FUND_CIK)]])
+    (held,) = [v for v in masters.bodies(database.application).values() if v["kind"] == "company"]
+    assert held["status"] == "review"
+    again = core.source(key="F100001", revision=2, source_code=FILINGS, kind="company", fields={}, identifiers={"crd": "100001"})
+    masters.seed(database.application, [again], policy)  # the same filing under the rule that it lends none: a higher revision
+    (master,) = [v for v in masters.bodies(database.application).values() if v["kind"] == "company"]
+    assert (master["status"], master.get("identifiers", {}).get("cik")) == ("accepted", None)

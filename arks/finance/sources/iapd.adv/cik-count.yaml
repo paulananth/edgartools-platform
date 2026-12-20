@@ -1,0 +1,29 @@
+pass:
+  name: cik_count
+  readings:
+    ciks: {all: ciks-csv.yaml}
+    era_ciks: {all: era-ciks-csv.yaml}
+# How many distinct CIKs each adviser filing lists as its own (Form ADV Item 1.D(3)), registered and exempt
+# reporting advisers alike, so combine.yaml lends a filing's CIK to its Company only when it lists one: a filing that
+# lists several names its funds' CIKs too, each another Company. Inputs: ciks-csv.yaml and era-ciks-csv.yaml.
+# Pin canonical JSON of this file as the source.combine contract.
+execution:
+  profile: source.combine
+reduce:
+  max_rows: 1000000
+  max_input_bytes: 1073741824
+  max_state_bytes: 268435456
+  max_keys: 1000000
+  max_members: 1000000
+  max_output_rows: 1000000
+  max_output_bytes: 268435456
+  groups:
+    ciks_listed:
+      source: [ciks, era_ciks]
+      table: ciks
+      keys: [filing_id]
+      mode: members
+      member: cik
+      count: ciks_listed
+      sample: cik_sample
+      sample_limit: 0

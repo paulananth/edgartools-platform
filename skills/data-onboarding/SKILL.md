@@ -496,6 +496,7 @@ These name today's sources only as examples; nothing above depends on them.
   master. Where the join is wanted anyway, the identifier's contract names the key it gives way to
   (`yields_to: [cik]`): the value finds a master only where that master holds no other value of that key, and
   otherwise the record joins by its own key alone. `conflicts_with` sends such a record to review instead.
+  A record that lists several values of a key its master holds once (an adviser's CIKs with its funds') lends none.
 - **A secondary key** (a ticker) finds a master only where one master holds it; a value several hold goes to
   review, and a record with neither key creates a master by its own primary key.
 - **A link's capacity** is the source's own term (N-CEN's `advisor`, `subadvisor`), added to RDM's

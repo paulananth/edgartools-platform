@@ -117,11 +117,12 @@ dataset_contracts:
         # two, over 13 months), so it cannot join records. Operator,
         # 2026-10-09: "Keep LEI, lookup only (Recommended)". The SEC file
         # number (801-) is lookup only too. Item 1.D(3)
-        # lists 1 to 46 CIKs a filing (571 filings several). They are the
-        # adviser's identifiers now that a record holds a list of them
-        # (operator, 2026-11-08: "Both"; rule iapd-adv-cik): an adviser joins
-        # the SEC Company holding its CIK; a filing that lists a fund's CIK too
-        # reaches two Companies and goes to review.
+        # lists 1 to 46 CIKs a filing (571 filings several). A filing that
+        # lists one lends it as the adviser's identifier (rule iapd-adv-cik):
+        # the adviser joins the SEC Company holding it. A filing that lists
+        # several names its funds' CIKs too, each another Company, so it lends
+        # none (combine.yaml; operator, 2026-12-20 15:11 ET: "Several lend
+        # none (Recommended)").
         identifiers:
           crd: crd
           cik: ciks

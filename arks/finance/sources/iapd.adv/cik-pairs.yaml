@@ -1,0 +1,23 @@
+pass:
+  name: cik_pairs
+  readings:
+    ciks: {all: ciks-csv.yaml}
+    era_ciks: {all: era-ciks-csv.yaml}
+    counts: {step: cik-count.yaml}
+# Each CIK an adviser filing lists, with how many distinct CIKs that filing lists (`ciks_listed`, cik-count.yaml), so
+# combine.yaml keeps a filing's CIK only when it is the one. Inputs: ciks-csv.yaml, era-ciks-csv.yaml and
+# cik-count.yaml's output (`counts`). Pin canonical JSON of this file as the source.combine contract.
+execution:
+  profile: source.combine
+combine:
+  max_rows: 1000000
+  groups:
+    ciks_listed: {source: counts, table: ciks_listed, key: filing_id, value: ciks_listed, mode: one, order_by: [], distinct: false, skip_null_values: true, dq_checks: {}, where: {}}
+  tables:
+    ciks:
+      source: [ciks, era_ciks]
+      table: ciks
+      dq_checks: {}
+      where: {}
+      joins:
+        ciks_listed: {group: ciks_listed, key: filing_id, on_missing: skip, replace: false}
