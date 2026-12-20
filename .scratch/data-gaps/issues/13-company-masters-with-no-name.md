@@ -24,6 +24,9 @@ one. A filing's full CIK list is kept in its capture; no silver table holds Form
 
 ## Checklist
 
+- [x] Read their records: which source made each, and whether it states a name: every one carries a Form ADV filing, and each master holds no field at all (cause above) (2026-12-20 15:24 ET)
+- [x] The rule that drops the name named: a master in identity conflict publishes no field (cause above) (2026-12-20 15:24 ET)
+- [ ] Fixed or flagged; asked again: after the hosted reload below
 - [x] The cause: filings listing several CIKs put several on one Company, which then publishes no field (counts above) (2026-12-20 15:21 ET)
 - [x] A filing lends a CIK only when it lists one (cik-count.yaml, cik-pairs.yaml, combine.yaml); `test_a_filing_listing_several_ciks_lends_none` failed first (the filing carried both CIKs), 3 passed after; ADV and mastering tests 26 passed; rules check passes (2026-12-20 15:21 ET)
 - [x] A master held for two CIKs is accepted once its filing, read at a higher revision, lends none (`test_an_adviser_held_for_two_ciks_is_accepted_once_its_filing_lends_none`, PostgreSQL) (2026-12-20 15:21 ET)

@@ -37,8 +37,8 @@ def archive() -> bytes:
     with zipfile.ZipFile(out, "w") as z:
         z.writestr("IA_ADV_Base_A_20260501_20260531.csv", csv_text(BASE, [filing("F1"), filing("F2")]))
         z.writestr("IA_Schedule_D_5K3_20260501_20260531.csv", csv_text(CUSTODY, ROWS))
-        # Item 1.D(3): F1 lists its CIK twice and as filed, without SEC's leading zeros; F2 lists two, its own and a fund's.
-        z.writestr("IA_1D3_CIK_20260501_20260531.csv", csv_text(["FilingID", "CIK"], [["F1", "900001"], ["F1", "900001"],
+        # Item 1.D(3): F1 lists its CIK twice and as filed, without SEC's leading zeros, and a blank row; F2 lists two, its own and a fund's.
+        z.writestr("IA_1D3_CIK_20260501_20260531.csv", csv_text(["FilingID", "CIK"], [["F1", "900001"], ["F1", "900001"], ["F1", ""],
                                                                                     ["F2", "900003"], ["F2", "900004"]]))
         z.writestr("IA_Schedule_D_7A_CIK_20260501_20260531.csv",
                    csv_text(["FilingID", "ReferenceID", "CIK"], [["F1", "1", "900002"]]))
