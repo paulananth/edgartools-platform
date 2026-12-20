@@ -27,9 +27,9 @@ So a domain's rules go in its instructions and metrics, never in the hope that i
 | Claim | Borne out when |
 |---|---|
 | Primary key | The store enforces it |
-| Join to a parent | The smallest part of the parent's key that is unique in the parent and that at least nine in ten of the child's rows find |
+| Join to a parent | The fewest leading columns of the parent's key that are unique in the parent and that at least nine in ten of the child's rows find; a trailing line number alone never joins, since two tables' line numbers match by chance |
 
-It refuses a join, and says why, when the child holds no row, when no part of the key is both unique and found, or when it takes several columns, since AutoOntology's link holds one. A refusal is a finding: correct the query that assumed the join, not the bar.
+It refuses a join, and says why, when the child holds no row, when no leading part of the key is both unique and found, or when it takes several columns, since AutoOntology's link holds one. A refusal is a finding: correct the query that assumed the join, not the bar.
 
 **A lookup with a filter is not a link.** An MDM identifier is found by its `namespace` and value, a code by its `code_set` and code. A link cannot hold the filter, so the domain's worked query shows it.
 

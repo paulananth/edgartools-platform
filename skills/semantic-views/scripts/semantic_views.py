@@ -7,8 +7,8 @@ Run from a checkout with the rules assembled:
   check   change nothing: what AutoOntology lacks, and which declared joins the data refuses
   apply   back up AutoOntology's own database, add what is missing, read it back
 
-A key is the one the store enforces. A join is measured on the store AutoOntology reads: the smallest part of the parent's key that is unique in
-the parent and that the child's rows find. Nothing is removed. Prints names and counts, never a value.
+A key is the one the store enforces. A join is measured on the store AutoOntology reads: the fewest leading columns of the parent's key that
+are unique in the parent and that the child's rows find. Nothing is removed. Prints names and counts, never a value.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import concurrent.futures
 import importlib.util
 import itertools
 import json
+import os
 import re
 import subprocess
 import sys
@@ -47,15 +48,16 @@ def tables_of(view):
 
 
 def declared_joins(inventory, extra):
-    """[(child, parent, the parent's key columns the child has)] of the specs' parents and the declaration's own joins."""
+    """[(child, parent, the leading columns of the parent's key the child has)] of the specs' parents and the declaration's own joins."""
     tables = {table["name"]: table for dataset in inventory for table in dataset["tables"]}
-    made = [(name, table["parent"], [column for column in tables[table["parent"]]["key"] if column in {each["name"] for each in table["columns"]}])
+    made = [(name, table["parent"], list(itertools.takewhile({each["name"] for each in table["columns"]}.__contains__, tables[table["parent"]]["key"])))
             for name, table in tables.items() if table.get("parent")]
     return sorted(made + [(each["child"], each["parent"], each["columns"]) for each in extra])
 
 
 def measure(engine, schema, child, parent, columns):
-    """The column that joins child to parent, or why none does: (column or None, reason, rows, rows found)."""
+    """The column that joins child to parent, or why none does: (column or None, reason, rows, rows found). A key names its record first and a line
+    of it last, so only its leading columns are tried: two tables' line numbers match by chance."""
     one, other = (sa.table(name, *(sa.column(each) for each in columns), schema=schema) for name in (child, parent))
     with engine.connect() as store:
         rows = store.execute(sa.select(sa.func.count()).select_from(one)).scalar_one()
@@ -63,17 +65,17 @@ def measure(engine, schema, child, parent, columns):
             return None, "the child holds no row", 0, 0
         best = (None, "no part of the parent's key is unique and found", rows, 0)
         for size in range(1, len(columns) + 1):
-            for part in itertools.combinations(columns, size):
-                groups = sa.select(sa.func.count().label("held")).select_from(other).group_by(*(other.c[each] for each in part)).subquery()
-                if store.execute(sa.select(sa.func.max(groups.c.held))).scalar() != 1:
-                    continue
-                same = sa.exists().where(*(other.c[each] == one.c[each] for each in part))
-                found = store.execute(sa.select(sa.func.count()).select_from(one).where(same)).scalar_one()
-                if found >= REACH * rows:
-                    if size > 1:
-                        return None, "the join needs several columns, and AutoOntology's link holds one", rows, found
-                    return part[0], None, rows, found
-                best = (*best[:3], max(best[3], found))
+            part = columns[:size]
+            groups = sa.select(sa.func.count().label("held")).select_from(other).group_by(*(other.c[each] for each in part)).subquery()
+            if store.execute(sa.select(sa.func.max(groups.c.held))).scalar() != 1:
+                continue
+            same = sa.exists().where(*(other.c[each] == one.c[each] for each in part))
+            found = store.execute(sa.select(sa.func.count()).select_from(one).where(same)).scalar_one()
+            if found >= REACH * rows:
+                if size > 1:
+                    return None, "the join needs several columns, and AutoOntology's link holds one", rows, found
+                return part[0], None, rows, found
+            best = (*best[:3], max(best[3], found))
         return best
 
 
@@ -149,8 +151,9 @@ def present(cursor):
     cursor.execute("SELECT a.id, a.name, a.description, q.sql_full_query FROM custom_analysis a LEFT JOIN custom_analysis__sql l ON l.analysis_id = a.id "
                    "LEFT JOIN sql_query q ON q.id = l.sql_query_id")
     analyses = {name: (one, text, sql) for one, name, text, sql in cursor.fetchall()}
-    cursor.execute("SELECT id, name, description, expression FROM sql_attribute")
-    metrics = {name: (one, text, sql) for one, name, text, sql in cursor.fetchall()}
+    cursor.execute("SELECT a.id, a.name, a.description, a.expression, array_remove(array_agg(t.term_id), NULL) FROM sql_attribute a "
+                   "LEFT JOIN sql_attribute__term t ON t.attribute_id = a.id GROUP BY a.id")
+    metrics = {name: (one, text, sql, set(terms)) for one, name, text, sql, terms in cursor.fetchall()}
     return zones, analyses, metrics
 
 
@@ -162,7 +165,7 @@ def stale(wanted, have):
             "custom-analyses": [(have[1].get(name, (None,))[0], body) for name, body in analyses.items()
                                 if have[1].get(name, (None, None, None))[1:] != (body["description"], body["sql"])],
             "sql-attributes": [(have[2].get(name, (None,))[0], body) for name, body in metrics.items()
-                               if have[2].get(name, (None, None, None))[1:] != (body["description"], body["expression"])]}
+                               if have[2].get(name, (None, None, None, None))[1:] != (body["description"], body["expression"], {body["term_id"]})]}
 
 
 def owner(cursor, token):
@@ -187,8 +190,11 @@ def backup(env, container):
     BACKUPS.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = BACKUPS / f"database-{datetime.now():%Y-%m-%d-%H%M%S}.dump"
     try:
-        with open(path, "xb") as file:
-            path.chmod(0o600)
+        file = open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o600))
+    except OSError:
+        raise SystemExit("AutoOntology's database could not be backed up; nothing was written") from None
+    try:
+        with file:
             subprocess.run(["docker", "exec", container, "pg_dump", "-Fc", "-U", env["POSTGRES_USER"], env["POSTGRES_DATABASE"]],
                            stdout=file, stderr=subprocess.DEVNULL, timeout=300, check=True)
     except (OSError, subprocess.SubprocessError):
