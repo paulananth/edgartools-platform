@@ -7,6 +7,9 @@ Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project -
   feed      save a backup, write the definitions `catalog-feed.py` plans, read them back
   restore   write a backup's descriptions back, read them back
 
+A `feed` or `restore` first clears the samples of every text column that holds a CUSIP: an edit sends a column's samples to the
+embedding model, and no user sees a CUSIP. The backup file keeps them; a restore does not put them back.
+
 Each description is its own edit, so nothing is added, removed or renamed. An edit saves its text before it refreshes the search
 index, and only a table's or column's own index failure is answered as one: a term's, or that of a column's attribute, answers 200.
 So a table or column is edited first and last, and when any edit fails every edit of the run stays in a pending file for the next run
@@ -23,6 +26,7 @@ import http.cookiejar
 import importlib.util
 import json
 import os
+import re
 import sys
 import tempfile
 import urllib.error
@@ -87,8 +91,8 @@ class Site:
     def export(self):
         return yaml.safe_load(self.call("POST", "/api/model/export", {"format": "auto_ontology"}))
 
-    def describe(self, path, text):
-        if self.parsed(self.call("PATCH", path, {"description": text}, timeout=60)) is None:  # a node that is gone answers 200 and null
+    def edit(self, path, body):
+        if self.parsed(self.call("PATCH", path, body, timeout=60)) is None:  # a node that is gone answers 200 and null
             raise Refused("PATCH: nothing has that id")
 
     @staticmethod
@@ -111,6 +115,42 @@ def descriptions(model):
     return catalog, semantic
 
 
+def loaded(path):
+    """The Python file at `path` as a module."""
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def cusip_samples(model):
+    """The edit path of each text column whose name says CUSIP, or with a sample that holds one or a US or Canadian ISIN, which
+    contains one. AutoOntology takes no edit of another type's samples."""
+    passes = loaded(Path(__file__).parents[2] / "data-profiling/scripts/profiling/identifiers.py").luhn_letter_values
+    held = re.compile(r"(?<![0-9A-Za-z])(?:(?:US|CA)([0-9A-Z]{8}[0-9])[0-9]|([0-9A-Z*@#]{8}[0-9]))(?![0-9A-Za-z])")
+
+    def holds(sample):
+        return any(passes(isin or cusip) for isin, cusip in held.findall(str(sample)))
+
+    return [f"/api/nodes/{column['id']}" for database in model["data_layer"]["databases"] for schema in database["schemas"]
+            for table in schema["tables"] for column in table["columns"]
+            if column.get("sample_values") and re.search("char|text|json|string|variant|xml", column["type"].lower())
+            and ("cusip" in column["name"].lower() or any(map(holds, column["sample_values"])))]
+
+
+def clear(site, held, pending_file):
+    """Clear the CUSIP samples the site holds. A column whose edit fails stays pending: its samples are gone, its index is not."""
+    paths = cusip_samples(held)
+    if paths:
+        pending = json.loads(pending_file.read_text()) if pending_file.exists() else []
+        private(pending_file, json.dumps(sorted({*pending, *paths})))
+    for path in paths:
+        site.edit(path, {"sample_values": []})
+    if cusip_samples(site.export()):
+        raise Refused("CUSIP samples are still held")
+    return {"cusip_samples_cleared": len(paths)}
+
+
 def write(site, wanted, held, pending_file, again=()):
     """Make the site, which holds `held`, hold the `wanted` model's descriptions; what it did and what differs when read back.
     The paths in `again` are sent though unchanged, which refreshes their index."""
@@ -125,7 +165,7 @@ def write(site, wanted, held, pending_file, again=()):
     def edit(path):
         for _ in range(TRIES):
             try:
-                site.describe(path, everything[path])
+                site.edit(path, {"description": everything[path]})
                 return None
             except Refused as error:
                 refused = str(error)
@@ -149,10 +189,7 @@ def write(site, wanted, held, pending_file, again=()):
 
 def fed(model, inventory, schema):
     """The model with the Certified definitions in its terms, attributes, tables and columns; what the plan did not feed."""
-    spec = importlib.util.spec_from_file_location("catalog_feed", Path(__file__).with_name("catalog-feed.py"))
-    feed = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(feed)
-    wanted, patches, report = feed.overlay(copy.deepcopy(model), inventory, schema)
+    wanted, patches, report = loaded(Path(__file__).with_name("catalog-feed.py")).overlay(copy.deepcopy(model), inventory, schema)
     text = {patch["node_id"]: patch["description"] for patch in patches}
     for database in wanted["data_layer"]["databases"]:
         for one in database["schemas"]:
@@ -222,7 +259,9 @@ def main(argv=None):
             again = ours(held, datasets, args.schema) if args.all else ()
             done = {"certified": len(report["certified"]), "not_imported": len(report["not_imported"]),
                     "not_certified": len(report["not_certified"])}
-        done |= write(site, wanted, held, STATE / f"pending-{place}.json", again)
+        pending_file = STATE / f"pending-{place}.json"
+        done |= clear(site, held, pending_file)
+        done |= write(site, wanted, held, pending_file, again)
     except Refused as error:
         sys.exit(f"Stopped: {error}")
     print(json.dumps(done, indent=2))

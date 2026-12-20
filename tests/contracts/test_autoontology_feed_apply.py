@@ -34,10 +34,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         found = site.items().get(self.path)
         if found is None:
             return 200, "null"
-        found["description"] = body["description"]
+        site.sent.append((self.path, body, list(found.get("sample_values") or ())))
+        found |= body
         if self.path in site.broken:
             return (500, "private body") if self.path.startswith("/api/nodes/") else (200, "{}")
-        site.index[self.path] = body["description"]
+        site.index[self.path] = found["description"]
         return 200, "{}"
 
     def do_POST(self):
@@ -80,7 +81,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 def serving():
     made = Server(("127.0.0.1", 0), Handler)
-    made.held, made.index, made.followed = model(), {}, []
+    made.held, made.index, made.followed, made.sent = model(), {}, [], []
     threading.Thread(target=made.serve_forever, daemon=True).start()
     return made
 
@@ -304,3 +305,54 @@ def test_a_redirect_is_refused_and_the_token_goes_nowhere_else(server):
     other.shutdown()
     other.server_close()
     assert other.followed == []
+
+
+def holding(server, samples, **column):
+    """Give the draft table's ward, which no definition of ours reaches, these samples."""
+    found = server.items()["/api/nodes/c-draft-ward"]
+    found |= {"type": "text", "sample_values": samples, **column}
+    return found
+
+
+@pytest.mark.parametrize("samples, column", [
+    (["12345A106", "ward 7"], {}),        # a CUSIP whose check digit holds, beside another value
+    (["key:12345A106"], {}),              # inside a longer value
+    (["US12345A1065"], {}),               # a United States ISIN holds one
+    (["12345A108"], {"name": "cusip"}),   # as filed, its check digit wrong
+])
+def test_a_column_that_holds_a_cusip_loses_its_samples_before_any_description_is_sent(server, command, samples, column):
+    found = holding(server, samples, **column)
+    status, done = command("feed", "--schema", "silver")
+    assert status == 0 and done["cusip_samples_cleared"] == 1
+    assert found["sample_values"] == [] and found["description"] == "generated"
+    assert server.sent[0] == ("/api/nodes/c-draft-ward", {"sample_values": []}, samples)
+    assert all("sample_values" not in body for _, body, _ in server.sent[1:])
+
+
+def test_samples_that_are_no_cusip_stay(server, command):
+    found = holding(server, ["12345A108", "0000123456-26-000001", "ward 7"])
+    assert command("feed", "--schema", "silver")[1]["cusip_samples_cleared"] == 0
+    assert found["sample_values"] == ["12345A108", "0000123456-26-000001", "ward 7"]
+
+
+def test_a_number_that_passes_as_a_cusip_stays_since_autoontology_takes_no_edit_of_it(server, command):
+    found = holding(server, [123456782], type="bigint")
+    assert command("feed", "--schema", "silver")[1]["cusip_samples_cleared"] == 0 and found["sample_values"] == [123456782]
+
+
+def test_a_clearing_whose_index_failed_stops_the_run_before_any_description_and_is_sent_again(server, command):
+    holding(server, ["12345A106"])
+    server.broken = {"/api/nodes/c-draft-ward"}
+    with pytest.raises(SystemExit):
+        command("feed", "--schema", "silver")
+    assert not any("description" in body for _, body, _ in server.sent)
+
+    server.broken = ()
+    assert command("feed", "--schema", "silver")[0] == 0
+    assert "/api/nodes/c-draft-ward" in server.index
+
+
+def test_a_restore_puts_no_cusip_sample_back(server, command, tmp_path):
+    found = holding(server, ["12345A106"])
+    command("feed", "--schema", "silver")
+    assert command("restore", str(backups(tmp_path)[0]))[0] == 0 and found["sample_values"] == []
