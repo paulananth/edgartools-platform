@@ -17,7 +17,8 @@ semantic_views:
       FROM silver.company_line_item l
       JOIN rdm.published_code c ON c.code_set = 'financial-line-items' AND c.code = l.line_item
       JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = l.company_key
-      JOIN mdm.mastering_master m ON m.entity_id = i.entity_id AND m.kind = 'company'
+      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
       WHERE l.line_item = 'revenue' AND l.fiscal_year = 2025 AND l.currency = 'USD' AND l.line_item_amount IS NOT NULL
       ORDER BY l.line_item_amount DESC FETCH FIRST 20 ROWS ONLY
     metrics:
@@ -49,7 +50,8 @@ semantic_views:
             WHERE report_date = DATE '2026-03-31' AND form = '13F-HR'
             GROUP BY accession_number HAVING COUNT(DISTINCT cik) = 1) f ON f.accession_number = h.accession_number
       JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = f.cik
-      JOIN mdm.mastering_master m ON m.entity_id = i.entity_id AND m.kind = 'company'
+      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
       GROUP BY m.entity_id, m.body ORDER BY SUM(h.market_value) DESC FETCH FIRST 20 ROWS ONLY
     metrics:
       total market value held:
@@ -72,7 +74,8 @@ semantic_views:
       JOIN silver.nport_fund_report r ON r.accession_number = h.accession_number
       JOIN rdm.published_code c ON c.code_set = 'iso-4217-currencies' AND c.code = h.currency_code
       JOIN mdm.mastering_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id
-      JOIN mdm.mastering_master m ON m.entity_id = i.entity_id AND m.kind = 'fund_structure'
+      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure'
       WHERE h.as_of = DATE '2026-03-31' AND h.currency_code = 'EUR'
       GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(h.currency_value) DESC FETCH FIRST 20 ROWS ONLY
     metrics:
@@ -98,7 +101,8 @@ semantic_views:
       FROM silver.ncen_registrant r
       LEFT JOIN rdm.published_code c ON c.code_set = 'iso-3166-countries' AND c.code = r.country
       JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.cik
-      JOIN mdm.mastering_master m ON m.entity_id = i.entity_id AND m.kind = 'company'
+      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
       WHERE r.total_series IS NOT NULL AND r.period = '2026-03-31T00:00:00+00:00'
       ORDER BY r.total_series DESC FETCH FIRST 20 ROWS ONLY
     metrics:
@@ -126,7 +130,8 @@ semantic_views:
             JOIN silver.master_binding b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = p.filing_id
             WHERE p.published = '2026-06-30T00:00:00+00:00' AND p.fund_id IS NOT NULL
             GROUP BY b.master_id, p.fund_id) f
-      JOIN mdm.mastering_master m ON m.entity_id = f.master_id AND m.kind = 'company'
+      JOIN mdm.mastering_master a ON a.entity_id = f.master_id
+      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
       GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 20 ROWS ONLY
     metrics:
       private funds reported:
@@ -152,7 +157,8 @@ semantic_views:
       FROM silver.insider_position p
       JOIN rdm.published_code c ON c.code_set = 'sec-ownership-transaction-codes' AND c.code = p.transaction_code
       JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = p.issuer_cik
-      JOIN mdm.mastering_master m ON m.entity_id = i.entity_id AND m.kind IN ('company', 'fund_structure')
+      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure')
       WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_code = 'P'
       GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(p.transaction_shares) DESC NULLS LAST FETCH FIRST 20 ROWS ONLY
     metrics:
@@ -176,7 +182,8 @@ semantic_views:
       SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, f.form, f.filing_date
       FROM silver.ipo_filing f
       JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = f.cik
-      JOIN mdm.mastering_master m ON m.entity_id = i.entity_id AND m.kind IN ('company', 'fund_structure')
+      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure')
       WHERE f.stage = 'filed' ORDER BY f.filing_date DESC FETCH FIRST 20 ROWS ONLY
     metrics:
       companies filing to go public:
