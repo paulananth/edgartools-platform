@@ -14,8 +14,8 @@ read:
   tables:
     ciks:
       each: record
-      # A row with no CIK names nothing to count or lend: it is not read.
-      select: {test: {path: CIK, kind: truthy}}
+      # A row whose CIK is empty or only spaces names nothing to count or lend: it is not read.
+      select: {found: {path: CIK, transforms: [{trim: true}]}}
       columns:
         filing_id: {text: {path: FilingID, path_mode: literal}}
         cik: {text: {path: CIK, path_mode: literal, null_if: [""]}}
