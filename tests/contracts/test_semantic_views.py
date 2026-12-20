@@ -1,6 +1,8 @@
 """The semantic views put into AutoOntology: only a key and a join the data bears out, and each view complete."""
 import importlib.util
+import os
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -38,6 +40,19 @@ def test_a_join_uses_the_column_the_rows_find_and_not_the_childs_own_line_number
 def test_a_join_to_a_column_that_repeats_in_the_parent_is_refused(store):
     column, why, _, _ = store([("a", 1), ("a", 2)], [("a", 5), ("a", 6)])
     assert column is None and "unique" in why
+
+
+def test_line_numbers_that_match_by_chance_are_no_join(store):
+    parents = [("a", 1), ("a", 2), ("b", 3)]  # `row` is unique and found by every child, under another visit
+    assert store(parents, [("b", 1), ("b", 2), ("a", 3)])[0] is None
+
+
+def test_a_child_without_the_parents_leading_column_has_nothing_to_join_on():
+    def table(name, key, *columns, parent=None):
+        return {"name": name, "key": key, "parent": parent, "columns": [{"name": each} for each in columns]}
+    inventory = [{"tables": [table("visit", ["visit", "row"], "visit", "row"), table("bed", ["visit", "row"], "visit", "row", parent="visit"),
+                             table("note", ["row"], "row", parent="visit")]}]
+    assert views.declared_joins(inventory, []) == [("bed", "visit", ["visit", "row"]), ("note", "visit", [])]
 
 
 def test_a_join_most_rows_do_not_find_is_refused_with_its_count(store):
@@ -95,9 +110,16 @@ def test_what_autoontology_holds_is_not_sent_again_and_a_changed_metric_replaces
     wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
     held = ({"Ward stays": ("z", "Stays.", {"t-bed", "t-visit"})},
             {"Which wards are full?": ("q", "Ward stays: Filter one night.", DECLARED["ward_stays"]["sql"])},
-            {"beds": ("m", "Beds.", "SELECT COUNT(ward) FROM silver.bed")})
+            {"beds": ("m", "Beds.", "SELECT COUNT(ward) FROM silver.bed", {"term-bed"})})
     sent = views.stale(wanted, held)
     assert (sent["zones"], sent["custom-analyses"], [one for one, _ in sent["sql-attributes"]]) == ([], [], ["m"])
+
+
+def test_a_metric_held_under_another_term_is_sent_again():
+    wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
+    for terms, sent in (({"term-bed"}, []), ({"term-visit"}, ["m"]), (set(), ["m"])):
+        held = ({}, {}, {"beds": ("m", "Beds.", "SELECT COUNT(*) FROM silver.bed", terms)})
+        assert [one for one, _ in views.stale(wanted, held)["sql-attributes"]] == sent
 
 
 def test_a_view_of_a_table_autoontology_does_not_hold_is_refused():
@@ -140,6 +162,22 @@ def test_a_backup_that_fails_leaves_no_file_and_stops(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="nothing was written"):
         views.backup({"POSTGRES_USER": "u", "POSTGRES_DATABASE": "d"}, "none")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_backup_is_private_while_it_is_written_and_leaves_anothers_alone(tmp_path, monkeypatch):
+    monkeypatch.setattr(views, "BACKUPS", tmp_path)
+    monkeypatch.setattr(views, "datetime", type("Clock", (), {"now": staticmethod(lambda: datetime(2026, 1, 2, 3, 4, 5))}))
+    monkeypatch.setattr(views.Path, "chmod", lambda *_: None)  # a mode set after the file exists comes too late
+    monkeypatch.setattr(views.subprocess, "run", lambda *_, stdout, **__: stdout.write(b"dump"))
+    old = os.umask(0)
+    try:
+        path = views.backup({"POSTGRES_USER": "u", "POSTGRES_DATABASE": "d"}, "none")
+    finally:
+        os.umask(old)
+    assert path.stat().st_mode & 0o777 == 0o600
+    with pytest.raises(SystemExit, match="nothing was written"):
+        views.backup({"POSTGRES_USER": "u", "POSTGRES_DATABASE": "d"}, "none")
+    assert path.read_bytes() == b"dump"
 
 
 def test_a_metric_on_a_table_with_no_term_is_named():
