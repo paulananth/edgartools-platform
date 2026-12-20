@@ -28,10 +28,12 @@ def unquote(value: str) -> str:
 
 
 def write_private(path: Path, text: str) -> None:
-    """The file is the owner's alone before it holds anything."""
-    path.touch(mode=0o600)
-    path.chmod(0o600)
-    path.write_text(text)
+    """The file is the owner's alone before it holds anything, and is at its path only once it is whole."""
+    part = path.with_name(path.name + ".part")
+    part.touch(mode=0o600)
+    part.chmod(0o600)
+    part.write_text(text)
+    part.replace(path)
 
 
 def private_folder(path: Path) -> None:

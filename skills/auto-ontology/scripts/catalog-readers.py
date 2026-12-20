@@ -255,6 +255,14 @@ def provision(source, owner, reader_file, plain_loopback=False):
     return new_url, verify(new_url, expected, plain_loopback)
 
 
+def on_this_machine(url):
+    """The containers' name for this machine does not resolve on it; any other address is left alone."""
+    parsed = urlsplit(url)
+    if parsed.hostname != "host.docker.internal":
+        return url
+    return urlunsplit(parsed._replace(netloc=parsed.netloc.replace("host.docker.internal", "127.0.0.1")))
+
+
 def prepare_models(auto_env):
     values = load_env(auto_env)
     default = values.get("DEFAULT_MODELS_API_KEY", "")
@@ -273,8 +281,7 @@ def prepare_models(auto_env):
         if key.endswith("_API_KEY") and placeholder(value)
     }
     values.update(updates)
-    # The containers' name for this machine does not resolve on it.
-    endpoint = (values.get("EMBED_ENDPOINT") or values["DEFAULT_MODELS_ENDPOINT"]).replace("://host.docker.internal", "://127.0.0.1")
+    endpoint = on_this_machine(values.get("EMBED_ENDPOINT") or values["DEFAULT_MODELS_ENDPOINT"])
     body = {
         "model": values["EMBED_MODEL"],
         "input": ["Catalog connectivity check"],

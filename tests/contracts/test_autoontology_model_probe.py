@@ -5,6 +5,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parents[2] / "skills/auto-ontology/scripts/catalog-readers.py"
 
 
@@ -19,10 +21,17 @@ class Model(BaseHTTPRequestHandler):
         pass
 
 
+spec = importlib.util.spec_from_file_location("catalog_readers", SCRIPT)
+readers = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(readers)
+
+
+@pytest.mark.parametrize("url", ["https://host.docker.internal.example.com/v1", "https://hosted.invalid/to/://host.docker.internal/v1"])
+def test_another_address_that_holds_the_containers_name_is_left_alone(url):
+    assert readers.on_this_machine(url) == url
+
+
 def test_a_model_on_this_machine_is_probed_at_this_machines_own_address(tmp_path, capsys):
-    spec = importlib.util.spec_from_file_location("catalog_readers", SCRIPT)
-    readers = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(readers)
     server = HTTPServer(("127.0.0.1", 0), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     env = tmp_path / "app.env"
