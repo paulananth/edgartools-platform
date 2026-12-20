@@ -126,6 +126,10 @@ class Service:
         finally:
             for stop, handler in previous.items():
                 signal.signal(stop, handler)
+        if stops:  # a stop that landed after `wait` last looked: the recorded process stops and its record goes
+            halt(process)
+            self.pid.unlink(missing_ok=True)
+            sys.exit(f"up was stopped; the {self.name} was halted")
         print(f"{self.name} up on 127.0.0.1:{self.port}")
 
     def wait(self, process: subprocess.Popen, stops: list[int]) -> None:

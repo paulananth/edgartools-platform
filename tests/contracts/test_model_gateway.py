@@ -56,7 +56,6 @@ def test_an_up_stopped_before_it_records_the_gateway_leaves_nothing_running(tmp_
     raise AssertionError(f"the stand-in gateway was left running after {stop.name}")
 
 
-
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
 def test_a_stop_that_lands_while_the_process_starts_stops_it(tmp_path, monkeypatch, stop):
     """The stop signal arrives after the process exists but before `up` holds it; the process must stop with `up`."""
@@ -80,7 +79,32 @@ def test_a_stop_that_lands_while_the_process_starts_stops_it(tmp_path, monkeypat
     finally:
         if started and started[0].poll() is None:
             started[0].kill()
-        started and started[0].wait()
+            started[0].wait()
+
+
+@pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_that_lands_while_the_process_is_recorded_stops_it(tmp_path, monkeypatch, stop):
+    """The process serves, and the stop arrives while `up` records it: `up` must not report it up, and nothing is left."""
+    process = subprocess.Popen(["sleep", "120"], start_new_session=True)
+    real = local_service.write_private
+
+    def recorded_then_stopped(path, text):
+        real(path, text)
+        os.kill(os.getpid(), stop)
+
+    monkeypatch.setattr(local_service.subprocess, "Popen", lambda *args, **kwargs: process)
+    monkeypatch.setattr(local_service.Service, "wait", lambda self, started, stops: None)
+    monkeypatch.setattr(local_service, "write_private", recorded_then_stopped)
+    monkeypatch.setattr(local_service, "listeners", lambda port: [])
+    service = local_service.Service("stand-in", 4999, "/health", tmp_path / "log", tmp_path / "pid")
+    try:
+        with pytest.raises(SystemExit):
+            service.up(["unused"], {})
+        assert process.poll() is not None and not service.pid.exists(), f"the stand-in was left after {stop.name}"
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
 
 def test_the_process_up_started_is_the_gateway_while_it_listens():
     assert local_service.owned(4101, [4101], ME)
