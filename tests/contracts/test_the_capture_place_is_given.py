@@ -39,3 +39,10 @@ def test_a_capture_with_no_place_given_stops_before_any_request(script):
     env = {key: value for key, value in os.environ.items() if key != "CAPTURES"}
     stopped = subprocess.run([sys.executable, script, "--checklist"], env=env, capture_output=True, text=True, cwd=ROOT)
     assert stopped.returncode == 2 and "--captures" in stopped.stderr
+
+
+@pytest.mark.parametrize("place", ["", "  "])
+def test_an_empty_captures_place_names_no_folder(place):
+    import capture_folders
+    with pytest.raises(ValueError, match="captures place is empty"):
+        capture_folders.located(place)

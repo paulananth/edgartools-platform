@@ -50,8 +50,10 @@ services:
       STORES: ${STORES:?}
       LOGS: ${LOGS:?}
       RUN: ${RUN:?}
+      CAPTURES: ${CAPTURES:?}  # the deliveries the load jobs list, as the worker sees them
       CAPACITY: ${CAPACITY:-local}  # the compute whose lane budget it shows, the one load.sh applied
       LOAD_STORE: hosted
-    volumes:  # only the reader login (in STORES) and the run's logs: not the logins folder, which holds other private files
+    volumes:  # only the reader login (in STORES), the run's logs and the captures: not the logins folder, which holds other private files
       - ${STORES}:${STORES}:ro
       - ${LOGS}:${LOGS}:ro
+      - ${CAPTURES}:${CAPTURES}:ro

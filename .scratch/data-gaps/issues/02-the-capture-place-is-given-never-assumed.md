@@ -24,5 +24,6 @@ The other scripts with a home folder or a local address as default are the same 
 - [ ] The folders only the home folder holds are copied to the bucket, each checked against its receipts
 - [ ] The 18 folders are loaded into the hosted store (the operator's word)
 - [ ] Every other default that names a machine is removed or given a reason
+- [x] The captures place is given by `CAPTURES` or, for a capture, `--captures`; the load monitor's exporter reads the place the worker reads, and an empty place stops (`test_an_empty_captures_place_names_no_folder` failed first: the working folder was read) (2026-12-20 15:25 ET)
 - [ ] The gap audit finds no folder that one place lacks
 - [x] Learning → skill: data-operations, "Where retained files are": the captures place is always given, never assumed (2026-12-20 15:06 ET)
