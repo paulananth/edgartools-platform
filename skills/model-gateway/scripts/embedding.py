@@ -34,6 +34,7 @@ SERVICE = Service("embedding model", PORT, "/health", HOME / "embedding.log", HO
 # answers to any name, so another name gives vectors that match nothing stored, with no error.
 MODEL = "nemotron-3.5-embed-1b-nvfp4"
 DIMENSIONS = 2048
+LONGEST = 8192  # tokens in one text; a wide table's text, its columns' descriptions included, passes 4,096
 CHECK_SECONDS = 300
 BUILD = "llama-b13547"
 PROGRAM = (
@@ -84,9 +85,9 @@ def up(_: argparse.Namespace) -> None:
     key = read_env(KEY)
     if not key.get("LLAMA_API_KEY") or not WEIGHTS[1].exists():
         sys.exit("run `init` first")
-    # Two texts at a time of up to 4,096 tokens each; a text has to fit one physical batch to be embedded.
+    # Two texts at a time; a text has to fit one physical batch to be embedded.
     command = [str(FILES / BUILD / "llama-server"), "-m", str(WEIGHTS[1]), "--embeddings", "--host", "127.0.0.1",
-               "--port", str(PORT), "-np", "2", "-c", "8192", "-b", "4096", "-ub", "4096"]
+               "--port", str(PORT), "-np", "2", "-c", str(2 * LONGEST), "-b", str(LONGEST), "-ub", str(LONGEST)]
     SERVICE.up(command, key)
 
 
@@ -126,7 +127,9 @@ def unwire(args: argparse.Namespace) -> None:
 
 # Runs in the app's container, through the app's own client and settings. Stored vectors are compared by cosine.
 CONTAINER_CHECK = """
-import json, math, psycopg
+import json, math, signal, sys
+signal.alarm(int(sys.argv[1]))
+import psycopg
 from auto_ontology.utils.embedding import embed_texts, get_embed_params
 from auto_ontology.utils.retriever import get_semantic_vdb
 def cosine(a, b):
@@ -163,8 +166,8 @@ def check(args: argparse.Namespace) -> None:
     print(f"this machine: {'ok' if passed else 'failed'}")
     for container in args.container or []:
         try:
-            run = subprocess.run(["docker", "exec", container, "python", "-c", CONTAINER_CHECK], capture_output=True, text=True,
-                                 timeout=CHECK_SECONDS)
+            run = subprocess.run(["docker", "exec", container, "python", "-c", CONTAINER_CHECK, str(CHECK_SECONDS + 5)],
+                                 capture_output=True, text=True, timeout=CHECK_SECONDS)
         except subprocess.TimeoutExpired:
             print(f"{container}: failed, no answer in {CHECK_SECONDS} s")
             passed = False
@@ -186,11 +189,13 @@ def check(args: argparse.Namespace) -> None:
 
 
 def host_answers() -> bool:
+    """Whether the service embeds a text near the longest it has to take."""
+    text = "passage: " + "word " * (LONGEST - 100)
     request = urllib.request.Request(
-        f"http://127.0.0.1:{PORT}/v1/embeddings", data=json.dumps({"model": MODEL, "input": ["query: ok"]}).encode(),
+        f"http://127.0.0.1:{PORT}/v1/embeddings", data=json.dumps({"model": MODEL, "input": [text]}).encode(),
         headers={"Authorization": f"Bearer {read_env(KEY)['LLAMA_API_KEY']}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=CHECK_SECONDS) as response:
             return len(json.load(response)["data"][0]["embedding"]) == DIMENSIONS
     except (OSError, KeyError, IndexError, TypeError, ValueError):
         return False

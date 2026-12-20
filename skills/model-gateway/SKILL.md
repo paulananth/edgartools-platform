@@ -59,7 +59,7 @@ It is the same model as the hosted one, so the vectors already stored stay valid
 ```
 run() { uv run --no-project python <this skill>/scripts/embedding.py "$@"; }
 run init                          # downloads the program and the model, each only as its recorded checksum
-run up                            # starts it; needs about 2 GB of memory, so stop what is not in use first
+run up                            # starts it; needs about 2.5 GB of memory, so stop what is not in use first
 run wire --app-env <app>/.env     # points EMBED at it, keeping the settings it replaces
 bash infra/scripts/catalog-services.sh sync-auto      # recreates the containers: a restart keeps the old settings
 run check --container auto-ontology --container auto-ontology-ingestion-service
@@ -70,6 +70,9 @@ run check --container auto-ontology --container auto-ontology-ingestion-service
 - **Only `check` proves the search.** It embeds a sample of 32 stored texts again through each container's own client and compares
   them with their stored vectors. AutoOntology marks a text as stored text or question only for a model name that holds
   `nemotron-3.5-embed-1b-nvfp4`, and the service answers to any name: another name gives meaningless matches with no error.
+- **A text over the service's limit is refused, and the app's edit fails with it.** AutoOntology embeds a table's whole text again,
+  every column's description included, for each edit of one of its columns. `check` sends a text near the limit (`LONGEST`); when
+  `embedding.log` says `too large`, raise it and measure the memory again.
 - **Go back to the hosted model** with `unwire --app-env <app>/.env`, then `sync-auto`, then `stop`.
 - **Another embedding model is another vector space.** Its vectors cannot be compared with the stored ones, so every object is
   embedded again, and AutoOntology's tables hold 2,048 numbers a vector. OpenAI's embedding models need an API key (a

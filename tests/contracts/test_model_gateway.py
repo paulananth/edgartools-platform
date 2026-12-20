@@ -2,11 +2,14 @@
 answer that is the schema; the embedding settings go into an app's env file and come back out; invented values only."""
 import argparse
 import hashlib
+import http.server
 import importlib
+import json
 import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -222,3 +225,32 @@ def test_a_container_that_does_not_answer_in_time_fails_and_the_next_is_still_ch
     lines = capsys.readouterr().out.splitlines()
     assert ended.value.code == 1
     assert lines[1:] == ["stalled: failed, no answer in 1 s", "working: a sample of 32 stored vectors, least alike 0.9998; ok", "FAIL"]
+
+
+@pytest.mark.parametrize("longest, answers", [(4096, False), (8192, True)])
+def test_a_service_that_refuses_a_wide_tables_text_does_not_pass(app, monkeypatch, longest, answers):
+    class Model(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            text, = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["input"]
+            self.send_response(200 if len(text.split()) <= longest else 500)
+            self.end_headers()
+            self.wfile.write(json.dumps({"data": [{"embedding": [0.0] * 2048}]}).encode())
+
+        def log_message(self, *_):
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Model) as service:
+        threading.Thread(target=service.serve_forever, daemon=True).start()
+        monkeypatch.setattr(embedding, "PORT", service.server_port)
+        assert embedding.host_answers() is answers
+        service.shutdown()
+
+
+def test_a_stalled_check_ends_by_itself_inside_the_container(tmp_path):
+    for module, text in {"psycopg": "import time\ndef connect(_): time.sleep(30)\n", "auto_ontology/__init__": "", "auto_ontology/utils/__init__": "",
+                         "auto_ontology/utils/embedding": "class get_embed_params: pass\ndef embed_texts(*_): return [[1.0]]\n",
+                         "auto_ontology/utils/retriever": "class get_semantic_vdb: connection_string = ''\n"}.items():
+        (tmp_path / module).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f"{module}.py").write_text(text)
+    ended = subprocess.run([sys.executable, "-c", embedding.CONTAINER_CHECK, "1"], env={**os.environ, "PYTHONPATH": str(tmp_path)}, timeout=10)
+    assert ended.returncode == -signal.SIGALRM
