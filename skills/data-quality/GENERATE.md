@@ -22,7 +22,7 @@ delivery), in this order:
    with its carrier. A column the carrier already enforces (a key, a `nullable: false`, a reader's declared shape) is recorded as
    covered, not as a check.
 3. **Read the hygiene cutoffs** (section 3), then the pairs and groups the one-column items cannot see: paired code columns whose
-   shapes trade places, a group that must agree (`one_value`), dates that must keep their order (`not_after`).
+   shapes trade places, a group that must agree (`one_value`), dates that must keep their order (`not_after`), among them a business date and the date its filing was made, on every table that holds both.
 4. **Measure on every captured delivery, not one.** Run the writer's own `checks.run` on each delivery's rows; a defect that
    appears in some quarters is the case a single sample misses. Write each count in the check's `why`.
 5. **Plant a failing value for every check** and keep the test that failed before the check ([WORTH](WORTH.md) gate 5).

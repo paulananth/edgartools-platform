@@ -219,3 +219,10 @@ dq_checks:
   - I
   on_fail: flag
   why: Ownership is D (direct) or I (indirect), as the form's instructions name it.
+- id: transaction_date_not_after_filed
+  check: not_after
+  column: transaction_date
+  later: filed
+  on_fail: flag
+  why: A form reports a transaction that has happened, so its date is not after the day the form was filed; a later date
+    is a mistyped one (consistency).

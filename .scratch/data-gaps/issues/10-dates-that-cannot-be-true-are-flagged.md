@@ -17,11 +17,12 @@ The source's own error, not flagged. Read on the hosted store as the catalog rea
 
 The stored value stays as filed. A date like these becomes "the latest" in any answer that asks for it.
 
-**Question asked:** No check flags them. Asked: 13F filings with a report date later than the filing (1), insider transactions dated after the filing (3); AutoOntology gave the store's own count. The audit's `date after it was recorded` gives the rest.
+**Question asked:** Report and 13F filings carry the landing check `report_date_not_after_filing_date`, which flags such a row in its landing report and keeps the date as filed; insider lines and line items carry none. Asked: 13F filings with a report date later than the filing (1), insider transactions dated after the filing (3); AutoOntology gave the store's own count. The audit's `date after it was recorded` gives the rest.
 
 ## Checklist
 
 - [ ] Read a few of each against the filing: the source's error, or ours
-- [ ] One quality check for a business date after its filing date, for every fact that has both, written with the data-quality skill
-- [ ] The future periods that are meant (a maturity, an expected payment) are outside the check, with the reason
-- [ ] Learning → skill
+- [x] A business date after its filing date is flagged: insider lines gain `transaction_date_not_after_filed`; report and 13F filings already held it. `tests/contracts/test_a_date_after_its_filing_is_flagged.py` failed first on insider lines (0 flagged), 3 passed after (2026-12-20 15:06 ET)
+- [ ] The changed insider spec registered on the hosted store
+- [x] The future periods that are meant stay outside it: a company fact may state a period to come (a maturity, a commitment), so `company_fact` and the line items built from it carry no such check; ticket 11 stops such a period opening a line item's year (its test, 115 rows for 115 expected) (2026-12-20 15:06 ET)
+- [x] Learning → skill: data-quality GENERATE, a business date and its filing date are a `not_after` pair on every table that holds both (2026-12-20 15:06 ET)
