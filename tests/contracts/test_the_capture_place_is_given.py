@@ -52,3 +52,10 @@ def test_a_named_place_is_read_as_named(tmp_path):
     import capture_folders
     folder = tmp_path / " captures "
     assert capture_folders.located(str(folder)).root == folder
+
+
+@pytest.mark.parametrize("place", [" s3://bucket/prefix", "s3://bucket/prefix "])
+def test_a_bucket_named_with_spaces_around_it_is_refused(place):
+    import capture_folders
+    with pytest.raises(ValueError, match="spaces around"):
+        capture_folders.located(place)

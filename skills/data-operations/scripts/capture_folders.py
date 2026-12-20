@@ -157,6 +157,8 @@ def located(captures: str | Path) -> Disk | Bucket:
     text = str(captures)
     if not text.strip():
         raise ValueError("The captures place is empty: name a folder or s3://bucket/prefix")
+    if text.strip().startswith("s3://") and text != text.strip():
+        raise ValueError("The captures place names a bucket with spaces around it: give s3://bucket/prefix alone")
     if text.startswith("s3://"):
         bucket, _, prefix = text[len("s3://"):].partition("/")
         return Bucket(bucket, prefix.strip("/"), s3_client())
