@@ -110,6 +110,14 @@ def test_a_compilation_that_starts_during_the_removal_waits_and_one_that_runs_st
                 verify.remove_left_over(cur, lambda: True)
             assert admin.execute("SELECT id FROM term").fetchall() == [("alone",)]
 
+            with psycopg.connect(url) as writer:
+                writer.execute("INSERT INTO term (id) VALUES ('not-yet-saved')")
+                with psycopg.connect(url, options="-c statement_timeout=15000") as removal, removal.cursor() as cur:
+                    with pytest.raises(psycopg.errors.LockNotAvailable):  # it gives up, so no other write queues behind it for long
+                        verify.remove_left_over(cur, lambda: False)
+                    removal.rollback()
+                writer.rollback()
+
             with psycopg.connect(url) as removal, removal.cursor() as cur:
                 assert verify.remove_left_over(cur, compilation_starts) == 1
             assert admin.execute("SELECT id FROM term").fetchall() == []
