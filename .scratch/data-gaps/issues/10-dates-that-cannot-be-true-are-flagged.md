@@ -23,6 +23,7 @@ The stored value stays as filed. A date like these becomes "the latest" in any a
 
 - [ ] Read a few of each against the filing: the source's error, or ours
 - [x] A business date after its filing date is flagged: insider lines gain `transaction_date_not_after_filed`; report and 13F filings already held it. `tests/contracts/test_a_date_after_its_filing_is_flagged.py` failed first on insider lines (0 flagged), 3 passed after (2026-12-20 15:06 ET)
+- [x] A date is compared as a day whatever form it is delivered in: an insider filing's SGML header gives `filed` as YYYYMMDD text, which compared as text never flagged a later transaction (Tessl on #2881). `test_only_a_date_after_the_filing_is_flagged` failed first on the YYYYMMDD form (`[3] == [2, 3]`: the day after the filing unflagged), and now names the flagged rows on every table; 12 pass (2026-12-20 16:02 ET)
 - [ ] The changed insider spec registered on the hosted store
 - [x] The future periods that are meant stay outside it: a company fact may state a period to come (a maturity, a commitment), so `company_fact` and the line items built from it carry no such check; ticket 11 stops such a period opening a line item's year (its test, 115 rows for 115 expected) (2026-12-20 15:06 ET)
 - [x] Learning → skill: data-quality GENERATE, a business date and its filing date are a `not_after` pair on every table that holds both (2026-12-20 15:06 ET)

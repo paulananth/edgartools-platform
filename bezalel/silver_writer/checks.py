@@ -286,13 +286,28 @@ def _one_value(item: dict, rows: list[dict], today: date) -> list[int]:
     return sorted(out)
 
 
+def _day(value):
+    """A delivered date as a day: a date, or its text as YYYY-MM-DD or YYYYMMDD (a filing header's form); else as delivered."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    for form in ("%Y-%m-%d", "%Y%m%d"):
+        try:
+            return datetime.strptime(str(value).strip(), form).date()
+        except ValueError:
+            continue
+    return value
+
+
 def _not_after(item: dict, rows: list[dict], today: date) -> list[int]:
     out = []
     for n, row in enumerate(rows):
         first, second = row.get(item["column"]), row.get(item["later"])
         if _empty(first) or _empty(second):
             continue
-        if type(first) is not type(second):  # a date delivered as text beside a date: compare their ISO forms
+        first, second = _day(first), _day(second)
+        if type(first) is not type(second):  # a value that is no date: compare the two as text
             first, second = str(first), str(second)
         if first > second:
             out.append(n)

@@ -1,4 +1,5 @@
-"""A business date later than the day its filing was made lands flagged, in every silver table that holds both. Invented rows."""
+"""A business date later than the day its filing was made lands flagged, in every silver table that holds both, whatever
+form each date is delivered in. Invented rows."""
 from datetime import date
 
 import pytest
@@ -8,16 +9,31 @@ from bezalel.silver_writer import checks
 from bezalel.silver_writer.cli import spec_file
 
 FINANCE = files.sources_root()
-
-
-@pytest.mark.parametrize(("spec", "business", "recorded"), [
+TABLES = [
     ("sec.ownership/silver-line.yaml", "transaction_date", "filed"),
     ("sec.filing/silver-filing.yaml", "report_date", "filing_date"),
     ("sec.thirteenf.filings/silver-filing.yaml", "report_date", "filing_date"),
-])
-def test_a_date_after_the_filing_is_flagged_and_one_on_or_before_it_is_not(spec, business, recorded):
-    rows = [{business: date(2026, 3, 1), recorded: date(2026, 3, 2)}, {business: date(2026, 3, 2), recorded: date(2026, 3, 2)},
-            {business: date(2031, 8, 7), recorded: date(2026, 3, 2)}, {business: None, recorded: date(2026, 3, 2)}]
+]
+
+
+def date_rule(spec: str, business: str, recorded: str) -> dict:
+    rule, = (item for item in spec_file(FINANCE / spec, None)["dq_checks"]
+             if item["check"] == "not_after" and item["column"] == business and item["later"] == recorded)
+    return rule
+
+
+@pytest.mark.parametrize(("spec", "business", "recorded"), TABLES)
+@pytest.mark.parametrize("filed", [date(2026, 3, 2), "2026-03-02", "20260302"])
+def test_only_a_date_after_the_filing_is_flagged(spec, business, recorded, filed):
+    rows = [{business: date(2026, 3, 1), recorded: filed}, {business: date(2026, 3, 2), recorded: filed},
+            {business: date(2026, 3, 3), recorded: filed}, {business: date(2031, 8, 7), recorded: filed},
+            {business: None, recorded: filed}]
+    assert checks.TEST_TYPES["not_after"].fails(date_rule(spec, business, recorded), rows, date(2026, 12, 20)) == [2, 3]
+
+
+@pytest.mark.parametrize(("spec", "business", "recorded"), TABLES)
+def test_a_flagged_row_lands(spec, business, recorded):
+    rows = [{business: date(2026, 3, 1), recorded: "20260302"}, {business: date(2026, 3, 3), recorded: "20260302"}]
     kept, report = checks.run(spec_file(FINANCE / spec, None), rows)
-    failed = {name for name, held in report["checks"].items() if held["rows_failed"]}
-    assert len(kept) == 4 and report["rows_flagged"] == 1 and len(failed) == 1
+    assert len(kept) == 2 and report["rows_flagged"] == 1
+    assert report["checks"][date_rule(spec, business, recorded)["id"]]["rows_failed"] == 1
