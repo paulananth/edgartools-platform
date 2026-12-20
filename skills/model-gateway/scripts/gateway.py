@@ -13,35 +13,20 @@ import json
 import os
 import secrets
 import shutil
-import signal
 import subprocess
 import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from local_service import Service, private_folder, read_env, set_env, write_private  # noqa: E402
+
 HOME = Path(os.environ.get("GATEWAY_DIR", Path.home() / ".config/bezalel/model-gateway"))
-ENV, CONFIG, LOG, PID = HOME / "gateway.env", HOME / "litellm.yaml", HOME / "proxy.log", HOME / "gateway.pid"
+ENV, CONFIG = HOME / "gateway.env", HOME / "litellm.yaml"
 PORT = 4000
+GATEWAY = Service("gateway", PORT, "/health/liveliness", HOME / "proxy.log", HOME / "gateway.pid")
 KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
-
-
-def read_env(path: Path) -> dict[str, str]:
-    if not path.exists():
-        return {}
-    pairs = (line.split("=", 1) for line in path.read_text().splitlines() if "=" in line and not line.startswith("#"))
-    return {key.strip(): unquote(value.strip()) for key, value in pairs}
-
-
-def unquote(value: str) -> str:
-    """A value written as "x" or 'x' is x, as a shell reads it."""
-    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
-
-
-def write_private(path: Path, text: str) -> None:
-    path.write_text(text)
-    path.chmod(0o600)
 
 
 def alias(model: str) -> str:
@@ -61,8 +46,7 @@ def init(args: argparse.Namespace) -> None:
     names = {model: alias(model) for model in roles.values()}
     if len(set(names.values())) < len(names):
         sys.exit("two models of different providers share one name; serve one of them")
-    HOME.mkdir(parents=True, exist_ok=True)
-    HOME.chmod(0o700)
+    private_folder(HOME)
     env = {key: value for key, value in read_env(ENV).items() if value}
     env.setdefault("LITELLM_MASTER_KEY", "sk-" + secrets.token_urlsafe(32))
     for model in roles.values():
@@ -99,16 +83,7 @@ def wire(app_env: Path, roles: dict[str, str], master_key: str, endpoint: str) -
     values = {}
     for role, model in roles.items():
         values |= {f"{role}_ENDPOINT": endpoint, f"{role}_API_KEY": master_key, f"{role}_MODEL": alias(model)}
-    lines, seen = [], set()
-    for line in app_env.read_text().splitlines():
-        key = line.split("=", 1)[0].strip()
-        if key in values:
-            lines.append(f"{key}={values[key]}")
-            seen.add(key)
-        else:
-            lines.append(line)
-    lines += [f"{key}={value}" for key, value in values.items() if key not in seen]
-    app_env.write_text("\n".join(lines) + "\n")
+    set_env(app_env, values)
     print(f"wired roles {', '.join(roles)} in {app_env}: {len(values)} settings; the unwired file is {backup.name}")
 
 
@@ -119,94 +94,9 @@ def login(_: argparse.Namespace) -> None:
     print("ChatGPT login saved")
 
 
-def listeners() -> list[int]:
-    """The processes listening on the gateway's port, found by the port itself."""
-    found = subprocess.run(["lsof", "-t", f"-iTCP:{PORT}", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.split()
-    return [int(pid) for pid in found]
-
-
-def recorded() -> int | None:
-    """The process `up` started, as it recorded it in the owner-only folder."""
-    try:
-        return int(PID.read_text())
-    except (OSError, ValueError):
-        return None
-
-
-def owner(pid: int) -> int | None:
-    found = subprocess.run(["ps", "-p", str(pid), "-o", "uid="], capture_output=True, text=True).stdout.strip()
-    return int(found) if found.isdigit() else None
-
-
-def owned(pid: int | None, listening: list[int], uid: int | None) -> bool:
-    """The process `up` started is this gateway while it listens on the port and runs as this user. Nothing a process
-    says about itself counts: another service on the port is never signalled and never sent the master key."""
-    return pid is not None and pid in listening and uid == os.getuid()
-
-
-def gateway() -> int | None:
-    pid = recorded()
-    return pid if owned(pid, listeners(), owner(pid) if pid else None) else None
-
-
-def held_by_another() -> bool:
-    return bool(listeners()) and gateway() is None
-
-
 def up(_: argparse.Namespace) -> None:
-    if gateway():
-        sys.exit(f"the gateway already serves port {PORT}")
-    if held_by_another():
-        sys.exit(f"another service holds port {PORT}; free it or stop that service yourself")
-    env = os.environ | {key: value for key, value in read_env(ENV).items() if value}
-    binary = Path(sys.executable).parent / "litellm"
-    command = [str(binary), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
-    # However `up` ends before the process is recorded (an interrupt, a stop signal, an exit), that process stops with it.
-    previous = signal.signal(signal.SIGTERM, lambda *_: sys.exit("up was stopped before the gateway was recorded"))
-    process = None
-    try:
-        with LOG.open("ab") as log:
-            process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
-        serving(process)
-        # Recorded only once this process serves the port: a launch that loses the port records nothing.
-        try:
-            write_private(PID, f"{process.pid}\n")
-        except OSError as error:
-            sys.exit(f"gateway stopped: its process could not be recorded in {PID} ({type(error).__name__})")
-    except BaseException:
-        if process:
-            halt(process)
-        raise
-    finally:
-        signal.signal(signal.SIGTERM, previous)
-    print(f"gateway up on 127.0.0.1:{PORT}")
-
-
-def serving(process: subprocess.Popen) -> None:
-    for _ in range(90):
-        if process.poll() is not None:
-            sys.exit(f"gateway exited with {process.returncode}; read {LOG}")
-        if process.pid in listeners() and answers():
-            return
-        time.sleep(1)
-    sys.exit(f"gateway did not answer in 90 s and was stopped; read {LOG}")
-
-
-def answers() -> bool:
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health/liveliness", timeout=2):
-            return True
-    except OSError:
-        return False
-
-
-def halt(process: subprocess.Popen) -> None:
-    process.terminate()
-    try:
-        process.wait(timeout=30)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
+    command = [str(Path(sys.executable).parent / "litellm"), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
+    GATEWAY.up(command, {key: value for key, value in read_env(ENV).items() if value})
 
 
 def call(model: str, key: str, structured: bool) -> str:
@@ -264,7 +154,7 @@ for role, build in (("REASONING", get_llm_client), ("NON_REASONING", get_non_rea
 
 
 def check(args: argparse.Namespace) -> None:
-    if not gateway():
+    if not GATEWAY.running():
         sys.exit(f"the gateway is not serving port {PORT}; run `up`")
     key = read_env(ENV).get("LITELLM_MASTER_KEY", "")
     models = [entry["model_name"] for entry in json.loads(CONFIG.read_text())["model_list"]]
@@ -284,18 +174,7 @@ def check(args: argparse.Namespace) -> None:
 
 
 def stop(_: argparse.Namespace) -> None:
-    pid = gateway()
-    if not pid:
-        print(f"another service holds port {PORT}; left running" if listeners() else "gateway was not running")
-        return
-    os.kill(pid, signal.SIGTERM)
-    for _ in range(30):
-        if pid not in listeners():
-            PID.unlink(missing_ok=True)
-            print("gateway stopped")
-            return
-        time.sleep(1)
-    sys.exit(f"port {PORT} is still served after 30 s")
+    GATEWAY.stop()
 
 
 def main() -> None:

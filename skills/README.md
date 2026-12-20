@@ -46,7 +46,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 - [data-scientist](data-scientist/SKILL.md) teaches general exploration and prediction concepts; platform NER belongs to Data Profiling, not this stage.
 
 **AI/ML Engineer — production AI**
-- [model-gateway](model-gateway/SKILL.md) serves ChatGPT-plan, OpenAI and Anthropic models to AutoOntology's model roles.
+- [model-gateway](model-gateway/SKILL.md) serves ChatGPT-plan, OpenAI and Anthropic models to AutoOntology's model roles, and its embedding model on this machine.
 - No end-to-end production ML/AI skill is maintained in this repository; production NER deployment is not covered. Semantic and query skills are not model-training, RAG or agent-deployment workflows.
 
 ### Domain and teaching routes
