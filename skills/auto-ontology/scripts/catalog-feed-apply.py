@@ -130,7 +130,7 @@ def cusip_samples(model):
     held = re.compile(r"(?<![0-9A-Za-z])(?:(?:US|CA)([0-9A-Z]{8}[0-9])[0-9]|([0-9A-Z*@#]{8}[0-9]))(?![0-9A-Za-z])")
 
     def holds(sample):
-        return any(passes(isin or cusip) for isin, cusip in held.findall(str(sample)))
+        return any(passes(isin or cusip) for isin, cusip in held.findall(str(sample).upper()))
 
     return [f"/api/nodes/{column['id']}" for database in model["data_layer"]["databases"] for schema in database["schemas"]
             for table in schema["tables"] for column in table["columns"]
@@ -155,7 +155,8 @@ def write(site, wanted, held, pending_file, again=()):
     """Make the site, which holds `held`, hold the `wanted` model's descriptions; what it did and what differs when read back.
     The paths in `again` are sent though unchanged, which refreshes their index."""
     pending = {*again, *(json.loads(pending_file.read_text()) if pending_file.exists() else ())}
-    want, have = descriptions(wanted), descriptions(held)
+    have = descriptions(held)  # a pending item the wanted model lacks keeps its own text and is sent for its index
+    want = [{path: text for path, text in holds.items() if path in pending} | part for holds, part in zip(have, descriptions(wanted))]
     everything, holding = want[0] | want[1], have[0] | have[1]
     catalog, semantic = ([path for path in part if path in holding and (part[path] != holding[path] or path in pending)] for part in want)
     if semantic and not catalog:  # terms alone would not show an index failure, so one table is sent as it is
