@@ -1,6 +1,6 @@
 # 10. AutoOntology's embedding model runs on this machine
 
-Status: open
+Status: resolved
 
 NVIDIA's hosted embedding service refused every request ("DEGRADED function cannot be invoked"), which blocked the import of
 ticket 09 and the feed of ticket 08. The operator: "yes, switch to the local embedding model", "update the skill" (2026-12-20).
@@ -17,5 +17,6 @@ ticket 09 and the feed of ticket 08. The operator: "yes, switch to the local emb
 - [x] The first live feed had 127 embedding calls refused: one wide table's text passes 4,096 tokens (4,310 the longest) once its columns carry their descriptions. The service takes 8,192 tokens a text; both containers pass, memory 2.4 GB (1.8 GB before). `check` sends a text near the limit; its test failed first (`assert True is False`) (2026-12-20 10:47 ET)
 - [x] The Tessl Reviewer's three findings on #2869: a stalled check left its process in the container, fixed (failing first: `TimeoutExpired` after 10 s where the check ends itself after 1 s). Not valid: the former backup name (the one app wired under it has its file under the per-app name, verified) and two writers at once (one operator runs this by hand) (2026-12-20 10:47 ET)
 - [x] Review of these two fixes by `reviewer` on three axes: nothing blocks, GoF says leave it. Fixed: an unused import and a figure in a comment. Left: the stand-in service counts words (the live `check` proves the token limit), and no test holds the five seconds between the caller's limit and the container's (it changes only which failure text prints) (2026-12-20 10:47 ET)
-- [ ] The live feed ends with no failed edit
+- [x] The Tessl Reviewer's finding on #2870, valid: the skill says to restart the service after raising its limit (2026-12-20 11:12 ET)
+- [x] The live feed ended with no failed edit of 2,093 and no refused text; `check` passes in both containers after it (2026-12-20 11:12 ET)
 - [x] Learning → skill: model-gateway SKILL.md, "Serve the embedding model on this machine" (2026-12-20 10:17 ET)

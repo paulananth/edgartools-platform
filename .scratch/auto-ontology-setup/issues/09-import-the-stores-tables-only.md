@@ -1,6 +1,6 @@
 # 09. AutoOntology imports the stores' tables only
 
-Status: open
+Status: resolved
 
 AutoOntology held 138 tables: the stores' 127 and 11 that belong to the hosted database's extensions, which every login can read and
 the owner login cannot revoke. The operator: "yes, remove Database system tables", then "fix the skills" (2026-12-20).
@@ -16,5 +16,5 @@ the owner login cannot revoke. The operator: "yes, remove Database system tables
 - [x] Review of those fixes by `risky-reviewer` on three axes: nothing blocks, GoF says leave it. Stated in the code: 28000 is proof only because the same login has just connected with TLS, and the status check can wrongly say "not running", so the lock carries the guarantee; AutoOntology saves a compiled term and its table link in one transaction (2026-12-20 08:41 ET)
 - [x] The Tessl Reviewer's two findings on #2866. Valid: the removal waited for its lock without a limit while other writes queued behind it; it gives up after 5 seconds (the test failed first with `QueryCanceled`, its own 15-second stop, where `LockNotAvailable` is expected; 12 tests pass). Answered on its thread: a reply cut off after the server's refusal code still holds the refusal (2026-12-20 08:50 ET)
 - [x] Review of the limit by `reviewer` on three axes: Spec and GoF find nothing to change; Standards names `SET LOCAL` as one database's syntax, kept because the statement runs only on AutoOntology's own database, which is always that one (2026-12-20 08:50 ET)
-- [ ] Sync the running AutoOntology once the embedding service answers, remove what is left over, then feed it again (ticket 08)
+- [x] Synced the running AutoOntology: 127 tables and 1,353 columns, all embedded, none outside the stores; 124 left-over terms and attributes removed; fed (ticket 08); the verifier passes after the feed with 0 left over (2026-12-20 11:12 ET)
 - [x] Learning → skill: auto-ontology SKILL.md, "Source scope and repeatable sync" (2026-12-20 08:25 ET)
