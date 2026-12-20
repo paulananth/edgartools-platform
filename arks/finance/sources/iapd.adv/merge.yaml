@@ -9,8 +9,9 @@ company:
     iapd.adv.custodians.v1: 50
   identifiers:
     cik:
-    # Form ADV filings list the adviser's own CIKs (Item 1.D(3); operator, 2026-11-08: "Both"). They
-    # find a Company and never create one (iapd-adv-cik waits), so the creating sources stay SEC's.
+    # A Form ADV filing lends the CIK it lists as the adviser's own (Item 1.D(3)) when it lists one, and none when it
+    # lists several (combine.yaml). It finds a Company and never creates one (iapd-adv-cik waits), so the creating
+    # sources stay SEC's.
     - iapd.adv.filings.v2
     crd:
     - iapd.adv.filings.v2

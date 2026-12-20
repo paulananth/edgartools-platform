@@ -2,10 +2,9 @@ pass:
   readings:
     filings: {all: adviser-filings-csv.yaml}
     custody: {all: custody-csv.yaml}
-    ciks: {all: ciks-csv.yaml}
+    ciks: {step: cik-pairs.yaml}
     related: {all: related-csv.yaml}
     era_filings: {all: era-filings-csv.yaml}
-    era_ciks: {all: era-ciks-csv.yaml}
     era_related: {all: era-related-csv.yaml}
 # Each adviser filing with the custodians its Schedule D 5.K(3) names (ticket
 # 75): the custody rows' distinct `custodian_id`s, collected by filing and
@@ -15,7 +14,7 @@ pass:
 # filings source extract (`filings`, adviser-filings-csv.yaml) and the custody
 # source extract (`custody`, custody-csv.yaml) of one monthly file; mdm.prepare
 # reads table `filings`. Measured over 13 months: at most 15 custodians on a
-# filing. The CIKs the adviser lists as its own (Item 1.D(3), `ciks`) and those
+# filing. The CIK the adviser lists as its own (Item 1.D(3), `ciks`), only when the filing lists one (cik-pairs.yaml), and those
 # of its related persons (Schedule D 7.A, `related_persons`) join the same way,
 # from their source extracts (ciks-csv.yaml, related-csv.yaml).
 # The exempt reporting advisers' filings (`era_filings`) are records of the same table, with their own CIK and
@@ -26,7 +25,7 @@ combine:
   max_rows: 1000000
   groups:
     filing_custodians: {source: custody, table: custody, key: filing_id, value: custodian_id, mode: collect, order_by: [], distinct: true, sort_values: true, skip_null_values: true, dq_checks: {}, where: {}}
-    filing_ciks: {source: [ciks, era_ciks], table: ciks, key: filing_id, value: cik, mode: collect, order_by: [], distinct: true, sort_values: true, skip_null_values: true, dq_checks: {}, where: {}}
+    filing_ciks: {source: ciks, table: ciks, key: filing_id, value: cik, mode: collect, order_by: [], distinct: true, sort_values: true, skip_null_values: true, dq_checks: {}, where: {ciks_listed: 1}}
     filing_related: {source: [related, era_related], table: related, key: filing_id, value: cik, mode: collect, order_by: [], distinct: true, sort_values: true, skip_null_values: true, dq_checks: {}, where: {}}
   tables:
     filings:
