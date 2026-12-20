@@ -49,6 +49,7 @@ def test_the_address_set_is_the_one_the_mcp_check_reaches(monkeypatch):
     monkeypatch.setenv("AUTO_ONTOLOGY_URL", "http://invented.test:4000")
     mcp, reached = loaded("mcp"), []
     monkeypatch.setattr(mcp, "faults", lambda public, url: reached.append(url) or [])
+    monkeypatch.setattr(mcp, "SERVICE", types.SimpleNamespace(running=lambda: True))
     mcp.main(WORDS["mcp"])
     assert reached == ["http://invented.test:4000"]
 
