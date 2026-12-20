@@ -6,11 +6,11 @@ Labels: wayfinder:map
 
 ## Destination
 
-Improve every skill used to onboard a source through six outcomes: one responsibility, consistent shared rules, a short executable entrypoint, resumable progress, generic behavioral verification and measured effectiveness. Completion means each applicable phase has evidence of a clearer, reliable handoff and measured task outcomes.
+Improve the listed source-onboarding and conditional qualification skills through six outcomes: one responsibility, consistent shared rules, a short executable entrypoint, resumable progress, generic behavioral verification and measured effectiveness. Completion means each applicable phase has evidence of a clearer, reliable handoff and measured task outcomes.
 
 ## Notes
 
-The operator requested six tickets for each skill in source-onboarding scope. This map contains **96 open child tickets across 16 skills**, six per skill. It follows the repository's [local Markdown tracker](../../docs/agents/issue-tracker.md); these files are the tickets, not GitHub issues.
+The operator requested six improvement tickets per skill. The scope covers **20 skills and 120 improvement tickets**, plus separate capability gaps. It follows the repository's [local Markdown tracker](../../docs/agents/issue-tracker.md); child ticket statuses, not this count, define the frontier.
 
 Execution override: the operator explicitly requested the six improvement steps as tickets. These are implementation and investigation tasks, not a request to resolve the whole map now. Resolve one ticket per session, on its own fresh branch and PR. Creating this map does not authorize source activation, provider acquisition, access changes or deployment.
 
@@ -36,6 +36,10 @@ Consult the invoked Wayfinder skill, [CLAUDE.md](../../CLAUDE.md), the [skills i
 | [access-audit](../../skills/access-audit/SKILL.md) | P1 | [data-platform](../../skills/data-platform/SKILL.md) | Review the skill or access changes being finalized; run only applicable read-only platform checks. |
 | [pipeline-orchestration](../../skills/pipeline-orchestration/SKILL.md) | P3 | [data-operations](../../skills/data-operations/SKILL.md), [bookkeeping](../../skills/bookkeeping/SKILL.md), [change-journal](../../skills/change-journal/SKILL.md) | Conditional: onboarding includes a recurring timer, dependency sequence or start/stop deployment. |
 | [aws-snowflake-operations](../../skills/aws-snowflake-operations/SKILL.md) | P3 | [data-operations](../../skills/data-operations/SKILL.md), [access-audit](../../skills/access-audit/SKILL.md) | Conditional: onboarding touches AWS, Snowflake, hosted connections, images or deployment. |
+| [database-administration](../../skills/database-administration/SKILL.md) | P2 | [data-governance](../../skills/data-governance/SKILL.md), [access-audit](../../skills/access-audit/SKILL.md) | Conditional: a store change needs a standards, security, recovery or maintenance decision. |
+| [universal-codes](../../skills/universal-codes/SKILL.md) | P2 | [data-modeling](../../skills/data-modeling/SKILL.md), [data-quality](../../skills/data-quality/SKILL.md) | Conditional: a rule needs an authority-maintained code set or a different published pin. |
+| [data-gap-audit](../../skills/data-gap-audit/SKILL.md) | P2 | [data-quality](../../skills/data-quality/SKILL.md), [data-operations](../../skills/data-operations/SKILL.md) | Conditional: a loaded target needs a read-only completeness audit and an owner for each verified or suspected cause. |
+| [model-gateway](../../skills/model-gateway/SKILL.md) | P3 | [access-audit](../../skills/access-audit/SKILL.md) | Conditional: an approved AutoOntology qualification depends on a model role or embedding path. |
 
 Conditional skills receive the same six improvement tickets, but an individual source uses them only when the applicability condition holds. This prevents a local onboarding from requiring deployment or scheduling solely to finish a checklist.
 
@@ -52,8 +56,8 @@ Conditional skills receive the same six improvement tickets, but an individual s
 
 - **P0 — source-building foundation:** data-platform, data-profiling, data-modeling, data-quality and data-onboarding. Establish reusable evidence and a configured source first.
 - **P1 — operational and governed completion:** bookkeeping, change-journal, data-operations, data-governance, data-catalog and access-audit. These are required completion concerns where applicable, not optional polish.
-- **P2 — conditional specialist paths:** refining-rules, mdm-engineering and openmetadata. Promote an applicable ticket when it blocks the selected source.
-- **P3 — recurring and hosted expansion:** pipeline-orchestration and aws-snowflake-operations. Promote them when the selected source explicitly requires scheduling or hosted delivery; this rank does not make an applicable safety or access check optional.
+- **P2 — conditional specialist paths:** refining-rules, mdm-engineering, openmetadata, database-administration, universal-codes and data-gap-audit. Promote an applicable ticket when it blocks the selected source.
+- **P3 — recurring, hosted and model-service expansion:** pipeline-orchestration, aws-snowflake-operations and model-gateway. Promote them when the selected source explicitly requires the capability; this rank does not make an applicable safety or access check optional.
 
 Among open, unblocked, unclaimed tickets, take the highest priority first (P0 before P1 before P2 before P3), then the lowest ticket number. Dependencies always override priority; a promoted downstream ticket brings its unresolved prerequisites with it. Rank is backlog urgency, not runtime source sequence or permission.
 
@@ -161,10 +165,10 @@ No scenario or test code is approved by creating these tickets. Proposed Given�
 
 ## Out of scope
 
-- Resolving the 96 child tickets in this charting session.
+- Running tests or resolving child tickets as part of charting the list.
 - Changing source rules, running data loads or completing the separate private-fund onboarding.
 - Domain-specific overlays such as security-master and company-financials without a source requirement.
-- AutoOntology, Gold, dashboards and consumer products downstream of the source-onboarding destination.
+- Building or rolling out AutoOntology, Gold, dashboards or consumer products. The data-gap-audit and model-gateway tracks cover only their scoped qualification and handoffs; they do not authorize provider calls, account changes, deployment, or live data reads.
 - General software design and SQL implementation skills unless an actual capability gap requires separate code work.
 - Production-support and database-monitoring incident workflows unless onboarding encounters such an incident.
 
