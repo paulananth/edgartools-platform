@@ -167,10 +167,10 @@ descriptions only; a table or column description is written once, when its row i
 **Feed a running AutoOntology** with one command, from a checkout with the rules assembled:
 
 ```sh
-export PYTHONPATH=.; run="uv run --no-project --with pyyaml python <this skill's folder>/scripts/catalog-feed-apply.py"
-$run token                    # the operator, in their own terminal: signs in at hidden prompts, saves a 7-day token privately
-$run feed --schema <schema>   # backs up, writes the definitions, reads them back
-$run restore <backup>         # puts a backup's descriptions back
+export PYTHONPATH=.; run() { uv run --no-project --with pyyaml python <this skill's folder>/scripts/catalog-feed-apply.py "$@"; }
+run token                    # the operator, in their own terminal: signs in at hidden prompts, saves a 7-day token privately
+run feed --schema <schema>   # backs up, writes the definitions, reads them back
+run restore <backup>         # puts a backup's descriptions back
 ```
 
 - **Get the operator's word before `feed` or `restore` on a live target.** Each first clears the samples of every

@@ -107,7 +107,8 @@ def test_a_quoted_setting_reads_without_its_quotes(tmp_path):
 def app(tmp_path, monkeypatch):
     """An app's env file on a hosted embedding model, and the local service's own key."""
     monkeypatch.setattr(embedding, "KEY", tmp_path / "embedding.env")
-    monkeypatch.setattr(embedding, "REPLACED", tmp_path / "embedding-replaced.env")
+    monkeypatch.setattr(embedding, "HOME", tmp_path / "home")
+    embedding.HOME.mkdir()
     embedding.KEY.write_text("LLAMA_API_KEY=local-invented\n")
     env = tmp_path / "app.env"
     env.write_text("# models\nEMBED_ENDPOINT=https://hosted.invalid/v1\nEMBED_API_KEY=hosted-invented\nAPP_URL=http://127.0.0.1:3000\n")
@@ -135,7 +136,7 @@ def test_wiring_twice_then_unwiring_puts_the_hosted_settings_back(app):
 
 def test_the_kept_settings_are_readable_by_their_owner_alone(app):
     wire(app)
-    assert embedding.REPLACED.stat().st_mode & 0o777 == 0o600
+    assert embedding.replaced(app).stat().st_mode & 0o777 == 0o600
 
 
 GOOD = {"model": "nemotron-3.5-embed-1b-nvfp4", "dimensions": 2048, "query_to_passage": 0.8, "stored": 32, "least_alike": 0.9998}
@@ -175,11 +176,49 @@ def test_wiring_again_with_a_new_key_keeps_the_hosted_settings(app):
     wire(app)
     embedding.KEY.write_text("LLAMA_API_KEY=local-second\n")
     wire(app)
-    assert local_service.read_env(embedding.REPLACED)["EMBED_API_KEY"] == "hosted-invented"
+    assert local_service.read_env(embedding.replaced(app))["EMBED_API_KEY"] == "hosted-invented"
     assert local_service.read_env(app)["EMBED_API_KEY"] == "local-second"
 
 
 def test_wiring_a_file_that_is_not_there_keeps_nothing_for_unwire(app):
     with pytest.raises(SystemExit, match="no such file"):
         wire(app.with_name("missing.env"))
-    assert not embedding.REPLACED.exists()
+    assert list(embedding.HOME.iterdir()) == []
+
+
+def test_each_app_gets_its_own_settings_back(app):
+    other = app.with_name("other.env")
+    other.write_text("EMBED_ENDPOINT=https://other.invalid/v1\nEMBED_API_KEY=other-invented\nEMBED_MODEL=other\n")
+    wire(app)
+    wire(other)
+    embedding.unwire(argparse.Namespace(app_env=str(other)))
+    embedding.unwire(argparse.Namespace(app_env=str(app)))
+    assert local_service.read_env(other)["EMBED_API_KEY"] == "other-invented"
+    assert local_service.read_env(app)["EMBED_API_KEY"] == "hosted-invented"
+
+
+def test_a_private_file_whose_writing_is_cut_short_is_not_there(tmp_path, monkeypatch):
+    def cut_short(path, text):
+        with path.open("w") as file:
+            file.write(text[:4])
+        raise OSError("disk full")
+    monkeypatch.setattr(Path, "write_text", cut_short)
+    with pytest.raises(OSError):
+        local_service.write_private(tmp_path / "kept.env", "EMBED_API_KEY=hosted-invented\n")
+    assert not (tmp_path / "kept.env").exists()
+
+
+def test_a_container_that_does_not_answer_in_time_fails_and_the_next_is_still_checked(tmp_path, monkeypatch, capsys):
+    docker = tmp_path / "docker"
+    docker.write_text("#!/bin/sh\n[ $2 = stalled ] && exec sleep 30\necho 'RESULT {\"model\": \"nemotron-3.5-embed-1b-nvfp4\", "
+                      "\"dimensions\": 2048, \"query_to_passage\": 0.8, \"stored\": 32, \"least_alike\": 0.9998}'\n")
+    docker.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(embedding, "CHECK_SECONDS", 1, raising=False)
+    monkeypatch.setattr(local_service.Service, "running", lambda self: 1)
+    monkeypatch.setattr(embedding, "host_answers", lambda: True)
+    with pytest.raises(SystemExit) as ended:
+        embedding.check(argparse.Namespace(container=["stalled", "working"]))
+    lines = capsys.readouterr().out.splitlines()
+    assert ended.value.code == 1
+    assert lines[1:] == ["stalled: failed, no answer in 1 s", "working: a sample of 32 stored vectors, least alike 0.9998; ok", "FAIL"]

@@ -26,7 +26,7 @@ from local_service import Service, private_folder, read_env, set_env, write_priv
 
 HOME = Path(os.environ.get("GATEWAY_DIR", Path.home() / ".config/bezalel/model-gateway"))
 FILES = Path(os.environ.get("MODEL_DIR", Path.home() / ".local/share/edgartools/embedding-model"))
-KEY, REPLACED = HOME / "embedding.env", HOME / "embedding-replaced.env"
+KEY = HOME / "embedding.env"
 PORT = 4001
 SERVICE = Service("embedding model", PORT, "/health", HOME / "embedding.log", HOME / "embedding.pid")
 
@@ -34,6 +34,7 @@ SERVICE = Service("embedding model", PORT, "/health", HOME / "embedding.log", HO
 # answers to any name, so another name gives vectors that match nothing stored, with no error.
 MODEL = "nemotron-3.5-embed-1b-nvfp4"
 DIMENSIONS = 2048
+CHECK_SECONDS = 300
 BUILD = "llama-b13547"
 PROGRAM = (
     "https://github.com/ggml-org/llama.cpp/releases/download/b13547/llama-b13547-bin-macos-arm64.tar.gz",
@@ -89,6 +90,11 @@ def up(_: argparse.Namespace) -> None:
     SERVICE.up(command, key)
 
 
+def replaced(app_env: Path) -> Path:
+    """Where this app's own replaced settings are kept, one file for each app."""
+    return HOME / f"embedding-replaced-{hashlib.sha256(str(app_env.resolve()).encode()).hexdigest()[:12]}.env"
+
+
 def settings(endpoint: str) -> dict[str, str]:
     return {"EMBED_ENDPOINT": endpoint, "EMBED_API_KEY": read_env(KEY)["LLAMA_API_KEY"], "EMBED_MODEL": MODEL}
 
@@ -98,20 +104,23 @@ def wire(args: argparse.Namespace) -> None:
     path = Path(args.app_env).expanduser()
     if not path.is_file():
         sys.exit(f"no such file: {path}")
-    if not REPLACED.exists():
+    kept = replaced(path)
+    if not kept.exists():
         held = read_env(path)
-        write_private(REPLACED, "".join(f"{field}={held.get(field, '')}\n" for field in FIELDS))
+        write_private(kept, "".join(f"{field}={held.get(field, '')}\n" for field in FIELDS))
     set_env(path, settings(args.endpoint))
-    print(f"wired EMBED in {path}; the settings it replaced are kept in {REPLACED}")
+    print(f"wired EMBED in {path}; the settings it replaced are kept in {kept}")
 
 
 def unwire(args: argparse.Namespace) -> None:
-    """Put back the settings `wire` replaced; an empty one is the app's own default."""
-    replaced = read_env(REPLACED)
-    if set(replaced) != set(FIELDS):
-        sys.exit("no replaced settings are kept; nothing was changed")
-    set_env(Path(args.app_env).expanduser(), replaced)
-    REPLACED.unlink()
+    """Put back the settings `wire` replaced in this app; an empty one is the app's own default."""
+    path = Path(args.app_env).expanduser()
+    kept = replaced(path)
+    values = read_env(kept)
+    if set(values) != set(FIELDS):
+        sys.exit("no replaced settings are kept for this app; nothing was changed")
+    set_env(path, values)
+    kept.unlink()
     print("EMBED is back on the settings it had before `wire`")
 
 
@@ -153,7 +162,13 @@ def check(args: argparse.Namespace) -> None:
     passed = host_answers()
     print(f"this machine: {'ok' if passed else 'failed'}")
     for container in args.container or []:
-        run = subprocess.run(["docker", "exec", container, "python", "-c", CONTAINER_CHECK], capture_output=True, text=True)
+        try:
+            run = subprocess.run(["docker", "exec", container, "python", "-c", CONTAINER_CHECK], capture_output=True, text=True,
+                                 timeout=CHECK_SECONDS)
+        except subprocess.TimeoutExpired:
+            print(f"{container}: failed, no answer in {CHECK_SECONDS} s")
+            passed = False
+            continue
         found = [line[7:] for line in run.stdout.splitlines() if line.startswith("RESULT ")]
         if not found:
             # The error's type only: its text can quote a connection.
@@ -165,7 +180,7 @@ def check(args: argparse.Namespace) -> None:
         wrong = judge(result)
         passed &= not wrong
         alike = f"least alike {result['least_alike']:.4f}" if result["stored"] else "nothing stored to compare"
-        print(f"{container}: {result['stored']} stored vectors, {alike}; {'; '.join(wrong) or 'ok'}")
+        print(f"{container}: a sample of {result['stored']} stored vectors, {alike}; {'; '.join(wrong) or 'ok'}")
     print("PASS" if passed else "FAIL")
     sys.exit(0 if passed else 1)
 

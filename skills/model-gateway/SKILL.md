@@ -24,8 +24,8 @@ prints a key or a token, and none is ever read, printed or copied by hand.
 
 1. **Pick the models.** A model's name is LiteLLM's: `chatgpt/<model>` for a ChatGPT plan, `anthropic/<model>` or
    `openai/<model>` for an API key. LiteLLM's model list (`model_prices_and_context_window_backup.json` in the installed
-   package) names what each provider serves; use only a name it lists with structured output. Keep `RERANK` on
-   its current endpoint, and serve `EMBED` [on this machine](#serve-the-embedding-model-on-this-machine), never through `init`.
+   package) names what each provider serves; use only a name it lists with structured output. Keep `EMBED` and `RERANK` on
+   their current endpoint; on an Apple silicon Mac, `EMBED` can be served [on that machine](#serve-the-embedding-model-on-this-machine).
 2. **Write the configuration and wire the app.**
    `init --role REASONING=<model> --role NON_REASONING=<model> --app-env <app>/.env` writes the folder, makes the master key
    once, and sets those roles' three settings in the app's `.env`, leaving every other line. The app reaches the gateway at
@@ -57,18 +57,18 @@ serves NVIDIA's open embedding model with llama.cpp on `127.0.0.1:4001`, so none
 It is the same model as the hosted one, so the vectors already stored stay valid, in both directions.
 
 ```
-run="uv run --no-project python <this skill>/scripts/embedding.py"
-$run init                          # downloads the program and the model, each only as its recorded checksum
-$run up                            # starts it; needs about 2 GB of memory, so stop what is not in use first
-$run wire --app-env <app>/.env     # points EMBED at it, keeping the settings it replaces
+run() { uv run --no-project python <this skill>/scripts/embedding.py "$@"; }
+run init                          # downloads the program and the model, each only as its recorded checksum
+run up                            # starts it; needs about 2 GB of memory, so stop what is not in use first
+run wire --app-env <app>/.env     # points EMBED at it, keeping the settings it replaces
 bash infra/scripts/catalog-services.sh sync-auto      # recreates the containers: a restart keeps the old settings
-$run check --container auto-ontology --container auto-ontology-ingestion-service
+run check --container auto-ontology --container auto-ontology-ingestion-service
 ```
 
 - **Start it before AutoOntology is used, and after the machine restarts.** The containers come back by themselves and this
   does not. While it is stopped, imports, edits and questions fail.
-- **Only `check` proves the search.** It embeds stored texts again through each container's own client and compares them with the
-  stored vectors. AutoOntology marks a text as stored text or question only for a model name that holds
+- **Only `check` proves the search.** It embeds a sample of 32 stored texts again through each container's own client and compares
+  them with their stored vectors. AutoOntology marks a text as stored text or question only for a model name that holds
   `nemotron-3.5-embed-1b-nvfp4`, and the service answers to any name: another name gives meaningless matches with no error.
 - **Go back to the hosted model** with `unwire --app-env <app>/.env`, then `sync-auto`, then `stop`.
 - **Another embedding model is another vector space.** Its vectors cannot be compared with the stored ones, so every object is
