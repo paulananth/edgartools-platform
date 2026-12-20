@@ -13,7 +13,7 @@ elif [[ -f "$CONFIG_HOME/openmetadata.env" ]]; then
 else
   platform_env="$repo_root/.env"
 fi
-auto_root="${AUTO_ONTOLOGY_DIR:-$repo_root/../auto-ontology}"
+auto_root="${AUTO_ONTOLOGY_DIR:-}"  # AutoOntology's checkout: given, never assumed beside this one
 auto_env="$auto_root/.env"
 om_compose="$(bash "$repo_root/infra/openmetadata/compose-file.sh")"
 ao_compose="$auto_root/docker-compose.yml"
@@ -22,6 +22,7 @@ ao_files=(-f "$ao_compose")
 [[ -f "$auto_root/docker-compose.override.yml" ]] && ao_files+=(-f "$auto_root/docker-compose.override.yml")
 
 need_auto() {
+  [[ -n "$auto_root" ]] || { echo "AutoOntology's checkout is not given: set AUTO_ONTOLOGY_DIR" >&2; exit 2; }
   [[ -f "$auto_env" ]] || { echo "missing AutoOntology env: $auto_env" >&2; exit 2; }
   [[ -f "$ao_compose" ]] || { echo "missing AutoOntology compose file" >&2; exit 2; }
 }
@@ -32,7 +33,8 @@ case "${1:-}" in
     CATALOG_OWNER_ENV="${CATALOG_OWNER_ENV:-$CONFIG_HOME/hosted/owner.env}"
     [[ -f "$CATALOG_OWNER_ENV" ]] || { echo "missing owner login file: $CATALOG_OWNER_ENV" >&2; exit 2; }
     sources="${CATALOG_SOURCES_CONFIG:-$repo_root/infra/catalog-sources.json}"
-    readers="${CATALOG_READER_ENV:-$HOME/.local/share/edgartools/auto-ontology/reader.env}"
+    readers="${CATALOG_READER_ENV:-}"
+    [[ -n "$readers" ]] || { echo "the reader login file is not given: set CATALOG_READER_ENV" >&2; exit 2; }
     scripts="$repo_root/skills/auto-ontology/scripts"
     PYTHONPATH="$repo_root" uv run --no-project --with 'psycopg[binary]' --with 'sqlalchemy>=2.0.0' python "$scripts/catalog-readers.py" \
       --config "$sources" --owner-env "$CATALOG_OWNER_ENV" --reader-env "$readers" --auto-env "$auto_env"
