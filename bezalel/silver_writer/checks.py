@@ -292,11 +292,21 @@ def _not_after(item: dict, rows: list[dict], today: date) -> list[int]:
         first, second = row.get(item["column"]), row.get(item["later"])
         if _empty(first) or _empty(second):
             continue
-        if type(first) is not type(second):  # a date delivered as text beside a date: compare their ISO forms
-            first, second = str(first), str(second)
+        first, second = _ordered(first, second)
         if first > second:
             out.append(n)
     return out
+
+
+def _ordered(first, second) -> tuple:
+    """Two delivered values as they order: as days when both read as dates (a date, YYYY-MM-DD or YYYYMMDD), as amounts
+    when both read as numbers, else as text."""
+    for read in (_day, _decimal):
+        try:
+            return read(first), read(second)
+        except (ValueError, InvalidOperation):
+            continue
+    return str(first), str(second)
 
 
 def _reason_if_empty(item: dict, rows: list[dict], today: date) -> list[int]:
