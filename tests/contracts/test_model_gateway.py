@@ -56,6 +56,32 @@ def test_an_up_stopped_before_it_records_the_gateway_leaves_nothing_running(tmp_
     raise AssertionError(f"the stand-in gateway was left running after {stop.name}")
 
 
+
+@pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_that_lands_while_the_process_starts_stops_it(tmp_path, monkeypatch, stop):
+    """The stop signal arrives after the process exists but before `up` holds it; the process must stop with `up`."""
+    started = []
+    real = subprocess.Popen
+
+    def popen_then_stopped(*args, **kwargs):
+        process = real(["sleep", "120"], start_new_session=True)
+        started.append(process)
+        os.kill(os.getpid(), stop)
+        time.sleep(0.2)
+        return process
+
+    monkeypatch.setattr(local_service.subprocess, "Popen", popen_then_stopped)
+    monkeypatch.setattr(local_service, "listeners", lambda port: [])
+    service = local_service.Service("stand-in", 4999, "/health", tmp_path / "log", tmp_path / "pid")
+    try:
+        with pytest.raises((SystemExit, KeyboardInterrupt)):
+            service.up(["unused"], {})
+        assert started[0].poll() is not None, f"the stand-in was left running after {stop.name}"
+    finally:
+        if started and started[0].poll() is None:
+            started[0].kill()
+        started and started[0].wait()
+
 def test_the_process_up_started_is_the_gateway_while_it_listens():
     assert local_service.owned(4101, [4101], ME)
 
