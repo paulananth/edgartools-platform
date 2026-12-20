@@ -1,6 +1,6 @@
 """A business date later than the day its filing was made lands flagged, in every silver table that holds both, whatever
 form each date is delivered in; a part larger than its whole is flagged as a number. Invented rows."""
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -45,3 +45,25 @@ def test_a_part_is_compared_with_its_whole_as_a_number(spec):
     rows = [{"over_allotment_shares": 900, "shares_offered": "1000"}, {"over_allotment_shares": "1500", "shares_offered": 1000},
             {"over_allotment_shares": 1000, "shares_offered": 1000}]
     assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [1]
+
+
+@pytest.mark.parametrize("later", [datetime(2026, 3, 2, 9), "2026-03-02T09:00:00"])
+def test_a_moment_later_the_same_day_is_flagged(later):
+    rule = {"id": "event_not_after_recorded", "check": "not_after", "column": "event", "later": "recorded"}
+    rows = [{"event": datetime(2026, 3, 2, 8), "recorded": later}, {"event": datetime(2026, 3, 2, 9), "recorded": later},
+            {"event": datetime(2026, 3, 2, 18), "recorded": later}, {"event": "2026-03-02T18:00:00", "recorded": later}]
+    assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [2, 3]
+
+
+@pytest.mark.parametrize("filed", [date(2026, 3, 2), "2026-03-02", "20260302"])
+def test_a_time_on_the_day_of_a_date_bound_is_not_flagged(filed):
+    rule = {"id": "event_not_after_filed", "check": "not_after", "column": "event", "later": "filed"}
+    rows = [{"event": datetime(2026, 3, 2, 18), "filed": filed}, {"event": "2026-03-03T01:00:00", "filed": filed}]
+    assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [1]
+
+
+def test_a_time_with_a_zone_is_compared_with_one_without():
+    rule = {"id": "event_not_after_recorded", "check": "not_after", "column": "event", "later": "recorded"}
+    rows = [{"event": "2026-03-02T18:00:00+00:00", "recorded": datetime(2026, 3, 2, 9)},
+            {"event": "2026-03-02T08:00:00+00:00", "recorded": datetime(2026, 3, 2, 9)}]
+    assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [0]
