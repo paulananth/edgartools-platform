@@ -53,7 +53,7 @@ may fail several), and the rows flagged and refused in all.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from decimal import Decimal, InvalidOperation
 import re
 from typing import Callable, NamedTuple
@@ -299,14 +299,22 @@ def _not_after(item: dict, rows: list[dict], today: date) -> list[int]:
 
 
 def _ordered(first, second) -> tuple:
-    """Two delivered values as they order: as days when both read as dates (a date, YYYY-MM-DD or YYYYMMDD), as amounts
-    when both read as numbers, else as text."""
-    for read in (_day, _decimal):
-        try:
-            return read(first), read(second)
-        except (ValueError, InvalidOperation):
-            continue
-    return str(first), str(second)
+    """Two delivered values as they order: as days when either is a day (a date, YYYY-MM-DD or YYYYMMDD), as moments
+    when both carry a time (a time without a zone is UTC), as amounts when both read as numbers, else as text."""
+    try:
+        moments = _moment(first), _moment(second)
+    except ValueError:
+        pass
+    else:
+        return tuple(m.date() for m in moments) if _is_day(first) or _is_day(second) else moments
+    try:
+        return _decimal(first), _decimal(second)
+    except InvalidOperation:
+        return str(first), str(second)
+
+
+def _is_day(value) -> bool:
+    return not isinstance(value, datetime) and (isinstance(value, date) or len(str(value).strip()) <= 10)
 
 
 def _reason_if_empty(item: dict, rows: list[dict], today: date) -> list[int]:
@@ -369,6 +377,14 @@ def _newest(item: dict, rows: list[dict], today: date) -> list[int]:
     """The delivery as a whole: when the newest value of the column is older than `days` before `today`, every row fails."""
     found = [_day(row[item["column"]]) for row in rows if not _empty(row.get(item["column"]))]
     return list(range(len(rows))) if found and (today - max(found)).days > item["days"] else []
+
+
+def _moment(value) -> datetime:
+    if isinstance(value, datetime):
+        moment = value
+    else:
+        moment = datetime.combine(value, time()) if isinstance(value, date) else datetime.fromisoformat(str(value).strip())
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def _day(value) -> date:
