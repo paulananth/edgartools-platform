@@ -38,8 +38,9 @@ from urllib.parse import urlsplit
 
 import yaml
 
-PRIVATE = Path.home() / ".config/bezalel"
-TOKEN = PRIVATE / "auto-ontology.token"
+from bezalel.config_home import config_home
+
+TOKEN = config_home() / "auto-ontology.token"
 STATE = Path.home() / ".local/share/edgartools/auto-ontology-feed"
 TRIES, AT_ONCE = 3, 6
 
@@ -234,7 +235,7 @@ def mint(url, days):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--url", default="http://127.0.0.1:3000")
+    parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("token").add_argument("--days", type=int, default=7)
     feeding = commands.add_parser("feed")
@@ -248,6 +249,8 @@ def main(argv=None):
     restoring.add_argument("backup", type=Path)
     restoring.add_argument("--all", action="store_true", help="Send every description of the backup, changed or not, which refreshes its search index")
     args = parser.parse_args(argv)
+    if not args.url:
+        parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
     try:
         if args.command == "token":
             mint(args.url, args.days)
