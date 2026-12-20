@@ -46,3 +46,9 @@ def test_an_empty_captures_place_names_no_folder(place):
     import capture_folders
     with pytest.raises(ValueError, match="captures place is empty"):
         capture_folders.located(place)
+
+
+def test_a_named_place_is_read_as_named(tmp_path):
+    import capture_folders
+    folder = tmp_path / " captures "
+    assert capture_folders.located(str(folder)).root == folder

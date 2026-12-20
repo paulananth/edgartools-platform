@@ -25,5 +25,7 @@ The other scripts with a home folder or a local address as default are the same 
 - [ ] The 18 folders are loaded into the hosted store (the operator's word)
 - [ ] Every other default that names a machine is removed or given a reason
 - [x] The captures place is given by `CAPTURES` or, for a capture, `--captures`; the load monitor's exporter reads the place the worker reads, and an empty place stops (`test_an_empty_captures_place_names_no_folder` failed first: the working folder was read) (2026-12-20 15:25 ET)
+- [x] A named place is read as named: only a blank name is refused, never a name trimmed to another folder (Tessl on #2884). `test_a_named_place_is_read_as_named` failed first (a folder named with a trailing space resolved to the one without it); 42 capture tests pass (2026-12-20 16:06 ET)
+- [ ] The local load's compose file mounts `CAPTURES` as a folder, so on this machine a load reads a folder and never an `s3://` place (the worker's and the exporter's mounts); a load on AWS sets its place apart and is unaffected
 - [ ] The gap audit finds no folder that one place lacks
 - [x] Learning → skill: data-operations, "Where retained files are": the captures place is always given, never assumed (2026-12-20 15:06 ET)
