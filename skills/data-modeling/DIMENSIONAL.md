@@ -113,8 +113,8 @@ business date falling inside one version's validity, and prove one version per f
 
 Two facts are never joined to each other. Aggregate each to the grain of the shared conformed dimensions, then combine
 the two results by those dimensions. A measure that appears in two facts is conformed: one definition, one unit. A
-question that needs two facts at different grains is two queries and a join of their aggregates; a semantic view over
-one fact ([semantic-views](../semantic-views/SKILL.md)) does not do this for you.
+question that needs two facts at different grains is two queries and a join of their aggregates; a domain's semantic
+view ([semantic-views](../semantic-views/SKILL.md)) holds both facts side by side and joins neither to the other.
 
 ## Proving a Gold model
 

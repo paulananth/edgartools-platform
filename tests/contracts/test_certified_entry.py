@@ -50,6 +50,22 @@ def test_a_dataset_that_holds_all_five_parts_is_accepted(tmp_path):
     assert refused(tmp_path) == []
 
 
+BUILT, READ = {"reads": "raw_visit", "silver": "visit_row"}, {"reads": "visit_row", "silver": "visit_total"}
+
+
+@pytest.mark.parametrize("target, reasons", [
+    ({"silver": [{"name": "rows", "derive": BUILT}]}, 0),  # as a source file writes it
+    ({"steps": [{"name": "rows", "operation": "silver.derive", "input": {"keys": BUILT}}]}, 0),  # as the loader reads it
+    ({"silver": [{"name": "rows", "derive": READ}]}, 1),
+    ({"steps": [{"name": "rows", "operation": "silver.derive", "input": {"keys": READ}}]}, 1),
+])
+def test_a_table_a_target_derives_has_its_lineage_and_one_it_only_reads_has_none(tmp_path, target, reasons):
+    body, folder, rules = project(tmp_path, landed=False)
+    body["bookkeeping"] = {"targets": {"silver": target}}
+    found = certified.refusals(body, folder, rules)
+    assert len(found) == reasons and all("no lineage" in reason for reason in found)
+
+
 def test_a_source_with_no_certified_entry_is_not_asked_anything(tmp_path):
     assert refused(tmp_path, entry=None, owner=None) == []
 

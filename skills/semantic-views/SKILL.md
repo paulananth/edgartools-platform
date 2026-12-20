@@ -1,63 +1,61 @@
 ---
 name: semantic-views
-description: Draft, certify, and deploy an Explore-only Snowflake semantic view for one Gold fact grain. Use when creating OSSIE YAML, verified queries, AutoOntology examples, SYSTEM$CREATE_SEMANTIC_VIEW_FROM_OSSIE_YAML, dimensions, joins, facts, metrics, or Cortex Analyst questions.
+description: Build the Explore-only Snowflake semantic views, one per business domain, from the Gold rules. Use when adding or changing a domain's facts, dimensions, joins, metrics or questions, drafting its Ossie YAML, certifying or deploying a semantic view, or adding verified queries for Cortex Analyst.
 ---
 
 # Snowflake semantic views
 
-A Semantic View is an Explore-only question contract for one Gold fact grain. It is not a physical denormalized table and not an input to a Trading Decision. Read `CONTEXT.md`, ADR 0017 (`docs/adr/0017-semantic-view-is-explore-only.md`), [data modeling](../data-modeling/SKILL.md), and [Snowflake operations](../aws-snowflake-operations/SKILL.md) first.
+A Semantic View is an Explore-only question contract for one business domain. It is not a physical denormalized table, not a query on Silver, and not an input to a Trading Decision. Read `CONTEXT.md` and ADR 0017 (`docs/adr/0017-semantic-view-is-explore-only.md`) first.
 
-The fact's measures keep the additivity the design declared (semi-additive and non-additive measures are not summed across the wrong dimension): [DIMENSIONAL.md](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure).
+**One view per domain, never one for the platform.** A view holds only its domain's facts. An MDM master or RDM code set that several domains use is repeated in each view: a view depends on no other view, and each is certified and deployed alone.
 
 ## The four objects
 
 | Object | Comes from | Rule |
 |---|---|---|
-| Dimension | Gold-approved MDM master, or gold-approved RDM code set | An RDM Dimension names its approved code-set version. A date is a Dimension with a time meaning. |
-| Join | The fact grain's named link to one Dimension | Must not multiply the grain. Two Joins may reach the same Dimension when each names a different role. Use the time scope that Gold table already declares. Stop if it declares none. |
-| Fact | That one Gold table | Row-level amount, quantity, date, or link key. Never a copied MDM or RDM field, and never Silver. |
-| Metric | An aggregation over those facts | Qualify it by its logical table. `SUM(orders.total_amount)` deploys. `SUM(TOTAL_AMOUNT)` is rejected. |
+| Fact | A Gold fact whose silver table is Certified | Several facts may sit in one view, each at its own grain. Two facts are never joined to each other; they meet only at a shared Dimension. |
+| Dimension | The Gold view of an MDM master or an RDM code set | One master in two roles is two Dimensions, each named by its role. |
+| Join | The fact's declared link to a master, or a column that holds a code | Many to one, to the Dimension's primary key, so it never multiplies the grain. |
+| Metric | An aggregation over the facts | Names each column by its table. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): a ratio, a rate or a growth figure is never summed; a balance is never summed over time. |
 
-Descriptions and synonyms are words on these objects, not a fifth object. A Join is not an MDM relationship. MDM may be the evidence for the link.
+## Build the drafts
 
-## Choose the tool
+```
+python -m bezalel.gold.semantic write <folder>
+```
 
-| Job | Tool | Do not |
-|---|---|---|
-| Draft the four objects from the approved Gold tables | AutoOntology | Scan unapproved tables, or hand-write the first model |
-| Certify the model | A person | Treat AutoOntology output, or a passing question test, as certification |
-| Deploy | `SYSTEM$CREATE_SEMANTIC_VIEW_FROM_OSSIE_YAML` | Query through AutoOntology after deploy |
-| Ask questions | Snowflake-managed MCP `CORTEX_ANALYST_MESSAGE` | Expose `SYSTEM_EXECUTE_SQL` on that server, or bind the view into the Agent Decision Surface |
+Run it on an assembled install (`bezalel ark assemble`). It connects to nothing. It writes one Ossie YAML per domain and prints each one's tables, joins and metrics.
 
-Binding a certified view version into the Agent Decision Surface is a separate decision. This skill does not perform it.
+The declaration is `semantic_views` in the ark's part of `destination/gold/gold.yaml`. It says only what the rules do not already hold:
 
-## Deploy
+| Key | Write |
+|---|---|
+| `facts` | Each Gold fact and the few columns a question uses, not all of them. Its key, masters and times are added |
+| `codes` | A column and the code set that gives it words, after checking the join below |
+| `metrics` | A description and a standard SQL expression; no database's own function. Put a filter the metric always needs inside it (`CASE WHEN`), not in the instructions |
+| `instructions` | What makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat, what the view cannot tell apart |
+| `questions` | A few business questions the view must answer |
 
-1. Name the question, the one Gold fact table, its grain, its declared time scope, the Dimensions, the Joins, and the reader role. Stop if the grain, key, or time scope is unknown.
-2. Inspect those tables read-only. Keep exact types: integers are `BIGINT`; decimals are `NUMBER(precision, scale)`. Never print secrets or raw rows.
-3. Draft Ossie YAML version `0.1.1`. Each field and metric needs a `SNOWFLAKE` expression. Other dialects are silently skipped. A person certifies it against this contract.
-4. Prove the certified YAML on a disposable database and invented rows. Read the procedure result, then drop that database.
-5. Deploy only to the approved schema. The view name comes from the YAML `name`. Replacement preserves grants. Grant only the approved reader role and read the grants back.
-6. Point the MCP Analyst tool at that view. Compare generated SQL and results with an independent expected answer. A match does not certify the view and does not bind it for a Trading Decision.
-7. Save reviewed question-SQL pairs as verified queries. A synonym or metric change needs the YAML certified again.
+Definitions, keys, masters and times come from the Gold configuration and the silver specs. Correct a definition there, never in a draft.
 
-## Hard stops
+A draft is refused for a fact whose table is not Certified, a masked column (a CUSIP, personal data), a metric over no number, and a name nothing declares. Fix the declaration, or certify the table in its source (`certified`, see [data-onboarding](../data-onboarding/SKILL.md)).
 
-- No Silver query, no second fact grain, and no Join that multiplies facts.
-- No production deploy without the named schema, role, and person-certified YAML.
-- No `ACCOUNTADMIN`, broad grants, credential-bearing SQL, or secrets in the YAML, prompts, logs, or verified queries.
-- No claim of correctness from the procedure message alone.
-- Dev Snowflake is decommissioned. Name the production connection explicitly.
+**Check a code join before declaring it.** Count, as a read-only login, the column's filled rows and those whose value is a code of the set. Declare the join only when they agree; a column that holds the label, or a filer's own words, stays a plain column.
 
-## Examples and verified queries
+## Where AutoOntology fits
 
-A verified query is a question and its SQL. Create both in AutoOntology with the draft model. Do not give AutoOntology a Gold connection.
+AutoOntology holds its own model, over the MDM, RDM and Silver tables, and answers questions there ([auto-ontology](../auto-ontology/SKILL.md)). Its definitions are fed from the same rules. Do not take a semantic view from its export: the export is one model over Silver with no metrics, in a newer Ossie version than the warehouse takes, and it refuses a model with a join it can place on two terms. Use its answers to find questions and metrics worth declaring here.
 
-1. Write one example question per Dimension role, Join, Metric, and refused case. Name the fact grain in the question.
-2. Keep the question and the SQL that uses the certified objects. That pair is the verified query.
-3. A changed synonym or metric invalidates the pair. Certify it again.
-4. After deploy, add those same question-and-SQL pairs to the semantic view. AutoOntology authors them. It is not the serving question path.
+## Certify and deploy
+
+1. **A person certifies each domain's draft**, against the facts' grains, the metrics and the instructions. A passing test or a tool's output is not certification.
+2. **Read the Gold views first**, as the Gold reader: every `source` in the draft answers `SELECT ... LIMIT 0` with the draft's columns. A view that exists can still fail, when its mirrored table is missing or Gold was not rebuilt after a rule changed. Stop on any failure.
+3. **Create the view** with `SYSTEM$CREATE_SEMANTIC_VIEW_FROM_OSSIE_YAML('<database>.<schema>', <yaml>)`, on the operator's word for that schema, as the [deployer](../aws-snowflake-operations/SKILL.md). It has no check-only mode and replaces a view of the same name, keeping its grants. The database and schema are `gold` in `rules/snowflake.yaml`. Deploy the smallest domain first and read it back before the others.
+4. **Read it back**: the procedure's answer, `DESCRIBE SEMANTIC VIEW`, the grants, and each metric against the same figure computed straight from the Gold view.
+5. **Ask the questions.** Compare each generated SQL and result with an independent answer. Save a correct pair as a verified query; the Ossie format holds none, so they are added to the deployed view. A changed metric or column means certifying again and asking its questions again.
+
+Serve questions through the Snowflake-managed MCP tool `CORTEX_ANALYST_MESSAGE`; never expose `SYSTEM_EXECUTE_SQL` there. Binding a view into the Agent Decision Surface is a separate decision this skill does not make.
 
 ## Completion
 
-The certified model, deployed view, grants, and question tests name the same Explore-only view. The Agent Decision Surface is unchanged. Open gaps stay explicit.
+Each declared domain has a draft, a person's certification, a deployed view whose metrics match Gold, its grants, and its verified queries. Name each domain that stops short, and where.

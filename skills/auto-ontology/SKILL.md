@@ -110,6 +110,7 @@ before relying on it (`main` is no release pin).
   primary key as column names. A replacing import updates terms and column attributes, not table or column descriptions (the Ossie file holds those
   only inside its embedded native document). A term whose description is certified (`description_certified`, set by a term update) keeps its
   stored text, and the import answers 200 with the kept and the offered text in `summary.conflicts`. Import with `embed=false` where no model key is set.
+  The Ossie export answers 422 while a join's column belongs to two terms. Snowflake's semantic views are drafted from the Gold rules, not from it ([semantic-views](../semantic-views/SKILL.md)).
 - **The public contract is the web application's.** The backend and ingestion services stay internal and unexposed.
 - **Ready means compiled semantics and a live source connection.** A non-empty catalog or a compiled layer alone does not show that SQL
   runs. Ask one answerable and one unsupported question, read the generated SQL and the returned rows (a chat answer returns at most 100

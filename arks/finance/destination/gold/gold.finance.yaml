@@ -110,3 +110,146 @@ objects:
   carry: [cusip, share_type, put_call, discretion_type]
   requirement: holdings
   grain: one row per accession number and holding index
+
+# One semantic view per business domain (the semantic-views skill): its Gold facts with the columns a question may use, the RDM code
+# sets that give a column its words, and its metrics. Keys, masters, times and definitions are read from the facts. A master or code
+# set that several domains use is in each of them. Expressions are standard SQL. Each is a draft until a person certifies it.
+semantic_views:
+  company_fundamentals:
+    description: A company's standard line items and fundamental measures by fiscal year.
+    instructions: >-
+      A measure's value means something only for one measure, one window_years and one fiscal_year: filter all three before comparing
+      companies. Never sum a measure. A
+      margin, return, debt ratio or growth rate is a fraction (0.25 is 25%); a per-share measure is an amount in its currency. A line item's amount is in its own currency, never converted: filter one line_item and one currency.
+      An empty value has its reason in null_reason.
+    questions:
+    - Which companies had the highest gross margin in a fiscal year?
+    - What was a company's revenue in each fiscal year?
+    - How many companies have a five-year revenue growth rate?
+    facts:
+      fact_company_measure: [measure_value, currency, null_reason, definition_version]
+      fact_company_line_item: [statement, line_item_amount, unit, currency, computed, basis, null_reason]
+    codes:
+    - {table: company_line_item, column: line_item, code_set: financial-line-items}
+    metrics:
+      companies_measured: {description: Companies with a value for the measure., expression: COUNT(DISTINCT CASE WHEN company_measure.measure_value IS NOT NULL THEN company_measure.company_source_key END)}
+      median_measure_value: {description: "The middle value of one measure, window and fiscal year.", expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY company_measure.measure_value)}
+      companies_reporting: {description: Companies with an amount for the line item., expression: COUNT(DISTINCT CASE WHEN company_line_item.line_item_amount IS NOT NULL THEN company_line_item.company_source_key END)}
+      median_line_item_amount: {description: "The middle amount of one line item, currency and fiscal year.", expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY company_line_item.line_item_amount)}
+
+  institutional_holdings:
+    description: What investment managers report holding each quarter on Form 13F.
+    instructions: >-
+      Holdings are a position at a quarter's end: filter one business_date before summing, and never add quarters together. An amended
+      report can repeat the holdings of the report it amends, and a holding does not say which report it is from: say so with any total. A
+      holding counts shares owned only when share_type is SH and put_call is empty; put_call filled is an option. A filing of form 13F-NT
+      is a notice that holds nothing.
+    questions:
+    - Which managers held the most by market value in a quarter?
+    - Which managers hold a company's stock?
+    - How many managers reported in a quarter?
+    facts:
+      fact_thirteenf_holding: [shares_held, market_value, voting_auth_sole, voting_auth_shared, voting_auth_none, share_type, put_call, discretion_type]
+      fact_thirteenf_filing: [form]
+    metrics:
+      total_market_value: {description: "Market value held at one quarter's end, in US dollars.", expression: SUM(thirteenf_holding.market_value)}
+      total_shares_held: {description: "Shares or principal held at one quarter's end, for one share_type and security.", expression: SUM(thirteenf_holding.shares_held)}
+      securities_held: {description: Different mastered securities held., expression: "COUNT(DISTINCT NULLIF(thirteenf_holding.held_key, 'unknown'))"}
+      managers_reporting: {description: Managers that filed a holdings report., expression: "COUNT(DISTINCT CASE WHEN thirteenf_filing.form IN ('13F-HR', '13F-HR/A') THEN thirteenf_filing.cik END)"}
+
+  fund_portfolios:
+    description: The holdings and size of registered funds, from Form N-PORT.
+    instructions: >-
+      Holdings and net assets are balances at a date: filter one business_date before summing. currency_value is in the row's own
+      currency_code: filter one currency before summing or ranking it. balance is in its own unit and is never summed across units. percentage
+      is the holding's share of the fund's net assets, and compares holdings in any currency.
+    questions:
+    - What are a fund's largest holdings?
+    - Which funds hold a security?
+    - Which funds have the most net assets?
+    facts:
+      fact_nport_holding: [balance, unit, currency_code, currency_value, percentage, payoff_profile, fair_value_level]
+      fact_nport_fund_report: [series_id, total_assets, total_liabilities, net_assets]
+    codes:
+    - {table: nport_holding, column: currency_code, code_set: iso-4217-currencies}
+    metrics:
+      total_holding_value: {description: "Value of the holdings at one date, in one currency_code.", expression: SUM(nport_holding.currency_value)}
+      total_net_assets: {description: Net assets of the funds at one date., expression: SUM(nport_fund_report.net_assets)}
+      funds_reporting: {description: Different fund series that reported., expression: COUNT(DISTINCT nport_fund_report.series_id)}
+
+  registered_funds:
+    description: Registered funds and their registrants, from the yearly Form N-CEN.
+    instructions: >-
+      Each row is one yearly report: filter one business_date range so a fund is counted once. A yes-or-no column holds the answer as filed.
+      Average net assets are
+      per fund and year: monthly_avg_net_assets is empty for a money market fund, whose figure is daily_avg_net_assets. Fees are text, as filed.
+    questions:
+    - How many exchange-traded funds reported in a year?
+    - Which registrants have the most fund series?
+    - What are the middle average net assets of index funds?
+    facts:
+      fact_ncen_fund: [fund_name, series_id, is_etf, is_index, is_money_market, is_fund_of_fund, is_target_date, monthly_avg_net_assets, daily_avg_net_assets, management_fee, net_operating_expenses]
+      fact_ncen_registrant: [registrant_name, cik, state, country, investment_company_type, total_series]
+    codes:
+    - {table: ncen_registrant, column: country, code_set: iso-3166-countries}
+    metrics:
+      funds: {description: Different fund series that reported., expression: COUNT(DISTINCT ncen_fund.series_id)}
+      registrants: {description: Different registrants that reported., expression: COUNT(DISTINCT ncen_registrant.cik)}
+      median_average_net_assets: {description: The middle monthly average net assets of the funds., expression: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ncen_fund.monthly_avg_net_assets)}
+
+  private_funds:
+    description: Private funds and custody as investment advisers report them on Form ADV.
+    instructions: >-
+      Each row is as of one published month: filter one business_date. Several advisers can report the same fund, so summing
+      gross_asset_value across advisers can count a fund twice. Custody dollars are per adviser and custodian.
+    questions:
+    - Which advisers report the most private fund assets?
+    - How many hedge funds are reported?
+    - Which custodians hold the most adviser assets?
+    facts:
+      fact_private_fund_report: [fund_name, fund_id, fund_type, state, country, master_fund, feeder_fund, fund_of_funds, gross_asset_value, minimum_investment, owners]
+      fact_adv_custody: [related_person, assets_held_dollars]
+    metrics:
+      private_funds: {description: Different private funds reported., expression: COUNT(DISTINCT private_fund_report.fund_id)}
+      total_gross_asset_value: {description: "Gross asset value one adviser reports in one month, in US dollars.", expression: SUM(private_fund_report.gross_asset_value)}
+      total_custody_assets: {description: "Adviser assets held by custodians in one month, in US dollars.", expression: SUM(adv_custody.assets_held_dollars)}
+
+  insider_ownership:
+    description: The holdings and trades of company insiders, from Forms 3, 4 and 5.
+    instructions: >-
+      line_table says what a line is: a transaction or a holding, of the security itself (non_derivative) or of a derivative on it. A
+      purchase has transaction_code P and a sale S; acquired (A) also covers grants and awards. Sum shares for one transaction_code at a time. Shares owned after a line are a balance and are never summed over time. A filing can name several
+      reporting owners; the position table names the issuer, not the owner. An issuer or owner is in one of its two name tables, never both.
+    questions:
+    - Which issuers had the most insider shares bought in a period?
+    - Who are a company's reporting insiders?
+    - How many insider sales were reported in a month?
+    facts:
+      fact_insider_position: [security_title, transaction_code, transaction_acquired_disposed_code, transaction_shares, transaction_price_per_share,
+                              shares_owned_following_transaction, direct_or_indirect_ownership]
+      fact_insider_reporting_owner: []
+    codes:
+    - {table: insider_position, column: transaction_code, code_set: sec-ownership-transaction-codes}
+    metrics:
+      total_transaction_shares: {description: "Shares in the transactions of one transaction_code, derivatives left out.", expression: "SUM(CASE WHEN insider_position.line_table = 'non_derivative_transaction' THEN insider_position.transaction_shares END)"}
+      ownership_filings: {description: Different ownership filings., expression: COUNT(DISTINCT insider_position.accession_number)}
+      reporting_owners: {description: Different reporting owners., expression: COUNT(DISTINCT insider_reporting_owner.rpt_owner_cik)}
+
+  public_offerings:
+    description: Companies going public and their offerings, from registration filings and prospectuses.
+    instructions: >-
+      An offering can have several filings as it moves from filed to priced: count companies by cik, not by filing. stage says
+      what a filing is: draft, filed, amended, effective, listed, priced or withdrawn. A registrant is in one of its two name tables, never both. Shares an underwriter agreed to buy
+      add up within one filing.
+    questions:
+    - Which companies filed to go public in a month?
+    - Which underwriters took the most shares of an offering?
+    - What was the final price per share of an offering?
+    facts:
+      fact_ipo_filing: [form, stage, file_number]
+      fact_prospectus_offering: [title, shares_offered, price_per_share, over_allotment_shares, ticker, exchange]
+      fact_prospectus_underwriter: [underwriter, shares]
+    metrics:
+      companies_filing: {description: Different filers that publicly filed to register an offering., expression: "COUNT(DISTINCT CASE WHEN ipo_filing.stage = 'filed' THEN ipo_filing.cik END)"}
+      offerings: {description: Prospectuses., expression: COUNT(DISTINCT prospectus_offering.accession_number)}
+      underwritten_shares: {description: Shares the underwriters of a filing agreed to buy., expression: SUM(prospectus_underwriter.shares)}
