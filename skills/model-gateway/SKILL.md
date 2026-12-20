@@ -72,7 +72,8 @@ run check --container auto-ontology --container auto-ontology-ingestion-service
   `nemotron-3.5-embed-1b-nvfp4`, and the service answers to any name: another name gives meaningless matches with no error.
 - **A text over the service's limit is refused, and the app's edit fails with it.** AutoOntology embeds a table's whole text again,
   every column's description included, for each edit of one of its columns. `check` sends a text near the limit (`LONGEST`); when
-  `embedding.log` says `too large`, raise it and measure the memory again.
+  `embedding.log` says `too large`, raise it, then `stop`, `up`, `check`, and measure the
+  memory: a running service keeps the limit it started with.
 - **Go back to the hosted model** with `unwire --app-env <app>/.env`, then `sync-auto`, then `stop`.
 - **Another embedding model is another vector space.** Its vectors cannot be compared with the stored ones, so every object is
   embedded again, and AutoOntology's tables hold 2,048 numbers a vector. OpenAI's embedding models need an API key (a
