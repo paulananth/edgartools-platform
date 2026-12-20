@@ -6,6 +6,7 @@ Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project -
   token     sign in at hidden prompts and save an API token that expires (7 days by default) in a private file
   feed      save a backup, write the definitions `catalog-feed.py` plans, read them back
   restore   write a backup's descriptions back, read them back
+  status    read only: what is out of date, and which parent tables the rules declare have no join
 
 A `feed` or `restore` first clears the samples of every text column that holds a CUSIP: an edit sends a column's samples to the
 embedding model, and no user sees a CUSIP. The backup file keeps them; a restore does not put them back.
@@ -212,6 +213,32 @@ def ours(model, inventory, schema):
     return {path for path, text in (catalog | semantic).items() if text}
 
 
+def joins(model):
+    """({each (schema, table)}, {(from table, to table) of each join a question may use}) of an exported model. A column's link to another
+    table's attribute is a join; AutoOntology keeps some links out of its join paths, and those are none."""
+    tables, at = set(), {}
+    for schema in (one for database in model["data_layer"]["databases"] for one in database["schemas"]):
+        for table in schema["tables"]:
+            tables.add((schema["name"], table["name"]))
+            at |= {column["id"]: (schema["name"], table["name"]) for column in table["columns"]}
+    column_of = {each["id"]: each.get("column_id") for term in model["semantic_layer"]["terms"] for each in term.get("columns_attributes", [])}
+    used = [link for link in model["semantic_layer"]["semantic_fks"] if link["use_in_join_paths"]]
+    ends = {(at.get(link["column_id"]), at.get(column_of.get(link["column_attribute_id"]))) for link in used}
+    return tables, {pair for pair in ends if pair[0] != pair[1] and None not in pair}
+
+
+def status(model, inventory, schema, pending):
+    """What an exported model lacks: definitions, index refreshes, cleared samples, and the join of each table to the parent the rules declare."""
+    wanted, report = fed(model, inventory, schema)
+    have, want = (catalog | semantic for catalog, semantic in (descriptions(model), descriptions(wanted)))
+    tables, joined = joins(model)
+    declared = {(schema, table["name"]): (schema, table["parent"]) for dataset in inventory for table in dataset["tables"] if table.get("parent")}
+    return {"definitions_out_of_date": sum(have[path] != text for path, text in want.items()), "not_imported": len(report["not_imported"]),
+            "pending": len(pending), "cusip_samples": len(cusip_samples(model)), "joins_declared": len(declared),
+            "joins_missing": sorted(child[1] for child, parent in declared.items() if (child, parent) not in joined),
+            "tables": len(tables), "tables_no_join_reaches": len(tables - set().union(*joined))}
+
+
 def mint(url, days):
     site = Site(url)
     email, password = input("AutoOntology email: ").strip(), getpass.getpass("Password (hidden): ")
@@ -232,6 +259,9 @@ def main(argv=None):
     feeding.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
     feeding.add_argument("--all", action="store_true", help="Send every definition of ours, changed or not, which refreshes its search index")
     feeding.add_argument("--rules", type=Path, default=Path("install/rules"))
+    reading = commands.add_parser("status")
+    reading.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
+    reading.add_argument("--rules", type=Path, default=Path("install/rules"))
     restoring = commands.add_parser("restore")
     restoring.add_argument("backup", type=Path)
     restoring.add_argument("--all", action="store_true", help="Send every description of the backup, changed or not, which refreshes its search index")
@@ -245,6 +275,14 @@ def main(argv=None):
         site, place = Site(args.url, TOKEN.read_text().strip()), urlsplit(args.url).netloc.replace(":", "-")
         wanted = json.loads(args.backup.read_text()) if args.command == "restore" else None
         held = site.export()
+        pending_file = STATE / f"pending-{place}.json"
+        if args.command == "status":
+            from bezalel.rules import inventory
+
+            found = status(held, inventory.build(args.rules)["datasets"], args.schema,
+                           json.loads(pending_file.read_text()) if pending_file.exists() else [])
+            print(json.dumps(found, indent=2))
+            return 1 if any(found[each] for each in ("definitions_out_of_date", "not_imported", "pending", "cusip_samples", "joins_missing")) else 0
         backup = STATE / f"backup-{place}-{datetime.now():%Y-%m-%d-%H%M%S-%f}.json"
         private(backup, json.dumps(held), over=False)
         print(f"Backup: {backup}", file=sys.stderr)
@@ -260,7 +298,6 @@ def main(argv=None):
             again = ours(held, datasets, args.schema) if args.all else ()
             done = {"certified": len(report["certified"]), "not_imported": len(report["not_imported"]),
                     "not_certified": len(report["not_certified"])}
-        pending_file = STATE / f"pending-{place}.json"
         done |= clear(site, held, pending_file)
         done |= write(site, wanted, held, pending_file, again)
     except Refused as error:

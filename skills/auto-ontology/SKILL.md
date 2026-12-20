@@ -117,6 +117,51 @@ before relying on it (`main` is no release pin).
 - **An approved definition becomes canonical in the repository,** reviewed into its owning rules and published by the existing publisher;
   there is no documented synchronization from AutoOntology to the catalog.
 
+## Check a running AutoOntology
+
+Asked whether AutoOntology is up to date, connected or ready, run all four from a checkout with the rules assembled. They are
+independent, so run them at once. None needs the operator's word: they change nothing.
+`status` reads with the saved token, which only the operator can renew (`token`), and knows the pending edits of this machine only.
+
+| Question | Command | Complete when |
+|---|---|---|
+| Does it hold every table and column, searchable, from the approved login? | `catalog-auto-verify.py` ([arguments](#source-scope-and-repeatable-sync)) | exit 0 |
+| Does its search use the model that made its vectors? | `embedding.py check` for both containers ([model-gateway](../model-gateway/SKILL.md#serve-the-embedding-model-on-this-machine)) | `PASS` |
+| Are our definitions in it, and can a question join each table to its parent? | `catalog-feed-apply.py status --schema <schema>` ([how to run it](#feed-definitions-what-an-insight-claims)) | exit 0 |
+| Can an agent connect? | `mcp-server.py check`, then the signed-in agent's `check_readiness` ([set up the MCP server](#set-up-the-mcp-server)) | `PASS`, and ready |
+
+Report the four answers separately, each with its numbers; "connected" alone hides which one is meant. A complete import says nothing about joins.
+
+**Reading `status`.** `joins_missing` names each table whose spec declares a parent (`master_through`) that AutoOntology has no usable
+join to: a question across the two cannot be trusted. Only links AutoOntology uses in its join paths count. It infers them itself,
+so a join it holds is a proposal, and a declared one can be missing though both tables hold rows. `status` looks for a link
+from the child to its parent, not at which columns it uses. `tables_no_join_reaches` counts every table alone, declared or not; a control table belongs there, so it is a figure to
+explain, not a failure. A table outside the Certified ones keeps the model's own text, and `definitions_out_of_date` does not count it.
+
+## Set up the MCP server
+
+An agent asks through AutoOntology's MCP server: a client of the web application that only reads, holds no credential, and runs each
+call as the person who signed in. One script runs it on this machine, from the reference release, on the loopback address:
+
+```sh
+mcp() { uv run --no-project python <this skill's folder>/scripts/mcp-server.py "$@"; }
+mcp init     # once, and after the reference release changes: installs it in its own environment
+mcp up       # and again after the machine restarts: the containers come back by themselves, this does not
+mcp check
+claude mcp add --transport http auto-ontology http://localhost:3003/mcp   # once for each project
+```
+
+Then the operator signs in, in their own terminal: `claude mcp login auto-ontology` opens AutoOntology's sign-in page; `/mcp` in a running
+session reconnects it. Prove it with `check_readiness`, which must report a compiled layer and a live source connection, before any question.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Needs authentication` | Nobody has signed in from this agent, or the grant ended | The operator signs in |
+| The agent cannot connect | The server is down, as after a restart | `mcp up`, then `mcp check` |
+| "Protected resource does not match" | The agent was given `127.0.0.1`; a token is bound to the exact address | Register `http://localhost:3003/mcp` |
+| A token is refused after a sign-in | The web application's `AUTO_ONTOLOGY_MCP_PUBLIC_URL` names another address | Make it `http://localhost:3003`, then `catalog-services.sh sync-auto` |
+| `up` says another service holds the port | One started by hand | Stop that process, then `mcp up` |
+
 ## Resource ownership and evidence
 
 An image cache is not a running deployment. For local Compose, confirm active containers with `docker ps`; image labels show build/project provenance, while container labels identify the owning worktree or Compose project. Treat a cached AutoOntology image, pgvector image, or pgAdmin image as unused until a running container and Compose project prove otherwise. Keep AutoOntology's application images and volumes separate from OpenMetadata's server, metadata database, and search images.
@@ -171,6 +216,7 @@ export PYTHONPATH=.; run() { uv run --no-project --with pyyaml python <this skil
 run token                    # the operator, in their own terminal: signs in at hidden prompts, saves a 7-day token privately
 run feed --schema <schema>   # backs up, writes the definitions, reads them back
 run restore <backup>         # puts a backup's descriptions back
+run status --schema <schema> # changes nothing: what is out of date or not joined
 ```
 
 - **Get the operator's word before `feed` or `restore` on a live target.** Each first clears the samples of every
