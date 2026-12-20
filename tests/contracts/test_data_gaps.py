@@ -76,7 +76,8 @@ def test_every_source_that_reads_a_folder_is_kept():
     assert gaps.readers(declared) == {"ward/one": {"nurse", "doctor"}, "ward/daily-*": {"doctor"}}
 
 
-@pytest.mark.parametrize(("answer", "expected"), [('[{"missing":3,"total":12}]', True), ('[{"with_detail":9}]', True), ('[{"share":25.0}]', True), ('[{"missing":13}]', False), ("", False)])
+@pytest.mark.parametrize(("answer", "expected"), [('[{"missing":3,"total":12}]', True), ('[{"share":25.0}]', True), ('[{"missing":13}]', False), ("", False),
+                                                   ('[{"with_detail":9}]', False), ('[{"missing":9,"total":12}]', False), ('[{"ward3":5}]', False), ("The count is 3.", True)])
 def test_autoontology_agrees_only_by_the_count_or_its_share(answer, expected):
     assert gaps.agrees(answer, {"rows": 12, "missing": 3}) is expected
 
@@ -123,5 +124,41 @@ def test_a_gold_link_count_reads_each_layer_from_the_store_schema_of_its_name(tm
         for schema in ("mdm", "silver"):
             made.exec_driver_sql(f"ATTACH DATABASE '{tmp_path / schema}.db' AS {schema}")
     config = {"mirror": {"database": "ELSEWHERE", "schemas": {"silver": "S", "mdm": "M"}}, "objects": [], "members": {"unknown": "u", "not_applicable": "n"}}
-    context = gaps.OnTheStore(views.Context(config, "sqlite", False, False))
+    context = gaps.OnTheStore(views.Context(config, "sqlite", False, False), "silver")
     assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ("silver.ward", "mdm.mastering_master")
+
+
+def test_a_declared_join_no_one_column_measures_is_named_with_why():
+    pairs = [("bed", "ward", ["ward"]), ("cot", "ward", ["ward", "floor"])]
+    found = [("ward", None, 3, 3), (None, "the join needs several columns, and AutoOntology's link holds one", 4, 4)]
+    joins, unmeasured = gaps.joined(pairs, found)
+    assert joins == [("bed", "ward", "ward")]
+    assert unmeasured == [{"kind": "not measured", "name": "ward without cot (the join needs several columns, and AutoOntology's link holds one)", "missing": 0}]
+
+
+def test_dates_and_links_of_silver_are_read_in_the_schema_given(tmp_path):
+    from bezalel.gold import views
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'main.db'}")
+    with engine.begin() as made:
+        for schema in ("silver", "staged"):
+            made.exec_driver_sql(f"ATTACH DATABASE '{tmp_path / schema}.db' AS {schema}")
+            made.exec_driver_sql(f"CREATE TABLE {schema}.ward (ward TEXT, opened DATE, noted DATE)")
+        made.exec_driver_sql("INSERT INTO staged.ward VALUES ('a', '2026-02-09', '2026-01-04')")
+    config = {"mirror": {"database": "ELSEWHERE", "schemas": {"silver": "S", "mdm": "M"}}, "members": {"unknown": "u", "not_applicable": "n"},
+              "objects": [{"name": "ward_fact", "kind": "fact", "source": "silver.ward", "times": {"business": "opened", "recorded": "noted"}}]}
+    inventory = [{"tables": [{"name": "ward", "columns": [{"name": "ward", "type": "TEXT"}, {"name": "opened", "type": "DATE"}, {"name": "noted", "type": "DATE"}]}]}]
+    dated = [each for each in gaps.measures("staged", config, inventory, []) if each[0] == "ward"][-1]  # the rows, then the dates
+    assert gaps.counted(engine, dated)[0]["missing"] == 1
+    context = gaps.OnTheStore(views.Context(config, "sqlite", False, False), "staged")
+    assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ("staged.ward", "mdm.mastering_master")
+
+
+def test_the_no_master_question_counts_a_value_more_than_one_master_holds():
+    assert "more than one" in gaps.no_master_question("ward", "ward_id", "company")
+
+
+def test_a_join_the_store_refuses_to_probe_is_named_and_the_audit_goes_on(tmp_path):
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'none.db'}")
+    semantic = gaps.loaded("semantic-views/scripts/semantic_views.py")
+    found = gaps.measured(semantic, engine, None, ("bed", "ward", ["ward"]))
+    assert gaps.joined([("bed", "ward", ["ward"])], [found])[1] == [{"kind": "not measured", "name": "ward without bed (refused: OperationalError)", "missing": 0}]
