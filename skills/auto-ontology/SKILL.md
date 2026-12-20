@@ -26,6 +26,10 @@ A database's extensions hold relations every login can read. The sync skips each
 reads from the database, and the verifier fails while AutoOntology still lists one.
 Keep generic selection and verification helpers in this skill's `scripts/` or the application package; `infra/` only wires the deployment.
 
+**Where AutoOntology is, is given, never assumed.** `AUTO_ONTOLOGY_URL` is its web address, which every script here reads;
+`AUTO_ONTOLOGY_DIR` is its checkout (the `.env` and compose files `catalog-services.sh` reads); `CATALOG_READER_ENV` is the
+private reader login file. A script that needs one and is not given it stops and names it.
+
 **AutoOntology imports only MDM, RDM and Silver. Nothing else.** Rules,
 Bookkeeping, Change Journal, raw captures, provider endpoints, Snowflake Gold
 and OpenMetadata itself are excluded. The complete source list is
@@ -44,7 +48,7 @@ the committed script through the original private migration-role file; it is
 not a reason to ask for sampling authorization again or give AutoOntology a
 worker/owner login. Existing application accounts and grants are preserved.
 Reader URLs use the standard store variable names in
-`~/.local/share/edgartools/auto-ontology/reader.env`, mode `0600`. All live URLs,
+the file `CATALOG_READER_ENV` names, mode `0600`. All live URLs,
 credentials and service settings stay in private local files.
 
 **Only `sync-auto` saves a connection in AutoOntology.** A saved connection can skip tables; one in `CONNECTION_STRINGS` cannot. Without
@@ -57,8 +61,8 @@ so the sync refuses a remote source that accepts a connection without TLS.
 bash infra/scripts/catalog-services.sh sync-auto
 uv run --no-project --with 'psycopg[binary]' --with pyyaml python <SKILL_DIR>/scripts/catalog-auto-verify.py \
   --config infra/catalog-sources.json \
-  --auto-env ../auto-ontology/.env \
-  --reader-env "$HOME/.local/share/edgartools/auto-ontology/reader.env"
+  --auto-env "$AUTO_ONTOLOGY_DIR/.env" \
+  --reader-env "$CATALOG_READER_ENV"
 ```
 
 The owner login is the hosted store's `owner.env` in the private configuration folder (`CATALOG_OWNER_ENV` names

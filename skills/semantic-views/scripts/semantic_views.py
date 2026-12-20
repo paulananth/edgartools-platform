@@ -207,11 +207,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("check", "apply"))
     parser.add_argument("--auto-env", required=True, type=Path)
-    parser.add_argument("--reader-env", type=Path, default=Path.home() / ".local/share/edgartools/auto-ontology/reader.env")
+    parser.add_argument("--reader-env", required=True, type=Path, help="The reader login file the sources' URLs are in")
     parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
-    parser.add_argument("--url", default="http://127.0.0.1:3000")
+    parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     parser.add_argument("--container", default="postgres", help="The container of AutoOntology's own database")
     args = parser.parse_args(argv)
+    if not args.url:
+        parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
     from bezalel.rules import files, inventory
 
     feed, readers, verify = loaded("catalog-feed-apply"), loaded("catalog-readers"), loaded("catalog-auto-verify")

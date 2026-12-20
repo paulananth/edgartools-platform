@@ -8,6 +8,7 @@ runs as that person. The program is installed once, from the reference release's
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import urllib.error
@@ -82,13 +83,15 @@ def check(args):
     print(f"PASS: an agent can sign in at {PUBLIC}/mcp")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--url", default="http://127.0.0.1:3000", help="AutoOntology's web application")
+    parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, run in (("init", init), ("up", up), ("check", check), ("stop", lambda _: SERVICE.stop())):
         commands.add_parser(name).set_defaults(run=run)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.run in (up, check) and not args.url:  # `init` and `stop` reach no address
+        parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
     args.run(args)
 
 
