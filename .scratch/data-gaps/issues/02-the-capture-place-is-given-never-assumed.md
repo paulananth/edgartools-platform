@@ -1,0 +1,28 @@
+# The capture place is given, never assumed
+
+Type: task
+Status: open
+Kind: loader issue
+Blocked by: none
+
+The operator: nothing is built for one machine, and nothing is hard coded (2026-12-20). Loader issue.
+
+`infra/load-pipeline/load.sh` and `skills/data-operations/scripts/capture_folders.py` fall back to a folder in the user's home when `CAPTURES` is not set, so a load started there reads that folder and not the bucket. Neither place is whole:
+
+| Place | Lacks |
+|---|---|
+| The home folder | 18 folders the bucket holds: 13F holdings 5, insider ownership 5, Form ADV 5 months (2026-07 to 2026-11), GLEIF 2, submissions 1 |
+| The bucket | 244 daily folders of company facts (2017 and January 2018); submissions 1; ownership 1; the GLEIF golden copy |
+
+The other scripts with a home folder or a local address as default are the same defect: the audit's list is `git grep` for `Path.home()`, `$HOME/` and `127.0.0.1` in `skills`, `infra`, `scripts` and `bezalel`.
+
+**Question asked:** The audit's `folder not in every place`, comparing both places; no question, since the folders are not in the store.
+
+## Checklist
+
+- [ ] `CAPTURES` is required: the load, its prerequisite check and the captures stop by name when it is not set
+- [ ] The folders only the home folder holds are copied to the bucket, each checked against its receipts
+- [ ] The 18 folders are loaded into the hosted store (the operator's word)
+- [ ] Every other default that names a machine is removed or given a reason
+- [ ] The gap audit finds no folder that one place lacks
+- [ ] Learning → skill

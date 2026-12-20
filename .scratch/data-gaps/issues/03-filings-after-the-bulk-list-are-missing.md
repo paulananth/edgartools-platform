@@ -1,0 +1,28 @@
+# Filings from July to November 2026 are missing
+
+Type: task
+Status: open
+Kind: missing data
+Blocked by: 01
+
+Missing data: never captured. Read on the hosted store as the catalog reader, 2026-12-20.
+
+The filing list comes from one bulk capture taken in mid 2026 and a few daily folders from 2026-11-30 to 2026-12-04. A company that filed between them and not again on those days has no filing from that time.
+
+| | 2025 | 2026 |
+|---|---|---|
+| Quarterly reports listed, August | 3,970 | 1,425 |
+| Quarterly reports listed, November | 3,922 | 1,409 |
+| Insider filings listed, August | 21,222 | 11,346 |
+
+3,338 companies that filed a 10-Q in April or May 2026 have none from July on. Every list built on the same capture has the hole: report filings, 13F filings, IPO filings, and the Company and person masters.
+
+**Question asked:** How many insider ownership filings were filed in each month of 2026? AutoOntology gave the store's own count, from the filing list. The quarterly-report counts were computed on the store only.
+
+## Checklist
+
+- [ ] The operator's word on the provider requests: one new bulk submissions file, or the missing days one by one; the bulk file is one request and recommended
+- [ ] Captured to the capture place and loaded
+- [ ] August and November 2026 quarterly reports are within a tenth of 2025's, or the difference is explained
+- [ ] The daily capture runs on [its schedule](../../source-parity/issues/33-capture-schedule-on-the-mac.md), so the hole does not return; [13F filing history](../../source-parity/issues/25-sec-thirteenf-filing-history.md) is the same gap before mid 2026
+- [ ] Learning → skill

@@ -35,6 +35,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 ### Stage 3: BI and consumption
 
 **Data Analyst — discovery and business questions**
+- [data-gap-audit](data-gap-audit/SKILL.md) finds missing or doubtful data by asking AutoOntology questions made from the rules, and tickets each cause.
 - [auto-ontology-product-query](auto-ontology-product-query/SKILL.md) answers questions over configured products. No general analyst workflow skill is maintained here.
 
 **BI Developer — production reporting**
