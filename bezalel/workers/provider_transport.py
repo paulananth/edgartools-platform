@@ -46,6 +46,14 @@ def validator(value):
     return value
 
 
+class Unanswered(ValueError):
+    """The provider gave no usable answer: `status` is the HTTP status it gave, or None when no answer came."""
+
+    def __init__(self, message: str, status: int | None):
+        super().__init__(message)
+        self.status = status
+
+
 @dataclass(frozen=True)
 class Response:
     status: int
@@ -90,7 +98,7 @@ def fetch(url: str, identity: str, *, max_bytes: int | None, requests_per_second
                 if absent_ok and response.status_code == 404:
                     return Response(404, b'', None, None)
                 if response.status_code not in ((200, 304) if method == 'GET' else (200,)):
-                    raise ValueError(f'Provider answered {response.status_code}, not 200 or a conditional 304')
+                    raise Unanswered(f'Provider answered {response.status_code}, not 200 or a conditional 304', response.status_code)
                 found_etag = validator(response.headers.get('etag'))
                 modified = validator(response.headers.get('last-modified'))
                 if response.status_code == 304:
@@ -110,6 +118,6 @@ def fetch(url: str, identity: str, *, max_bytes: int | None, requests_per_second
         except httpx.HTTPError as error:
             # An httpx error holds the request and its headers, so a key could ride
             # out in a traceback: keep only the error's type.
-            raise ValueError(f'Provider request failed: {type(error).__name__}') from None
+            raise Unanswered(f'Provider request failed: {type(error).__name__}', None) from None
         finally:
             time.sleep(max(0, 1 / requests_per_second - (time.monotonic() - started)))
