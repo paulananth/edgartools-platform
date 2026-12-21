@@ -25,7 +25,7 @@ Read on the hosted store as the catalog reader, 2026-12-20. For the quarter ende
 - [x] The one broken file was filed that way (2026-12-21 11:42 ET): the SEC gave the same bytes a second time. Its 104 rows are whole and only the last closing tag is missing
 - [x] A document its provider filed broken is set aside by its content and a reason, and the load says so (2026-12-21 11:42 ET): `test_the_broken_document_is_left_out_and_said_and_the_rest_is_loaded` failed first (`AssertionError`: both documents were in the bundle)
 - [ ] The stopped holdings load is resumed without that document
-- [ ] ~~Read a table whose last closing tag alone is missing, so its 104 rows are kept~~ deferred to the operator: it changes how every holdings file is read, so all of them would load again
+- [ ] ~~Read a table whose last closing tag alone is missing, so its 104 rows are kept~~ deferred to ticket 16, a part of its own once the operator asks for it: it changes how every holdings file is read, so all of them would load again
 - [ ] Captured on this machine: the holdings filed April to May, July to August and October to November 2026, and the lists of the managers that filed in October and November; each date's files equal its index
 - [ ] Loaded on the hosted store from this machine: filing records, then the Securities, then the holdings; counts equal the files
 - [ ] Holdings against listed reports for the March, June and September quarters, and what is still lacking

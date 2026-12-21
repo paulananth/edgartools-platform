@@ -79,7 +79,7 @@ def shared_documents(reading: dict, target: str, capture: Path) -> list[str]:
 def cut_bundles(reading: dict, target: str, capture: Path, only: set[str] | None = None, without: set[str] = frozenset()) -> list[list[str]]:
     """The target's documents in bundles of the source's limit; each bundle also holds the shared documents,
     which count in its size. With `only`, a document is taken when it names its key or its file name; one in `without` never is."""
-    shared = shared_documents(reading, target, capture)
+    shared = [key for key in shared_documents(reading, target, capture) if key not in without]
     size = reading["execution"]["max_artifacts"] - len(shared)
     if shared and size < 1:
         raise RunStopped(f"A bundle of {reading['execution']['max_artifacts']} cannot hold the {len(shared)} shared "
@@ -364,11 +364,15 @@ class Loader:
         """The capture's documents this target reads, in bundles of the source's limit: the named ones, if any are."""
         aside = set_aside(self.source)
         _, receipts = raw_capture.receipts(capture)
-        without = {key: aside[receipts[key]] for key in documents(self.reading, self.target, capture) if receipts[key] in aside}
+        taken = {*documents(self.reading, self.target, capture), *shared_documents(self.reading, self.target, capture)}
+        without = {key: aside[receipts[key]] for key in sorted(taken) if receipts[key] in aside}
         for key, why in without.items():
             self.say(f"Set aside: {key}: {why}")
         cut = cut_bundles(self.reading, self.target, capture, self.only, set(without))
         if self.only is not None:
+            for key, why in without.items():
+                if key in self.only:
+                    raise RunStopped(f"{key} is set aside: {why}")
             read = {name for part in cut for key in part for name in (key, key.rsplit("/", 1)[-1])}
             if unread := sorted(self.only - read):
                 raise RunStopped(f"{self.source} {self.target} reads no document of this capture named {', '.join(unread)}")

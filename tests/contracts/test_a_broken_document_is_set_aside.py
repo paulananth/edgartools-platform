@@ -59,3 +59,17 @@ def test_a_document_is_set_aside_by_its_digest_and_a_reason(tmp_path, monkeypatc
     stated(tmp_path, monkeypatch, f"inputs: {{}}\nset_aside:\n  {entry}\n")
     with pytest.raises(loading.RunStopped, match="set_aside"):
         loader().cut(capture)
+
+
+def test_a_document_every_bundle_reads_is_left_out_too(tmp_path, monkeypatch, capture):
+    stated(tmp_path, monkeypatch, f"inputs: {{}}\nset_aside:\n  {digest(BROKEN)}: its last closing tag is missing\n")
+    made = loader()
+    made.reading["bookkeeping"]["targets"]["holdings"]["steps"] = [{"input": {"files": "cik=2/*/*"}}, {"input": {"files": "cik=1/*/*", "always": True}}]
+    assert made.cut(capture) == [["cik=2/accession=b/information_table.xml"]]
+    assert len(made.lines) == 1
+
+
+def test_a_set_aside_document_asked_for_by_name_gives_its_reason(tmp_path, monkeypatch, capture):
+    stated(tmp_path, monkeypatch, f"inputs: {{}}\nset_aside:\n  {digest(BROKEN)}: its last closing tag is missing\n")
+    with pytest.raises(loading.RunStopped, match="set aside: its last closing tag is missing"):
+        loader(only={"cik=1/accession=a/information_table.xml"}).cut(capture)
