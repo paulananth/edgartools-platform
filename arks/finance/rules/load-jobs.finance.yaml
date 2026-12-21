@@ -606,32 +606,32 @@ subpipelines:
   target: silver
   minutes: 60
   attempts: 3
-- name: gleif-pairs
+- name: gleif-companies
   priority: 1
-  source: gleif
-  target: subfund-pairs
-  input: publisher
-  minutes: 60
-  one_document: true    # the publisher file, as `gleif`'s below
-  attempts: 3
-- name: gleif
-  priority: 1
-  waits_for: [company, company-named, gleif-pairs]
+  waits_for: [company, company-named]
   source: gleif
   target: mastering
-  input: [publisher, daily]
+  capture_run: fresh-v1-gleif  # an input of its records, so it stays as the store was loaded
+  input: companies
   minutes: 240
     # `worker_gb` is the memory one worker of this merge was measured to hold (`load_jobs.py --status` shows a load's
     # memory and CPU). The compute holds the workers to the range it carries; raise `workers` on a task with the memory
     # and vCPUs for more, and read the effect from the status.
   worker_gb: 0.4
   workers: 8
-    # Its delivery is one document (the publisher file): a move would abandon it, so the controller never moves it, and it
+    # Its delivery is one document (the company records): a move would abandon it, so the controller never moves it, and it
     # waits for the memory of all its workers rather than starting with half.
   one_document: true
   attempts: 40
+- name: gleif-parent-links
+  source: gleif
+  target: parent-links
+  input: relationships
+  minutes: 60
+  one_document: true
+  attempts: 3
 - name: adv-custodians
-  waits_for: [nport-registrant, ncen-adviser, gleif, ncen-registrant]
+  waits_for: [nport-registrant, ncen-adviser, gleif-companies, ncen-registrant]
   source: iapd.adv
   target: custodians
   minutes: 60
