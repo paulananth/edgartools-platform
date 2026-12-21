@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import functools
 import http.client
 import importlib.util
 import json
@@ -20,7 +21,7 @@ import os
 import re
 import sys
 import time
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -28,7 +29,7 @@ import sqlalchemy as sa
 SKILLS = Path(__file__).resolve().parents[2]
 CLOSE = Decimal("0.001")  # an answer may round
 DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
-AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|thousand|million|billion|trillion|percent)", re.IGNORECASE)
+AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|(?:thousand|million|billion|trillion|percent|dollars?|euros?|pounds?|usd|eur|gbp)\b)", re.IGNORECASE)
 
 
 def site_client():
@@ -51,7 +52,7 @@ def answer_of(stream):
 
 def rounded(whole, held):
     """Whether `held` is this whole amount, or it rounded to four figures or more."""
-    return any(held == whole.quantize(Decimal(1).scaleb(place)) for place in range(max(whole.adjusted() - 2, 1)))
+    return any(held == whole.quantize(Decimal(1).scaleb(place), ROUND_HALF_UP) for place in range(max(whole.adjusted() - 2, 1)))
 
 
 def same(one, other):
@@ -98,27 +99,39 @@ def verdict(question, wanted, answer):
     return "right" if told else "silent on coverage"
 
 
-def masked(text):
-    """The text with the mask in place of each identifier Gold masks, alone or inside a longer one (an ISIN holds a CUSIP)."""
+@functools.cache
+def gold_masks():
+    """(the identifier types Gold masks, what it shows in their place)."""
     from bezalel.gold import views
     from bezalel.mdm import identifier_types
     from bezalel.rules import files
 
     config = files.combined(views.CONFIG)
-    kinds = [identifier_types.TYPES[name] for name in config.get("masked_identifiers", [])]
+    return [identifier_types.TYPES[name] for name in config.get("masked_identifiers", [])], config["mask"]
+
+
+def masked(value):
+    """The value, at any depth, with the mask in place of each identifier Gold masks, alone or inside a longer one (an ISIN holds a CUSIP).
+    A number in words that passes the identifier's check digit is masked too: hiding one too many is the safe side."""
+    if isinstance(value, dict):
+        return {masked(name): masked(held) for name, held in value.items()}
+    if isinstance(value, list):
+        return [masked(held) for held in value]
+    if not isinstance(value, str):
+        return value
+    kinds, mask = gold_masks()
 
     def hidden(token):
         return any(kind.refusal(part) == (part.upper(), None) for kind in kinds for part in (token, token[2:-1]) if len(part) == kind.length)
 
-    return re.sub(r"(?<![$€£.,\w])[\w*@#]+", lambda found: config["mask"] if hidden(found[0]) else found[0], text)
+    return re.sub(r"(?<![$€£A-Za-z0-9])(?<!\d[.,])[A-Za-z0-9*@#]+", lambda found: mask if hidden(found[0]) else found[0], value)
 
 
 def shown(answer):
     """An answer to read: its words, its query and its rows, with no identifier users may not see."""
     if not answer["sql"]:
         return f"Not answered: AutoOntology wrote no query. Its log says whether its model failed (a 429 is a usage limit).\n{masked(answer['text'])}"
-    rows = "\n".join(json.dumps({name: masked(value) if isinstance(value, str) else value for name, value in row.items()}, ensure_ascii=False, default=str)
-                     for row in answer["rows"])
+    rows = "\n".join(json.dumps(row, ensure_ascii=False, default=str) for row in masked(answer["rows"]))
     return f"{masked(answer['text'])}\n\nQuery:\n{masked(answer['sql'])}\n\nRows ({len(answer['rows'])}):\n{rows}"
 
 
