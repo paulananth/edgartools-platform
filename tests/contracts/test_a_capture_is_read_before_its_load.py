@@ -72,3 +72,17 @@ def test_a_source_whose_reading_takes_a_fact_of_the_run_is_not_checked():
     """No one can give the fact here, so its documents are not read without it."""
     contract = {"pass": {"context": {"period": {"fact": "period"}}}, "read": {"format": "json", "tables": {}}}
     assert "run supplies" in reads.unchecked(contract)
+
+
+def test_a_document_the_load_sets_aside_is_named_and_not_refused(tmp_path, monkeypatch, capsys):
+    from bezalel.rules import loading
+
+    folder = captured(tmp_path, {"cik=1/accession=a/information_table.xml": CLOSED, "cik=2/accession=b/information_table.xml": TABLE})
+    monkeypatch.setattr(loading, "set_aside", lambda source: {"0" * 64: "its last closing tag is missing"})
+    (tmp_path / "receipts.jsonl").write_text(
+        json.dumps({"key": "cik=1/accession=a/information_table.xml", "sha256": "1" * 64}) + "\n"
+        + json.dumps({"key": "cik=2/accession=b/information_table.xml", "sha256": "0" * 64}) + "\n")
+    assert reads.main(["--source", "sec.thirteenf.securities", "--workers", "1", folder]) == 0
+    said = capsys.readouterr()
+    assert said.err.strip() == f"SET ASIDE {tmp_path.name}/cik=2/accession=b/information_table.xml: its last closing tag is missing"
+    assert said.out.strip() == "1 of 1 documents read, 0 refused"
