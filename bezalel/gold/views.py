@@ -78,11 +78,12 @@ def mark_masked(config: dict) -> None:
                                           "kinds": sorted(config["masked_identifiers"])}
 
 
-def code_set_views(config: dict) -> list[dict]:
+def code_set_views(config: dict, root: Path = files.ROOT) -> list[dict]:
     """One view per published code set: each folder of the published reference data names one, and holds its one
-    version (a code set keeps no history; a retired code set has no folder, so no view)."""
+    version (a code set keeps no history; a retired code set has no folder, so no view). Gold renders the list, and so do
+    the store's reference views (`bezalel.rdm.reference`)."""
     rule = config.get("code_sets")
-    published = files.ROOT / rule["published"] if rule else None
+    published = root / rule["published"] if rule else None
     if published is None or not published.is_dir():  # an install whose arks publish no code set
         return []
     items = []

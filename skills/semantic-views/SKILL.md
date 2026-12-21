@@ -36,7 +36,7 @@ So a domain's rules go in its instructions and metrics, never in the hope that i
 
 It refuses a join, and says why, when the child holds no row, when no leading part of the key is both unique and found, or when it takes several columns, since AutoOntology's link holds one. A refusal is a finding: correct the query that assumed the join, not the bar.
 
-**A lookup with a filter is not a link.** An MDM identifier is found by its `namespace` and value, a code by its `code_set` and code. A link cannot hold the filter, so the domain's worked query shows it.
+**A lookup with a filter is not a link.** An MDM identifier is found by its `namespace` and value; a link cannot hold the filter, so the domain's worked query shows it. A code is read from its code set's reference view (`reference.ref_<code set>`), whose `code` a code column joins with no filter.
 
 AutoOntology reads PostgreSQL keys from a view that hides them from a login that only selects, so an import finds none and clears any it held. Never widen the reader's rights for it.
 
@@ -77,11 +77,6 @@ Run `apply` again after every sync: an import clears the keys. It removes nothin
 needs every column a relationship joins on to be in exactly one term of that table. Put the column in the term it belongs to with
 `views place --table <schema.table> --column <column> --term <term>`: it backs up, adds the column with the rules' definition, replaces
 nothing, and reads back one attribute gained and none lost. Then save again.
-
-AutoOntology's converter also cannot export a table whose foreign key to itself shares a key column (a code's link to its parent code
-within its code set): it takes that link for the table's identity and follows it without end, answering HTTP 500. The store's key is
-right. `views unlink --table <schema.table>` backs up and removes those keys from AutoOntology's catalog alone; each import brings them
-back, so unlink again after a sync, before `save`.
 
 ## Completion
 
