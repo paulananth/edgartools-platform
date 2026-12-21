@@ -319,8 +319,8 @@ def test_an_answer_that_is_not_the_whole_ossie_export_is_refused_and_nothing_is_
 class Refusing:
     """A site whose export answers one HTTP error with the given body; it keeps the request it was sent."""
 
-    def __init__(self, body):
-        self.url, self.headers, self.body, self.sent = "http://127.0.0.1:1", {"Origin": "http://127.0.0.1:1"}, body, []
+    def __init__(self, body, code=422):
+        self.url, self.headers, self.body, self.sent, self.code = "http://127.0.0.1:1", {"Origin": "http://127.0.0.1:1"}, body, [], code
 
     @property
     def opener(self):
@@ -328,7 +328,7 @@ class Refusing:
 
     def open(self, request, timeout):
         self.sent.append(request)
-        raise __import__("urllib.error").error.HTTPError(request.full_url, 422, "Unprocessable", {}, __import__("io").BytesIO(self.body))
+        raise __import__("urllib.error").error.HTTPError(request.full_url, self.code, "Refused", {}, __import__("io").BytesIO(self.body))
 
 
 @pytest.mark.parametrize(("body", "said"), [(b'{"detail": "Cannot express this model"}', "Cannot express this model"),
@@ -338,3 +338,77 @@ def test_a_refused_export_names_autoontologys_reason_or_only_its_status(body, sa
     with pytest.raises(SystemExit, match=f"not exported as Ossie: {said}$"):
         views.exported(site)
     assert site.sent[0].get_header("Origin") == "http://127.0.0.1:1"
+NATIVE = {"data_layer": {"databases": [{"schemas": [{"name": "silver", "tables": [{"id": "t-bed", "name": "bed", "columns": [
+    {"id": "c-ward", "name": "ward"}, {"id": "c-visit", "name": "visit"}]}]}]}]},
+    "semantic_layer": {"terms": [{"id": "term-stay", "name": "Stay", "represents": ["t-bed"], "columns_attributes": [
+        {"id": "a-visit", "name": "Visit", "description": "The visit.", "column_id": "c-visit"}]},
+        {"id": "term-bed", "name": "Bed", "represents": ["t-bed"], "columns_attributes": []}]}}
+
+
+def test_a_column_is_placed_in_the_term_it_belongs_to_with_its_rules_definition():
+    placed = views.placed(NATIVE, "silver.bed", "ward", "Stay", "The ward the bed is in.")
+    [stay] = [term for term in placed["semantic_layer"]["terms"] if term["name"] == "Stay"]
+    assert [(each["name"], each["description"], each["column_id"]) for each in stay["columns_attributes"]] == [
+        ("Visit", "The visit.", "c-visit"), ("Ward", "The ward the bed is in.", "c-ward")]
+    assert NATIVE["semantic_layer"]["terms"][0]["columns_attributes"] == [
+        {"id": "a-visit", "name": "Visit", "description": "The visit.", "column_id": "c-visit"}]
+
+
+@pytest.mark.parametrize(("table", "column", "term", "why"), [
+    ("silver.bed", "ward", "Ward", "silver.bed has no term named Ward"),
+    ("silver.bed", "floor", "Stay", "silver.bed has no column floor"),
+    ("silver.bed", "visit", "Bed", "visit is in the term Stay already")])
+def test_a_column_that_cannot_be_placed_is_refused_by_name(table, column, term, why):
+    with pytest.raises(SystemExit, match=why):
+        views.placed(NATIVE, table, column, term, "A definition.")
+
+
+class Marked:
+    """A SQLite cursor that takes the %s markers AutoOntology's driver takes."""
+
+    def __init__(self, cursor):
+        self.cursor = cursor
+
+    def execute(self, sql, values=()):
+        self.cursor.execute(sql.replace("%s", "?"), values)
+        return self
+
+    def __getattr__(self, name):
+        return getattr(self.cursor, name)
+
+
+def test_unlinking_a_table_removes_its_foreign_keys_to_itself_in_the_store_named_and_no_other():
+    import sqlite3
+    made = sqlite3.connect(":memory:")
+    made.executescript("""
+        CREATE TABLE catalog_database (id TEXT, name TEXT); CREATE TABLE catalog_schema (id TEXT, database_id TEXT, name TEXT); CREATE TABLE catalog_table (id TEXT, schema_id TEXT, name TEXT);
+        CREATE TABLE catalog_column (id TEXT, table_id TEXT, name TEXT); CREATE TABLE column__foreign_key (source_column_id TEXT, target_column_id TEXT);
+        INSERT INTO catalog_database VALUES ('d', 'data'), ('e', 'elsewhere');
+        INSERT INTO catalog_schema VALUES ('s', 'd', 'rdm'), ('m', 'd', 'mdm'), ('x', 'e', 'rdm');
+        INSERT INTO catalog_table VALUES ('code', 's', 'code'), ('set', 's', 'code_set'), ('other', 'm', 'code'), ('far', 'x', 'code');
+        INSERT INTO catalog_column VALUES ('c-set', 'code', 'code_set'), ('c-code', 'code', 'code'), ('c-parent', 'code', 'parent_code'),
+            ('s-set', 'set', 'code_set'), ('o-a', 'other', 'a'), ('o-b', 'other', 'b'), ('f-a', 'far', 'parent_code'), ('f-b', 'far', 'code');
+        INSERT INTO column__foreign_key VALUES ('c-set', 'c-set'), ('c-parent', 'c-code'), ('c-set', 's-set'), ('o-a', 'o-b'), ('f-a', 'f-b');
+    """)
+    assert views.unlink(Marked(made.cursor()), "data", "rdm.code") == 2
+    assert made.execute("SELECT source_column_id, target_column_id FROM column__foreign_key ORDER BY 1").fetchall() == [
+        ("c-set", "s-set"), ("f-a", "f-b"), ("o-a", "o-b")]
+
+
+@pytest.mark.parametrize(("after", "only"), [
+    ([("Stay", "c-visit"), ("Stay", "c-ward")], True),
+    ([("Stay", "c-visit")], False),
+    ([("Stay", "c-ward")], False),
+    ([("Stay", "c-visit"), ("Stay", "c-ward"), ("Bed", "c-ward")], False),
+    ([("Stay", "c-visit"), ("Bed", "c-ward")], False)])
+def test_a_placement_is_proved_only_by_that_one_attribute_gained_and_none_lost(after, only):
+    model = lambda pairs: {"semantic_layer": {"terms": [{"name": term, "columns_attributes": [{"column_id": column}]} for term, column in pairs]}}
+    assert views.placed_only(model([("Stay", "c-visit")]), model(after), "Stay", "c-ward") is only
+
+
+@pytest.mark.parametrize(("code", "body", "said"), [
+    (409, b'{"detail": {"conflicts": [{"kind": "natural_name_conflict"}, {"kind": "ambiguous_id"}]}}', r"\(it already holds ambiguous_id, natural_name_conflict\)"),
+    (409, b"<html>gateway</html>", r"\(HTTP 409\)"), (500, b'{"detail": "embedding failed"}', r"\(HTTP 500\)")])
+def test_a_refused_import_names_what_autoontology_holds_or_only_its_status_and_that_the_attribute_may_be_in(code, body, said):
+    with pytest.raises(SystemExit, match=said + r"; a refusal after the import committed leaves the attribute in"):
+        views.imported(Refusing(body, code), {"semantic_layer": {"terms": []}})

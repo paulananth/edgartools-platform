@@ -305,17 +305,99 @@ def exported(site):
         sys.exit(f"AutoOntology's model was not exported as Ossie: {why if isinstance(why, str) else f'HTTP {error.code}'}")
     except (OSError, ValueError) as error:
         sys.exit(f"AutoOntology's model was not exported as Ossie ({type(error).__name__})")
+def placed(model, table, column, term, definition):
+    """AutoOntology's native model with the column given its own attribute in the named term of its table, described by the rules'
+    definition; the model given is left as it is. A table with no such term or column, or a column a term of it holds already, is
+    refused by name: a column sits in one term of its table."""
+    import copy
+    import uuid
+
+    schema, name = table.split(".", 1)
+    held = {each["name"]: each for database in model["data_layer"]["databases"] for space in database["schemas"]
+            if space["name"] == schema for each in space["tables"] if each["name"] == name}
+    if name not in held:
+        sys.exit(f"AutoOntology holds no table {table}")
+    columns = {each["name"]: each["id"] for each in held[name]["columns"]}
+    if column not in columns:
+        sys.exit(f"{table} has no column {column}")
+    made = copy.deepcopy(model)
+    terms = [each for each in made["semantic_layer"]["terms"] if held[name]["id"] in each.get("represents", [])]
+    for each in terms:
+        if any(attribute["column_id"] == columns[column] for attribute in each.get("columns_attributes", [])):
+            sys.exit(f"{column} is in the term {each['name']} already")
+    [chosen] = [each for each in terms if each["name"] == term] or [None]
+    if chosen is None:
+        sys.exit(f"{table} has no term named {term}")
+    chosen.setdefault("columns_attributes", []).append({
+        "id": str(uuid.uuid4()), "name": " ".join(word.upper() if word == "id" else word.capitalize() for word in column.split("_")),
+        "description": definition, "column_id": columns[column]})
+    return made
+
+
+def imported(site, document):
+    """Imports a native model into AutoOntology adding what it lacks and replacing nothing; AutoOntology's answer."""
+    import yaml
+
+    request = urllib.request.Request(f"{site.url}/api/model/import?replace=false", yaml.safe_dump(document, sort_keys=False).encode(),
+                                     {**site.headers, "Content-Type": "application/x-yaml"}, method="POST")
+    try:
+        with site.opener.open(request, timeout=600) as answer:
+            return json.loads(answer.read() or b"{}")
+    except urllib.error.HTTPError as error:
+        try:
+            detail = json.loads(error.read() or b"{}").get("detail") if error.code == 409 else None
+            kinds = sorted({each["kind"] for each in detail["conflicts"]}) if isinstance(detail, dict) else []
+        except (ValueError, AttributeError, KeyError, TypeError):
+            kinds = []
+        why = f"it already holds {', '.join(kinds)}" if kinds else f"HTTP {error.code}"
+        sys.exit(f"AutoOntology refused the import ({why}); a refusal after the import committed leaves the attribute in: export and read it")
+    except (OSError, ValueError) as error:
+        sys.exit(f"AutoOntology's import did not answer ({type(error).__name__}): export and read whether the attribute is in")
+
+
+def unlink(cursor, database, table):
+    """Removes from AutoOntology's catalog the foreign keys of a table to itself, as a code's to its parent code, and answers how many.
+    The store keeps them; AutoOntology's converter takes a link that shares a key column for the table's identity and follows it
+    without end, so its model cannot be exported as Ossie while it holds one. Its next import brings them back."""
+    schema, name = table.split(".", 1)
+    held = ("SELECT c.id FROM catalog_column c JOIN catalog_table t ON t.id = c.table_id JOIN catalog_schema s ON s.id = t.schema_id "
+            "JOIN catalog_database d ON d.id = s.database_id WHERE d.name = %s AND s.name = %s AND t.name = %s")
+    cursor.execute(f"DELETE FROM column__foreign_key WHERE source_column_id IN ({held}) AND target_column_id IN ({held})", (database, schema, name) * 2)
+    return cursor.rowcount
+
+
+def attributes(model):
+    """Every column attribute of the model's terms, as (term, column id)."""
+    return sorted((term["name"], each["column_id"]) for term in model["semantic_layer"]["terms"] for each in term.get("columns_attributes", []))
+
+
+def placed_only(before, after, term, column_id):
+    """Whether the model after a placement differs from the one before by that one attribute and nothing else among its attributes."""
+    return set(attributes(after)) - set(attributes(before)) == {(term, column_id)} and set(attributes(before)) <= set(attributes(after))
+
+
+def reader_url(path):
+    [url] = [value for key, value in loaded("catalog-readers").load_env(path.expanduser()).items() if key.endswith("_DATABASE_URL")]
+    return url
+
+
+def reader_database(path):
+    """The database AutoOntology's catalog names for the store the reader reads."""
+    return sa.make_url(reader_url(path)).database
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("check", "apply", "save"))
+    parser.add_argument("command", choices=("check", "apply", "save", "place", "unlink"))
     parser.add_argument("--auto-env", required=True, type=Path)
     parser.add_argument("--reader-env", required=True, type=Path, help="The reader login file the sources' URLs are in")
     parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     parser.add_argument("--container", default="postgres", help="The container of AutoOntology's own database")
     parser.add_argument("--snapshot", type=Path, help="save: the folder AutoOntology's Ossie export is written into")
+    parser.add_argument("--table", help="place, unlink: the table, schema.table")
+    parser.add_argument("--column", help="place: the column to put in a term")
+    parser.add_argument("--term", help="place: the term of that table the column belongs to")
     args = parser.parse_args(argv)
     if not args.url:
         parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
@@ -333,7 +415,35 @@ def main(argv=None):
                 for path in snapshot(exported(feed.Site(args.url, feed.TOKEN.read_text().strip())), args.snapshot):
                     print(f"Written: {path}")
             return 0
-        [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
+        if args.command == "unlink":
+            if not args.table or "." not in args.table:
+                parser.error("unlink needs --table schema.table")
+            print(f"Backup: {backup(env, args.container)}", file=sys.stderr)
+            with verify.application(env, writes=True) as own, own.transaction(), own.cursor() as cursor:
+                print(f"Removed: {unlink(cursor, reader_database(args.reader_env), args.table)} foreign keys of {args.table} to itself")
+            return 0
+        if args.command == "place":
+            if not (args.table and "." in args.table and args.column and args.term):
+                parser.error("place needs --table schema.table, --column and --term")
+            if not feed.TOKEN.exists():
+                sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+            name = args.table.split(".", 1)[1]
+            defined = {each["name"]: each.get("definition") for dataset in inventory.build()["datasets"] for table in dataset["tables"]
+                       if table["name"] == name for each in table["columns"]}
+            if not defined.get(args.column):
+                sys.exit(f"The rules define no column {args.column} of {name}")
+            site = feed.Site(args.url, feed.TOKEN.read_text().strip())
+            before = site.export()
+            wanted = placed(before, args.table, args.column, args.term, defined[args.column])
+            print(f"Backup: {backup(env, args.container)}", file=sys.stderr)
+            imported(site, wanted)
+            [column_id] = {each["column_id"] for term in wanted["semantic_layer"]["terms"] if term["name"] == args.term
+                           for each in term["columns_attributes"]} - {column for term, column in attributes(before) if term == args.term}
+            if placed_only(before, site.export(), args.term, column_id):
+                print(f"Placed: {args.column} of {args.table} in {args.term}; no other attribute changed")
+                return 0
+            sys.exit(f"AutoOntology's attributes after the import differ from one {args.column} gained in {args.term}: restore the backup")
+        url = reader_url(args.reader_env)
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
         pairs = declared_joins(inventory.build()["datasets"], model["semantic_joins"])
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
