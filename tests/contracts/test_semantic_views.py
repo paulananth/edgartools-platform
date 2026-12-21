@@ -361,3 +361,45 @@ def test_a_column_is_placed_in_the_term_it_belongs_to_with_its_rules_definition(
 def test_a_column_that_cannot_be_placed_is_refused_by_name(table, column, term, why):
     with pytest.raises(SystemExit, match=why):
         views.placed(NATIVE, table, column, term, "A definition.")
+
+
+class Marked:
+    """A SQLite cursor that takes the %s markers AutoOntology's driver takes."""
+
+    def __init__(self, cursor):
+        self.cursor = cursor
+
+    def execute(self, sql, values=()):
+        self.cursor.execute(sql.replace("%s", "?"), values)
+        return self
+
+    def __getattr__(self, name):
+        return getattr(self.cursor, name)
+
+
+def test_unlinking_a_table_removes_its_foreign_keys_to_itself_and_no_other():
+    import sqlite3
+    made = sqlite3.connect(":memory:")
+    made.executescript("""
+        CREATE TABLE catalog_schema (id TEXT, name TEXT); CREATE TABLE catalog_table (id TEXT, schema_id TEXT, name TEXT);
+        CREATE TABLE catalog_column (id TEXT, table_id TEXT, name TEXT); CREATE TABLE column__foreign_key (source_column_id TEXT, target_column_id TEXT);
+        INSERT INTO catalog_schema VALUES ('s', 'rdm'), ('m', 'mdm');
+        INSERT INTO catalog_table VALUES ('code', 's', 'code'), ('set', 's', 'code_set'), ('other', 'm', 'code');
+        INSERT INTO catalog_column VALUES ('c-set', 'code', 'code_set'), ('c-code', 'code', 'code'), ('c-parent', 'code', 'parent_code'),
+            ('s-set', 'set', 'code_set'), ('o-a', 'other', 'a'), ('o-b', 'other', 'b');
+        INSERT INTO column__foreign_key VALUES ('c-set', 'c-set'), ('c-parent', 'c-code'), ('c-set', 's-set'), ('o-a', 'o-b');
+    """)
+    assert views.unlink(Marked(made.cursor()), "rdm.code") == 2
+    assert made.execute("SELECT source_column_id, target_column_id FROM column__foreign_key ORDER BY 1").fetchall() == [
+        ("c-set", "s-set"), ("o-a", "o-b")]
+
+
+@pytest.mark.parametrize(("after", "only"), [
+    ([("Stay", "c-visit"), ("Stay", "c-ward")], True),
+    ([("Stay", "c-visit")], False),
+    ([("Stay", "c-ward")], False),
+    ([("Stay", "c-visit"), ("Stay", "c-ward"), ("Bed", "c-ward")], False),
+    ([("Stay", "c-visit"), ("Bed", "c-ward")], False)])
+def test_a_placement_is_proved_only_by_that_one_attribute_gained_and_none_lost(after, only):
+    model = lambda pairs: {"semantic_layer": {"terms": [{"name": term, "columns_attributes": [{"column_id": column}]} for term, column in pairs]}}
+    assert views.placed_only(model([("Stay", "c-visit")]), model(after), "Stay", "c-ward") is only
