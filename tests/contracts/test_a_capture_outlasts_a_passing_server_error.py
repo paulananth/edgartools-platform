@@ -45,7 +45,22 @@ def test_a_server_that_keeps_failing_stops_the_date_after_its_waits(monkeypatch)
     get, waits = asking(monkeypatch, [504])
     with pytest.raises(ValueError, match="answered 504"):
         get(URL)
-    assert len(waits) == len(daily.WAITS) and sum(waits) >= 60
+    assert waits == [5, 15, 45, 120]
+
+
+def test_no_answer_is_asked_again(monkeypatch):
+    tries = []
+
+    def answer(request):
+        tries.append(request)
+        if len(tries) == 1:
+            raise httpx.ConnectError("invented")
+        return httpx.Response(200, content=b"{}")
+
+    monkeypatch.setattr(transport.httpx, "Client", partial(httpx.Client, transport=httpx.MockTransport(answer)))
+    waits = []
+    assert daily.sec_get("invented invented@example.com", 9, source="sec.thirteenf.securities", wait=waits.append)(URL) == b"{}"
+    assert waits == [5]
 
 
 def test_a_missing_file_is_none_and_not_asked_again(monkeypatch):
