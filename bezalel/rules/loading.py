@@ -76,17 +76,21 @@ def shared_documents(reading: dict, target: str, capture: Path) -> list[str]:
     return sorted(key for key in receipts if any(fnmatch.fnmatchcase(key, p) for p in patterns))
 
 
-def cut_bundles(reading: dict, target: str, capture: Path, only: set[str] | None = None, without: set[str] = frozenset()) -> list[list[str]]:
-    """The target's documents in bundles of the source's limit; each bundle also holds the shared documents,
-    which count in its size. With `only`, a document is taken when it names its key or its file name; one in `without` never is."""
+def cut_bundles(reading: dict, target: str, capture: Path, only: set[str] | None = None,
+                without: set[str] = frozenset()) -> list[tuple[int, list[str]]]:
+    """The target's documents in bundles of the source's limit, each with its number in the whole delivery; each bundle also
+    holds the shared documents, which count in its size. With `only`, a document is taken when it names its key or its file
+    name, and keeps the number of its bundle in the whole delivery, so it publishes at that bundle's revision step; one in
+    `without` never is taken."""
     shared = [key for key in shared_documents(reading, target, capture) if key not in without]
     size = reading["execution"]["max_artifacts"] - len(shared)
     if shared and size < 1:
         raise RunStopped(f"A bundle of {reading['execution']['max_artifacts']} cannot hold the {len(shared)} shared "
                          "documents every bundle reads and one more")
-    mine = [key for key in documents(reading, target, capture)
-            if key not in shared and key not in without and (only is None or key in only or key.rsplit("/", 1)[-1] in only)]
-    return [sorted([*part, *shared]) for part in bundles(mine, size)]
+    mine = [key for key in documents(reading, target, capture) if key not in shared and key not in without]
+    named = [(number, [key for key in part if only is None or key in only or key.rsplit("/", 1)[-1] in only])
+             for number, part in enumerate(bundles(mine, size), 1)]
+    return [(number, sorted([*part, *shared])) for number, part in named if part]
 
 
 def bundles(keys: list[str], size: int) -> list[list[str]]:
@@ -362,6 +366,10 @@ class Loader:
 
     def cut(self, capture: Path) -> list[list[str]]:
         """The capture's documents this target reads, in bundles of the source's limit: the named ones, if any are."""
+        return [keys for _, keys in self.numbered(capture)]
+
+    def numbered(self, capture: Path) -> list[tuple[int, list[str]]]:
+        """`cut`, each bundle with its number in the whole delivery."""
         aside = set_aside(self.source)
         _, receipts = raw_capture.receipts(capture)
         taken = {*documents(self.reading, self.target, capture), *shared_documents(self.reading, self.target, capture)}
@@ -373,25 +381,28 @@ class Loader:
             for key, why in without.items():
                 if key in self.only:
                     raise RunStopped(f"{key} is set aside: {why}")
-            read = {name for part in cut for key in part for name in (key, key.rsplit("/", 1)[-1])}
+            read = {name for _, part in cut for key in part for name in (key, key.rsplit("/", 1)[-1])}
             if unread := sorted(self.only - read):
                 raise RunStopped(f"{self.source} {self.target} reads no document of this capture named {', '.join(unread)}")
         return cut
 
-    def prerequisites(self, *, capture: Path, facts: list[str] | None = None, revision: int | None = None) -> dict:
+    def prerequisites(self, *, capture: Path, facts: list[str] | None = None, revision: int | None = None,
+                      bundle_step: int = 0) -> dict:
         """What `load` would do, read-only: no bundle is prepared, no run submitted or driven. The runs it
         would finish, the runs it would leave and why (their documents then load again in new runs), a
         blocked run that would stop it, the documents and bundles, and the revision the load would give them (the one it
-        is given, else the delivery's date), so a prerequisite check can be compared with the revisions the store holds."""
+        is given, else the delivery's date) and the highest its bundles step up to, so a prerequisite check can be compared
+        with the revisions the store holds."""
         found = {"source": self.source, "target": self.target, "blocked": None}
         try:
             found["finishable_runs"], found["left_as_they_are"] = self.open_runs()
         except RunStopped as stopped:
             # The blocked run stopped the listing: the other runs are unknown (None), not none.
             found["blocked"], found["finishable_runs"], found["left_as_they_are"] = str(stopped), None, None
-        cut = self.cut(capture)
-        found.update(documents=len({k for b in cut for k in b}), bundle_size=self.reading["execution"]["max_artifacts"],
+        cut = self.numbered(capture)
+        found.update(documents=len({k for _, b in cut for k in b}), bundle_size=self.reading["execution"]["max_artifacts"],
                     bundles=len(cut), revision=self.delivery(capture, facts or [], revision)[1])
+        found["last_revision"] = found["revision"] + (max((number for number, _ in cut), default=1) - 1) * bundle_step
         preparation = self.reading["bookkeeping"]["targets"][self.target].get("preparation")
         if preparation:
             found["preparation"] = preparation
@@ -495,8 +506,8 @@ class Loader:
                                               folder=self.root / "preparation", facts=facts, as_of=as_of,
                                               deadline=self.commands.deadline, say=self.say,
                                               environment=self.env["worker"])
-        cut = self.cut(capture)
-        self.say(f"{self.source} {self.target}: {sum(len(b) for b in cut)} documents in {len(cut)} bundles, "
+        cut = self.numbered(capture)
+        self.say(f"{self.source} {self.target}: {sum(len(b) for _, b in cut)} documents in {len(cut)} bundles, "
                  f"{self.at_a_time} at once")
         extra = [*(a for fact in facts for a in ("--fact", fact)), *(a for f in run_files for a in ("--file", f))]
         if not builds:
@@ -508,13 +519,15 @@ class Loader:
             extra.append("--all")
             self.say(f"Force publish: every document of {self.source} is processed again as run {capture_run}")
         folder = self.root / as_of.replace(":", "")
-        def bundle(number: int, keys: list[str]) -> dict:
+        def bundle(number: int, step: int, keys: list[str]) -> dict:
             if answer and answer[0] is not None:  # a refused load prepares no further bundle
                 raise answer[0]
             return self.bundle(number, len(cut), keys, folder=folder, capture=capture, capture_run=capture_run,
-                               as_of=as_of, revision=revision + (number - 1) * bundle_step, extra=extra, before_submit=ready)
-        result["bundles"] = self.at_once([(f"bundle {number}", lambda number=number, keys=keys: bundle(number, keys))
-                                          for number, keys in enumerate(cut, 1)])
+                               as_of=as_of, revision=revision + (step - 1) * bundle_step, extra=extra,
+                               before_submit=ready)
+        result["bundles"] = self.at_once([
+            (f"bundle {number}", lambda number=number, step=step, keys=keys: bundle(number, step, keys))
+            for number, (step, keys) in enumerate(cut, 1)])
         with contextlib.suppress(OSError):
             folder.rmdir()  # every bundle verified: nothing of this load is left on disk
         self.say(f"Done: {sum(b['new'] for b in result['bundles'])} documents loaded, "
@@ -537,13 +550,15 @@ def _handle(args) -> int:
                         workers=args.workers, minutes=args.minutes, at_a_time=args.bundles,
                         only=set(args.document) if args.document else None)
         if args.prerequisites:
-            print(json.dumps(loader.prerequisites(capture=args.capture, facts=facts, revision=args.revision), indent=1, sort_keys=True))
+            print(json.dumps(loader.prerequisites(capture=args.capture, facts=facts, revision=args.revision,
+                                                       bundle_step=args.bundle_step), indent=1, sort_keys=True))
             return 0
         if not args.capture_run:
             raise RunStopped("--capture-run is required unless --prerequisites")
         as_of = utc(args.as_of) if args.as_of else datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         result = loader.load(capture=args.capture, capture_run=args.capture_run, as_of=as_of,
-                             facts=facts, run_files=args.file or [], revision=args.revision, force=args.force, bundle_step=args.bundle_step,
+                             facts=facts, run_files=args.file or [], revision=args.revision, force=args.force,
+                             bundle_step=args.bundle_step,
                              builds=not args.defer_builds)
     except (RunStopped, ValueError) as error:
         print(f"Load stopped: {error}", file=sys.stderr)

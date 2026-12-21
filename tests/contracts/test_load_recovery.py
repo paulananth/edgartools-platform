@@ -295,3 +295,18 @@ def test_a_delivery_with_no_step_gives_every_bundle_its_revision(tmp_path, monke
         capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), capture_run="capture-1",
         as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], revision=7000)
     assert recorded.revisions == ["7000", "7000"]
+
+
+def test_a_document_loaded_by_name_keeps_the_step_of_its_bundle_in_the_whole_delivery(tmp_path, monkeypatch):
+    recorded = Recorded()
+    made = loader(tmp_path, monkeypatch, recorded)
+    made.only = {"letters/c.json"}
+    made.load(capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), capture_run="capture-1",
+              as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], revision=7000, bundle_step=10)
+    assert recorded.revisions == ["7010"]
+
+
+def test_the_plan_names_the_highest_revision_its_bundles_publish_at(tmp_path, monkeypatch):
+    found = loader(tmp_path, monkeypatch, Recorded()).prerequisites(
+        capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), revision=7000, bundle_step=10)
+    assert (found["revision"], found["last_revision"]) == (7000, 7010)
