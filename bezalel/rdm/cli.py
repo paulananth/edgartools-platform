@@ -2,7 +2,7 @@
 draft, record the operator's approval, publish, and compare two versions.
 
 Connections come from the environment and are never printed:
-the owner file (the schema owner, for init) and
+the owner file (the schema owner, for init and the reference views) and
 the loader file (the restricted runtime login, for everything else).
 """
 
@@ -19,6 +19,12 @@ def _handle(args):
     from .store import RDM
 
     if args.rdm_command == "init":
+        owner = owner_engine("rdm")
+        try:
+            result = migrate(owner, runtime_role=args.runtime_role, database_name=owner.url.database)
+        finally:
+            owner.dispose()
+    elif args.rdm_command == "reference":
         from bezalel.gold.views import CONFIG, code_set_views
         from bezalel.rules import files
 
@@ -26,8 +32,7 @@ def _handle(args):
 
         owner = owner_engine("rdm")
         try:
-            result = migrate(owner, runtime_role=args.runtime_role, database_name=owner.url.database)
-            result["reference_views"] = reference_views(owner, code_set_views(files.combined(CONFIG)))
+            result = {"reference_views": reference_views(owner, code_set_views(files.combined(CONFIG)))}
         finally:
             owner.dispose()
     else:
@@ -141,6 +146,8 @@ def _commands(parser):
         command = commands.add_parser(name)
         command.add_argument("--runtime-role", required=True)
         command.set_defaults(handler=_handle)
+    commands.add_parser("reference", help="One view per published code set in the reference schema, for readers that are not Gold"
+                        ).set_defaults(handler=_handle)
     listed = commands.add_parser("list", help="Every code set, its current published version and its newest version")
     listed.set_defaults(handler=_handle)
     described = commands.add_parser("describe", help="A code set for an agent: meaning, version, pin, where used, hints")

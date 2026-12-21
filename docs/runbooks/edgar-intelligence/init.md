@@ -66,6 +66,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    ```bash
    bezalel mdm init --application-role mdm_runtime
    bezalel rdm init --runtime-role rdm_runtime
+   bezalel rdm reference   # the rules assembled: one view per published code set
    bezalel bookkeeping init --runtime-role bookkeeping_control
    bezalel change-journal init --runtime-role change_journal_runtime
    bezalel silver init --runtime-role silver_runtime
