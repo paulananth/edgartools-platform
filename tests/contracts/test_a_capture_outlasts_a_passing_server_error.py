@@ -27,7 +27,7 @@ def asking(monkeypatch, statuses):
     return daily.sec_get("invented invented@example.com", 9, source="sec.thirteenf.securities", wait=waits.append), waits
 
 
-@pytest.mark.parametrize("failed", [429, 500, 502, 503, 504])
+@pytest.mark.parametrize("failed", [429, 500, 502, 503, 504, 507, 599])
 def test_a_server_error_or_busy_answer_is_asked_again(monkeypatch, failed):
     get, waits = asking(monkeypatch, [failed, failed, 200])
     assert get(URL) == b"{}"
