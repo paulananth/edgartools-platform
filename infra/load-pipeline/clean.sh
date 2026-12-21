@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Leave only the source files once a load is done: empty every verified bundle folder (`load/<source>/<target>/<run>/bundle-*`: each
-# unit's output and receipts) but for its `manifest/quality.json`, the run's check counts the catalog is told; remove the extract cache (`extracts/`) and every loader image no container
+# unit's output and receipts) but for its `manifest/quality-<run>.json`, the run's check counts the catalog is told; remove the extract cache (`extracts/`) and every loader image no container
 # uses. The captured source files are elsewhere and untouched; the run documents at the top of the manifest folder stay (a run reads
 # them to resume or verify).
 #
 #   infra/load-pipeline/clean.sh        load.sh runs it when a load succeeds, and it refuses while an execution runs
 #
 # A bundle whose run stopped is checked first. One that stopped before its input manifest was written has no run, and goes. One that
-# holds `documents.json` and an input manifest may have an open run, and stays: the next load of its source restarts the run, then removes
-# the folder.
+# holds `documents.json` and an input manifest may have an unfinished run, which only Bookkeeping knows, and stays here:
+# `load_jobs.py --clean-stopped`, which load.sh runs first, releases those no unfinished run reads.
 # MANIFESTS (unset: BOOKKEEPING_MANIFEST_ROOT of worker.env) names the folder.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -34,18 +34,18 @@ if [ -d "$MANIFESTS/extracts" ]; then
 fi
 bundles=0 kept=0
 if [ -d "$MANIFESTS/load" ]; then
-  while IFS= read -r bundle; do
+  while IFS= read -r -d '' bundle; do  # a path ends at a NUL: a name may hold a line break
     if [ -e "$bundle/documents.json" ] && ls "$bundle"/manifest/*.json >/dev/null 2>&1; then
       kept=$((kept + 1))
     else
-      gone="$(find "$bundle" -type f ! -path "$bundle/manifest/quality.json" -print -delete | wc -l)"
+      gone="$(find "$bundle" -type f ! -path "$bundle/manifest/quality-*.json" -print -delete | wc -l)"
       find "$bundle" -depth -type d -empty -delete
       [ "$gone" -eq 0 ] || bundles=$((bundles + 1))
     fi
-  done < <(find "$MANIFESTS/load" -type d -name 'bundle-*' -prune)
+  done < <(find "$MANIFESTS/load" -type d -name 'bundle-*' -prune -print0)
 fi
 images=0
 while IFS= read -r image; do  # Docker refuses to remove an image a container uses, so the running worker's stays
   if docker image rm "$image" >/dev/null 2>&1; then images=$((images + 1)); fi
 done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep ':loader-sha-' || true)
-echo "clean: removed ${extracts} extract files, the files of ${bundles} bundles and ${images} loader images; run documents kept; ${kept} stopped bundles wait for the next load of their source"
+echo "clean: removed ${extracts} extract files, the files of ${bundles} bundles and ${images} loader images; run documents kept; ${kept} stopped bundles wait for their run to be finished or abandoned"

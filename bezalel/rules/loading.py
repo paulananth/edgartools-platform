@@ -133,6 +133,41 @@ def quality_line(answer: dict) -> str:
     return text
 
 
+def bundle_of(run: dict) -> Path:
+    """The bundle folder a run was prepared in: <bundle folder>/manifest/<input manifest>."""
+    return Path(unquote(urlparse(run["submission"]["inputs"]["uri"]).path)).parent.parent
+
+
+def release_stopped(root: Path, commands) -> tuple[int, int]:
+    """Release each bundle a stopped load left under the manifest folder (it still holds `documents.json`) whose run is not running,
+    waiting or blocked in Bookkeeping; the counts released and kept. A released bundle holds no `documents.json`, so clean.sh empties it
+    but for its check counts, as it does a verified one. Called when no load runs: a bundle being prepared has no run yet. Nothing is
+    released unless Bookkeeping named every unfinished run."""
+    limit = 1000
+    unfinished = json.loads(commands("worker", "bookkeeping", "runs", *(a for state in ("blocked", *OPEN) for a in ("--state", state)),
+                                     "--limit", str(limit)))
+    if len(unfinished) >= limit:
+        raise RunStopped(f"Bookkeeping may hold more than {limit} unfinished runs: no stopped bundle was released")
+    needed = {bundle_of(commands.status(str(run["run_id"]))["run"]).resolve() for run in unfinished}
+    stopped = [documents.parent for documents in root.glob("load/*/*/*/bundle-*/documents.json")]
+    kept = [bundle for bundle in stopped if bundle.resolve() in needed]
+    for bundle in stopped:
+        if bundle not in kept:
+            (bundle / "documents.json").unlink()
+    return len(stopped) - len(kept), len(kept)
+
+
+def release_stopped_of(stores: Path) -> tuple[int, int]:
+    """`release_stopped` on the manifest folder and the Bookkeeping that one stores folder names."""
+    env = duties(stores)
+    root = manifest_root(env)
+    commands = Commands(env, (root / "reports").as_uri(), deadline=time.monotonic() + 600, log=stores / "load-errors.log")
+    try:
+        return release_stopped(root, commands)
+    finally:
+        commands.close()
+
+
 class Loader:
     """One source's target over one capture, on the stores one environment folder names."""
 
@@ -241,8 +276,7 @@ class Loader:
 
     def remove_files(self, run_id: str) -> None:
         """A complete run's bundle folder, when this source and target's folder on this disk holds it."""
-        inputs = self.commands.status(run_id)["run"]["submission"]["inputs"]["uri"]
-        where = Path(unquote(urlparse(inputs).path)).parent.parent  # <bundle folder>/manifest/<input manifest>
+        where = bundle_of(self.commands.status(run_id)["run"])
         if where.name.startswith("bundle-") and where.parent.parent == self.root.resolve():
             self.keep_receipts(where)
 
@@ -258,14 +292,6 @@ class Loader:
                     path.unlink(missing_ok=True)
         for name in PREPARED:
             shutil.rmtree(where / "manifest" / name, ignore_errors=True)
-
-    def remove_stopped(self) -> None:
-        """What stopped loads of this source and target left on this disk. Called once a load succeeds: it finished every open run
-        that could be finished, and a run left as it is has its documents loaded by a new run, so nothing reads these folders."""
-        for documents in self.root.glob("*/bundle-*/documents.json"):
-            shutil.rmtree(documents.parent, ignore_errors=True)  # a leftover never fails a load that succeeded
-            with contextlib.suppress(OSError):  # another bundle's receipts are still there
-                documents.parent.parent.rmdir()
 
     def bundle(self, number: int, total: int, keys: list[str], *, folder: Path, capture: Path, capture_run: str,
                as_of: str, revision: int, extra: list[str], before_submit=lambda: None) -> dict:
@@ -466,7 +492,6 @@ class Loader:
                                as_of=as_of, revision=revision, extra=extra, before_submit=ready)
         result["bundles"] = self.at_once([(f"bundle {number}", lambda number=number, keys=keys: bundle(number, keys))
                                           for number, keys in enumerate(cut, 1)])
-        self.remove_stopped()
         with contextlib.suppress(OSError):
             folder.rmdir()  # every bundle verified: nothing of this load is left on disk
         self.say(f"Done: {sum(b['new'] for b in result['bundles'])} documents loaded, "

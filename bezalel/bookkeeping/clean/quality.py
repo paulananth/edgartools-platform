@@ -87,8 +87,9 @@ def of_receipts(run_id: str, run: dict, silver: list[tuple[str, str, dict]],
 
 
 def _kept_at(bookkeeping, run_id: str) -> str:
-    """Where a run whose loader did every step keeps its quality summary: beside its input manifest."""
-    return bookkeeping.status(run_id, limit=1)["run"]["submission"]["inputs"]["uri"].rpartition("/")[0] + "/quality.json"
+    """Where a run whose loader did every step keeps its quality summary: beside its input manifest, under its own run id, since
+    runs may share a manifest folder."""
+    return bookkeeping.status(run_id, limit=1)["run"]["submission"]["inputs"]["uri"].rpartition("/")[0] + f"/quality-{run_id}.json"
 
 
 def keep(bookkeeping, run_id: str, summary: dict) -> None:

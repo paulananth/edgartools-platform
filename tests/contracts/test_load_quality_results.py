@@ -145,6 +145,20 @@ def test_a_run_keeps_its_check_counts_beside_its_input_manifest_for_a_catalog_th
     assert (result["check"], result["rows_checked"], result["rows_failed"]) == ("share_not_negative", 10, 3)
 
 
+def test_two_runs_whose_input_manifests_share_a_folder_each_keep_their_own_counts(tmp_path):
+    from types import SimpleNamespace
+
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+
+    def inputs(run_id, limit):
+        return {"run": {"submission": {"inputs": {"uri": (tmp_path / f"{run_id}.json").as_uri(), "sha256": "1" * 64}}}}
+    book = SimpleNamespace(artifacts=Artifacts(), status=inputs)
+    for run_id in ("run-a", "run-b"):
+        quality.keep(book, run_id, {"run_id": run_id, "results": []})
+
+    assert [quality.kept(book, run_id)["run_id"] for run_id in ("run-a", "run-b")] == ["run-a", "run-b"]
+
+
 def test_kept_counts_that_cannot_be_read_are_an_error_and_only_missing_ones_are_none(tmp_path):
     from types import SimpleNamespace
 
@@ -156,7 +170,7 @@ def test_kept_counts_that_cannot_be_read_are_an_error_and_only_missing_ones_are_
     inputs = {"uri": (tmp_path / "inputs.json").as_uri(), "sha256": "1" * 64}
     book = SimpleNamespace(artifacts=Artifacts(), status=lambda run_id, limit: {"run": {"submission": {"inputs": inputs}}})
     assert quality.kept(book, RUN) is None
-    (tmp_path / "quality.json").mkdir()  # there, and unreadable
+    (tmp_path / f"quality-{RUN}.json").mkdir()  # there, and unreadable
     with pytest.raises(Blocked, match="unreadable"):
         quality.kept(book, RUN)
 
