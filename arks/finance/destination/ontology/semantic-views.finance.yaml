@@ -181,30 +181,6 @@ semantic_views:
         description: Different reporting owners.
         sql: SELECT COUNT(DISTINCT rpt_owner_cik) FROM silver.insider_reporting_owner
 
-  corporate_families:
-    description: Which company consolidates which, from the legal entity register's parent links.
-    instructions: >-
-      A link in silver.relationship runs from a company (source_master_id) to its parent (target_master_id). IS_DIRECTLY_CONSOLIDATED_BY
-      names the direct parent, IS_ULTIMATELY_CONSOLIDATED_BY the ultimate one. A link holds today only while valid_to is empty: filter
-      valid_to IS NULL unless the question asks about the past. Count a company once by its canonical_id in mdm.mastering_master, and
-      read a parent's name from its canonical master. Only companies with a legal entity identifier have links; a company with none
-      has no parent recorded, which is not the same as having no parent.
-    question: Which ultimate parents have the most companies consolidated under them today?
-    sql: >-
-      SELECT JSON_VALUE(p.body, '$.fields.name.value') AS ultimate_parent, COUNT(DISTINCT c.canonical_id) AS companies
-      FROM silver.relationship r
-      JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
-      JOIN mdm.mastering_master pa ON pa.entity_id = r.target_master_id
-      JOIN mdm.mastering_master p ON p.entity_id = pa.canonical_id
-      WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
-      GROUP BY p.entity_id, JSON_VALUE(p.body, '$.fields.name.value') ORDER BY companies DESC FETCH FIRST 10 ROWS ONLY
-    metrics:
-      companies with an ultimate parent:
-        description: Different companies that have an ultimate parent today.
-        sql: >-
-          SELECT COUNT(DISTINCT c.canonical_id) FROM silver.relationship r JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
-          WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
-
   public_offerings:
     description: Companies going public and their offerings, from registration filings and prospectuses.
     instructions: >-

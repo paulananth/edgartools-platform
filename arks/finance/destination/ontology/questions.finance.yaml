@@ -142,23 +142,6 @@ ontology_questions:
     WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'S' AND transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-06-30'
   says: [incomplete, partial, not complete, not every, not all, only a, sample, few filings, coverage, missing]
 
-- view: corporate_families
-  question: How many companies have an ultimate parent company today?
-  sql: >-
-    SELECT COUNT(DISTINCT c.canonical_id) FROM silver.relationship r JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
-    WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
-- view: corporate_families
-  question: How many companies have {parent} as their ultimate parent today?
-  pick: >-
-    SELECT JSON_VALUE(p.body, '$.fields.name.value') AS parent, p.entity_id AS parent_id FROM silver.relationship r
-    JOIN mdm.mastering_master pa ON pa.entity_id = r.target_master_id JOIN mdm.mastering_master p ON p.entity_id = pa.canonical_id
-    WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
-    GROUP BY p.entity_id, JSON_VALUE(p.body, '$.fields.name.value') ORDER BY COUNT(*) DESC OFFSET 20 ROWS FETCH FIRST 1 ROWS ONLY
-  sql: >-
-    SELECT COUNT(DISTINCT c.canonical_id) FROM silver.relationship r JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
-    JOIN mdm.mastering_master pa ON pa.entity_id = r.target_master_id
-    WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL AND pa.canonical_id = :parent_id
-
 - view: public_offerings
   question: >-
     For companies whose offering was priced in 2025, what is the median number of days from their first public registration filing to their first
