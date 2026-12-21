@@ -1,0 +1,9 @@
+# This folder is captured by hand: no command fetches it.
+provider: gleif
+folder: gleif
+# What the platform should hold of this folder; a load stops on a due period with no complete folder and no ticket
+# (skills/data-operations/scripts/capture_coverage.py).
+coverage:
+  folders: daily-*
+  every: newest
+  due_days: 7

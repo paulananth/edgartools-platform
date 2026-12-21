@@ -13,3 +13,13 @@ documents:
 - url: https://www.sec.gov{href}
   into: "{year}q{quarter}_nport.zip"
   on_missing: stop
+# What the platform should hold of this folder; a load stops on a due period with no complete folder and no ticket
+# (skills/data-operations/scripts/capture_coverage.py).
+coverage:
+  folders: "*q[1-4]"
+  every: quarter
+  first: 2026q2
+  due_days: 75
+  before: data-gaps/08
+  known:
+  - {from: 2026q3, to: 2026q3, ticket: data-gaps/08}

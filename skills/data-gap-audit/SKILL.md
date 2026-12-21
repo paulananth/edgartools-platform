@@ -31,6 +31,7 @@ PYTHONPATH=. uv run python <this skill's folder>/scripts/data_gaps.py --captures
 | `date after it was recorded` | Each fact's business and recorded time |
 | `input no load takes` | Each source's `inputs.yaml` against the load jobs |
 | `no captured folder`, `folder not in every place` | Each source's `inputs.yaml` |
+| `period not captured`: a due period a place lacks, with the ticket that holds it | The `coverage` of each captured family (`capture.yaml`), the reading a load stops on |
 
 `not measured` names a question the store refused, or a declared join no one column bears out, with why: the count is unknown, not zero. Silver is read in the schema `--schema` gives, every other layer in its schema of the same name. An answer agrees when one of its numbers is the rows missing or their share in percent, never the rows right: a check of numbers, not of meaning, so a number that matches by chance agrees too.
 

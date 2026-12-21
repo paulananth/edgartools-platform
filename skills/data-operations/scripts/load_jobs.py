@@ -52,6 +52,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # load_limits and capture_folders sit beside this file
+import capture_coverage  # noqa: E402
 import capture_folders  # noqa: E402
 import load_limits  # noqa: E402
 from bezalel.config_home import config_home  # noqa: E402
@@ -2070,11 +2071,33 @@ def wait_problems(subpipelines: list[dict], named: list[str] | None = None, done
     return [f"the subpipelines cannot finish: {', '.join(stuck)} wait on each other"] if stuck else []
 
 
+def missing_periods(subpipelines: list[dict], named: list[str] | None) -> list[dict]:
+    """The due periods the captures place lacks, of each family a subpipeline of this load reads."""
+    from bezalel.rules import files
+
+    sources = files.sources_root(RULES)
+    read = set()
+    for source in {each["source"] for each in subpipelines if "source" in each and (not named or each["name"] in named)}:
+        path = sources / source / "inputs.yaml"
+        entries = (files.load(path).get("inputs") or {}).values() if path.is_file() else ()
+        read |= {(entry.get("folders") or entry["folder"]).split("/")[0] for entry in entries}
+    held = {family: stated for family, stated in capture_coverage.families(sources).items() if family in read} if read else {}
+    return capture_coverage.missing(captures(), held, datetime.now(timezone.utc)) if held else []
+
+
 def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None, prerequisites: bool = False) -> int:
     """Before a load's first subpipeline: refuse it when a wait could never end, else mark its start (a prerequisite check marks nothing)."""
     problems = wait_problems(subpipelines, named, done_subpipelines(state))
     if problems:
         print("Not started: a subpipeline would wait for what cannot come: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    missing = capture_coverage.told(missing_periods(subpipelines, named))
+    for each in missing:
+        if each["ticket"]:
+            print(f"Not captured, in {each['ticket']}: {each['folders']} {each['periods']}")
+    if untold := [f"{each['folders']} {each['periods']}" for each in missing if not each["ticket"]]:
+        print("Not started: due periods are not captured. Capture them, or name the ticket that holds them in the source's capture.yaml: "
+              + "; ".join(untold), file=sys.stderr)
         return 2
     if not prerequisites:
         begin_load(state, named)

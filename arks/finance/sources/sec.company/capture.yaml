@@ -12,3 +12,11 @@ documents:
   into: warehouse/bronze/submissions/sec/cik={cik}/main/{fetched:%Y/%m/%d}/CIK{cik:010d}.json
   unique_by: [cik]
   on_missing: skip
+# What the platform should hold of this folder; a load stops on a due period with no complete folder and no ticket
+# (skills/data-operations/scripts/capture_coverage.py).
+coverage:
+  folders: daily-*
+  every: business day
+  first: "20260701"
+  known:
+  - {from: "20260701", to: "20261127", ticket: data-gaps/03}

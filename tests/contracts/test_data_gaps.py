@@ -174,3 +174,11 @@ def test_a_link_is_counted_in_a_schema_whose_name_needs_quoting(tmp_path):
     context = gaps.OnTheStore(views.Context({"objects": [], "members": {"unknown": "u", "not_applicable": "n"}}, "sqlite", False, False), "Staged-2")
     with engine.connect() as store:
         assert store.exec_driver_sql(f"SELECT COUNT(*) FROM {context.mirror('silver.ward')}").scalar_one() == 1
+
+
+def test_a_due_period_no_place_holds_is_a_gap_with_its_ticket():
+    missing = [{"folders": "ward/daily-*", "period": "20261207"}, {"folders": "ward/daily-*", "period": "20261208"},
+               {"folders": "ward/daily-*", "period": "before 20261130", "ticket": "ward/2"}]
+    assert gaps.uncaptured("here", missing) == [
+        {"kind": "period not captured", "name": "ward/daily-*, not in here: 20261207, 20261208", "missing": 2},
+        {"kind": "period not captured", "name": "ward/daily-*, not in here: before 20261130", "missing": 1, "ticket": "ward/2"}]

@@ -63,6 +63,11 @@ document fetched once a run, and `on_missing: stop|skip`. The daily capture scri
 select only the files it reads (`files:` on its pass), since each folder also holds its index. Add the daily `folders:`
 line to the source's `inputs.yaml`, capture one real day into a disposable folder, and load it once.
 
+Each captured folder states its `coverage` once, in the capture file of one source that reads it: the folder names, how often a
+period is published, the first one held and when one is due (the keys are in the header of the data-operations skill's
+`capture_coverage.py`). A folder captured by hand has a capture file with only the provider, the folder and the coverage. A load
+stops on a due period with no complete folder and no ticket, and names it. History left for later is a ticket named in `before` or `known`.
+
 A source whose files a provider lists in a JSON file (a monthly bulk file) says `listing` in its capture file, not `forms`:
 the listing's URL, the path to its items (`*` takes every value of a mapping), the field and expression that pick a file, and
 a folder name for each (`monthly-{end:.6}`). The script's `--checklist` then sends one request, the listing, and names the

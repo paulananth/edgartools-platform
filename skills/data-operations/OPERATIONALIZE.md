@@ -6,6 +6,8 @@ Accept the checked configuration, agreed mappings, declared targets and
 capture provenance from onboarding. Data Operations owns initial operational
 proof and reconciliation; reuse matching initial-load and zero-work replay
 evidence, or qualify the missing scope before operational acceptance.
+A source is accepted once its declared [coverage](../data-onboarding/LOAD.md#capture-a-daily-capture-is-a-file) is captured. For less,
+the operator's word is recorded in a ticket that its capture file names; a first capture alone is never the whole source.
 
 Qualify the declared targets through the supported load command with a
 receipted fixture in a disposable store. Account for every file per target

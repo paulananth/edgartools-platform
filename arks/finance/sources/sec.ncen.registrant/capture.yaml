@@ -1,0 +1,10 @@
+# This folder is captured by hand: no command fetches it. Every N-CEN source reads it.
+provider: sec
+folder: sec.ncen-datasets
+# What the platform should hold of this folder; a load stops on a due period with no complete folder and no ticket
+# (skills/data-operations/scripts/capture_coverage.py).
+coverage:
+  folders: "*q[1-4]"
+  every: quarter
+  first: 2025q4
+  due_days: 75

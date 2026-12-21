@@ -17,9 +17,10 @@ The root cause of tickets 03, 04, 06, 07, 08 and 09, by five whys. The second an
 
 ## Checklist
 
-- [ ] Each source's inputs state their coverage: the first period and how often one is published, beside the folder pattern; one shared reading of it for every source, no date in code
-- [ ] Readiness names each expected period with no complete folder in the capture place, and the load stops on one
-- [ ] The gap audit reports the same list, from the same reading
-- [ ] An onboarded source is not accepted until its declared coverage is captured, or the operator's word for less is recorded in its file
-- [ ] Proved on one source with a period removed: the check names it; with it restored, the check passes
-- [ ] Learning → skill
+- [x] Each source's inputs state their coverage: the first period and how often one is published, beside the folder pattern; one shared reading of it for every source, no date in code: declared once for each captured folder, in the `capture.yaml` of one source that reads it (8 folders), since several sources read one folder; read by `capture_coverage.py`. `tests/contracts/test_a_missing_period_is_named.py`, 15 pass; written before the module, so all failed first (2026-12-20 20:30 ET)
+- [x] Readiness names each expected period with no complete folder in the capture place, and the load stops on one: `load_jobs.begin` runs once before a load and before a prerequisite check; a period a ticket holds is printed and the load goes on (2026-12-20 20:30 ET)
+- [x] The gap audit reports the same list, from the same reading: `period not captured`, with `--captures` (2026-12-20 20:30 ET)
+- [x] An onboarded source is not accepted until its declared coverage is captured, or the operator's word for less is recorded in its file: data-operations OPERATIONALIZE and data-onboarding LOAD (2026-12-20 20:30 ET)
+- [x] Proved on one source with a period removed: the check names it; with it restored, the check passes: 13F information tables, the real rules and a scratch place: 2026-12-09 removed, exit 2 naming it and no load marked; restored, exit 0 (2026-12-20 20:30 ET)
+- [ ] The due periods no ticket holds are captured, with the operator's word for the provider requests. Until then a load of these stops: the 10 business days from 2026-12-07 to 2026-12-18 for company submissions, insider filings and 13F tables; company facts for the 15 business days from 2026-11-30; a GLEIF copy newer than 2026-12-05
+- [x] Learning → skill: data-onboarding LOAD (capture), data-operations OPERATIONALIZE, data-gap-audit (2026-12-20 20:30 ET)
