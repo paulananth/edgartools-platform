@@ -1,4 +1,6 @@
 """A load's check counts reach the catalog, and a registered rule with no count is named; invented data only."""
+from pathlib import Path
+
 from bezalel.bookkeeping.clean import quality
 from bezalel.rules import files, quality_publish
 from tests.contracts.test_catalog_publication import CatalogServer
@@ -117,6 +119,30 @@ def test_a_receipt_of_another_unit_is_refused():
 
     with pytest.raises(Blocked, match="another run, step or unit"):
         quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "other-unit", receipt({"share_not_negative": 0}))], [])
+
+
+def test_a_run_keeps_its_check_counts_beside_its_input_manifest_for_a_catalog_that_was_down(tmp_path, monkeypatch):
+    """Once the units' receipts are cleaned away, the catalog step after the load still reads the run's counts."""
+    from types import SimpleNamespace
+
+    from bezalel.bookkeeping.clean import cli as bookkeeping
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.rules import cli, local
+
+    kept = Artifacts()
+    unit = kept.put(tmp_path.as_uri(), receipt({"share_not_negative": 3}))
+    inputs = {"uri": (tmp_path / "bundle-001-a" / "manifest" / "inputs.json").as_uri(), "sha256": "1" * 64}
+    book = SimpleNamespace(artifacts=kept, close=lambda: None,
+                           status=lambda run_id, limit: {"run": {"state": "complete", "submission": {"inputs": inputs}}})
+    config = {"steps": [{"name": "land_unit_share", "operation": "silver.land", "checks": [quality.QUALITY_CHECK]}]}
+    items = [{"step": "land_unit_share", "key": "u1", "unit": {"keys": {"silver": "unit_share"}}}]
+    monkeypatch.setattr(bookkeeping, "configured_bookkeeping", lambda: book)
+
+    local._tell_catalog(book, RUN, config, items, {("land_unit_share", "u1"): unit}, tmp_path / "no rules here")
+    Path(unit["uri"].removeprefix("file://")).unlink()
+
+    result, = cli._bookkeeping_quality(RUN)["results"]
+    assert (result["check"], result["rows_checked"], result["rows_failed"]) == ("share_not_negative", 10, 3)
 
 
 def test_the_run_ends_with_a_note_when_the_catalog_plan_cannot_be_made(tmp_path):

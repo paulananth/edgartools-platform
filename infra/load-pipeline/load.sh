@@ -119,8 +119,8 @@ echo "execution ${execution##*:} ${status}"
        // .executionTimedOutEventDetails // .executionAbortedEventDetails // empty) | "\(.error // "-"): \(.cause // "-")"' | head -3
   exit 1; }
 [ "$prerequisites" = false ] || exit 0  # it loaded nothing, so there is nothing to clean
-# A finished load cleans up after itself. The catalog's evidence is read from the bundles, so it is published first; a catalog that
-# does not answer holds nothing back, since each bundle's quality results are in the load's log.
+# A finished load cleans up after itself. A catalog that does not answer holds nothing back: each run's check counts and status are kept,
+# so `--catalog-status` publishes them later.
 "${compose[@]}" exec -T worker python /app/skills/data-operations/scripts/load_jobs.py --run "$RUN" --catalog-status \
-  || echo "catalog status not published: the quality results are in $LOGS" >&2
+  || echo "catalog status not published: publish it later with load_jobs.py --run $RUN --catalog-status" >&2
 bash "$here/clean.sh" || echo "the load succeeded and its files are still there: run infra/load-pipeline/clean.sh" >&2

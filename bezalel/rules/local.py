@@ -79,6 +79,7 @@ def _tell_catalog(book, run_id: str, config: dict, items: list[dict], done: dict
         if not receipts["silver"] and not receipts["mdm"]:
             return {"sent": 0, "missing": [], "note": "no step with quality evidence"}
         summary = quality.of_receipts(run_id, book.status(run_id, limit=1)["run"], receipts["silver"], receipts["mdm"])
+        quality.keep(book, run_id, summary)
         tables |= {result["table"] for result in summary["results"]}
         return quality_publish.publish(root, summary, tables)
     except (Blocked, ValueError, KeyError) as error:

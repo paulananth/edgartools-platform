@@ -259,6 +259,14 @@ class Loader:
         for name in PREPARED:
             shutil.rmtree(where / "manifest" / name, ignore_errors=True)
 
+    def remove_stopped(self) -> None:
+        """What stopped loads of this source and target left on this disk. Called once a load succeeds: it finished every open run
+        that could be finished, and a run left as it is has its documents loaded by a new run, so nothing reads these folders."""
+        for documents in self.root.glob("*/bundle-*/documents.json"):
+            shutil.rmtree(documents.parent, ignore_errors=True)  # a leftover never fails a load that succeeded
+            with contextlib.suppress(OSError):  # another bundle's receipts are still there
+                documents.parent.parent.rmdir()
+
     def bundle(self, number: int, total: int, keys: list[str], *, folder: Path, capture: Path, capture_run: str,
                as_of: str, revision: int, extra: list[str], before_submit=lambda: None) -> dict:
         """Prepare one bundle, then submit and drive it unless every document is loaded already. `before_submit` runs once
@@ -458,6 +466,7 @@ class Loader:
                                as_of=as_of, revision=revision, extra=extra, before_submit=ready)
         result["bundles"] = self.at_once([(f"bundle {number}", lambda number=number, keys=keys: bundle(number, keys))
                                           for number, keys in enumerate(cut, 1)])
+        self.remove_stopped()
         with contextlib.suppress(OSError):
             folder.rmdir()  # every bundle verified: nothing of this load is left on disk
         self.say(f"Done: {sum(b['new'] for b in result['bundles'])} documents loaded, "
