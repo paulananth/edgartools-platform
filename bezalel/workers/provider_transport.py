@@ -47,7 +47,8 @@ def validator(value):
 
 
 class Unanswered(ValueError):
-    """The provider gave no usable answer: `status` is the HTTP status it gave, or None when no answer came."""
+    """The provider gave no usable answer: `status` is the HTTP status it refused with, or None when
+    the request failed before a whole answer came (no answer, or one cut off)."""
 
     def __init__(self, message: str, status: int | None):
         super().__init__(message)
