@@ -77,7 +77,7 @@ def test_every_source_that_reads_a_folder_is_kept():
 
 
 @pytest.mark.parametrize(("answer", "expected"), [('[{"missing":3,"total":12}]', True), ('[{"share":25.0}]', True), ('[{"missing":13}]', False), ("", False),
-                                                   ('[{"with_detail":9}]', False), ('[{"missing":9,"total":12}]', False), ('[{"ward3":5}]', False), ("The count is 3.", True), ('[{"ward-3":5}]', False), ('[{"share":1e-03}]', False)])
+                                                   ('[{"with_detail":9}]', False), ('[{"missing":9,"total":12}]', False), ('[{"ward3":5}]', False), ("The count is 3.", True), ("The count is +3.", True), ('[{"ward-3":5}]', False), ('[{"share":1e-03}]', False)])
 def test_autoontology_agrees_only_by_the_count_or_its_share(answer, expected):
     assert gaps.agrees(answer, {"rows": 12, "missing": 3}) is expected
 
@@ -182,3 +182,26 @@ def test_a_due_period_no_place_holds_is_a_gap_with_its_ticket():
     assert gaps.uncaptured("here", missing) == [
         {"kind": "period not captured", "name": "ward/daily-*, not in here: 20261207, 20261208", "missing": 2},
         {"kind": "period not captured", "name": "ward/daily-*, not in here: before 20261130", "missing": 1, "ticket": "ward/2"}]
+
+
+def test_an_answer_that_is_no_json_is_no_answer_to_that_question_alone():
+    cut = type("Site", (), {"call": lambda self, *each, timeout: 'data: {"sql_code": "SELECT 1", '})()
+    assert gaps.asked(cut, {"question": "How many?", "rows": 12, "missing": 3}, OSError)["autoontology"] == "no answer"
+
+
+def test_a_place_that_cannot_be_listed_is_not_measured_and_is_never_read_as_empty():
+    from concurrent.futures import ThreadPoolExecutor
+
+    def refused():
+        raise PermissionError("invented address")
+    with ThreadPoolExecutor(1) as disk:
+        every = {"here": {"ward/daily-*": disk.submit(lambda: ["ward/daily-20261130"])}, "there": {"ward/daily-*": disk.submit(refused)}}
+        held, unlisted = gaps.listed(every)
+    assert held == {"here": {"ward/daily-*": ["ward/daily-20261130"]}}
+    assert unlisted == [{"kind": "not measured", "name": "captures in there (PermissionError)", "missing": 0}]
+
+
+def test_a_folder_is_not_called_missing_everywhere_while_a_place_is_unlisted():
+    inputs, held = {"ward/daily-*": {"nurse"}}, {"here": {"ward/daily-*": []}}
+    assert gaps.folder_gaps(inputs, held, every_place=False) == []
+    assert [each["kind"] for each in gaps.folder_gaps(inputs, held, every_place=True)] == ["no captured folder"]

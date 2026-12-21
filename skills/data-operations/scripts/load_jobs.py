@@ -10,6 +10,7 @@
     python load_jobs.py --begin              mark a load's start in the load jobs state, before its lanes start
     python load_jobs.py --finish             only what follows the loads, once every lane is done: the lookups, the derived tables, then the links tables
     python load_jobs.py --catalog-status     publish the catalog quality results and status of every subpipeline already done
+    python load_jobs.py --clean-stopped      once no load runs: release to clean.sh the bundles stopped loads left that no unfinished run reads
     python load_jobs.py --status --run <label>  what the named load is doing: progress, rate, processes, a verdict
     python load_jobs.py --status --json --run <label>  the named load's state and the running subpipelines, stores and machine
     python load_jobs.py --auto [--slots N] [--hours H | --deadline HH:MM]
@@ -2572,6 +2573,8 @@ def main() -> int:
                         help="keep a run state file that has done lines and no store marker, as this store's (otherwise it is set aside)")
     parser.add_argument("--catalog-status", action="store_true",
                         help="publish the catalog quality results and status of every subpipeline already done; needs the catalog configured")
+    parser.add_argument("--clean-stopped", action="store_true",
+                        help="once no load runs: release to clean.sh the bundles stopped loads left that no unfinished run in Bookkeeping reads")
     parser.add_argument("--run", default=RUN, help="run label for state and log selection (defaults to RUN, then fresh-v1)")
     parser.add_argument("--status", action="store_true",
                         help="one line a running subpipeline: progress, rate, processes, database writes and a verdict")
@@ -2608,6 +2611,19 @@ def main() -> int:
             print("--closure names its subpipelines with --subpipelines", file=sys.stderr)
             return 2
         print(json.dumps({"steps": with_waits(defined(jobs_file()), args.subpipelines.split(","))}))
+        return 0
+    if args.clean_stopped:  # it needs the stores folder alone, never the deliveries
+        from bezalel.rules import driving, loading
+
+        if load_running():
+            print("Stopped bundles are left as they are: a load is running, and a bundle it prepares has no run yet", file=sys.stderr)
+            return 1
+        try:
+            released, kept = loading.release_stopped_of(STORES)
+        except (driving.RunStopped, OSError) as error:
+            print(f"Stopped bundles are left as they are: {type(error).__name__}", file=sys.stderr)
+            return 1
+        print(f"stopped bundles: {released} released to clean.sh, {kept} kept for an unfinished run")
         return 0
     subpipelines = clamped(load_jobs(), args.capacity)
     names = [subpipeline["name"] for subpipeline in subpipelines]

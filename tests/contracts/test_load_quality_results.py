@@ -1,4 +1,6 @@
 """A load's check counts reach the catalog, and a registered rule with no count is named; invented data only."""
+from pathlib import Path
+
 from bezalel.bookkeeping.clean import quality
 from bezalel.rules import files, quality_publish
 from tests.contracts.test_catalog_publication import CatalogServer
@@ -117,6 +119,60 @@ def test_a_receipt_of_another_unit_is_refused():
 
     with pytest.raises(Blocked, match="another run, step or unit"):
         quality.of_receipts(RUN, {"state": "complete"}, [("land_unit_share", "other-unit", receipt({"share_not_negative": 0}))], [])
+
+
+def test_a_run_keeps_its_check_counts_beside_its_input_manifest_for_a_catalog_that_was_down(tmp_path, monkeypatch):
+    """Once the units' receipts are cleaned away, the catalog step after the load still reads the run's counts."""
+    from types import SimpleNamespace
+
+    from bezalel.bookkeeping.clean import cli as bookkeeping
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.rules import cli, local
+
+    kept = Artifacts()
+    unit = kept.put(tmp_path.as_uri(), receipt({"share_not_negative": 3}))
+    inputs = {"uri": (tmp_path / "bundle-001-a" / "manifest" / "inputs.json").as_uri(), "sha256": "1" * 64}
+    book = SimpleNamespace(artifacts=kept, close=lambda: None,
+                           status=lambda run_id, limit: {"run": {"state": "complete", "submission": {"inputs": inputs}}})
+    config = {"steps": [{"name": "land_unit_share", "operation": "silver.land", "checks": [quality.QUALITY_CHECK]}]}
+    items = [{"step": "land_unit_share", "key": "u1", "unit": {"keys": {"silver": "unit_share"}}}]
+    monkeypatch.setattr(bookkeeping, "configured_bookkeeping", lambda: book)
+
+    local._tell_catalog(book, RUN, config, items, {("land_unit_share", "u1"): unit}, tmp_path / "no rules here")
+    Path(unit["uri"].removeprefix("file://")).unlink()
+
+    result, = cli._bookkeeping_quality(RUN)["results"]
+    assert (result["check"], result["rows_checked"], result["rows_failed"]) == ("share_not_negative", 10, 3)
+
+
+def test_two_runs_whose_input_manifests_share_a_folder_each_keep_their_own_counts(tmp_path):
+    from types import SimpleNamespace
+
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+
+    def inputs(run_id, limit):
+        return {"run": {"submission": {"inputs": {"uri": (tmp_path / f"{run_id}.json").as_uri(), "sha256": "1" * 64}}}}
+    book = SimpleNamespace(artifacts=Artifacts(), status=inputs)
+    for run_id in ("run-a", "run-b"):
+        quality.keep(book, run_id, {"run_id": run_id, "results": []})
+
+    assert [quality.kept(book, run_id)["run_id"] for run_id in ("run-a", "run-b")] == ["run-a", "run-b"]
+
+
+def test_kept_counts_that_cannot_be_read_are_an_error_and_only_missing_ones_are_none(tmp_path):
+    from types import SimpleNamespace
+
+    import pytest
+
+    from bezalel.bookkeeping.clean.artifacts import Artifacts
+    from bezalel.control_contract import Blocked
+
+    inputs = {"uri": (tmp_path / "inputs.json").as_uri(), "sha256": "1" * 64}
+    book = SimpleNamespace(artifacts=Artifacts(), status=lambda run_id, limit: {"run": {"submission": {"inputs": inputs}}})
+    assert quality.kept(book, RUN) is None
+    (tmp_path / f"quality-{RUN}.json").mkdir()  # there, and unreadable
+    with pytest.raises(Blocked, match="unreadable"):
+        quality.kept(book, RUN)
 
 
 def test_the_run_ends_with_a_note_when_the_catalog_plan_cannot_be_made(tmp_path):

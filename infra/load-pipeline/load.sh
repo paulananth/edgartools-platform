@@ -118,3 +118,11 @@ echo "execution ${execution##*:} ${status}"
     | (.taskFailedEventDetails // .taskTimedOutEventDetails // .executionFailedEventDetails
        // .executionTimedOutEventDetails // .executionAbortedEventDetails // empty) | "\(.error // "-"): \(.cause // "-")"' | head -3
   exit 1; }
+[ "$prerequisites" = false ] || exit 0  # it loaded nothing, so there is nothing to clean
+# A finished load cleans up after itself, then tells the catalog, which can take long to answer: each run's check counts and status are
+# kept, so `--catalog-status` publishes them now or later.
+"${compose[@]}" exec -T worker python /app/skills/data-operations/scripts/load_jobs.py --clean-stopped \
+  || echo "stopped loads' bundles not checked, so all are kept: the next load checks them" >&2
+bash "$here/clean.sh" || echo "the load succeeded and its files are still there: run infra/load-pipeline/clean.sh" >&2
+"${compose[@]}" exec -T worker python /app/skills/data-operations/scripts/load_jobs.py --run "$RUN" --catalog-status \
+  || echo "catalog status not published: publish it later with load_jobs.py --run $RUN --catalog-status" >&2
