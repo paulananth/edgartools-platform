@@ -74,7 +74,9 @@ views save --snapshot <folder>   # backs up AutoOntology's database, then writes
 Run `apply` again after every sync: an import clears the keys. It removes nothing, so a metric, query or zone dropped or renamed in the declaration is deleted in AutoOntology by hand. To undo a run, restore the backup it names into AutoOntology's own database.
 
 `save` stops after the backup, naming AutoOntology's reason, when AutoOntology cannot express its model as Ossie: its converter
-needs every column a relationship joins on to be in exactly one term of that table. Put the column in the term it belongs to, then save again.
+needs every column a relationship joins on to be in exactly one term of that table. Put the column in the term it belongs to with
+`views place --table <schema.table> --column <column> --term <term>`: it backs up, adds the column with the rules' definition, replaces
+nothing, and reads back one attribute gained and none lost. Then save again.
 
 ## Completion
 

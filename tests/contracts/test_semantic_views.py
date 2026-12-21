@@ -338,3 +338,26 @@ def test_a_refused_export_names_autoontologys_reason_or_only_its_status(body, sa
     with pytest.raises(SystemExit, match=f"not exported as Ossie: {said}$"):
         views.exported(site)
     assert site.sent[0].get_header("Origin") == "http://127.0.0.1:1"
+NATIVE = {"data_layer": {"databases": [{"schemas": [{"name": "silver", "tables": [{"id": "t-bed", "name": "bed", "columns": [
+    {"id": "c-ward", "name": "ward"}, {"id": "c-visit", "name": "visit"}]}]}]}]},
+    "semantic_layer": {"terms": [{"id": "term-stay", "name": "Stay", "represents": ["t-bed"], "columns_attributes": [
+        {"id": "a-visit", "name": "Visit", "description": "The visit.", "column_id": "c-visit"}]},
+        {"id": "term-bed", "name": "Bed", "represents": ["t-bed"], "columns_attributes": []}]}}
+
+
+def test_a_column_is_placed_in_the_term_it_belongs_to_with_its_rules_definition():
+    placed = views.placed(NATIVE, "silver.bed", "ward", "Stay", "The ward the bed is in.")
+    [stay] = [term for term in placed["semantic_layer"]["terms"] if term["name"] == "Stay"]
+    assert [(each["name"], each["description"], each["column_id"]) for each in stay["columns_attributes"]] == [
+        ("Visit", "The visit.", "c-visit"), ("Ward", "The ward the bed is in.", "c-ward")]
+    assert NATIVE["semantic_layer"]["terms"][0]["columns_attributes"] == [
+        {"id": "a-visit", "name": "Visit", "description": "The visit.", "column_id": "c-visit"}]
+
+
+@pytest.mark.parametrize(("table", "column", "term", "why"), [
+    ("silver.bed", "ward", "Ward", "silver.bed has no term named Ward"),
+    ("silver.bed", "floor", "Stay", "silver.bed has no column floor"),
+    ("silver.bed", "visit", "Bed", "visit is in the term Stay already")])
+def test_a_column_that_cannot_be_placed_is_refused_by_name(table, column, term, why):
+    with pytest.raises(SystemExit, match=why):
+        views.placed(NATIVE, table, column, term, "A definition.")
