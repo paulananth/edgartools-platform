@@ -41,10 +41,17 @@ def refusal(source: str, folder: Path, key: str) -> str | None:
 
 
 def documents(source: str, folder: Path) -> list[str]:
+    """The captured documents the source takes; one its inputs set aside is named and left out, as a load does."""
     from bezalel.mdm import raw_capture
+    from bezalel.rules import loading
 
     _, receipts = raw_capture.receipts(folder)
-    return sorted(key for key in receipts if fnmatch.fnmatchcase(key, engine_of(source)[0]["pass"].get("files", "*")))
+    aside = loading.set_aside(source)
+    taken = sorted(key for key in receipts if fnmatch.fnmatchcase(key, engine_of(source)[0]["pass"].get("files", "*")))
+    for key in taken:
+        if receipts[key] in aside:
+            print(f"SET ASIDE {folder.name}/{key}: {aside[receipts[key]]}", file=sys.stderr, flush=True)
+    return [key for key in taken if receipts[key] not in aside]
 
 
 def unchecked(contract: dict) -> str | None:
