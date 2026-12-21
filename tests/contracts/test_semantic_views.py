@@ -380,3 +380,11 @@ def test_a_placement_is_proved_only_by_that_one_attribute_gained_and_none_lost(a
 def test_a_refused_import_names_what_autoontology_holds_or_only_its_status_and_that_the_attribute_may_be_in(code, body, said):
     with pytest.raises(SystemExit, match=said + r"; a refusal after the import committed leaves the attribute in"):
         views.imported(Refusing(body, code), {"semantic_layer": {"terms": []}})
+
+
+def test_a_worked_query_of_ours_no_longer_declared_is_removed_and_anothers_is_left_alone():
+    wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
+    held = ({}, {"Which wards are full?": ("q", "Ward stays: Filter one night.", DECLARED["ward_stays"]["sql"]),
+                 "Which ward was full last night?": ("old", "Ward stays: Filter one night.", "SELECT 1"),
+                 "Which nurse is on call?": ("theirs", "Rotas: who works when.", "SELECT 2")}, {})
+    assert views.undeclared(wanted, held) == ["old"]

@@ -215,6 +215,14 @@ def stale(wanted, have):
                                if have[2].get(name, (None, None, None, None))[1:] != (body["description"], body["expression"], {body["term_id"]})]}
 
 
+def undeclared(wanted, have):
+    """The ids of our worked queries no longer declared: ours, since its description starts with a declared view's name; another's
+    is left alone."""
+    zones, analyses, _ = wanted
+    ours = tuple(f"{name}: " for name in zones)
+    return [one for name, (one, text, _) in have[1].items() if name not in analyses and (text or "").startswith(ours)]
+
+
 def owner(cursor, token):
     """The user id of the token's owner, which creating a zone must name."""
     cursor.execute('SELECT "referenceId" FROM frontend.apikey WHERE enabled AND start <> \'\' AND left(%s, length(start)) = start', (token,))
@@ -437,9 +445,10 @@ def main(argv=None):
                 wanted = wanted_views(model["semantic_views"], held[0], dict(cursor.fetchall()))
                 cursor.execute("SELECT id, content FROM frontend.prompts")
                 prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
-                return lacking(held, enforced, joins), stale(wanted, present(cursor)), instruction(model["semantic_rules"], prompts)
+                have = present(cursor)
+                return lacking(held, enforced, joins), stale(wanted, have), instruction(model["semantic_rules"], prompts), undeclared(wanted, have)
 
-        (new_keys, new_links, absent), bodies, rules = state()
+        (new_keys, new_links, absent), bodies, rules, gone = state()
         if args.command == "apply":
             if not feed.TOKEN.exists():
                 sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
@@ -455,13 +464,16 @@ def main(argv=None):
                     send(site, kind, one, body, user)
             for route, body in rules:
                 site.call("POST" if route == PROMPTS else "PATCH", route, {"content": body})
-            (new_keys, new_links, absent), bodies, rules = state()
+            for one in gone:
+                site.call("DELETE", f"/api/custom-analyses/{one}", {})
+            (new_keys, new_links, absent), bodies, rules, gone = state()
     except feed.Refused as error:
         sys.exit(f"Stopped: {error}")
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     left = {"keys_missing": len(new_keys), "joins_borne_out": len(joins), "joins_missing": len(new_links) + len(absent), "joins_refused": refused,
-            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": len(rules)}
+            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": len(rules),
+            "custom_analyses_not_declared": len(gone)}
     print(json.dumps(left, indent=2))
     return 1 if any(left[each] for each in left if each.endswith("_missing")) else 0
 
