@@ -62,7 +62,7 @@ from bezalel.control_contract import Blocked
 
 ON_FAIL = ("flag", "exception")
 ORDERED = ("DATE", "TIMESTAMP", "BIGINT")  # the types `not_after` compares
-ISO_MOMENT = re.compile(r"(\d{4}-\d{2}-\d{2}|\d{8}|\d{4}-?W\d{2}(?:-?\d)?)(?:[T ](.+))?")  # a day, and the time after it if one is given
+ISO_MOMENT = re.compile(r"(\d{4}-\d{2}-\d{2}|\d{8}|\d{4}-?W\d{2}(?:-?\d)?)(?:[Tt ](.+))?")  # a day, and the time after it if one is given
 TEXT, WHOLE = "VARCHAR", "BIGINT"  # the types `in_set` reads: text, or a whole number (every integer is BIGINT)
 
 

@@ -42,8 +42,8 @@ A table can be whole by every rule and still hold a sample. For each business do
 
 - **Population:** how many things does the widest list name, and how many of them have rows here? Compare a list of filings with the parts read from them, or a list of companies with their figures.
 - **Kinds:** which kinds, types or codes do the rules declare that no row here has? A whole kind is missing when no load reads the file that holds it.
-- **Trend:** how many per period? A period far below its neighbours was not captured or not loaded.
-- **Recency:** what is the newest date in each table? One table behind the others was left out of a load.
+- **Trend:** how many per period? A period far below its neighbours is a question, not yet a gap: check it against the source's declared coverage and its captured folders.
+- **Recency:** what is the newest date in each table? One table behind the others may be published less often, or was left out of a load: its source's cadence and last run say which.
 - **Reasons:** where a value is absent and a reason is stored, which reasons lead, and does the leading one describe the data or our reading of it?
 - **Range:** what are the earliest and latest dates, and do any lie outside what the column can mean?
 

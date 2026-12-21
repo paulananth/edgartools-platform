@@ -78,12 +78,23 @@ def complete(folders, place, named):
     return [named] if folders.RECEIPTS in folders.located(place).files(named) else []
 
 
-def folder_gaps(inputs, held):
-    """inputs {folder or pattern: the sources that read it}, held {place: {folder or pattern: its complete folders}}: what no place holds, and what each place lacks, by delivery."""
+def listed(every):
+    """{place: {folder or pattern: its complete folders}} of the places that could be listed, and a finding for each that could not."""
+    held, unlisted = {}, []
+    for place, named in every.items():
+        try:
+            held[place] = {each: folders.result() for each, folders in named.items()}
+        except Exception as error:  # a message can hold an address
+            unlisted.append({"kind": "not measured", "name": f"captures in {place} ({type(error).__name__})", "missing": 0})
+    return held, unlisted
+
+
+def folder_gaps(inputs, held, every_place=True):
+    """inputs {folder or pattern: the sources that read it}, held {place: {folder or pattern: its complete folders}}: what no place holds, said only when every place was listed, and what each place lacks, by delivery."""
     found, lacking = [], {}
     for named, sources in sorted(inputs.items()):
         every = {folder for each in held.values() for folder in each[named]}
-        if not every:
+        if not every and every_place:
             found.append({"kind": "no captured folder", "name": f"{named} ({', '.join(sorted(sources))})", "missing": 1})
         for place, each in held.items():
             for folder in every - set(each[named]):
@@ -139,7 +150,7 @@ def asked(site, finding, refused):
     """The finding with AutoOntology's verdict: agrees, differs (with its SQL), or no answer."""
     try:
         sql, result = answer_of(site.call("POST", "/api/chat/completions", {"question": finding["question"]}, timeout=500))
-    except refused:
+    except (refused, json.JSONDecodeError):
         sql = None
     if sql is None:
         return finding | {"autoontology": "no answer"}
@@ -259,7 +270,8 @@ def main(argv=None):
             pairs = semantic.declared_joins(datasets, declared)
             joins, unmeasured = joined(pairs, list(pool.map(lambda each: measured(semantic, engine, args.schema, each), pairs)))
             found = unmeasured + [each for made in pool.map(lambda each: counted(engine, each), measures(args.schema, views.load(), datasets, joins)) for each in made]
-        found += folder_gaps(inputs, {place: {named: each.result() for named, each in every.items()} for place, every in held.items()}) if args.captures else []
+        held, unlisted = listed(held)
+        found += unlisted + (folder_gaps(inputs, held, not unlisted) if held else [])
         found += unread_inputs(declared_inputs, files.combined(files.ROOT / "load-jobs.yaml")["subpipelines"])
         if args.ask:
             site = feed.Site(args.ask, os.environ["AUTO_ONTOLOGY_TOKEN"])
