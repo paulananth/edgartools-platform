@@ -47,27 +47,40 @@ def declared(path):
     """The semantic views of every ark, each ark's part an Apache Ossie semantic model: {semantic_rules, semantic_joins, semantic_views}.
     The model's ai_context instructions are a rule every answer keeps; a relationship is a join; a dataset whose source is a query is a
     domain's worked query, with its instructions and its question (the first example); a metric on a table's dataset belongs to the
-    domain its group label names."""
+    domain its one group label names. A model that cannot be read whole is refused, naming its file and what is wrong."""
     import yaml
     from bezalel.rules import files
 
-    rules, joins, views, metrics = [], [], {}, []
+    rules, joins, views, named = [], [], {}, set()
     for part in files.part_files(path):
-        model = yaml.safe_load(part.read_text())
-        if instructions := (model.get("ai_context") or {}).get("instructions"):
+        def refuse(why):
+            sys.exit(f"{part.name}: {why}")
+        model, metrics = yaml.safe_load(part.read_text()), []
+        context = model.get("ai_context") or {}
+        if instructions := context if isinstance(context, str) else context.get("instructions"):
             rules.append(instructions)
-        joins += [{"child": each["from"], "parent": each["to"], "columns": each["from_columns"]} for each in model.get("relationships", [])]
+        for each in model.get("relationships", []):
+            if each["from_columns"] != each["to_columns"]:
+                refuse(f"{each['name']} joins other columns on its two sides")
+            joins.append({"child": each["from"], "parent": each["to"], "columns": each["from_columns"]})
         for dataset in model["datasets"]:
+            if dataset["name"] in named:
+                refuse(f"two datasets are named {dataset['name']}")
+            named.add(dataset["name"])
             if isinstance(dataset["source"], str):
                 context = dataset.get("ai_context") or {}
+                if not context.get("examples"):
+                    refuse(f"{dataset['name']} has no question")
                 views[dataset["name"]] = {"description": dataset["description"], "instructions": context["instructions"],
                                           "question": context["examples"][0], "sql": dataset["source"], "metrics": {}}
             else:
                 table = ".".join(dataset["source"]["identifier"])
                 metrics += [(metric, table) for metric in dataset.get("metrics", [])]
-    for metric, table in metrics:
-        [domain] = metric["extended_metadata"]["group_labels"]
-        views[domain]["metrics"][metric["name"]] = {"description": metric["description"], "sql": f"SELECT {metric['expression']['sql']} FROM {table}"}
+        for metric, table in metrics:
+            labels = (metric.get("extended_metadata") or {}).get("group_labels", [])
+            if len(labels) != 1 or labels[0] not in views:
+                refuse(f"{metric['name']} names no one domain")
+            views[labels[0]]["metrics"][metric["name"]] = {"description": metric["description"], "sql": f"SELECT {metric['expression']['sql']} FROM {table}"}
     return {"semantic_rules": rules, "semantic_joins": joins, "semantic_views": views}
 
 

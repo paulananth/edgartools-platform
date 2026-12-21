@@ -394,6 +394,7 @@ relationships:
 - name: nport_holding_to_nport_fund_report
   from: nport_holding
   to: nport_fund_report
-  from_columns: &id001
+  from_columns:
   - accession_number
-  to_columns: *id001
+  to_columns:
+  - accession_number

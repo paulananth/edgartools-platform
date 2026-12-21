@@ -1,5 +1,6 @@
 """The semantic views put into AutoOntology: only a key and a join the data bears out, and each view complete."""
 import importlib.util
+import json
 import os
 import re
 import uuid
@@ -131,8 +132,33 @@ def test_an_ossie_model_reads_as_the_rules_the_joins_and_the_views(tmp_path):
         "semantic_views": DECLARED}
 
 
+@pytest.mark.parametrize(("change", "named"), [
+    (lambda text: text.replace("examples: [\"Which wards are full?\"]", "examples: []"), "ward_stays has no question"),
+    (lambda text: text.replace("group_labels: [ward_stays]", "group_labels: []"), "beds names no one domain"),
+    (lambda text: text.replace("group_labels: [ward_stays]", "group_labels: [wards_gone]"), "beds names no one domain"),
+    (lambda text: text.replace("to_columns: [visit]", "to_columns: [row]"), "bed_visit joins other columns on its two sides"),
+    (lambda text: text.replace("- name: visit\n", "- name: bed\n"), "two datasets are named bed"),
+])
+def test_a_model_that_cannot_be_read_whole_is_refused_by_name(tmp_path, change, named):
+    (tmp_path / "semantic-views.wards.yaml").write_text(change(OSSIE))
+    with pytest.raises(SystemExit, match=f"semantic-views.wards.yaml: {named}"):
+        views.declared(tmp_path / "semantic-views.yaml")
+
+
+def test_two_arks_are_two_models_and_a_domain_both_name_is_refused(tmp_path):
+    (tmp_path / "semantic-views.wards.yaml").write_text(OSSIE)
+    (tmp_path / "semantic-views.clinics.yaml").write_text(OSSIE.replace("name: wards", "name: clinics").replace("bed", "cot").replace("visit", "call").replace("beds", "cots"))
+    with pytest.raises(SystemExit, match="semantic-views.wards.yaml: two datasets are named ward_stays"):
+        views.declared(tmp_path / "semantic-views.yaml")
+
+
+def test_instructions_given_as_text_are_the_models_rule(tmp_path):
+    (tmp_path / "semantic-views.wards.yaml").write_text(OSSIE.replace("ai_context: {instructions: Count a bed once.}", "ai_context: Count a bed once."))
+    assert views.declared(tmp_path / "semantic-views.yaml")["semantic_rules"] == ["Count a bed once."]
+
+
 def test_each_arks_semantic_model_is_a_valid_ossie_document():
-    schema = jsonschema.Draft202012Validator(__import__("json").loads((ROOT / "tests/fixtures/ossie/ossie-schema.json").read_text()))
+    schema = jsonschema.Draft202012Validator(json.loads((ROOT / "tests/fixtures/ossie/ossie-schema.json").read_text()))
     parts = files.part_files(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
     assert parts
     for part in parts:
