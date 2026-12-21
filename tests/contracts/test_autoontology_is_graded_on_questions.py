@@ -90,7 +90,7 @@ def test_a_decline_gives_the_datas_reason_and_no_figure(question, text, verdict)
 
 
 def test_an_answer_that_says_not_all_filings_are_held_admits_the_gap():
-    [question] = [each for each in DECLARED if each.get("says") and not each.get("declines")]
+    question = {"view": "insider_trading", "question": "How many issuers had an insider sale last week?", "sql": "SELECT 6", "says": ["not all"]}
     text = "Six issuers. Not all filings are included in this dataset."
     assert asking.verdict(question, [(6,)], asking.answer_of(answered([{"issuers": 6}], text=text))) == "right"
 
