@@ -13,8 +13,10 @@ Read on the hosted store as the catalog reader, 2026-12-20. For the quarter ende
 - [x] The operator's word (2026-12-20): "13f load authorised", read as the provider requests a 13F capture needs and the hosted load (2026-12-20 22:15 ET)
 - [x] A holdings table whose extension is in capitals is taken (2026-12-20 22:15 ET): it stopped the first date. `test_a_holdings_table_is_taken_whatever_the_case_of_its_extension[HOLDINGS.XML]` failed first: `ValueError: A named document has no response body`
 - [x] The managers' own filing lists are captured by the day's form index (2026-12-20 22:15 ET): `sec.thirteenf.filings/capture.yaml`, forms 13F-HR, 13F-NT and their amendments. `test_the_filing_list_of_each_manager_that_filed_a_13f_is_taken_and_of_no_other_company` failed first: `ValueError: sec.thirteenf.filings has no capture file`
-- [ ] Captured into the bucket: the holdings filed April to May, July to August and October to November 2026, and the lists of the managers that filed in October and November; each date's files equal its index
-- [ ] Loaded on the hosted store: filing records, then the Securities, then the holdings; counts equal the files
+- [x] A refused request names the status the SEC gave (2026-12-20 22:27 ET): two dates stopped with "did not return 200", which hid whether it was a rate refusal or a missing file. `test_a_refused_request_names_the_status_the_provider_gave[429]` failed first: `AssertionError: Regex pattern did not match`
+- [ ] ~~Captured into the bucket~~ moved to the next part: the operator's word (2026-12-20), "do not use aws for hosted loads use mac", so the load reads this machine's captures
+- [ ] Captured on this machine: the holdings filed April to May, July to August and October to November 2026, and the lists of the managers that filed in October and November; each date's files equal its index
+- [ ] Loaded on the hosted store from this machine: filing records, then the Securities, then the holdings; counts equal the files
 - [ ] Holdings against listed reports for the March, June and September quarters, and what is still lacking
 - [ ] The daily run captures both, so the next quarter needs no backfill
 - [ ] AutoOntology answers a manager's largest holdings and a quarter-to-quarter change, equal to the store
