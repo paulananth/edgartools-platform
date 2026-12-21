@@ -100,8 +100,10 @@ def kept(bookkeeping, run_id: str) -> dict | None:
     """The quality summary the run kept, or none: a run worked by the unit keeps its receipts in Bookkeeping."""
     try:
         summary = json.loads(bookkeeping.artifacts.read(_kept_at(bookkeeping, run_id)))
-    except Blocked:
-        return None
+    except Blocked as unread:
+        if isinstance(unread.__cause__, FileNotFoundError) or type(unread.__cause__).__name__ == "NoSuchKey":
+            return None
+        raise
     if summary.get("run_id") != run_id:
         raise Blocked("A kept quality summary names another run")
     return summary
