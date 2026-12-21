@@ -95,7 +95,9 @@ each source, plus zero effective reader write privileges and TLS.
 **A deleted table leaves its generated terms and attributes behind**, and no AutoOntology route deletes them afterwards (an import ignores
 them, a semantic reset keeps them), while they still take places in a question's search. The verifier counts them (`left_over`) and fails until
 they are gone; run it again with `--remove-left-over`, while no compilation runs, to delete exactly those, and their search rows, from
-AutoOntology's own database. A term that a person certified or imported, or that a SQL attribute uses, is kept and not counted.
+AutoOntology's own database. A generated, uncertified SQL attribute whose statement names one of the database's schemas that is not a store counts too, as a store
+taken out of the source leaves them; its removal takes the terms only such attributes used. A term that a person certified
+or imported, or that a SQL attribute uses, is kept and not counted, and so is a SQL attribute a person wrote or certified.
 
 The verification command reports semantic compilation separately. To start it
 after catalog/embedding verification passes, add `--enable-compilation`. This
