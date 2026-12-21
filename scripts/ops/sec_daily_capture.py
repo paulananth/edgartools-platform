@@ -323,6 +323,9 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
         if not names:
             yield None  # a listing with no file to pick is a missing document
             return
+        if len({rule["into"].format(**fields, **extra, fetched=fetched) for extra in names}) < len(names):
+            # Which one is the document is unknown, whichever of them the SEC gives.
+            raise ValueError("A listing names several files for one document; the date remains incomplete")
     for extra in names:
         values = {**fields, **extra, "fetched": fetched}
         body = get(rule["url"].format(**values))

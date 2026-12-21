@@ -48,13 +48,40 @@ def test_a_holdings_table_is_taken_whatever_the_case_of_its_extension(tmp_path, 
     assert not any("primary_doc" in url for url in asked)
 
 
-@pytest.mark.parametrize("listing", [{"directory": {"item": [{"name": "primary_doc.xml"}]}}, None])
-def test_a_holdings_report_whose_table_cannot_be_had_is_counted_and_the_date_completes(tmp_path, monkeypatch, listing):
-    """A listing with no table, or no listing at all: the date's other reports are still taken."""
-    answers = {} if listing is None else {"index.json": json.dumps(listing).encode()}
-    receipts, _ = captured(tmp_path, monkeypatch, "sec.thirteenf.securities", answers)
-    assert [each for each in receipts if "index" not in each] == []
-    assert (tmp_path / "family/daily-20260203/receipts.jsonl").exists()
+TWO_REPORTS = INDEX + line("13F-HR", "INVENTED SECOND MANAGER", 9000004, "0009000004-26-000001")
+
+
+def day_of(tmp_path, monkeypatch, listings, tables):
+    """A capture of one day whose index names two holdings reports: (what it counted, the tables it wrote)."""
+    def get(url):
+        if "form.20260203.idx" in url:
+            return TWO_REPORTS.encode()
+        cik = url.split("/data/")[1].split("/")[0]
+        return listings.get(cik) if url.endswith("index.json") else tables.get(url.rpartition("/")[2])
+
+    monkeypatch.setattr(daily, "next_folder", lambda *_: "family/daily-20260203")
+    done, = daily.capture(str(tmp_path), [DAY], get, lambda: NOW, source="sec.thirteenf.securities")
+    receipts = [json.loads(each)["key"] for each in (tmp_path / "family/daily-20260203/receipts.jsonl").read_text().splitlines()]
+    return done, [each for each in receipts if "index" not in each]
+
+
+def listing(*names):
+    return json.dumps({"directory": {"item": [{"name": "primary_doc.xml"}, *({"name": name} for name in names)]}}).encode()
+
+
+@pytest.mark.parametrize("first", [listing(), None])
+def test_a_holdings_report_whose_table_cannot_be_had_is_counted_and_the_next_is_taken(tmp_path, monkeypatch, first):
+    """The first report's listing names no table, or the SEC has no listing for it."""
+    done, written = day_of(tmp_path, monkeypatch, {"9000001": first, "9000004": listing("second.xml")}, {"second.xml": b"<informationTable/>"})
+    assert written == ["cik=9000004/accession=0009000004-26-000001/information_table.xml"]
+    assert done["missing"] == 1
+
+
+def test_a_report_that_lists_two_tables_stops_the_date_even_when_one_cannot_be_had(tmp_path, monkeypatch):
+    listings = {"9000001": listing("one.xml", "two.xml"), "9000004": listing("second.xml")}
+    with pytest.raises(ValueError, match="several files"):
+        day_of(tmp_path, monkeypatch, listings, {"two.xml": b"<informationTable/>", "second.xml": b"<informationTable/>"})
+    assert not (tmp_path / "family/daily-20260203/receipts.jsonl").exists()
 
 
 def test_the_filing_list_of_each_manager_that_filed_a_13f_is_taken_and_of_no_other_company(tmp_path, monkeypatch):
