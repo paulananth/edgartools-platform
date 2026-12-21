@@ -24,6 +24,8 @@ Read on the hosted store as the catalog reader, 2026-12-20. For the quarter ende
 - [x] The daily capture reads each day it completes and counts what the load cannot read (2026-12-21 11:37 ET): `test_a_captured_day_says_how_many_of_its_reports_the_load_cannot_read` failed first (`KeyError: 'refused'`)
 - [x] The one broken file was filed that way (2026-12-21 11:42 ET): the SEC gave the same bytes a second time. Its 104 rows are whole and only the last closing tag is missing
 - [x] A document its provider filed broken is set aside by its content and a reason, and the load says so (2026-12-21 11:42 ET): `test_the_broken_document_is_left_out_and_said_and_the_rest_is_loaded` failed first (`AssertionError`: both documents were in the bundle)
+- [x] A document every bundle reads is set aside too, and one asked for by name gives its reason (the Spec review, 2026-12-21 11:49 ET): `test_a_document_every_bundle_reads_is_left_out_too` (`AssertionError`: both were in the bundle) and `test_a_set_aside_document_asked_for_by_name_gives_its_reason` failed first
+- [x] The run that stopped on the document is abandoned, so the next load does not take it up (2026-12-21 11:49 ET): Bookkeeping says `abandoned`
 - [ ] The stopped holdings load is resumed without that document
 - [ ] ~~Read a table whose last closing tag alone is missing, so its 104 rows are kept~~ deferred to ticket 16, a part of its own once the operator asks for it: it changes how every holdings file is read, so all of them would load again
 - [ ] Captured on this machine: the holdings filed April to May, July to August and October to November 2026, and the lists of the managers that filed in October and November; each date's files equal its index
