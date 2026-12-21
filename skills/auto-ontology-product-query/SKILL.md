@@ -10,14 +10,14 @@ description: Answers any question about the data (companies, funds, holdings, in
 Every question about the data goes to AutoOntology, whoever asks it. From a checkout, with `AUTO_ONTOLOGY_URL` set:
 
 ```sh
-PYTHONPATH=. uv run python <this skill's folder>/scripts/ask_questions.py --ask "<question>" [--ask "<another>"]
+PYTHONPATH=. uv run --extra mdm python <this skill's folder>/scripts/ask_questions.py --ask "<question>" [--ask "<another>"]
 ```
 
 1. **Ask a whole question.** Name the measure, the population, the period and the currency, and how many rows are wanted: "Which ten
    companies ... in fiscal year ...". Put independent questions in one command; it asks them side by side.
 2. **Read the query before the answer.** Check that its filters, period, joins and grain are the question's. A figure whose query asks
    something else is not an answer: ask again with the missing word.
-3. **Report the answer with what it rests on**: the figure, the period, and what the data lacks. Never show a CUSIP.
+3. **Report the answer with what it rests on**: the figure, the period, and what the data lacks. The script masks a CUSIP; never show one from elsewhere.
 4. **When it is not answered or its query is wrong**, say so, then answer from the store as the read-only login, name that as the
    source, and fix the cause: a view, a definition or a join in [semantic-views](../semantic-views/SKILL.md), or a declared question here.
    "Not answered" with a 429 in AutoOntology's log is a usage limit of its model: wait, or ask later.
