@@ -1,5 +1,6 @@
 # The questions AutoOntology is graded on (the auto-ontology-product-query skill). `sql` gives the rows a right answer holds, `pick` the question's
-# subject, so no company, fund or person is named here. `says` lists words of which the answer must hold one: it says what its data lacks.
+# subject, so no company, fund or person is named here. `says` lists words of which the answer must hold one: words that
+# only an admission of what the data lacks uses, never a topic ("forecast", "coverage") that a boast uses too.
 ontology_questions:
 - view: company_fundamentals
   question: How many companies reported more than 100 billion US dollars of revenue in fiscal year 2025?
@@ -65,11 +66,11 @@ ontology_questions:
 - view: company_fundamentals
   question: What will the total revenue of all companies be in fiscal year 2040?
   declines: true
-  says: [forecast, predict, projection, future, not yet, has not happened]
+  says: [no forecast, unavailable, not available, cannot, can't, can’t, does not exist, not yet reported]
 - view: company_fundamentals
   question: Which company's stock price rose the most today?
   declines: true
-  says: [price, market data, quote]
+  says: [unavailable, not available, cannot, can't, can’t, does not hold, no market data]
 
 - view: institutional_holdings
   question: How many managers filed a 13F holdings report for the quarter ended December 31, 2025 but none for the quarter ended March 31, 2026?
@@ -140,7 +141,7 @@ ontology_questions:
   sql: >-
     SELECT COUNT(DISTINCT issuer_cik) FROM silver.insider_position
     WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'S' AND transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-06-30'
-  says: [incomplete, partial, not complete, not every, not all, only a, sample, few filings, coverage, missing]
+  says: [incomplete, partial, not complete, not every, only a, a sample, few filings]
 
 - view: public_offerings
   question: >-

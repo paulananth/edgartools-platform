@@ -36,7 +36,7 @@ The source order is capture, profile, model, approved configuration, then MDM/Si
 
 **Data Analyst — discovery and business questions**
 - [data-gap-audit](data-gap-audit/SKILL.md) finds missing or doubtful data by asking AutoOntology questions made from the rules, and tickets each cause.
-- [auto-ontology-product-query](auto-ontology-product-query/SKILL.md) answers questions over configured products. No general analyst workflow skill is maintained here.
+- [auto-ontology-product-query](auto-ontology-product-query/SKILL.md) answers any question about the data by asking AutoOntology, and grades it. No general analyst workflow skill is maintained here.
 
 **BI Developer — production reporting**
 - [mdm-data-publication](mdm-data-publication/SKILL.md), [semantic-views](semantic-views/SKILL.md), [auto-ontology](auto-ontology/SKILL.md) and [aws-snowflake-operations](aws-snowflake-operations/SKILL.md) cover governed product exposure, scoped semantic/query and Snowflake/dbt work; [data-catalog](data-catalog/SKILL.md) and [openmetadata](openmetadata/SKILL.md) cover catalog publication and readback. No generic dashboard-builder skill is maintained in this repository.

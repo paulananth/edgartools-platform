@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Grade AutoOntology: ask it the declared questions and compare each answer with the rows the store gives.
+"""Ask AutoOntology a question, or grade it on the declared ones.
 
-Run from a checkout with the rules assembled, in its environment:
-  PYTHONPATH=. uv run python <this file> --url <AutoOntology's address> --out <a private folder> [--only <words of a question>]
+Run from a checkout, in its environment, with AUTO_ONTOLOGY_URL set (or --url):
+  PYTHONPATH=. uv run python <this file> --ask "<question>" [--ask "<question>" ...]    prints each answer, its query and its rows
+  PYTHONPATH=. uv run python <this file> --out <a private folder> [--only <words>]      asks the declared questions and grades each
 
-The questions are `ontology_questions` in `destination/ontology/questions.yaml`. The sourced duty file is a read-only login to the data store;
-the token is the one the feed saved. Changes nothing. Prints each question as declared and its verdict; the answers, which hold data, go to `--out`.
+Grading needs the rules assembled and a sourced read-only login to the data store: the declared questions are `ontology_questions` in
+`destination/ontology/questions.yaml`, and each answer is compared with the rows the store gives. It prints each question as declared and its
+verdict; the answers, which hold data, go to `--out`. The token is the one the feed saved. Changes nothing.
 """
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import http.client
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
 from decimal import Decimal, InvalidOperation
@@ -23,6 +27,8 @@ import sqlalchemy as sa
 
 SKILLS = Path(__file__).resolve().parents[2]
 CLOSE = Decimal("0.001")  # an answer may round
+DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
+AMOUNT = re.compile(r"[$€£%]|\d[\d.,]* ?(?:thousand|million|billion|trillion|percent)", re.IGNORECASE)
 
 
 def site_client():
@@ -48,9 +54,22 @@ def same(one, other):
         return one is other
     try:
         left, right = Decimal(str(one)), Decimal(str(other))
-        return abs(left - right) <= CLOSE * abs(left)
+        return left == right if left == left.to_integral_value() else abs(left - right) <= CLOSE * abs(left)  # a count is exact
     except InvalidOperation:
         return str(one).strip().casefold() == str(other).strip().casefold()
+
+
+def paired(wanted, rows):
+    """Whether each wanted row has a row of its own among as many rows, in any order."""
+    if not wanted or len(wanted) != len(rows):
+        return not wanted and not rows
+    return any(all(any(same(value, held) for held in row) for value in wanted[0]) and paired(wanted[1:], rows[:at] + rows[at + 1:])
+               for at, row in enumerate(rows))
+
+
+def admits(text, says):
+    """Whether the text holds one of these words, not denied: "not partial" admits nothing."""
+    return any(not DENIED.search(text[:found.start()]) for each in says for found in re.finditer(re.escape(each), text, re.IGNORECASE))
 
 
 def verdict(question, wanted, answer):
@@ -58,23 +77,35 @@ def verdict(question, wanted, answer):
     An answer with no query is no answer, unless the question declines and the answer says why: AutoOntology gives the same words
     when its model fails as when it finds nothing to query."""
     says = question.get("says")
-    told = answer is not None and (not says or any(each.casefold() in answer["text"].casefold() for each in says))
+    told = answer is not None and (not says or admits(answer["text"], says))
     if answer is None:
         return "no answer"
     if question.get("declines"):
-        valued = any(value is not None for row in answer["rows"] for value in row.values())
+        valued = AMOUNT.search(answer["text"]) or any(value is not None for row in answer["rows"] for value in row.values())
         return "wrong" if valued else "right" if told else "no answer"
     if not answer["sql"]:
         return "no answer"
-    left = [list(row.values()) for row in answer["rows"]]
-    for row in wanted:
-        match = next((each for each in left if all(any(same(value, held) for held in each) for value in row)), None)
-        if match is None:
-            return "wrong"
-        left.remove(match)
-    if left:
+    if not paired(wanted, [list(row.values()) for row in answer["rows"]]):
         return "wrong"
     return "right" if told else "silent on coverage"
+
+
+def shown(answer):
+    """An answer to read: its words, its query and its rows."""
+    if not answer["sql"]:
+        return f"Not answered: AutoOntology wrote no query. Its log says whether its model failed (a 429 is a usage limit).\n{answer['text']}"
+    rows = "\n".join(json.dumps(row, ensure_ascii=False, default=str) for row in answer["rows"])
+    return f"{answer['text']}\n\nQuery:\n{answer['sql']}\n\nRows ({len(answer['rows'])}):\n{rows}"
+
+
+def asked_of(site, question):
+    return answer_of(site.call("POST", "/api/chat/completions", {"question": question}, timeout=500))
+
+
+def declared_questions(path):
+    from bezalel.rules import files
+
+    return files.combined(path)["ontology_questions"]
 
 
 def expected(engine, question):
@@ -93,8 +124,8 @@ def graded(engine, site, refused, question):
     except sa.exc.SQLAlchemyError as error:  # its message can hold the address
         return result | {"verdict": f"not measured ({type(error).__name__})"}
     try:
-        answer = answer_of(site.call("POST", "/api/chat/completions", {"question": asked}, timeout=500))
-    except (refused, ValueError) as error:
+        answer = asked_of(site, asked)
+    except (refused, ValueError, http.client.HTTPException) as error:
         answer, result["error"] = None, type(error).__name__
     return result | {"verdict": verdict(question, wanted, answer), "seconds": round(time.monotonic() - began), "asked": asked, "expected": wanted, "answer": answer}
 
@@ -102,24 +133,50 @@ def graded(engine, site, refused, question):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
-    parser.add_argument("--out", required=True, type=Path, help="A private folder for the answers")
+    doing = parser.add_mutually_exclusive_group(required=True)
+    doing.add_argument("--ask", action="append", metavar="QUESTION", help="Ask this question and print the answer; repeat it for more")
+    doing.add_argument("--out", type=Path, help="Grade the declared questions; a private folder for the answers")
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
     parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
     args = parser.parse_args(argv)
+    feed = site_client()
+    if not args.url:
+        sys.exit("Set AUTO_ONTOLOGY_URL first")
+    if not feed.TOKEN.exists():
+        sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+    site = feed.Site(args.url, feed.TOKEN.read_text().strip())
+    return answers(site, feed.Refused, args) if args.ask else grades(site, feed, args)
+
+
+def answers(site, refused, args):
+    def one(question):
+        """(whether it was answered, what to read)."""
+        try:
+            answer = asked_of(site, question)
+        except refused as error:  # its message holds no address
+            return False, f"Not answered: no answer came ({error})"
+        except (ValueError, http.client.HTTPException) as error:
+            return False, f"Not answered: no answer came ({type(error).__name__})"
+        return (bool(answer["sql"]), shown(answer)) if answer else (False, "Not answered: no answer came")
+
+    with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
+        given = list(pool.map(one, args.ask))
+    for question, (_, said) in zip(args.ask, given):
+        print(f"## {question}\n{said}\n")
+    return 0 if all(answered for answered, _ in given) else 1
+
+
+def grades(site, feed, args):
     from bezalel.database_connections import configured, store_engine, url_variable
     from bezalel.rules import files
 
-    feed = site_client()
-    lacking = [*([] if args.url else ["AUTO_ONTOLOGY_URL"]), *([] if configured("silver") else [url_variable("silver")])]
-    if lacking:
-        sys.exit(f"Set {' and '.join(lacking)} first")
-    if not feed.TOKEN.exists():
-        sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
-    questions = [each for each in files.combined(files.ROOT.parent / "destination/ontology/questions.yaml")["ontology_questions"] if args.only.casefold() in each["question"].casefold()]
+    if not configured("silver"):
+        sys.exit(f"Set {url_variable('silver')} first")
+    questions = [each for each in declared_questions(files.ROOT.parent / "destination/ontology/questions.yaml") if args.only.casefold() in each["question"].casefold()]
     if not questions:
         sys.exit("No declared question holds those words")
     try:
-        engine, site = store_engine("silver"), feed.Site(args.url, feed.TOKEN.read_text().strip())
+        engine = store_engine("silver")
         with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
             results = list(pool.map(lambda each: graded(engine, site, feed.Refused, each), questions))
     except Exception as error:  # a driver's message can hold the address
