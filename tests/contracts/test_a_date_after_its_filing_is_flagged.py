@@ -67,3 +67,17 @@ def test_a_time_with_a_zone_is_compared_with_one_without():
     rows = [{"event": "2026-03-02T18:00:00+00:00", "recorded": datetime(2026, 3, 2, 9)},
             {"event": "2026-03-02T08:00:00+00:00", "recorded": datetime(2026, 3, 2, 9)}]
     assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [0]
+
+
+@pytest.mark.parametrize("later", [2026030200900, "2026030200900"])
+def test_whole_numbers_that_look_like_times_compare_as_amounts(later):
+    rule = {"id": "count_not_after_bound", "check": "not_after", "column": "count", "later": "bound"}
+    rows = [{"count": 2026030290100, "bound": later}, {"count": "2026030200800", "bound": later}]
+    assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [0]
+
+
+def test_an_iso_week_date_orders_as_its_day_and_keeps_a_time_it_states():
+    rule = {"id": "event_not_after_recorded", "check": "not_after", "column": "event", "later": "recorded"}
+    rows = [{"event": "2026-W10-1", "recorded": "2026-03-02"}, {"event": "2026W10", "recorded": date(2026, 3, 1)},
+            {"event": "2026W101T18", "recorded": datetime(2026, 3, 2, 9)}, {"event": "2026W101T08", "recorded": datetime(2026, 3, 2, 9)}]
+    assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [1, 2]

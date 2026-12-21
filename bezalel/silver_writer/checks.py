@@ -62,6 +62,7 @@ from bezalel.control_contract import Blocked
 
 ON_FAIL = ("flag", "exception")
 ORDERED = ("DATE", "TIMESTAMP", "BIGINT")  # the types `not_after` compares
+ISO_MOMENT = re.compile(r"(\d{4}-\d{2}-\d{2}|\d{8}|\d{4}-?W\d{2}(?:-?\d)?)(?:[T ](.+))?")  # a day, and the time after it if one is given
 TEXT, WHOLE = "VARCHAR", "BIGINT"  # the types `in_set` reads: text, or a whole number (every integer is BIGINT)
 
 
@@ -300,7 +301,8 @@ def _not_after(item: dict, rows: list[dict], today: date) -> list[int]:
 
 def _ordered(first, second) -> tuple:
     """Two delivered values as they order: as days when either is a day (a date, YYYY-MM-DD or YYYYMMDD), as moments
-    when both carry a time (a time without a zone is UTC), as amounts when both read as numbers, else as text."""
+    when both carry a time after one (T or a space between; a time without a zone is UTC), as amounts when both read as
+    numbers, else as text. A number delivered as a number is an amount."""
     try:
         moments = _moment(first), _moment(second)
     except ValueError:
@@ -314,7 +316,7 @@ def _ordered(first, second) -> tuple:
 
 
 def _is_day(value) -> bool:
-    return not isinstance(value, datetime) and (isinstance(value, date) or len(str(value).strip()) <= 10)
+    return not isinstance(value, datetime) and (isinstance(value, date) or not ISO_MOMENT.fullmatch(str(value).strip())[2])
 
 
 def _reason_if_empty(item: dict, rows: list[dict], today: date) -> list[int]:
@@ -382,8 +384,12 @@ def _newest(item: dict, rows: list[dict], today: date) -> list[int]:
 def _moment(value) -> datetime:
     if isinstance(value, datetime):
         moment = value
+    elif isinstance(value, date):
+        moment = datetime.combine(value, time())
+    elif isinstance(value, str) and ISO_MOMENT.fullmatch(value.strip()):
+        moment = datetime.fromisoformat(value.strip())
     else:
-        moment = datetime.combine(value, time()) if isinstance(value, date) else datetime.fromisoformat(str(value).strip())
+        raise ValueError("not a date or a time")
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
