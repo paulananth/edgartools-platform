@@ -3,6 +3,7 @@
 # Each tick: no load task running -> nothing to do; a load task running -> the monitor is up for its run, and Prometheus
 # reads that task's exporter (opens this Mac's address on the task's metrics group, as aws-monitor.sh did).
 set -uo pipefail
+[ -n "${REPO:-}" ] || { echo "the checkout the monitor is refreshed from is not given: set REPO" >&2; exit 2; }
 export AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 stack="$HOME/.local/share/edgartools/monitoring-stack"
 monitor="$stack/skills/load-monitoring/scripts/monitoring.py"
@@ -28,7 +29,7 @@ eni="$(aws ecs describe-tasks --cluster "$cluster" --tasks "$task" --query 'task
 address="$(aws ec2 describe-network-interfaces --network-interface-ids "$eni" --query 'NetworkInterfaces[0].Association.PublicIp' --output text)"
 
 # The monitor pushes its dashboard on every `up`: take it from origin/main each tick, so a stale copy never replaces the live one.
-repo="$HOME/projects/edgartools-platform"
+repo="$REPO"
 git -C "$repo" fetch -q origin main || echo "$(date '+%F %T') fetch failed: using the last origin/main"
 fresh="$(mktemp -d)"
 git -C "$repo" archive origin/main skills/load-monitoring infra/monitoring | tar -x -C "$fresh" \

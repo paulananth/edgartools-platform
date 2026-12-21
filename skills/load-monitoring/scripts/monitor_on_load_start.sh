@@ -10,7 +10,9 @@ case "$command" in
 esac
 keeper="$HOME/.local/share/edgartools/monitoring-stack/bin/monitor-when-loading.sh"
 log="$HOME/.local/state/edgartools/monitor-when-loading.log"
-[ -f "$keeper" ] || bash "$(dirname "$0")/install_keeper.sh" >> "$log" 2>&1 || exit 0   # a Mac without the keeper gets it from the skill
+cmp -s "$keeper" "$(dirname "$0")/monitor_when_loading.sh" || bash "$(dirname "$0")/install_keeper.sh" >> "$log" 2>&1 || exit 0   # a missing or older keeper is installed from the skill
+common="$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)" || exit 0
+export REPO="$(dirname "$common")"
 (
   for _ in $(seq 30); do
     out="$(bash "$keeper" 2>&1)"; printf '%s\n' "$out" >> "$log"
