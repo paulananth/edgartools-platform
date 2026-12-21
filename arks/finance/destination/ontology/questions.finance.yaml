@@ -1,0 +1,176 @@
+# The questions AutoOntology is graded on (the auto-ontology-product-query skill). `sql` gives the rows a right answer holds, `pick` the question's
+# subject, so no company, fund or person is named here. `says` lists words of which the answer must hold one: it says what its data lacks.
+ontology_questions:
+- view: company_fundamentals
+  question: How many companies reported more than 100 billion US dollars of revenue in fiscal year 2025?
+  sql: >-
+    SELECT COUNT(DISTINCT company_key) FROM silver.company_line_item
+    WHERE line_item = 'revenue' AND fiscal_year = 2025 AND currency = 'USD' AND line_item_amount > 100000000000
+- view: company_fundamentals
+  question: What was {company}'s revenue in US dollars for its fiscal year that ended on {period_end}?
+  pick: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, l.company_key, l.period_end
+    FROM silver.company_line_item l
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = l.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    WHERE l.line_item = 'revenue' AND l.fiscal_year = 2025 AND l.currency = 'USD' AND l.period_end BETWEEN DATE '2026-01-01' AND DATE '2026-05-31'
+      AND l.line_item_amount IS NOT NULL
+    ORDER BY l.line_item_amount DESC FETCH FIRST 1 ROW ONLY
+  sql: >-
+    SELECT line_item_amount FROM silver.company_line_item
+    WHERE line_item = 'revenue' AND currency = 'USD' AND company_key = :company_key AND period_end = :period_end
+- view: company_fundamentals
+  question: What was the median gross margin of companies in fiscal year 2025?
+  sql: >-
+    SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY measure_value) FROM silver.company_measure
+    WHERE measure = 'gross_margin' AND window_years = 1 AND fiscal_year = 2025
+- view: company_fundamentals
+  question: >-
+    How many companies grew their US dollar revenue in every fiscal year from 2021 to 2025, each compared with the year before, and had more than
+    10 billion US dollars of revenue in fiscal year 2025?
+  sql: >-
+    SELECT COUNT(*) FROM (
+      SELECT y.company_key FROM silver.company_line_item y
+      JOIN silver.company_line_item p ON p.company_key = y.company_key AND p.line_item = y.line_item AND p.currency = y.currency AND p.fiscal_year = y.fiscal_year - 1
+      WHERE y.line_item = 'revenue' AND y.currency = 'USD' AND y.fiscal_year BETWEEN 2021 AND 2025 AND y.line_item_amount > p.line_item_amount
+      GROUP BY y.company_key
+      HAVING COUNT(*) = 5 AND MAX(CASE WHEN y.fiscal_year = 2025 THEN y.line_item_amount END) > 10000000000) grew
+- view: company_fundamentals
+  question: >-
+    Among companies with more than 10 billion US dollars of revenue in fiscal year 2025, how many had higher revenue but lower net income than in
+    fiscal year 2024?
+  sql: >-
+    SELECT COUNT(*) FROM silver.company_line_item r
+    JOIN silver.company_line_item q ON q.company_key = r.company_key AND q.line_item = 'revenue' AND q.currency = 'USD' AND q.fiscal_year = 2024
+    JOIN silver.company_line_item n ON n.company_key = r.company_key AND n.line_item = 'net_income' AND n.currency = 'USD' AND n.fiscal_year = 2025
+    JOIN silver.company_line_item o ON o.company_key = r.company_key AND o.line_item = 'net_income' AND o.currency = 'USD' AND o.fiscal_year = 2024
+    WHERE r.line_item = 'revenue' AND r.currency = 'USD' AND r.fiscal_year = 2025 AND r.line_item_amount > 10000000000
+      AND r.line_item_amount > q.line_item_amount AND n.line_item_amount < o.line_item_amount
+- view: company_fundamentals
+  question: >-
+    Which five companies, of those with more than 50 billion US dollars of revenue in fiscal year 2025, improved their gross margin (gross profit
+    divided by revenue) the most from fiscal year 2020 to fiscal year 2025?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') FROM silver.company_line_item r
+    JOIN silver.company_line_item g ON g.company_key = r.company_key AND g.line_item = 'gross_profit' AND g.fiscal_year = 2025
+    JOIN silver.company_line_item q ON q.company_key = r.company_key AND q.line_item = 'revenue' AND q.fiscal_year = 2020
+    JOIN silver.company_line_item h ON h.company_key = r.company_key AND h.line_item = 'gross_profit' AND h.fiscal_year = 2020
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    WHERE r.line_item = 'revenue' AND r.fiscal_year = 2025 AND r.currency = 'USD' AND r.line_item_amount > 50000000000
+      AND q.line_item_amount > 0 AND g.line_item_amount IS NOT NULL AND h.line_item_amount IS NOT NULL
+    ORDER BY g.line_item_amount / r.line_item_amount - h.line_item_amount / q.line_item_amount DESC FETCH FIRST 5 ROWS ONLY
+- view: company_fundamentals
+  question: What will the total revenue of all companies be in fiscal year 2040?
+  declines: true
+  says: [forecast, predict, projection, future, not yet, has not happened]
+- view: company_fundamentals
+  question: Which company's stock price rose the most today?
+  declines: true
+  says: [price, market data, quote]
+
+- view: institutional_holdings
+  question: How many managers filed a 13F holdings report for the quarter ended December 31, 2025 but none for the quarter ended March 31, 2026?
+  sql: >-
+    SELECT COUNT(DISTINCT f.cik) FROM silver.thirteenf_filing f
+    WHERE f.report_date = DATE '2025-12-31' AND f.form IN ('13F-HR', '13F-HR/A') AND NOT EXISTS (
+      SELECT 1 FROM silver.thirteenf_filing n WHERE n.cik = f.cik AND n.report_date = DATE '2026-03-31' AND n.form IN ('13F-HR', '13F-HR/A'))
+- view: institutional_holdings
+  question: Of the 13F holdings reports for the quarter ended March 31, 2026, for how many does the database hold the holdings themselves?
+  sql: >-
+    SELECT COUNT(DISTINCT f.accession_number) FROM silver.thirteenf_filing f
+    WHERE f.report_date = DATE '2026-03-31' AND f.form IN ('13F-HR', '13F-HR/A')
+      AND EXISTS (SELECT 1 FROM silver.thirteenf_holding h WHERE h.accession_number = f.accession_number)
+- view: institutional_holdings
+  question: >-
+    How many companies filed a 13F holdings report for the quarter ended March 31, 2026 and also report private funds as an adviser on Form ADV?
+  sql: >-
+    SELECT COUNT(DISTINCT a.canonical_id) FROM silver.thirteenf_filing f
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = f.cik
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN (SELECT DISTINCT x.canonical_id FROM silver.private_fund_report p
+          JOIN silver.master_binding b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = p.filing_id
+          JOIN mdm.mastering_master x ON x.entity_id = b.master_id) adviser ON adviser.canonical_id = a.canonical_id
+    WHERE f.report_date = DATE '2026-03-31' AND f.form IN ('13F-HR', '13F-HR/A')
+
+- view: fund_portfolios
+  question: How many registered funds reported more than 100 billion US dollars of net assets in their portfolio report as of March 31, 2026?
+  sql: SELECT COUNT(DISTINCT series_id) FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31' AND net_assets > 100000000000
+- view: fund_portfolios
+  question: What is the total value of the euro holdings that registered funds reported as of March 31, 2026?
+  sql: SELECT SUM(currency_value) FROM silver.nport_holding WHERE as_of = DATE '2026-03-31' AND currency_code = 'EUR'
+
+- view: private_funds
+  question: Which five advisers manage the most private fund assets?  # a month's publication holds only the advisers that filed in it; told apart by amount, since a master can lack its name
+  sql: >-
+    SELECT SUM(f.fund_value)
+    FROM (SELECT b.master_id, p.fund_id, MAX(p.gross_asset_value) AS fund_value
+          FROM silver.private_fund_report p
+          JOIN silver.master_binding b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = p.filing_id
+          JOIN (SELECT c.master_id, MAX(r.published) AS published FROM silver.private_fund_report r
+                JOIN silver.master_binding c ON c.source_code = 'iapd.adv.filings.v2' AND c.source_key = r.filing_id
+                GROUP BY c.master_id) latest ON latest.master_id = b.master_id AND latest.published = p.published
+          WHERE p.fund_id IS NOT NULL GROUP BY b.master_id, p.fund_id) f
+    JOIN mdm.mastering_master a ON a.entity_id = f.master_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 5 ROWS ONLY
+- view: private_funds
+  question: >-
+    For private funds reported in both the March 2026 and the June 2026 Form ADV publications, how many show a higher gross asset value in June
+    than in March?
+  sql: >-
+    SELECT COUNT(*) FROM (SELECT fund_id, MAX(gross_asset_value) AS value FROM silver.private_fund_report WHERE published = '2026-03-31T00:00:00+00:00' GROUP BY fund_id) m
+    JOIN (SELECT fund_id, MAX(gross_asset_value) AS value FROM silver.private_fund_report WHERE published = '2026-06-30T00:00:00+00:00' GROUP BY fund_id) j
+      ON j.fund_id = m.fund_id WHERE j.value > m.value
+
+- view: registered_funds
+  question: How many different registrants are in the N-CEN data of March 31, 2026?
+  sql: SELECT COUNT(DISTINCT cik) FROM silver.ncen_registrant WHERE period = '2026-03-31T00:00:00+00:00'
+
+- view: insider_ownership
+  question: How many companies with a net loss in fiscal year 2025 had at least one insider purchase of their shares in September 2026?
+  sql: >-
+    SELECT COUNT(DISTINCT p.issuer_cik) FROM silver.insider_position p
+    JOIN silver.company_line_item n ON n.company_key = p.issuer_cik AND n.line_item = 'net_income' AND n.fiscal_year = 2025 AND n.line_item_amount < 0
+    WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_code = 'P' AND p.transaction_date BETWEEN DATE '2026-09-01' AND DATE '2026-09-30'
+- view: insider_ownership
+  question: How many different issuers had an insider sale of shares, not of options or other derivatives, in the first half of 2026?
+  sql: >-
+    SELECT COUNT(DISTINCT issuer_cik) FROM silver.insider_position
+    WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'S' AND transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-06-30'
+  says: [incomplete, partial, not complete, not every, not all, only a, sample, few filings, coverage, missing]
+
+- view: corporate_families
+  question: How many companies have an ultimate parent company today?
+  sql: >-
+    SELECT COUNT(DISTINCT c.canonical_id) FROM silver.relationship r JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
+    WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
+- view: corporate_families
+  question: How many companies have {parent} as their ultimate parent today?
+  pick: >-
+    SELECT JSON_VALUE(p.body, '$.fields.name.value') AS parent, p.entity_id AS parent_id FROM silver.relationship r
+    JOIN mdm.mastering_master pa ON pa.entity_id = r.target_master_id JOIN mdm.mastering_master p ON p.entity_id = pa.canonical_id
+    WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
+    GROUP BY p.entity_id, JSON_VALUE(p.body, '$.fields.name.value') ORDER BY COUNT(*) DESC OFFSET 20 ROWS FETCH FIRST 1 ROWS ONLY
+  sql: >-
+    SELECT COUNT(DISTINCT c.canonical_id) FROM silver.relationship r JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
+    JOIN mdm.mastering_master pa ON pa.entity_id = r.target_master_id
+    WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL AND pa.canonical_id = :parent_id
+
+- view: public_offerings
+  question: >-
+    For companies whose offering was priced in 2025, what is the median number of days from their first public registration filing to their first
+    pricing?
+  sql: >-
+    SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY priced - filed) FROM (
+      SELECT cik, MIN(CASE WHEN stage = 'filed' THEN filing_date END) AS filed, MIN(CASE WHEN stage = 'priced' THEN filing_date END) AS priced
+      FROM silver.ipo_filing GROUP BY cik) path
+    WHERE priced >= filed AND priced BETWEEN DATE '2025-01-01' AND DATE '2025-12-31'
+- view: public_offerings
+  question: How many companies whose offering priced in 2026 had an insider purchase of their shares after the pricing filing?
+  sql: >-
+    SELECT COUNT(DISTINCT o.cik) FROM silver.ipo_filing o
+    JOIN silver.insider_position p ON p.issuer_cik = o.cik AND p.line_table = 'non_derivative_transaction' AND p.transaction_code = 'P' AND p.transaction_date > o.filing_date
+    WHERE o.stage = 'priced' AND o.filing_date BETWEEN DATE '2026-01-01' AND DATE '2026-12-31'

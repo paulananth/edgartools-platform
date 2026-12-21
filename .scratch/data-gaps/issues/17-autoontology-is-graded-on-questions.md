@@ -1,0 +1,25 @@
+# AutoOntology is graded on declared questions
+
+Type: task
+Status: open
+Kind: query layer
+Blocked by: none
+
+AutoOntology answered hard multi-join and time questions right, and still gave wrong answers with no warning where the data was partial
+or a view's instructions were silent. Each question it must answer is declared with the SQL whose rows are right, so a change to the
+semantic views is measured before and after.
+
+Graded on the hosted store, 2026-12-21: 16 of 20 right before the view changes. The four: two declines that ran an empty query (the grader's
+fault), the top private-fund advisers ranked from one month's publication, and an insider-sale question that did not say whether option
+sales count.
+
+## Checklist
+
+- [x] Declared questions with their answer SQL, subject picked from the store, and the words a partial answer must say (2026-12-21 10:29 ET)
+- [x] `ask_questions.py` grades a running AutoOntology: right, wrong, silent on coverage, no answer; `tests/contracts/test_autoontology_is_graded_on_questions.py` (2026-12-21 10:29 ET)
+- [x] An answer with no query is no answer, not wrong: a ChatGPT usage limit made 12 answers "wrong" in one run. `test_a_question_with_rows_given_no_query_is_no_answer_not_wrong` failed first (`'wrong' == 'no answer'`) (2026-12-21 10:29 ET)
+- [x] A decline is right when it gives no value and says why. `test_a_decline_may_run_a_query_that_gives_no_value[rows1]` failed first (`'wrong' == 'right'`) (2026-12-21 10:29 ET)
+- [x] The views' instructions say how a fiscal year is keyed, what the 13F and insider data lack, and that a private-fund ranking takes each adviser's own latest month; worked queries run on the store (2026-12-21 10:29 ET)
+- [x] A corporate-family view: a current parent link has no valid_to (AutoOntology counted 135,840 with ended links, the store 135,833) (2026-12-21 10:29 ET)
+- [ ] The views applied to AutoOntology (`semantic_views.py apply`), then graded again; both counts here
+- [x] Learning → skill: auto-ontology-product-query, "Grade it on declared questions" (2026-12-21 10:29 ET)

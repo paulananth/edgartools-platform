@@ -10,7 +10,9 @@ semantic_views:
       A measure's value means something only for one measure, one window_years and one fiscal_year: filter all three before comparing
       companies. Never sum a measure. A margin, return, debt ratio or growth rate is a fraction (0.25 is 25%); a per-share measure is an
       amount in its currency. A line item's amount is in its own currency, never converted: filter one line_item and one currency. An empty
-      value has its reason in null_reason.
+      value has its reason in null_reason. fiscal_year is not the year of period_end: a year that ends in January to May belongs to the year
+      before, so filter fiscal_year for "fiscal year N", filter period_end for "the year ended on a date", and show period_end beside the
+      figure of one company.
     question: Which companies had the most revenue in a fiscal year?
     sql: >-
       SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, c.label AS line_item, l.line_item_amount, l.currency
@@ -41,7 +43,9 @@ semantic_views:
       Holdings are a position at a quarter's end: filter one report_date before summing, and never add quarters together. An amended report
       (13F-HR/A) can repeat the holdings of the report it amends: say so with any total. One accession_number can name several managers, so
       joining holdings to filings directly repeats them: group the filings by accession_number first, as the saved query does. A holding counts shares owned only when share_type
-      is SH and put_call is empty; put_call filled is an option. A filing of form 13F-NT is a notice that holds nothing.
+      is SH and put_call is empty; put_call filled is an option. A filing of form 13F-NT is a notice that holds nothing. The holdings held can
+      cover part of the reports filed: with every answer on holdings give, for its quarter, the 13F-HR filings that have rows in
+      thirteenf_holding and the 13F-HR filings listed, and when they differ say that the holdings data is incomplete and what it covers.
     question: Which managers reported the most market value in a quarter?
     sql: >-
       SELECT JSON_VALUE(m.body, '$.fields.name.value') AS manager, SUM(h.market_value) AS market_value
@@ -119,8 +123,9 @@ semantic_views:
   private_funds:
     description: Private funds and custody as investment advisers report them on Form ADV.
     instructions: >-
-      Each row is as of one published month: filter one published. Several advisers can report the same fund, so summing gross_asset_value
-      across advisers can count a fund twice. One adviser can also report a fund more than once in a month, in two filings or as both adviser
+      Each row is as of one published month, and a month holds only the advisers that filed in it: to rank or total advisers take each
+      adviser's own latest published, as the saved query does, and filter one published only to describe that month. Several advisers can
+      report the same fund, so summing gross_asset_value across advisers can count a fund twice. One adviser can also report a fund more than once in a month, in two filings or as both adviser
       classes: take one figure for each adviser and fund before summing, as the saved query does. Custody dollars are per adviser and custodian.
     question: Which advisers report the most private fund assets?
     sql: >-
@@ -128,7 +133,10 @@ semantic_views:
       FROM (SELECT b.master_id, p.fund_id, MAX(p.gross_asset_value) AS fund_value
             FROM silver.private_fund_report p
             JOIN silver.master_binding b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = p.filing_id
-            WHERE p.published = '2026-06-30T00:00:00+00:00' AND p.fund_id IS NOT NULL
+            JOIN (SELECT c.master_id, MAX(r.published) AS published FROM silver.private_fund_report r
+                  JOIN silver.master_binding c ON c.source_code = 'iapd.adv.filings.v2' AND c.source_key = r.filing_id
+                  GROUP BY c.master_id) latest ON latest.master_id = b.master_id AND latest.published = p.published
+            WHERE p.fund_id IS NOT NULL
             GROUP BY b.master_id, p.fund_id) f
       JOIN mdm.mastering_master a ON a.entity_id = f.master_id
       JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
@@ -138,10 +146,10 @@ semantic_views:
         description: Different private funds reported.
         sql: SELECT COUNT(DISTINCT fund_id) FROM silver.private_fund_report
       total gross asset value:
-        description: Gross asset value of private funds, in US dollars. Filter one published; take one figure for each adviser and fund first.
+        description: Gross asset value of private funds, in US dollars. Take each adviser's latest published and one figure for each adviser and fund first.
         sql: SELECT SUM(gross_asset_value) FROM silver.private_fund_report
       total custody assets:
-        description: Adviser assets held by custodians, in US dollars. Filter one published.
+        description: Adviser assets held by custodians, in US dollars. Take each adviser's latest published.
         sql: SELECT SUM(assets_held_dollars) FROM silver.adv_custody
 
   insider_ownership:
@@ -150,7 +158,8 @@ semantic_views:
       line_table says what a line is: a transaction or a holding, of the security itself (non_derivative) or of a derivative on it. A
       purchase is transaction_code P and a sale is S, and that code alone decides it: never also filter
       transaction_acquired_disposed_code, whose A covers grants and awards too. Sum shares for one transaction_code at a time. Shares owned after a line are a balance and are never summed over time. A filing can name several reporting owners, so joining
-      owners to positions repeats the positions.
+      owners to positions repeats the positions. The filings held are not all that were filed: with every answer give the count of filings by
+      month in its period, and say that the insider data is incomplete when a month holds far fewer than another.
     question: Which issuers had the most shares bought by insiders?
     sql: >-
       SELECT JSON_VALUE(m.body, '$.fields.name.value') AS issuer, c.label AS transaction_kind, SUM(p.transaction_shares) AS shares
@@ -171,6 +180,30 @@ semantic_views:
       reporting owners:
         description: Different reporting owners.
         sql: SELECT COUNT(DISTINCT rpt_owner_cik) FROM silver.insider_reporting_owner
+
+  corporate_families:
+    description: Which company consolidates which, from the legal entity register's parent links.
+    instructions: >-
+      A link in silver.relationship runs from a company (source_master_id) to its parent (target_master_id). IS_DIRECTLY_CONSOLIDATED_BY
+      names the direct parent, IS_ULTIMATELY_CONSOLIDATED_BY the ultimate one. A link holds today only while valid_to is empty: filter
+      valid_to IS NULL unless the question asks about the past. Count a company once by its canonical_id in mdm.mastering_master, and
+      read a parent's name from its canonical master. Only companies with a legal entity identifier have links; a company with none
+      has no parent recorded, which is not the same as having no parent.
+    question: Which ultimate parents have the most companies consolidated under them today?
+    sql: >-
+      SELECT JSON_VALUE(p.body, '$.fields.name.value') AS ultimate_parent, COUNT(DISTINCT c.canonical_id) AS companies
+      FROM silver.relationship r
+      JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
+      JOIN mdm.mastering_master pa ON pa.entity_id = r.target_master_id
+      JOIN mdm.mastering_master p ON p.entity_id = pa.canonical_id
+      WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
+      GROUP BY p.entity_id, JSON_VALUE(p.body, '$.fields.name.value') ORDER BY companies DESC FETCH FIRST 10 ROWS ONLY
+    metrics:
+      companies with an ultimate parent:
+        description: Different companies that have an ultimate parent today.
+        sql: >-
+          SELECT COUNT(DISTINCT c.canonical_id) FROM silver.relationship r JOIN mdm.mastering_master c ON c.entity_id = r.source_master_id
+          WHERE r.relationship_type = 'IS_ULTIMATELY_CONSOLIDATED_BY' AND r.valid_to IS NULL
 
   public_offerings:
     description: Companies going public and their offerings, from registration filings and prospectuses.

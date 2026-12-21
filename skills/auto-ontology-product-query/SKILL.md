@@ -32,6 +32,22 @@ With invented or specifically approved test data, qualify each product and each 
 3. `ask_question` returns the answer, SQL, and rows. Inspect query intent, joins, filters, grain, `row_count`, and `truncated` before presenting the answer.
 4. Include one unsupported question and require an explicit gap/refusal. A successful request is not proof that the result is correct.
 
+## Grade it on declared questions
+
+The questions AutoOntology must answer are declared in `destination/ontology/questions.<ark>.yaml`, each with the view it tests and
+the SQL whose rows are the right answer, computed from the store at run time. A question that names a subject takes it from the store
+with `pick`, so no record value is written down; `says` lists words of which the answer must hold one (what its data lacks, or why a
+`declines` question has no answer). Grade a running AutoOntology with
+`scripts/ask_questions.py --out <private folder>` (`AUTO_ONTOLOGY_URL`, the saved token, and the reader login sourced), before and after
+a change to the semantic views, and report the two counts side by side. The verdicts:
+
+| Verdict | Meaning |
+|---|---|
+| right | Each expected row is one of the answer's rows, it holds no other, and it says what its data lacks |
+| wrong | A row differs, is lacking or is extra; or a declining question was given a value |
+| silent on coverage | The rows are right and the answer does not say the data is partial |
+| no answer | No query: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |
+
 ## Publish the interface
 
 Hand users the AutoOntology Chat/MCP entry point, supported product names, example business questions, and validated limitations. MCP signs in each caller and is read-only; use the current handshake/tool list. Keep connection management, semantic edits, model import, and compilation reset out of ordinary query access. Model import defaults to replacement and compilation reset is destructive; use neither as an automatic product sync.
