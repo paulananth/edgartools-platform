@@ -1,4 +1,4 @@
-"""Once a load is done every bundle folder and the extract cache go; only the run documents stay beside the source files."""
+"""Once a load is done every verified bundle and the extract cache go; a stopped run's bundle and the run documents stay."""
 
 import subprocess
 from pathlib import Path
@@ -27,6 +27,21 @@ def test_clean_removes_extracts_and_bundles_and_keeps_run_documents(tmp_path):
     assert not list((tmp_path / "extracts").iterdir())
     assert not bundle.exists()
     assert (tmp_path / "run-document.json").exists()
+
+
+def test_clean_keeps_the_bundle_of_a_run_that_stopped(tmp_path):
+    runs = tmp_path / "load" / "some.source" / "mastering" / "2026-12-17T00"
+    stopped, verified = runs / "bundle-001-abc", runs / "bundle-002-def"
+    for bundle in (stopped, verified):
+        (bundle / "manifest").mkdir(parents=True)
+        (bundle / "manifest" / "merge.json").write_text("{}")
+    (stopped / "documents.json").write_text("[]")  # the loader removes it once the bundle's run is verified
+
+    done = subprocess.run(["bash", str(ROOT / "infra/load-pipeline/clean.sh")], env={"MANIFESTS": str(tmp_path), "PATH": "/usr/bin:/bin"},
+                          capture_output=True, text=True)
+
+    assert done.returncode == 0, done.stderr
+    assert (stopped / "manifest" / "merge.json").exists() and not verified.exists()
 
 
 def test_clean_refuses_a_folder_that_is_not_there(tmp_path):

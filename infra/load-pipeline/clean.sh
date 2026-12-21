@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Leave only the source files once a load is done: remove every bundle folder the loader made (`load/<source>/<target>/<run>/bundle-*`:
-# the document list, the prepared inputs and each unit's output) and the extract cache (`extracts/`). The captured source files are
-# elsewhere and untouched; the run documents at the top of the manifest folder stay (a run reads them to resume or verify).
+# Leave only the source files once a load is done: remove every verified bundle folder (`load/<source>/<target>/<run>/bundle-*`: each
+# unit's output and receipts), the extract cache (`extracts/`) and every loader image no container
+# uses. The captured source files are elsewhere and untouched; the run documents at the top of the manifest folder stay (a run reads
+# them to resume or verify).
 #
-#   infra/load-pipeline/clean.sh        run it after the catalog status is published (the merge and land receipts in a bundle are the
-#                                       quality evidence `load_jobs.py --catalog-status` publishes); it refuses while an execution runs
+#   infra/load-pipeline/clean.sh        load.sh runs it when a load succeeds, after the catalog status is published (the merge and land
+#                                       receipts in a bundle are the evidence it publishes); it refuses while an execution runs
 #
-# A failed load keeps every file, to resume. MANIFESTS (unset: BOOKKEEPING_MANIFEST_ROOT of worker.env) names the folder.
+# A bundle that still holds its `documents.json` stays: the loader removes that file once the bundle's run is verified, so the run stopped
+# and resumes from this folder, whichever load it belongs to. MANIFESTS (unset: BOOKKEEPING_MANIFEST_ROOT of worker.env) names the folder.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 if [ -z "${MANIFESTS:-}" ]; then
@@ -29,8 +31,14 @@ extracts=0
 if [ -d "$MANIFESTS/extracts" ]; then
   extracts="$(find "$MANIFESTS/extracts" -type f -print -delete | wc -l | tr -d ' ')"
 fi
-bundles=0
+bundles=0 kept=0
 if [ -d "$MANIFESTS/load" ]; then
-  bundles="$(find "$MANIFESTS/load" -type d -name 'bundle-*' -prune -print -exec rm -rf {} + | wc -l | tr -d ' ')"
+  while IFS= read -r bundle; do
+    if [ -e "$bundle/documents.json" ]; then kept=$((kept + 1)); else rm -rf "$bundle"; bundles=$((bundles + 1)); fi
+  done < <(find "$MANIFESTS/load" -type d -name 'bundle-*' -prune)
 fi
-echo "clean: removed ${extracts} extract files and ${bundles} bundle folders; run documents kept"
+images=0
+while IFS= read -r image; do  # Docker refuses to remove an image a container uses, so the running worker's stays
+  if docker image rm "$image" >/dev/null 2>&1; then images=$((images + 1)); fi
+done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep ':loader-sha-' || true)
+echo "clean: removed ${extracts} extract files and ${bundles} bundle folders, and ${images} loader images; run documents and ${kept} stopped bundles kept"
