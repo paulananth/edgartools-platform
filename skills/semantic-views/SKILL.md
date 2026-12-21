@@ -17,10 +17,10 @@ It holds **one model for a database**, and every question searches all of it. A 
 | Metrics | A SQL attribute on the term of the metric's table | Yes |
 | Instructions, and a worked query that names masters and codes | A custom analysis | Yes |
 | Primary keys and joins | One set for the model, shared by every view | Yes |
-| What every answer keeps, whatever its domain (`semantic_rules`) | One organization instruction | Yes: put into every question's prompt |
+| What every answer keeps, whatever its domain (the model's `ai_context` instructions) | One organization instruction | Yes: put into every question's prompt |
 
 A worked query and a metric reach a question only when its search finds them near the question; an organization instruction reaches
-every question. So a rule every domain keeps is a `semantic_rules` line, and a domain's own rule is in its
+every question. So a rule every domain keeps is in the model's instructions, and a domain's own rule is in its
 instructions.
 
 So a domain's rules go in its instructions and metrics, never in the hope that its zone keeps another domain out.
@@ -42,13 +42,15 @@ AutoOntology reads PostgreSQL keys from a view that hides them from a login that
 
 ## Declare a domain
 
-`semantic_views` in the ark's part of `destination/ontology/semantic-views.yaml`; a join between two silver tables that no spec declares as parent and child goes in `semantic_joins`.
+Each ark's part of `destination/ontology/semantic-views.yaml` is one [Apache Ossie](https://ossie.apache.org/) semantic model
+(core-spec 0.3); `tests/fixtures/ossie/ossie-schema.json` is the official schema it is checked against.
 
-| Key | Write |
+| Ossie place | Write |
 |---|---|
-| `instructions` | What makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat |
-| `question`, `sql` | One business question and its full query, with the MDM and RDM lookups the domain needs. The view's tables are the ones its SQL names |
-| `metrics` | A name no other view uses, a description that names the filters it needs, and one `SELECT <aggregate> FROM <table>`. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): never sum a ratio, nor a balance over time |
+| The model's `ai_context.instructions` | What every answer keeps, whatever its domain |
+| A dataset whose `source` is a query, named for the domain | The domain's worked query: one business question in `ai_context.examples`, its full query (with the MDM and RDM lookups the domain needs) as the `source`, the domain in `description`, and in `ai_context.instructions` what makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat. The domain's tables are the ones its SQL names |
+| A `metrics` entry of a table's dataset (`source: {kind: table, identifier: [schema, table]}`) | A name no other metric uses, a description that names the filters it needs, the aggregate as `expression.sql`, and the domain as its one `extended_metadata.group_labels`. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): never sum a ratio, nor a balance over time |
+| `relationships` | A join between two silver tables that no spec declares as parent and child |
 
 Write standard SQL on the silver, MDM and RDM tables. Use only Certified silver tables, and never a masked column: AutoOntology returns the SQL to its readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
 
