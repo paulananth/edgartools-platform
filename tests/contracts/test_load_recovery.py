@@ -205,3 +205,35 @@ def test_a_refused_check_stops_every_bundle_after_asking_once(tmp_path, monkeypa
             capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
     asked = [c[:2] for c in commands.calls]
     assert (asked.count(("rules", "deploy")), asked.count(("mdm", "prepare-capture"))) == (1, 1)
+
+
+def stopped_bundle(tmp_path):
+    bundle = tmp_path / "m" / "load" / "example" / "by_letter" / "2026-10-24T000000" / "bundle-001-old"
+    (bundle / "manifest").mkdir(parents=True)
+    (bundle / "documents.json").write_text("[]")
+    return bundle
+
+
+def test_a_load_that_succeeds_removes_what_earlier_stopped_loads_left(tmp_path, monkeypatch):
+    """Every open run was finished first, so no run reads a bundle that is still unverified."""
+    stopped = stopped_bundle(tmp_path)
+    folder = capture(tmp_path / "c", "letters/a.json")
+
+    loader(tmp_path, monkeypatch, Recorded()).load(
+        capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+
+    assert not stopped.exists() and not stopped.parent.exists()
+    assert list((tmp_path / "m").rglob("merge.json"))  # this load's own receipts stay for the catalog
+
+
+def test_a_load_that_stops_leaves_every_bundle_to_resume(tmp_path, monkeypatch):
+    stopped = stopped_bundle(tmp_path)
+    commands = Recorded(open_runs=[("old-1", "example", "by_letter", "waiting")])
+
+    def refuse(run_id, steps):
+        raise driving.RunStopped("invented")
+    commands.drive = refuse
+    with pytest.raises(driving.RunStopped):
+        loader(tmp_path, monkeypatch, commands).load(
+            capture=capture(tmp_path / "c", "letters/a.json"), capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+    assert stopped.exists()
