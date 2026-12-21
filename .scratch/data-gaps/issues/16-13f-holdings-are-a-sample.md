@@ -1,0 +1,21 @@
+# 13F holdings are a sample, and the filing records stop in July
+
+Type: task
+Status: open
+Kind: missing data, loader issue
+
+Read on the hosted store as the catalog reader, 2026-12-20. For the quarter ended March 2026, 9,005 holdings reports are listed and 10 have their holdings. Filing records run at about 7,650 in the month a quarter's reports fall due, and 446 for August 2026: 8,838 managers for the March quarter, 2,027 for June, 184 for September.
+
+**Why:** the daily capture of holdings tables was run for five dates, and the manager records come from the company capture, which holds four dates after the bulk list of mid-July.
+
+## Checklist
+
+- [x] The operator's word (2026-12-20): "13f load authorised", read as the provider requests a 13F capture needs and the hosted load (2026-12-20 22:15 ET)
+- [x] A holdings table whose extension is in capitals is taken (2026-12-20 22:15 ET): it stopped the first date. `test_a_holdings_table_is_taken_whatever_the_case_of_its_extension[HOLDINGS.XML]` failed first: `ValueError: A named document has no response body`
+- [x] The managers' own filing lists are captured by the day's form index (2026-12-20 22:15 ET): `sec.thirteenf.filings/capture.yaml`, forms 13F-HR, 13F-NT and their amendments. `test_the_filing_list_of_each_manager_that_filed_a_13f_is_taken_and_of_no_other_company` failed first: `ValueError: sec.thirteenf.filings has no capture file`
+- [ ] Captured into the bucket: the holdings filed April to May, July to August and October to November 2026, and the lists of the managers that filed in October and November; each date's files equal its index
+- [ ] Loaded on the hosted store: filing records, then the Securities, then the holdings; counts equal the files
+- [ ] Holdings against listed reports for the March, June and September quarters, and what is still lacking
+- [ ] The daily run captures both, so the next quarter needs no backfill
+- [ ] AutoOntology answers a manager's largest holdings and a quarter-to-quarter change, equal to the store
+- [ ] Learning → skill
