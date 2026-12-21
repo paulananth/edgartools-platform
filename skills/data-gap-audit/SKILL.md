@@ -32,7 +32,7 @@ PYTHONPATH=. uv run python <this skill's folder>/scripts/data_gaps.py --captures
 | `input no load takes` | Each source's `inputs.yaml` against the load jobs |
 | `no captured folder`, `folder not in every place` | Each source's `inputs.yaml` |
 
-`not measured` names a question the store refused, or a declared join no one column bears out, with why: the count is unknown, not zero. Silver is read in the schema `--schema` gives, every other layer in its schema of the same name. An answer agrees when it states the rows missing or their share, never the rows right.
+`not measured` names a question the store refused, or a declared join no one column bears out, with why: the count is unknown, not zero. Silver is read in the schema `--schema` gives, every other layer in its schema of the same name. An answer agrees when one of its numbers is the rows missing or their share in percent, never the rows right: a check of numbers, not of meaning, so a number that matches by chance agrees too.
 
 Run it without `--ask` first: it is the quick measure, and shows how many questions `--ask` will put, since it asks only about gaps the rules do not allow. `differs` is itself a finding: read the SQL it kept. Either AutoOntology reads the data wrongly ([semantic-views](../semantic-views/SKILL.md) owns its instructions), or the question allows two meanings. A link through a trading venue is measured by Gold's own link test.
 

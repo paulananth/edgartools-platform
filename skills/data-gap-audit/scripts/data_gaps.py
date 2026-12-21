@@ -112,8 +112,9 @@ def readers(declared):
 
 
 def agrees(answer, finding):
-    """Whether the answer states the count the question asks for, the rows missing, or their share in percent; a digit inside a name is no count."""
-    numbers = {Decimal(each) for each in re.findall(r"(?<![\w.])-?\d+(?:\.\d+)?(?!\w|\.\d)", answer or "")}
+    """Whether one of the answer's numbers is the rows missing or their share in percent. A number is a whole token: a digit
+    inside a name (ward3, ward-3) or an exponent's (1e-03) is no count."""
+    numbers = {Decimal(each) for each in re.findall(r"(?<![\w.+-])-?\d+(?:\.\d+)?(?!\w|\.\d)", answer or "")}
     rows, missing = finding["rows"], finding["missing"]
     return missing in numbers or (rows > 0 and any(abs(each - Decimal(100 * missing) / rows) < Decimal("0.01") for each in numbers))
 
@@ -182,7 +183,7 @@ class OnTheStore:
         return getattr(self.context, name)
 
     def mirror(self, source):
-        return ".".join(located(source, self.schema))
+        return ".".join('"' + part.replace('"', '""') + '"' for part in located(source, self.schema))  # standard SQL, as views quotes every column
 
 
 def measured(semantic, engine, schema, pair):
