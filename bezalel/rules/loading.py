@@ -198,6 +198,8 @@ class Loader:
         """Each silver table this load writes is in the store with the spec the rules hold, or the load stops before
         anything is submitted, naming every table that is not, not the first. A load creates no table: tables are
         created once, when the store is set up."""
+        if not specs:  # a target of master data alone, and `silver created` answers for at least one table
+            return []
         refused = []
         answers = json.loads(self.commands("worker", "silver", "created", *(str(spec) for spec in specs)))  # one command for all
         for spec, held in zip(specs, answers):

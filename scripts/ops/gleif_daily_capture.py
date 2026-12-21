@@ -1,24 +1,23 @@
 #!/usr/bin/env python3
-"""Capture GLEIF's latest full Level 1 golden copy into its own publisher folder, which the GLEIF load reads.
+"""Capture GLEIF's latest full golden copy, each of its files into its own publisher folder, which the GLEIF loads read.
 
-    gleif_daily_capture.py --checklist    the newest daily folder and the listing it would ask; sends no request
-    gleif_daily_capture.py           capture the latest publication, unless its folder is complete already
+    gleif_daily_capture.py --checklist    each file's newest daily folder and the listing it would ask; sends no request
+    gleif_daily_capture.py           capture the latest publication's files whose folders are not complete already
 
-GLEIF's publication listing names the latest full JSON golden copy: its address, record count and size. The file goes to
-`gleif/daily-<yyyymmdd-hhmm>` (its publication time) under the captures folder (`CAPTURES` or `--captures`: a folder, or
-s3://bucket/prefix), named as GLEIF names it, the one receipt of the folder, with the listing kept beside it
-(`publication/`). `delivery.json` states the record count as `publication_count` and a revision of the capture's start, so
-a later capture's records rank above an earlier one's, and above a forced load's before it. The file is streamed to disk and written in parts, never held
-in memory, whatever its size. Before it is downloaded, its name must be one the GLEIF load reads
-(`sources/gleif/source.yaml`); the file must then have the size the listing states. stdout holds counts only.
+GLEIF's publication listing names the latest full JSON golden copy of each file (`FILES`): its address, record count and
+size. A file goes to `<its family>/daily-<yyyymmdd-hhmm>` (its publication time) under the captures folder (`CAPTURES` or
+`--captures`: a folder, or s3://bucket/prefix), named as GLEIF names it, the one receipt of the folder, with the listing kept
+beside it (`publication/`). `delivery.json` states the file's record count as `publication_count` and a revision of the
+capture's start, so a later capture's records rank above an earlier one's, and above a forced load's before it. A file is
+streamed to disk and written in parts, never held in memory, whatever its size. Before any is downloaded, each must have the
+name of a full golden copy, which the GLEIF loads read; the file must then have the size the listing states. stdout holds
+counts only.
 """
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import io
 import json
-import re
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -31,53 +30,51 @@ import capture_folders  # noqa: E402
 from capture_progress import CaptureProgress  # noqa: E402
 
 LISTING = "https://goldencopy.gleif.org/api/v2/golden-copies/publishes/latest"
-FOLDERS = "gleif/daily-*"
+# Each file by GLEIF's name for it, and the captured family that holds it: company records, relationships between them, and
+# why an entity names no parent.
+FILES = {"lei2": "gleif", "rr": "gleif.relationships", "repex": "gleif.reporting-exceptions"}
 IDENTITY = "edgartools-platform"  # GLEIF asks no identity of a client: a generic name, never a person's
 
 Get = Callable[[str], bytes]
 Download = Callable[[str, Path, int], None]
 
 
-def full_file_names() -> tuple[str, re.Pattern]:
-    """The files the GLEIF load reads as one full publication: its `files` glob and its `full_filename` pattern."""
-    from bezalel.rules import files
-
-    for step in files.source("gleif")["bookkeeping"]["targets"]["mastering"].get("preparation", []):
-        options = step.get("options") or {}
-        if "full_filename" in options:
-            return options["files"], re.compile(options["full_filename"])
-    raise ValueError("The GLEIF load declares no full-publication file name")
-
-
 def capture(captures: str, get: Get, download: Download, clock: Callable[[], datetime], *,
-            downloaded: Callable[[int], None] | None = None) -> dict:
-    """The latest publication captured into its folder (or found complete already), as counts."""
+            downloaded: Callable[[int], None] | None = None) -> list[dict]:
+    """The latest publication's files, each captured into its folder (or found complete already), as counts."""
     started = clock()
     listing = get(LISTING)
-    stated = json.loads(listing)["data"]["lei2"]
-    full = stated["full_file"]["json"]
-    published = datetime.fromisoformat(stated["publish_date"])
-    folder = f"gleif/daily-{published:%Y%m%d-%H%M}"
-    if capture_folders.RECEIPTS in capture_folders.located(captures).files(folder):
-        return {"folder": folder, "complete": True, "requests": 1}
+    stated = json.loads(listing)["data"]
+    wanted = [_stated(kind, family, stated[kind]) for kind, family in FILES.items()]  # all checked before any is downloaded
+    store = capture_folders.located(captures)
+    found = []
+    for folder, name, full in wanted:
+        if capture_folders.RECEIPTS in store.files(folder):
+            found.append({"folder": folder, "complete": True})
+            continue
+        with tempfile.TemporaryDirectory(prefix="gleif-") as work:
+            path = Path(work) / name
+            download(full["url"], path, full["size"])
+            if path.stat().st_size != full["size"]:
+                raise ValueError(f"{name} is {path.stat().st_size} bytes; the listing states {full['size']}")
+            if downloaded is not None:
+                downloaded(full["size"])
+            capture_folders.write(captures, folder, [(name, path)],
+                                  {"facts": {"publication_count": full["record_count"]}, "revision": capture_folders.revision(started)},
+                                  kept=[("publication/latest.json", listing)])
+        found.append({"folder": folder, "publication_count": full["record_count"], "bytes": full["size"]})
+    return found
+
+
+def _stated(kind: str, family: str, stated: dict) -> tuple[str, str, dict]:
+    """The folder and the name of one file the listing states, and what it states of it."""
+    full, published = stated["full_file"]["json"], datetime.fromisoformat(stated["publish_date"])
     name = PurePosixPath(urlparse(full["url"]).path).name
-    glob, pattern = full_file_names()
-    if not (fnmatch.fnmatchcase(name, glob) and pattern.fullmatch(name)):
-        raise ValueError(f"The listing names {name}, not a full golden copy the GLEIF load reads ({pattern.pattern})")
-    size, count = full["size"], full["record_count"]
-    if type(size) is not int or size < 1 or type(count) is not int or count < 0:
-        raise ValueError("The listing states no whole size and record count for the full golden copy")
-    with tempfile.TemporaryDirectory(prefix="gleif-") as work:
-        path = Path(work) / name
-        download(full["url"], path, size)
-        if path.stat().st_size != size:
-            raise ValueError(f"{name} is {path.stat().st_size} bytes; the listing states {size}")
-        if downloaded is not None:
-            downloaded(size)
-        capture_folders.write(captures, folder, [(name, path)],
-                              {"facts": {"publication_count": count}, "revision": capture_folders.revision(started)},
-                              kept=[("publication/latest.json", listing)])
-    return {"folder": folder, "publication_count": count, "bytes": size, "requests": 2}
+    if name != f"{published:%Y%m%d-%H%M}-gleif-goldencopy-{kind}-golden-copy.json.zip":
+        raise ValueError(f"The listing names {name}, not the full {kind} golden copy of {published:%Y%m%d-%H%M}")
+    if type(full["size"]) is not int or full["size"] < 1 or type(full["record_count"]) is not int or full["record_count"] < 0:
+        raise ValueError(f"The listing states no whole size and record count for {name}")
+    return f"{family}/daily-{published:%Y%m%d-%H%M}", name, full
 
 
 def gleif_requests(*, before_request: Callable[[], None] = lambda: None) -> tuple[Get, Download]:
@@ -105,13 +102,13 @@ def gleif_requests(*, before_request: Callable[[], None] = lambda: None) -> tupl
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--checklist", action="store_true", help="print the newest daily folder and the listing; send no request")
+    parser.add_argument("--checklist", action="store_true", help="print each file's newest daily folder and the listing; send no request")
     parser.add_argument("--captures", default=capture_folders.CAPTURES, required=not capture_folders.CAPTURES,
                         help="the captures place, a folder or s3://bucket/prefix (default: CAPTURES; one of them is given)")
     args = parser.parse_args(argv)
     if args.checklist:
-        found = capture_folders.complete(args.captures, FOLDERS)
-        print(json.dumps({"newest": found[-1] if found else None, "asks": LISTING}))
+        newest = {family: (capture_folders.complete(args.captures, f"{family}/daily-*") or [None])[-1] for family in FILES.values()}
+        print(json.dumps({"newest": newest, "asks": LISTING}))
         return 0
 
     def run(progress: CaptureProgress) -> int:

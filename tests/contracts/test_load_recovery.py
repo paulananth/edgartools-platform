@@ -160,6 +160,7 @@ def test_a_delivery_with_something_new_checks_tables_rules_and_registration_befo
     commands = Recorded(processed=set())
     folder = capture(tmp_path / "c", "letters/a.json")
 
+    monkeypatch.setattr(loading, "silver_specs", lambda *target: [Path("silver-letters.yaml")])  # a target that writes a table
     loader(tmp_path, monkeypatch, commands).load(
         capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
 
