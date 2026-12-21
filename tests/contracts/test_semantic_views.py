@@ -2,6 +2,7 @@
 import importlib.util
 import os
 import re
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -104,6 +105,24 @@ def test_a_view_is_a_zone_of_its_tables_a_worked_query_and_metrics_on_their_tabl
     assert metrics["beds"]["term_id"] == "term-bed"
     sent = views.stale(wanted, ({}, {}, {}))
     assert {kind: [one for one, _ in each] for kind, each in sent.items()} == {"zones": [None], "custom-analyses": [None], "sql-attributes": [None]}
+
+
+def test_the_rules_every_view_keeps_are_one_organization_instruction_and_anothers_is_left_alone():
+    theirs = {"id": uuid.UUID(int=1), "content": "Answer in French."}
+    wanted = "Rules every answer keeps:\n\nName a ward by its sign.\n\nCount a bed once."
+    ours = {"id": uuid.UUID(int=2), "content": wanted}
+    route = "/api/custom-prompts/00000000-0000-0000-0000-000000000002"
+    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs]) == [("/api/custom-prompts", wanted)]
+    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs, ours]) == []
+    assert views.instruction(["Count a bed once."], [theirs, ours]) == [(route, "Rules every answer keeps:\n\nCount a bed once.")]
+    assert views.instruction([], [theirs]) == []
+
+
+def test_rules_taken_out_of_the_declaration_leave_no_instruction_and_a_second_of_ours_is_emptied():
+    ours = {"id": uuid.UUID(int=2), "content": "Rules every answer keeps:\n\nCount a bed once."}
+    again = {"id": uuid.UUID(int=3), "content": "Rules every answer keeps:\n\nCount a bed twice."}
+    assert views.instruction([], [ours]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000002", "")]
+    assert views.instruction(["Count a bed once."], [ours, again]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000003", "")]
 
 
 def test_what_autoontology_holds_is_not_sent_again_and_a_changed_metric_replaces_its_own():
