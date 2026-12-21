@@ -50,8 +50,8 @@ prints a key or a token, and none is ever read, printed or copied by hand.
 
 **Both roles run the smaller model** (for AutoOntology, `chatgpt/gpt-6-luna`; operator ruling). The larger one (`chatgpt/gpt-6.2-sol`)
 takes the `REASONING` role only when grading on the declared questions shows the smaller one loses answers the larger one got. The app
-has two roles and cannot pick a model per task, and about 40 of its tasks ask for `REASONING` (the question loop, compilation, checks,
-audits) against about 5 for `NON_REASONING`, so the `REASONING` model carries nearly every call.
+has two roles and cannot pick a model per task, and nearly all its tasks (the question loop, compilation, checks, audits) ask for
+`REASONING`, so that role's model carries nearly every call.
 
 Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled
 stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the
@@ -60,24 +60,26 @@ questions go to the providers the roles name.
 ## Answer a model usage question
 
 The gateway keeps every call it passes, success or failure, as one line in `usage.jsonl` (`scripts/usage_record.py`, a LiteLLM
-callback): the time, the model asked for and the one that answered, how it ended, input and output tokens, seconds, the provider's
-charge, the same tokens at the model's own API price, and the input the model takes. No prompt, answer or error text is kept.
+callback): each attempt's time, the model asked for and the one that answered, how it ended, input and output tokens, seconds, the
+provider's charge, the same tokens at the model's own API price, the input the model takes, and the call it belongs to. No prompt, answer
+or error text is kept.
 
 ```
 gateway.py usage --since <ET day> --by hour|day
 ```
 
-prints, for each ET hour or day and model: calls, `ok`, `refused` (429: the plan's usage limit), `failed <code>`, tokens in and out,
+prints, for each ET hour or day and model: calls and their attempts (the gateway asks a failed call again), how each call ended (`ok`,
+`refused`: 429, the plan's usage limit, `failed <code>`), tokens in and out over all attempts,
 `cost` (a ChatGPT plan charges no call, so 0), `at API price` (what the same tokens cost on the API; `n/a` where LiteLLM lists no
-price), the median and slowest seconds, and the largest share of the model's input window one call used.
+price), the median and slowest seconds of an attempt, and the largest share of the model's input window one attempt used. A line that
+cannot be read is counted, not summed.
 
 - **Calls per question.** Divide the calls by the app's questions in the same window (AutoOntology: `docker logs -t auto-ontology` lines
-  `Chat completions request`; its timestamps are UTC). A question is about six calls.
+  `Chat completions request`; its timestamps are UTC).
 - **A refusal for the usage limit is final until the plan resets.** The gateway asks none again (`RateLimitErrorRetries: 0`);
   AutoOntology still asks up to six times, so each refusal it reports is several lines here.
 - **After a refusal, stop asking** until the reset: every question spends the same plan.
-- A call made before the gateway kept them has no tokens anywhere; its count is only in `proxy.log` (`POST /v1/chat/completions`
-  and its status).
+- `proxy.log` also lists each call's status (`POST /v1/chat/completions`), with no model, time or tokens.
 
 ## Serve the embedding model on this machine
 
