@@ -31,7 +31,7 @@ import argparse
 import contextlib
 import fcntl
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import functools
 import hashlib
 import json
@@ -54,6 +54,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # load_limits and capture_folders sit beside this file
 import capture_folders  # noqa: E402
+import capture_reads  # noqa: E402
 import load_limits  # noqa: E402
 from bezalel.config_home import config_home  # noqa: E402
 
@@ -144,18 +145,31 @@ def held_deliveries(subpipeline: dict, name: str, entry: dict) -> list[tuple[str
     """An input's deliveries, by name: the input itself, or one a folder its pattern finds, named after that folder, with the
     facts and revision the folder states over the input's facts; the input's `revision` is a floor under each folder's own, raised when a rule change makes a delivery's records differ from what the store holds. `newest: true` takes the last folder by name alone, for
     folders that each replace the one before; `except` names folders a load leaves out (a captured folder is never edited, so a folder that
-    holds a defect is left out by name)."""
+    holds a defect is left out by name). `day_ranks_from: <revision>` is for a source of filings: see `ranked`."""
     if "folders" not in entry:
         return [(name, entry)]
     if {"folder", "capture_name"} & set(entry):
         raise ValueError(f"{subpipeline['name']}: input {name!r} names its folders by a pattern: a folder and a capture "
                          "name belong to one folder")
-    floor = entry.get("revision")
+    floor, from_here = entry.get("revision"), entry.get("day_ranks_from")
     return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
-                                          **({"revision": max(stated.get("revision", floor), floor or 0)}
+                                          **({"revision": ranked(PurePosixPath(folder).name, stated.get("revision", floor), floor or 0, from_here)}
                                              if "revision" in stated or floor is not None else {})})
             for folder, stated in found(captures(), entry["folders"])[-1 if entry.get("newest") else 0:]
             if PurePosixPath(folder).name not in entry.get("except", ())]
+
+
+def ranked(name: str, stated: int, floor: int, day_ranks_from: int | None) -> int:
+    """A delivery's revision: what its capture states, or the floor above it. A folder that states `day_ranks_from` or later ranks by the
+    day in its name instead, then by its number: a filing is as old as its day, so an older day captured late stays below a newer one,
+    and two captures that start in one second share no rank. The floor is for the ranks captures state: after a rule change a load of these
+    days is refused as contradictory, and a forced load publishes them again."""
+    if day_ranks_from is None or stated < day_ranks_from:
+        return max(stated, floor)
+    day = re.fullmatch(r"daily-(\d{8})(?:-(\d+))?", name)
+    if not day:
+        raise ValueError(f"{name} names no day to rank by (daily-<yyyymmdd>)")
+    return capture_folders.revision(datetime.strptime(day[1], "%Y%m%d").replace(tzinfo=timezone.utc), int(day[2] or 1) - 1)
 
 
 @functools.cache
@@ -2071,11 +2085,73 @@ def wait_problems(subpipelines: list[dict], named: list[str] | None = None, done
     return [f"the subpipelines cannot finish: {', '.join(stuck)} wait on each other"] if stuck else []
 
 
+def shared_ranks(subpipelines: list[dict]) -> list[str]:
+    """Each two deliveries of one subpipeline that share a revision: the store refuses the second where their records differ."""
+    problems = []
+    for subpipeline in subpipelines:
+        seen = {}
+        for one in subpipeline.get("deliveries", ()):
+            if "revision" in one and seen.setdefault(one["revision"], one["delivery"]) != one["delivery"]:
+                problems.append(f"{subpipeline['name']}: {seen[one['revision']]} and {one['delivery']} share revision {one['revision']}: "
+                                "for filings state `day_ranks_from` in the source's inputs.yaml, else capture one of them again")
+    return problems
+
+
+def unreadable(subpipelines: list[dict]) -> list[str]:
+    """Each captured document of these subpipelines their source cannot read, with what to do. A folder read whole is remembered for its
+    source as soon as it passes (`captures-read.json`), under the loader version, rules and receipts it was read with, so it is read once.
+    Captures in S3 are not read here, and that is said."""
+    import readiness
+    from bezalel.mdm import raw_capture
+    from bezalel.rules import files, loading
+
+    if captures().startswith("s3://"):
+        print("captured documents not read before the load: they are in S3", flush=True)
+        return []
+    remembered = LOGS / "captures-read.json"
+    try:
+        passed = json.loads(remembered.read_text())
+    except (OSError, ValueError):  # none yet, or cut short: every folder is read again
+        passed = {}
+    due, problems = {}, []
+    for source, folder in sorted({(one["source"], delivery["capture"]) for one in subpipelines for delivery in one.get("deliveries", ())}):
+        rules, path = files.source(source), Path(captures()) / folder
+        if capture_reads.unchecked(rules):
+            continue
+        try:
+            receipts = raw_capture.receipts(path)[1]
+        except (OSError, ValueError, KeyError) as error:
+            problems.append(f"{folder}: its receipts cannot be read ({type(error).__name__}). Capture it again")
+            continue
+        read_with = [readiness.image_commit(ROOT), rules, loading.set_aside(source), receipts]
+        mark = hashlib.sha256(json.dumps(read_with, sort_keys=True, default=str).encode()).hexdigest()
+        if passed.get(f"{source} {folder}") != mark:
+            due[source, folder] = (path, receipts, mark)
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        reads = [pool.submit(capture_reads.refused, source, path) for (source, _), (path, *_) in due.items()]
+        for ((source, folder), (_, receipts, mark)), read in zip(due.items(), reads):
+            found = read.result()
+            problems += [f"{folder}/{key}: {why}. Capture its date again; if the provider gives the same bytes, state in {source}/inputs.yaml "
+                         f"set_aside: {{{receipts[key]}: {why}}}" for key, why in found]
+            if not found:
+                passed[f"{source} {folder}"] = mark
+                remembered.with_suffix(".new").write_text(json.dumps(passed, indent=1, sort_keys=True))
+                remembered.with_suffix(".new").replace(remembered)
+    if due:
+        print(f"captured folders read before the load: {len(due)}, with {len(problems)} problem(s)", flush=True)
+    return problems
+
+
 def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None, prerequisites: bool = False) -> int:
-    """Before a load's first subpipeline: refuse it when a wait could never end, else mark its start (a prerequisite check marks nothing)."""
+    """Before a load's first subpipeline: refuse it when a wait could never end, or when a capture it takes would stop it half way, else
+    mark its start (a prerequisite check marks nothing)."""
     problems = wait_problems(subpipelines, named, done_subpipelines(state))
     if problems:
         print("Not started: a subpipeline would wait for what cannot come: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    taken = [one for one in subpipelines if named is None or one["name"] in named]
+    if problems := shared_ranks(taken) + unreadable(taken):
+        print("Not started: a capture would stop the load half way:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
     if not prerequisites:
         begin_load(state, named)
