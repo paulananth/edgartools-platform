@@ -43,6 +43,34 @@ def loaded(name):
     return module
 
 
+def declared(path):
+    """The semantic views of every ark, each ark's part an Apache Ossie semantic model: {semantic_rules, semantic_joins, semantic_views}.
+    The model's ai_context instructions are a rule every answer keeps; a relationship is a join; a dataset whose source is a query is a
+    domain's worked query, with its instructions and its question (the first example); a metric on a table's dataset belongs to the
+    domain its group label names."""
+    import yaml
+    from bezalel.rules import files
+
+    rules, joins, views, metrics = [], [], {}, []
+    for part in files.part_files(path):
+        model = yaml.safe_load(part.read_text())
+        if instructions := (model.get("ai_context") or {}).get("instructions"):
+            rules.append(instructions)
+        joins += [{"child": each["from"], "parent": each["to"], "columns": each["from_columns"]} for each in model.get("relationships", [])]
+        for dataset in model["datasets"]:
+            if isinstance(dataset["source"], str):
+                context = dataset.get("ai_context") or {}
+                views[dataset["name"]] = {"description": dataset["description"], "instructions": context["instructions"],
+                                          "question": context["examples"][0], "sql": dataset["source"], "metrics": {}}
+            else:
+                table = ".".join(dataset["source"]["identifier"])
+                metrics += [(metric, table) for metric in dataset.get("metrics", [])]
+    for metric, table in metrics:
+        [domain] = metric["extended_metadata"]["group_labels"]
+        views[domain]["metrics"][metric["name"]] = {"description": metric["description"], "sql": f"SELECT {metric['expression']['sql']} FROM {table}"}
+    return {"semantic_rules": rules, "semantic_joins": joins, "semantic_views": views}
+
+
 def tables_of(view):
     """The (schema, table) pairs the view's SQL names, each once."""
     texts = [view["sql"], *(metric["sql"] for metric in view["metrics"].values())]
@@ -235,14 +263,14 @@ def main(argv=None):
 
     feed, readers, verify = loaded("catalog-feed-apply"), loaded("catalog-readers"), loaded("catalog-auto-verify")
     try:
-        declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
+        model = declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
         env = readers.load_env(args.auto_env.expanduser())
         if args.command == "save":
             print(f"Saved: {backup(env, args.container)}")
             return 0
         [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
-        pairs = declared_joins(inventory.build()["datasets"], declared["semantic_joins"])
+        pairs = declared_joins(inventory.build()["datasets"], model["semantic_joins"])
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             measured = list(pool.map(lambda each: measure(engine, args.schema, *each), pairs))
         joins = [(args.schema, child, parent, found[0]) for (child, parent, _), found in zip(pairs, measured) if found[0]]
@@ -254,10 +282,10 @@ def main(argv=None):
                 enforced = keys(engine, sorted({schema for schema, _ in held[0]}))
                 cursor.execute("SELECT c.table_id, MIN(r.term_id) FROM catalog_column c JOIN column__has_attribute h ON h.column_id = c.id "
                                "JOIN column_attribute__term r ON r.attribute_id = h.attribute_id GROUP BY c.table_id")
-                wanted = wanted_views(declared["semantic_views"], held[0], dict(cursor.fetchall()))
+                wanted = wanted_views(model["semantic_views"], held[0], dict(cursor.fetchall()))
                 cursor.execute("SELECT id, content FROM frontend.prompts")
                 prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
-                return lacking(held, enforced, joins), stale(wanted, present(cursor)), instruction(declared.get("semantic_rules", []), prompts)
+                return lacking(held, enforced, joins), stale(wanted, present(cursor)), instruction(model["semantic_rules"], prompts)
 
         (new_keys, new_links, absent), bodies, rules = state()
         if args.command == "apply":

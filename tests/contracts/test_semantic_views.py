@@ -6,7 +6,9 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+import jsonschema
 import pytest
+import yaml
 import sqlalchemy as sa
 
 from bezalel.rules import files, inventory
@@ -96,6 +98,45 @@ def test_a_join_to_a_column_no_attribute_stands_for_is_named():
 DECLARED = {"ward_stays": {"description": "Stays.", "instructions": "Filter one night.", "question": "Which wards are full?",
                            "sql": "SELECT 1 FROM silver.bed b JOIN silver.visit v ON v.visit = b.visit",
                            "metrics": {"beds": {"description": "Beds.", "sql": "SELECT COUNT(*) FROM silver.bed"}}}}
+
+
+OSSIE = """
+version: 0.3.0.dev0
+name: wards
+ai_context: {instructions: Count a bed once.}
+datasets:
+- name: bed
+  source: {kind: table, identifier: [silver, bed]}
+  metrics:
+  - name: beds
+    description: Beds.
+    expression: {sql: COUNT(*)}
+    extended_metadata: {group_labels: [ward_stays]}
+- name: visit
+  source: {kind: table, identifier: [silver, visit]}
+- name: ward_stays
+  source: SELECT 1 FROM silver.bed b JOIN silver.visit v ON v.visit = b.visit
+  description: Stays.
+  ai_context: {instructions: Filter one night., examples: ["Which wards are full?"]}
+relationships:
+- {name: bed_visit, from: bed, to: visit, from_columns: [visit], to_columns: [visit]}
+"""
+
+
+def test_an_ossie_model_reads_as_the_rules_the_joins_and_the_views(tmp_path):
+    (tmp_path / "semantic-views.wards.yaml").write_text(OSSIE)
+    assert views.declared(tmp_path / "semantic-views.yaml") == {
+        "semantic_rules": ["Count a bed once."],
+        "semantic_joins": [{"child": "bed", "parent": "visit", "columns": ["visit"]}],
+        "semantic_views": DECLARED}
+
+
+def test_each_arks_semantic_model_is_a_valid_ossie_document():
+    schema = jsonschema.Draft202012Validator(__import__("json").loads((ROOT / "tests/fixtures/ossie/ossie-schema.json").read_text()))
+    parts = files.part_files(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
+    assert parts
+    for part in parts:
+        assert [error.message for error in schema.iter_errors(yaml.safe_load(part.read_text()))] == [], part.name
 
 
 def test_a_view_is_a_zone_of_its_tables_a_worked_query_and_metrics_on_their_tables_term():
@@ -205,7 +246,7 @@ def test_a_metric_on_a_table_with_no_term_is_named():
 
 
 def test_each_declared_view_reads_only_certified_silver_and_no_masked_column():
-    declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_views"]
+    declared = views.declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_views"]
     datasets = inventory.build()["datasets"]
     certified = {table for dataset in datasets for table in (dataset["certified"] or {}).get("tables", [])}
     masked = {(table["name"], column["name"]) for dataset in datasets for table in dataset["tables"] for column in table["columns"]
