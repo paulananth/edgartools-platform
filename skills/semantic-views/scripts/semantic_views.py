@@ -17,15 +17,19 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import importlib.util
+import io
 import itertools
 import json
 import os
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
+import zipfile
 from datetime import datetime
 from decimal import Decimal
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import sqlalchemy as sa
 
@@ -261,6 +265,34 @@ def backup(env, container):
     return path
 
 
+def snapshot(answer, folder):
+    """Writes AutoOntology's Ossie export (a zip of its documents) into the folder, each over the one before; a member that is not one
+    Ossie document of the folder (a path, or not YAML) stops it before anything is written."""
+    with zipfile.ZipFile(io.BytesIO(answer)) as archive:
+        names = archive.namelist()
+        if any(PurePosixPath(name).name != name or not name.endswith(".yaml") for name in names):
+            sys.exit(f"AutoOntology's export holds {', '.join(names)}: a member is not one Ossie document")
+        documents = {name: archive.read(name) for name in names}
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, body in documents.items():
+        (folder / name).write_bytes(body)
+    return [folder / name for name in documents]
+
+
+def exported(url, token):
+    """AutoOntology's model as Apache Ossie, with its terms as an ontology and their mapping: the zip its export answers."""
+    request = urllib.request.Request(f"{url}/api/model/export", json.dumps({"format": "ossie", "include_ontology": True}).encode(),
+                                     {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=300) as answer:
+            return answer.read()
+    except urllib.error.HTTPError as error:
+        why = (json.loads(error.read() or b"{}").get("detail") if error.code == 422 else None) or f"HTTP {error.code}"
+        sys.exit(f"AutoOntology's model was not exported as Ossie: {why}")
+    except (OSError, ValueError) as error:
+        sys.exit(f"AutoOntology's model was not exported as Ossie ({type(error).__name__})")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("check", "apply", "save"))
@@ -269,6 +301,7 @@ def main(argv=None):
     parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     parser.add_argument("--container", default="postgres", help="The container of AutoOntology's own database")
+    parser.add_argument("--snapshot", type=Path, help="save: the folder AutoOntology's Ossie export is written into")
     args = parser.parse_args(argv)
     if not args.url:
         parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
@@ -280,6 +313,11 @@ def main(argv=None):
         env = readers.load_env(args.auto_env.expanduser())
         if args.command == "save":
             print(f"Saved: {backup(env, args.container)}")
+            if args.snapshot:
+                if not feed.TOKEN.exists():
+                    sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+                for path in snapshot(exported(args.url.rstrip("/"), feed.TOKEN.read_text().strip()), args.snapshot):
+                    print(f"Written: {path}")
             return 0
         [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)

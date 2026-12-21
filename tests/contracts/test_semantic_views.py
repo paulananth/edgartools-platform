@@ -283,3 +283,26 @@ def test_each_declared_view_reads_only_certified_silver_and_no_masked_column():
         assert silver - {"master_binding"} <= certified  # the binding is the engine's own table
         texts = " ".join([view["sql"], *(metric["sql"] for metric in view["metrics"].values())])
         assert not [column for table, column in masked if table in silver and re.search(rf"\b{column}\b", texts, re.IGNORECASE)]
+
+
+def ossie_zip(**documents):
+    made = __import__("io").BytesIO()
+    with __import__("zipfile").ZipFile(made, "w") as archive:
+        for name, text in documents.items():
+            archive.writestr(name, text)
+    return made.getvalue()
+
+
+def test_the_ossie_export_is_written_as_the_snapshot_and_replaces_the_one_before(tmp_path):
+    (tmp_path / "semantic_model.yaml").write_text("version: old\n")
+    written = views.snapshot(ossie_zip(**{"semantic_model.yaml": "version: 0.3.0.dev0\n", "ontology.yaml": "o: 1\n",
+                                          "mapping.yaml": "m: 1\n"}), tmp_path)
+    assert sorted(path.name for path in written) == ["mapping.yaml", "ontology.yaml", "semantic_model.yaml"]
+    assert (tmp_path / "semantic_model.yaml").read_text() == "version: 0.3.0.dev0\n"
+
+
+@pytest.mark.parametrize("name", ["../outside.yaml", "nested/semantic_model.yaml", "semantic_model.json"])
+def test_an_export_member_that_is_not_a_document_of_the_folder_is_refused_and_nothing_is_written(tmp_path, name):
+    with pytest.raises(SystemExit, match="not one Ossie document"):
+        views.snapshot(ossie_zip(**{"semantic_model.yaml": "v: 1\n", name: "x\n"}), tmp_path)
+    assert list(tmp_path.iterdir()) == []

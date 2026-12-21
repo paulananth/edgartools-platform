@@ -63,7 +63,7 @@ export PYTHONPATH=.
 views() { uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this skill's folder>/scripts/semantic_views.py "$@" --auto-env "$AUTO_ONTOLOGY_DIR/.env" --reader-env "$CATALOG_READER_ENV"; }   # and AUTO_ONTOLOGY_URL ([auto-ontology](../auto-ontology/SKILL.md))
 views check    # changes nothing
 views apply    # backs up AutoOntology's database, adds what is missing, reads it back
-views save     # backs up AutoOntology's database: what it holds, enriched context included
+views save --snapshot <folder>   # backs up AutoOntology's database, then writes its Apache Ossie export (model, ontology, mapping) into the folder
 ```
 
 1. `check`. Read every refused join.
@@ -72,6 +72,9 @@ views save     # backs up AutoOntology's database: what it holds, enriched conte
 4. **Ask a question of each changed domain** and compare the answer with the same figure computed straight from the store. A view that reads back proves the write, not the answer.
 
 Run `apply` again after every sync: an import clears the keys. It removes nothing, so a metric, query or zone dropped or renamed in the declaration is deleted in AutoOntology by hand. To undo a run, restore the backup it names into AutoOntology's own database.
+
+`save` stops after the backup, naming AutoOntology's reason, when AutoOntology cannot express its model as Ossie: its converter
+needs every column a relationship joins on to be in exactly one term of that table. Put the column in the term it belongs to, then save again.
 
 ## Completion
 
