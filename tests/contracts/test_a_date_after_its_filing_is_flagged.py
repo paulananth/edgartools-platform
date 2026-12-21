@@ -81,3 +81,9 @@ def test_an_iso_week_date_orders_as_its_day_and_keeps_a_time_it_states():
     rows = [{"event": "2026-W10-1", "recorded": "2026-03-02"}, {"event": "2026W10", "recorded": date(2026, 3, 1)},
             {"event": "2026W101T18", "recorded": datetime(2026, 3, 2, 9)}, {"event": "2026W101T08", "recorded": datetime(2026, 3, 2, 9)}]
     assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [1, 2]
+
+
+def test_a_time_after_a_lowercase_t_is_a_time():
+    rule = {"id": "event_not_after_recorded", "check": "not_after", "column": "event", "later": "recorded"}
+    rows = [{"event": "2026-03-02t08:00:00", "recorded": "2026-03-02T09:00:00"}, {"event": "2026-03-02t10:00:00", "recorded": "2026-03-02T09:00:00"}]
+    assert checks.TEST_TYPES["not_after"].fails(rule, rows, date(2026, 12, 20)) == [1]

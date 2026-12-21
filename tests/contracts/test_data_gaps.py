@@ -174,3 +174,20 @@ def test_a_link_is_counted_in_a_schema_whose_name_needs_quoting(tmp_path):
     context = gaps.OnTheStore(views.Context({"objects": [], "members": {"unknown": "u", "not_applicable": "n"}}, "sqlite", False, False), "Staged-2")
     with engine.connect() as store:
         assert store.exec_driver_sql(f"SELECT COUNT(*) FROM {context.mirror('silver.ward')}").scalar_one() == 1
+
+
+def test_an_answer_that_is_no_json_is_no_answer_to_that_question_alone():
+    cut = type("Site", (), {"call": lambda self, *each, timeout: 'data: {"sql_code": "SELECT 1", '})()
+    assert gaps.asked(cut, {"question": "How many?", "rows": 12, "missing": 3}, OSError)["autoontology"] == "no answer"
+
+
+def test_a_place_that_cannot_be_listed_is_not_measured_and_is_never_read_as_empty():
+    from concurrent.futures import ThreadPoolExecutor
+
+    def refused():
+        raise PermissionError("invented address")
+    with ThreadPoolExecutor(1) as disk:
+        every = {"here": {"ward/daily-*": disk.submit(lambda: ["ward/daily-20261130"])}, "there": {"ward/daily-*": disk.submit(refused)}}
+        held, unlisted = gaps.listed(every)
+    assert held == {"here": {"ward/daily-*": ["ward/daily-20261130"]}}
+    assert unlisted == [{"kind": "not measured", "name": "captures in there (PermissionError)", "missing": 0}]
