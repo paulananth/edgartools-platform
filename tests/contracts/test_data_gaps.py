@@ -77,7 +77,7 @@ def test_every_source_that_reads_a_folder_is_kept():
 
 
 @pytest.mark.parametrize(("answer", "expected"), [('[{"missing":3,"total":12}]', True), ('[{"share":25.0}]', True), ('[{"missing":13}]', False), ("", False),
-                                                   ('[{"with_detail":9}]', False), ('[{"missing":9,"total":12}]', False), ('[{"ward3":5}]', False), ("The count is 3.", True)])
+                                                   ('[{"with_detail":9}]', False), ('[{"missing":9,"total":12}]', False), ('[{"ward3":5}]', False), ("The count is 3.", True), ('[{"ward-3":5}]', False), ('[{"share":1e-03}]', False)])
 def test_autoontology_agrees_only_by_the_count_or_its_share(answer, expected):
     assert gaps.agrees(answer, {"rows": 12, "missing": 3}) is expected
 
@@ -125,7 +125,7 @@ def test_a_gold_link_count_reads_each_layer_from_the_store_schema_of_its_name(tm
             made.exec_driver_sql(f"ATTACH DATABASE '{tmp_path / schema}.db' AS {schema}")
     config = {"mirror": {"database": "ELSEWHERE", "schemas": {"silver": "S", "mdm": "M"}}, "objects": [], "members": {"unknown": "u", "not_applicable": "n"}}
     context = gaps.OnTheStore(views.Context(config, "sqlite", False, False), "silver")
-    assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ("silver.ward", "mdm.mastering_master")
+    assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ('"silver"."ward"', '"mdm"."mastering_master"')
 
 
 def test_a_declared_join_no_one_column_measures_is_named_with_why():
@@ -150,7 +150,7 @@ def test_dates_and_links_of_silver_are_read_in_the_schema_given(tmp_path):
     dated = [each for each in gaps.measures("staged", config, inventory, []) if each[0] == "ward"][-1]  # the rows, then the dates
     assert gaps.counted(engine, dated)[0]["missing"] == 1
     context = gaps.OnTheStore(views.Context(config, "sqlite", False, False), "staged")
-    assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ("staged.ward", "mdm.mastering_master")
+    assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ('"staged"."ward"', '"mdm"."mastering_master"')
 
 
 def test_the_no_master_question_counts_a_value_more_than_one_master_holds():
@@ -162,3 +162,15 @@ def test_a_join_the_store_refuses_to_probe_is_named_and_the_audit_goes_on(tmp_pa
     semantic = gaps.loaded("semantic-views/scripts/semantic_views.py")
     found = gaps.measured(semantic, engine, None, ("bed", "ward", ["ward"]))
     assert gaps.joined([("bed", "ward", ["ward"])], [found])[1] == [{"kind": "not measured", "name": "ward without bed (refused: OperationalError)", "missing": 0}]
+
+
+def test_a_link_is_counted_in_a_schema_whose_name_needs_quoting(tmp_path):
+    from bezalel.gold import views
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'main.db'}")
+    with engine.begin() as made:
+        made.exec_driver_sql(f"ATTACH DATABASE '{tmp_path / 'staged'}.db' AS \"Staged-2\"")
+        made.exec_driver_sql('CREATE TABLE "Staged-2".ward (ward TEXT)')
+        made.exec_driver_sql('INSERT INTO "Staged-2".ward VALUES (\'a\')')
+    context = gaps.OnTheStore(views.Context({"objects": [], "members": {"unknown": "u", "not_applicable": "n"}}, "sqlite", False, False), "Staged-2")
+    with engine.connect() as store:
+        assert store.exec_driver_sql(f"SELECT COUNT(*) FROM {context.mirror('silver.ward')}").scalar_one() == 1
