@@ -106,6 +106,15 @@ def test_a_view_is_a_zone_of_its_tables_a_worked_query_and_metrics_on_their_tabl
     assert {kind: [one for one, _ in each] for kind, each in sent.items()} == {"zones": [None], "custom-analyses": [None], "sql-attributes": [None]}
 
 
+def test_the_rules_every_view_keeps_are_one_organization_instruction_and_anothers_is_left_alone():
+    theirs = {"id": 1, "content": "Answer in French."}
+    wanted = "Rules every answer keeps:\n\nName a ward by its sign.\n\nCount a bed once."
+    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs]) == ("/api/custom-prompts", wanted)
+    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs, {"id": 2, "content": wanted}]) is None
+    assert views.instruction(["Count a bed once."], [theirs, {"id": 2, "content": wanted}]) == ("/api/custom-prompts/2", "Rules every answer keeps:\n\nCount a bed once.")
+    assert views.instruction([], [theirs]) is None
+
+
 def test_what_autoontology_holds_is_not_sent_again_and_a_changed_metric_replaces_its_own():
     wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
     held = ({"Ward stays": ("z", "Stays.", {"t-bed", "t-visit"})},

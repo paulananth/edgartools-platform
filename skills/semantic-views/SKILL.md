@@ -17,6 +17,11 @@ It holds **one model for a database**, and every question searches all of it. A 
 | Metrics | A SQL attribute on the term of the metric's table | Yes |
 | Instructions, and a worked query that names masters and codes | A custom analysis | Yes |
 | Primary keys and joins | One set for the model, shared by every view | Yes |
+| What every answer keeps, whatever its domain (`semantic_rules`) | One organization instruction | Yes: put into every question's prompt |
+
+A worked query and a metric reach a question only when its search finds them near the question; an organization instruction reaches
+every question. So a rule every domain keeps is a `semantic_rules` line, and a domain's own rule is in its
+instructions.
 
 So a domain's rules go in its instructions and metrics, never in the hope that its zone keeps another domain out.
 
@@ -56,6 +61,7 @@ export PYTHONPATH=.
 views() { uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this skill's folder>/scripts/semantic_views.py "$@" --auto-env "$AUTO_ONTOLOGY_DIR/.env" --reader-env "$CATALOG_READER_ENV"; }   # and AUTO_ONTOLOGY_URL ([auto-ontology](../auto-ontology/SKILL.md))
 views check    # changes nothing
 views apply    # backs up AutoOntology's database, adds what is missing, reads it back
+views save     # backs up AutoOntology's database: what it holds, enriched context included
 ```
 
 1. `check`. Read every refused join.

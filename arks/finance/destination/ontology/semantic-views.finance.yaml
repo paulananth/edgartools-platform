@@ -3,6 +3,22 @@
 semantic_joins:
 - {child: nport_holding, parent: nport_fund_report, columns: [accession_number]}
 
+# What every answer keeps, whatever it asks: one organization instruction, which AutoOntology puts into each question's prompt.
+semantic_rules:
+- >-
+  The name of a company, fund or adviser is its canonical master's: find its entity_id through mdm.mastering_identifier (its
+  namespace, such as 'cik' or 'sec_series_id', and its value) or silver.master_binding, join mdm.mastering_master a on that entity_id,
+  then mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = the master's kind, and read
+  JSON_VALUE(m.body, '$.fields.name.value'), as each view's worked query does. A name read from mdm.mastering_record, or from a master
+  joined on the entity_id alone, is empty or repeats its rows.
+- >-
+  An identifier with no master has no name, and an inner join to the master leaves it out: join the master before ranking or
+  limiting, so a ranking holds only named rows, and say how many rows had no name.
+- >-
+  A company's figure, total debt included, is one line_item of silver.company_line_item, in its own currency: filter one line_item and
+  one currency, and never add currencies. silver.company_line_item_input holds the reported concepts a line item is chosen from, never
+  a figure to answer with.
+
 semantic_views:
   company_fundamentals:
     description: A company's standard line items and fundamental measures by fiscal year.

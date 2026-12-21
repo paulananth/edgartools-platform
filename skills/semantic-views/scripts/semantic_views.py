@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Put the semantic views into a running AutoOntology: each domain's zone, worked query and metrics, and the keys and joins the data bears out.
+"""Put the semantic views into a running AutoOntology: each domain's zone, worked query and metrics, the keys and joins the data bears out,
+and the rules every answer keeps as one organization instruction.
 
 Run from a checkout with the rules assembled:
   PYTHONPATH=. uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this file> <command> --auto-env <AutoOntology's .env>
 
   check   change nothing: what AutoOntology lacks, and which declared joins the data refuses
   apply   back up AutoOntology's own database, add what is missing, read it back
+  save    back up AutoOntology's own database: everything it holds, enriched context included
 
 A key is the one the store enforces. A join is measured on the store AutoOntology reads: the fewest leading columns of the parent's key that
 are unique in the parent and that the child's rows find. Nothing is removed. Prints names and counts, never a value.
@@ -177,6 +179,20 @@ def owner(cursor, token):
     return found.pop()
 
 
+RULES = "Rules every answer keeps:"
+PROMPTS = "/api/custom-prompts"
+
+
+def instruction(rules, held):
+    """(the route to send it to, its text) for the organization instruction holding the rules every view keeps, or None when it
+    is as declared. AutoOntology puts every organization instruction into each question's prompt; another's is left alone."""
+    ours = [prompt for prompt in held if prompt["content"].startswith(RULES)]
+    text = "\n\n".join([RULES, *rules]) if rules else None
+    if text is None or (ours and ours[0]["content"] == text):
+        return None
+    return (f"{PROMPTS}/{ours[0]['id']}" if ours else PROMPTS, text)
+
+
 def send(site, kind, one, body, user):
     """Create it, or change the one held."""
     if one is None:
@@ -205,7 +221,7 @@ def backup(env, container):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("check", "apply"))
+    parser.add_argument("command", choices=("check", "apply", "save"))
     parser.add_argument("--auto-env", required=True, type=Path)
     parser.add_argument("--reader-env", required=True, type=Path, help="The reader login file the sources' URLs are in")
     parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
@@ -220,6 +236,9 @@ def main(argv=None):
     try:
         declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
         env = readers.load_env(args.auto_env.expanduser())
+        if args.command == "save":
+            print(f"Saved: {backup(env, args.container)}")
+            return 0
         [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
         pairs = declared_joins(inventory.build()["datasets"], declared["semantic_joins"])
@@ -235,9 +254,11 @@ def main(argv=None):
                 cursor.execute("SELECT c.table_id, MIN(r.term_id) FROM catalog_column c JOIN column__has_attribute h ON h.column_id = c.id "
                                "JOIN column_attribute__term r ON r.attribute_id = h.attribute_id GROUP BY c.table_id")
                 wanted = wanted_views(declared["semantic_views"], held[0], dict(cursor.fetchall()))
-                return lacking(held, enforced, joins), stale(wanted, present(cursor))
+                cursor.execute("SELECT id, content FROM frontend.prompts")
+                prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
+                return lacking(held, enforced, joins), stale(wanted, present(cursor)), instruction(declared.get("semantic_rules", []), prompts)
 
-        (new_keys, new_links, absent), bodies = state()
+        (new_keys, new_links, absent), bodies, rules = state()
         if args.command == "apply":
             if not feed.TOKEN.exists():
                 sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
@@ -251,13 +272,15 @@ def main(argv=None):
             for kind, each in bodies.items():
                 for one, body in each:
                     send(site, kind, one, body, user)
-            (new_keys, new_links, absent), bodies = state()
+            if rules:
+                site.call("POST" if rules[0] == PROMPTS else "PATCH", rules[0], {"content": rules[1]})
+            (new_keys, new_links, absent), bodies, rules = state()
     except feed.Refused as error:
         sys.exit(f"Stopped: {error}")
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     left = {"keys_missing": len(new_keys), "joins_borne_out": len(joins), "joins_missing": len(new_links) + len(absent), "joins_refused": refused,
-            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}}
+            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": int(rules is not None)}
     print(json.dumps(left, indent=2))
     return 1 if any(left[each] for each in left if each.endswith("_missing")) else 0
 
