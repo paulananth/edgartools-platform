@@ -26,4 +26,5 @@ The empty `relationship_path` table and the never-filled `source_relationship_st
 - [ ] Both link types are in the store, counted against the file's own records; `relationship_path` holds the ultimate parents
 - [ ] Asked of AutoOntology: how many companies have an ultimate parent
 - [x] Review on `risky-reviewer` (2026-12-20 21:50 ET): GoF, leave it; Standards and Spec, nothing blocks: four stale lines corrected (init, PROVIDERS, the source's comment, ticket 234)
+- [x] GLEIF's Mapping Document is generated from the new targets (2026-12-20 22:02 ET): CI's installed-bundle check named the removed one; `rules mapdoc check` passes
 - [ ] Learning → skill
