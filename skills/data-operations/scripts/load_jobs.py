@@ -2098,8 +2098,10 @@ def shared_ranks(subpipelines: list[dict]) -> list[str]:
 
 
 def unreadable(subpipelines: list[dict]) -> list[str]:
-    """Each captured document of these subpipelines their source cannot read, with what to do. A folder read whole is remembered under
-    the rules and receipts it was read with (`captures-read.json`), so it is read once. Captures in S3 are not read here, and that is said."""
+    """Each captured document of these subpipelines their source cannot read, with what to do. A folder read whole is remembered for its
+    source as soon as it passes (`captures-read.json`), under the loader version, rules and receipts it was read with, so it is read once.
+    Captures in S3 are not read here, and that is said."""
+    import readiness
     from bezalel.mdm import raw_capture
     from bezalel.rules import files, loading
 
@@ -2107,28 +2109,36 @@ def unreadable(subpipelines: list[dict]) -> list[str]:
         print("captured documents not read before the load: they are in S3", flush=True)
         return []
     remembered = LOGS / "captures-read.json"
-    passed = json.loads(remembered.read_text()) if remembered.exists() else {}
-    due = {}
+    try:
+        passed = json.loads(remembered.read_text())
+    except (OSError, ValueError):  # none yet, or cut short: every folder is read again
+        passed = {}
+    due, problems = {}, []
     for source, folder in sorted({(one["source"], delivery["capture"]) for one in subpipelines for delivery in one.get("deliveries", ())}):
         rules, path = files.source(source), Path(captures()) / folder
-        if not capture_reads.unchecked(rules):
-            made_of = json.dumps([rules, loading.set_aside(source)], sort_keys=True, default=str).encode() + (path / capture_folders.RECEIPTS).read_bytes()
-            mark = hashlib.sha256(made_of).hexdigest()
-            if passed.get(folder) != mark:
-                due[folder] = (source, path, mark)
-    problems = []
+        if capture_reads.unchecked(rules):
+            continue
+        try:
+            receipts = raw_capture.receipts(path)[1]
+        except (OSError, ValueError, KeyError) as error:
+            problems.append(f"{folder}: its receipts cannot be read ({type(error).__name__}). Capture it again")
+            continue
+        read_with = [readiness.image_commit(ROOT), rules, loading.set_aside(source), receipts]
+        mark = hashlib.sha256(json.dumps(read_with, sort_keys=True, default=str).encode()).hexdigest()
+        if passed.get(f"{source} {folder}") != mark:
+            due[source, folder] = (path, receipts, mark)
     with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
-        for folder, found in zip(due, pool.map(capture_reads.refused, *zip(*((source, path) for source, path, _ in due.values()))) if due else ()):
-            source, path, mark = due[folder]
-            for key, why in found:
-                sha = raw_capture.receipts(path)[1][key]
-                problems.append(f"{folder}/{key}: {why}. Capture its date again; if the provider gives the same bytes, state in {source}/inputs.yaml "
-                                f"set_aside: {{{sha}: {why}}}")
+        reads = [pool.submit(capture_reads.refused, source, path) for (source, _), (path, *_) in due.items()]
+        for ((source, folder), (_, receipts, mark)), read in zip(due.items(), reads):
+            found = read.result()
+            problems += [f"{folder}/{key}: {why}. Capture its date again; if the provider gives the same bytes, state in {source}/inputs.yaml "
+                         f"set_aside: {{{receipts[key]}: {why}}}" for key, why in found]
             if not found:
-                passed[folder] = mark
+                passed[f"{source} {folder}"] = mark
+                remembered.with_suffix(".new").write_text(json.dumps(passed, indent=1, sort_keys=True))
+                remembered.with_suffix(".new").replace(remembered)
     if due:
-        print(f"captured folders read before the load: {len(due)}, with {len(problems)} document(s) refused", flush=True)
-        remembered.write_text(json.dumps(passed, indent=1, sort_keys=True))
+        print(f"captured folders read before the load: {len(due)}, with {len(problems)} problem(s)", flush=True)
     return problems
 
 

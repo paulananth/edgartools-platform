@@ -1,10 +1,14 @@
 """Before its first step a load reads what it was not yet shown to read, and refuses with what to do; it never stops half way on it."""
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+import capture_reads
 import load_jobs
+import readiness
+from tests.support.patching import checked
 
 WHOLE, BROKEN = b"<informationTable></informationTable>", b"<informationTable>"
 
@@ -52,14 +56,59 @@ def test_a_load_whose_captures_are_sound_begins(load):
     assert "load begins" in (load.logs / "chain.log").read_text()
 
 
-def test_a_day_read_once_is_not_read_again_and_a_new_one_is(load, monkeypatch):
-    assert load() == 0
-    read = []
-    import capture_reads
+def test_a_folder_with_no_receipts_refuses_it_by_name(load, tmp_path, capsys):
+    (tmp_path / "two/receipts.jsonl").unlink()
+    assert load() == 2
+    assert "two: its receipts cannot be read" in capsys.readouterr().err
 
-    monkeypatch.setattr(capture_reads, "refused", lambda source, folder: read.append(folder.name) or [])
-    monkeypatch.setattr(load_jobs, "ProcessPoolExecutor", load_jobs.ThreadPoolExecutor)
+
+def test_a_record_of_past_reads_cut_short_is_made_again(load):
+    (load.logs / "captures-read.json").write_text("{")
+    assert load() == 0
+
+
+@pytest.fixture
+def read(monkeypatch):
+    """The folders the check reads, each with the source it reads them for."""
+    seen = []
+    checked(monkeypatch, capture_reads, "refused", lambda source, folder: seen.append((source, folder.name)) or [])
+    monkeypatch.setattr(load_jobs, "ProcessPoolExecutor", ThreadPoolExecutor)  # the replacement above does not reach another process
+    return seen
+
+
+def test_a_day_read_once_is_not_read_again_and_a_new_one_is(load, read):
+    assert load() == 0
+    read.clear()
     assert load() == 0 and read == []
     load.write("two", BROKEN)  # another receipts file: another capture
     load()
-    assert read == ["two"]
+    assert read == [("sec.thirteenf.securities", "two")]
+
+
+def test_another_loader_version_reads_a_day_again(load, read, monkeypatch):
+    """A version may refuse what the one before it read."""
+    load()
+    read.clear()
+    checked(monkeypatch, readiness, "image_commit", lambda repo: "another")
+    load()
+    assert sorted(folder for _, folder in read) == ["one", "two"]
+
+
+def test_two_sources_that_share_a_folder_each_read_it(load, read):
+    both = [{"name": source, "source": source, "deliveries": [{"delivery": "one", "capture": "one", "revision": 1}]}
+            for source in ("sec.thirteenf.filings", "sec.thirteenf.securities")]
+    assert load_jobs.unreadable(both) == []
+    assert read == [("sec.thirteenf.filings", "one"), ("sec.thirteenf.securities", "one")]
+
+
+def test_a_check_cut_short_keeps_the_folders_it_read(load, read, monkeypatch):
+    def cut(source, folder):
+        if folder.name == "two":
+            raise KeyboardInterrupt
+        return []
+    checked(monkeypatch, capture_reads, "refused", cut)
+    with pytest.raises(KeyboardInterrupt):
+        load()
+    checked(monkeypatch, capture_reads, "refused", lambda source, folder: read.append((source, folder.name)) or [])
+    assert load() == 0
+    assert read == [("sec.thirteenf.securities", "two")]
