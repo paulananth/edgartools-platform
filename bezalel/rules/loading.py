@@ -138,33 +138,32 @@ def bundle_of(run: dict) -> Path:
     return Path(unquote(urlparse(run["submission"]["inputs"]["uri"]).path)).parent.parent
 
 
-def remove_stopped(root: Path, commands) -> tuple[int, int]:
-    """Remove each bundle a stopped load left under the manifest folder (it still holds `documents.json`) whose run is not running,
-    waiting or blocked in Bookkeeping; the counts removed and kept. Called when no load runs: a bundle being prepared has no run yet.
-    Nothing is removed unless Bookkeeping named every unfinished run."""
+def release_stopped(root: Path, commands) -> tuple[int, int]:
+    """Release each bundle a stopped load left under the manifest folder (it still holds `documents.json`) whose run is not running,
+    waiting or blocked in Bookkeeping; the counts released and kept. A released bundle holds no `documents.json`, so clean.sh empties it
+    but for its check counts, as it does a verified one. Called when no load runs: a bundle being prepared has no run yet. Nothing is
+    released unless Bookkeeping named every unfinished run."""
     limit = 1000
     unfinished = json.loads(commands("worker", "bookkeeping", "runs", *(a for state in ("blocked", *OPEN) for a in ("--state", state)),
                                      "--limit", str(limit)))
     if len(unfinished) >= limit:
-        raise RunStopped(f"Bookkeeping may hold more than {limit} unfinished runs: no stopped bundle was removed")
+        raise RunStopped(f"Bookkeeping may hold more than {limit} unfinished runs: no stopped bundle was released")
     needed = {bundle_of(commands.status(str(run["run_id"]))["run"]).resolve() for run in unfinished}
     stopped = [documents.parent for documents in root.glob("load/*/*/*/bundle-*/documents.json")]
     kept = [bundle for bundle in stopped if bundle.resolve() in needed]
     for bundle in stopped:
         if bundle not in kept:
-            shutil.rmtree(bundle)
-            with contextlib.suppress(OSError):  # another bundle of that load is still there
-                bundle.parent.rmdir()
+            (bundle / "documents.json").unlink()
     return len(stopped) - len(kept), len(kept)
 
 
-def clean_stopped(stores: Path) -> tuple[int, int]:
-    """`remove_stopped` on the manifest folder and the Bookkeeping that one stores folder names."""
+def release_stopped_of(stores: Path) -> tuple[int, int]:
+    """`release_stopped` on the manifest folder and the Bookkeeping that one stores folder names."""
     env = duties(stores)
     root = manifest_root(env)
     commands = Commands(env, (root / "reports").as_uri(), deadline=time.monotonic() + 600, log=stores / "load-errors.log")
     try:
-        return remove_stopped(root, commands)
+        return release_stopped(root, commands)
     finally:
         commands.close()
 

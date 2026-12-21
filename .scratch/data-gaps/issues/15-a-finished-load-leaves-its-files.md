@@ -27,3 +27,5 @@ The operator: "clear out local disk also fix the skills and scripts once load fi
 - [x] The finding that a failed publish loses its evidence does not hold: every target runs at grain `run`, whose check counts are kept in the bundle and read by a later `--catalog-status` (2026-12-20 20:49 ET)
 - [x] Learning → skill: data-operations HOSTED-LOADS, a load cleans up when it succeeds (2026-12-20 20:16 ET)
 - [x] Learning → skill: data-operations HOSTED-LOADS, stopped bundles are judged by Bookkeeping once no load runs (2026-12-20 20:49 ET)
+- [x] A bundle whose load died once its run was complete keeps its check counts, and no stopped bundle is judged while a load runs (review findings on #2900): `--clean-stopped` releases a bundle and `clean.sh` empties it. `test_stopped_bundles_are_not_judged_while_a_load_runs` failed first (`assert 0 == 1`) (2026-12-20 20:53 ET)
+- [x] Learning → skill: data-operations HOSTED-LOADS, `--clean-stopped` refuses while a load runs (2026-12-20 20:53 ET)

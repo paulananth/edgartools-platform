@@ -8,7 +8,7 @@
 #
 # A bundle whose run stopped is checked first. One that stopped before its input manifest was written has no run, and goes. One that
 # holds `documents.json` and an input manifest may have an unfinished run, which only Bookkeeping knows, and stays here:
-# `load_jobs.py --clean-stopped`, which load.sh runs first, removes those no unfinished run reads.
+# `load_jobs.py --clean-stopped`, which load.sh runs first, releases those no unfinished run reads.
 # MANIFESTS (unset: BOOKKEEPING_MANIFEST_ROOT of worker.env) names the folder.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

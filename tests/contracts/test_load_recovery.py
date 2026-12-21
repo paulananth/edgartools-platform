@@ -239,26 +239,29 @@ class Runs:
         return {"run": {"submission": {"inputs": {"uri": (self.held[run_id] / "manifest" / "inputs.json").as_uri()}}}}
 
 
-def test_a_stopped_bundle_goes_only_when_no_unfinished_run_reads_it(tmp_path):
+def test_a_stopped_bundle_is_released_only_when_no_unfinished_run_reads_it_and_keeps_its_check_counts(tmp_path):
+    """A released bundle holds no `documents.json`: clean.sh empties it but for its check counts, which the catalog may still need."""
     held = {state: stopped_bundle(tmp_path, f"bundle-{state}") for state in ("running", "waiting", "blocked", "complete", "abandoned")}
+    (held["complete"] / "manifest" / "quality-run-1.json").write_text("{}")  # its load died once the run was complete
     never_submitted = stopped_bundle(tmp_path, "bundle-prepared")
 
-    removed, kept = loading.remove_stopped(tmp_path / "m", Runs(held))
+    released, kept = loading.release_stopped(tmp_path / "m", Runs(held))
 
-    assert {state for state, bundle in held.items() if bundle.exists()} == {"running", "waiting", "blocked"}
-    assert not never_submitted.exists() and (removed, kept) == (3, 3)
+    assert {state for state, bundle in held.items() if (bundle / "documents.json").exists()} == {"running", "waiting", "blocked"}
+    assert not (never_submitted / "documents.json").exists() and (released, kept) == (3, 3)
+    assert (held["complete"] / "manifest" / "quality-run-1.json").exists()
 
 
-def test_no_stopped_bundle_goes_when_bookkeeping_does_not_answer_or_may_have_more_runs(tmp_path):
+def test_no_stopped_bundle_is_released_when_bookkeeping_does_not_answer_or_may_have_more_runs(tmp_path):
     bundle = stopped_bundle(tmp_path)
 
     def refuse(duty, *args):
         raise driving.RunStopped("invented")
     with pytest.raises(driving.RunStopped):
-        loading.remove_stopped(tmp_path / "m", refuse)
+        loading.release_stopped(tmp_path / "m", refuse)
     with pytest.raises(driving.RunStopped, match="more"):
-        loading.remove_stopped(tmp_path / "m", lambda duty, *args: json.dumps([{"run_id": str(n)} for n in range(1000)]))
-    assert bundle.exists()
+        loading.release_stopped(tmp_path / "m", lambda duty, *args: json.dumps([{"run_id": str(n)} for n in range(1000)]))
+    assert (bundle / "documents.json").exists()
 
 
 def test_a_load_that_stops_leaves_every_bundle_to_resume(tmp_path, monkeypatch):

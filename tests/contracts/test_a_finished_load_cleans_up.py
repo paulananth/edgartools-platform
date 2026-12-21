@@ -71,3 +71,20 @@ def test_a_load_that_fails_keeps_every_file_to_resume(tmp_path):
 def test_a_prerequisite_check_removes_nothing(tmp_path):
     done, kept, calls = load(tmp_path, "--prerequisites", "ward")
     assert done.returncode == 0 and kept and not any("image rm" in call for call in calls)
+
+
+def test_stopped_bundles_are_not_judged_while_a_load_runs(monkeypatch, capsys):
+    """A bundle being prepared has no run yet, so Bookkeeping cannot name it."""
+    import sys
+
+    monkeypatch.syspath_prepend(str(ROOT / "skills/data-operations/scripts"))
+    import load_jobs
+
+    from bezalel.rules import loading
+    judged = []
+    monkeypatch.setattr(loading, "release_stopped_of", lambda *given: judged.append(given) or (0, 0))
+    monkeypatch.setattr(load_jobs, "load_running", lambda: True)
+    monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--clean-stopped"])
+
+    assert load_jobs.main() == 1
+    assert judged == [] and "a load is running" in capsys.readouterr().err
