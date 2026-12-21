@@ -23,7 +23,9 @@ Research: `.scratch/auto-ontology-setup/research/openmetadata-meaning-two-way.md
 - [ ] `save` keeps AutoOntology recoverable: the database dump and its own Ossie export, the export committed to the repo as a snapshot whose diff shows each change (the open part of ticket 14 moves here)
 - [ ] The ark's Ossie file is that snapshot: written by `save`, never edited by hand
 - [ ] AutoOntology to OpenMetadata sync, one skill command that writes every kind: descriptions to table and column descriptions, terms to glossary terms, zones to domains, SQL attributes to Metric entities, custom analyses to Query entities, keys and joins to table constraints, the organization instruction to its place (confirmed on the live server first)
-- [ ] `rules catalog publish` writes schemas, lineage, quality and run status, and no meaning
+- [ ] `rules catalog publish` writes schemas, lineage, quality and run status to OpenMetadata, and no meaning there (operator, 2026-12-21: "rules catalog publish stops writing meaning but it should provide context and synonyms to auto ontology and validate")
+- [ ] The rules give AutoOntology context and synonyms: each table's and column's definition and its synonyms, from the rules, written into AutoOntology
+- [ ] The rules validate AutoOntology: a check that names each description, term or synonym in AutoOntology that differs from what the rules define, and fails on any
 - [ ] The inventory's definitions seed AutoOntology once (the feed); after that AutoOntology holds them
 - [ ] Skills say AutoOntology holds the context and OpenMetadata is synced from it: auto-ontology, auto-ontology-product-query, semantic-views, data-catalog, openmetadata, data-platform OWNERSHIP and GOVERNED, mdm-engineering REFINING-RULES
 - [ ] Prove on the local servers: a change made in AutoOntology appears in OpenMetadata after one sync, and a second sync changes nothing
