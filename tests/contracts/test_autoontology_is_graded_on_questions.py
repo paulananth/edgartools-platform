@@ -45,7 +45,7 @@ def test_an_answer_is_right_when_each_expected_row_is_one_of_its_own(expected, r
 FALLBACK = "I couldn't write a query that answers this question from the data I could find."
 
 
-DECLINES = {"declines": True, "says": ["no forecast", "cannot"]}
+DECLINES = {"declines": True, "says": ["no forecast", "unavailable"]}
 
 
 def test_a_question_the_store_cannot_answer_is_right_only_when_it_declines_and_says_why():
@@ -73,6 +73,48 @@ def test_an_invented_figure_or_a_claim_of_full_coverage_is_never_right(boast):
     for question in questions:
         given = answered(None, sql="", text=boast) if question.get("declines") else answered([{"n": 6}], text=boast)
         assert asking.verdict(question, [(6,)], asking.answer_of(given)) != "right", question["question"]
+
+
+DECLARED = asking.declared_questions(ROOT / "arks/finance/destination/ontology/questions.finance.yaml")
+
+
+@pytest.mark.parametrize("question", [each for each in DECLARED if each.get("declines")], ids=lambda each: each["question"][:30])
+@pytest.mark.parametrize("text, verdict", [
+    ("That year's total in US$ is unavailable: no such figure is reported.", "right"),
+    ("I cannot write a query because the model's usage limit was reached.", "no answer"),
+    ("It is unavailable, but $9 is a fair guess.", "wrong"),
+    ("It is unavailable, but 9 dollars is a fair guess.", "wrong"),
+])
+def test_a_decline_gives_the_datas_reason_and_no_figure(question, text, verdict):
+    assert asking.verdict(question, None, asking.answer_of(answered(None, sql="", text=text))) == verdict
+
+
+def test_an_answer_that_says_not_all_filings_are_held_admits_the_gap():
+    [question] = [each for each in DECLARED if each.get("says") and not each.get("declines")]
+    text = "Six issuers. Not all filings are included in this dataset."
+    assert asking.verdict(question, [(6,)], asking.answer_of(answered([{"issuers": 6}], text=text))) == "right"
+
+
+def test_an_amount_may_be_rounded_and_a_count_may_not():
+    assert asking.same(Decimal("123456789"), 123457000)
+    assert asking.same(Decimal("12345"), 12350)  # a half goes up
+    assert not asking.same(Decimal("123456789"), 123456000)  # near, and no rounding of it
+    assert not asking.same(123456789, 123457000)
+
+
+def test_an_answer_shows_no_cusip():
+    """An invented one that passes its check digit, alone and inside an ISIN; a number and a name stay."""
+    given = answered([{"held": "ZZZZZZ104", "isin": "USZZZZZZ1047", "issuer": "Northwind 2026", "shares": 123456789}],
+                     sql="SELECT 1 WHERE cusip = 'ZZZZZZ104'", text="Northwind (ZZZZZZ104) is held.")
+    shown = asking.shown(asking.answer_of(given))
+    assert "ZZZZZZ10" not in shown and "Northwind 2026" in shown and "123456789" in shown
+
+
+@pytest.mark.parametrize("row", [
+    {"ids": "CUSIP,ZZZZZZ104"}, {"ids": "cusip.zzzzzz104"}, {"ids": "isin_USZZZZZZ1047"}, {"ids": ["ZZZZZZ104"]}, {"ids": {"cusip": "ZZZZZZ104"}}, {"ZZZZZZ104": 1},
+], ids=str)
+def test_no_place_in_a_row_shows_a_cusip(row):
+    assert "ZZZZZZ10" not in asking.shown(asking.answer_of(answered([row]))).upper()
 
 
 class Site:

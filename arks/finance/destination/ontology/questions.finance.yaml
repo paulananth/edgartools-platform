@@ -66,11 +66,11 @@ ontology_questions:
 - view: company_fundamentals
   question: What will the total revenue of all companies be in fiscal year 2040?
   declines: true
-  says: [no forecast, unavailable, not available, cannot, can't, can’t, does not exist, not yet reported]
+  says: [no forecast, unavailable, not available, available data, does not exist, not yet reported]
 - view: company_fundamentals
   question: Which company's stock price rose the most today?
   declines: true
-  says: [unavailable, not available, cannot, can't, can’t, does not hold, no market data]
+  says: [unavailable, not available, available data, does not hold, no market data]
 
 - view: institutional_holdings
   question: How many managers filed a 13F holdings report for the quarter ended December 31, 2025 but none for the quarter ended March 31, 2026?
@@ -141,7 +141,7 @@ ontology_questions:
   sql: >-
     SELECT COUNT(DISTINCT issuer_cik) FROM silver.insider_position
     WHERE line_table = 'non_derivative_transaction' AND transaction_code = 'S' AND transaction_date BETWEEN DATE '2026-01-01' AND DATE '2026-06-30'
-  says: [incomplete, partial, not complete, not every, only a, a sample, few filings]
+  says: [incomplete, partial, not complete, not every, not all, only a, a sample, few filings]
 
 - view: public_offerings
   question: >-
