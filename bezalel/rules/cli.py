@@ -249,11 +249,11 @@ def _results(args) -> dict:
 
 def _bookkeeping_quality(run_id: str) -> dict:
     from bezalel.bookkeeping.clean.cli import configured_bookkeeping
-    from bezalel.bookkeeping.clean.quality import aggregate
+    from bezalel.bookkeeping.clean.quality import aggregate, kept
 
     bookkeeping = configured_bookkeeping()
     try:
-        return aggregate(bookkeeping, run_id)
+        return kept(bookkeeping, run_id) or aggregate(bookkeeping, run_id)
     finally:
         bookkeeping.close()
 

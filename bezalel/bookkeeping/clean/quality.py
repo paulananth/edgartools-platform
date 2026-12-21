@@ -12,7 +12,7 @@ import json
 from datetime import datetime, timezone
 
 from . import storage
-from .config import Blocked
+from .config import Blocked, canonical
 
 QUALITY_CHECK = "silver.quality.evidence.v2"
 MDM_QUALITY_CHECK = "mdm.quality.evidence.v1"
@@ -84,6 +84,29 @@ def of_receipts(run_id: str, run: dict, silver: list[tuple[str, str, dict]],
         results += _mdm_summary(run_id, run, [(step, key, "1", receipt) for step, key, receipt in mdm])["results"]
     return {"status": "failed" if any(r["rows_failed"] for r in results) else "passed", "run_id": run_id,
             "results": results}
+
+
+def _kept_at(bookkeeping, run_id: str) -> str:
+    """Where a run whose loader did every step keeps its quality summary: beside its input manifest."""
+    return bookkeeping.status(run_id, limit=1)["run"]["submission"]["inputs"]["uri"].rpartition("/")[0] + "/quality.json"
+
+
+def keep(bookkeeping, run_id: str, summary: dict) -> None:
+    """Keep a run's quality summary, so the catalog can be told after the load without the units' receipts."""
+    bookkeeping.artifacts.put_bytes(_kept_at(bookkeeping, run_id), canonical(summary).encode())
+
+
+def kept(bookkeeping, run_id: str) -> dict | None:
+    """The quality summary the run kept, or none: a run worked by the unit keeps its receipts in Bookkeeping."""
+    try:
+        summary = json.loads(bookkeeping.artifacts.read(_kept_at(bookkeeping, run_id)))
+    except Blocked as unread:
+        if isinstance(unread.__cause__, FileNotFoundError) or type(unread.__cause__).__name__ == "NoSuchKey":
+            return None
+        raise
+    if summary.get("run_id") != run_id:
+        raise Blocked("A kept quality summary names another run")
+    return summary
 
 
 def _aggregate_silver(bookkeeping, run_id: str) -> dict:
