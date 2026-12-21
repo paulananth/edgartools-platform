@@ -25,16 +25,18 @@ def engine_of(source: str):
 
 
 def refusal(source: str, folder: Path, key: str) -> str | None:
-    """Why the source refuses this document, or None when it reads it."""
+    """Why the source refuses this document, or None when it reads it. One that is gone or in no folder it names is refused too."""
     from bezalel.mdm import raw_capture, read_units
     from bezalel.rules.source_engine import SourceRejected
 
     contract, engine = engine_of(source)
-    context = {name: read_units.fill(template, key) for name, template in (contract["pass"].get("context") or {}).items()}
     try:
+        context = {name: read_units.fill(template, key) for name, template in (contract["pass"].get("context") or {}).items()}
         engine.read(raw_capture.path(folder, key).read_bytes(), context=context)
     except SourceRejected as error:
         return str(error)
+    except (OSError, ValueError) as error:
+        return type(error).__name__
     return None
 
 
@@ -45,18 +47,25 @@ def documents(source: str, folder: Path) -> list[str]:
     return sorted(key for key in receipts if fnmatch.fnmatchcase(key, engine_of(source)[0]["pass"].get("files", "*")))
 
 
-def unchecked(source: str) -> str | None:
-    """Why this source's documents cannot be read one by one here, or None."""
-    from bezalel.rules import files
-
-    read = files.source(source).get("read") or {}
-    if "pass" not in files.source(source) or not read:
+def unchecked(contract: dict) -> str | None:
+    """Why a source's documents cannot be read one by one here, or None."""
+    read, taken = contract.get("read") or {}, contract.get("pass")
+    if not read or not taken:
         return "it declares no `read` and `pass` of its own"
     if read.get("stream") or read.get("format") not in ("xml", "json"):
         return "its files are read as a stream or a table, not one document at a time"
-    if "lookup" in str(read):
-        return "its reading needs lookups that a run supplies"
+    if "lookup" in str(read) or any(isinstance(each, dict) and "fact" in each for each in (taken.get("context") or {}).values()):
+        return "its reading needs what a run supplies"
     return None
+
+
+def refused(source: str, folder: Path) -> list[tuple[str, str]] | None:
+    """(document, why) for each one of a captured folder its source refuses; None when the source is not checked this way."""
+    from bezalel.rules import files
+
+    if unchecked(files.source(source)):
+        return None
+    return [(key, why) for key in documents(source, folder) if (why := refusal(source, folder, key))]
 
 
 def main(argv=None) -> int:
@@ -65,22 +74,28 @@ def main(argv=None) -> int:
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("folders", nargs="+", type=Path, metavar="FOLDER")
     args = parser.parse_args(argv)
-    if why := unchecked(args.source):
+    from bezalel.rules import files
+
+    if why := unchecked(files.source(args.source)):
         print(f"NOT CHECKED {args.source}: {why}")
         return 2
-    work = [(folder, key) for folder in args.folders for key in documents(args.source, folder)]
+    try:
+        work = [(folder, key) for folder in args.folders for key in documents(args.source, folder)]
+    except (OSError, ValueError, KeyError) as error:
+        print(f"NOT CHECKED {args.source}: a folder's receipts cannot be read ({type(error).__name__})")
+        return 2
     if not work:
         print(f"NOT CHECKED {args.source}: no document of it in these folders")
         return 2
-    refused = 0
+    count = 0
     with ProcessPoolExecutor(args.workers) as pool:
         found = pool.map(refusal, [args.source] * len(work), *zip(*work), chunksize=50)
         for (folder, key), why in zip(work, found):
             if why:
-                refused += 1
+                count += 1
                 print(f"REFUSED {folder.name}/{key}: {why}", flush=True)
-    print(f"{len(work) - refused} of {len(work)} documents read, {refused} refused")
-    return 1 if refused else 0
+    print(f"{len(work) - count} of {len(work)} documents read, {count} refused")
+    return 1 if count else 0
 
 
 if __name__ == "__main__":

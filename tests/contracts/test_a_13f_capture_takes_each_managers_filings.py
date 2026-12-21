@@ -77,6 +77,14 @@ def test_a_holdings_report_whose_table_cannot_be_had_is_counted_and_the_next_is_
     assert done["missing"] == 1
 
 
+def test_a_captured_day_says_how_many_of_its_reports_the_load_cannot_read(tmp_path, monkeypatch, capsys):
+    """The second table's last closing tag is missing, as one was filed."""
+    listings = {"9000001": listing("one.xml"), "9000004": listing("second.xml")}
+    done, written = day_of(tmp_path, monkeypatch, listings, {"one.xml": b"<informationTable></informationTable>", "second.xml": b"<informationTable>"})
+    assert (len(written), done["refused"]) == (2, 1)
+    assert "cik=9000004/accession=0009000004-26-000001/information_table.xml: malformed" in capsys.readouterr().err
+
+
 def test_a_report_that_lists_two_tables_stops_the_date_even_when_one_cannot_be_had(tmp_path, monkeypatch):
     listings = {"9000001": listing("one.xml", "two.xml"), "9000004": listing("second.xml")}
     with pytest.raises(ValueError, match="several files"):

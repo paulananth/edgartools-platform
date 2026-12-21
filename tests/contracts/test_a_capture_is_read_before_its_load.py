@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "skills/data-operations/scripts"))
+import capture_reads as reads  # noqa: E402
 
 
 def check(source, folder):
@@ -51,3 +53,22 @@ def test_a_capture_that_reads_whole_passes(tmp_path):
 def test_a_capture_not_checked_never_passes(tmp_path, source, documents):
     code, said = check(source, captured(tmp_path, documents))
     assert code == 2 and said[0].startswith("NOT CHECKED")
+
+
+def test_a_captured_document_that_is_gone_is_named_and_the_rest_are_read(tmp_path):
+    folder = captured(tmp_path, {"cik=1/accession=a/information_table.xml": CLOSED, "cik=2/accession=b/information_table.xml": CLOSED})
+    (tmp_path / "cik=1/accession=a/information_table.xml").unlink()
+    code, said = check("sec.thirteenf.securities", folder)
+    assert code == 1
+    assert "cik=1/accession=a/information_table.xml: FileNotFoundError" in said[0] and said[1] == "1 of 2 documents read, 1 refused"
+
+
+def test_a_folder_with_no_receipts_is_not_checked(tmp_path):
+    code, said = check("sec.thirteenf.securities", str(tmp_path))
+    assert code == 2 and said[0].startswith("NOT CHECKED")
+
+
+def test_a_source_whose_reading_takes_a_fact_of_the_run_is_not_checked():
+    """No one can give the fact here, so its documents are not read without it."""
+    contract = {"pass": {"context": {"period": {"fact": "period"}}}, "read": {"format": "json", "tables": {}}}
+    assert "run supplies" in reads.unchecked(contract)

@@ -44,7 +44,8 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   method or an unknown normalizer on today's `main` is a stale engine, not a data fault: rebuild, then run the gate again.
 - **Read the capture before its load.** `scripts/capture_reads.py --source <source> <capture folder>...` reads every document with the source's
   own contract and names each one refused; it reaches no store. One unreadable document stops the whole step, after everything before it was
-  loaded, so run this once a capture completes. Exit 0 is ready; 1 names what to settle first (capture that date again: the same bytes mean the
+  loaded, so the daily capture runs it on each day it completes (`refused` in the
+  day's line, the document on stderr); run it by hand for a capture made another way. Exit 0 is ready; 1 names what to settle first (capture that date again: the same bytes mean the
   provider filed it broken); 2 says the source is not checked this way, never that it passed.
 - **A load that ends at once after a reset has read a stale state file.** The state file's `chain store` line names the store and the database's
   generation; a file with an old marker, or none, is set aside (kept, renamed). A load that ran no subpipeline and printed `chain done` is the sign.
