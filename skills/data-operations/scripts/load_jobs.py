@@ -144,18 +144,30 @@ def held_deliveries(subpipeline: dict, name: str, entry: dict) -> list[tuple[str
     """An input's deliveries, by name: the input itself, or one a folder its pattern finds, named after that folder, with the
     facts and revision the folder states over the input's facts; the input's `revision` is a floor under each folder's own, raised when a rule change makes a delivery's records differ from what the store holds. `newest: true` takes the last folder by name alone, for
     folders that each replace the one before; `except` names folders a load leaves out (a captured folder is never edited, so a folder that
-    holds a defect is left out by name)."""
+    holds a defect is left out by name). `day_ranks_from: <revision>` is for a source of filings: see `ranked`."""
     if "folders" not in entry:
         return [(name, entry)]
     if {"folder", "capture_name"} & set(entry):
         raise ValueError(f"{subpipeline['name']}: input {name!r} names its folders by a pattern: a folder and a capture "
                          "name belong to one folder")
-    floor = entry.get("revision")
+    floor, from_here = entry.get("revision"), entry.get("day_ranks_from")
     return [(PurePosixPath(folder).name, {"folder": folder, "facts": {**(entry.get("facts") or {}), **stated.get("facts", {})},
-                                          **({"revision": max(stated.get("revision", floor), floor or 0)}
+                                          **({"revision": ranked(PurePosixPath(folder).name, stated.get("revision", floor), floor or 0, from_here)}
                                              if "revision" in stated or floor is not None else {})})
             for folder, stated in found(captures(), entry["folders"])[-1 if entry.get("newest") else 0:]
             if PurePosixPath(folder).name not in entry.get("except", ())]
+
+
+def ranked(name: str, stated: int, floor: int, day_ranks_from: int | None) -> int:
+    """A delivery's revision: what its capture states, or the floor above it. A folder that states `day_ranks_from` or later ranks by the
+    day in its name instead, then by its number: a filing is as old as its day, so an older day captured late stays below a newer one,
+    and two captures that start in one second share no rank."""
+    if day_ranks_from is None or stated < day_ranks_from:
+        return max(stated, floor)
+    day = re.fullmatch(r"daily-(\d{8})(?:-(\d+))?", name)
+    if not day:
+        raise ValueError(f"{name} names no day to rank by (daily-<yyyymmdd>)")
+    return capture_folders.revision(datetime.strptime(day[1], "%Y%m%d").replace(tzinfo=timezone.utc), int(day[2] or 1) - 1)
 
 
 @functools.cache

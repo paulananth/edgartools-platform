@@ -65,6 +65,9 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 - **"Contradictory publications" is read from the stored revisions, not by running again.** Count the source's records by their `revision`
   (`mdm.mastering_record`, the revision is a key of its `body`) with the reader login: a revision that already holds records whose content the
   current rules no longer produce is the one to raise above, in the delivery's `revision:` of `inputs.yaml`; a pattern input's `revision:` is a floor under every folder's own, so a later folder's higher revision stays higher.
+- **An older day captured late must not outrank a newer one.** A daily folder states its capture time as its revision. For a source whose documents
+  are filings, `day_ranks_from: <revision>` in its `inputs.yaml` ranks each folder captured from there on by the day in its name; a source whose
+  capture is the provider's state at that moment (a company's submissions) keeps the capture time.
 - **Diagnose a failed run from stored records only when needed.** Use the
   [reader duty](../data-platform/CONNECTIONS.md#database-connections-and-duties)
   for source-scoped shapes and counts, with a 60-second statement limit;
