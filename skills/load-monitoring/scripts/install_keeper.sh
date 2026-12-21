@@ -5,6 +5,8 @@
 #   bash skills/load-monitoring/scripts/install_keeper.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+common="$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)" || { echo "install_keeper.sh runs from a checkout" >&2; exit 2; }
+repo="$(dirname "$common")"   # the checkout this runs from, its main folder: a worktree may be deleted
 stack="$HOME/.local/share/edgartools/monitoring-stack"
 label=com.edgartools.monitor-when-loading
 plist="$HOME/Library/LaunchAgents/$label.plist"
@@ -22,7 +24,7 @@ cat > "$plist" <<PLIST
 <dict>
   <key>Label</key><string>$label</string>
   <key>ProgramArguments</key><array><string>$stack/bin/monitor-when-loading.sh</string></array>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string><key>HOME</key><string>$HOME</string></dict>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string><key>HOME</key><string>$HOME</string><key>REPO</key><string>$repo</string></dict>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>300</integer>
   <key>StandardOutPath</key><string>$HOME/.local/state/edgartools/monitor-when-loading.log</string>

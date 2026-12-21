@@ -26,7 +26,8 @@ A database's extensions hold relations every login can read. The sync skips each
 reads from the database, and the verifier fails while AutoOntology still lists one.
 Keep generic selection and verification helpers in this skill's `scripts/` or the application package; `infra/` only wires the deployment.
 
-**Where AutoOntology is, is given, never assumed.** `AUTO_ONTOLOGY_URL` is its web address, which every script here reads;
+**Where AutoOntology is, is given, never assumed.** `AUTO_ONTOLOGY_URL` is its web address for the feed, the MCP server and the semantic views; the verifier and
+the scope sign in at `APP_URL` in the `--auto-env` file, AutoOntology's own `.env`, so set both to the same instance;
 `AUTO_ONTOLOGY_DIR` is its checkout (the `.env` and compose files `catalog-services.sh` reads); `CATALOG_READER_ENV` is the
 private reader login file. A script that needs one and is not given it stops and names it.
 
@@ -69,8 +70,8 @@ The owner login is the hosted store's `owner.env` in the private configuration f
 another). The sync provisions the reader, recreates the web application and backend, saves the connection with the tables to skip
 ([catalog-scope.py](scripts/catalog-scope.py)), then recreates the ingestion service, which imports as it starts and removes the skipped tables it held.
 The tables to skip are fixed until the next sync: sync again when a database gains an extension, and after a `POST /ingest/delete`, which
-deletes the saved connection too, so the next import reads everything. The import samples every column again and clears the primary keys, so after a sync run `feed`, which clears the CUSIP samples, and [`semantic_views.py apply`](../semantic-views/SKILL.md#put-it-in-and-check-it). Set `CATALOG_SOURCES_CONFIG`, `CATALOG_READER_ENV` or `AUTO_ONTOLOGY_DIR` to select alternative private
-deployment paths. The owner file is used only by provisioning; AutoOntology receives only the dedicated reader URLs. The
+deletes the saved connection too, so the next import reads everything. The import samples every column again and clears the primary keys, so after a sync run `feed`, which clears the CUSIP samples, and [`semantic_views.py apply`](../semantic-views/SKILL.md#put-it-in-and-check-it). Set `CATALOG_SOURCES_CONFIG` to select another source list; `CATALOG_READER_ENV` and `AUTO_ONTOLOGY_DIR` are always
+given. The owner file is used only by provisioning; AutoOntology receives only the dedicated reader URLs. The
 sync recreates the three application containers with the existing images, preserving volumes, source stores and other
 containers. Check the configured database host port against the existing application Postgres container before running it. The import and the feed embed every text, so first prove the embedding model answers ([its check](../model-gateway/SKILL.md#serve-the-embedding-model-on-this-machine)).
 
@@ -176,7 +177,7 @@ Required keys: `AUTH_SECRET`, `APP_URL`, `AUTO_ONTOLOGY_ADMIN_EMAIL`, `AUTO_ONTO
 
 For a laptop, set `APP_URL` to `http://127.0.0.1:3000`. Do not publish that origin beyond localhost unless the operator asks for that exact exposure.
 
-Blank `CONNECTION_STRINGS` in `.env`, copied from the upstream example, before the first start; `sync-auto` writes the readers there. A placeholder sample database is not an approved source. Leave it empty until a scoped synthetic source, or a separately approved MDM, RDM, or Silver source, exists. Check host ports `3000`, `3001`, `3002`, `5050`, and `POSTGRES_PORT`, and the fixed container names, before Compose. Do not stop another stack to free them. Start and stop the sibling stack through `bash infra/scripts/catalog-services.sh start|stop`; set `AUTO_ONTOLOGY_DIR` only when the checkout is not the default sibling directory.
+Blank `CONNECTION_STRINGS` in `.env`, copied from the upstream example, before the first start; `sync-auto` writes the readers there. A placeholder sample database is not an approved source. Leave it empty until a scoped synthetic source, or a separately approved MDM, RDM, or Silver source, exists. Check host ports `3000`, `3001`, `3002`, `5050`, and `POSTGRES_PORT`, and the fixed container names, before Compose. Do not stop another stack to free them. Start and stop the sibling stack through `bash infra/scripts/catalog-services.sh start|stop`, with `AUTO_ONTOLOGY_DIR` set to its checkout wherever it is.
 
 
 ## Initialize (preserve by default)
