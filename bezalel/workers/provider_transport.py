@@ -90,7 +90,7 @@ def fetch(url: str, identity: str, *, max_bytes: int | None, requests_per_second
                 if absent_ok and response.status_code == 404:
                     return Response(404, b'', None, None)
                 if response.status_code not in ((200, 304) if method == 'GET' else (200,)):
-                    raise ValueError('Provider did not return 200 or conditional 304')
+                    raise ValueError(f'Provider answered {response.status_code}, not 200 or a conditional 304')
                 found_etag = validator(response.headers.get('etag'))
                 modified = validator(response.headers.get('last-modified'))
                 if response.status_code == 304:
