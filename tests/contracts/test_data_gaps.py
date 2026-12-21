@@ -191,3 +191,9 @@ def test_a_place_that_cannot_be_listed_is_not_measured_and_is_never_read_as_empt
         held, unlisted = gaps.listed(every)
     assert held == {"here": {"ward/daily-*": ["ward/daily-20261130"]}}
     assert unlisted == [{"kind": "not measured", "name": "captures in there (PermissionError)", "missing": 0}]
+
+
+def test_a_folder_is_not_called_missing_everywhere_while_a_place_is_unlisted():
+    inputs, held = {"ward/daily-*": {"nurse"}}, {"here": {"ward/daily-*": []}}
+    assert gaps.folder_gaps(inputs, held, every_place=False) == []
+    assert [each["kind"] for each in gaps.folder_gaps(inputs, held, every_place=True)] == ["no captured folder"]

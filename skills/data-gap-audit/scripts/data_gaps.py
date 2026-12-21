@@ -89,12 +89,12 @@ def listed(every):
     return held, unlisted
 
 
-def folder_gaps(inputs, held):
-    """inputs {folder or pattern: the sources that read it}, held {place: {folder or pattern: its complete folders}}: what no place holds, and what each place lacks, by delivery."""
+def folder_gaps(inputs, held, every_place=True):
+    """inputs {folder or pattern: the sources that read it}, held {place: {folder or pattern: its complete folders}}: what no place holds, said only when every place was listed, and what each place lacks, by delivery."""
     found, lacking = [], {}
     for named, sources in sorted(inputs.items()):
         every = {folder for each in held.values() for folder in each[named]}
-        if not every:
+        if not every and every_place:
             found.append({"kind": "no captured folder", "name": f"{named} ({', '.join(sorted(sources))})", "missing": 1})
         for place, each in held.items():
             for folder in every - set(each[named]):
@@ -271,7 +271,7 @@ def main(argv=None):
             joins, unmeasured = joined(pairs, list(pool.map(lambda each: measured(semantic, engine, args.schema, each), pairs)))
             found = unmeasured + [each for made in pool.map(lambda each: counted(engine, each), measures(args.schema, views.load(), datasets, joins)) for each in made]
         held, unlisted = listed(held)
-        found += unlisted + (folder_gaps(inputs, held) if held else [])
+        found += unlisted + (folder_gaps(inputs, held, not unlisted) if held else [])
         found += unread_inputs(declared_inputs, files.combined(files.ROOT / "load-jobs.yaml")["subpipelines"])
         if args.ask:
             site = feed.Site(args.ask, os.environ["AUTO_ONTOLOGY_TOKEN"])
