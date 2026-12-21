@@ -283,3 +283,58 @@ def test_each_declared_view_reads_only_certified_silver_and_no_masked_column():
         assert silver - {"master_binding"} <= certified  # the binding is the engine's own table
         texts = " ".join([view["sql"], *(metric["sql"] for metric in view["metrics"].values())])
         assert not [column for table, column in masked if table in silver and re.search(rf"\b{column}\b", texts, re.IGNORECASE)]
+
+
+def ossie_zip(**documents):
+    made = __import__("io").BytesIO()
+    with __import__("zipfile").ZipFile(made, "w") as archive:
+        for name, text in documents.items():
+            archive.writestr(name, text)
+    return made.getvalue()
+
+
+def test_the_ossie_export_is_written_as_the_snapshot_and_replaces_the_one_before(tmp_path):
+    (tmp_path / "semantic_model.yaml").write_text("version: old\n")
+    written = views.snapshot(ossie_zip(**{"semantic_model.yaml": "version: 0.3.0.dev0\n", "ontology.yaml": "o: 1\n",
+                                          "mapping.yaml": "m: 1\n"}), tmp_path)
+    assert sorted(path.name for path in written) == ["mapping.yaml", "ontology.yaml", "semantic_model.yaml"]
+    assert (tmp_path / "semantic_model.yaml").read_text() == "version: 0.3.0.dev0\n"
+
+
+@pytest.mark.parametrize("name", ["../outside.yaml", "nested/semantic_model.yaml", "semantic_model.json"])
+def test_an_export_member_that_is_not_a_document_of_the_folder_is_refused_and_nothing_is_written(tmp_path, name):
+    with pytest.raises(SystemExit, match="not one Ossie document"):
+        views.snapshot(ossie_zip(**{"semantic_model.yaml": "v: 1\n", name: "x\n"}), tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(("answer", "why"), [(b"<html>sign in</html>", "not an Ossie export"),
+                                             (ossie_zip(**{"semantic_model.yaml": "v: 1\n"}), "lacks ontology.yaml, mapping.yaml")])
+def test_an_answer_that_is_not_the_whole_ossie_export_is_refused_and_nothing_is_written(tmp_path, answer, why):
+    with pytest.raises(SystemExit, match=why):
+        views.snapshot(answer, tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+class Refusing:
+    """A site whose export answers one HTTP error with the given body; it keeps the request it was sent."""
+
+    def __init__(self, body):
+        self.url, self.headers, self.body, self.sent = "http://127.0.0.1:1", {"Origin": "http://127.0.0.1:1"}, body, []
+
+    @property
+    def opener(self):
+        return self
+
+    def open(self, request, timeout):
+        self.sent.append(request)
+        raise __import__("urllib.error").error.HTTPError(request.full_url, 422, "Unprocessable", {}, __import__("io").BytesIO(self.body))
+
+
+@pytest.mark.parametrize(("body", "said"), [(b'{"detail": "Cannot express this model"}', "Cannot express this model"),
+                                            (b"<html>gateway</html>", "HTTP 422"), (b'{"detail": [{"loc": ["body"]}]}', "HTTP 422")])
+def test_a_refused_export_names_autoontologys_reason_or_only_its_status(body, said):
+    site = Refusing(body)
+    with pytest.raises(SystemExit, match=f"not exported as Ossie: {said}$"):
+        views.exported(site)
+    assert site.sent[0].get_header("Origin") == "http://127.0.0.1:1"

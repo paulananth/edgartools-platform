@@ -17,12 +17,16 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import importlib.util
+import io
 import itertools
 import json
 import os
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
+import zipfile
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -261,6 +265,48 @@ def backup(env, container):
     return path
 
 
+OSSIE_EXPORT = ("semantic_model.yaml", "ontology.yaml", "mapping.yaml")
+
+
+def snapshot(answer, folder):
+    """Writes AutoOntology's Ossie export (a zip of its three documents) into the folder, each over the one before. An answer that is
+    not that zip, lacks a document or holds anything else stops it before anything is written; each document is written whole, to a
+    file beside it first, so a failure leaves the one before."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(answer)) as archive:
+            documents = {name: archive.read(name) for name in archive.namelist()}
+    except zipfile.BadZipFile:
+        sys.exit("AutoOntology's answer is not an Ossie export")
+    if other := sorted(set(documents) - set(OSSIE_EXPORT)):
+        sys.exit(f"AutoOntology's export holds {', '.join(other)}: a member is not one Ossie document")
+    if lacking := [name for name in OSSIE_EXPORT if name not in documents]:
+        sys.exit(f"AutoOntology's export lacks {', '.join(lacking)}")
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in OSSIE_EXPORT:
+        part = folder / f".{name}.part"
+        part.write_bytes(documents[name])
+        part.replace(folder / name)
+    return [folder / name for name in OSSIE_EXPORT]
+
+
+def exported(site):
+    """AutoOntology's model as Apache Ossie, with its terms as an ontology and their mapping: the zip its export answers. Sent through
+    the feed's site, which follows no redirect, so the token goes to the address given and nowhere else."""
+    request = urllib.request.Request(f"{site.url}/api/model/export", json.dumps({"format": "ossie", "include_ontology": True}).encode(),
+                                     {**site.headers, "Content-Type": "application/json"}, method="POST")
+    try:
+        with site.opener.open(request, timeout=300) as answer:
+            return answer.read()
+    except urllib.error.HTTPError as error:
+        try:
+            why = json.loads(error.read() or b"{}").get("detail") if error.code == 422 else None
+        except (ValueError, AttributeError):
+            why = None
+        sys.exit(f"AutoOntology's model was not exported as Ossie: {why if isinstance(why, str) else f'HTTP {error.code}'}")
+    except (OSError, ValueError) as error:
+        sys.exit(f"AutoOntology's model was not exported as Ossie ({type(error).__name__})")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("check", "apply", "save"))
@@ -269,6 +315,7 @@ def main(argv=None):
     parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     parser.add_argument("--container", default="postgres", help="The container of AutoOntology's own database")
+    parser.add_argument("--snapshot", type=Path, help="save: the folder AutoOntology's Ossie export is written into")
     args = parser.parse_args(argv)
     if not args.url:
         parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
@@ -280,6 +327,11 @@ def main(argv=None):
         env = readers.load_env(args.auto_env.expanduser())
         if args.command == "save":
             print(f"Saved: {backup(env, args.container)}")
+            if args.snapshot:
+                if not feed.TOKEN.exists():
+                    sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+                for path in snapshot(exported(feed.Site(args.url, feed.TOKEN.read_text().strip())), args.snapshot):
+                    print(f"Written: {path}")
             return 0
         [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
