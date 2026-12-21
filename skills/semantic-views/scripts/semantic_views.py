@@ -29,7 +29,7 @@ import urllib.request
 import zipfile
 from datetime import datetime
 from decimal import Decimal
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import sqlalchemy as sa
 
@@ -265,30 +265,44 @@ def backup(env, container):
     return path
 
 
+OSSIE_EXPORT = ("semantic_model.yaml", "ontology.yaml", "mapping.yaml")
+
+
 def snapshot(answer, folder):
-    """Writes AutoOntology's Ossie export (a zip of its documents) into the folder, each over the one before; a member that is not one
-    Ossie document of the folder (a path, or not YAML) stops it before anything is written."""
-    with zipfile.ZipFile(io.BytesIO(answer)) as archive:
-        names = archive.namelist()
-        if any(PurePosixPath(name).name != name or not name.endswith(".yaml") for name in names):
-            sys.exit(f"AutoOntology's export holds {', '.join(names)}: a member is not one Ossie document")
-        documents = {name: archive.read(name) for name in names}
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, body in documents.items():
-        (folder / name).write_bytes(body)
-    return [folder / name for name in documents]
-
-
-def exported(url, token):
-    """AutoOntology's model as Apache Ossie, with its terms as an ontology and their mapping: the zip its export answers."""
-    request = urllib.request.Request(f"{url}/api/model/export", json.dumps({"format": "ossie", "include_ontology": True}).encode(),
-                                     {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}, method="POST")
+    """Writes AutoOntology's Ossie export (a zip of its three documents) into the folder, each over the one before. An answer that is
+    not that zip, lacks a document or holds anything else stops it before anything is written; each document is written whole, to a
+    file beside it first, so a failure leaves the one before."""
     try:
-        with urllib.request.urlopen(request, timeout=300) as answer:
+        with zipfile.ZipFile(io.BytesIO(answer)) as archive:
+            documents = {name: archive.read(name) for name in archive.namelist()}
+    except zipfile.BadZipFile:
+        sys.exit("AutoOntology's answer is not an Ossie export")
+    if other := sorted(set(documents) - set(OSSIE_EXPORT)):
+        sys.exit(f"AutoOntology's export holds {', '.join(other)}: a member is not one Ossie document")
+    if lacking := [name for name in OSSIE_EXPORT if name not in documents]:
+        sys.exit(f"AutoOntology's export lacks {', '.join(lacking)}")
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in OSSIE_EXPORT:
+        part = folder / f".{name}.part"
+        part.write_bytes(documents[name])
+        part.replace(folder / name)
+    return [folder / name for name in OSSIE_EXPORT]
+
+
+def exported(site):
+    """AutoOntology's model as Apache Ossie, with its terms as an ontology and their mapping: the zip its export answers. Sent through
+    the feed's site, which follows no redirect, so the token goes to the address given and nowhere else."""
+    request = urllib.request.Request(f"{site.url}/api/model/export", json.dumps({"format": "ossie", "include_ontology": True}).encode(),
+                                     {**site.headers, "Content-Type": "application/json"}, method="POST")
+    try:
+        with site.opener.open(request, timeout=300) as answer:
             return answer.read()
     except urllib.error.HTTPError as error:
-        why = (json.loads(error.read() or b"{}").get("detail") if error.code == 422 else None) or f"HTTP {error.code}"
-        sys.exit(f"AutoOntology's model was not exported as Ossie: {why}")
+        try:
+            why = json.loads(error.read() or b"{}").get("detail") if error.code == 422 else None
+        except (ValueError, AttributeError):
+            why = None
+        sys.exit(f"AutoOntology's model was not exported as Ossie: {why if isinstance(why, str) else f'HTTP {error.code}'}")
     except (OSError, ValueError) as error:
         sys.exit(f"AutoOntology's model was not exported as Ossie ({type(error).__name__})")
 
@@ -316,7 +330,7 @@ def main(argv=None):
             if args.snapshot:
                 if not feed.TOKEN.exists():
                     sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
-                for path in snapshot(exported(args.url.rstrip("/"), feed.TOKEN.read_text().strip()), args.snapshot):
+                for path in snapshot(exported(feed.Site(args.url, feed.TOKEN.read_text().strip())), args.snapshot):
                     print(f"Written: {path}")
             return 0
         [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
