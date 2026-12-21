@@ -4,6 +4,7 @@
 import argparse
 import importlib.util
 import json
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -42,12 +43,24 @@ LEFT_OVER = {
 }
 
 
-def left_over(cur, remove=False):
-    """How many generated terms and column attributes belong to no table AutoOntology still holds. Deleting a table leaves them, and
-    no route of AutoOntology deletes them after it; they still take places in a question's search. A term a
-    person certified or imported, or that a SQL attribute uses, is never one, nor is an attribute saved with no table. `remove` deletes them and their
-    search rows."""
+def reads_outside(expression, stores):
+    """Whether a statement reads a relation of a schema that is not one of the stores."""
+    return any(schema not in stores for schema in re.findall(r'\b(?:FROM|JOIN)\s+"?(\w+)"?\.', expression or "", re.IGNORECASE))
+
+
+def left_over(cur, stores=None, remove=False):
+    """How many generated terms, column attributes and SQL attributes belong to nothing AutoOntology can still read: a term or column
+    attribute of no table it holds, and, given the stores, a generated SQL attribute whose statement reads outside them. Deleting a table
+    leaves them, and no route of AutoOntology deletes them after it; they still take places in a question's search. A term a person
+    certified or imported, or that a SQL attribute uses, is never one, nor is an attribute saved with no table, nor a SQL attribute a person
+    wrote or certified. `remove` deletes them and their search rows, the SQL attributes first, so a term only they used goes too."""
     found = []
+    if stores is not None:
+        cur.execute("SELECT id, expression FROM sql_attribute WHERE source <> 'manual' AND NOT certified")
+        found += [one for one, expression in cur.fetchall() if reads_outside(expression, stores)]
+        if remove:
+            cur.execute("DELETE FROM sql_attribute__term WHERE attribute_id = ANY(%s)", (found,))
+            cur.execute("DELETE FROM sql_attribute WHERE id = ANY(%s)", (found,))
     for table, alone in LEFT_OVER.items():
         cur.execute(f"{'DELETE' if remove else 'SELECT id'} FROM {table} o WHERE {alone}{' RETURNING id' if remove else ''}")
         found += [row[0] for row in cur.fetchall()]
@@ -56,14 +69,14 @@ def left_over(cur, remove=False):
     return len(found)
 
 
-def remove_left_over(cur, running):
+def remove_left_over(cur, running, stores=None):
     """Remove what is left over while no compilation can add a term. The lock holds back every write of a term until this transaction
     ends; `running` alone is not enough, since AutoOntology also answers "not running" when it cannot reach the service that compiles."""
     cur.execute("SET LOCAL lock_timeout = '5s'")  # other writes queue behind a waiting lock
     cur.execute("LOCK TABLE term IN SHARE ROW EXCLUSIVE MODE")
     if running():
         raise ValueError("Wait for the semantic compilation to end")
-    return left_over(cur, remove=True)
+    return left_over(cur, stores, remove=True)
 
 
 def unconnected(running, approved):
@@ -104,7 +117,7 @@ def main():
     )
     parser.add_argument("--enable-compilation", action="store_true")
     parser.add_argument("--remove-left-over", action="store_true",
-                        help="Delete the terms and attributes that deleted tables left in AutoOntology's own database")
+                        help="Delete the terms and attributes left in AutoOntology's own database by deleted tables, and generated SQL attributes that read outside the stores")
     args = parser.parse_args()
     try:
         env = readers.load_env(args.auto_env.expanduser())
@@ -132,6 +145,7 @@ def main():
                 "Consumer catalog contains sources outside the approved scope"
             )
         confirmed = True
+        every_store = {store for source in json.loads(args.config.read_text())["sources"] for store in source["stores"]}
         for key, url in sorted(sources.items()):
             if not key.endswith("_DATABASE_URL"):
                 continue
@@ -170,9 +184,9 @@ def main():
             if args.remove_left_over:
                 if not confirmed:
                     raise ValueError("Confirm the catalog before removing what is left over")
-                removed = remove_left_over(cur, lambda: call("/api/semantic-compilation/status").get("running"))
+                removed = remove_left_over(cur, lambda: call("/api/semantic-compilation/status").get("running"), every_store)
                 print(json.dumps({"left_over_removed": removed}))
-            left = left_over(cur)
+            left = left_over(cur, every_store)
         confirmed = confirmed and not left
         print(json.dumps({"left_over": left}), flush=True)
         if args.enable_compilation:
