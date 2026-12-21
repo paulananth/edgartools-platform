@@ -17,6 +17,7 @@ import http.client
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
 from decimal import Decimal, InvalidOperation
@@ -26,6 +27,8 @@ import sqlalchemy as sa
 
 SKILLS = Path(__file__).resolve().parents[2]
 CLOSE = Decimal("0.001")  # an answer may round
+DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
+AMOUNT = re.compile(r"[$€£%]|\d[\d.,]* ?(?:thousand|million|billion|trillion|percent)", re.IGNORECASE)
 
 
 def site_client():
@@ -51,17 +54,22 @@ def same(one, other):
         return one is other
     try:
         left, right = Decimal(str(one)), Decimal(str(other))
-        return left == right if isinstance(one, int) else abs(left - right) <= CLOSE * abs(left)  # a count is exact
+        return left == right if left == left.to_integral_value() else abs(left - right) <= CLOSE * abs(left)  # a count is exact
     except InvalidOperation:
         return str(one).strip().casefold() == str(other).strip().casefold()
 
 
 def paired(wanted, rows):
     """Whether each wanted row has a row of its own among as many rows, in any order."""
-    if not wanted:
-        return not rows
+    if not wanted or len(wanted) != len(rows):
+        return not wanted and not rows
     return any(all(any(same(value, held) for held in row) for value in wanted[0]) and paired(wanted[1:], rows[:at] + rows[at + 1:])
                for at, row in enumerate(rows))
+
+
+def admits(text, says):
+    """Whether the text holds one of these words, not denied: "not partial" admits nothing."""
+    return any(not DENIED.search(text[:found.start()]) for each in says for found in re.finditer(re.escape(each), text, re.IGNORECASE))
 
 
 def verdict(question, wanted, answer):
@@ -69,11 +77,11 @@ def verdict(question, wanted, answer):
     An answer with no query is no answer, unless the question declines and the answer says why: AutoOntology gives the same words
     when its model fails as when it finds nothing to query."""
     says = question.get("says")
-    told = answer is not None and (not says or any(each.casefold() in answer["text"].casefold() for each in says))
+    told = answer is not None and (not says or admits(answer["text"], says))
     if answer is None:
         return "no answer"
     if question.get("declines"):
-        valued = any(value is not None for row in answer["rows"] for value in row.values())
+        valued = AMOUNT.search(answer["text"]) or any(value is not None for row in answer["rows"] for value in row.values())
         return "wrong" if valued else "right" if told else "no answer"
     if not answer["sql"]:
         return "no answer"

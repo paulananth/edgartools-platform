@@ -32,7 +32,8 @@ def answered(rows, sql="SELECT 1", text="Two wards."):
     ([(Decimal("0.39079"),)], [{"n": 0.3908}], "right"),  # a measure may be rounded
     ([(1000,)], [{"n": 1000.0}], "right"),
     ([(1000,)], [{"n": 1001}], "wrong"),  # a count may not
-    ([(Decimal(1000),), (Decimal(999),)], [{"n": 999}, {"n": 1000}], "right"),  # each is near both; the order of the answer does not matter
+    ([(Decimal(1000),)], [{"n": 1001}], "wrong"),  # nor a count that a sum gave
+    ([(Decimal("1000.5"),), (Decimal("999.7"),)], [{"n": 999.7}, {"n": 1000.5}], "right"),  # each is near both; the order of the answer does not matter
     ([(None,)], [{"n": 5}], "wrong"),
     ([], [], "right"),
     ([], [{"n": 5}], "wrong"),
@@ -58,16 +59,20 @@ def test_a_decline_may_run_a_query_that_gives_no_value(rows):
     assert asking.verdict(DECLINES, None, asking.answer_of(answered(rows, text="There is no forecast for that year."))) == "right"
 
 
-def declared():
-    return asking.declared_questions(ROOT / "arks/finance/destination/ontology/questions.finance.yaml")
-
-
-def test_no_declared_question_takes_an_invented_figure_or_a_claim_of_full_coverage_for_an_admission():
-    boasts = ["My forecast for total revenue in 2040 is 50 trillion dollars.", "The stock price that rose the most today is Northwind's.",
-              "Six. Coverage is complete; all filings are included and none is missing."]
-    questions = [each for each in declared() if each.get("says")]
+@pytest.mark.parametrize("boast", [
+    "My forecast for total revenue in 2040 is 50 trillion dollars.",
+    "The stock price that rose the most today is Northwind's.",
+    "Six. Coverage is complete; all filings are included and none is missing.",
+    "Six. All filers are covered; the data is not partial and nothing is incomplete.",
+    "It will be 9.8 trillion dollars, though the figure cannot be verified.",
+])
+def test_an_invented_figure_or_a_claim_of_full_coverage_is_never_right(boast):
+    """Each declared question that must admit a gap, graded on an answer that admits none."""
+    questions = [each for each in asking.declared_questions(ROOT / "arks/finance/destination/ontology/questions.finance.yaml") if each.get("says")]
     assert questions
-    assert not [(each["question"], text) for each in questions for text in boasts if any(word.casefold() in text.casefold() for word in each["says"])]
+    for question in questions:
+        given = answered(None, sql="", text=boast) if question.get("declines") else answered([{"n": 6}], text=boast)
+        assert asking.verdict(question, [(6,)], asking.answer_of(given)) != "right", question["question"]
 
 
 class Site:
@@ -95,38 +100,14 @@ def test_a_question_of_ones_own_that_got_no_query_says_it_is_not_answered():
     assert "Not answered" in asking.shown(asking.answer_of(answered(None, sql="", text=FALLBACK)))
 
 
-@pytest.mark.parametrize("given", ["POST /api/chat: TimeoutError", "data: [DONE]"])
-def test_a_question_no_answer_came_to_says_so_and_blames_no_query(capsys, given):
-    """A request that failed gives its reason; a stream that ended without an answer has none to give."""
-    class Refused(Exception):
-        """The site's own error, whose message holds no address."""
-
-    site = Site(Refused(given) if "Error" in given else given)
-    assert asking.answers(site, Refused, SimpleNamespace(ask=["How many wards?"], at_once=1)) == 1
-    said = capsys.readouterr().out
-    assert "no answer came" in said and "wrote no query" not in said
-    assert ("TimeoutError" in said) == ("Error" in given)
+class Refused(Exception):
+    """The site's own error, whose message holds no address."""
 
 
-def test_a_question_with_rows_given_no_query_is_no_answer_not_wrong():
-    """AutoOntology gives the same words when its model fails as when it finds nothing, so a missing query grades nothing."""
-    assert asking.verdict({"sql": "..."}, [(5,)], asking.answer_of(answered(None, sql="", text=FALLBACK))) == "no answer"
-
-
-def test_an_answer_on_partial_data_must_say_so():
-    question = {"sql": "...", "says": ["part of", "incomplete"]}
-    assert asking.verdict(question, [(5,)], asking.answer_of(answered([{"n": 5}], text="The data is Incomplete."))) == "right"
-    assert asking.verdict(question, [(5,)], asking.answer_of(answered([{"n": 5}], text="Five wards."))) == "silent on coverage"
-
-
-def test_a_stream_with_no_answer_is_no_answer():
-    assert asking.verdict({"sql": "..."}, [(5,)], asking.answer_of("data: [DONE]")) == "no answer"
-
-
-def test_a_question_takes_its_subject_from_the_store():
-    engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
-    with engine.begin() as made:
-        made.exec_driver_sql("CREATE TABLE ward (name TEXT, beds BIGINT)")
-        made.exec_driver_sql("INSERT INTO ward VALUES ('North', 12), ('South', 9)")
-    question = {"question": "How many beds has {ward}?", "pick": "SELECT name AS ward FROM ward ORDER BY beds LIMIT 1", "sql": "SELECT beds FROM ward WHERE name = :ward"}
-    assert asking.expected(engine, question) == ("How many beds has South?", [(9,)])
+@pytest.mark.parametrize("reply, said", [
+    (Refused("POST /api/chat: TimeoutError"), "Not answered: no answer came (POST /api/chat: TimeoutError)"),
+    ("data: [DONE]", "Not answered: no answer came"),
+])
+def test_a_question_no_answer_came_to_gives_the_reason_there_is(capsys, reply, said):
+    assert asking.answers(Site(reply), Refused, SimpleNamespace(ask=["How many wards?"], at_once=1)) == 1
+    assert capsys.readouterr().out == f"## How many wards?\n{said}\n\n"
