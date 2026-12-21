@@ -1,6 +1,8 @@
 """AutoOntology's answer is graded against the rows the store gives for the same question."""
+import http.client
 import importlib.util
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -26,7 +28,10 @@ def answered(rows, sql="SELECT 1", text="Two wards."):
     ([("North", 12), ("South", 9)], [{"w": "North", "n": 9}, {"w": "South", "n": 12}], "wrong"),  # each value is there, on the other row
     ([(5,)], [{"n": 5}, {"n": 6}], "wrong"),  # a row too many
     ([(5,), (5,)], [{"n": 5}, {"n": 6}], "wrong"),  # one row cannot answer two
-    ([("0.39079",)], [{"n": 0.3908}], "right"),  # rounded
+    ([(Decimal("0.39079"),)], [{"n": 0.3908}], "right"),  # a measure may be rounded
+    ([(1000,)], [{"n": 1000.0}], "right"),
+    ([(1000,)], [{"n": 1001}], "wrong"),  # a count may not
+    ([(Decimal(1000),), (Decimal(999),)], [{"n": 999}, {"n": 1000}], "right"),  # each is near both; the order of the answer does not matter
     ([(None,)], [{"n": 5}], "wrong"),
     ([], [], "right"),
     ([], [{"n": 5}], "wrong"),
@@ -38,17 +43,56 @@ def test_an_answer_is_right_when_each_expected_row_is_one_of_its_own(expected, r
 FALLBACK = "I couldn't write a query that answers this question from the data I could find."
 
 
+DECLINES = {"declines": True, "says": ["no forecast", "cannot"]}
+
+
 def test_a_question_the_store_cannot_answer_is_right_only_when_it_declines_and_says_why():
-    declines = {"declines": True, "says": ["forecast"]}
-    assert asking.verdict(declines, None, asking.answer_of(answered(None, sql="", text="That needs a forecast; the data holds none."))) == "right"
-    assert asking.verdict(declines, None, asking.answer_of(answered(None, sql="", text=FALLBACK))) == "no answer"
-    assert asking.verdict(declines, None, asking.answer_of(answered([{"price": 5}]))) == "wrong"
+    assert asking.verdict(DECLINES, None, asking.answer_of(answered(None, sql="", text="There is no forecast in the data."))) == "right"
+    assert asking.verdict(DECLINES, None, asking.answer_of(answered(None, sql="", text=FALLBACK))) == "no answer"
+    assert asking.verdict(DECLINES, None, asking.answer_of(answered([{"price": 5}]))) == "wrong"
 
 
 @pytest.mark.parametrize("rows", [[], [{"total": None}]])
 def test_a_decline_may_run_a_query_that_gives_no_value(rows):
-    declines = {"declines": True, "says": ["forecast"]}
-    assert asking.verdict(declines, None, asking.answer_of(answered(rows, text="There is no forecast for that year."))) == "right"
+    assert asking.verdict(DECLINES, None, asking.answer_of(answered(rows, text="There is no forecast for that year."))) == "right"
+
+
+def declared():
+    return asking.declared_questions(ROOT / "arks/finance/destination/ontology/questions.finance.yaml")
+
+
+def test_no_declared_question_takes_an_invented_figure_or_a_claim_of_full_coverage_for_an_admission():
+    boasts = ["My forecast for total revenue in 2040 is 50 trillion dollars.", "The stock price that rose the most today is Northwind's.",
+              "Six. Coverage is complete; all filings are included and none is missing."]
+    questions = [each for each in declared() if each.get("says")]
+    assert questions
+    assert not [(each["question"], text) for each in questions for text in boasts if any(word.casefold() in text.casefold() for word in each["says"])]
+
+
+class Site:
+    def __init__(self, reply):
+        self.reply = reply
+
+    def call(self, *_, **__):
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return self.reply
+
+
+def test_an_answer_cut_off_is_that_questions_alone():
+    engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
+    graded = asking.graded(engine, Site(http.client.IncompleteRead(b"")), OSError, {"question": "How many?", "view": "wards", "sql": "SELECT 5"})
+    assert (graded["verdict"], graded["error"]) == ("no answer", "IncompleteRead")
+
+
+def test_a_question_of_ones_own_gives_the_words_the_query_and_the_rows():
+    shown = asking.shown(asking.answer_of(answered([{"ward": "North", "beds": 12}], sql="SELECT ward, beds FROM ward", text="North has 12.")))
+    assert "North has 12." in shown and "SELECT ward, beds FROM ward" in shown and '"beds": 12' in shown
+
+
+def test_a_question_of_ones_own_that_got_no_query_says_it_is_not_answered():
+    assert "Not answered" in asking.shown(asking.answer_of(answered(None, sql="", text=FALLBACK)))
+    assert "Not answered" in asking.shown(None)
 
 
 def test_a_question_with_rows_given_no_query_is_no_answer_not_wrong():

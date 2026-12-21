@@ -31,6 +31,9 @@ never copies a rule, since copies drift (ticket 63, 2026-11-03; ticket 213).
 
 ## Skills and guides: when to open each
 
+- **Any question about the data** (a figure, a list, a comparison): ask AutoOntology first, never hand-written SQL first
+  (operator, 2026-12-21: "use auto ontology for any question answering make it a rule"):
+  [auto-ontology-product-query](skills/auto-ontology-product-query/SKILL.md).
 - **Before any AWS, Snowflake, Terraform, image or deploy command**:
   [aws-snowflake-operations](skills/aws-snowflake-operations/SKILL.md) (the one
   live AWS account, the hosted MDM store and the deploy recipes).

@@ -1,9 +1,28 @@
 ---
 name: auto-ontology-product-query
-description: Builds and qualifies business-question workflows in NVIDIA AutoOntology Chat/MCP from one or more Rules-derived data products. Use when creating a product-scoped query experience, question set, or business-answer workflow.
+description: Answers any question about the data (companies, funds, holdings, insiders, offerings, families) by asking AutoOntology, and grades it on declared questions. Use whenever a question needs a figure, a list or a comparison from the platform's data, or when creating a product-scoped query experience or question set.
 ---
 
 # AutoOntology product query interface
+
+## Ask it a question
+
+Every question about the data goes to AutoOntology, whoever asks it. From a checkout, with `AUTO_ONTOLOGY_URL` set:
+
+```sh
+PYTHONPATH=. uv run python <this skill's folder>/scripts/ask_questions.py --ask "<question>" [--ask "<another>"]
+```
+
+1. **Ask a whole question.** Name the measure, the population, the period and the currency, and how many rows are wanted: "Which ten
+   companies ... in fiscal year ...". Put independent questions in one command; it asks them side by side.
+2. **Read the query before the answer.** Check that its filters, period, joins and grain are the question's. A figure whose query asks
+   something else is not an answer: ask again with the missing word.
+3. **Report the answer with what it rests on**: the figure, the period, and what the data lacks. Never show a CUSIP.
+4. **When it is not answered or its query is wrong**, say so, then answer from the store as the read-only login, name that as the
+   source, and fix the cause: a view, a definition or a join in [semantic-views](../semantic-views/SKILL.md), or a declared question here.
+   "Not answered" with a 429 in AutoOntology's log is a usage limit of its model: wait, or ask later.
+
+SQL written by hand checks an answer or replaces a failed one; it never comes first.
 
 ## Interface contract
 
@@ -39,14 +58,14 @@ the SQL whose rows are the right answer, computed from the store at run time. A 
 with `pick`, so no record value is written down; `says` lists words of which the answer must hold one (what its data lacks, or why a
 `declines` question has no answer). Grade a running AutoOntology with
 `scripts/ask_questions.py --out <private folder>` (`AUTO_ONTOLOGY_URL`, the saved token, and the reader login sourced), before and after
-a change to the semantic views, and report the two counts side by side. The verdicts:
+a change to the semantic views, and report the two counts side by side. A count must be exact; a measure may be rounded. The verdicts:
 
 | Verdict | Meaning |
 |---|---|
 | right | Each expected row is one of the answer's rows, it holds no other, and it says what its data lacks |
 | wrong | A row differs, is lacking or is extra; or a declining question was given a value |
 | silent on coverage | The rows are right and the answer does not say the data is partial |
-| no answer | No query: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |
+| no answer | A question the data can answer got no query, or a declining one gave no reason: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |
 
 ## Publish the interface
 

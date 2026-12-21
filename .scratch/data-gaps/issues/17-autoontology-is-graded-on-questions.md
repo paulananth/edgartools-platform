@@ -20,6 +20,9 @@ sales count.
 - [x] An answer with no query is no answer, not wrong: a ChatGPT usage limit made 12 answers "wrong" in one run. `test_a_question_with_rows_given_no_query_is_no_answer_not_wrong` failed first (`'wrong' == 'no answer'`) (2026-12-21 10:29 ET)
 - [x] A decline is right when it gives no value and says why. `test_a_decline_may_run_a_query_that_gives_no_value[rows1]` failed first (`'wrong' == 'right'`) (2026-12-21 10:29 ET)
 - [x] The views' instructions say how a fiscal year is keyed, what the 13F and insider data lack, and that a private-fund ranking takes each adviser's own latest month; worked queries run on the store (2026-12-21 10:29 ET)
+- [x] Any question can be put to AutoOntology from the command line (`ask_questions.py --ask`), and the rule to ask it first is in CLAUDE.md and the skill (operator, 2026-12-21: "use auto ontology for any question answering make it a rule") (2026-12-21 11:15 ET)
+- [x] The grader takes no near miss (Tessl on #2906): a count is exact, rows match in any order, a boast is no admission, a cut-off answer is that question's alone; 6 tests failed first (`assert 'right' == 'wrong'`) (2026-12-21 11:15 ET)
+- [ ] The questions rebuilt for complexity and value, none about data quality (operator, 2026-12-21: "it cannot be a data quality question must have a wow factor")
 - [ ] A corporate-family view, with its two questions: a current parent link has no valid_to (AutoOntology counted 135,840 with ended links, the store 135,833). It reads `silver.relationship`, which is not Certified: it waits for the operator's word on certifying that table
 - [ ] The views applied to AutoOntology (`semantic_views.py apply`), then graded again; both counts here
 - [x] Learning → skill: auto-ontology-product-query, "Grade it on declared questions" (2026-12-21 10:29 ET)
