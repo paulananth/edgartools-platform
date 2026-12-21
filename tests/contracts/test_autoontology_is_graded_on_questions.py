@@ -4,6 +4,7 @@ import importlib.util
 import json
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
@@ -92,7 +93,19 @@ def test_a_question_of_ones_own_gives_the_words_the_query_and_the_rows():
 
 def test_a_question_of_ones_own_that_got_no_query_says_it_is_not_answered():
     assert "Not answered" in asking.shown(asking.answer_of(answered(None, sql="", text=FALLBACK)))
-    assert "Not answered" in asking.shown(None)
+
+
+@pytest.mark.parametrize("given", ["POST /api/chat: TimeoutError", "data: [DONE]"])
+def test_a_question_no_answer_came_to_says_so_and_blames_no_query(capsys, given):
+    """A request that failed gives its reason; a stream that ended without an answer has none to give."""
+    class Refused(Exception):
+        """The site's own error, whose message holds no address."""
+
+    site = Site(Refused(given) if "Error" in given else given)
+    assert asking.answers(site, Refused, SimpleNamespace(ask=["How many wards?"], at_once=1)) == 1
+    said = capsys.readouterr().out
+    assert "no answer came" in said and "wrote no query" not in said
+    assert ("TimeoutError" in said) == ("Error" in given)
 
 
 def test_a_question_with_rows_given_no_query_is_no_answer_not_wrong():

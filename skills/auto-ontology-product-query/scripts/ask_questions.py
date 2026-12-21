@@ -84,9 +84,8 @@ def verdict(question, wanted, answer):
 
 def shown(answer):
     """An answer to read: its words, its query and its rows."""
-    if answer is None or not answer["sql"]:
-        said = f"\n{answer['text']}" if answer and answer["text"] else ""
-        return f"Not answered: AutoOntology wrote no query. Its log says whether its model failed (a 429 is a usage limit).{said}"
+    if not answer["sql"]:
+        return f"Not answered: AutoOntology wrote no query. Its log says whether its model failed (a 429 is a usage limit).\n{answer['text']}"
     rows = "\n".join(json.dumps(row, ensure_ascii=False, default=str) for row in answer["rows"])
     return f"{answer['text']}\n\nQuery:\n{answer['sql']}\n\nRows ({len(answer['rows'])}):\n{rows}"
 
@@ -143,17 +142,20 @@ def main(argv=None):
 
 def answers(site, refused, args):
     def one(question):
+        """(whether it was answered, what to read)."""
         try:
-            return asked_of(site, question)
-        except (refused, ValueError, http.client.HTTPException) as error:
-            print(f"{question}: {type(error).__name__}", file=sys.stderr)
-            return None
+            answer = asked_of(site, question)
+        except refused as error:  # its message holds no address
+            return False, f"Not answered: no answer came ({error})"
+        except (ValueError, http.client.HTTPException) as error:
+            return False, f"Not answered: no answer came ({type(error).__name__})"
+        return (bool(answer["sql"]), shown(answer)) if answer else (False, "Not answered: no answer came")
 
     with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
         given = list(pool.map(one, args.ask))
-    for question, answer in zip(args.ask, given):
-        print(f"## {question}\n{shown(answer)}\n")
-    return 0 if all(answer and answer["sql"] for answer in given) else 1
+    for question, (_, said) in zip(args.ask, given):
+        print(f"## {question}\n{said}\n")
+    return 0 if all(answered for answered, _ in given) else 1
 
 
 def grades(site, feed, args):
