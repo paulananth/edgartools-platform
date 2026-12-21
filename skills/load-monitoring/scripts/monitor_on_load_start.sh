@@ -10,9 +10,13 @@ case "$command" in
 esac
 keeper="$HOME/.local/share/edgartools/monitoring-stack/bin/monitor-when-loading.sh"
 log="$HOME/.local/state/edgartools/monitor-when-loading.log"
-cmp -s "$keeper" "$(dirname "$0")/monitor_when_loading.sh" || bash "$(dirname "$0")/install_keeper.sh" >> "$log" 2>&1 || exit 0   # a missing or older keeper is installed from the skill
 common="$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)" || exit 0
 export REPO="$(dirname "$common")"
+agent="$HOME/Library/LaunchAgents/com.edgartools.monitor-when-loading.plist"
+reads="$(python3 -c 'import plistlib, sys; print(plistlib.load(open(sys.argv[1], "rb"))["EnvironmentVariables"]["REPO"])' "$agent" 2>/dev/null)"
+# a missing or older keeper, or one that reads another checkout, is installed from the skill
+{ cmp -s "$keeper" "$(dirname "$0")/monitor_when_loading.sh" && [ "$reads" = "$REPO" ]; } || bash "$(dirname "$0")/install_keeper.sh" >> "$log" 2>&1
+[ -f "$keeper" ] || exit 0   # an install that failed leaves the keeper that is there to watch this load
 (
   for _ in $(seq 30); do
     out="$(bash "$keeper" 2>&1)"; printf '%s\n' "$out" >> "$log"

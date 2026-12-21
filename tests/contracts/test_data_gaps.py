@@ -77,7 +77,7 @@ def test_every_source_that_reads_a_folder_is_kept():
 
 
 @pytest.mark.parametrize(("answer", "expected"), [('[{"missing":3,"total":12}]', True), ('[{"share":25.0}]', True), ('[{"missing":13}]', False), ("", False),
-                                                   ('[{"with_detail":9}]', False), ('[{"missing":9,"total":12}]', False), ('[{"ward3":5}]', False), ("The count is 3.", True), ('[{"ward-3":5}]', False), ('[{"share":1e-03}]', False)])
+                                                   ('[{"with_detail":9}]', False), ('[{"missing":9,"total":12}]', False), ('[{"ward3":5}]', False), ("The count is 3.", True), ("The count is +3.", True), ('[{"ward-3":5}]', False), ('[{"share":1e-03}]', False)])
 def test_autoontology_agrees_only_by_the_count_or_its_share(answer, expected):
     assert gaps.agrees(answer, {"rows": 12, "missing": 3}) is expected
 
