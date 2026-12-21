@@ -184,13 +184,14 @@ PROMPTS = "/api/custom-prompts"
 
 
 def instruction(rules, held):
-    """(the route to send it to, its text) for the organization instruction holding the rules every view keeps, or None when it
-    is as declared. AutoOntology puts every organization instruction into each question's prompt; another's is left alone."""
+    """[(the route to send it to, its text)] that leaves one organization instruction holding the rules every view keeps, as declared:
+    the first of ours is changed or made, any other of ours emptied, and ours emptied when no rule is declared. AutoOntology puts every
+    organization instruction into each question's prompt, an empty one left out; another's is left alone."""
     ours = [prompt for prompt in held if prompt["content"].startswith(RULES)]
-    text = "\n\n".join([RULES, *rules]) if rules else None
-    if text is None or (ours and ours[0]["content"] == text):
-        return None
-    return (f"{PROMPTS}/{ours[0]['id']}" if ours else PROMPTS, text)
+    text = "\n\n".join([RULES, *rules]) if rules else ""
+    wanted = [text, *[""] * (len(ours) - 1)] if ours else [text] if text else []
+    routes = [f"{PROMPTS}/{prompt['id']}" for prompt in ours] or [PROMPTS]
+    return [(route, body) for route, body, prompt in zip(routes, wanted, ours or [None]) if prompt is None or prompt["content"] != body]
 
 
 def send(site, kind, one, body, user):
@@ -272,15 +273,15 @@ def main(argv=None):
             for kind, each in bodies.items():
                 for one, body in each:
                     send(site, kind, one, body, user)
-            if rules:
-                site.call("POST" if rules[0] == PROMPTS else "PATCH", rules[0], {"content": rules[1]})
+            for route, body in rules:
+                site.call("POST" if route == PROMPTS else "PATCH", route, {"content": body})
             (new_keys, new_links, absent), bodies, rules = state()
     except feed.Refused as error:
         sys.exit(f"Stopped: {error}")
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     left = {"keys_missing": len(new_keys), "joins_borne_out": len(joins), "joins_missing": len(new_links) + len(absent), "joins_refused": refused,
-            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": int(rules is not None)}
+            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": len(rules)}
     print(json.dumps(left, indent=2))
     return 1 if any(left[each] for each in left if each.endswith("_missing")) else 0
 
