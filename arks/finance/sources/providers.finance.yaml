@@ -66,8 +66,8 @@ sources:
     changes: The daily form index filtered to 13F-HR; the manager's submissions JSON
     cadence: Daily index nightly; 13F data set quarterly
     access: No key; declare a user agent; 10 requests a second across all machines
-    capture: Reads the full retained submissions delivery and every complete daily Company submissions folder; no 
-      separate request or quarterly holdings download
+    capture: Reads the full retained submissions delivery, every complete daily Company submissions folder, and the 
+      submissions list of each manager the daily index names on a 13F
   sec.thirteenf.securities:
     provider: SEC
     authority: https://www.sec.gov/divisions/investment/13flists.htm
@@ -76,7 +76,8 @@ sources:
     changes: Compare the new quarter's list with the last one by the flag
     cadence: Quarterly
     access: No access rule or rate limit stated
-    capture: A fixed cohort folder of 13F information tables; the official list itself is not read
+    capture: The information table of each 13F report the daily index names, and a fixed cohort folder; the official list 
+      itself is not read
   sec.nport.registrant:
     provider: SEC
     authority: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets

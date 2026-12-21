@@ -11,7 +11,7 @@ documents:
     url: https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/index.json
     items: directory.item
     field: name
-    pick: (?!primary_doc\.xml$).+\.xml
+    pick: (?i)(?!primary_doc\.xml$).+\.xml
   url: https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/{name}
   into: cik={cik}/accession={accession}/information_table.xml
   unique_by: [cik, accession]
