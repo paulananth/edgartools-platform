@@ -19,9 +19,12 @@ Read on the hosted store as the catalog reader, 2026-12-20. For the quarter ende
 - [x] A holdings report whose table the SEC does not give is counted as missing and its date goes on (2026-12-21 10:17 ET): three dates stopped on one such report each (2026-07-24 took 276 of 278). Why the table is lacking was not read: no request was made for it. `test_a_holdings_report_whose_table_cannot_be_had_is_counted_and_the_date_completes` failed first: `ValueError: A named document has no response body; the date remains incomplete`
 - [x] Every server error is asked again, and an answer cut off is "no whole answer" (Tessl on #2904): `test_a_server_error_or_busy_answer_is_asked_again[507]` failed first (`ValueError: Provider answered 507`) (2026-12-21 10:17 ET)
 - [x] A report whose listing names two tables stops its date even when the SEC gives only one (Tessl on #2905): `test_a_report_that_lists_two_tables_stops_the_date_even_when_one_cannot_be_had` failed first (`Failed: DID NOT RAISE <class 'ValueError'>`); the missing count and the next report taken are tested (2026-12-21 10:35 ET)
+- [x] A file a worker refuses is named in the run's error (2026-12-21 11:35 ET): the holdings load stopped with a `TypeError` that hid the file. `test_a_refused_document_crosses_processes_whole` failed first (`TypeError: SourceRejected.__init__() missing 1 required positional argument: 'detail'`)
+- [x] A capture is read before its load (2026-12-21 11:35 ET; the operator, 2026-12-21: "add this check to the skill"): `capture_reads.py`, in data-operations HOSTED-LOADS. On this machine 1 of 22,210 holdings files is refused (its last closing tag is missing)
+- [ ] The one broken file: filed that way or cut short by our capture, then settled and the holdings load resumed
 - [ ] Captured on this machine: the holdings filed April to May, July to August and October to November 2026, and the lists of the managers that filed in October and November; each date's files equal its index
 - [ ] Loaded on the hosted store from this machine: filing records, then the Securities, then the holdings; counts equal the files
 - [ ] Holdings against listed reports for the March, June and September quarters, and what is still lacking
 - [ ] The daily run captures both, so the next quarter needs no backfill
 - [ ] AutoOntology answers a manager's largest holdings and a quarter-to-quarter change, equal to the store
-- [ ] Learning → skill
+- [ ] Learning → skill: data-operations HOSTED-LOADS, "Read the capture before its load"
