@@ -1516,6 +1516,9 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
         started[found.group(2)] = (datetime.strptime(found.group(1), "%m-%d %H:%M:%S").replace(year=clock().year), int(found.group(3)))
     busy = external_runs()
     running = [s for s in subpipelines if s["name"] not in done and s["name"] in started and loading(s, busy)]
+    began_here = set(re.findall(r"^\S+ \S+ ET (\S+) attempt \d+ start", "\n".join(lines[this_load(lines)[0] + 1:]), re.M))
+    unseen = [s["name"] for s in subpipelines if s["name"] not in done and s["name"] not in failed and s["name"] in began_here
+              and not loading(s, busy)]  # started by this load, its load not among this machine's processes
     before = database_writes(reader_url) if reader_url else {}
     cpu_before = {s["name"]: process_use(s["source"], s["target"], runs_of(s))[0] for s in running}
     time.sleep(sample if before or running else 0)
@@ -1555,7 +1558,7 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
     names = {s["name"] for s in subpipelines}
     return {"run": RUN, "time": f"{clock():%H:%M}", "total": len(subpipelines), "done": len(done & names), "failed": len(failed & names),
             "complete": load_complete(text), "writes": rate,
-            "lock_waiters": waiters, "database": pressure, "sessions": sessions, "machine": machine_reading(), "running": rows,
+            "lock_waiters": waiters, "database": pressure, "sessions": sessions, "machine": machine_reading(), "running": rows, "unseen": unseen,
             "steps": [{"name": s["name"], "lane": lanes.get(s["name"], "-"), "source": s["source"], "waits_for": sorted(s.get("waits_for") or []),
                        "state": "done" if s["name"] in done else "failed" if s["name"] in failed and s["name"] not in kinds
                        else kinds.get(s["name"], "waiting")} for s in subpipelines]}
@@ -1584,6 +1587,8 @@ def status_lines(snapshot: dict) -> list[str]:
             lines += [f"      why {number}: {words}" for number, words in enumerate(row["why"], 1)]
         elif row["evidence"]:
             lines.append(f"      {row['why'][1]}; {row['why'][2]}")
+    lines += [f"  {name}: started and not finished, and no load of it is among this machine's processes: read the status where it runs "
+              "(a load started by load.sh runs in the pipeline's worker container), or it is between attempts" for name in snapshot["unseen"]]
     return lines
 
 
