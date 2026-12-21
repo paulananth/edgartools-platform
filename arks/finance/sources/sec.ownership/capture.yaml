@@ -17,5 +17,5 @@ documents:
 coverage:
   folders: daily-*
   every: business day
-  first: "20261130"
+  first: "20261201"  # 20261130 is captured, and left out by inputs.yaml
   before: data-gaps/06

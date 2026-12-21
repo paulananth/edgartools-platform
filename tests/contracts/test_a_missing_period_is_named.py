@@ -105,3 +105,18 @@ def test_missing_periods_are_told_once_a_folder_pattern_and_ticket():
         {"folders": "ward/daily-*", "ticket": "ward/2", "count": 1, "periods": "before 20261101"},
         {"folders": "ward/daily-*", "ticket": None, "count": 4, "periods": "20261101, 20261102, 20261111, 20261112"}]
     assert coverage.told(days)[0]["periods"] == "20 from 20261101 to 20261120"
+
+
+def test_no_period_is_expected_whose_folder_every_load_leaves_out():
+    """Such a period could never be held, so no load of its source could ever start."""
+    import re
+
+    from bezalel.rules import files
+
+    never = []
+    for family, stated in coverage.families(files.sources_root()).items():
+        left_out = {named[0] for name in stated.get("except", ()) if (named := re.search(r"[0-9]{8}", name))}
+        due = coverage.expected(stated, datetime(2026, 12, 20, 17, tzinfo=timezone.utc)) if stated["every"] == "business day" else ()
+        never += [(family, period) for period in due if period in left_out
+                  and not any(hole["from"] <= period <= hole["to"] for hole in stated.get("known", []))]
+    assert never == []
