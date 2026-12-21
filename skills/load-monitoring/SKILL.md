@@ -71,7 +71,9 @@ Data Operations decides whether the store limit should change.
 The project's settings (`.claude/settings.json`, tracked, so every session and agent of the repo has it) carry a Bash hook,
 `scripts/monitor_on_load_start.sh`: when a command starts the load state machine, it runs the monitor keeper every 30 s until the load task runs (at most 15 minutes), so
 the dashboard comes up as the task starts. The keeper itself is `scripts/monitor_when_loading.sh`; `scripts/install_keeper.sh` copies it
-outside any checkout and loads its launch agent (every 300 s), and the hook runs the installer when the keeper is missing.
+outside any checkout and loads its launch agent (every 300 s), and the hook runs the installer when the installed keeper is missing or differs from the skill's.
+The keeper refreshes its dashboard from the checkout `REPO` names, which the installer and the hook give as the main folder of
+the checkout they run from; a keeper given none stops.
 
 A watcher reads only its run's log. `ExecutionDoesNotExist` alone leaves status
 unknown; after a confirmed runtime restart, resolve the new execution and
