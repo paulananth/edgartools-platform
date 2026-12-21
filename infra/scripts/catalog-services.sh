@@ -45,6 +45,11 @@ case "${1:-}" in
       --config "$sources" --reader-env "$readers" --auto-env "$auto_env"
     "${recreate[@]}" ingestion-service
     ;;
+  reload-app)
+    # The app reads its .env again (its model roles, say); the ingestion service is left as it is, since it imports as it starts.
+    need_auto
+    docker compose --env-file "$auto_env" "${ao_files[@]}" up -d --wait --wait-timeout 180 --no-build --no-deps --force-recreate auto-ontology
+    ;;
   start)
     need_auto
     [[ -f "$platform_env" ]] || { echo "missing platform env" >&2; exit 2; }
@@ -66,7 +71,7 @@ case "${1:-}" in
     docker compose -p edgartools-openmetadata -f "$om_compose" down
     ;;
   *)
-    echo "usage: $0 start|stop|sync-auto|start-catalog|stop-catalog" >&2
+    echo "usage: $0 start|stop|sync-auto|reload-app|start-catalog|stop-catalog" >&2
     exit 2
     ;;
 esac

@@ -124,7 +124,7 @@ before relying on it (`main` is no release pin).
 
 ## Check a running AutoOntology
 
-Asked whether AutoOntology is up to date, connected or ready, run all five from a checkout with the rules assembled. They are
+Asked whether AutoOntology is up to date, connected or ready, run all six from a checkout with the rules assembled. They are
 independent, so run them at once. None needs the operator's word: they change nothing.
 `status` reads with the saved token, which only the operator can renew (`token`), and knows the pending edits of this machine only.
 
@@ -135,8 +135,9 @@ independent, so run them at once. None needs the operator's word: they change no
 | Are our definitions in it? | `catalog-feed-apply.py status --schema <schema>` ([how to run it](#feed-definitions-what-an-insight-claims)) | exit 0 |
 | Does it hold our keys, joins, metrics and worked queries? | [`semantic_views.py check`](../semantic-views/SKILL.md#put-it-in-and-check-it) | exit 0 |
 | Can an agent connect? | `mcp-server.py check`, then the signed-in agent's `check_readiness` ([set up the MCP server](#set-up-the-mcp-server)) | `PASS`, and ready |
+| What have its models cost, and were any calls refused? | `gateway.py usage --since <ET day>` ([model usage](../model-gateway/SKILL.md#answer-a-model-usage-question)) | no `refused` since the plan's last reset |
 
-Report the five answers separately, each with its numbers; "connected" alone hides which one is meant. A complete import says nothing about joins.
+Report the six answers separately, each with its numbers; "connected" alone hides which one is meant. A complete import says nothing about joins.
 
 **Reading `status`.** A table outside the Certified ones keeps the model's own text, and `definitions_out_of_date` does not count it.
 AutoOntology infers joins itself, so one it holds that we did not declare is a proposal.
