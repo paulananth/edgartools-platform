@@ -276,3 +276,22 @@ def test_a_load_that_stops_leaves_every_bundle_to_resume(tmp_path, monkeypatch):
         loader(tmp_path, monkeypatch, commands).load(
             capture=capture(tmp_path / "c", "letters/a.json"), capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
     assert stopped.exists()
+
+
+# Each bundle of one delivery publishes at its own revision step: a subject two bundles both hold (a security many filers
+# report) is two publications in order, never one revision with two contents.
+
+def test_each_bundle_of_a_delivery_is_given_its_own_revision_step(tmp_path, monkeypatch):
+    recorded = Recorded()
+    loader(tmp_path, monkeypatch, recorded).load(
+        capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), capture_run="capture-1",
+        as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], revision=7000, bundle_step=10)
+    assert recorded.revisions == ["7000", "7010"]
+
+
+def test_a_delivery_with_no_step_gives_every_bundle_its_revision(tmp_path, monkeypatch):
+    recorded = Recorded()
+    loader(tmp_path, monkeypatch, recorded).load(
+        capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), capture_run="capture-1",
+        as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], revision=7000)
+    assert recorded.revisions == ["7000", "7000"]

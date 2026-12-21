@@ -221,6 +221,9 @@ Size `--workers` and `--bundles` by **Fit the load into the window**.
 - **Receipt only a completed capture.** For a verified `provider.capture` output
   lacking `receipts.jsonl`, use `scripts/capture_receipts.py <capture folder>` once.
   It never replaces a receipt file; a partial or unverified capture stays blocked.
+- **Each bundle of a delivery publishes one second above the one before.** A subject several bundles hold (a security
+  many filers report) would otherwise be one revision with two contents, refused as contradictory at the second bundle.
+  `load_jobs.py` passes `--bundle-step` for every revision on the time scale; a revision counted in ones has no room for one.
 - **A changed publication needs a new revision.** Diagnose a contradictory
   revision from the stored evidence and use the engine's `load --prerequisites` to read the
   proposed revision. Apply an authorized higher `revision:` from `inputs.yaml`,

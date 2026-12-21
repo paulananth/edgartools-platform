@@ -1649,6 +1649,10 @@ def arguments(subpipeline: dict) -> list[str]:
         args += ["--document", document]
     if "revision" in subpipeline and not os.environ.get(FORCE):
         args += ["--revision", str(subpipeline["revision"])]
+    # Each bundle of a delivery publishes one second above the one before it: a subject two bundles both hold is two
+    # publications in order, not one revision with two contents. Only a revision on the time scale has the room.
+    if os.environ.get(FORCE) or capture_folders.on_time_scale(subpipeline.get("revision", 0)):
+        args += ["--bundle-step", str(capture_folders.SECOND)]
     for name, value in (subpipeline.get("facts") or {}).items():
         args += ["--fact", f"{name}={value}"]
     if os.environ.get(FORCE):  # a forced load: the Change Journal is ignored and every document is processed again

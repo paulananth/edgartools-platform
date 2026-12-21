@@ -442,7 +442,7 @@ class Loader:
             raise RunStopped("The merge rules of these files are not deployed: deploy the rules first (`rules deploy`)")
 
     def load(self, *, capture: Path, capture_run: str, as_of: str, facts: list[str], run_files: list[str],
-             revision: int | None = None, force: bool = False, builds: bool = True) -> dict:
+             revision: int | None = None, force: bool = False, builds: bool = True, bundle_step: int = 0) -> dict:
         result = {"source": self.source, "target": self.target, "finished_open_runs": [], "bundles": []}
         self.capture_run = capture_run
         facts, revision = self.delivery(capture, facts, revision)
@@ -512,7 +512,7 @@ class Loader:
             if answer and answer[0] is not None:  # a refused load prepares no further bundle
                 raise answer[0]
             return self.bundle(number, len(cut), keys, folder=folder, capture=capture, capture_run=capture_run,
-                               as_of=as_of, revision=revision, extra=extra, before_submit=ready)
+                               as_of=as_of, revision=revision + (number - 1) * bundle_step, extra=extra, before_submit=ready)
         result["bundles"] = self.at_once([(f"bundle {number}", lambda number=number, keys=keys: bundle(number, keys))
                                           for number, keys in enumerate(cut, 1)])
         with contextlib.suppress(OSError):
@@ -543,7 +543,7 @@ def _handle(args) -> int:
             raise RunStopped("--capture-run is required unless --prerequisites")
         as_of = utc(args.as_of) if args.as_of else datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         result = loader.load(capture=args.capture, capture_run=args.capture_run, as_of=as_of,
-                             facts=facts, run_files=args.file or [], revision=args.revision, force=args.force,
+                             facts=facts, run_files=args.file or [], revision=args.revision, force=args.force, bundle_step=args.bundle_step,
                              builds=not args.defer_builds)
     except (RunStopped, ValueError) as error:
         print(f"Load stopped: {error}", file=sys.stderr)
@@ -579,6 +579,9 @@ def register(subparsers) -> None:
                         help="The source publication's order: a delivery whose inputs changed (a new Name Count, say) "
                              "is a new publication and needs a higher revision than the one loaded before. Default: "
                              "the delivery's date where the target reads it from the capture, else 0")
+    parser.add_argument("--bundle-step", type=int, default=0,
+                        help="Each bundle after the first publishes this far above the one before it: a subject two bundles "
+                             "both hold is then two publications in order, not one revision with two contents. Default 0")
     parser.add_argument("--force", action="store_true",
                         help="Force publish: ignore the Change Journal and process every document of the source again, "
                              "as a new publication of the capture run (the journal records it as forced). Use it when "
