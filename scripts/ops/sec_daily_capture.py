@@ -482,7 +482,10 @@ def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
 # Seconds waited before each new ask after the SEC's server failed or was busy (no answer, 429 or 5xx): one such answer
 # would otherwise leave a whole date to capture again. A refusal (403) or a missing file (404) is never asked again.
 WAITS = (5, 15, 45, 120)
-PASSING = {None, 429, 500, 502, 503, 504}
+
+
+def passing(status: int | None) -> bool:
+    return status is None or status == 429 or status >= 500
 
 
 def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_request: Callable[[], None] = lambda: None,
@@ -500,7 +503,7 @@ def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_re
                 answer = transport.fetch(transport.approved_url(url, approved, allowed), identity, max_bytes=None,
                                          requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
             except transport.Unanswered as failed:
-                if seconds is None or failed.status not in PASSING:
+                if seconds is None or not passing(failed.status):
                     raise
                 wait(seconds)
                 continue

@@ -48,6 +48,15 @@ def test_a_holdings_table_is_taken_whatever_the_case_of_its_extension(tmp_path, 
     assert not any("primary_doc" in url for url in asked)
 
 
+@pytest.mark.parametrize("listing", [{"directory": {"item": [{"name": "primary_doc.xml"}]}}, None])
+def test_a_holdings_report_whose_table_cannot_be_had_is_counted_and_the_date_completes(tmp_path, monkeypatch, listing):
+    """A listing with no table, or no listing at all: the date's other reports are still taken."""
+    answers = {} if listing is None else {"index.json": json.dumps(listing).encode()}
+    receipts, _ = captured(tmp_path, monkeypatch, "sec.thirteenf.securities", answers)
+    assert [each for each in receipts if "index" not in each] == []
+    assert (tmp_path / "family/daily-20260203/receipts.jsonl").exists()
+
+
 def test_the_filing_list_of_each_manager_that_filed_a_13f_is_taken_and_of_no_other_company(tmp_path, monkeypatch):
     receipts, asked = captured(tmp_path, monkeypatch, "sec.thirteenf.filings", {"CIK0009000001.json": b"{}", "CIK0009000002.json": b"{}"})
     assert sorted(each for each in receipts if "submissions" in each) == [
