@@ -355,17 +355,6 @@ def imported(site, document):
         sys.exit(f"AutoOntology's import did not answer ({type(error).__name__}): export and read whether the attribute is in")
 
 
-def unlink(cursor, database, table):
-    """Removes from AutoOntology's catalog the foreign keys of a table to itself, as a code's to its parent code, and answers how many.
-    The store keeps them; AutoOntology's converter takes a link that shares a key column for the table's identity and follows it
-    without end, so its model cannot be exported as Ossie while it holds one. Its next import brings them back."""
-    schema, name = table.split(".", 1)
-    held = ("SELECT c.id FROM catalog_column c JOIN catalog_table t ON t.id = c.table_id JOIN catalog_schema s ON s.id = t.schema_id "
-            "JOIN catalog_database d ON d.id = s.database_id WHERE d.name = %s AND s.name = %s AND t.name = %s")
-    cursor.execute(f"DELETE FROM column__foreign_key WHERE source_column_id IN ({held}) AND target_column_id IN ({held})", (database, schema, name) * 2)
-    return cursor.rowcount
-
-
 def attributes(model):
     """Every column attribute of the model's terms, as (term, column id)."""
     return sorted((term["name"], each["column_id"]) for term in model["semantic_layer"]["terms"] for each in term.get("columns_attributes", []))
@@ -381,21 +370,16 @@ def reader_url(path):
     return url
 
 
-def reader_database(path):
-    """The database AutoOntology's catalog names for the store the reader reads."""
-    return sa.make_url(reader_url(path)).database
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("check", "apply", "save", "place", "unlink"))
+    parser.add_argument("command", choices=("check", "apply", "save", "place"))
     parser.add_argument("--auto-env", required=True, type=Path)
     parser.add_argument("--reader-env", required=True, type=Path, help="The reader login file the sources' URLs are in")
     parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     parser.add_argument("--container", default="postgres", help="The container of AutoOntology's own database")
     parser.add_argument("--snapshot", type=Path, help="save: the folder AutoOntology's Ossie export is written into")
-    parser.add_argument("--table", help="place, unlink: the table, schema.table")
+    parser.add_argument("--table", help="place: the table, schema.table")
     parser.add_argument("--column", help="place: the column to put in a term")
     parser.add_argument("--term", help="place: the term of that table the column belongs to")
     args = parser.parse_args(argv)
@@ -414,13 +398,6 @@ def main(argv=None):
                     sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
                 for path in snapshot(exported(feed.Site(args.url, feed.TOKEN.read_text().strip())), args.snapshot):
                     print(f"Written: {path}")
-            return 0
-        if args.command == "unlink":
-            if not args.table or "." not in args.table:
-                parser.error("unlink needs --table schema.table")
-            print(f"Backup: {backup(env, args.container)}", file=sys.stderr)
-            with verify.application(env, writes=True) as own, own.transaction(), own.cursor() as cursor:
-                print(f"Removed: {unlink(cursor, reader_database(args.reader_env), args.table)} foreign keys of {args.table} to itself")
             return 0
         if args.command == "place":
             if not (args.table and "." in args.table and args.column and args.term):

@@ -67,7 +67,7 @@ including the hosted Bookkeeping control group.
 | Schema | Command |
 |---|---|
 | MDM | `bezalel mdm init --application-role <role>` |
-| RDM | `bezalel rdm init --runtime-role <role>` |
+| RDM | `bezalel rdm init --runtime-role <role>`, which also makes the reference views ([data-modeling GOLD](../data-modeling/GOLD.md)); again after each publish |
 | Bookkeeping | `bezalel bookkeeping init --runtime-role <role>`, in the control database |
 | Change Journal | `bezalel change-journal init --runtime-role <role>`, in the control database |
 | Rules | `bezalel rules init --agent-role <role>`, in the config database |

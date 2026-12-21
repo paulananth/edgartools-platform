@@ -187,6 +187,10 @@ one it replaces, in one transaction (the RDM spec, section 3). A code set view's
 (`to_set`, `to_version`, `to_code`, `match_type`), not the lists of the committed `canonical.jsonl`: read an entry by its
 `to_set`, never by position, and build a fixture in the published shape, or it passes on a shape Gold never reads.
 
+**The store renders the same list.** `rdm init`, run by the owner, makes one view per published code set in the `reference`
+schema beside RDM, with the same names and columns, over `rdm.published_code`: run it again after each publish, and a code set
+no longer published loses its view. A reader that is not Gold, such as AutoOntology, reads these views and never RDM's own tables.
+
 **KISS in shapes:** the fewest objects that answer the questions. One fact view per silver grain; one base view of the
 masters with a thin view per kind on it; one view per published code set; one date dimension. No surrogate keys (the
 master id is the key), no history dimension until a named business date needs it, no bridge until its rows are counted

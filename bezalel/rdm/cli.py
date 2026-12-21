@@ -19,9 +19,15 @@ def _handle(args):
     from .store import RDM
 
     if args.rdm_command == "init":
+        from bezalel.gold.views import CONFIG, code_set_views
+        from bezalel.rules import files
+
+        from .reference import reference_views
+
         owner = owner_engine("rdm")
         try:
             result = migrate(owner, runtime_role=args.runtime_role, database_name=owner.url.database)
+            result["reference_views"] = reference_views(owner, code_set_views(files.combined(CONFIG)))
         finally:
             owner.dispose()
     else:

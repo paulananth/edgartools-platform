@@ -1,0 +1,23 @@
+# AutoOntology reads the code sets as reference views, never raw RDM
+
+Status: open
+
+Operator, 2026-12-21: "may be raw rdm code cannot be exposed to ontology create the views and expose the actual code sets
+to ontology as refrence data make this part of a skill". This narrows the ruling of 2026-12-18 ("all 126, no exceptions")
+for RDM: AutoOntology reads one view per published code set, and none of RDM's own tables.
+
+Why: AutoOntology read `rdm.code` with its versions, drafts and its foreign key from a code to its parent code, which its
+Ossie converter follows without end (ticket 15). A reader names the code set it means, as Gold does: the platform already
+renders one view per published code set (`ref_<code set>`, data-modeling GOLD), and the store gets the same list.
+
+## Parts
+
+- [x] One list of code sets, rendered for Gold and for the store: the store's views are the Gold rule's names and columns over `rdm.published_code`, one code set's one published version each, compiled for each supported database (tests/storage_adapters/test_rdm_reference_views.py on PostgreSQL and MySQL; failed first with ImportError, no `bezalel.rdm.reference`) (2026-12-21 17:02 ET)
+- [x] `rdm init` (the owner) makes the `reference` schema and its views, again after each publish: a view of a code set no longer published goes, a new one comes (the same tests: a code set no longer published loses its view, a second run changes nothing, an empty list is refused) (2026-12-21 17:02 ET)
+- [x] AutoOntology's source names `mdm`, `reference` and `silver`; reader provisioning revokes what it granted on a schema the source no longer names (tests/integration/test_autoontology_reader.py: a store the source no longer names is unreadable after the next provisioning; failed first with "Catalog reader can read relations other than its stores'") (2026-12-21 17:02 ET)
+- [x] The worked queries, declared questions and rules text read the reference views, not `rdm` (no `rdm.` left in the ark's semantic views; tests/contracts/test_semantic_views.py passes) (2026-12-21 17:02 ET)
+- [ ] Each reference view carries its code set's name and definition into AutoOntology
+- [x] `unlink` and its skill paragraph are removed once no RDM table reaches AutoOntology (command, test and skill paragraph removed; tests/architecture passes) (2026-12-21 17:02 ET)
+- [x] Skills: data-modeling GOLD's rule covers both renderings; auto-ontology names the scope and the ruling; semantic-views says a code column joins its reference view (data-modeling GOLD, data-platform STORES, auto-ontology, semantic-views) (2026-12-21 17:02 ET)
+- [ ] Live: `rdm init` on the hosted store, sync, left-over terms removed, feed, apply, then `save --snapshot` passes with no `unlink`, and a question of each domain that reads a code set matches the store
+- [ ] Learning → skill

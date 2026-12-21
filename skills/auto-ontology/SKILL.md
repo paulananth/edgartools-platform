@@ -18,7 +18,9 @@ The reference release is v1.4.0. Read upstream skills and docs at that tag, neve
 ## Source scope and repeatable sync
 
 AutoOntology reads every table and view of the stores it imports (operator, 2026-12-18: "all 126, no exceptions"): the exposure
-list, a DQ check or a certification no longer narrows it. The reader's tables are read from the database at each provisioning, so a
+list, a DQ check or a certification no longer narrows it. Reference data reaches it as the reference views, one per published code
+set, never as RDM's own tables (operator, 2026-12-21: "raw rdm code cannot be exposed to ontology create the views and expose the
+actual code sets to ontology as refrence data"); [data-modeling GOLD](../data-modeling/GOLD.md) holds the rule. The reader's tables are read from the database at each provisioning, so a
 table added later is readable after the next one. Sampling authorization covers all of them.
 
 Compare the imported table identities and the reader's effective SELECT privileges against the stores' relations, not only counts.
@@ -31,12 +33,13 @@ the scope sign in at `APP_URL` in the `--auto-env` file, AutoOntology's own `.en
 `AUTO_ONTOLOGY_DIR` is its checkout (the `.env` and compose files `catalog-services.sh` reads); `CATALOG_READER_ENV` is the
 private reader login file. A script that needs one and is not given it stops and names it.
 
-**AutoOntology imports only MDM, RDM and Silver. Nothing else.** Rules,
+**AutoOntology imports only MDM, the reference views and Silver. Nothing else.** Rules,
 Bookkeeping, Change Journal, raw captures, provider endpoints, Snowflake Gold
 and OpenMetadata itself are excluded. The complete source list is
 `infra/catalog-sources.json`; one entry is one database with one reader login and names the stores (schemas of that database) it reads. The verifier
 requires the private reader file, active connection strings and imported
-catalog database list to match that list exactly.
+catalog database list to match that list exactly. Provisioning takes back what the reader was granted in a schema the list no
+longer names, so a store dropped from the list stops being readable at the next sync.
 
 The operator has authorized stored-value sampling and NVIDIA inference for
 these three stores. Apply that standing authorization on subsequent syncs.

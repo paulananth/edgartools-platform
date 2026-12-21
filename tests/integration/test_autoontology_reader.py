@@ -46,6 +46,33 @@ def test_the_reader_reads_every_table_and_view_of_its_stores_and_a_table_added_l
         assert result["readable_relations"] == 5  # a saved reader that no longer matches is granted the new table
 
 
+def test_a_store_the_source_no_longer_names_is_no_longer_readable_after_the_next_provisioning(tmp_path, monkeypatch):
+    with pg16.server() as server:
+        if server.port is None:
+            pytest.skip("the reader's own login is verified over a loopback port")
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
+            for schema, table in (("silver", "visit_row"), ("rdm", "code_row")):
+                cur.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+                cur.execute(f"CREATE TABLE {schema}.{table} (id bigint)")
+            cur.execute("CREATE SCHEMA reference")
+            cur.execute("CREATE VIEW reference.ref_wards AS SELECT id FROM rdm.code_row")
+        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
+        reader_file = tmp_path / "reader.env"
+        readers.provision({"variable": "DATA_DATABASE_URL", "role": "invented_reader", "stores": ["silver", "rdm"]}, {}, reader_file,
+                          plain_loopback=True)
+
+        reader, result = readers.provision({"variable": "DATA_DATABASE_URL", "role": "invented_reader", "stores": ["silver", "reference"]},
+                                           {}, reader_file, plain_loopback=True)
+
+        assert result["readable_relations"] == 2  # visit_row and ref_wards: rdm.code_row is read only through its view
+        with psycopg.connect(reader) as read, read.cursor() as cur:
+            cur.execute("SELECT count(*) FROM reference.ref_wards")
+            assert cur.fetchone() == (0,)
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                cur.execute("SELECT count(*) FROM rdm.code_row")
+
+
 def test_every_readable_relation_is_listed_with_its_live_column_count_in_a_store_or_not():
     with pg16.server() as server, psycopg.connect(server.url(driver="postgresql"), autocommit=True) as admin, admin.cursor() as cur:
         cur.execute("CREATE SCHEMA silver")
