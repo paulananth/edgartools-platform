@@ -28,7 +28,7 @@ import sqlalchemy as sa
 SKILLS = Path(__file__).resolve().parents[2]
 CLOSE = Decimal("0.001")  # an answer may round
 DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
-AMOUNT = re.compile(r"[$€£%]|\d[\d.,]* ?(?:thousand|million|billion|trillion|percent)", re.IGNORECASE)
+AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|thousand|million|billion|trillion|percent)", re.IGNORECASE)
 
 
 def site_client():
@@ -49,12 +49,20 @@ def answer_of(stream):
     return {"text": held.get("response") or "", "sql": held.get("sql_code") or "", "rows": [row for part in parts for row in part]}
 
 
+def rounded(whole, held):
+    """Whether `held` is this whole amount, or it rounded to four figures or more."""
+    return any(held == whole.quantize(Decimal(1).scaleb(place)) for place in range(max(whole.adjusted() - 2, 1)))
+
+
 def same(one, other):
+    """Whether the answer's value is the store's: a count is exact, a whole amount may be rounded, a measure is within CLOSE."""
     if one is None or other is None:
         return one is other
     try:
         left, right = Decimal(str(one)), Decimal(str(other))
-        return left == right if left == left.to_integral_value() else abs(left - right) <= CLOSE * abs(left)  # a count is exact
+        if isinstance(one, int):
+            return left == right
+        return rounded(left, right) if left == left.to_integral_value() else abs(left - right) <= CLOSE * abs(left)
     except InvalidOperation:
         return str(one).strip().casefold() == str(other).strip().casefold()
 
@@ -90,12 +98,28 @@ def verdict(question, wanted, answer):
     return "right" if told else "silent on coverage"
 
 
+def masked(text):
+    """The text with the mask in place of each identifier Gold masks, alone or inside a longer one (an ISIN holds a CUSIP)."""
+    from bezalel.gold import views
+    from bezalel.mdm import identifier_types
+    from bezalel.rules import files
+
+    config = files.combined(views.CONFIG)
+    kinds = [identifier_types.TYPES[name] for name in config.get("masked_identifiers", [])]
+
+    def hidden(token):
+        return any(kind.refusal(part) == (part.upper(), None) for kind in kinds for part in (token, token[2:-1]) if len(part) == kind.length)
+
+    return re.sub(r"(?<![$€£.,\w])[\w*@#]+", lambda found: config["mask"] if hidden(found[0]) else found[0], text)
+
+
 def shown(answer):
-    """An answer to read: its words, its query and its rows."""
+    """An answer to read: its words, its query and its rows, with no identifier users may not see."""
     if not answer["sql"]:
-        return f"Not answered: AutoOntology wrote no query. Its log says whether its model failed (a 429 is a usage limit).\n{answer['text']}"
-    rows = "\n".join(json.dumps(row, ensure_ascii=False, default=str) for row in answer["rows"])
-    return f"{answer['text']}\n\nQuery:\n{answer['sql']}\n\nRows ({len(answer['rows'])}):\n{rows}"
+        return f"Not answered: AutoOntology wrote no query. Its log says whether its model failed (a 429 is a usage limit).\n{masked(answer['text'])}"
+    rows = "\n".join(json.dumps({name: masked(value) if isinstance(value, str) else value for name, value in row.items()}, ensure_ascii=False, default=str)
+                     for row in answer["rows"])
+    return f"{masked(answer['text'])}\n\nQuery:\n{masked(answer['sql'])}\n\nRows ({len(answer['rows'])}):\n{rows}"
 
 
 def asked_of(site, question):
