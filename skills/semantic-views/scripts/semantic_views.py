@@ -355,13 +355,14 @@ def imported(site, document):
         sys.exit(f"AutoOntology's import did not answer ({type(error).__name__}): export and read whether the attribute is in")
 
 
-def unlink(cursor, table):
+def unlink(cursor, database, table):
     """Removes from AutoOntology's catalog the foreign keys of a table to itself, as a code's to its parent code, and answers how many.
     The store keeps them; AutoOntology's converter takes a link that shares a key column for the table's identity and follows it
     without end, so its model cannot be exported as Ossie while it holds one. Its next import brings them back."""
     schema, name = table.split(".", 1)
-    held = "SELECT c.id FROM catalog_column c JOIN catalog_table t ON t.id = c.table_id JOIN catalog_schema s ON s.id = t.schema_id WHERE s.name = %s AND t.name = %s"
-    cursor.execute(f"DELETE FROM column__foreign_key WHERE source_column_id IN ({held}) AND target_column_id IN ({held})", (schema, name, schema, name))
+    held = ("SELECT c.id FROM catalog_column c JOIN catalog_table t ON t.id = c.table_id JOIN catalog_schema s ON s.id = t.schema_id "
+            "JOIN catalog_database d ON d.id = s.database_id WHERE d.name = %s AND s.name = %s AND t.name = %s")
+    cursor.execute(f"DELETE FROM column__foreign_key WHERE source_column_id IN ({held}) AND target_column_id IN ({held})", (database, schema, name) * 2)
     return cursor.rowcount
 
 
@@ -370,13 +371,19 @@ def attributes(model):
     return sorted((term["name"], each["column_id"]) for term in model["semantic_layer"]["terms"] for each in term.get("columns_attributes", []))
 
 
-def attributes_of(model):
-    return [each for term in model["semantic_layer"]["terms"] for each in term.get("columns_attributes", [])]
-
-
 def placed_only(before, after, term, column_id):
     """Whether the model after a placement differs from the one before by that one attribute and nothing else among its attributes."""
     return set(attributes(after)) - set(attributes(before)) == {(term, column_id)} and set(attributes(before)) <= set(attributes(after))
+
+
+def reader_url(path):
+    [url] = [value for key, value in loaded("catalog-readers").load_env(path.expanduser()).items() if key.endswith("_DATABASE_URL")]
+    return url
+
+
+def reader_database(path):
+    """The database AutoOntology's catalog names for the store the reader reads."""
+    return sa.make_url(reader_url(path)).database
 
 
 def main(argv=None):
@@ -413,7 +420,7 @@ def main(argv=None):
                 parser.error("unlink needs --table schema.table")
             print(f"Backup: {backup(env, args.container)}", file=sys.stderr)
             with verify.application(env, writes=True) as own, own.transaction(), own.cursor() as cursor:
-                print(f"Removed: {unlink(cursor, args.table)} foreign keys of {args.table} to itself")
+                print(f"Removed: {unlink(cursor, reader_database(args.reader_env), args.table)} foreign keys of {args.table} to itself")
             return 0
         if args.command == "place":
             if not (args.table and "." in args.table and args.column and args.term):
@@ -430,12 +437,13 @@ def main(argv=None):
             wanted = placed(before, args.table, args.column, args.term, defined[args.column])
             print(f"Backup: {backup(env, args.container)}", file=sys.stderr)
             imported(site, wanted)
-            [column_id] = {each["column_id"] for each in attributes_of(wanted) if each not in attributes_of(before)}
+            [column_id] = {each["column_id"] for term in wanted["semantic_layer"]["terms"] if term["name"] == args.term
+                           for each in term["columns_attributes"]} - {column for term, column in attributes(before) if term == args.term}
             if placed_only(before, site.export(), args.term, column_id):
                 print(f"Placed: {args.column} of {args.table} in {args.term}; no other attribute changed")
                 return 0
             sys.exit(f"AutoOntology's attributes after the import differ from one {args.column} gained in {args.term}: restore the backup")
-        [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
+        url = reader_url(args.reader_env)
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
         pairs = declared_joins(inventory.build()["datasets"], model["semantic_joins"])
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
