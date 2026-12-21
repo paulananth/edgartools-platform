@@ -23,6 +23,7 @@ import argparse
 import contextlib
 import fnmatch
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -48,6 +49,17 @@ from .preparation import prepare_load
 OPEN = ("running", "waiting")
 
 
+def set_aside(source: str) -> dict[str, str]:
+    """{the document's sha256: why} for each document the source's inputs leave out of every load (`set_aside`): one its provider
+    filed broken. It is named by its content, so the document filed again whole is loaded."""
+    path = files.sources_root() / source / files.INPUTS
+    held = (files.load(path).get("set_aside") or {}) if path.is_file() else {}
+    for sha256, why in held.items():
+        if not re.fullmatch(r"[0-9a-f]{64}", str(sha256)) or not isinstance(why, str) or not why.strip():
+            raise RunStopped(f"{source}: `set_aside` in {files.INPUTS} takes a document's sha256 and the reason it is left out")
+    return held
+
+
 def documents(reading: dict, target: str, capture: Path) -> list[str]:
     """The capture's receipt keys the target's first step reads, in key order."""
     steps = reading["bookkeeping"]["targets"][target]["steps"]
@@ -64,16 +76,16 @@ def shared_documents(reading: dict, target: str, capture: Path) -> list[str]:
     return sorted(key for key in receipts if any(fnmatch.fnmatchcase(key, p) for p in patterns))
 
 
-def cut_bundles(reading: dict, target: str, capture: Path, only: set[str] | None = None) -> list[list[str]]:
+def cut_bundles(reading: dict, target: str, capture: Path, only: set[str] | None = None, without: set[str] = frozenset()) -> list[list[str]]:
     """The target's documents in bundles of the source's limit; each bundle also holds the shared documents,
-    which count in its size. With `only`, a document is taken when it names its key or its file name."""
-    shared = shared_documents(reading, target, capture)
+    which count in its size. With `only`, a document is taken when it names its key or its file name; one in `without` never is."""
+    shared = [key for key in shared_documents(reading, target, capture) if key not in without]
     size = reading["execution"]["max_artifacts"] - len(shared)
     if shared and size < 1:
         raise RunStopped(f"A bundle of {reading['execution']['max_artifacts']} cannot hold the {len(shared)} shared "
                          "documents every bundle reads and one more")
     mine = [key for key in documents(reading, target, capture)
-            if key not in shared and (only is None or key in only or key.rsplit("/", 1)[-1] in only)]
+            if key not in shared and key not in without and (only is None or key in only or key.rsplit("/", 1)[-1] in only)]
     return [sorted([*part, *shared]) for part in bundles(mine, size)]
 
 
@@ -350,8 +362,17 @@ class Loader:
 
     def cut(self, capture: Path) -> list[list[str]]:
         """The capture's documents this target reads, in bundles of the source's limit: the named ones, if any are."""
-        cut = cut_bundles(self.reading, self.target, capture, self.only)
+        aside = set_aside(self.source)
+        _, receipts = raw_capture.receipts(capture)
+        taken = {*documents(self.reading, self.target, capture), *shared_documents(self.reading, self.target, capture)}
+        without = {key: aside[receipts[key]] for key in sorted(taken) if receipts[key] in aside}
+        for key, why in without.items():
+            self.say(f"Set aside: {key}: {why}")
+        cut = cut_bundles(self.reading, self.target, capture, self.only, set(without))
         if self.only is not None:
+            for key, why in without.items():
+                if key in self.only:
+                    raise RunStopped(f"{key} is set aside: {why}")
             read = {name for part in cut for key in part for name in (key, key.rsplit("/", 1)[-1])}
             if unread := sorted(self.only - read):
                 raise RunStopped(f"{self.source} {self.target} reads no document of this capture named {', '.join(unread)}")

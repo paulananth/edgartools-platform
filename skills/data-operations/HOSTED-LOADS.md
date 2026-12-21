@@ -42,6 +42,13 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 ## Before a load starts
 - **The engine must match the code.** A Rust change reaches a load only after `readiness.py --build-engine`. A subpipeline that fails with a missing
   method or an unknown normalizer on today's `main` is a stale engine, not a data fault: rebuild, then run the gate again.
+- **Read the capture before its load.** The daily capture reads each day it completes with the source's own contract: `refused` in the day's line,
+  the document on stderr. For a capture made another way run `scripts/capture_reads.py --source <source> <capture folder>...`; it reaches no
+  store. One unreadable document stops the whole step, after everything before it was loaded. Exit 0 is ready; 1 names what to settle first;
+  2 says the source is not checked this way, never that it passed.
+- **Settle an unreadable document.** Capture its date again into another folder. Other bytes: the first capture was cut short, so load the new
+  folder in its place. The same bytes: the provider filed it broken, so put its sha256 and the reason under `set_aside` in the source's
+  `inputs.yaml`; every load leaves out that one document and says so. A run that stopped on it still holds it: `bezalel bookkeeping abandon` it first.
 - **A load that ends at once after a reset has read a stale state file.** The state file's `chain store` line names the store and the database's
   generation; a file with an old marker, or none, is set aside (kept, renamed). A load that ran no subpipeline and printed `chain done` is the sign.
 - **`BEZALEL` names the executable** (`.venv/bin/bezalel`), never its folder ("Permission denied" on every subpipeline).

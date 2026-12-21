@@ -83,6 +83,7 @@ DECLARED = asking.declared_questions(ROOT / "arks/finance/destination/ontology/q
     ("That year's total in US$ is unavailable: no such figure is reported.", "right"),
     ("I cannot write a query because the model's usage limit was reached.", "no answer"),
     ("It is unavailable, but $9 is a fair guess.", "wrong"),
+    ("It is unavailable, but 9 dollars is a fair guess.", "wrong"),
 ])
 def test_a_decline_gives_the_datas_reason_and_no_figure(question, text, verdict):
     assert asking.verdict(question, None, asking.answer_of(answered(None, sql="", text=text))) == verdict
@@ -96,6 +97,7 @@ def test_an_answer_that_says_not_all_filings_are_held_admits_the_gap():
 
 def test_an_amount_may_be_rounded_and_a_count_may_not():
     assert asking.same(Decimal("123456789"), 123457000)
+    assert asking.same(Decimal("12345"), 12350)  # a half goes up
     assert not asking.same(Decimal("123456789"), 123456000)  # near, and no rounding of it
     assert not asking.same(123456789, 123457000)
 
@@ -106,6 +108,13 @@ def test_an_answer_shows_no_cusip():
                      sql="SELECT 1 WHERE cusip = 'ZZZZZZ104'", text="Northwind (ZZZZZZ104) is held.")
     shown = asking.shown(asking.answer_of(given))
     assert "ZZZZZZ10" not in shown and "Northwind 2026" in shown and "123456789" in shown
+
+
+@pytest.mark.parametrize("row", [
+    {"ids": "CUSIP,ZZZZZZ104"}, {"ids": "cusip.zzzzzz104"}, {"ids": "isin_USZZZZZZ1047"}, {"ids": ["ZZZZZZ104"]}, {"ids": {"cusip": "ZZZZZZ104"}}, {"ZZZZZZ104": 1},
+], ids=str)
+def test_no_place_in_a_row_shows_a_cusip(row):
+    assert "ZZZZZZ10" not in asking.shown(asking.answer_of(answered([row]))).upper()
 
 
 class Site:

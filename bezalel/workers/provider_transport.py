@@ -50,7 +50,7 @@ class Unanswered(ValueError):
     """The provider gave no usable answer: `status` is the HTTP status it refused with, or None when
     the request failed before a whole answer came (no answer, or one cut off)."""
 
-    def __init__(self, message: str, status: int | None):
+    def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
 
