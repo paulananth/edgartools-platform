@@ -159,16 +159,19 @@ def test_a_generated_sql_attribute_that_reads_outside_the_stores_is_left_over_an
             CREATE TABLE sql_attribute__term (attribute_id text, term_id text);
             INSERT INTO term (id) VALUES ('ward-codes'), ('beds');
             INSERT INTO sql_attribute VALUES ('outside', 'SELECT * FROM silver.visit v JOIN codes.ward w ON w.code = v.ward', 'sql', false),
-                ('inside', 'SELECT COUNT(*) FROM silver.visit v JOIN reference.ref_wards w ON w.code = v.ward', 'sql', false),
+                ('comma', 'SELECT * FROM silver.visit v, "Codes".ward w', 'sql', false),
+                ('inside', 'SELECT EXTRACT(YEAR FROM v.day), v.a IS DISTINCT FROM v.b FROM Silver.visit v JOIN reference.ref_wards w ON w.code = v.ward', 'sql', false),
+                ('alias', 'SELECT codes_seen.ward FROM silver.visit codes_seen', 'sql', false),
                 ('by-hand', 'SELECT * FROM codes.ward', 'manual', false), ('certified', 'SELECT * FROM codes.ward', 'sql', true);
-            INSERT INTO sql_attribute__term VALUES ('outside', 'ward-codes'), ('inside', 'beds'), ('by-hand', 'beds'), ('certified', 'beds');
+            INSERT INTO sql_attribute__term VALUES ('outside', 'ward-codes'), ('comma', 'ward-codes'), ('inside', 'beds'), ('alias', 'beds'), ('by-hand', 'beds'), ('certified', 'beds');
             INSERT INTO vdb.semantic_layer SELECT json_build_object('id', id) FROM (SELECT id FROM term UNION ALL SELECT id FROM sql_attribute) x""")
 
-        assert verify.left_over(cur, stores={"silver", "reference"}) == 1
-        assert verify.left_over(cur, stores={"silver", "reference"}, remove=True) == 2  # the attribute, then the term it alone used
-        assert verify.left_over(cur, stores={"silver", "reference"}) == 0
+        outside = {"codes", "Codes", "vdb"}  # the database's schemas that are not stores
+        assert verify.left_over(cur, outside) == 2
+        assert verify.left_over(cur, outside, remove=True) == 3  # the two attributes, then the term only they used
+        assert verify.left_over(cur, outside) == 0
 
         cur.execute("SELECT id FROM sql_attribute ORDER BY 1")
-        assert [row[0] for row in cur.fetchall()] == ["by-hand", "certified", "inside"]
+        assert [row[0] for row in cur.fetchall()] == ["alias", "by-hand", "certified", "inside"]
         cur.execute("SELECT langchain_metadata->>'id' FROM vdb.semantic_layer ORDER BY 1")
-        assert [row[0] for row in cur.fetchall()] == ["beds", "by-hand", "certified", "inside"]
+        assert [row[0] for row in cur.fetchall()] == ["alias", "beds", "by-hand", "certified", "inside"]
