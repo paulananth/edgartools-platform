@@ -207,23 +207,58 @@ def test_a_refused_check_stops_every_bundle_after_asking_once(tmp_path, monkeypa
     assert (asked.count(("rules", "deploy")), asked.count(("mdm", "prepare-capture"))) == (1, 1)
 
 
-def stopped_bundle(tmp_path):
-    bundle = tmp_path / "m" / "load" / "example" / "by_letter" / "2026-10-24T000000" / "bundle-001-old"
+def stopped_bundle(tmp_path, name="bundle-001-old"):
+    bundle = tmp_path / "m" / "load" / "example" / "by_letter" / "2026-10-24T000000" / name
     (bundle / "manifest").mkdir(parents=True)
     (bundle / "documents.json").write_text("[]")
+    (bundle / "manifest" / "inputs.json").write_text("{}")
     return bundle
 
 
-def test_a_load_that_succeeds_removes_what_earlier_stopped_loads_left(tmp_path, monkeypatch):
-    """Every open run was finished first, so no run reads a bundle that is still unverified."""
-    stopped = stopped_bundle(tmp_path)
-    folder = capture(tmp_path / "c", "letters/a.json")
+def test_a_load_that_succeeds_removes_no_bundle_but_its_own(tmp_path, monkeypatch):
+    """Another load of the same source and target may be loading it now (`concurrent: true`), or a run left as it is may need it."""
+    another = stopped_bundle(tmp_path)
 
     loader(tmp_path, monkeypatch, Recorded()).load(
-        capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
+        capture=capture(tmp_path / "c", "letters/a.json"), capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
 
-    assert not stopped.exists() and not stopped.parent.exists()
-    assert list((tmp_path / "m").rglob("merge.json"))  # this load's own receipts stay for the catalog
+    assert (another / "documents.json").exists() and (another / "manifest" / "inputs.json").exists()
+
+
+class Runs:
+    """Bookkeeping's answer to a cleanup: the runs in each state, and the input manifest each was submitted with."""
+
+    def __init__(self, held):
+        self.held = held
+
+    def __call__(self, duty, *args):
+        asked = {args[i + 1] for i, word in enumerate(args) if word == "--state"}
+        return json.dumps([{"run_id": state} for state in self.held if state in asked])
+
+    def status(self, run_id):
+        return {"run": {"submission": {"inputs": {"uri": (self.held[run_id] / "manifest" / "inputs.json").as_uri()}}}}
+
+
+def test_a_stopped_bundle_goes_only_when_no_unfinished_run_reads_it(tmp_path):
+    held = {state: stopped_bundle(tmp_path, f"bundle-{state}") for state in ("running", "waiting", "blocked", "complete", "abandoned")}
+    never_submitted = stopped_bundle(tmp_path, "bundle-prepared")
+
+    removed, kept = loading.remove_stopped(tmp_path / "m", Runs(held))
+
+    assert {state for state, bundle in held.items() if bundle.exists()} == {"running", "waiting", "blocked"}
+    assert not never_submitted.exists() and (removed, kept) == (3, 3)
+
+
+def test_no_stopped_bundle_goes_when_bookkeeping_does_not_answer_or_may_have_more_runs(tmp_path):
+    bundle = stopped_bundle(tmp_path)
+
+    def refuse(duty, *args):
+        raise driving.RunStopped("invented")
+    with pytest.raises(driving.RunStopped):
+        loading.remove_stopped(tmp_path / "m", refuse)
+    with pytest.raises(driving.RunStopped, match="more"):
+        loading.remove_stopped(tmp_path / "m", lambda duty, *args: json.dumps([{"run_id": str(n)} for n in range(1000)]))
+    assert bundle.exists()
 
 
 def test_a_load_that_stops_leaves_every_bundle_to_resume(tmp_path, monkeypatch):
