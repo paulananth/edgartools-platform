@@ -176,6 +176,14 @@ def test_a_link_is_counted_in_a_schema_whose_name_needs_quoting(tmp_path):
         assert store.exec_driver_sql(f"SELECT COUNT(*) FROM {context.mirror('silver.ward')}").scalar_one() == 1
 
 
+def test_a_due_period_no_place_holds_is_a_gap_with_its_ticket():
+    missing = [{"folders": "ward/daily-*", "period": "20261207"}, {"folders": "ward/daily-*", "period": "20261208"},
+               {"folders": "ward/daily-*", "period": "before 20261130", "ticket": "ward/2"}]
+    assert gaps.uncaptured("here", missing) == [
+        {"kind": "period not captured", "name": "ward/daily-*, not in here: 20261207, 20261208", "missing": 2},
+        {"kind": "period not captured", "name": "ward/daily-*, not in here: before 20261130", "missing": 1, "ticket": "ward/2"}]
+
+
 def test_an_answer_that_is_no_json_is_no_answer_to_that_question_alone():
     cut = type("Site", (), {"call": lambda self, *each, timeout: 'data: {"sql_code": "SELECT 1", '})()
     assert gaps.asked(cut, {"question": "How many?", "rows": 12, "missing": 3}, OSError)["autoontology"] == "no answer"

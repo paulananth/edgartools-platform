@@ -18,3 +18,10 @@ documents:
   unique_by: [cik, accession]
   path_pattern: edgar/data/[0-9]{1,10}/[0-9]{10}-[0-9]{2}-[0-9]{6}\.txt
   on_missing: skip
+# What the platform should hold of this folder; a load stops on a due period with no complete folder and no ticket
+# (skills/data-operations/scripts/capture_coverage.py).
+coverage:
+  folders: daily-*
+  every: business day
+  first: "20261130"
+  before: source-parity/25

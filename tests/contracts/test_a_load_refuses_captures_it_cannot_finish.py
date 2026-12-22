@@ -20,6 +20,7 @@ def load(tmp_path, monkeypatch):
     logs.mkdir()
     monkeypatch.setattr(load_jobs, "CAPTURES", str(tmp_path))
     monkeypatch.setattr(load_jobs, "LOGS", logs)
+    checked(monkeypatch, load_jobs, "missing_periods", lambda subpipelines, named: [])  # which days should be here is another check's
 
     def write(day, body):
         key = "cik=1/accession=a/information_table.xml"

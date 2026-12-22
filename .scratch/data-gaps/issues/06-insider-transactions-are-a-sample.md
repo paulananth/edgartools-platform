@@ -16,4 +16,5 @@ The filing list names 3,302,896 insider filings; 5,614 have their positions and 
 - [ ] The operator decides how far back, and the capture: the provider's quarterly insider data sets or filing by filing
 - [ ] Captured and loaded; filings listed and filings loaded agree for each quarter in the chosen range
 - [ ] Until then the AutoOntology description of the insider tables says which months they hold
+- [ ] 2026-11-30 is captured again: its folder holds a copy of each filing per company it names, so every load leaves it out
 - [ ] Learning → skill

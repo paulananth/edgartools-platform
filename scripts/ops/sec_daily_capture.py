@@ -49,11 +49,11 @@ from datetime import date, datetime, timedelta, timezone
 from itertools import chain
 from pathlib import Path
 from typing import Callable, NamedTuple
-from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
 import capture_reads  # noqa: E402
+from capture_coverage import NEW_YORK, business_day, latest_due  # noqa: E402
 from capture_progress import CaptureProgress  # noqa: E402
 from bezalel.config_home import config_home  # noqa: E402
 
@@ -66,15 +66,12 @@ ACCESSION = re.compile(r"(?P<accession>[0-9]{10}-[0-9]{2}-[0-9]{6})")
 # A capture file's keys. Every document URL is approved by the capture file itself (the fixed text of each URL up to its
 # first `{`), not by the source's rules: a prefix added to a source's rules would make the next load process every
 # captured file again.
-CAPTURE_KEYS = {"provider", "folder", "forms", "index", "documents", "listing"}
+CAPTURE_KEYS = {"provider", "folder", "forms", "index", "documents", "listing", "coverage"}  # coverage: capture_coverage.py reads it
 LISTING_KEYS = {"url", "items", "field", "pick", "delivery"}
 DOCUMENT_KEYS = {"url", "into", "once", "unique_by", "path_pattern", "on_missing", "expand"}
 EXPAND_KEYS = {"url", "items", "field", "pick"}
 UNIT_FIELDS = ("form", "cik", "path", "accession", "accession_nodash")
 LINE = re.compile(r"^(?P<form>\S[\S ]*?)\s{2,}(?P<company>.+?)\s{2,}(?P<cik>\d{1,10})\s+(?P<date>\d{8})\s+(?P<file>edgar/data/\S+)")
-NEW_YORK = ZoneInfo("America/New_York")
-DUE_HOUR = 6
-MONDAY, THURSDAY = 0, 3
 
 Get = Callable[[str], "bytes | None"]
 
@@ -118,35 +115,6 @@ def picked(body: bytes, items: str, field: str, pattern: str, *, format: str = "
     else:
         raise ValueError("A listing format is json or html")
     return [(item, match) for item in found if (match := re.fullmatch(pattern, str(item.get(field, ""))))]
-
-
-def federal_holidays(year: int) -> set[date]:
-    """The days of a year on which a US federal holiday is observed: a fixed date on the Friday before a Saturday or the
-    Monday after a Sunday, so the next year's New Year's Day on a Saturday is observed on this year's December 31."""
-    def nth(month: int, weekday: int, n: int) -> date:
-        first = date(year, month, 1)
-        return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
-
-    def last(month: int, weekday: int) -> date:
-        end = date(year, month + 1, 1) - timedelta(days=1)
-        return end - timedelta(days=(end.weekday() - weekday) % 7)
-
-    def observed(day: date) -> date:
-        return day + timedelta(days={5: -1, 6: 1}.get(day.weekday(), 0))
-
-    fixed = [(1, 1), (7, 4), (11, 11), (12, 25), *([(6, 19)] if year >= 2021 else [])]
-    days = ({observed(date(year, month, day)) for month, day in fixed} | {observed(date(year + 1, 1, 1))}
-            | {nth(1, MONDAY, 3), nth(2, MONDAY, 3), last(5, MONDAY), nth(9, MONDAY, 1), nth(10, MONDAY, 2), nth(11, THURSDAY, 4)})
-    return {day for day in days if day.year == year}
-
-
-def business_day(day: date) -> bool:
-    return day.weekday() < 5 and day not in federal_holidays(day.year)
-
-
-def latest_due(now: datetime) -> date:
-    """The latest date whose index is due: a date's index is due at 06:00 New York time the next day."""
-    return (now.astimezone(NEW_YORK) - timedelta(hours=DUE_HOUR)).date() - timedelta(days=1)
 
 
 def window(held: set[date], since: date | None, until: date | None, most: int | None, now: datetime,
