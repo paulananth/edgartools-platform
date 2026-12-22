@@ -420,15 +420,12 @@ opens an incident. Only silver checks write this file; MDM source
 quality rules use Bookkeeping-admitted evidence instead of this latest-only
 file. Source identifier limits are mastering invariants, not catalog cases.
 
-For authorized quality-result publication from a target at grain `run`,
-provide the catalog environment to `load`: it automatically sends silver
-counts from landing receipts when both catalog variables are set. Leave
-them unset for load-only work. The `quality results sent to the catalog`
-line reports sends and missing results, not independent readback. A catalog
-that is off is a note, not a failed load. `--bookkeeping-run` has no evidence
-for this grain.
+A run at grain `run` sends nothing to the catalog: it keeps its check counts
+beside its input manifest, and its `quality results kept` line names each rule
+with no result and each failing rule of a Certified dataset. The finished load
+publishes them (`load_jobs.py --catalog-status`), or `--bookkeeping-run` does.
 
-For a unit-grain run, `bezalel rules catalog publish --bookkeeping-run RUN_ID`
+For a run of either grain, `bezalel rules catalog publish --bookkeeping-run RUN_ID`
 reconciles metadata as well as publishing results. Require both scopes to be
 authorized. Follow the [recovery gate](../bookkeeping/RECOVERY.md) and shared
 [adapter contract](references/QUALITY-RESULT-HISTORY.md#mdm-quality-evidence).

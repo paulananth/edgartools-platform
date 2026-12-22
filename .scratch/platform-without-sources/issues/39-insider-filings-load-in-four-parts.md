@@ -16,6 +16,10 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   part (`load_jobs.py --list`); `test_a_split_step_loads_every_dated_folder_once.py` holds it for every later day
 - [x] Two parts may run together (2026-12-22 18:45 ET): `test_the_same_rows_delivered_by_two_deliveries_at_once_land_once` (silver) and
   `test_four_writers_creating_the_same_identifiers_at_once_leave_one_master_each` (mastering) hold it
-- [ ] The first deliveries timed on the hosted store: what a bundle spends outside its own run (on 2026-12-17 a silver bundle took
-  170 s and its run 58 s), and each step's total under 4 hours
-- [ ] Learning → skill
+- [x] What a bundle spent outside its own run is gone (2026-12-22 18:53 ET): each run built the whole catalog plan (4 to 6 s) and sent its check counts
+  to the catalog, which the next bundle's overwrote and the finished load sends again. From the logs of 2026-12-17, a silver bundle (8
+  results) lost about 100 s, an insider bundle (2) about 50 s, a symbols bundle (0) about 5 s. A run keeps its counts and
+  sends nothing; its report reads its own source (0.03 s for sec.ownership). `test_load_quality_results.py`, 13 passed
+- [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
+  at once, and each step's total under 4 hours
+- [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's
