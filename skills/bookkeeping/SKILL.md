@@ -95,8 +95,7 @@ Run `bezalel doctor` first; it checks that every command here exists.
    resolve the binding; stop before capture without permission for each request.
 3. **Choose the permitted action.** [Plan](#plan-mode) produces the bounded
    execution bundle; a plan alone proves no effects. [Validate](#validate-mode)
-   on a disposable store for changed execution behavior, or reuse matching
-   verified evidence. Stop before submitting or resuming if validation,
+   changed execution behavior with its tests. Stop before submitting or resuming if validation,
    destination readiness or authority for the exact environment, target and
    bounds is missing. Neither planning nor validation switches Rules on.
 4. **Use the configured grain.**
@@ -401,8 +400,8 @@ INDEPENDENCE.md. At unit grain, require an admitted worker report for each
 unit. At run grain, use [Verify or continue](RUN.md#verify-or-continue) to
 check worker evidence and the run outcome; there is no unit report to admit.
 
-For changed execution behavior, use bounded inputs in disposable PostgreSQL
-control and destination stores. Verify the selected feed's stage outputs,
+Changed execution behavior is shown right by its tests, on invented bounded inputs and each
+supported engine. Verify the selected feed's stage outputs,
 accounting, receipts, required publication and journal delivery in that scope.
 Exercise interruption/resume, lost acknowledgement, duplicate delivery,
 prerequisite holes and stale-worker rejection where applicable. Carry

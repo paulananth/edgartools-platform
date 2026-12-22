@@ -126,7 +126,7 @@ authoritative content before approval freezes it.
 - **Shared operating rules live with their owners.** Follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for approval and activation, provider requests, credentials and configuration-only work; [Data Onboarding](../data-onboarding/SKILL.md#hard-stops) for configuration changes; and `CLAUDE.md` for test-scenario authorization, task checklists and completion wording. This skill grants none of those permissions. Keep engine qualification and its smallest sufficient proof here.
 - **Design for the hosted target.** MDM, Rules and Bookkeeping run on the
   hosted engine that environment uses: PostgreSQL or MySQL. A local
-  container of that same engine is for tests and Proving Runs only. Never
+  container of that same engine is for tests only. Never
   choose a cap, a batch budget or a refusal to fit a local machine. Only that
   engine's own limits apply.
 - **Never refuse work by size.** Cut the input into batches; that divides
@@ -375,7 +375,7 @@ store follows, no ticket carries one as a part, and no load waits for one. What 
 | Any code, a schema change, a rules or data file | The affected tests, locally, and CI (`CLAUDE.md`, "Tests"). A source's rules file is also read by tests that never name the source, through a shared helper: before the first push of a change to a source's rules, run `tests/integration` once |
 | A matching rule, a Dataset Contract | Invented cases through the real rules, one for each new case and each way it must refuse ([exercise-rules](../exercise-rules/SKILL.md)) |
 | Merging, a worker, Bookkeeping, a storage adapter | The shared behaviour tests on each engine: restricted roles, a killed worker resumes, a second pass changes nothing |
-| A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker |
+| A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker. Run them after the last edit, not before it |
 | Speed | A measurement, not a proof: time a batch when the store is small and when it is large |
 
 **While the answer is still open** (which rule is right, what a source holds), look at real records: name the question in one sentence and read

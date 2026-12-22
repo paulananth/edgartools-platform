@@ -202,10 +202,9 @@ Size `--workers` and `--bundles` by **Fit the load into the window**.
 
 - `--stores` is the stores folder configured through
   [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
-- **Prove on the intended engine.** Follow [Testing](../testing/SKILL.md),
-  obtain scenario approval before new test code and reuse matching proof.
-  For a changed path, rebase and `uv sync --reinstall-package source-contract`
-  before disposable proof; never substitute a shared-store load.
+- **Test on the intended engine.** Follow [Testing](../testing/SKILL.md),
+  and obtain scenario approval before new test code. For a changed path, rebase and
+  `uv sync --reinstall-package source-contract` before the tests; never substitute a shared-store load.
 - **Create a store from an up-to-date checkout, and keep its lifecycle there.** `up` refuses a checkout
   behind `origin/main`, and a store belongs to the checkout that created it: `up`, `stop`, `backup` and `copy`
   from another checkout stop at "Environment belongs to another worktree". A stale untracked skill link

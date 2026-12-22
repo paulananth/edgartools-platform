@@ -59,8 +59,8 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   captures are mounted read-only; the stores folder, `LOGS` and the manifest root are written. A forced or killed load leaves unfinished
   runs, which the next default load drives first, with the same mounts.
 - **Never start a hosted run that is expected to fail** (operator). A run answers a question only after the cheap checks pass:
-  `load_jobs.py --closure` names the subpipelines; `{"steps": [...], "prerequisites": true}` passes readiness and the waits; the subpipeline has loaded the
-  changed input on a disposable local store; the change is merged and its image is the one the machine runs. A failed run's cause
+  `load_jobs.py --closure` names the subpipelines; `{"steps": [...], "prerequisites": true}` passes readiness and the waits; the change's
+  tests pass; it is merged and its image is the one the machine runs. A failed run's cause
   is read from its logs, its state file and its stored records, never found by running it again. When the log does not name the cause,
   fix what the log lacks (an error that names no key), reproduce the failure locally, and run again only with a changed image. A run
   made to see what happens is a waste, whatever it costs.
