@@ -17,10 +17,19 @@ The reference release is v1.4.0. Read upstream skills and docs at that tag, neve
 
 ## Source scope and repeatable sync
 
-AutoOntology reads every table and view of the stores it imports (operator, 2026-12-18: "all 126, no exceptions"): the exposure
-list, a DQ check or a certification no longer narrows it. Reference data reaches it as the reference views, one per published code
-set, never as RDM's own tables (operator, 2026-12-21: "raw rdm code cannot be exposed to ontology create the views and expose the
-actual code sets to ontology as refrence data"); [data-modeling GOLD](../data-modeling/GOLD.md) holds the rule. The reader's tables are read from the database at each provisioning, so a
+**The context layer is reality** (operator, 2026-12-21: "you cannot use kind and mdm internals in context layer context layer is
+reality", "make this a rule for both rdm and mdm"). AutoOntology holds the real world: companies, securities, funds, people,
+filings, holdings and the code sets the world defines. It never holds how the engine keeps them:
+
+| Store | Reaches AutoOntology as | Never |
+|---|---|---|
+| MDM | The master views: one per kind of real thing (company, security, person, fund), built from Gold's dimension list, each master once with its name and identifiers | The mastering tables, the migration record, a master's body, or a kind as a value to filter on |
+| RDM | The reference views: one per published code set the world defines (currencies, countries, exchanges, transaction codes) | RDM's own tables, or a code set that only classifies the engine's records, such as the kinds of master |
+| Silver | Each table a committed source spec declares, and the relationships MDM builds | The engine's own tables: build checkpoints, changed partitions, set-aside rows, table specs and contexts, master bindings |
+
+A question that needs an engine table to be answered is a gap in a view, never a reason to expose the table. The probe questions
+are made only from what the context layer holds. [data-modeling GOLD](../data-modeling/GOLD.md) holds how each view is built.
+The reader's tables are read from the database at each provisioning, so a
 table added later is readable after the next one. Sampling authorization covers all of them.
 
 Compare the imported table identities and the reader's effective SELECT privileges against the stores' relations, not only counts.
@@ -33,7 +42,7 @@ the scope sign in at `APP_URL` in the `--auto-env` file, AutoOntology's own `.en
 `AUTO_ONTOLOGY_DIR` is its checkout (the `.env` and compose files `catalog-services.sh` reads); `CATALOG_READER_ENV` is the
 private reader login file. A script that needs one and is not given it stops and names it.
 
-**AutoOntology imports only MDM, the reference views and Silver. Nothing else.** Rules,
+**AutoOntology imports only the master views, the reference views and Silver's source tables. Nothing else.** Rules,
 Bookkeeping, Change Journal, raw captures, provider endpoints, Snowflake Gold
 and OpenMetadata itself are excluded. The complete source list is
 `infra/catalog-sources.json`; one entry is one database with one reader login and names the stores (schemas of that database) it reads. The verifier
