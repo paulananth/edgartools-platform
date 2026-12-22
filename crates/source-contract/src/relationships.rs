@@ -813,18 +813,62 @@ fn derive_current_parents(
     Ok(result)
 }
 
+/// The links in families: two links are of one family when a chain of links joins them. No chain leaves its family.
+fn families(group: &[LinkPeriod]) -> Vec<Vec<&LinkPeriod>> {
+    fn root(joined: &mut [usize], mut at: usize) -> usize {
+        while joined[at] != at {
+            joined[at] = joined[joined[at]];
+            at = joined[at];
+        }
+        at
+    }
+    let mut numbers: HashMap<&str, usize> = HashMap::new();
+    let mut joined: Vec<usize> = Vec::new();
+    for link in group {
+        let [source, target] = [&link.source, &link.target].map(|end| {
+            *numbers.entry(end.as_str()).or_insert_with(|| {
+                joined.push(joined.len());
+                joined.len() - 1
+            })
+        });
+        let (source, target) = (root(&mut joined, source), root(&mut joined, target));
+        joined[source] = target;
+    }
+    let mut found: IndexMap<usize, Vec<&LinkPeriod>> = IndexMap::new();
+    for link in group {
+        found.entry(root(&mut joined, numbers[link.source.as_str()])).or_default().push(link);
+    }
+    found.into_values().collect()
+}
+
+/// Each source's ultimate parent through time. A family's parents change only on its own dates, so each is walked alone.
 fn derive_parent_history(
     group: &[LinkPeriod],
     invalid: &BTreeSet<String>,
     rules: &TypeRules,
     scope: &Document,
 ) -> Result<Vec<Object>, String> {
+    let mut result = Vec::new();
+    for family in families(group) {
+        result.extend(derive_family_history(&family, invalid, rules, scope)?);
+    }
+    Ok(result)
+}
+
+fn derive_family_history(
+    group: &[&LinkPeriod],
+    invalid: &BTreeSet<String>,
+    rules: &TypeRules,
+    scope: &Document,
+) -> Result<Vec<Object>, String> {
     let links: Vec<_> = group
         .iter()
+        .copied()
         .filter(|link| !invalid.contains(&link.key))
         .collect();
     let disputed: Vec<_> = group
         .iter()
+        .copied()
         .filter(|link| invalid.contains(&link.key))
         .collect();
     let mut dates = IndexMap::new();
