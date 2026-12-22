@@ -61,6 +61,7 @@ ways; others sit on another firm's Company, because the filing lists that firm's
 - [x] The replay above: a second read changes nothing (2026-12-22 14:21 ET)
 - [ ] Before the load: silver rows and relationships that name a merged Company follow it. A small load on a disposable store under the
   rules without this one, then with it by several workers, then the finish: no row names a merged-away id, and a second run changes nothing
+- [ ] ~~A relationship keeps its start when its Company merges~~ deferred to ticket 36, before the load
 - [ ] The operator sees the counts before a load changes the hosted store
 - [ ] After the load, read back: the Companies merged, the reviews, and no Company with two CIKs or CRDs
 - [ ] ~~The same rule for N-CEN's advisers and registrants~~ deferred to ticket 34: the operator decides; about 151 advisers Form ADV does not list state an
@@ -72,10 +73,13 @@ ways; others sit on another firm's Company, because the filing lists that firm's
   states; a review left open after its two Companies became one; an adviser stating two LEIs, decided by reading order; a review between
   Companies with two LEIs; an adviser on another firm's Company (2026-12-22 14:38 ET)
 - [x] A steward's split, for every kind, returns every revision of a record and the records of a master the returning one had absorbed.
-  By row, a revised record stayed or went by the order the store read it (4 of 6 cases failed on MySQL) (2026-12-22 15:05 ET)
+  By row, a revised record stayed or went by the order the store read it (4 of 6 cases failed on MySQL):
+  `test_a_split_returns_a_record_revised_after_the_merge`, `test_a_split_returns_the_records_of_a_master_the_returning_one_had_absorbed` (2026-12-22 15:05 ET)
 - [x] After a split of this rule's merge, a filing that joined later goes back by its CRD and gives way on a CIK the other Company
-  states, as a record that stays gives way on the returning Company's LEI; for no other rule, since Securities share tickers (2026-12-22 15:05 ET)
-- [x] A review no longer depends on which of an adviser's filings is read first (2026-12-22 15:05 ET)
+  states, as a record that stays gives way on the returning Company's LEI; for no other rule, since Securities share tickers: `test_a_split_returns_a_later_filing_by_its_crd_and_leaves_the_cik_it_lists`,
+  `test_a_record_that_stays_after_a_split_gives_way_on_the_returning_companys_lei`, `test_a_ticker_two_securities_share_moves_no_record_when_they_are_split` (2026-12-22 15:05 ET)
+- [x] A review no longer depends on which of an adviser's filings is read first:
+  `test_a_review_does_not_depend_on_which_filing_is_read_first` (2026-12-22 15:05 ET)
 - [ ] ~~Advisers already on another firm's Company~~ deferred to ticket 35: they were there before this rule, which sends them to review
-- [x] Learning → skill: mdm-engineering CROSS-REFERENCE, "A quoted identifier merges two masters only with an agreeing name";
+- [x] Learning → skill: mdm-engineering CROSS-REFERENCE, "A quoted identifier merges two masters only with an agreeing name" and "A split returns records, not rows";
   refining-rules, "Replay the real records" (2026-12-22 14:21 ET)

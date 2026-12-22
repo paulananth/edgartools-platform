@@ -2,10 +2,12 @@
 real rules, with invented records: Form ADV creates an adviser by its CRD, GLEIF creates the same company by its LEI."""
 
 import json
+from copy import deepcopy
 
 import pytest
 
 from bezalel.mastering import merge, steward
+from bezalel.mdm.activation import Conflict, check_policy
 from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import AS_OF, COMPANY, GLEIF, POLICY, SEC, live, opened
 
@@ -265,3 +267,16 @@ def test_a_record_that_stays_after_a_split_gives_way_on_the_returning_companys_l
         split_the_merge(db)
         assert one(db, filing(), registrant) and not one(db, gleif(), registrant)
         assert sorted(m["identifiers"].get("lei", []) for m in live(db).values()) == [[], [LEI]]
+
+
+@pytest.mark.parametrize("identifier,contract", [("lei", {}), ("cik", {"claim": {"forward": 1, "reverse": None}})])
+def test_a_rule_whose_identifier_its_source_does_not_issue_or_that_takes_several_values_is_refused(identifier, contract):
+    """The adviser source does not issue an LEI, and an identifier a Company may hold several of does not say who it is."""
+    policy = deepcopy(POLICY)
+    check_policy(policy)
+    company_kind = policy["kinds"]["company"]
+    company_kind["identifiers"][identifier].update(contract)
+    (rule,) = [r for r in company_kind["rules"] if r["rule_id"] == "iapd-adv-lei-and-name"]
+    rule["identifier"] = identifier
+    with pytest.raises(Conflict, match="names the identifier its source issues, one to a company"):
+        check_policy(policy)

@@ -58,7 +58,7 @@ company:
 # An adviser Form ADV created by its CRD and the Company GLEIF created by the LEI the filing states (Item 1.P) are one company
 # when the names agree too, with only the spelling of the legal form folded (operator, 2026-12-22, asked whether to merge when
 # LEI and name both agree and send the rest to review: "Yes"). Two CIKs or two CRDs never merge, and two LEIs are two companies.
-# Each Company must hold the name in its other records: a trust files its sponsor's LEI, and an adviser lists another firm's CIK. A
+# Each Company must hold the name in its other records, where it has any: a trust files its sponsor's LEI, and an adviser lists another firm's CIK. A
 # record under the adviser's own CRD (`identifier`) is the adviser, whatever its name. The same LEI under
 # another name goes to a data steward, and so does a listed CIK another Company holds when no LEI settles it.
   - rule_id: iapd-adv-lei-and-name

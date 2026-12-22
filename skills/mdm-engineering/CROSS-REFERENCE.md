@@ -41,14 +41,16 @@ name normalizer (`key`). Whichever record arrives last, the source's master and 
 - no identifier that takes one value (`claim.reverse: 1`) has two between them.
 
 The step reads each record as it stands, never a value an earlier revision stated. A source's record whose master states two of the
-quoted identifier under its own name, in one file, is evidence for neither: review. Masters holding two values of it are two things, and a pair a steward split stays split. Anything else opens the review
+quoted identifier under its own name, before either has merged, is evidence for neither: review. Masters holding two values of it are
+two things, and a pair a steward split stays split. Anything else opens the review
 `possible_same_master`, as does an identifier the record gave way on when no quoted identifier settles it; the record stays on
 its own master meanwhile. A load runs the issuer's subpipeline before the quoting source's (`waits_for`): two merges running
 beside each other do not see each other's new master.
 
 **A split returns records, not rows**: every revision of a record goes back with the master that record was first bound to, and so do
 the records of a master the returning one had absorbed. After a `quoted_identifier` merge a record that joined later goes back by the
-rule's own `identifier`, and gives way on a value a record staying behind states.
+rule's own `identifier`, or by another identifier of the returning master when no staying record states one of its own. No value
+ends on two masters: a returning record gives way on a staying record's values, and a staying one on the returning master's.
 
 **A rule's merge** is a `merge` decision (`actor: rule:<id>@<version>`, no
 survivor named). It names every live merge either side rests on
