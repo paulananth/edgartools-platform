@@ -97,6 +97,7 @@ def test_real_typed_reads_preserve_uuid_json_values_and_bounded_status(control_t
     assert len(state["items"]) == 1
     assert state["counts"] == {"pending": 1, "running": 1, "verified": 1}
     assert any(row["run_id"] == rid for row in book.runs(state="running"))
+    assert storage.targets(runtime, {rid, str(uuid4())}) == {rid: "reading"}  # a run not held is left out
     assert storage.available_keys(runtime, rid, "read", 1) == ["a"]
     # Reads use the restricted role; granting a read boundary gives no write authority.
     with pytest.raises(DBAPIError), runtime.begin() as conn:

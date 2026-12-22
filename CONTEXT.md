@@ -339,7 +339,7 @@ The declared limits a Source Contract version must meet on a pinned batch of rea
 _Avoid_: A limit without a reason, an unpinned batch, a gate that replaces a Mastering Policy's precision proof
 
 **Change Journal**:
-The append-only record, beside Bookkeeping over every step, of what each source's steps have processed: a whole file or source is identical (already processed under the same rules and shared inputs, so skipped) or is processed; a change in how a source is read, or in a shared input, makes every file of it new again. Bookkeeping restarts a load; the Change Journal says what changed.
+The append-only record, beside Bookkeeping over every step, of what each source's steps have processed: a whole file is identical (that step already processed it with the same content, so skipped) or is processed; a change in how a source is read, or in a shared input, reaches a file already processed only when the operator forces it. Bookkeeping restarts a load; the Change Journal says what changed.
 _Avoid_: Field- or record-level change (that is the step's own work, and publication's), a journal for mastering only, skipping a file without the operator's force being recorded
 
 **MDM Change Journal**:

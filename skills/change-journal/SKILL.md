@@ -60,7 +60,7 @@ records the producer's evidence without granting authority.
 | Decision or artifact | Owner | Handoff |
 |---|---|---|
 | Canonical event, append-only storage and exact durable receipt | Change Journal | Take an envelope with a producer, event key, bounded metadata and evidence references. Return the original receipt for an identical retry; refuse different content under the same key. Verify exact storage, not the evidence URI's business contents. |
-| Processed-file skip contract | Change Journal owns recorded evidence and exact key lookup; the configured loader supplies the processing identity and selects work | Look up a source/file key/content hash/processing identity. Return whether that exact event exists. The loader computes the identity and uses the result to select files; the Journal does not read Rules or schedule a run. |
+| Processed-file skip contract | Change Journal owns recorded evidence and exact key lookup; the configured loader supplies the processing identity and selects work | Look up a source/file key/content hash/processing identity. Return whether that exact event exists, and the identities a source's events name with a run of each. The loader finds which identities are its target's and uses the result to select files; the Journal does not read Rules or schedule a run. |
 | Source completeness, verified effects and delivery intent | The producing worker or store; [Bookkeeping](../bookkeeping/SKILL.md) owns its control outbox | Supply the event and evidence from the owning procedure and acknowledge its intent only after matching readback. Pre-effect authorization events retain the producer's separate gate; a receipt is never permission to make a request. |
 | Delivery interruption | The producer owns recovery of its committed intent; Change Journal verifies replayed delivery | Retry the original key and envelope. If the Journal is unavailable or evidence conflicts, leave delivery pending. Do not restart the source or invent an event to clear the backlog. |
 | Load outcome and operational recovery | [Data Operations](../data-operations/SKILL.md); [Production Support](../production-support/SKILL.md) diagnoses | Carry the relevant Journal receipt plus the run and destination evidence. Operations reports what completed and decides authorized replay or force through its loader procedure. |
@@ -69,8 +69,12 @@ See the [shared ownership index](../data-platform/OWNERSHIP.md) for both sides o
 
 ## Skipping and forcing
 
-The loader skips a file when the journal holds its source, key, content hash
-and **processing identity**: the digest of what the run's one target reads
+**A load takes only new files** (operator, 2026-12-22: "skip and load only the new files"). The loader skips a file when
+the journal holds its source, key and content hash from a run of the same target, under whatever rules. A changed rule, pin
+or run input reaches the files already loaded only through [Force publish](#force-publish) of the targets it changes: name
+them, with their time, in the ticket of the change.
+
+Each record names the rules it was read under by its **processing identity**: the digest of what the run's one target reads
 those files under, and nothing else.
 
 | In the identity | Not in it |
@@ -84,13 +88,15 @@ those files under, and nothing else.
 
 Build it from the objects the run holds, never from a folder: a folder also
 holds what other targets read. A section no one has placed counts, or is
-refused, until someone says it is unread: one file read twice costs time, one
-skipped in silence costs the data. After changing what the identity holds,
+refused, until someone says it is unread. After changing what the identity holds,
 prove both directions on the real rules: change one unread thing and count the
-targets that move (none), then one read thing (only its readers). Every trim
-costs one reread, so make them together. A Merge Stage
+targets that move (none), then one read thing (only its readers). The target is
+part of it, so an identity belongs to one target: Bookkeeping's record of a run that wrote under it says which. An identity
+whose run Bookkeeping does not hold skips nothing. A Merge Stage
 batch is keyed by the identity its files were read under. A target with `record: false` has no processed-file
 receipt to skip against.
+
+### Force publish
 
 Data Operations owns [Force publish](../data-operations/SKILL.md#load-a-capture).
 The loader bypasses the processed-file lookup for that explicitly authorized

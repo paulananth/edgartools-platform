@@ -150,8 +150,7 @@ Every step says what differs for each target.
   - **Its checks are in the spec.** The data-quality skill writes them into
     the spec's `dq_checks`; a failing row lands and the landing report counts it, and a DQ check adds no column to the table.
     Checks may be added or changed on a table a store holds: register the spec again before the next load, and files already
-    processed are skipped until they are loaded again with `--force`, since a checks change is not in their processing
-    identity. Before an identifier check, count what it flags on a real delivery: a filers'
+    processed are skipped until they are loaded again with `--force`. Before an identifier check, count what it flags on a real delivery: a filers'
     stand-in for none ("N/A") is nulled in the reader (`null_if`) so the check flags only real failures, and a stand-in that is
     part of the table's key cannot be nulled, so leave that column out.
   - **A table built from other silver tables declares its build in the spec**

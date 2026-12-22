@@ -104,12 +104,12 @@ identity**. A content hash alone is not its deduplication key.
 
 | Observation | Decision |
 | --- | --- |
-| Same key, bytes and processing identity, verified processing receipt exists | Count it as already processed. If every file is covered, report a no-op without an empty mastering run. |
+| Same key and bytes, and the same source and target hold a verified processing receipt | Count it as already processed. If every file is covered, report a no-op without an empty mastering run. |
 | Same key, changed bytes | Select it through normal Journal filtering; keep source publication/revision semantics. A new file timestamp alone is not a new revision. |
 | New name/key, same bytes | Flag a suspected rename after checking source/member identity and ambiguity. Under today's selector the new key remains eligible. Process normally unless an implemented, tested alias contract proves reuse; never forge an old key or processed receipt to skip it. |
 | New name/key, changed bytes | Treat as newly selected input; use actual contract evidence to decide revision or replacement, not name similarity. |
 | File vanished from a later inventory | Record the coverage difference. Apply retirement only when the source contract supplies authoritative complete-scope/deletion semantics. |
-| Rule, policy, RDM or relevant shared input changed | Determine affected processing identity and coverage. Reuse matching evidence; route actual changes through the normal rule lifecycle. Preserve older running pins. Missing dependency-invalidation support is a runtime gap. |
+| Rule, policy, RDM or relevant shared input changed | New files load under it. Name in the change's ticket the subpipelines whose loaded files need a forced load, and route the change through the normal rule lifecycle. Preserve older running pins. Missing dependency-invalidation support is a runtime gap. |
 | Columns, keys, types or meaning drifted | Profile the difference and route to onboarding/refining-rules/data-quality as appropriate. Hold affected processing rather than silently repairing its mapping. |
 
 Normal runs leave forced replay off. The selector is per file; reprocessing a

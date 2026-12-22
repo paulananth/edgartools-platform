@@ -4,7 +4,7 @@ Operator ruling, 2026-10-16: **"always load everything from source"**.
 Clarification from the operator: daily processing selects changed data through
 the Change Journal. Initial and daily discovery cover the entire available
 delivery, without a cohort or sample limit. The preparer then selects files the
-Journal does not record as processed under the same processing identity. Full
+Journal does not record as processed by the same source and target. Full
 source coverage does not mean forced reprocessing of unchanged files.
 
 The destinations in this scope are the shared local Rules, RDM and MDM stores.
@@ -67,8 +67,8 @@ separate from local processing.
    frozen inputs of an older interrupted run.
 5. **Select work through the Change Journal**, then process the selected files
    in the initial-load dependency order above. For Company and Person, omit
-   `--all`: the same source, file key, content hash and processing identity is
-   skipped. If every file was already processed, the preparer returns
+   `--all`: a file the same source and target processed with the same key and
+   content hash is skipped. If every file was already processed, the preparer returns
    `manifest: null`; report a no-op without submitting an empty mastering run.
    A new/changed file, different source rule or policy, or meaningful change
    to a relevant shared input requires processing. Other source loaders need
@@ -88,10 +88,8 @@ separate from local processing.
 ### What the Journal actually compares
 
 The implemented selector in `bezalel/mdm/changed_files.py`
-uses the source, file key, content hash and processing identity. Company and
-Person call it before constructing their work manifests. Company includes the
-logical Name Matching content and catalog hash as shared inputs: a new capture
-timestamp alone does not invalidate an unchanged Name Matching result.
+uses the source, target, file key and content hash, under whatever rules the
+file was processed. Every target's preparer calls it before it writes a manifest.
 
 The comparison is **per file, not per row or field**. A changed multi-record
 file is selected as a whole; MDM still preserves identity and write idempotency.
@@ -103,14 +101,14 @@ loaders must be wired and qualified rather than assumed to inherit it.
 
 With an empty Journal, the first complete inventory selects every file. After
 its verified processing is recorded, the same inventory selects zero files.
-One changed file selects that file; changed rules or shared inputs may select
-many unchanged files for recomputation. Do not use `--all` for either normal run.
+One changed file selects that file; changed rules or shared inputs select none.
+Do not use `--all` for either normal run.
 
 ### Source cadence and full-load meaning
 
 | Source | Each daily execution considers | Special treatment |
 | --- | --- | --- |
-| SEC submissions, Company and Person | Every document in the complete capture, with required catalog, filing/page and Name Matching inputs. | Omit `--all` from both preparers. The Journal selects new/changed or invalidated files; unchanged files produce no work. |
+| SEC submissions, Company and Person | Every document in the complete capture, with required catalog, filing/page and Name Matching inputs. | Omit `--all` from both preparers. The Journal selects new and changed files; unchanged files produce no work. |
 | SEC ownership and 13F | Every file/record in the complete declared retained scope. | Amendments and previously captured filings keep their real identities and provenance. No arbitrary first-N filing limit. |
 | N-PORT | Complete retained quarter publications selected for the run, including all rows of each selected source part. | New quarter: new revision/time as supported by the contract; replay of the same quarter: same source facts. Process registrants, funds and Securities in dependency order. |
 | GLEIF | The declared baseline and publication members required for complete source coverage. | Qualify publication continuity and Journal integration before daily execution. A changed bulk member may require processing all its records. Explicit deletion/status evidence controls retirement, not absence from a partial file. |

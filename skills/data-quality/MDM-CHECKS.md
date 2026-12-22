@@ -28,7 +28,7 @@ list that reads right and misses the commonest word is the usual failure.
 
 A changed `quality.yaml` is a new quality version (the name moves), and so:
 
-- the source reprocesses on its next load and every record it reads takes a new record id; say so in the PR;
+- new files are checked under it; files already loaded are, and take new record ids, only in a forced load: say in the PR whether one is needed;
 - its mapping workbook is regenerated (`bezalel rules mapdoc write --only <source>`; `mapdoc check` is clean);
 - a recorded answer that holds the source's quality digest is re-recorded (`RECORD_ANSWERS=1`) and only that digest changes;
 - a check that reads a reference list names it in `reference-pins`, so the pin moves only the sources that name it;

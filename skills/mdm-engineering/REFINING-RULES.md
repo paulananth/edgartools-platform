@@ -188,8 +188,8 @@ proposed it by editing a workbook in a PR, capture the changed cells first.
 When a field, key, lookup or rule is retired, remove it from every place in the same change: the reader's column, the
 contract's field and its input list, the matching and provenance containers that carried it, the tests that set it, and the
 recorded answers (regenerate each once). A mapping left behind emits an explicit null for a value nobody supplies; an engine that
-reads that container as an object refuses the record, and a load after the next rules change reprocesses the whole capture to
-find it. Search the retired name across `sources/`, `rules/`, `tests/` and the engine before closing the ticket, and prove it on
+reads that container as an object refuses the record, and only a load of the whole capture
+finds it. Search the retired name across `sources/`, `rules/`, `tests/` and the engine before closing the ticket, and prove it on
 real captured records: count the records that still carry the key (none).
 
 ### change-quality: add or change a data quality check or fix
@@ -375,8 +375,9 @@ A test that merges runs a policy with every kind it loads: each kind has its
 through `register_policy`, which checks it. A policy handed straight to the
 merge skips that check and passes where the real load refuses.
 
-When a revision changes the applicable processing identity, prior Journal
-receipts do not skip files under that identity. Keep earlier run pins and
+A load under a revised rule takes new files only. Name in the ticket the targets
+whose loaded files need the revision and what a forced load of them takes; until
+it runs, those files keep what the earlier rules gave them. Keep earlier run pins and
 proof with their original version. Before any separately authorized hosted
 run, qualify the changed path on pinned captured records and count
 refusals; route a failure that cannot be located without exposing values

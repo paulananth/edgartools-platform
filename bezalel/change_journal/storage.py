@@ -168,6 +168,19 @@ def found_events(engine, producer, keys):
     return found.intersection(keys)
 
 
+def key_prefixes(engine, producer, source, event_type, length):
+    """{the first `length` characters of a source's event keys: a run that wrote one}, each prefix once."""
+    table = readable_table(engine)
+    prefix = func.substring(table.c.event_key, literal_column("1"), literal_column(str(int(length)))).label("prefix")
+    each = select(prefix, table.c.run_id).where(
+        table.c.source == source, table.c.producer == (producer.encode() if engine.dialect.name == "mysql" else producer),
+        table.c.event_type == event_type).subquery()
+    query = select(each.c.prefix, func.min(each.c.run_id)).group_by(each.c.prefix)
+    with reader(engine) as conn:
+        assert_ready(conn)
+        return {key.decode() if isinstance(key, bytes) else key: str(run) for key, run in conn.execute(query)}
+
+
 def event_status(engine, *, source=None, feed=None):
     table = readable_table(engine)
     count = func.count_big(literal_column("*"), type_=BigInteger()) if engine.dialect.name == "mssql" else func.count()

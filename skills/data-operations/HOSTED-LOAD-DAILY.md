@@ -6,7 +6,7 @@ in [HOSTED-LOADS.md](HOSTED-LOADS.md). The runbook for what a delivery's arrival
 
 ## What a daily load is
 Every run enumerates the whole available delivery of each source ("always load everything from source"); the Change Journal then selects only the files it
-does not record as processed under the same source, file key, content hash and processing identity. A day with nothing new prints `0 documents loaded` for
+does not record as processed by the same source and target with the same file key and content hash. A day with nothing new prints `0 documents loaded` for
 every subpipeline and writes nothing: that is a normal result, not a failure. Daily names the cadence; a quarterly feed does not become daily data.
 
 ## Each day
@@ -20,7 +20,7 @@ every subpipeline and writes nothing: that is a normal result, not a failure. Da
    runs", has the command). It runs the gate as the first state, then every lane, the finish and the mirror's refresh. Never `force`, never a reset.
 4. **Read the result.** `chain done` in the state file; each subpipeline's loaded counts. New or changed files are loaded; unchanged files cost one call each. A green load proves only the files it was
    given: where one source lists what another holds in detail (filings and their holdings), count the listed ones that have detail. A changed rule,
-   policy, RDM version or other shared input changes the processing identity, so the files it covers load again by design. Columns, keys or meaning that drifted
+   policy, RDM version or other shared input reaches the files already loaded only through a forced load of the subpipelines its ticket names. Columns, keys or meaning that drifted
    hold the affected subpipeline for onboarding, refining-rules or data-quality: they are not repaired in the load.
 5. **After it.** `infra/load-pipeline/aws-catalog.sh <run>` publishes each subpipeline's quality results and status to the catalog (OpenMetadata up).
 6. **Failure or a stop.** On the Mac the same label resumes; on AWS a new execution carries on from what each store holds (HOSTED-LOADS, "A failure stops only what depends on it"; "Stopping loads"). A load that ends at once with no subpipeline run read a stale state

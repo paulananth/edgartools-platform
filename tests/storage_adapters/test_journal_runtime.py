@@ -326,3 +326,15 @@ def test_a_conflict_in_a_batch_raises_and_a_replay_leaves_one_event_each(journal
     assert journal.append_many([fresh, first]) == [journal.get(fresh["producer"], fresh["event_key"]),
                                                    journal.get(first["producer"], first["event_key"])]
     assert journal.status()["events"] == before + 1  # the replay adds nothing twice
+
+
+def test_the_openings_of_a_sources_keys_each_name_one_run(journal):
+    *_, journal = journal
+    source, runs = "invented.openings." + uuid4().hex, [str(uuid4()) for _ in range(3)]
+    for key, run in (("work:aaaa:1", runs[0]), ("work:aaaa:2", runs[0]), ("work:bbbb:é", runs[1])):
+        journal.append(event(source=source, event_key=f"{source}:{key}", run_id=run))
+    journal.append(event(source=source, event_key=f"{source}:work:cccc:1", run_id=runs[2], event_type="work.forced"))
+    journal.append(event(event_key=f"{source}:work:dddd:1", run_id=runs[2]))  # another source
+    opening = f"{source}:work:"
+    assert journal.key_prefixes("invented.producer", source, "work.verified", len(opening) + 4) == {
+        opening + "aaaa": runs[0], opening + "bbbb": runs[1]}

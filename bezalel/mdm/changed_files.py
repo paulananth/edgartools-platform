@@ -1,14 +1,15 @@
 """Which of a source's files a run must process (ticket 22).
 
-The Change Journal decides per file, never per field: a file is identical,
-and skipped, when the journal already records that this source processed
-this file key with this content hash under the same processing identity.
-The processing identity is the digest of what the run's target reads its files
+A load takes only new files (operator, 2026-12-22: "skip and load only the new
+files"). The Change Journal decides per file, never per field: a file is
+skipped when the journal records that this source's target processed this file
+key with this content hash, under whatever rules. Each record names those rules
+by the processing identity: the digest of what the run's target reads its files
 under and nothing else: its steps, the contracts they read with, the Dataset
 Contract it prepares, the tables it lands, its part of the policy and every
-shared input (`rules_read`, `read_inputs`). A change to any of them processes
-that target's files again; a change to anything else processes none. A forced
-run processes every file and says so (`--all`). Recording happens in the run's
+shared input (`rules_read`, `read_inputs`). A changed rule reaches the files
+already loaded by a forced run, which processes every file and says so
+(`--all`). Recording happens in the run's
 last step, `journal.record`, once its merge is verified.
 """
 
@@ -139,14 +140,13 @@ def rules_read(source: str, steps: list[dict], contracts: dict, reading: dict, d
                                        if step["operation"] == "silver.land"})}
 
 
-def unprocessed(journal, source: str, processing: str, files: list[tuple[str, str]]) -> list[str]:
-    """The keys of the files (key, sha256) the journal holds no record of, in their order."""
-    keys = {event_key(source, processing, key, sha): key for key, sha in files}
-    seen: set[str] = set()
-    names = list(keys)
-    for start in range(0, len(names), FOUND_LIMIT):
-        seen |= journal.found(PRODUCER, names[start:start + FOUND_LIMIT])
-    return [keys[name] for name in names if name not in seen]
+def unprocessed(journal, source: str, identities: list[str], files: list[tuple[str, str]]) -> list[str]:
+    """The keys of the files (key, sha256) the journal holds no record of under any of the identities, in their order."""
+    names = {event_key(source, processing, key, sha): (key, sha) for processing in identities for key, sha in files}
+    asked, seen = list(names), set()
+    for start in range(0, len(asked), FOUND_LIMIT):
+        seen |= {names[name] for name in journal.found(PRODUCER, asked[start:start + FOUND_LIMIT])}
+    return [key for key, sha in files if (key, sha) not in seen]
 
 
 _JOURNALS: dict = {}
@@ -167,11 +167,39 @@ def journal():
     return _JOURNALS[url]
 
 
-def select(source: str, processing: str, files: list[tuple[str, str]], *, force: bool, ledger=None) -> list[str]:
-    """The files a run names, in their order: every one when forced, else the unprocessed."""
+def earlier_identities(ledger, source: str, target: str, targets_of=None) -> list[str]:
+    """Every processing identity this source's target recorded files under. The journal names a run for each identity and
+    Bookkeeping that run's target: an identity belongs to one target, since no two targets of a source
+    take the same steps (a test holds it). One whose run is not held is left out, so its files load again."""
+    opening = f"{EVENT_TYPE}:{source}:"
+    runs = ledger.key_prefixes(PRODUCER, source, EVENT_TYPE, len(opening) + 64)
+    ran = (targets_of or _targets_of)(set(runs.values())) if runs else {}
+    return sorted(prefix[len(opening):] for prefix, run in runs.items() if ran.get(run) == target)
+
+
+def _targets_of(run_ids: set[str]) -> dict[str, str]:
+    from bezalel.bookkeeping.clean import database, storage
+
+    engine = database.get_engine()
+    try:
+        return storage.targets(engine, run_ids)
+    finally:
+        engine.dispose()
+
+
+def select(source: str, target: str, processing: str, files: list[tuple[str, str]], *, force: bool, ledger=None,
+           targets_of=None) -> list[str]:
+    """The files a run names, in their order: every one when forced, else those this target has not processed. The
+    earlier identities are read only when the present one leaves a file, so a delivery already loaded costs one read."""
     if force:
         return [key for key, _ in files]
-    return unprocessed(ledger or journal(), source, processing, files)
+    ledger = ledger or journal()
+    left = unprocessed(ledger, source, [processing], files)
+    if not left:
+        return left
+    kept = set(left)
+    return unprocessed(ledger, source, earlier_identities(ledger, source, target, targets_of),
+                       [pair for pair in files if pair[0] in kept])
 
 
 def record_input(*, source: str, feed: str, processing: str, files: list[dict], forced: bool, as_of: str) -> dict:

@@ -29,8 +29,8 @@ issuer is known.
 
 The operator chose to retain the original required versions for the entire
 consumer run, including resume. A newer run uses newer approved versions;
-Change Journal processing identity must reflect the changed dependencies so
-affected files are reconsidered even when their bytes have not changed.
+the Change Journal's processing identity records the changed dependencies, and a
+forced load applies them to files already loaded.
 
 Required versions include applicable source rules, Dataset Contracts, matching
 and merge policy, RDM versions, Name Matching/catalog inputs and authenticated

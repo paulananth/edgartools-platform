@@ -23,7 +23,7 @@ GLEIF, with captured OpenFIGI answers supporting security-identifier enrichment
 | Discover and understand available data | The catalog describes sources, fields, quality rules, reference code sets and source-to-master lineage. |
 | Add a source with repeatable controls | Skills guide profiling, modeling, mapping, testing and operator approval before activation. |
 | Recover interrupted processing | Bookkeeping freezes the work, manages leases and retries, and requires independent read-back verification. |
-| Avoid unnecessary reprocessing | Change Journal evidence lets processing skip a file already handled with the same rules and shared inputs. |
+| Avoid unnecessary reprocessing | Change Journal evidence lets each step skip a file it already handled with the same content. |
 
 **Current scope:** configured reading, mastering and silver landing run through
 the `bezalel` command and independent workers. Local PostgreSQL is used for
@@ -156,9 +156,9 @@ transformation steps. Their PostgreSQL stores have separate ownership and roles.
 | **Managed mirror and Gold** | One Snowflake copy of the final MDM, RDM and silver tables its record lists, kept current by Snowflake; Gold is the dbt views consumers read, built only over mirrored tables. |
 
 Bookkeeping answers **“Where did this run stop?”** Change Journal evidence
-helps answer **“Has this file already been processed under these inputs?”**
-A changed reading or shared input requires processing again; an explicit
-`--all` also forces it. This decision is at file/source level, not field level.
+helps answer **“Has this step already processed this file?”**
+A changed reading or shared input reaches a processed file only through a forced
+run (`--all`). This decision is at file/source level, not field level.
 
 ### Runtime responsibilities
 
