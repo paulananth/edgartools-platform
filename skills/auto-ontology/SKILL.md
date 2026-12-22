@@ -17,8 +17,19 @@ The reference release is v1.4.0. Read upstream skills and docs at that tag, neve
 
 ## Source scope and repeatable sync
 
-AutoOntology reads every table and view of the stores it imports (operator, 2026-12-18: "all 126, no exceptions"): the exposure
-list, a DQ check or a certification no longer narrows it. The reader's tables are read from the database at each provisioning, so a
+**The context layer is reality** (operator, 2026-12-21: "you cannot use kind and mdm internals in context layer context layer is
+reality", "make this a rule for both rdm and mdm"). AutoOntology holds the real world: companies, securities, funds, people,
+filings, holdings and the code sets the world defines. It never holds how the engine keeps them:
+
+| Store | Reaches AutoOntology as | Never |
+|---|---|---|
+| MDM | The master views: one per kind of real thing (company, security, person, fund), built from Gold's dimension list, each master once with its name and identifiers | The mastering tables, the migration record, a master's body, or a kind as a value to filter on |
+| RDM | The reference views: one per published code set the world defines (currencies, countries, exchanges, transaction codes) | RDM's own tables, or a code set that only classifies the engine's records, such as the kinds of master |
+| Silver | Each table a committed source spec declares, and the relationships MDM builds | The engine's own tables: build checkpoints, changed partitions, set-aside rows, table specs and contexts, master bindings |
+
+A question that needs an engine table to be answered is a gap in a view, never a reason to expose the table. The probe questions
+are made only from what the context layer holds. [data-modeling GOLD](../data-modeling/GOLD.md) holds how each view is built.
+The reader's tables are read from the database at each provisioning, so a
 table added later is readable after the next one. Sampling authorization covers all of them.
 
 Compare the imported table identities and the reader's effective SELECT privileges against the stores' relations, not only counts.
@@ -31,12 +42,13 @@ the scope sign in at `APP_URL` in the `--auto-env` file, AutoOntology's own `.en
 `AUTO_ONTOLOGY_DIR` is its checkout (the `.env` and compose files `catalog-services.sh` reads); `CATALOG_READER_ENV` is the
 private reader login file. A script that needs one and is not given it stops and names it.
 
-**AutoOntology imports only MDM, RDM and Silver. Nothing else.** Rules,
+**AutoOntology imports only the master views, the reference views and Silver's source tables. Nothing else.** Rules,
 Bookkeeping, Change Journal, raw captures, provider endpoints, Snowflake Gold
 and OpenMetadata itself are excluded. The complete source list is
 `infra/catalog-sources.json`; one entry is one database with one reader login and names the stores (schemas of that database) it reads. The verifier
 requires the private reader file, active connection strings and imported
-catalog database list to match that list exactly.
+catalog database list to match that list exactly. Provisioning takes back what the reader was granted in a schema the list no
+longer names, so a store dropped from the list stops being readable at the next sync.
 
 The operator has authorized stored-value sampling and NVIDIA inference for
 these three stores. Apply that standing authorization on subsequent syncs.
@@ -92,7 +104,9 @@ each source, plus zero effective reader write privileges and TLS.
 **A deleted table leaves its generated terms and attributes behind**, and no AutoOntology route deletes them afterwards (an import ignores
 them, a semantic reset keeps them), while they still take places in a question's search. The verifier counts them (`left_over`) and fails until
 they are gone; run it again with `--remove-left-over`, while no compilation runs, to delete exactly those, and their search rows, from
-AutoOntology's own database. A term that a person certified or imported, or that a SQL attribute uses, is kept and not counted.
+AutoOntology's own database. A generated, uncertified SQL attribute whose statement names one of the database's schemas that is not a store counts too, as a store
+taken out of the source leaves them; its removal takes the terms only such attributes used. A term that a person certified
+or imported, or that a SQL attribute uses, is kept and not counted, and so is a SQL attribute a person wrote or certified.
 
 The verification command reports semantic compilation separately. To start it
 after catalog/embedding verification passes, add `--enable-compilation`. This
@@ -124,7 +138,7 @@ before relying on it (`main` is no release pin).
 
 ## Check a running AutoOntology
 
-Asked whether AutoOntology is up to date, connected or ready, run all five from a checkout with the rules assembled. They are
+Asked whether AutoOntology is up to date, connected or ready, run all six from a checkout with the rules assembled. They are
 independent, so run them at once. None needs the operator's word: they change nothing.
 `status` reads with the saved token, which only the operator can renew (`token`), and knows the pending edits of this machine only.
 
@@ -135,8 +149,9 @@ independent, so run them at once. None needs the operator's word: they change no
 | Are our definitions in it? | `catalog-feed-apply.py status --schema <schema>` ([how to run it](#feed-definitions-what-an-insight-claims)) | exit 0 |
 | Does it hold our keys, joins, metrics and worked queries? | [`semantic_views.py check`](../semantic-views/SKILL.md#put-it-in-and-check-it) | exit 0 |
 | Can an agent connect? | `mcp-server.py check`, then the signed-in agent's `check_readiness` ([set up the MCP server](#set-up-the-mcp-server)) | `PASS`, and ready |
+| What have its models cost, and were any calls refused? | `gateway.py usage --since <ET day>` ([model usage](../model-gateway/SKILL.md#answer-a-model-usage-question)) | no `refused` since the plan's last reset |
 
-Report the five answers separately, each with its numbers; "connected" alone hides which one is meant. A complete import says nothing about joins.
+Report the six answers separately, each with its numbers; "connected" alone hides which one is meant. A complete import says nothing about joins.
 
 **Reading `status`.** A table outside the Certified ones keeps the model's own text, and `definitions_out_of_date` does not count it.
 AutoOntology infers joins itself, so one it holds that we did not declare is a proposal.

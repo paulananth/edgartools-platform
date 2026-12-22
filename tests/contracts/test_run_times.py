@@ -34,3 +34,28 @@ def test_a_forced_load_reads_its_time_in_either_utc_spelling_alike(monkeypatch):
         return args[args.index("--revision") + 1]
 
     assert forced("2026-12-13T17:00:00Z") == forced("2026-12-13T17:00:00+00:00")
+
+
+SUBPIPELINE = {"source": "s", "target": "t", "capture": "c", "capture_run": "r", "workers": 1, "bundles": 1, "minutes": 1}
+
+
+def stepped(args):
+    return args[args.index("--bundle-step") + 1] if "--bundle-step" in args else None
+
+
+def test_a_revision_on_the_time_scale_steps_each_bundle_by_one_second(monkeypatch):
+    import load_jobs
+    monkeypatch.delenv(load_jobs.FORCE, raising=False)
+    assert stepped(load_jobs.arguments({**SUBPIPELINE, "revision": 2026051400000000000})) == "100000"
+
+
+def test_a_forced_load_steps_each_bundle_by_one_second(monkeypatch):
+    import load_jobs
+    monkeypatch.setenv(load_jobs.FORCE, "2026-12-21T17:00:00Z")
+    assert stepped(load_jobs.arguments({**SUBPIPELINE, "revision": 3})) == "100000"
+
+
+def test_a_revision_counted_in_ones_has_no_room_for_a_step(monkeypatch):
+    import load_jobs
+    monkeypatch.delenv(load_jobs.FORCE, raising=False)
+    assert stepped(load_jobs.arguments({**SUBPIPELINE, "revision": 739798})) is None

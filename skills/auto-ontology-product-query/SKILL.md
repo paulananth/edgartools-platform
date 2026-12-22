@@ -1,9 +1,28 @@
 ---
 name: auto-ontology-product-query
-description: Builds and qualifies business-question workflows in NVIDIA AutoOntology Chat/MCP from one or more Rules-derived data products. Use when creating a product-scoped query experience, question set, or business-answer workflow.
+description: Answers any question about the data (companies, funds, holdings, insiders, offerings, families) by asking AutoOntology, and grades it on declared questions. Use whenever a question needs a figure, a list or a comparison from the platform's data, or when creating a product-scoped query experience or question set.
 ---
 
 # AutoOntology product query interface
+
+## Ask it a question
+
+Every question about the data goes to AutoOntology, whoever asks it. From a checkout, with `AUTO_ONTOLOGY_URL` set:
+
+```sh
+PYTHONPATH=. uv run --extra mdm python <this skill's folder>/scripts/ask_questions.py --ask "<question>" [--ask "<another>"]
+```
+
+1. **Ask a whole question.** Name the measure, the population, the period and the currency, and how many rows are wanted: "Which ten
+   companies ... in fiscal year ...". Put independent questions in one command; it asks them side by side.
+2. **Read the query before the answer.** Check that its filters, period, joins and grain are the question's. A figure whose query asks
+   something else is not an answer: ask again with the missing word.
+3. **Report the answer with what it rests on**: the figure, the period, and what the data lacks. The script masks a CUSIP; never show one from elsewhere.
+4. **When it is not answered or its query is wrong**, say so, then answer from the store as the read-only login, name that as the
+   source, and fix the cause: a view, a definition or a join in [semantic-views](../semantic-views/SKILL.md), or a declared question here.
+   "Not answered" with a 429 in AutoOntology's log is a usage limit of its model: wait, or ask later.
+
+SQL written by hand checks an answer or replaces a failed one; it never comes first.
 
 ## Interface contract
 
@@ -31,6 +50,52 @@ With invented or specifically approved test data, qualify each product and each 
 2. `search_terms` and `check_answerable` establish that the requested concepts are represented.
 3. `ask_question` returns the answer, SQL, and rows. Inspect query intent, joins, filters, grain, `row_count`, and `truncated` before presenting the answer.
 4. Include one unsupported question and require an explicit gap/refusal. A successful request is not proof that the result is correct.
+
+## Grade it on declared questions
+
+The questions AutoOntology must answer are declared in `destination/ontology/questions.<ark>.yaml`, each with the view it tests and
+the SQL whose rows are the right answer, computed from the store at run time. A question that names a subject takes it from the store
+with `pick`, so no record value is written down; `says` lists words of which the answer must hold one (what its data lacks, or why a
+`declines` question has no answer). Grade a running AutoOntology with
+`scripts/ask_questions.py --out <private folder>` (`AUTO_ONTOLOGY_URL`, the saved token, and the reader login sourced), before and after
+a change to the semantic views, and report the two counts side by side. A count must be exact; a measure may be rounded. The verdicts:
+
+| Verdict | Meaning |
+|---|---|
+| right | Each expected row is one of the answer's rows, it holds no other, and it says what its data lacks |
+| wrong | A row differs, is lacking or is extra; or a declining question was given a value |
+| silent on coverage | The rows are right and the answer does not say the data is partial |
+| no answer | A question the data can answer got no query, or a declining one gave no reason: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |
+
+## See the runs
+
+Every graded run, declared or probe, is its own dated file under the private folder, so keep one folder for all of them.
+`scripts/question_dashboard.py <private folder> [--auto-env <AutoOntology's .env>]` makes one page of the business questions'
+runs, `dashboard.html` in that folder: each run's verdicts, and each question with its answer, the expected rows, its query, times and
+cost. It leaves out probe runs. Run it again after a run. The page holds data: open it on this machine and never publish or commit it. A question has a price only when it was
+asked alone, so grade with `--at-once 1` when the cost matters.
+
+## Enrich the context with probe questions
+
+Declared questions grade what matters; probe questions find where AutoOntology's context is thin, by the hundred, from names
+alone. `scripts/ask_questions.py --out <private folder> --probe [--start N] [--limit N] [--skip <words>]` makes them at run time
+from the tables of the stores it is given (`--stores`), never written down: a table's rows, each column's empty rows and its
+different values, the rows a foreign key finds no parent for. The right answer is the same question's SQL run as the reader,
+read again once when it differs, since a load may be writing. Each answer keeps its query's own time on the store.
+
+1. **Probe only the context layer.** Ask about what AutoOntology should hold ([the context layer is reality](../auto-ontology/SKILL.md#source-scope-and-repeatable-sync));
+   leave out, with `--skip`, a table a running load writes.
+2. **Simple first, in batches.** The first questions are each table's rows, a table at a time; a batch of 50 covers 50 tables.
+   Grade a batch, read every miss and its query, fix the cause, ask the same batch again (`--start` with the same number), and
+   report the two counts side by side before the next batch.
+3. **A miss names the gap; the fix goes where the context lives:** a wrong table means its description or name does not say
+   what it holds (its definition, in AutoOntology); a wrong filter or join means an instruction or a worked query
+   ([semantic-views](../semantic-views/SKILL.md)); an engine table chosen means it should not be in the context layer at all.
+   One fix for a pattern, never one per question.
+4. **Then performance:** pass the answer files to the physical design audit
+   ([performance-tuning](../performance-tuning/SKILL.md#find-missing-indexes-and-wrong-column-types)).
+
+"No answer" with no 429 in AutoOntology's log is a question its model could not place: ask it once more before reading it as a gap.
 
 ## Publish the interface
 

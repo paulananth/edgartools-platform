@@ -1,12 +1,13 @@
 """What each captured family should hold, and which periods it lacks.
 
 A family is one captured folder and the deliveries in it. Its source's `capture.yaml` states its `coverage` once, however many
-sources read it:
+sources read it, for each `folder` it names (one, or a list):
 
     coverage:
       folders: "daily-*"        the deliveries, by name; a name holds its period (20261130, 202611 or 2026q3)
       every: business day       or month, quarter, or newest (each delivery replaces the one before)
       first: "20261130"         the first period the platform holds (not for newest)
+      last: "20261130"          the last one, of a capture that ends; a capture that goes on states none
       due_days: 10              days after a period ends until it is due; for newest, the days the latest may be old.
                                 A business day is due at 06:00 New York time the next day, and states none
       before: <ticket>          the history before `first` is open, in this ticket
@@ -30,7 +31,7 @@ NEW_YORK = ZoneInfo("America/New_York")
 DUE_HOUR = 6
 MONDAY, THURSDAY = 0, 3
 NAMED = {"business day": r"\d{8}", "month": r"\d{4}(?:0[1-9]|1[0-2])", "quarter": r"\d{4}q[1-4]", "newest": r"\d{8}"}
-KEYS = {"folders", "every", "first", "due_days", "before", "known"}
+KEYS = {"folders", "every", "first", "last", "due_days", "before", "known"}
 
 
 def federal_holidays(year: int) -> set[date]:
@@ -76,10 +77,11 @@ def checked(stated: dict, family: str) -> dict:
     """A family's coverage, refused when its periods cannot be computed from it."""
     every = stated.get("every")
     newest, daily, due = every == "newest", every == "business day", stated.get("due_days")
-    periods = [*([] if newest else [stated.get("first")]), *(hole.get(end) for hole in stated.get("known", []) for end in ("from", "to"))]
+    periods = [*([] if newest else [stated.get("first")]), *([stated["last"]] if "last" in stated else []),
+               *(hole.get(end) for hole in stated.get("known", []) for end in ("from", "to"))]
     if (every not in NAMED or set(stated) - KEYS - {"except"} or not stated.get("folders")
             or ("due_days" in stated if daily else type(due) is not int or due < 0)
-            or newest and {"first", "before"} & set(stated)
+            or newest and {"first", "last", "before"} & set(stated)
             or not all(names_period(period, every) for period in periods)
             or not all(set(hole) == {"from", "to", "ticket"} for hole in stated.get("known", []))):
         raise ValueError(f"{family}: a coverage states {sorted(KEYS)}: folders and every ({', '.join(NAMED)}), first and each known "
@@ -96,9 +98,10 @@ def families(sources: Path) -> dict[str, dict]:
     for path in sorted(sources.glob("*/capture.yaml")):
         body = files.load(path)
         if "coverage" in body:
-            if body["folder"] in found:
-                raise ValueError(f"{path}: {body['folder']} states its coverage twice")
-            found[body["folder"]] = checked(body["coverage"], body["folder"])
+            for folder in [body["folder"]] if isinstance(body["folder"], str) else body["folder"]:
+                if folder in found:
+                    raise ValueError(f"{path}: {folder} states its coverage twice")
+                found[folder] = checked(body["coverage"], folder)
     for path in sources.glob("*/inputs.yaml"):
         for entry in (files.load(path).get("inputs") or {}).values():
             family = entry.get("folders", "").split("/")[0]
@@ -142,7 +145,7 @@ def missing(captures: str | Path, families: dict[str, dict], now: datetime) -> l
         if "before" in stated:
             found.append({"folders": folders, "period": f"before {stated['first']}", "ticket": stated["before"]})
         for period in expected(stated, now):
-            if period not in held:
+            if period not in held and period <= stated.get("last", period):
                 found.append({"folders": folders, "period": period, **held_by(stated, period)})
     return found
 

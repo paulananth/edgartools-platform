@@ -160,6 +160,7 @@ def test_a_delivery_with_something_new_checks_tables_rules_and_registration_befo
     commands = Recorded(processed=set())
     folder = capture(tmp_path / "c", "letters/a.json")
 
+    monkeypatch.setattr(loading, "silver_specs", lambda *target: [Path("silver-letters.yaml")])  # a target that writes a table
     loader(tmp_path, monkeypatch, commands).load(
         capture=folder, capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
 
@@ -275,3 +276,37 @@ def test_a_load_that_stops_leaves_every_bundle_to_resume(tmp_path, monkeypatch):
         loader(tmp_path, monkeypatch, commands).load(
             capture=capture(tmp_path / "c", "letters/a.json"), capture_run="capture-1", as_of="2026-10-25T00:00:00Z", facts=[], run_files=[])
     assert stopped.exists()
+
+
+# Each bundle of one delivery publishes at its own revision step: a subject two bundles both hold (a security many filers
+# report) is two publications in order, never one revision with two contents.
+
+def test_each_bundle_of_a_delivery_is_given_its_own_revision_step(tmp_path, monkeypatch):
+    recorded = Recorded()
+    loader(tmp_path, monkeypatch, recorded).load(
+        capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), capture_run="capture-1",
+        as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], revision=7000, bundle_step=10)
+    assert recorded.revisions == ["7000", "7010"]
+
+
+def test_a_delivery_with_no_step_gives_every_bundle_its_revision(tmp_path, monkeypatch):
+    recorded = Recorded()
+    loader(tmp_path, monkeypatch, recorded).load(
+        capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), capture_run="capture-1",
+        as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], revision=7000)
+    assert recorded.revisions == ["7000", "7000"]
+
+
+def test_a_document_loaded_by_name_keeps_the_step_of_its_bundle_in_the_whole_delivery(tmp_path, monkeypatch):
+    recorded = Recorded()
+    made = loader(tmp_path, monkeypatch, recorded)
+    made.only = {"letters/c.json"}
+    made.load(capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), capture_run="capture-1",
+              as_of="2026-10-25T00:00:00Z", facts=[], run_files=[], revision=7000, bundle_step=10)
+    assert recorded.revisions == ["7010"]
+
+
+def test_the_plan_names_the_highest_revision_its_bundles_publish_at(tmp_path, monkeypatch):
+    found = loader(tmp_path, monkeypatch, Recorded()).prerequisites(
+        capture=capture(tmp_path / "c", "letters/a.json", "letters/b.json", "letters/c.json"), revision=7000, bundle_step=10)
+    assert (found["revision"], found["last_revision"]) == (7000, 7010)

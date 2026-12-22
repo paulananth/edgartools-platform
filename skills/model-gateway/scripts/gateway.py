@@ -1,9 +1,10 @@
 """A local LiteLLM gateway that serves subscription and API-key models as OpenAI chat endpoints.
 
-Run with: uv run --no-project --with 'litellm[proxy]==1.114.2' python gateway.py <init|login|up|check|stop>
+Run with: uv run --no-project --with 'litellm[proxy]==1.114.2' python gateway.py <init|login|up|check|usage|stop>
 
 Its files live in one owner-only folder (GATEWAY_DIR, default ~/.config/bezalel/model-gateway): gateway.env holds the
-gateway's master key and provider keys, litellm.yaml its models. No command prints a key or a token.
+gateway's master key and provider keys, litellm.yaml its models, usage.jsonl one line of counts per call. No command prints a key
+or a token.
 """
 
 from __future__ import annotations
@@ -13,20 +14,26 @@ import json
 import os
 import secrets
 import shutil
+import statistics
 import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections import defaultdict
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).parent))
 from local_service import Service, private_folder, read_env, set_env, write_private  # noqa: E402
 
 HOME = Path(os.environ.get("GATEWAY_DIR", Path.home() / ".config/bezalel/model-gateway"))
-ENV, CONFIG = HOME / "gateway.env", HOME / "litellm.yaml"
+ENV, CONFIG, USAGE = HOME / "gateway.env", HOME / "litellm.yaml", HOME / "usage.jsonl"
 PORT = 4000
 GATEWAY = Service("gateway", PORT, "/health/liveliness", HOME / "proxy.log", HOME / "gateway.pid")
 KEYS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
+ET = ZoneInfo("America/New_York")
 
 
 def alias(model: str) -> str:
@@ -63,7 +70,9 @@ def init(args: argparse.Namespace) -> None:
         models.append({"model_name": alias(model), "litellm_params": params})
     config = {
         "model_list": models,
-        "litellm_settings": {"drop_params": True, "num_retries": 3, "request_timeout": 600},
+        # every call is kept as counts (usage_record.py); a plan's usage limit lasts until it resets, so its refusal is not asked again
+        "litellm_settings": {"drop_params": True, "num_retries": 3, "request_timeout": 600, "callbacks": ["usage_record.record"]},
+        "router_settings": {"retry_policy": {"RateLimitErrorRetries": 0}},
         "general_settings": {"master_key": "os.environ/LITELLM_MASTER_KEY"},
     }
     write_private(CONFIG, json.dumps(config, indent=2) + "\n")
@@ -96,7 +105,8 @@ def login(_: argparse.Namespace) -> None:
 
 def up(_: argparse.Namespace) -> None:
     command = [str(Path(sys.executable).parent / "litellm"), "--config", str(CONFIG), "--host", "127.0.0.1", "--port", str(PORT)]
-    GATEWAY.up(command, {key: value for key, value in read_env(ENV).items() if value})
+    env = {key: value for key, value in read_env(ENV).items() if value}
+    GATEWAY.up(command, env | {"PYTHONPATH": str(Path(__file__).parent)})  # the gateway imports usage_record from here
 
 
 def call(model: str, key: str, structured: bool) -> str:
@@ -173,6 +183,67 @@ def check(args: argparse.Namespace) -> None:
     sys.exit(0 if passed else 1)
 
 
+def usage_row(payload: dict, api_prices: dict) -> dict:
+    """One attempt as LiteLLM reports it to a callback, reduced to its counts: no message, answer or error text, which can hold sampled
+    rows. `trace` joins the attempts of one call the gateway asked again. `cost` is what the provider charges (a ChatGPT plan charges no
+    call); `api_cost` is what the same tokens cost on the model's own API (LiteLLM's price list), None when it lists no price; both are
+    exact decimals written as text. `context_max` is the input the model takes."""
+    code = str((payload.get("error_information") or {}).get("error_code") or "")
+    status = "ok" if payload.get("status") == "success" else "refused" if code == "429" else f"failed {code or 'unknown'}"
+    served_by, tokens_in, tokens_out = payload.get("model") or "", payload.get("prompt_tokens") or 0, payload.get("completion_tokens") or 0
+    price = api_prices.get(served_by.split("/")[-1]) or {}
+    per_in, per_out = price.get("input_cost_per_token"), price.get("output_cost_per_token")
+    api_cost = (None if per_in is None or per_out is None
+                else str((tokens_in * Decimal(str(per_in)) + tokens_out * Decimal(str(per_out))).quantize(Decimal("0.000001"))))
+    return {"at": datetime.fromtimestamp(payload["startTime"], timezone.utc).isoformat(), "model": payload.get("model_group") or served_by,
+            "served_by": served_by, "status": status, "tokens_in": tokens_in, "tokens_out": tokens_out,
+            "seconds": round(payload["endTime"] - payload["startTime"], 3), "cost": str(Decimal(str(payload.get("response_cost") if payload.get("response_cost") is not None else 0))),
+            "api_cost": api_cost, "context_max": ((payload.get("model_map_information") or {}).get("model_map_value") or {}).get("max_input_tokens"),
+            "trace": payload.get("trace_id")}
+
+
+def read_usage(lines: list[str]) -> tuple[list[dict], int]:
+    """The kept lines, each with `start`, its attempt's start as a time; a line cut short, say by a stop while it was written, is
+    counted, not read."""
+    rows, unread = [], 0
+    for line in lines:
+        try:
+            row = json.loads(line)
+            row["start"] = datetime.fromisoformat(row["at"])
+            rows.append(row)
+        except (ValueError, KeyError, TypeError):
+            unread += 1
+    return rows, unread
+
+
+def usage(args: argparse.Namespace) -> None:
+    """The calls kept since a day, by ET hour or day and model. A call is its attempts (one `trace`); it ended as its last attempt did, and
+    its tokens and cost are all its attempts'. Seconds and context are per attempt."""
+    if not USAGE.exists():
+        sys.exit(f"no call kept yet: {USAGE} is written by a gateway started with `up`")
+    shape = "%Y-%m-%d %H:00" if args.by == "hour" else "%Y-%m-%d"
+    groups = defaultdict(list)
+    rows, unread = read_usage(USAGE.read_text().splitlines())
+    for row in rows:
+        at = row["start"].astimezone(ET)
+        if at.date() >= args.since:
+            groups[at.strftime(shape), row["model"]].append(row)
+    for (period, model), rows in sorted(groups.items()):
+        calls = {}
+        for row in rows:
+            calls[row.get("trace") or id(row)] = row["status"]  # the last attempt of each call
+        ended, seconds = list(calls.values()), [row["seconds"] for row in rows]
+        priced = [Decimal(row["api_cost"]) for row in rows if row.get("api_cost") is not None]
+        shares = [row["tokens_in"] / row["context_max"] for row in rows if row.get("context_max")]
+        print(f"{period}  {model:<20} calls {len(calls)}  attempts {len(rows)}  ok {ended.count('ok')}  refused {ended.count('refused')}  "
+              f"failed {len(ended) - ended.count('ok') - ended.count('refused')}  tokens in {sum(row['tokens_in'] for row in rows)}  "
+              f"out {sum(row['tokens_out'] for row in rows)}  cost ${sum(Decimal(str(row.get('cost') or 0)) for row in rows):.4f}  "
+              f"at API price {f'${sum(priced):.4f}' if priced else 'n/a'}  seconds median {round(statistics.median(seconds), 3)} "
+              f"slowest {max(seconds)}  largest context {f'{100 * max(shares):.1f}%' if shares else 'n/a'}")
+    if unread:
+        print(f"lines not read: {unread}")
+
+
 def stop(_: argparse.Namespace) -> None:
     GATEWAY.stop()
 
@@ -188,9 +259,12 @@ def main() -> None:
     commands.add_parser("up", help="start the gateway in the background")
     test = commands.add_parser("check", help="a plain and a structured chat call for each model")
     test.add_argument("--container", help="also call through the app's own clients in this container")
+    used = commands.add_parser("usage", help="the calls kept: count, outcome, tokens and time by model and ET hour or day")
+    used.add_argument("--since", type=date.fromisoformat, default=datetime.now(ET).date(), help="the first ET day counted, YYYY-MM-DD (default today)")
+    used.add_argument("--by", choices=("hour", "day"), default="hour")
     commands.add_parser("stop", help="stop the gateway")
     args = parser.parse_args()
-    {"init": init, "login": login, "up": up, "check": check, "stop": stop}[args.command](args)
+    {"init": init, "login": login, "up": up, "check": check, "usage": usage, "stop": stop}[args.command](args)
 
 
 if __name__ == "__main__":

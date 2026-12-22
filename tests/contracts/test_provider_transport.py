@@ -29,3 +29,10 @@ def test_authority_failure_never_gets(monkeypatch):
     with pytest.raises(RuntimeError):
         fetch(before_request=denied)
     assert calls == []
+
+
+@pytest.mark.parametrize('status', [403, 429, 503])
+def test_a_refused_request_names_the_status_the_provider_gave(monkeypatch, status):
+    client(monkeypatch, lambda request: httpx.Response(status))
+    with pytest.raises(ValueError, match=f'answered {status}'):
+        fetch(before_request=lambda: None)

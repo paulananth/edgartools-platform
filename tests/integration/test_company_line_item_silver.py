@@ -47,6 +47,10 @@ FACTS = [
     # Net income: the latest-filed copy wins.
     year_2025(US, "NetIncomeLoss", 10),
     year_2025(US, "NetIncomeLoss", 12, accession_number="0000000001-27-000001", filed="2027-02-01"),
+    # A proxy statement's pay table, filed later, tags net income in millions and unscaled: never the year's figure.
+    year_2025(US, "NetIncomeLoss", "0.000012", accession_number="0000000001-27-000002", filed="2027-04-01", form="DEF 14A"),
+    # A figure only a proxy or information statement files is no figure of the statements.
+    year_2025(US, "IncomeTaxExpenseBenefit", 3, accession_number="0000000001-27-000003", filed="2027-04-02", form="PRE 14C"),
     # Book value: computed, equity including NCI less NCI.
     balance_2025(US, "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", 100),
     balance_2025(US, "MinorityInterest", 10),
@@ -170,6 +174,13 @@ def test_the_first_present_concept_s_latest_copy_wins(built):
         Decimal(7), "dei:EntityCommonStockSharesOutstanding", "cover-page date")
     assert shares["input_rows"][0]["as_of"].isoformat() == "2026-01-20"
     assert shares["period_end"].isoformat() == "2025-12-31"
+
+
+def test_a_proxy_statement_gives_no_figure(built):
+    _, rows = built
+    income, tax = rows[(US, 2025, "net_income")], rows[(US, 2025, "income_tax")]
+    assert (income["line_item_amount"], income["accession_number"]) == (Decimal(12), "0000000001-27-000001")
+    assert (tax["line_item_amount"], tax["null_reason"]) == (None, "no concept filed")
 
 
 def test_computed_values_are_exact_and_name_their_inputs(built):

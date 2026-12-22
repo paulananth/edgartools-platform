@@ -40,6 +40,10 @@ class SourceRejected(Exception):
         self.code = code
         self.detail = detail
 
+    def __reduce__(self):
+        """A worker process hands it to the run by its two parts."""
+        return type(self), (self.code, self.detail)
+
 
 @dataclass(frozen=True)
 class Reading:

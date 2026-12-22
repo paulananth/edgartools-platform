@@ -9,3 +9,6 @@ inputs:
   # Read all complete daily deliveries; these are updates, not full replacement snapshots.
   daily:
     folders: "sec.submissions.company/daily-*"
+  # Written by sec_daily_capture.py --source sec.thirteenf.filings; each folder states its own revision.
+  managers:
+    folders: "sec.thirteenf.filings/daily-*"

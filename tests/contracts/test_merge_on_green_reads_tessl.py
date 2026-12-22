@@ -49,7 +49,8 @@ case "$*" in
     tick 1  # each look at the reviewer takes one second of the stand-in clock
     [[ "$*" == *beef5678* ]] && echo x >> "$state/second_head_checks"
     if (( n <= ${TESSL_ABSENT_FOR:-0} )); then tessl=""
-    elif (( n > ${TESSL_RUNNING_FOR:-0} )); then tessl=',{"app": {"slug": "tessl-reviewer"}, "status": "completed"}'
+    elif (( n > ${TESSL_RUNNING_FOR:-0} )); then
+      tessl=',{"app": {"slug": "tessl-reviewer"}, "status": "completed", "output": {"title": "'"${TESSL_TITLE:-Tessl Reviewer completed an advisory review}"'", "summary": "The ward is out of credits."}}'
     else tessl=',{"app": {"slug": "tessl-reviewer"}, "status": "in_progress"}'; fi
     [[ -n "${TESSL_READ_FAILS:-}" ]] && exit 1
     echo "[{\"check_runs\": [{\"app\": {\"slug\": \"github-actions\"}, \"status\": \"in_progress\"}]}, {\"check_runs\": [${tessl#,}]}]" | pages "$@" ;;
@@ -95,8 +96,8 @@ def test_a_tessl_run_not_yet_registered_is_waited_for(tmp_path):
 def test_a_tessl_still_running_after_the_wait_does_not_hold_the_merge(tmp_path):
     result = watch(tmp_path, wait_seconds=0, TESSL_RUNNING_FOR=1000)
     assert result.returncode == 0, result.stderr
-    assert "Tessl Reviewer in_progress after 0 s: merging without its findings of c0ffee12" in result.stdout
-    assert "merged c0ffee12" in result.stdout
+    assert result.stdout.splitlines()[-3:] == ["Tessl Reviewer in_progress after 0 s: merging without its findings of c0ffee12",
+                                               "merged c0ffee12", "Tessl findings: not read, its review of c0ffee12 had not finished"]
 
 
 def test_a_push_during_the_wait_makes_the_new_head_wait_for_its_own_review(tmp_path):
@@ -121,3 +122,12 @@ def test_a_read_that_fails_after_a_page_is_retried_and_only_the_retry_is_read(tm
         "Tessl findings: 2",
         "ward.py:12: Major · Should fix · A discharge skips the ward (replies: 1)",
         "SKILL.md:4: Minor · Advisory · A heading names no ward (replies: 0)"]
+
+
+
+def test_a_tessl_run_that_could_not_review_is_named_never_counted_as_no_findings(tmp_path):
+    # Its line comments are an earlier head's: the run on the merged head is what says whether this one was reviewed.
+    result = watch(tmp_path, wait_seconds=900, TESSL_TITLE="Tessl Reviewer needs credits")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == "Tessl did not review c0ffee12: Tessl Reviewer needs credits: The ward is out of credits."
+    assert "Tessl findings" not in result.stdout

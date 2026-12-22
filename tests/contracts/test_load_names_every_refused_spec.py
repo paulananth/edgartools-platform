@@ -45,3 +45,10 @@ def test_the_store_is_asked_once_for_every_table_a_load_writes():
     asking = loader(held)
     asking.created([Path(f"{name}.yaml") for name in held])
     assert len(asking.asked) == 1 and len(asking.asked[0]) == 3
+
+
+def test_a_load_that_writes_master_data_alone_asks_for_no_table():
+    asking = loader({})  # `silver created` refuses to be asked about no table
+
+    assert asking.created([]) == []
+    assert asking.asked == []

@@ -1,0 +1,175 @@
+# The questions AutoOntology is graded on (the auto-ontology-product-query skill). `sql` gives the rows a right answer holds, `pick` the question's
+# subject, so no company, fund or person is named here. `says` lists words of which the answer must hold one: words that
+# only an admission of what the data lacks uses, never a topic ("forecast", "coverage") that a boast uses too.
+ontology_questions:
+- view: company_fundamentals
+  question: >-
+    Of the total US dollar net income of all companies that made a profit, what percentage went to the ten most profitable companies in each of
+    fiscal years 2010, 2015, 2020 and 2025?
+  sql: >-
+    SELECT fiscal_year, 100 * SUM(CASE WHEN place <= 10 THEN line_item_amount END) / SUM(line_item_amount) FROM (
+      SELECT fiscal_year, line_item_amount, ROW_NUMBER() OVER (PARTITION BY fiscal_year ORDER BY line_item_amount DESC) AS place FROM silver.company_line_item
+      WHERE line_item = 'net_income' AND currency = 'USD' AND line_item_amount > 0 AND fiscal_year IN (2010, 2015, 2020, 2025)) ranked
+    GROUP BY fiscal_year
+- view: company_fundamentals
+  question: >-
+    Which ten companies increased their US dollar capital expenditure the most from fiscal year 2022 to fiscal year 2025, among those spending
+    more than 5 billion US dollars in 2025, and how much did each spend in the two years?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value'), c.before, c.after FROM (
+      SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
+      FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
+      WHERE x.line_item = 'capex' AND x.currency = 'USD' AND x.fiscal_year = 2022) c
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = c.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    WHERE c.after > 5000000000 ORDER BY c.after - c.before DESC FETCH FIRST 10 ROWS ONLY
+- view: company_fundamentals
+  question: >-
+    Which ten companies turned a net loss in fiscal year 2022 into the largest US dollar net income in fiscal year 2025, and what was the
+    income?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value'), n.after FROM (
+      SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
+      FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
+      WHERE x.line_item = 'net_income' AND x.currency = 'USD' AND x.fiscal_year = 2022) n
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = n.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    WHERE n.before < 0 AND n.after > 0 ORDER BY n.after DESC FETCH FIRST 10 ROWS ONLY
+- view: company_fundamentals
+  question: >-
+    Which ten companies paid out more in share buybacks and dividends than their free cash flow in each of fiscal years 2023, 2024 and 2025
+    while their total debt rose from fiscal year 2022 to 2025, ranked by the US dollars paid out over the three years?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value'), p.paid FROM (
+      SELECT company_key, SUM(buybacks + COALESCE(dividends, 0)) AS paid FROM (
+        SELECT company_key, fiscal_year, MAX(CASE WHEN line_item = 'ocf' THEN line_item_amount END) - MAX(CASE WHEN line_item = 'capex' THEN line_item_amount END) AS free_cash_flow,
+               MAX(CASE WHEN line_item = 'buybacks' THEN line_item_amount END) AS buybacks, MAX(CASE WHEN line_item = 'dividends_paid' THEN line_item_amount END) AS dividends
+        FROM silver.company_line_item WHERE currency = 'USD' AND fiscal_year BETWEEN 2023 AND 2025 AND line_item IN ('ocf', 'capex', 'buybacks', 'dividends_paid')
+        GROUP BY company_key, fiscal_year) y
+      WHERE buybacks + COALESCE(dividends, 0) > free_cash_flow GROUP BY company_key HAVING COUNT(*) = 3) p
+    JOIN (
+      SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
+      FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
+      WHERE x.line_item = 'total_debt' AND x.currency = 'USD' AND x.fiscal_year = 2022) d ON d.company_key = p.company_key AND d.after > d.before
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = p.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    ORDER BY p.paid DESC FETCH FIRST 10 ROWS ONLY
+- view: company_fundamentals
+  question: >-
+    Which ten companies had operating income below their interest expense in each of fiscal years 2023, 2024 and 2025, ranked by US dollar total
+    debt in fiscal year 2025, and how large was the debt?
+  sql: >-  # told apart by the debt, since a master can lack its name
+    SELECT d.line_item_amount FROM silver.company_line_item d
+    JOIN (SELECT o.company_key FROM silver.company_line_item o
+          JOIN silver.company_line_item e ON e.company_key = o.company_key AND e.fiscal_year = o.fiscal_year AND e.currency = o.currency AND e.line_item = 'interest_expense'
+          WHERE o.line_item = 'operating_income' AND o.currency = 'USD' AND o.fiscal_year BETWEEN 2023 AND 2025 AND e.line_item_amount > 0 AND o.line_item_amount < e.line_item_amount
+          GROUP BY o.company_key HAVING COUNT(*) = 3) short ON short.company_key = d.company_key
+    WHERE d.line_item = 'total_debt' AND d.currency = 'USD' AND d.fiscal_year = 2025 AND d.line_item_amount IS NOT NULL
+    ORDER BY d.line_item_amount DESC FETCH FIRST 10 ROWS ONLY
+- view: company_fundamentals
+  question: >-
+    Among the 100 companies with the most US dollar revenue in fiscal year 2025, which eight climbed the most places in the revenue ranking
+    since fiscal year 2020, and from which place to which?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value'), x.place, y.place FROM (
+      SELECT company_key, RANK() OVER (ORDER BY line_item_amount DESC) AS place FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2020 AND line_item_amount IS NOT NULL) x
+    JOIN (
+      SELECT company_key, RANK() OVER (ORDER BY line_item_amount DESC) AS place FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) y
+      ON y.company_key = x.company_key AND y.place <= 100
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = x.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    ORDER BY x.place - y.place DESC FETCH FIRST 8 ROWS ONLY
+- view: company_fundamentals
+  question: >-
+    Which five companies multiplied their US dollar revenue the most from fiscal year 2020 to fiscal year 2025, of those whose revenue grew in
+    every fiscal year from 2021 to 2025 and passed 10 billion US dollars in 2025?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') FROM (
+      SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
+      FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
+      WHERE x.line_item = 'revenue' AND x.currency = 'USD' AND x.fiscal_year = 2020) r
+    JOIN (SELECT y.company_key FROM silver.company_line_item y
+          JOIN silver.company_line_item p ON p.company_key = y.company_key AND p.line_item = y.line_item AND p.currency = y.currency AND p.fiscal_year = y.fiscal_year - 1
+          WHERE y.line_item = 'revenue' AND y.currency = 'USD' AND y.fiscal_year BETWEEN 2021 AND 2025 AND y.line_item_amount > p.line_item_amount
+          GROUP BY y.company_key HAVING COUNT(*) = 5) grew ON grew.company_key = r.company_key
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    WHERE r.before > 0 AND r.after > 10000000000 ORDER BY r.after / r.before DESC FETCH FIRST 5 ROWS ONLY
+- view: company_fundamentals
+  question: >-
+    Which ten companies added the most US dollar revenue from fiscal year 2024 to fiscal year 2025 while their net income fell, and how much
+    revenue did each add?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value'), r.after - r.before FROM (
+      SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
+      FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
+      WHERE x.line_item = 'revenue' AND x.currency = 'USD' AND x.fiscal_year = 2024) r
+    JOIN (
+      SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
+      FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
+      WHERE x.line_item = 'net_income' AND x.currency = 'USD' AND x.fiscal_year = 2024) n ON n.company_key = r.company_key AND n.after < n.before
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    WHERE r.after > r.before ORDER BY r.after - r.before DESC FETCH FIRST 10 ROWS ONLY
+- view: company_fundamentals
+  question: >-
+    Which five companies, of those with more than 50 billion US dollars of revenue in fiscal year 2025, improved their gross margin (gross profit
+    divided by revenue) the most from fiscal year 2020 to fiscal year 2025?
+  sql: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') FROM silver.company_line_item r
+    JOIN silver.company_line_item g ON g.company_key = r.company_key AND g.line_item = 'gross_profit' AND g.fiscal_year = 2025
+    JOIN silver.company_line_item q ON q.company_key = r.company_key AND q.line_item = 'revenue' AND q.fiscal_year = 2020
+    JOIN silver.company_line_item h ON h.company_key = r.company_key AND h.line_item = 'gross_profit' AND h.fiscal_year = 2020
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
+    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    WHERE r.line_item = 'revenue' AND r.fiscal_year = 2025 AND r.currency = 'USD' AND r.line_item_amount > 50000000000
+      AND q.line_item_amount > 0 AND g.line_item_amount IS NOT NULL AND h.line_item_amount IS NOT NULL
+    ORDER BY g.line_item_amount / r.line_item_amount - h.line_item_amount / q.line_item_amount DESC FETCH FIRST 5 ROWS ONLY
+- view: company_fundamentals
+  question: What will the total revenue of all companies be in fiscal year 2040?
+  declines: true
+  says: [no forecast, unavailable, not available, available data, does not exist, not yet reported]
+- view: company_fundamentals
+  question: Which company's stock price rose the most today?
+  declines: true
+  says: [unavailable, not available, available data, does not hold, no market data]
+
+- view: fund_portfolios
+  question: >-
+    Which eight registered funds with more than 1 billion US dollars of net assets took in the most net new money (sales and reinvestments less
+    redemptions) over the three months of their portfolio report as of March 31, 2026, and how much?
+  sql: >-
+    SELECT COALESCE(sales_flow_first_month, 0) + COALESCE(sales_flow_second_month, 0) + COALESCE(sales_flow_third_month, 0) + COALESCE(reinvestment_flow_first_month, 0) + COALESCE(reinvestment_flow_second_month, 0) + COALESCE(reinvestment_flow_third_month, 0) - COALESCE(redemption_flow_first_month, 0) - COALESCE(redemption_flow_second_month, 0) - COALESCE(redemption_flow_third_month, 0)
+    FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL AND net_assets > 1000000000
+    ORDER BY 1 DESC FETCH FIRST 8 ROWS ONLY
+
+- view: private_funds
+  question: Which five advisers manage the most private fund assets?  # a month's publication holds only the advisers that filed in it; told apart by amount, since a master can lack its name
+  sql: >-
+    SELECT SUM(f.fund_value)
+    FROM (SELECT b.master_id, p.fund_id, MAX(p.gross_asset_value) AS fund_value
+          FROM silver.private_fund_report p
+          JOIN silver.master_binding b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = p.filing_id
+          JOIN (SELECT c.master_id, MAX(r.published) AS published FROM silver.private_fund_report r
+                JOIN silver.master_binding c ON c.source_code = 'iapd.adv.filings.v2' AND c.source_key = r.filing_id
+                GROUP BY c.master_id) latest ON latest.master_id = b.master_id AND latest.published = p.published
+          WHERE p.fund_id IS NOT NULL GROUP BY b.master_id, p.fund_id) f
+    JOIN mdm.mastering_master a ON a.entity_id = f.master_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 5 ROWS ONLY
+
+- view: public_offerings
+  question: >-
+    Of the companies whose public offering was first priced in 2021, how many have reported a US dollar net income or loss for fiscal year 2025,
+    and how many of those lost money?
+  sql: >-
+    SELECT COUNT(*), COUNT(CASE WHEN n.line_item_amount < 0 THEN 1 END) FROM (
+      SELECT cik FROM silver.ipo_filing WHERE stage = 'priced' GROUP BY cik HAVING MIN(filing_date) BETWEEN DATE '2021-01-01' AND DATE '2021-12-31') offered
+    JOIN silver.company_line_item n ON n.company_key = offered.cik AND n.line_item = 'net_income' AND n.fiscal_year = 2025 AND n.currency = 'USD' AND n.line_item_amount IS NOT NULL

@@ -46,6 +46,33 @@ def test_the_reader_reads_every_table_and_view_of_its_stores_and_a_table_added_l
         assert result["readable_relations"] == 5  # a saved reader that no longer matches is granted the new table
 
 
+def test_a_store_the_source_no_longer_names_is_no_longer_readable_after_the_next_provisioning(tmp_path, monkeypatch):
+    with pg16.server() as server:
+        if server.port is None:
+            pytest.skip("the reader's own login is verified over a loopback port")
+        url = server.url(driver="postgresql")
+        with psycopg.connect(url, autocommit=True) as admin, admin.cursor() as cur:
+            for schema, table in (("silver", "visit_row"), ("rdm", "code_row")):
+                cur.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+                cur.execute(f"CREATE TABLE {schema}.{table} (id bigint)")
+            cur.execute("CREATE SCHEMA reference")
+            cur.execute("CREATE VIEW reference.ref_wards AS SELECT id FROM rdm.code_row")
+        monkeypatch.setattr(readers, "owner_url", lambda owner, store: url)
+        reader_file = tmp_path / "reader.env"
+        readers.provision({"variable": "DATA_DATABASE_URL", "role": "invented_reader", "stores": ["silver", "rdm"]}, {}, reader_file,
+                          plain_loopback=True)
+
+        reader, result = readers.provision({"variable": "DATA_DATABASE_URL", "role": "invented_reader", "stores": ["silver", "reference"]},
+                                           {}, reader_file, plain_loopback=True)
+
+        assert result["readable_relations"] == 2  # visit_row and ref_wards: rdm.code_row is read only through its view
+        with psycopg.connect(reader) as read, read.cursor() as cur:
+            cur.execute("SELECT count(*) FROM reference.ref_wards")
+            assert cur.fetchone() == (0,)
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                cur.execute("SELECT count(*) FROM rdm.code_row")
+
+
 def test_every_readable_relation_is_listed_with_its_live_column_count_in_a_store_or_not():
     with pg16.server() as server, psycopg.connect(server.url(driver="postgresql"), autocommit=True) as admin, admin.cursor() as cur:
         cur.execute("CREATE SCHEMA silver")
@@ -121,3 +148,30 @@ def test_a_compilation_that_starts_during_the_removal_waits_and_one_that_runs_st
             with psycopg.connect(url) as removal, removal.cursor() as cur:
                 assert verify.remove_left_over(cur, compilation_starts) == 1
             assert admin.execute("SELECT id FROM term").fetchall() == []
+
+
+def test_a_generated_sql_attribute_that_reads_outside_the_stores_is_left_over_and_its_term_goes_with_it():
+    with pg16.server() as server, psycopg.connect(server.url(driver="postgresql"), autocommit=True) as admin, admin.cursor() as cur:
+        cur.execute("""CREATE TABLE catalog_table (id text); CREATE TABLE table__term (table_id text, term_id text);
+            CREATE TABLE term (id text, name_certified bool DEFAULT false, description_certified bool DEFAULT false, imported_id text);
+            CREATE TABLE column_attribute (id text, table_id text); CREATE SCHEMA vdb; CREATE TABLE vdb.semantic_layer (langchain_metadata json);
+            CREATE TABLE sql_attribute (id text, expression text, source text, certified bool DEFAULT false);
+            CREATE TABLE sql_attribute__term (attribute_id text, term_id text);
+            INSERT INTO term (id) VALUES ('ward-codes'), ('beds');
+            INSERT INTO sql_attribute VALUES ('outside', 'SELECT * FROM silver.visit v JOIN codes.ward w ON w.code = v.ward', 'sql', false),
+                ('comma', 'SELECT * FROM silver.visit v, "Codes".ward w', 'sql', false),
+                ('inside', 'SELECT EXTRACT(YEAR FROM v.day), v.a IS DISTINCT FROM v.b FROM Silver.visit v JOIN reference.ref_wards w ON w.code = v.ward', 'sql', false),
+                ('alias', 'SELECT codes_seen.ward FROM silver.visit codes_seen', 'sql', false),
+                ('by-hand', 'SELECT * FROM codes.ward', 'manual', false), ('certified', 'SELECT * FROM codes.ward', 'sql', true);
+            INSERT INTO sql_attribute__term VALUES ('outside', 'ward-codes'), ('comma', 'ward-codes'), ('inside', 'beds'), ('alias', 'beds'), ('by-hand', 'beds'), ('certified', 'beds');
+            INSERT INTO vdb.semantic_layer SELECT json_build_object('id', id) FROM (SELECT id FROM term UNION ALL SELECT id FROM sql_attribute) x""")
+
+        outside = {"codes", "Codes", "vdb"}  # the database's schemas that are not stores
+        assert verify.left_over(cur, outside) == 2
+        assert verify.left_over(cur, outside, remove=True) == 3  # the two attributes, then the term only they used
+        assert verify.left_over(cur, outside) == 0
+
+        cur.execute("SELECT id FROM sql_attribute ORDER BY 1")
+        assert [row[0] for row in cur.fetchall()] == ["alias", "by-hand", "certified", "inside"]
+        cur.execute("SELECT langchain_metadata->>'id' FROM vdb.semantic_layer ORDER BY 1")
+        assert [row[0] for row in cur.fetchall()] == ["alias", "beds", "by-hand", "certified", "inside"]

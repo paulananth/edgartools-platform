@@ -69,6 +69,16 @@ def test_a_ticket_holds_a_publication_too_old_only_until_its_last_day(tmp_path):
     assert missed(place, stated, NOW.replace(day=2)) == [("newest is 20261120", None)]
 
 
+def test_a_capture_that_ends_expects_nothing_after_its_last_period(tmp_path):
+    assert missed(held(tmp_path, "ward/daily-20261124"), {**DAILY, "last": "20261125"}) == [("20261125", None)]
+
+
+def test_one_capture_file_states_the_coverage_of_each_folder_it_writes(tmp_path):
+    (tmp_path / "ward").mkdir()
+    (tmp_path / "ward/capture.yaml").write_text("folder: [ward, bed]\ncoverage: {folders: 'daily-*', every: newest, due_days: 7}\n")
+    assert sorted(coverage.families(tmp_path)) == ["bed", "ward"]
+
+
 def test_a_hole_a_ticket_holds_is_named_with_it_and_others_are_not(tmp_path):
     stated = {**DAILY, "before": "ward/1", "known": [{"from": "20261124", "to": "20261125", "ticket": "ward/2"}]}
     assert missed(held(tmp_path, "ward/daily-20261130"), stated) == [
@@ -76,7 +86,7 @@ def test_a_hole_a_ticket_holds_is_named_with_it_and_others_are_not(tmp_path):
 
 
 @pytest.mark.parametrize("stated", [{"folders": "daily-*", "every": "fortnight", "first": "20261124"}, {**DAILY, "first": "2026-11-24"},
-                                    {**DAILY, "known": [{"from": "20261124", "to": "20261125"}]}, {**DAILY, "firts": "20261124"},
+                                    {**DAILY, "known": [{"from": "20261124", "to": "20261125"}]}, {**DAILY, "firts": "20261124"}, {**DAILY, "last": "202611"},
                                     {"folders": "daily-*", "every": "month", "first": "202611"},
                                     {**DAILY, "first": "20261131"}, {**DAILY, "known": [{"from": "20261124", "to": "20261199", "ticket": "ward/2"}]},
                                     {"folders": "*", "every": "month", "first": "202613", "due_days": 10},
@@ -101,7 +111,8 @@ def test_every_captured_family_a_load_finds_by_pattern_states_its_coverage():
 def test_a_load_stops_on_a_period_no_ticket_holds_and_goes_on_past_a_known_one(tmp_path, monkeypatch, capsys):
     import load_jobs
 
-    jobs = [{"name": "ward", "deliveries": [{"capture": "ward/daily-20261130"}]}]
+    monkeypatch.setattr(load_jobs, "CAPTURES", str(tmp_path))
+    jobs = [{"name": "ward", "source": "ward"}]
     hole = {"folders": "ward/daily-*", "period": "20261127"}
     monkeypatch.setattr(load_jobs, "missing_periods", lambda subpipelines, named: [hole])
     assert load_jobs.begin(jobs, tmp_path / "state") == 2

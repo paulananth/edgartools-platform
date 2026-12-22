@@ -56,14 +56,16 @@ Each daily run, in this order:
    shorten the window. An answer that is not wholly a form index stops the run; a date that stops every run is passed over
    with a `--since` after it.
 
-   The GLEIF capture downloads the latest full Level 1 golden copy into `gleif/daily-<yyyymmdd-hhmm>`, unless that
-   folder is complete already, and the GLEIF load takes the newest such folder. Neither capture nor the streamed
-   GLEIF load refuses a file for its size: a file too large for the machine fails on disk space.
+   The GLEIF capture downloads each file of the latest golden copy into its own `<family>/daily-<yyyymmdd-hhmm>`, unless that
+   folder is complete already: the company records (`gleif`), the relationships (`gleif.relationships`) and the reporting
+   exceptions (`gleif.reporting-exceptions`). `gleif-companies` loads the newest company records and `gleif-parent-links` the
+   newest relationships; no load reads the exceptions. Neither capture nor load refuses a file for its size: a file too large
+   for the machine fails on disk space.
 
    Each folder states its facts and revision in `delivery.json` and writes its receipts last: a capture that stops leaves
    no folder a load reads, and the next run takes that date again. Run one capture of a source at a time. The company and
    GLEIF loads find the folders by the pattern in their source's `inputs.yaml`. Ownership, 13F and N-PORT follow the
-   company capture.
+   company capture, each with `--source`: 13F takes two, `sec.thirteenf.filings` (the managers) and `sec.thirteenf.securities` (their holdings).
 
    For progress while a capture runs, use [Watch an in-flight capture](../../../skills/data-operations/HOSTED-LOAD-DAILY.md#watch-an-in-flight-capture).
 4. **Verify.** Read every receipt back and compare each file's hash before the delivery check accepts it (see

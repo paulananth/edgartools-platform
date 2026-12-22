@@ -30,6 +30,7 @@ The window runs from the first captured date (or `--since`) to the latest date w
 An index 404 leaves the date open. An unreadable index, or a document the rule says must exist (`on_missing: stop`),
 stops the capture without completing the date; a document marked `on_missing: skip` is counted and skipped.
 Each completed folder keeps its index and `delivery.json` (observation time and revision). Receipts are written last.
+A completed local folder is then read as its load will read it: the line counts the documents `refused`, and stderr names each.
 
 Every request carries the EDGAR identity (`EDGAR_IDENTITY`, from edgar.env in the configuration folder, `bezalel.config_home`; never printed), at most
 9 a second. stdout holds counts only: one JSON line a date, then the run's total.
@@ -42,6 +43,7 @@ import json
 import os
 import re
 import sys
+import time
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from itertools import chain
@@ -51,6 +53,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/data-operations/scripts"))  # capture_folders
 import capture_folders  # noqa: E402
+import capture_reads  # noqa: E402
 from capture_coverage import NEW_YORK, business_day, latest_due  # noqa: E402
 from capture_progress import CaptureProgress  # noqa: E402
 from bezalel.config_home import config_home  # noqa: E402
@@ -291,6 +294,9 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
         if not names:
             yield None  # a listing with no file to pick is a missing document
             return
+        if len({rule["into"].format(**fields, **extra, fetched=fetched) for extra in names}) < len(names):
+            # Which one is the document is unknown, whichever of them the SEC gives.
+            raise ValueError("A listing names several files for one document; the date remains incomplete")
     for extra in names:
         values = {**fields, **extra, "fetched": fetched}
         body = get(rule["url"].format(**values))
@@ -381,9 +387,17 @@ def capture(captures: str, dates: list[date], get: Get, clock: Callable[[], date
             rows = capture_folders.write(captures, folder, files, stated, kept=[index_file])
             written = len(rows)
         done.append({"date": day.isoformat(), "index_lines": len(named), "selected": len(selected), "units": counts["units"], "files": written,
-                     "missing": counts["missing"], "requests": counted.asked})
+                     "missing": counts["missing"], "requests": counted.asked, **unreadable(source, captures, folder)})
         print(json.dumps(done[-1]), flush=True)
     return done
+
+
+def unreadable(source: str, captures: str, folder: str) -> dict:
+    """{"refused": how many of a completed local folder's documents its source cannot read}, each named on stderr; nothing where that is not checked."""
+    refused = None if captures.startswith("s3://") else capture_reads.refused(source, Path(captures) / folder)
+    for key, why in refused or []:
+        print(f"REFUSED {folder}/{key}: {why}", file=sys.stderr, flush=True)
+    return {} if refused is None else {"refused": len(refused)}
 
 
 def capture_named(captures: str, ciks: list[int], get: Get, clock: Callable[[], datetime], *, source: str = DEFAULT_SOURCE) -> dict:
@@ -447,7 +461,17 @@ def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
     return registry[name]["hosts"]
 
 
-def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_request: Callable[[], None] = lambda: None) -> Get:
+# Seconds waited before each new ask after the SEC's server failed or was busy (no answer, 429 or 5xx): one such answer
+# would otherwise leave a whole date to capture again. A refusal (403) or a missing file (404) is never asked again.
+WAITS = (5, 15, 45, 120)
+
+
+def passing(status: int | None) -> bool:
+    return status is None or status == 429 or status >= 500
+
+
+def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_request: Callable[[], None] = lambda: None,
+            wait: Callable[[float], None] = time.sleep) -> Get:
     """A GET to the SEC through the platform's request code: an approved URL, the identity, at most `rate` a second; None
     for a 404."""
     from bezalel.workers import provider_transport as transport
@@ -455,10 +479,17 @@ def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_re
     approved, allowed = prefixes(source), hosts(source)
 
     def get(url: str) -> bytes | None:
-        body = io.BytesIO()
-        answer = transport.fetch(transport.approved_url(url, approved, allowed), identity, max_bytes=None,
-                                 requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
-        return None if answer.status == 404 else body.getvalue()
+        for seconds in (*WAITS, None):
+            body = io.BytesIO()
+            try:
+                answer = transport.fetch(transport.approved_url(url, approved, allowed), identity, max_bytes=None,
+                                         requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
+            except transport.Unanswered as failed:
+                if seconds is None or not passing(failed.status):
+                    raise
+                wait(seconds)
+                continue
+            return None if answer.status == 404 else body.getvalue()
     return get
 
 

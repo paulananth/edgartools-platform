@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Put the semantic views into a running AutoOntology: each domain's zone, worked query and metrics, and the keys and joins the data bears out.
+"""Put the semantic views into a running AutoOntology: each domain's zone, worked query and metrics, the keys and joins the data bears out,
+and the rules every answer keeps as one organization instruction.
 
 Run from a checkout with the rules assembled:
   PYTHONPATH=. uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python <this file> <command> --auto-env <AutoOntology's .env>
 
   check   change nothing: what AutoOntology lacks, and which declared joins the data refuses
   apply   back up AutoOntology's own database, add what is missing, read it back
+  save    back up AutoOntology's own database: everything it holds, enriched context included
 
 A key is the one the store enforces. A join is measured on the store AutoOntology reads: the fewest leading columns of the parent's key that
 are unique in the parent and that the child's rows find. Nothing is removed. Prints names and counts, never a value.
@@ -15,12 +17,16 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import importlib.util
+import io
 import itertools
 import json
 import os
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
+import zipfile
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -39,6 +45,47 @@ def loaded(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def declared(path):
+    """The semantic views of every ark, each ark's part an Apache Ossie semantic model: {semantic_rules, semantic_joins, semantic_views}.
+    The model's ai_context instructions are a rule every answer keeps; a relationship is a join; a dataset whose source is a query is a
+    domain's worked query, with its instructions and its question (the first example); a metric on a table's dataset belongs to the
+    domain its one group label names. A model that cannot be read whole is refused, naming its file and what is wrong."""
+    import yaml
+    from bezalel.rules import files
+
+    rules, joins, views, named = [], [], {}, set()
+    for part in files.part_files(path):
+        def refuse(why):
+            sys.exit(f"{part.name}: {why}")
+        model, metrics = yaml.safe_load(part.read_text()), []
+        context = model.get("ai_context") or {}
+        if instructions := context if isinstance(context, str) else context.get("instructions"):
+            rules.append(instructions)
+        for each in model.get("relationships", []):
+            if each["from_columns"] != each["to_columns"]:
+                refuse(f"{each['name']} joins other columns on its two sides")
+            joins.append({"child": each["from"], "parent": each["to"], "columns": each["from_columns"]})
+        for dataset in model["datasets"]:
+            if dataset["name"] in named:
+                refuse(f"two datasets are named {dataset['name']}")
+            named.add(dataset["name"])
+            if isinstance(dataset["source"], str):
+                context = dataset.get("ai_context") or {}
+                if not context.get("examples"):
+                    refuse(f"{dataset['name']} has no question")
+                views[dataset["name"]] = {"description": dataset["description"], "instructions": context["instructions"],
+                                          "question": context["examples"][0], "sql": dataset["source"], "metrics": {}}
+            else:
+                table = ".".join(dataset["source"]["identifier"])
+                metrics += [(metric, table) for metric in dataset.get("metrics", [])]
+        for metric, table in metrics:
+            labels = (metric.get("extended_metadata") or {}).get("group_labels", [])
+            if len(labels) != 1 or labels[0] not in views:
+                refuse(f"{metric['name']} names no one domain")
+            views[labels[0]]["metrics"][metric["name"]] = {"description": metric["description"], "sql": f"SELECT {metric['expression']['sql']} FROM {table}"}
+    return {"semantic_rules": rules, "semantic_joins": joins, "semantic_views": views}
 
 
 def tables_of(view):
@@ -168,6 +215,14 @@ def stale(wanted, have):
                                if have[2].get(name, (None, None, None, None))[1:] != (body["description"], body["expression"], {body["term_id"]})]}
 
 
+def undeclared(wanted, have):
+    """The ids of our worked queries no longer declared: ours, since its description starts with a declared view's name; another's
+    is left alone."""
+    zones, analyses, _ = wanted
+    ours = tuple(f"{name}: " for name in zones)
+    return [one for name, (one, text, _) in have[1].items() if name not in analyses and (text or "").startswith(ours)]
+
+
 def owner(cursor, token):
     """The user id of the token's owner, which creating a zone must name."""
     cursor.execute('SELECT "referenceId" FROM frontend.apikey WHERE enabled AND start <> \'\' AND left(%s, length(start)) = start', (token,))
@@ -175,6 +230,21 @@ def owner(cursor, token):
     if len(found) != 1:
         raise SystemExit("AutoOntology does not know the saved token's owner: run `catalog-feed-apply.py token` again")
     return found.pop()
+
+
+RULES = "Rules every answer keeps:"
+PROMPTS = "/api/custom-prompts"
+
+
+def instruction(rules, held):
+    """[(the route to send it to, its text)] that leaves one organization instruction holding the rules every view keeps, as declared:
+    the first of ours is changed or made, any other of ours emptied, and ours emptied when no rule is declared. AutoOntology puts every
+    organization instruction into each question's prompt, an empty one left out; another's is left alone."""
+    ours = [prompt for prompt in held if prompt["content"].startswith(RULES)]
+    text = "\n\n".join([RULES, *rules]) if rules else ""
+    wanted = [text, *[""] * (len(ours) - 1)] if ours else [text] if text else []
+    routes = [f"{PROMPTS}/{prompt['id']}" for prompt in ours] or [PROMPTS]
+    return [(route, body) for route, body, prompt in zip(routes, wanted, ours or [None]) if prompt is None or prompt["content"] != body]
 
 
 def send(site, kind, one, body, user):
@@ -203,14 +273,123 @@ def backup(env, container):
     return path
 
 
+OSSIE_EXPORT = ("semantic_model.yaml", "ontology.yaml", "mapping.yaml")
+
+
+def snapshot(answer, folder):
+    """Writes AutoOntology's Ossie export (a zip of its three documents) into the folder, each over the one before. An answer that is
+    not that zip, lacks a document or holds anything else stops it before anything is written; each document is written whole, to a
+    file beside it first, so a failure leaves the one before."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(answer)) as archive:
+            documents = {name: archive.read(name) for name in archive.namelist()}
+    except zipfile.BadZipFile:
+        sys.exit("AutoOntology's answer is not an Ossie export")
+    if other := sorted(set(documents) - set(OSSIE_EXPORT)):
+        sys.exit(f"AutoOntology's export holds {', '.join(other)}: a member is not one Ossie document")
+    if lacking := [name for name in OSSIE_EXPORT if name not in documents]:
+        sys.exit(f"AutoOntology's export lacks {', '.join(lacking)}")
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in OSSIE_EXPORT:
+        part = folder / f".{name}.part"
+        part.write_bytes(documents[name])
+        part.replace(folder / name)
+    return [folder / name for name in OSSIE_EXPORT]
+
+
+def exported(site):
+    """AutoOntology's model as Apache Ossie, with its terms as an ontology and their mapping: the zip its export answers. Sent through
+    the feed's site, which follows no redirect, so the token goes to the address given and nowhere else."""
+    request = urllib.request.Request(f"{site.url}/api/model/export", json.dumps({"format": "ossie", "include_ontology": True}).encode(),
+                                     {**site.headers, "Content-Type": "application/json"}, method="POST")
+    try:
+        with site.opener.open(request, timeout=300) as answer:
+            return answer.read()
+    except urllib.error.HTTPError as error:
+        try:
+            why = json.loads(error.read() or b"{}").get("detail") if error.code == 422 else None
+        except (ValueError, AttributeError):
+            why = None
+        sys.exit(f"AutoOntology's model was not exported as Ossie: {why if isinstance(why, str) else f'HTTP {error.code}'}")
+    except (OSError, ValueError) as error:
+        sys.exit(f"AutoOntology's model was not exported as Ossie ({type(error).__name__})")
+def placed(model, table, column, term, definition):
+    """AutoOntology's native model with the column given its own attribute in the named term of its table, described by the rules'
+    definition; the model given is left as it is. A table with no such term or column, or a column a term of it holds already, is
+    refused by name: a column sits in one term of its table."""
+    import copy
+    import uuid
+
+    schema, name = table.split(".", 1)
+    held = {each["name"]: each for database in model["data_layer"]["databases"] for space in database["schemas"]
+            if space["name"] == schema for each in space["tables"] if each["name"] == name}
+    if name not in held:
+        sys.exit(f"AutoOntology holds no table {table}")
+    columns = {each["name"]: each["id"] for each in held[name]["columns"]}
+    if column not in columns:
+        sys.exit(f"{table} has no column {column}")
+    made = copy.deepcopy(model)
+    terms = [each for each in made["semantic_layer"]["terms"] if held[name]["id"] in each.get("represents", [])]
+    for each in terms:
+        if any(attribute["column_id"] == columns[column] for attribute in each.get("columns_attributes", [])):
+            sys.exit(f"{column} is in the term {each['name']} already")
+    [chosen] = [each for each in terms if each["name"] == term] or [None]
+    if chosen is None:
+        sys.exit(f"{table} has no term named {term}")
+    chosen.setdefault("columns_attributes", []).append({
+        "id": str(uuid.uuid4()), "name": " ".join(word.upper() if word == "id" else word.capitalize() for word in column.split("_")),
+        "description": definition, "column_id": columns[column]})
+    return made
+
+
+def imported(site, document):
+    """Imports a native model into AutoOntology adding what it lacks and replacing nothing; AutoOntology's answer."""
+    import yaml
+
+    request = urllib.request.Request(f"{site.url}/api/model/import?replace=false", yaml.safe_dump(document, sort_keys=False).encode(),
+                                     {**site.headers, "Content-Type": "application/x-yaml"}, method="POST")
+    try:
+        with site.opener.open(request, timeout=600) as answer:
+            return json.loads(answer.read() or b"{}")
+    except urllib.error.HTTPError as error:
+        try:
+            detail = json.loads(error.read() or b"{}").get("detail") if error.code == 409 else None
+            kinds = sorted({each["kind"] for each in detail["conflicts"]}) if isinstance(detail, dict) else []
+        except (ValueError, AttributeError, KeyError, TypeError):
+            kinds = []
+        why = f"it already holds {', '.join(kinds)}" if kinds else f"HTTP {error.code}"
+        sys.exit(f"AutoOntology refused the import ({why}); a refusal after the import committed leaves the attribute in: export and read it")
+    except (OSError, ValueError) as error:
+        sys.exit(f"AutoOntology's import did not answer ({type(error).__name__}): export and read whether the attribute is in")
+
+
+def attributes(model):
+    """Every column attribute of the model's terms, as (term, column id)."""
+    return sorted((term["name"], each["column_id"]) for term in model["semantic_layer"]["terms"] for each in term.get("columns_attributes", []))
+
+
+def placed_only(before, after, term, column_id):
+    """Whether the model after a placement differs from the one before by that one attribute and nothing else among its attributes."""
+    return set(attributes(after)) - set(attributes(before)) == {(term, column_id)} and set(attributes(before)) <= set(attributes(after))
+
+
+def reader_url(path):
+    [url] = [value for key, value in loaded("catalog-readers").load_env(path.expanduser()).items() if key.endswith("_DATABASE_URL")]
+    return url
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("check", "apply"))
+    parser.add_argument("command", choices=("check", "apply", "save", "place"))
     parser.add_argument("--auto-env", required=True, type=Path)
     parser.add_argument("--reader-env", required=True, type=Path, help="The reader login file the sources' URLs are in")
     parser.add_argument("--schema", default="silver", help="The schema the silver tables are imported under")
     parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
     parser.add_argument("--container", default="postgres", help="The container of AutoOntology's own database")
+    parser.add_argument("--snapshot", type=Path, help="save: the folder AutoOntology's Ossie export is written into")
+    parser.add_argument("--table", help="place: the table, schema.table")
+    parser.add_argument("--column", help="place: the column to put in a term")
+    parser.add_argument("--term", help="place: the term of that table the column belongs to")
     args = parser.parse_args(argv)
     if not args.url:
         parser.error("AutoOntology's address is not given: set AUTO_ONTOLOGY_URL or pass --url")
@@ -218,11 +397,40 @@ def main(argv=None):
 
     feed, readers, verify = loaded("catalog-feed-apply"), loaded("catalog-readers"), loaded("catalog-auto-verify")
     try:
-        declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
+        model = declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
         env = readers.load_env(args.auto_env.expanduser())
-        [url] = [value for key, value in readers.load_env(args.reader_env.expanduser()).items() if key.endswith("_DATABASE_URL")]
+        if args.command == "save":
+            print(f"Saved: {backup(env, args.container)}")
+            if args.snapshot:
+                if not feed.TOKEN.exists():
+                    sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+                for path in snapshot(exported(feed.Site(args.url, feed.TOKEN.read_text().strip())), args.snapshot):
+                    print(f"Written: {path}")
+            return 0
+        if args.command == "place":
+            if not (args.table and "." in args.table and args.column and args.term):
+                parser.error("place needs --table schema.table, --column and --term")
+            if not feed.TOKEN.exists():
+                sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+            name = args.table.split(".", 1)[1]
+            defined = {each["name"]: each.get("definition") for dataset in inventory.build()["datasets"] for table in dataset["tables"]
+                       if table["name"] == name for each in table["columns"]}
+            if not defined.get(args.column):
+                sys.exit(f"The rules define no column {args.column} of {name}")
+            site = feed.Site(args.url, feed.TOKEN.read_text().strip())
+            before = site.export()
+            wanted = placed(before, args.table, args.column, args.term, defined[args.column])
+            print(f"Backup: {backup(env, args.container)}", file=sys.stderr)
+            imported(site, wanted)
+            [column_id] = {each["column_id"] for term in wanted["semantic_layer"]["terms"] if term["name"] == args.term
+                           for each in term["columns_attributes"]} - {column for term, column in attributes(before) if term == args.term}
+            if placed_only(before, site.export(), args.term, column_id):
+                print(f"Placed: {args.column} of {args.table} in {args.term}; no other attribute changed")
+                return 0
+            sys.exit(f"AutoOntology's attributes after the import differ from one {args.column} gained in {args.term}: restore the backup")
+        url = reader_url(args.reader_env)
         engine = sa.create_engine(sa.make_url(url).set(drivername="postgresql+psycopg"), pool_size=8, max_overflow=0)
-        pairs = declared_joins(inventory.build()["datasets"], declared["semantic_joins"])
+        pairs = declared_joins(inventory.build()["datasets"], model["semantic_joins"])
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             measured = list(pool.map(lambda each: measure(engine, args.schema, *each), pairs))
         joins = [(args.schema, child, parent, found[0]) for (child, parent, _), found in zip(pairs, measured) if found[0]]
@@ -234,10 +442,13 @@ def main(argv=None):
                 enforced = keys(engine, sorted({schema for schema, _ in held[0]}))
                 cursor.execute("SELECT c.table_id, MIN(r.term_id) FROM catalog_column c JOIN column__has_attribute h ON h.column_id = c.id "
                                "JOIN column_attribute__term r ON r.attribute_id = h.attribute_id GROUP BY c.table_id")
-                wanted = wanted_views(declared["semantic_views"], held[0], dict(cursor.fetchall()))
-                return lacking(held, enforced, joins), stale(wanted, present(cursor))
+                wanted = wanted_views(model["semantic_views"], held[0], dict(cursor.fetchall()))
+                cursor.execute("SELECT id, content FROM frontend.prompts")
+                prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
+                have = present(cursor)
+                return lacking(held, enforced, joins), stale(wanted, have), instruction(model["semantic_rules"], prompts), undeclared(wanted, have)
 
-        (new_keys, new_links, absent), bodies = state()
+        (new_keys, new_links, absent), bodies, rules, gone = state()
         if args.command == "apply":
             if not feed.TOKEN.exists():
                 sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
@@ -251,13 +462,18 @@ def main(argv=None):
             for kind, each in bodies.items():
                 for one, body in each:
                     send(site, kind, one, body, user)
-            (new_keys, new_links, absent), bodies = state()
+            for route, body in rules:
+                site.call("POST" if route == PROMPTS else "PATCH", route, {"content": body})
+            for one in gone:
+                site.call("DELETE", f"/api/custom-analyses/{one}", {})
+            (new_keys, new_links, absent), bodies, rules, gone = state()
     except feed.Refused as error:
         sys.exit(f"Stopped: {error}")
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
     left = {"keys_missing": len(new_keys), "joins_borne_out": len(joins), "joins_missing": len(new_links) + len(absent), "joins_refused": refused,
-            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}}
+            **{f"{kind.replace('-', '_')}_missing": len(each) for kind, each in bodies.items()}, "instructions_missing": len(rules),
+            "custom_analyses_not_declared": len(gone)}
     print(json.dumps(left, indent=2))
     return 1 if any(left[each] for each in left if each.endswith("_missing")) else 0
 

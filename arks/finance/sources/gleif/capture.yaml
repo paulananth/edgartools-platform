@@ -1,7 +1,7 @@
-# This folder is captured by hand: no command fetches it.
+# The folders `scripts/ops/gleif_daily_capture.py` writes, one for each file of a publication.
 provider: gleif
-folder: gleif
-# What the platform should hold of this folder; a load stops on a due period with no complete folder and no ticket
+folder: [gleif, gleif.relationships]
+# What the platform should hold of each folder; a load stops on a due period with no complete folder and no ticket
 # (skills/data-operations/scripts/capture_coverage.py).
 coverage:
   folders: daily-*

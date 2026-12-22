@@ -18,7 +18,7 @@ def test_the_closure_of_a_subpipeline_with_a_folder_pattern_touches_no_capture_s
 
     for read in ("complete", "delivery", "listed", "located"):
         monkeypatch.setattr(capture_folders, read, refused)
-    monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--closure", "--subpipelines", "gleif"])
+    monkeypatch.setattr(sys, "argv", ["load_jobs.py", "--closure", "--subpipelines", "gleif-companies"])
     assert load_jobs.main() == 0
     steps = json.loads(capsys.readouterr().out)["steps"]
-    assert steps[-1] == "gleif"
+    assert steps[-1] == "gleif-companies"

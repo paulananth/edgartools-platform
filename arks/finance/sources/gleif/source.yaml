@@ -6,8 +6,10 @@ owner: data-engineering-team
 source: gleif
 catalog:
   pipelines:
-    subfund-pairs:
-      display_name: GLEIF sub-fund pairs
+    mastering:
+      display_name: GLEIF company records to Company
+    parent-links:
+      display_name: GLEIF accounting parents to Company links
 # Where the Golden Copy comes from. Declaring it sends no request: the pipes
 # switch on over files already captured, apart from live acquisition (operator,
 # 2026-10-19; ticket 114).
@@ -35,18 +37,11 @@ acquisition:
       - capture
       url_prefixes:
       - https://goldencopy.gleif.org/
-# A bundle is one Golden Copy file (the declared target reads Level 1).
+# A bundle is one Golden Copy file, the one its target reads.
 execution: {profile: source.read, workers: 1, max_artifacts: 1}
 bookkeeping:
   version: 2
   targets:
-    # Each fund and the umbrella trust it is a sub-fund of (subfund-pairs.yaml),
-    # read from the publication's relationship file: nothing is
-    # mastered; the Securities chain reads this step's verified units as its
-    # `umbrella` pair set, so it runs first.
-    subfund-pairs:
-      grain: run
-      extract: subfund-pairs.yaml
     # Every Level 1 record of one Golden Copy publication through the Merge Stage. A record joins the
     # Company that holds its LEI or creates one (gleif-lei), a record an SEC filer's name pair is held for waits
     # for that pair, and one the kind rule holds back is set aside. The run gives the publication's record count.
@@ -69,6 +64,13 @@ bookkeeping:
       run: {facts: [publication_count]}
       extract: level1-json.yaml
       master: {keys: {dataset: gleif.level1.v1, record_column: record, table: level1}}
+    # The accounting parents each entity reports, from the publication's relationship file: a record creates no Company. Its
+    # link starts at the child's Level 1 record and ends at the parent's, and waits while either has no golden record.
+    parent-links:
+      grain: run
+      run: {facts: [publication_count]}
+      extract: parent-links.yaml
+      master: {keys: {dataset: gleif.relationships.v1, record_column: record, table: relationships}}
 bronze:
   family: gleif
 dataset_contracts:

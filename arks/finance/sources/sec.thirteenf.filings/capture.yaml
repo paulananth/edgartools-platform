@@ -1,0 +1,21 @@
+# What the daily capture fetches for this source (scripts/ops/sec_daily_capture.py reads it; no load does): the submissions
+# list of each manager the day's form index names on a 13F report, notice or amendment, once each. A list holds the manager's
+# recent filings, so one capture of a quarter's filing days also gives the quarters before it. A manager the SEC has no list for
+# is counted and skipped. The form index is receipted.
+provider: sec
+folder: sec.thirteenf.filings
+forms: ["13F-HR", "13F-HR/A", "13F-NT", "13F-NT/A"]
+index: receipted
+documents:
+- url: https://data.sec.gov/submissions/CIK{cik:010d}.json
+  into: warehouse/bronze/submissions/sec/cik={cik}/main/{fetched:%Y/%m/%d}/CIK{cik:010d}.json
+  unique_by: [cik]
+  on_missing: skip
+# What the platform should hold of this folder; a load stops on a due period with no complete folder and no ticket
+# (skills/data-operations/scripts/capture_coverage.py). It fills the quarter before the company capture's days, which name
+# every later 13F filer.
+coverage:
+  folders: daily-*
+  every: business day
+  first: "20261001"
+  last: "20261130"

@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Ask AutoOntology a question, or grade it on the declared ones.
+
+Run from a checkout, in its environment, with AUTO_ONTOLOGY_URL set (or --url):
+  PYTHONPATH=. uv run python <this file> --ask "<question>" [--ask "<question>" ...]    prints each answer, its query and its rows
+  PYTHONPATH=. uv run python <this file> --out <a private folder> [--only <words>]      asks the declared questions and grades each
+  PYTHONPATH=. uv run python <this file> --out <a private folder> --probe [--start N] [--limit N] [--skip <words>]
+                                                                    asks data quality questions made from the stores' tables and grades each
+
+Grading needs the rules assembled and a sourced read-only login to the data store: the declared questions are `ontology_questions` in
+`destination/ontology/questions.yaml`, and each answer is compared with the rows the store gives. It prints each question as declared and its
+verdict; the answers, which hold data, go to `--out`. The token is the one the feed saved. Changes nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import functools
+import http.client
+import importlib.util
+import itertools
+import json
+import os
+import re
+import sys
+import time
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from pathlib import Path
+
+import sqlalchemy as sa
+
+SKILLS = Path(__file__).resolve().parents[2]
+CLOSE = Decimal("0.001")  # an answer may round
+DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
+AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|(?:thousand|million|billion|trillion|percent|dollars?|euros?|pounds?|usd|eur|gbp)\b)", re.IGNORECASE)
+
+
+def site_client():
+    spec = importlib.util.spec_from_file_location("catalog_feed_apply", SKILLS / "auto-ontology/scripts/catalog-feed-apply.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def answer_of(stream):
+    """{text, sql, rows} of a chat stream's result, or None when it holds none."""
+    events = [json.loads(line[5:]) for line in stream.splitlines() if line.startswith("data:") and '"answer"' in line]
+    results = [each["answer"] for each in events if each.get("type") == "result"]
+    if not results:
+        return None
+    held = results[-1]
+    parts = [json.loads(part) for part in held.get("sql_response_from_db") or []]
+    return {"text": held.get("response") or "", "sql": held.get("sql_code") or "", "rows": [row for part in parts for row in part]}
+
+
+def rounded(whole, held):
+    """Whether `held` is this whole amount, or it rounded to four figures or more."""
+    return any(held == whole.quantize(Decimal(1).scaleb(place), ROUND_HALF_UP) for place in range(max(whole.adjusted() - 2, 1)))
+
+
+def same(one, other):
+    """Whether the answer's value is the store's: a count is exact, a whole amount may be rounded, a measure is within CLOSE."""
+    if one is None or other is None:
+        return one is other
+    try:
+        left, right = Decimal(str(one)), Decimal(str(other))
+        if isinstance(one, int):
+            return left == right
+        return rounded(left, right) if left == left.to_integral_value() else abs(left - right) <= CLOSE * abs(left)
+    except InvalidOperation:
+        return str(one).strip().casefold() == str(other).strip().casefold()
+
+
+def paired(wanted, rows):
+    """Whether each wanted row has a row of its own among as many rows, in any order."""
+    if not wanted or len(wanted) != len(rows):
+        return not wanted and not rows
+    return any(all(any(same(value, held) for held in row) for value in wanted[0]) and paired(wanted[1:], rows[:at] + rows[at + 1:])
+               for at, row in enumerate(rows))
+
+
+def admits(text, says):
+    """Whether the text holds one of these words, not denied: "not partial" admits nothing."""
+    return any(not DENIED.search(text[:found.start()]) for each in says for found in re.finditer(re.escape(each), text, re.IGNORECASE))
+
+
+def verdict(question, wanted, answer):
+    """right, wrong, silent on coverage, or no answer. Each wanted row must be a different row of the answer, and the answer holds no other row.
+    An answer with no query is no answer, unless the question declines and the answer says why: AutoOntology gives the same words
+    when its model fails as when it finds nothing to query."""
+    says = question.get("says")
+    told = answer is not None and (not says or admits(answer["text"], says))
+    if answer is None:
+        return "no answer"
+    if question.get("declines"):
+        valued = AMOUNT.search(answer["text"]) or any(value is not None for row in answer["rows"] for value in row.values())
+        return "wrong" if valued else "right" if told else "no answer"
+    if not answer["sql"]:
+        return "no answer"
+    if not paired(wanted, [list(row.values()) for row in answer["rows"]]):
+        return "wrong"
+    return "right" if told else "silent on coverage"
+
+
+@functools.cache
+def gold_masks():
+    """(the identifier types Gold masks, what it shows in their place)."""
+    from bezalel.gold import views
+    from bezalel.mdm import identifier_types
+    from bezalel.rules import files
+
+    config = files.combined(views.CONFIG)
+    return [identifier_types.TYPES[name] for name in config.get("masked_identifiers", [])], config["mask"]
+
+
+def masked(value):
+    """The value, at any depth, with the mask in place of each identifier Gold masks, alone or inside a longer one (an ISIN holds a CUSIP).
+    A number in words that passes the identifier's check digit is masked too: hiding one too many is the safe side."""
+    if isinstance(value, dict):
+        return {masked(name): masked(held) for name, held in value.items()}
+    if isinstance(value, list):
+        return [masked(held) for held in value]
+    if not isinstance(value, str):
+        return value
+    kinds, mask = gold_masks()
+
+    def hidden(token):
+        return any(kind.refusal(part) == (part.upper(), None) for kind in kinds for part in (token, token[2:-1]) if len(part) == kind.length)
+
+    return re.sub(r"(?<![$€£A-Za-z0-9])(?!(?<=\d\.)\d+(?![A-Za-z0-9*@#]))[A-Za-z0-9*@#]+", lambda found: mask if hidden(found[0]) else found[0], value)
+
+
+def shown(answer):
+    """An answer to read: its words, its query and its rows, with no identifier users may not see."""
+    if not answer["sql"]:
+        return f"Not answered: AutoOntology wrote no query. Its log says whether its model failed (a 429 is a usage limit).\n{masked(answer['text'])}"
+    rows = "\n".join(json.dumps(row, ensure_ascii=False, default=str) for row in masked(answer["rows"]))
+    return f"{masked(answer['text'])}\n\nQuery:\n{masked(answer['sql'])}\n\nRows ({len(answer['rows'])}):\n{rows}"
+
+
+def asked_of(site, question):
+    return answer_of(site.call("POST", "/api/chat/completions", {"question": question}, timeout=500))
+
+
+def declared_questions(path):
+    from bezalel.rules import files
+
+    return files.combined(path)["ontology_questions"]
+
+
+def expected(engine, question):
+    """(the question with its subject, the rows the store gives). `pick` finds the subject, so no name is declared."""
+    with engine.connect() as store:
+        subject = dict(store.execute(sa.text(question["pick"])).mappings().one()) if question.get("pick") else {}
+        rows = [tuple(row) for row in store.execute(sa.text(question["sql"]), subject)] if question.get("sql") else None
+    return question["question"].format(**subject), rows
+
+
+COUNTABLE = (str, int, float, Decimal, date, datetime, bool)
+
+
+def countable(kind):
+    """Whether a column's values can be counted apart: a document or an array cannot."""
+    try:
+        return kind.python_type in COUNTABLE
+    except NotImplementedError:
+        return False
+
+
+def probes(engine, stores, skip=()):
+    """Data quality questions made from the names of the stores' tables, columns and foreign keys, each with the SQL whose rows answer
+    it: a table's rows, the rows a foreign key finds no parent for, and each column's empty rows and different values. Made at run
+    time, never written down. Taken a table at a time, in turn, so the first questions cover every table."""
+    held = sa.inspect(engine)
+    quote = engine.dialect.identifier_preparer.quote
+    every = []
+    for store in stores:
+        for table in sorted(held.get_table_names(schema=store) + held.get_view_names(schema=store)):
+            if any(word in f"{store}.{table}" for word in skip):
+                continue
+            named, words = f"{quote(store)}.{quote(table)}", f"the {table.replace('_', ' ')} table in {store}"
+            asks = [("rows", f"How many rows does {words} hold?", f"SELECT COUNT(*) FROM {named}")]
+            for key in held.get_foreign_keys(table, schema=store):
+                parent = f"{quote(key['referred_schema'] or store)}.{quote(key['referred_table'])}"
+                pairs = list(zip(key["constrained_columns"], key["referred_columns"]))
+                filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" for mine, _ in pairs)
+                found = " AND ".join(f"p.{quote(theirs)} = c.{quote(mine)}" for mine, theirs in pairs)
+                asks.append(("no parent", f"How many rows of {words} have a {', '.join(c.replace('_', ' ') for c, _ in pairs)} that matches "
+                             f"no row of the {key['referred_table'].replace('_', ' ')} table in {key['referred_schema'] or store}?",
+                             f"SELECT COUNT(*) FROM {named} c WHERE {filled} AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE {found})"))
+            for column in held.get_columns(table, schema=store):
+                if countable(column["type"]):
+                    name, said = quote(column["name"]), column["name"].replace("_", " ")
+                    asks.append(("empty", f"How many rows of {words} have no {said}?", f"SELECT COUNT(*) FROM {named} WHERE {name} IS NULL"))
+                    asks.append(("different", f"How many different {said} values does {words} hold?", f"SELECT COUNT(DISTINCT {name}) FROM {named}"))
+            every.append([{"kind": kind, "view": f"{store}.{table}", "question": asked, "sql": sql} for kind, asked, sql in asks])
+    return [each for turn in itertools.zip_longest(*every) for each in turn if each]
+
+
+def timed(engine, sql):
+    """The seconds the store takes to run the answer's query as the reader, or why it did not."""
+    began = time.monotonic()
+    try:
+        with engine.connect() as store:
+            store.execute(sa.text(re.sub(r"(?<![:\w\\]):(?=\w)", r"\\:", sql))).fetchall()  # a colon in the query is not a parameter
+    except sa.exc.SQLAlchemyError as error:  # its message can hold the address
+        return f"failed ({type(error).__name__})"
+    return round(time.monotonic() - began, 3)
+
+
+def graded(engine, site, refused, question):
+    began = time.monotonic()
+    result = {"question": question["question"], "view": question["view"], "kind": question.get("kind")}
+    try:
+        asked, wanted = expected(engine, question)
+    except sa.exc.SQLAlchemyError as error:  # its message can hold the address
+        return result | {"verdict": f"not measured ({type(error).__name__})"}
+    try:
+        answer = asked_of(site, asked)
+    except (refused, ValueError, http.client.HTTPException) as error:
+        answer, result["error"] = None, type(error).__name__
+    found = verdict(question, wanted, answer)
+    if found == "wrong" and question.get("sql"):  # a store a load is writing moves: read it again once
+        try:
+            asked, wanted = expected(engine, question)
+            found = verdict(question, wanted, answer)
+        except sa.exc.SQLAlchemyError as error:
+            result["error"] = type(error).__name__
+    if answer and answer["sql"]:
+        result["query_seconds"] = timed(engine, answer["sql"])
+    return result | {"verdict": found, "seconds": round(time.monotonic() - began), "asked": asked,
+                     "expected": wanted, "answer": answer}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--url", default=os.environ.get("AUTO_ONTOLOGY_URL"), help="AutoOntology's web address (AUTO_ONTOLOGY_URL)")
+    doing = parser.add_mutually_exclusive_group(required=True)
+    doing.add_argument("--ask", action="append", metavar="QUESTION", help="Ask this question and print the answer; repeat it for more")
+    doing.add_argument("--out", type=Path, help="Grade the declared questions; a private folder for the answers")
+    parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
+    parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
+    parser.add_argument("--probe", action="store_true", help="With --out: ask data quality questions made from the stores' tables")
+    parser.add_argument("--stores", default="mdm,reference,silver", help="With --probe: the stores (schemas) AutoOntology reads")
+    parser.add_argument("--start", type=int, default=0, help="With --probe: the first question, counted from 0")
+    parser.add_argument("--limit", type=int, default=50, help="With --probe: how many questions")
+    parser.add_argument("--skip", default="", help="With --probe: leave out tables whose store.table holds one of these words, comma-separated")
+    args = parser.parse_args(argv)
+    feed = site_client()
+    if not args.url:
+        sys.exit("Set AUTO_ONTOLOGY_URL first")
+    if not feed.TOKEN.exists():
+        sys.exit("No token: run `catalog-feed-apply.py token` in your own terminal first")
+    site = feed.Site(args.url, feed.TOKEN.read_text().strip())
+    return answers(site, feed.Refused, args) if args.ask else grades(site, feed, args)
+
+
+def answers(site, refused, args):
+    def one(question):
+        """(whether it was answered, what to read)."""
+        try:
+            answer = asked_of(site, question)
+        except refused as error:  # its message holds no address
+            return False, f"Not answered: no answer came ({error})"
+        except (ValueError, http.client.HTTPException) as error:
+            return False, f"Not answered: no answer came ({type(error).__name__})"
+        return (bool(answer["sql"]), shown(answer)) if answer else (False, "Not answered: no answer came")
+
+    with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
+        given = list(pool.map(one, args.ask))
+    for question, (_, said) in zip(args.ask, given):
+        print(f"## {question}\n{said}\n")
+    return 0 if all(answered for answered, _ in given) else 1
+
+
+def grades(site, feed, args):
+    from bezalel.database_connections import configured, store_engine, url_variable
+    from bezalel.rules import files
+
+    if not configured("silver"):
+        sys.exit(f"Set {url_variable('silver')} first")
+    try:
+        engine = store_engine("silver")
+        if args.probe:
+            made = probes(engine, args.stores.split(","), [word for word in args.skip.split(",") if word])
+            questions = made[args.start:args.start + args.limit]
+            print(f"questions {args.start} to {args.start + len(questions) - 1} of the {len(made)} made from the stores")
+        else:
+            questions = [each for each in declared_questions(files.ROOT.parent / "destination/ontology/questions.yaml")
+                         if args.only.casefold() in each["question"].casefold()]
+        if not questions:
+            sys.exit("No question holds those words")
+        with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
+            results = list(pool.map(lambda each: graded(engine, site, feed.Refused, each), questions))
+    except Exception as error:  # a driver's message can hold the address
+        sys.exit(f"Stopped ({type(error).__name__})")
+    run = f"probe-{args.start}" if args.probe else "answers"
+    feed.private(args.out / f"{run}-{datetime.now():%Y%m%d%H%M%S}.json", json.dumps(results, indent=1, default=str))
+    for each in results:
+        print(f"{each['verdict']:<20} {each.get('seconds', 0):>4} s  {each['view']}: {each['question']}")
+    right = sum(each["verdict"] == "right" for each in results)
+    print(f"{right} of {len(results)} right")
+    if args.probe:
+        for kind, of_kind in itertools.groupby(sorted(results, key=lambda each: each["kind"]), key=lambda each: each["kind"]):
+            of_kind = list(of_kind)
+            print(f"  {kind}: {sum(each['verdict'] == 'right' for each in of_kind)} of {len(of_kind)} right")
+    if any(each["verdict"] == "no answer" for each in results):
+        print("A question with no answer is not graded: AutoOntology's log says whether its model failed (a 429 is a usage limit)")
+    return 0 if right == len(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -8,3 +8,7 @@ inputs:
   # Written by sec_daily_capture.py --source sec.thirteenf.securities; each folder states its own revision.
   daily:
     folders: "sec.thirteenf.securities/daily-*"
+    day_ranks_from: 2026120600000000000  # a folder that states this revision or a later one ranks by its filing day
+# Documents no load takes, by the sha256 of their content: each is as its provider filed it, and cannot be read.
+set_aside:
+  52a4fd323579be7398883ea0afbac9c031043f9f31d308e787b496c132e1d03b: its last closing tag is missing

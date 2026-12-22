@@ -41,14 +41,50 @@ prints a key or a token, and none is ever read, printed or copied by hand.
    answer. After recreating the app so it reads its `.env`, `check --container <app container>` makes the same structured
    call through the app's own clients. AutoOntology calls models from two containers, `auto-ontology` and
    `auto-ontology-ingestion-service`: recreate them with the auto-ontology skill's sync (`catalog-services.sh
-   sync-auto`, which loads the checkout's override; a restart keeps the old `.env`) and check each.
+   sync-auto`, which loads the checkout's override; a restart keeps the old `.env`) and check each. For a change of model alone,
+   `catalog-services.sh reload-app` recreates the app and leaves the ingestion service, which imports again whenever it starts and
+   keeps its models until the next sync.
 5. **Stop** with `stop`. The gateway runs only while the app needs its models. `up` records the process it starts in
    `gateway.pid`, and `check` and `stop` act only on that process while it listens on the port as this user: another
    service on the port is never signalled and never sent the master key, whatever its command line says.
 
+**Both roles run the smaller model** (for AutoOntology, `chatgpt/gpt-6-luna`; operator ruling). The larger one (`chatgpt/gpt-6.2-sol`)
+takes the `REASONING` role only when grading on the declared questions shows the smaller one loses answers the larger one got. The app
+has two roles and cannot pick a model per task, and nearly all its tasks (the question loop, compilation, checks, audits) ask for
+`REASONING`, so that role's model carries nearly every call.
+
 Changing the models changes what the next compilation and the next questions use; the semantic layer already compiled
 stays until it is compiled again, which rewrites it and needs the operator's word. The rows the app samples and the
 questions go to the providers the roles name.
+
+## Answer a model usage question
+
+The gateway keeps every call it passes, success or failure, as one line in `usage.jsonl` (`scripts/usage_record.py`, a LiteLLM
+callback): each attempt's time, the model asked for and the one that answered, how it ended, input and output tokens, seconds, the
+provider's charge, the same tokens at the model's own API price, the input the model takes, and the call it belongs to. No prompt, answer
+or error text is kept.
+
+```
+gateway.py usage --since <ET day> --by hour|day
+```
+
+prints, for each ET hour or day and model: calls and their attempts (the gateway asks a failed call again), how each call ended (`ok`,
+`refused`: 429, the plan's usage limit, `failed <code>`), tokens in and out over all attempts,
+`cost` (a ChatGPT plan charges no call, so 0), `at API price` (what the same tokens cost on the API; `n/a` where LiteLLM lists no
+price), the median and slowest seconds of an attempt, and the largest share of the model's input window one attempt used. A line that
+cannot be read is counted, not summed.
+
+- **What each question cost.** AutoOntology keeps each question's ask and answer times; `scripts/question_cost.py --auto-env <its .env>
+  [--since <ET day>]` (`--with sqlalchemy --with 'psycopg[binary]'`) reads them read-only and gives each question the calls (all their
+  attempts) its window alone holds: seconds, calls, tokens, cost and API price, the price only when every attempt has one. A call two
+  windows hold, an unanswered question's included, is shared and counted apart, never split, so
+  questions asked side by side show only their own calls: ask one at a time (`ask_questions.py --at-once 1`) for an exact cost. A
+  question asked before the gateway's first kept call went to its models another way, and one with no call kept is counted, never costed at nothing. Attempts in no
+  question are the app's other work (an import, a compilation, a feed).
+- **A refusal for the usage limit is final until the plan resets.** The gateway asks none again (`RateLimitErrorRetries: 0`);
+  AutoOntology still asks up to six times, so each refusal it reports is several lines here.
+- **After a refusal, stop asking** until the reset: every question spends the same plan.
+- `proxy.log` also lists each call's status (`POST /v1/chat/completions`), with no model, time or tokens.
 
 ## Serve the embedding model on this machine
 

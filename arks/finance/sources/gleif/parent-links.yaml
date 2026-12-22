@@ -1,0 +1,43 @@
+# Each accounting parent an entity reports: the direct and the ultimate consolidation records of GLEIF's relationship file.
+# Its other records (fund managers, sub-funds, branches and feeders) state no parent company and are not read.
+source: gleif.relationships
+pass:
+  name: read
+  files: '*rr-golden-copy*'
+  context: {publication_count: {fact: publication_count}}
+execution: {profile: source.read, workers: 1, max_artifacts: 1}
+read:
+  format: json
+  limits: {max_bytes: 1048576, max_records: 100}
+  context:
+    source_index: {type: integer}
+    publication_count: {type: integer}
+  tables:
+    relationships:
+      each: '.'
+      select:
+        found:
+          path: RelationshipRecord.Relationship.RelationshipType.$
+          transforms: [{regex_extract: {pattern: ^IS_(?:DIRECTLY|ULTIMATELY)_CONSOLIDATED_BY$, group: 0}}]
+      columns:
+        record: {value: {path: '.'}}
+        source_index: {context: {name: source_index}}
+  stream:
+    wrapper: relations
+    container: zip
+    max_record: 1048576
+    max_records: 10000000
+    max_depth: 64
+    min_integer: -9223372036854775807
+    record_encoding: python
+    ordinal_context: source_index
+    expected_records_context: publication_count
+    partition_bytes: 8388608
+    partition_records: 100000
+    max_output_rows: 10000000
+
+# Full-source attestation covers every record of the file, the ones not read included.
+attestation:
+  table: relationships
+  record_column: record
+  ordinal_column: source_index

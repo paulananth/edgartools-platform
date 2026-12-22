@@ -103,6 +103,8 @@ are initialized, on its own (the init runbook's catalog step, `docs/runbooks/edg
 ## Report a running load from its evidence
 
 Never report a load as "running". Run `load_jobs.py --status --run <label>` with the exact `RUN` passed to `infra/load-pipeline/load.sh`; the output names it.
+Read it where the load runs: a load started by `load.sh` runs in the pipeline's worker container (`docker exec <worker> python
+/app/skills/data-operations/scripts/load_jobs.py --status --run <label>`); from elsewhere it names the subpipeline as not seen.
 Omitting `--run` may inspect a different run's state. `--json` feeds [load-monitoring](../load-monitoring/SKILL.md). For each subpipeline, report:
 how long against its bound, how far (bundles done and the minutes left at the rate so far), what it wrote (rows a minute
 in its store, and which other running subpipelines share that store), its processes' CPU and memory, the age of its log, and its
@@ -221,6 +223,12 @@ Size `--workers` and `--bundles` by **Fit the load into the window**.
 - **Receipt only a completed capture.** For a verified `provider.capture` output
   lacking `receipts.jsonl`, use `scripts/capture_receipts.py <capture folder>` once.
   It never replaces a receipt file; a partial or unverified capture stays blocked.
+- **Each bundle of a delivery publishes one second above the one before.** A subject several bundles hold (a security
+  many filers report) would otherwise be one revision with two contents, refused as contradictory at the second bundle.
+  `load_jobs.py` passes `--bundle-step` for every revision on the time scale; a revision counted in ones has no room for one.
+  A document loaded by name keeps its bundle's step, and the plan's `last_revision` is the highest step a load publishes at.
+  A delivery's steps reach into the seconds after its revision: a second capture of the same day (`daily-<day>-2`), or a
+  capture or forced load less than a bundle count of seconds after another, ranks below the earlier one's later bundles.
 - **A changed publication needs a new revision.** Diagnose a contradictory
   revision from the stored evidence and use the engine's `load --prerequisites` to read the
   proposed revision. Apply an authorized higher `revision:` from `inputs.yaml`,

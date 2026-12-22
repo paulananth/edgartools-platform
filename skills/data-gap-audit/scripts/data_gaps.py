@@ -273,7 +273,7 @@ def main(argv=None):
     try:
         engine = store_engine("silver")
         datasets = inventory.build()["datasets"]
-        declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_joins"]
+        declared = semantic.declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_joins"]
 
         declared_inputs = {path.parent.name: (yaml.safe_load(path.read_text()) or {}).get("inputs", {}) for path in (files.ROOT.parent / "sources").glob("*/inputs.yaml")}
         inputs = readers(declared_inputs) if args.captures else {}

@@ -1,0 +1,31 @@
+# AutoOntology is graded on declared questions
+
+Type: task
+Status: open
+Kind: query layer
+Blocked by: none
+
+AutoOntology answered hard multi-join and time questions right, and still gave wrong answers with no warning where the data was partial
+or a view's instructions were silent. Each question it must answer is declared with the SQL whose rows are right, so a change to the
+semantic views is measured before and after.
+
+Graded on the hosted store, 2026-12-21: 16 of 20 right before the view changes. The four: two declines that ran an empty query (the grader's
+fault), the top private-fund advisers ranked from one month's publication, and an insider-sale question that did not say whether option
+sales count.
+
+## Checklist
+
+- [x] Declared questions with their answer SQL, subject picked from the store, and the words a partial answer must say (2026-12-21 10:29 ET)
+- [x] `ask_questions.py` grades a running AutoOntology: right, wrong, silent on coverage, no answer; `tests/contracts/test_autoontology_is_graded_on_questions.py` (2026-12-21 10:29 ET)
+- [x] An answer with no query is no answer, not wrong: a ChatGPT usage limit made 12 answers "wrong" in one run. `test_a_question_with_rows_given_no_query_is_no_answer_not_wrong` failed first (`'wrong' == 'no answer'`) (2026-12-21 10:29 ET)
+- [x] A decline is right when it gives no value and says why. `test_a_decline_may_run_a_query_that_gives_no_value[rows1]` failed first (`'wrong' == 'right'`) (2026-12-21 10:29 ET)
+- [x] The views' instructions say how a fiscal year is keyed, what the 13F and insider data lack, and that a private-fund ranking takes each adviser's own latest month; worked queries run on the store (2026-12-21 10:29 ET)
+- [x] Any question can be put to AutoOntology from the command line (`ask_questions.py --ask`), and the rule to ask it first is in CLAUDE.md and the skill (operator, 2026-12-21: "use auto ontology for any question answering make it a rule"): asked two questions of the running AutoOntology, and `test_a_question_of_ones_own_gives_the_words_the_query_and_the_rows` (2026-12-21 11:15 ET)
+- [x] The grader takes no near miss (Tessl on #2906): a count is exact, rows match in any order, a boast is no admission, a cut-off answer is that question's alone; failed first: `test_an_answer_is_right_when_each_expected_row_is_one_of_its_own` with a count one too many (`assert 'right' == 'wrong'`) and with near rows in the other order (`assert 'wrong' == 'right'`); `test_an_invented_figure_or_a_claim_of_full_coverage_is_never_right` on each boast (2026-12-21 11:15 ET)
+- [x] An answer printed by `--ask` shows no CUSIP, alone or inside an ISIN (Tessl on #2908): `test_an_answer_shows_no_cusip` failed first (`assert "ZZZZZZ10" not in shown`) (2026-12-21 11:45 ET)
+- [x] The grade follows the data, not the model (Tessl on #2908): a usage-limit message is no refusal, a currency name is no figure, "not all" admits a gap, a whole amount may be rounded. `test_a_decline_gives_the_datas_reason_and_no_figure`, `test_an_answer_that_says_not_all_filings_are_held_admits_the_gap` and `test_an_amount_may_be_rounded_and_a_count_may_not` failed first (2026-12-21 11:45 ET)
+- [x] The questions rebuilt for complexity and value, none about data quality (operator, 2026-12-21: "it cannot be a data quality question must have a wow factor") (2026-12-21 12:30 ET): 14 questions: ten company-fundamentals comparisons across years (profit concentration, capex growth, loss to profit, payouts above free cash flow with rising debt, interest not covered, revenue-rank climbers, steady five-year growers, revenue up with profit down, gross margin gains), fund net new money, the largest private-fund advisers, 2021 offerings that lost money in 2025, and two refusals. Every reference query ran on the hosted store in about a second; the question whose top answers came from a revenue fault was dropped. Insider questions wait for the insider backfill
+- [ ] Insider-trading questions, once the insider filings before August 2026 are loaded
+- [ ] A corporate-family view, with its two questions: a current parent link has no valid_to (AutoOntology counted 135,840 with ended links, the store 135,833). It reads `silver.relationship`, which is not Certified: it waits for the operator's word on certifying that table
+- [ ] The views applied to AutoOntology (`semantic_views.py apply`), then graded again; both counts here
+- [x] Learning → skill: auto-ontology-product-query, "Grade it on declared questions" (2026-12-21 10:29 ET)

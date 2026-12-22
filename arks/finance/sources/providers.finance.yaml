@@ -13,11 +13,11 @@ sources:
     authority: https://www.gleif.org/en/lei-data/gleif-golden-copy
     publishes: Golden Copy full files (Level 1 LEI records, Level 2 relationships, reporting exceptions) in XML, JSON 
       and CSV, and delta files for changes over 8 hours, 24 hours, 7 days and 31 days
-    changes: The delta file that matches the gap since the last load; the daily load takes the full Level 1 file
+    changes: The delta file that matches the gap since the last load; the daily load takes the full files
     cadence: Three sets daily at 02:00, 10:00 and 18:00 UTC
     access: Free through the Access Service under the LEI Data Terms of Use (CC0); no rate limit stated
-    capture: scripts/ops/gleif_daily_capture.py writes one gleif/daily-YYYYMMDD-HHMM folder with the latest full Level 1
-      file
+    capture: scripts/ops/gleif_daily_capture.py writes the latest full file of each kind into its own family's
+      daily-YYYYMMDD-HHMM folder (gleif, gleif.relationships, gleif.reporting-exceptions)
   sec.company:
     provider: SEC
     authority: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
@@ -66,8 +66,8 @@ sources:
     changes: The daily form index filtered to 13F-HR; the manager's submissions JSON
     cadence: Daily index nightly; 13F data set quarterly
     access: No key; declare a user agent; 10 requests a second across all machines
-    capture: Reads the full retained submissions delivery and every complete daily Company submissions folder; no 
-      separate request or quarterly holdings download
+    capture: Reads the full retained submissions delivery, every complete daily Company submissions folder, and the 
+      submissions list of each manager the daily index names on a 13F
   sec.thirteenf.securities:
     provider: SEC
     authority: https://www.sec.gov/divisions/investment/13flists.htm
@@ -76,7 +76,8 @@ sources:
     changes: Compare the new quarter's list with the last one by the flag
     cadence: Quarterly
     access: No access rule or rate limit stated
-    capture: A fixed cohort folder of 13F information tables; the official list itself is not read
+    capture: The information table of each 13F report the daily index names, and a fixed cohort folder; the official list 
+      itself is not read
   sec.nport.registrant:
     provider: SEC
     authority: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets

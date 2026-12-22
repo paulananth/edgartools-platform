@@ -1,11 +1,15 @@
 """The semantic views put into AutoOntology: only a key and a join the data bears out, and each view complete."""
 import importlib.util
+import json
 import os
 import re
+import uuid
 from datetime import datetime
 from pathlib import Path
 
+import jsonschema
 import pytest
+import yaml
 import sqlalchemy as sa
 
 from bezalel.rules import files, inventory
@@ -97,6 +101,70 @@ DECLARED = {"ward_stays": {"description": "Stays.", "instructions": "Filter one 
                            "metrics": {"beds": {"description": "Beds.", "sql": "SELECT COUNT(*) FROM silver.bed"}}}}
 
 
+OSSIE = """
+version: 0.3.0.dev0
+name: wards
+ai_context: {instructions: Count a bed once.}
+datasets:
+- name: bed
+  source: {kind: table, identifier: [silver, bed]}
+  metrics:
+  - name: beds
+    description: Beds.
+    expression: {sql: COUNT(*)}
+    extended_metadata: {group_labels: [ward_stays]}
+- name: visit
+  source: {kind: table, identifier: [silver, visit]}
+- name: ward_stays
+  source: SELECT 1 FROM silver.bed b JOIN silver.visit v ON v.visit = b.visit
+  description: Stays.
+  ai_context: {instructions: Filter one night., examples: ["Which wards are full?"]}
+relationships:
+- {name: bed_visit, from: bed, to: visit, from_columns: [visit], to_columns: [visit]}
+"""
+
+
+def test_an_ossie_model_reads_as_the_rules_the_joins_and_the_views(tmp_path):
+    (tmp_path / "semantic-views.wards.yaml").write_text(OSSIE)
+    assert views.declared(tmp_path / "semantic-views.yaml") == {
+        "semantic_rules": ["Count a bed once."],
+        "semantic_joins": [{"child": "bed", "parent": "visit", "columns": ["visit"]}],
+        "semantic_views": DECLARED}
+
+
+@pytest.mark.parametrize(("change", "named"), [
+    (lambda text: text.replace("examples: [\"Which wards are full?\"]", "examples: []"), "ward_stays has no question"),
+    (lambda text: text.replace("group_labels: [ward_stays]", "group_labels: []"), "beds names no one domain"),
+    (lambda text: text.replace("group_labels: [ward_stays]", "group_labels: [wards_gone]"), "beds names no one domain"),
+    (lambda text: text.replace("to_columns: [visit]", "to_columns: [row]"), "bed_visit joins other columns on its two sides"),
+    (lambda text: text.replace("- name: visit\n", "- name: bed\n"), "two datasets are named bed"),
+])
+def test_a_model_that_cannot_be_read_whole_is_refused_by_name(tmp_path, change, named):
+    (tmp_path / "semantic-views.wards.yaml").write_text(change(OSSIE))
+    with pytest.raises(SystemExit, match=f"semantic-views.wards.yaml: {named}"):
+        views.declared(tmp_path / "semantic-views.yaml")
+
+
+def test_two_arks_are_two_models_and_a_domain_both_name_is_refused(tmp_path):
+    (tmp_path / "semantic-views.wards.yaml").write_text(OSSIE)
+    (tmp_path / "semantic-views.clinics.yaml").write_text(OSSIE.replace("name: wards", "name: clinics").replace("bed", "cot").replace("visit", "call").replace("beds", "cots"))
+    with pytest.raises(SystemExit, match="semantic-views.wards.yaml: two datasets are named ward_stays"):
+        views.declared(tmp_path / "semantic-views.yaml")
+
+
+def test_instructions_given_as_text_are_the_models_rule(tmp_path):
+    (tmp_path / "semantic-views.wards.yaml").write_text(OSSIE.replace("ai_context: {instructions: Count a bed once.}", "ai_context: Count a bed once."))
+    assert views.declared(tmp_path / "semantic-views.yaml")["semantic_rules"] == ["Count a bed once."]
+
+
+def test_each_arks_semantic_model_is_a_valid_ossie_document():
+    schema = jsonschema.Draft202012Validator(json.loads((ROOT / "tests/fixtures/ossie/ossie-schema.json").read_text()))
+    parts = files.part_files(files.ROOT.parent / "destination/ontology/semantic-views.yaml")
+    assert parts
+    for part in parts:
+        assert [error.message for error in schema.iter_errors(yaml.safe_load(part.read_text()))] == [], part.name
+
+
 def test_a_view_is_a_zone_of_its_tables_a_worked_query_and_metrics_on_their_tables_term():
     zones, analyses, metrics = wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
     assert zones["Ward stays"]["items"] == ["t-bed", "t-visit"]
@@ -104,6 +172,24 @@ def test_a_view_is_a_zone_of_its_tables_a_worked_query_and_metrics_on_their_tabl
     assert metrics["beds"]["term_id"] == "term-bed"
     sent = views.stale(wanted, ({}, {}, {}))
     assert {kind: [one for one, _ in each] for kind, each in sent.items()} == {"zones": [None], "custom-analyses": [None], "sql-attributes": [None]}
+
+
+def test_the_rules_every_view_keeps_are_one_organization_instruction_and_anothers_is_left_alone():
+    theirs = {"id": uuid.UUID(int=1), "content": "Answer in French."}
+    wanted = "Rules every answer keeps:\n\nName a ward by its sign.\n\nCount a bed once."
+    ours = {"id": uuid.UUID(int=2), "content": wanted}
+    route = "/api/custom-prompts/00000000-0000-0000-0000-000000000002"
+    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs]) == [("/api/custom-prompts", wanted)]
+    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs, ours]) == []
+    assert views.instruction(["Count a bed once."], [theirs, ours]) == [(route, "Rules every answer keeps:\n\nCount a bed once.")]
+    assert views.instruction([], [theirs]) == []
+
+
+def test_rules_taken_out_of_the_declaration_leave_no_instruction_and_a_second_of_ours_is_emptied():
+    ours = {"id": uuid.UUID(int=2), "content": "Rules every answer keeps:\n\nCount a bed once."}
+    again = {"id": uuid.UUID(int=3), "content": "Rules every answer keeps:\n\nCount a bed twice."}
+    assert views.instruction([], [ours]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000002", "")]
+    assert views.instruction(["Count a bed once."], [ours, again]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000003", "")]
 
 
 def test_what_autoontology_holds_is_not_sent_again_and_a_changed_metric_replaces_its_own():
@@ -186,7 +272,7 @@ def test_a_metric_on_a_table_with_no_term_is_named():
 
 
 def test_each_declared_view_reads_only_certified_silver_and_no_masked_column():
-    declared = files.combined(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_views"]
+    declared = views.declared(files.ROOT.parent / "destination/ontology/semantic-views.yaml")["semantic_views"]
     datasets = inventory.build()["datasets"]
     certified = {table for dataset in datasets for table in (dataset["certified"] or {}).get("tables", [])}
     masked = {(table["name"], column["name"]) for dataset in datasets for table in dataset["tables"] for column in table["columns"]
@@ -197,3 +283,108 @@ def test_each_declared_view_reads_only_certified_silver_and_no_masked_column():
         assert silver - {"master_binding"} <= certified  # the binding is the engine's own table
         texts = " ".join([view["sql"], *(metric["sql"] for metric in view["metrics"].values())])
         assert not [column for table, column in masked if table in silver and re.search(rf"\b{column}\b", texts, re.IGNORECASE)]
+
+
+def ossie_zip(**documents):
+    made = __import__("io").BytesIO()
+    with __import__("zipfile").ZipFile(made, "w") as archive:
+        for name, text in documents.items():
+            archive.writestr(name, text)
+    return made.getvalue()
+
+
+def test_the_ossie_export_is_written_as_the_snapshot_and_replaces_the_one_before(tmp_path):
+    (tmp_path / "semantic_model.yaml").write_text("version: old\n")
+    written = views.snapshot(ossie_zip(**{"semantic_model.yaml": "version: 0.3.0.dev0\n", "ontology.yaml": "o: 1\n",
+                                          "mapping.yaml": "m: 1\n"}), tmp_path)
+    assert sorted(path.name for path in written) == ["mapping.yaml", "ontology.yaml", "semantic_model.yaml"]
+    assert (tmp_path / "semantic_model.yaml").read_text() == "version: 0.3.0.dev0\n"
+
+
+@pytest.mark.parametrize("name", ["../outside.yaml", "nested/semantic_model.yaml", "semantic_model.json"])
+def test_an_export_member_that_is_not_a_document_of_the_folder_is_refused_and_nothing_is_written(tmp_path, name):
+    with pytest.raises(SystemExit, match="not one Ossie document"):
+        views.snapshot(ossie_zip(**{"semantic_model.yaml": "v: 1\n", name: "x\n"}), tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(("answer", "why"), [(b"<html>sign in</html>", "not an Ossie export"),
+                                             (ossie_zip(**{"semantic_model.yaml": "v: 1\n"}), "lacks ontology.yaml, mapping.yaml")])
+def test_an_answer_that_is_not_the_whole_ossie_export_is_refused_and_nothing_is_written(tmp_path, answer, why):
+    with pytest.raises(SystemExit, match=why):
+        views.snapshot(answer, tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+class Refusing:
+    """A site whose export answers one HTTP error with the given body; it keeps the request it was sent."""
+
+    def __init__(self, body, code=422):
+        self.url, self.headers, self.body, self.sent, self.code = "http://127.0.0.1:1", {"Origin": "http://127.0.0.1:1"}, body, [], code
+
+    @property
+    def opener(self):
+        return self
+
+    def open(self, request, timeout):
+        self.sent.append(request)
+        raise __import__("urllib.error").error.HTTPError(request.full_url, self.code, "Refused", {}, __import__("io").BytesIO(self.body))
+
+
+@pytest.mark.parametrize(("body", "said"), [(b'{"detail": "Cannot express this model"}', "Cannot express this model"),
+                                            (b"<html>gateway</html>", "HTTP 422"), (b'{"detail": [{"loc": ["body"]}]}', "HTTP 422")])
+def test_a_refused_export_names_autoontologys_reason_or_only_its_status(body, said):
+    site = Refusing(body)
+    with pytest.raises(SystemExit, match=f"not exported as Ossie: {said}$"):
+        views.exported(site)
+    assert site.sent[0].get_header("Origin") == "http://127.0.0.1:1"
+NATIVE = {"data_layer": {"databases": [{"schemas": [{"name": "silver", "tables": [{"id": "t-bed", "name": "bed", "columns": [
+    {"id": "c-ward", "name": "ward"}, {"id": "c-visit", "name": "visit"}]}]}]}]},
+    "semantic_layer": {"terms": [{"id": "term-stay", "name": "Stay", "represents": ["t-bed"], "columns_attributes": [
+        {"id": "a-visit", "name": "Visit", "description": "The visit.", "column_id": "c-visit"}]},
+        {"id": "term-bed", "name": "Bed", "represents": ["t-bed"], "columns_attributes": []}]}}
+
+
+def test_a_column_is_placed_in_the_term_it_belongs_to_with_its_rules_definition():
+    placed = views.placed(NATIVE, "silver.bed", "ward", "Stay", "The ward the bed is in.")
+    [stay] = [term for term in placed["semantic_layer"]["terms"] if term["name"] == "Stay"]
+    assert [(each["name"], each["description"], each["column_id"]) for each in stay["columns_attributes"]] == [
+        ("Visit", "The visit.", "c-visit"), ("Ward", "The ward the bed is in.", "c-ward")]
+    assert NATIVE["semantic_layer"]["terms"][0]["columns_attributes"] == [
+        {"id": "a-visit", "name": "Visit", "description": "The visit.", "column_id": "c-visit"}]
+
+
+@pytest.mark.parametrize(("table", "column", "term", "why"), [
+    ("silver.bed", "ward", "Ward", "silver.bed has no term named Ward"),
+    ("silver.bed", "floor", "Stay", "silver.bed has no column floor"),
+    ("silver.bed", "visit", "Bed", "visit is in the term Stay already")])
+def test_a_column_that_cannot_be_placed_is_refused_by_name(table, column, term, why):
+    with pytest.raises(SystemExit, match=why):
+        views.placed(NATIVE, table, column, term, "A definition.")
+
+
+@pytest.mark.parametrize(("after", "only"), [
+    ([("Stay", "c-visit"), ("Stay", "c-ward")], True),
+    ([("Stay", "c-visit")], False),
+    ([("Stay", "c-ward")], False),
+    ([("Stay", "c-visit"), ("Stay", "c-ward"), ("Bed", "c-ward")], False),
+    ([("Stay", "c-visit"), ("Bed", "c-ward")], False)])
+def test_a_placement_is_proved_only_by_that_one_attribute_gained_and_none_lost(after, only):
+    model = lambda pairs: {"semantic_layer": {"terms": [{"name": term, "columns_attributes": [{"column_id": column}]} for term, column in pairs]}}
+    assert views.placed_only(model([("Stay", "c-visit")]), model(after), "Stay", "c-ward") is only
+
+
+@pytest.mark.parametrize(("code", "body", "said"), [
+    (409, b'{"detail": {"conflicts": [{"kind": "natural_name_conflict"}, {"kind": "ambiguous_id"}]}}', r"\(it already holds ambiguous_id, natural_name_conflict\)"),
+    (409, b"<html>gateway</html>", r"\(HTTP 409\)"), (500, b'{"detail": "embedding failed"}', r"\(HTTP 500\)")])
+def test_a_refused_import_names_what_autoontology_holds_or_only_its_status_and_that_the_attribute_may_be_in(code, body, said):
+    with pytest.raises(SystemExit, match=said + r"; a refusal after the import committed leaves the attribute in"):
+        views.imported(Refusing(body, code), {"semantic_layer": {"terms": []}})
+
+
+def test_a_worked_query_of_ours_no_longer_declared_is_removed_and_anothers_is_left_alone():
+    wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
+    held = ({}, {"Which wards are full?": ("q", "Ward stays: Filter one night.", DECLARED["ward_stays"]["sql"]),
+                 "Which ward was full last night?": ("old", "Ward stays: Filter one night.", "SELECT 1"),
+                 "Which nurse is on call?": ("theirs", "Rotas: who works when.", "SELECT 2")}, {})
+    assert views.undeclared(wanted, held) == ["old"]

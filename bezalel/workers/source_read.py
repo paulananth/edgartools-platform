@@ -261,6 +261,14 @@ def _encode(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
+def named(ref: dict, read):
+    """What `read` gives; a document it refuses is named in the refusal."""
+    try:
+        return read()
+    except source_engine.SourceRejected as error:
+        raise source_engine.SourceRejected(error.code, f"{error.detail}; document {ref['uri']}") from None
+
+
 def _output(envelope: dict, artifacts, documents=None, sink=None) -> bytes:
     """The output's bytes: the whole reading, or, past OUTPUT_BYTES, the index
     of its pieces, each handed to `sink` as it is made. Readings are spooled
@@ -278,8 +286,8 @@ def _output(envelope: dict, artifacts, documents=None, sink=None) -> bytes:
         lookups, lookup_evidence = _lookups(manifest, entry, artifacts, contract)
         evidence.update(lookup_evidence)
         data = artifacts.verified(ref, max_bytes=execution.get("max_input_bytes", max_bytes))
-        result = engine.read(source_parquet.document(data, contract) if parquet else data,
-                             context=context, lookups=lookups)
+        result = named(ref, lambda: engine.read(source_parquet.document(data, contract) if parquet else data,
+                                                context=context, lookups=lookups))
         reading = {"input": ref, **evidence, "tables": result.tables, "deferred": result.deferred}
         return _encode(reading), len(data)
 

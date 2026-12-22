@@ -406,12 +406,19 @@ def bind(silver) -> dict:
 PROPERTIES = ("source_event_type", "source_event_status", "source_entity_status", "source_relationship_status",
               "source_registration_status", "source_start_date_basis", "source_start_date_is_provisional")
 
+def bases_of(edge: dict, period: dict) -> dict:
+    """What each date of a period rests on. No source states a calculated link's dates: its own links show them."""
+    if edge.get("derived"):
+        return {"valid_from_basis": "observed", "valid_to_basis": "observed" if period.get("valid_to") else None}
+    return {"valid_from_basis": period["valid_from_basis"], "valid_to_basis": period.get("valid_to_basis")}
+
+
 def rows_of(edges: list[dict]) -> dict[str, list[dict]]:
     """The silver rows of the links: one row for each period of each link, the stored records that state each
     link once, and each calculated period's chain one step a row."""
     links, evidence, path = [], {}, []
     for edge in edges:
-        for assertion in sorted(item["assertion_id"] for item in edge["evidence"]):
+        for assertion in sorted(item["assertion_id"] for item in edge.get("evidence", [])):  # a calculated link has a path, and no record states it
             evidence[(edge["relationship_id"], assertion)] = {
                 "relationship_type": edge["type"], "relationship_id": edge["relationship_id"], "assertion_id": assertion}
         for period in edge["periods"]:
@@ -421,8 +428,8 @@ def rows_of(edges: list[dict]) -> dict[str, list[dict]]:
             links.append({"relationship_id": edge["relationship_id"], "relationship_type": edge["type"],
                           "scope": edge["scope"], "source_master_id": edge["source_id"],
                           "target_master_id": edge["target_id"], "valid_from": period["valid_from"],
-                          "valid_from_basis": period["valid_from_basis"], "valid_to": period.get("valid_to"),
-                          "valid_to_basis": period.get("valid_to_basis"), "capacity": edge.get("capacity"),
+                          **bases_of(edge, period), "valid_to": period.get("valid_to"),
+                          "capacity": edge.get("capacity"),
                           "derived": bool(edge.get("derived")), "last_seen": edge.get("last_seen"),
                           "ended_by": period.get("ended_by")}
                          | {name: declared.get(name) for name in PROPERTIES})

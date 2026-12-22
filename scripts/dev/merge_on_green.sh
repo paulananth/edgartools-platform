@@ -83,8 +83,10 @@ while (( $(date +%s) < deadline )); do
     continue
   fi
   # Every page of the head's check runs; a read that fails counts as not finished, so the wait still ends it.
-  tessl=$(gh api "repos/{owner}/{repo}/commits/$head/check-runs?per_page=100" --paginate --slurp \
-            | jq -r '[.[].check_runs[] | select(.app.slug == "tessl-reviewer") | .status] | first // "not started"') || tessl=unread
+  # Its run on this head says whether it reviewed: a run that could not (its credits spent, say) completes with another title.
+  run=$(gh api "repos/{owner}/{repo}/commits/$head/check-runs?per_page=100" --paginate --slurp \
+          | jq -c '[.[].check_runs[] | select(.app.slug == "tessl-reviewer")] | first // {status: "not started"}') || run='{"status": "unread"}'
+  tessl=$(jq -r .status <<<"$run")
   if [[ "$tessl" != completed ]]; then  # not started yet counts as running: the reviewer registers after CI can go green
     if [[ "${green_head:-}" != "$head" ]]; then green_head=$head; green_since=$(date +%s); fi  # each head waits for its own
     if (( $(date +%s) - green_since < ${TESSL_WAIT_SECONDS:-900} )); then continue; fi
@@ -92,7 +94,13 @@ while (( $(date +%s) < deadline )); do
   fi
   gh pr merge "$pr" --squash --match-head-commit "$head" || continue
   echo "merged ${head:0:8}"
-  tessl_findings
+  if [[ "$tessl" != completed ]]; then
+    echo "Tessl findings: not read, its review of ${head:0:8} had not finished"
+  elif jq -e '.output.title // "" | test("completed .*review")' <<<"$run" >/dev/null; then
+    tessl_findings
+  else
+    echo "Tessl did not review ${head:0:8}: $(jq -r '[.output.title, .output.summary] | map(select(. != null)) | join(": ")' <<<"$run")"
+  fi
   exit 0
 done
 echo "deadline passed"

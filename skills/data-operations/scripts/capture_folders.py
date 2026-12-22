@@ -33,6 +33,14 @@ READERS = 16  # folders read at once: a daily history is thousands of them, each
 PLACES = 5  # a revision's digits after its time's 14: every revision stays within a signed 64-bit integer
 
 
+SECOND = 10**PLACES  # one second on the time scale
+
+
+def on_time_scale(revision: int) -> bool:
+    """Whether a revision is on the time scale (a time to the second, then its place), not a count in ones."""
+    return revision >= 10**(13 + PLACES)
+
+
 def revision(at: datetime, place: int = 0) -> int:
     """A revision on the time scale: `at` (UTC) to the second, then `place` in five digits. A forced load's revision and a
     capture's are both on it, so in the merge (which ranks a longer revision above a shorter one) the later ranks above."""

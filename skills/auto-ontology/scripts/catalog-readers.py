@@ -180,6 +180,16 @@ def grant_tables(cur, schema, role, tables):
             sql.Identifier(schema), sql.Identifier(table), sql.Identifier(role)))
 
 
+def revoke_other_schemas(cur, role, stores):
+    """Take back what the role was granted in a schema the source no longer names, so it reads its stores alone."""
+    cur.execute("""SELECT DISTINCT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE EXISTS (SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee = (SELECT oid FROM pg_roles WHERE rolname=%s))""", (role,))
+    for (schema,) in cur.fetchall():
+        if schema not in stores:
+            cur.execute(sql.SQL("REVOKE ALL ON ALL TABLES IN SCHEMA {} FROM {}").format(sql.Identifier(schema), sql.Identifier(role)))
+            cur.execute(sql.SQL("REVOKE USAGE ON SCHEMA {} FROM {}").format(sql.Identifier(schema), sql.Identifier(role)))
+
+
 def provision(source, owner, reader_file, plain_loopback=False):
     """One reader login for one database: SELECT on every relation of each store (a schema of that database) the source names."""
     key = source["variable"]
@@ -250,6 +260,7 @@ def provision(source, owner, reader_file, plain_loopback=False):
                 sql.Identifier(role),
             )
         )
+        revoke_other_schemas(cur, role, stores)
         for schema, tables in layers:
             grant_tables(cur, schema, role, tables)
     return new_url, verify(new_url, expected, plain_loopback)

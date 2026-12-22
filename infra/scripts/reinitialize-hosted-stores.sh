@@ -47,10 +47,14 @@ bookkeeping_init() {
   done
 }
 
+rdm_init() {  # the reference views come from the assembled rules: one per published code set
+  run rdm init --runtime-role rdm_runtime && run rdm reference
+}
+
 progress
 set -a; . "$stores/owner.env"; set +a
 store_step mdm run mdm init --application-role mdm_runtime
-store_step rdm run rdm init --runtime-role rdm_runtime
+store_step rdm rdm_init
 store_step bookkeeping bookkeeping_init
 store_step change_journal run change-journal init --runtime-role change_journal_runtime
 store_step silver bash infra/scripts/deploy-silver.sh "$stores/owner.env"

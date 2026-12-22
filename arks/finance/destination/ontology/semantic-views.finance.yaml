@@ -1,197 +1,399 @@
-# The semantic views AutoOntology holds, one per business domain (the semantic-views skill). A view's tables are the ones its SQL names.
-# The joins between two silver tables that no spec declares as parent and child.
-semantic_joins:
-- {child: nport_holding, parent: nport_fund_report, columns: [accession_number]}
+# The finance ark's semantic views, as one Apache Ossie semantic model (core-spec 0.3, the semantic-views skill).
+# A dataset whose source is a query is a domain's worked query; a metric's group label names its domain.
+version: 0.3.0.dev0
+name: finance
+description: >-
+  The finance ark's semantic views: each domain's worked query, the metrics of its tables, the joins no table spec declares, and the
+  rules every answer keeps.
+ai_context:
+  instructions: |-
+    The name of a company, fund or adviser is its canonical master's: find its entity_id through mdm.mastering_identifier (its namespace, such as 'cik' or 'sec_series_id', and its value) or silver.master_binding, join mdm.mastering_master a on that entity_id, then mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = the master's kind, and read JSON_VALUE(m.body, '$.fields.name.value'), as each view's worked query does. A name read from mdm.mastering_record, or from a master joined on the entity_id alone, is empty or repeats its rows.
 
-semantic_views:
-  company_fundamentals:
-    description: A company's standard line items and fundamental measures by fiscal year.
+    An identifier with no master has no name, and an inner join to the master leaves it out: join the master before ranking or limiting, so a ranking holds only named rows, and say how many rows had no name.
+
+    A company's figure, total debt included, is one line_item of silver.company_line_item, in its own currency: filter one line_item and one currency, and never add currencies. silver.company_line_item_input holds the reported concepts a line item is chosen from, never a figure to answer with.
+datasets:
+- name: adv_custody
+  source:
+    kind: table
+    identifier:
+    - silver
+    - adv_custody
+  metrics:
+  - name: total custody assets
+    description: Adviser assets held by custodians, in US dollars. Take each adviser's latest published.
+    expression:
+      sql: SUM(assets_held_dollars)
+    extended_metadata:
+      group_labels:
+      - private_funds
+- name: company_line_item
+  source:
+    kind: table
+    identifier:
+    - silver
+    - company_line_item
+  metrics:
+  - name: companies reporting a line item
+    description: Companies with an amount for the line item. Filter one line_item and fiscal_year.
+    expression:
+      sql: COUNT(DISTINCT CASE WHEN line_item_amount IS NOT NULL THEN company_key END)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: median line item amount
+    description: The middle amount of a line item. Filter one line_item, currency and fiscal_year.
+    expression:
+      sql: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY line_item_amount)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+- name: company_measure
+  source:
+    kind: table
+    identifier:
+    - silver
+    - company_measure
+  metrics:
+  - name: companies measured
+    description: Companies with a value for the measure. Filter one measure, window_years and fiscal_year.
+    expression:
+      sql: COUNT(DISTINCT CASE WHEN measure_value IS NOT NULL THEN company_key END)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+  - name: median measure value
+    description: The middle value of a measure. Filter one measure, window_years and fiscal_year.
+    expression:
+      sql: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY measure_value)
+    extended_metadata:
+      group_labels:
+      - company_fundamentals
+- name: insider_position
+  source:
+    kind: table
+    identifier:
+    - silver
+    - insider_position
+  metrics:
+  - name: shares in insider transactions
+    description: Shares in transactions of the security itself, derivatives left out. Filter one transaction_code.
+    expression:
+      sql: SUM(CASE WHEN line_table = 'non_derivative_transaction' THEN transaction_shares END)
+    extended_metadata:
+      group_labels:
+      - insider_ownership
+  - name: ownership filings
+    description: Different ownership filings.
+    expression:
+      sql: COUNT(DISTINCT accession_number)
+    extended_metadata:
+      group_labels:
+      - insider_ownership
+- name: insider_reporting_owner
+  source:
+    kind: table
+    identifier:
+    - silver
+    - insider_reporting_owner
+  metrics:
+  - name: reporting owners
+    description: Different reporting owners.
+    expression:
+      sql: COUNT(DISTINCT rpt_owner_cik)
+    extended_metadata:
+      group_labels:
+      - insider_ownership
+- name: ipo_filing
+  source:
+    kind: table
+    identifier:
+    - silver
+    - ipo_filing
+  metrics:
+  - name: companies filing to go public
+    description: Different filers that publicly filed to register an offering.
+    expression:
+      sql: COUNT(DISTINCT CASE WHEN stage = 'filed' THEN cik END)
+    extended_metadata:
+      group_labels:
+      - public_offerings
+- name: ncen_fund
+  source:
+    kind: table
+    identifier:
+    - silver
+    - ncen_fund
+  metrics:
+  - name: registered funds reporting
+    description: Different fund series that reported. Filter one period.
+    expression:
+      sql: COUNT(DISTINCT series_id)
+    extended_metadata:
+      group_labels:
+      - registered_funds
+  - name: median average net assets
+    description: The middle monthly average net assets of the funds; a money market fund has none. Filter one period.
+    expression:
+      sql: PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY monthly_avg_net_assets)
+    extended_metadata:
+      group_labels:
+      - registered_funds
+- name: ncen_registrant
+  source:
+    kind: table
+    identifier:
+    - silver
+    - ncen_registrant
+  metrics:
+  - name: registrants reporting
+    description: Different registrants that reported. Filter one period.
+    expression:
+      sql: COUNT(DISTINCT cik)
+    extended_metadata:
+      group_labels:
+      - registered_funds
+- name: nport_fund_report
+  source:
+    kind: table
+    identifier:
+    - silver
+    - nport_fund_report
+  metrics:
+  - name: total net assets of funds
+    description: Net assets of the funds. Filter one as_of.
+    expression:
+      sql: SUM(net_assets)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+  - name: funds reporting portfolios
+    description: Different fund series that reported a portfolio.
+    expression:
+      sql: COUNT(DISTINCT series_id)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+- name: nport_holding
+  source:
+    kind: table
+    identifier:
+    - silver
+    - nport_holding
+  metrics:
+  - name: total holding value
+    description: Value of the holdings. Filter one as_of and one currency_code.
+    expression:
+      sql: SUM(currency_value)
+    extended_metadata:
+      group_labels:
+      - fund_portfolios
+- name: private_fund_report
+  source:
+    kind: table
+    identifier:
+    - silver
+    - private_fund_report
+  metrics:
+  - name: private funds reported
+    description: Different private funds reported.
+    expression:
+      sql: COUNT(DISTINCT fund_id)
+    extended_metadata:
+      group_labels:
+      - private_funds
+  - name: total gross asset value
+    description: >-
+      Gross asset value of private funds, in US dollars. Take each adviser's latest published and one figure for each adviser and fund
+      first.
+    expression:
+      sql: SUM(gross_asset_value)
+    extended_metadata:
+      group_labels:
+      - private_funds
+- name: prospectus_offering
+  source:
+    kind: table
+    identifier:
+    - silver
+    - prospectus_offering
+  metrics:
+  - name: prospectus offerings
+    description: Prospectuses with an offering.
+    expression:
+      sql: COUNT(DISTINCT accession_number)
+    extended_metadata:
+      group_labels:
+      - public_offerings
+- name: prospectus_underwriter
+  source:
+    kind: table
+    identifier:
+    - silver
+    - prospectus_underwriter
+  metrics:
+  - name: underwritten shares
+    description: Shares the underwriters agreed to buy. Filter one filing.
+    expression:
+      sql: SUM(shares)
+    extended_metadata:
+      group_labels:
+      - public_offerings
+- name: thirteenf_filing
+  source:
+    kind: table
+    identifier:
+    - silver
+    - thirteenf_filing
+  metrics:
+  - name: managers reporting holdings
+    description: Managers that filed a holdings report. Filter one report_date.
+    expression:
+      sql: COUNT(DISTINCT CASE WHEN form IN ('13F-HR', '13F-HR/A') THEN cik END)
+    extended_metadata:
+      group_labels:
+      - institutional_holdings
+- name: thirteenf_holding
+  source:
+    kind: table
+    identifier:
+    - silver
+    - thirteenf_holding
+  metrics:
+  - name: total market value held
+    description: >-
+      Market value held, in US dollars. For one quarter, join the filings grouped by accession_number and filter one report_date.
+    expression:
+      sql: SUM(market_value)
+    extended_metadata:
+      group_labels:
+      - institutional_holdings
+- name: company_fundamentals
+  source: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, c.label AS line_item, l.line_item_amount, l.currency FROM silver.company_line_item
+    l JOIN reference.ref_financial_line_items c ON c.code = l.line_item JOIN mdm.mastering_identifier i ON i.namespace
+    = 'cik' AND i.value = l.company_key JOIN mdm.mastering_master a ON a.entity_id = i.entity_id JOIN mdm.mastering_master m ON m.entity_id
+    = a.canonical_id AND m.kind = 'company' WHERE l.line_item = 'revenue' AND l.fiscal_year = 2025 AND l.currency = 'USD' AND l.line_item_amount
+    IS NOT NULL ORDER BY l.line_item_amount DESC FETCH FIRST 20 ROWS ONLY
+  description: A company's standard line items and fundamental measures by fiscal year.
+  ai_context:
     instructions: >-
       A measure's value means something only for one measure, one window_years and one fiscal_year: filter all three before comparing
-      companies. Never sum a measure. A margin, return, debt ratio or growth rate is a fraction (0.25 is 25%); a per-share measure is an
-      amount in its currency. A line item's amount is in its own currency, never converted: filter one line_item and one currency. An empty
-      value has its reason in null_reason.
-    question: Which companies had the most revenue in a fiscal year?
-    sql: >-
-      SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, c.label AS line_item, l.line_item_amount, l.currency
-      FROM silver.company_line_item l
-      JOIN rdm.published_code c ON c.code_set = 'financial-line-items' AND c.code = l.line_item
-      JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = l.company_key
-      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
-      WHERE l.line_item = 'revenue' AND l.fiscal_year = 2025 AND l.currency = 'USD' AND l.line_item_amount IS NOT NULL
-      ORDER BY l.line_item_amount DESC FETCH FIRST 20 ROWS ONLY
-    metrics:
-      companies measured:
-        description: Companies with a value for the measure. Filter one measure, window_years and fiscal_year.
-        sql: SELECT COUNT(DISTINCT CASE WHEN measure_value IS NOT NULL THEN company_key END) FROM silver.company_measure
-      median measure value:
-        description: The middle value of a measure. Filter one measure, window_years and fiscal_year.
-        sql: SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY measure_value) FROM silver.company_measure
-      companies reporting a line item:
-        description: Companies with an amount for the line item. Filter one line_item and fiscal_year.
-        sql: SELECT COUNT(DISTINCT CASE WHEN line_item_amount IS NOT NULL THEN company_key END) FROM silver.company_line_item
-      median line item amount:
-        description: The middle amount of a line item. Filter one line_item, currency and fiscal_year.
-        sql: SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY line_item_amount) FROM silver.company_line_item
-
-  institutional_holdings:
-    description: What investment managers report holding each quarter on Form 13F.
+      companies. Never sum a measure. A margin, return, debt ratio or growth rate is a fraction (0.25 is 25%); a per-share measure is
+      an amount in its currency. A line item's amount is in its own currency, never converted: filter one line_item and one currency.
+      An empty value has its reason in null_reason. fiscal_year is not the year of period_end: a year that ends in January to May belongs
+      to the year before, so filter fiscal_year for "fiscal year N", filter period_end for "the year ended on a date", and show period_end
+      beside the figure of one company.
+    examples:
+    - Which companies had the most revenue in a fiscal year?
+- name: institutional_holdings
+  source: |-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS manager, SUM(h.market_value) AS market_value FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing
+          WHERE report_date = DATE '2026-03-31' AND form = '13F-HR'
+          GROUP BY accession_number HAVING COUNT(DISTINCT cik) = 1) f ON f.accession_number = h.accession_number
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = f.cik JOIN mdm.mastering_master a ON a.entity_id = i.entity_id JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company' GROUP BY m.entity_id, m.body ORDER BY SUM(h.market_value) DESC FETCH FIRST 20 ROWS ONLY
+  description: What investment managers report holding each quarter on Form 13F.
+  ai_context:
     instructions: >-
-      Holdings are a position at a quarter's end: filter one report_date before summing, and never add quarters together. An amended report
-      (13F-HR/A) can repeat the holdings of the report it amends: say so with any total. One accession_number can name several managers, so
-      joining holdings to filings directly repeats them: group the filings by accession_number first, as the saved query does. A holding counts shares owned only when share_type
-      is SH and put_call is empty; put_call filled is an option. A filing of form 13F-NT is a notice that holds nothing.
-    question: Which managers reported the most market value in a quarter?
-    sql: >-
-      SELECT JSON_VALUE(m.body, '$.fields.name.value') AS manager, SUM(h.market_value) AS market_value
-      FROM silver.thirteenf_holding h
-      JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing
-            WHERE report_date = DATE '2026-03-31' AND form = '13F-HR'
-            GROUP BY accession_number HAVING COUNT(DISTINCT cik) = 1) f ON f.accession_number = h.accession_number
-      JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = f.cik
-      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
-      GROUP BY m.entity_id, m.body ORDER BY SUM(h.market_value) DESC FETCH FIRST 20 ROWS ONLY
-    metrics:
-      total market value held:
-        description: Market value held, in US dollars. For one quarter, join the filings grouped by accession_number and filter one report_date.
-        sql: SELECT SUM(market_value) FROM silver.thirteenf_holding
-      managers reporting holdings:
-        description: Managers that filed a holdings report. Filter one report_date.
-        sql: SELECT COUNT(DISTINCT CASE WHEN form IN ('13F-HR', '13F-HR/A') THEN cik END) FROM silver.thirteenf_filing
-
-  fund_portfolios:
-    description: The holdings and size of registered funds, from Form N-PORT.
+      Holdings are a position at a quarter's end: filter one report_date before summing, and never add quarters together. An amended
+      report (13F-HR/A) can repeat the holdings of the report it amends: say so with any total. One accession_number can name several
+      managers, so joining holdings to filings directly repeats them: group the filings by accession_number first, as the saved query
+      does. A holding counts shares owned only when share_type is SH and put_call is empty; put_call filled is an option. A filing of
+      form 13F-NT is a notice that holds nothing. The holdings held can cover part of the reports filed: with every answer on holdings
+      give, for its quarter, the 13F-HR filings that have rows in thirteenf_holding and the 13F-HR filings listed, and when they differ
+      say that the holdings data is incomplete and what it covers.
+    examples:
+    - Which managers reported the most market value in a quarter?
+- name: fund_portfolios
+  source: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS fund, c.label AS currency, SUM(h.currency_value) AS holding_value FROM silver.nport_holding
+    h JOIN silver.nport_fund_report r ON r.accession_number = h.accession_number JOIN reference.ref_iso_4217_currencies c ON c.code = h.currency_code JOIN mdm.mastering_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN mdm.mastering_master
+    a ON a.entity_id = i.entity_id JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure' WHERE h.as_of
+    = DATE '2026-03-31' AND h.currency_code = 'EUR' GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(h.currency_value) DESC FETCH
+    FIRST 20 ROWS ONLY
+  description: The holdings and size of registered funds, from Form N-PORT.
+  ai_context:
     instructions: >-
       Holdings and net assets are balances at a date: filter one as_of before summing. currency_value is in the row's own currency_code:
       filter one currency before summing or ranking it. balance is in its own unit and is never summed across units. percentage is the
       holding's share of the fund's net assets, and compares holdings in any currency.
-    question: Which funds hold the most in each currency?
-    sql: >-
-      SELECT JSON_VALUE(m.body, '$.fields.name.value') AS fund, c.label AS currency, SUM(h.currency_value) AS holding_value
-      FROM silver.nport_holding h
-      JOIN silver.nport_fund_report r ON r.accession_number = h.accession_number
-      JOIN rdm.published_code c ON c.code_set = 'iso-4217-currencies' AND c.code = h.currency_code
-      JOIN mdm.mastering_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id
-      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure'
-      WHERE h.as_of = DATE '2026-03-31' AND h.currency_code = 'EUR'
-      GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(h.currency_value) DESC FETCH FIRST 20 ROWS ONLY
-    metrics:
-      total holding value:
-        description: Value of the holdings. Filter one as_of and one currency_code.
-        sql: SELECT SUM(currency_value) FROM silver.nport_holding
-      total net assets of funds:
-        description: Net assets of the funds. Filter one as_of.
-        sql: SELECT SUM(net_assets) FROM silver.nport_fund_report
-      funds reporting portfolios:
-        description: Different fund series that reported a portfolio.
-        sql: SELECT COUNT(DISTINCT series_id) FROM silver.nport_fund_report
-
-  registered_funds:
-    description: Registered funds and their registrants, from the yearly Form N-CEN.
+    examples:
+    - Which funds hold the most in each currency?
+- name: registered_funds
+  source: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS registrant, c.label AS country, r.total_series FROM silver.ncen_registrant r
+    LEFT JOIN reference.ref_iso_3166_countries c ON c.code = r.country JOIN mdm.mastering_identifier i ON i.namespace
+    = 'cik' AND i.value = r.cik JOIN mdm.mastering_master a ON a.entity_id = i.entity_id JOIN mdm.mastering_master m ON m.entity_id
+    = a.canonical_id AND m.kind = 'company' WHERE r.total_series IS NOT NULL AND r.period = '2026-03-31T00:00:00+00:00' ORDER BY r.total_series
+    DESC FETCH FIRST 20 ROWS ONLY
+  description: Registered funds and their registrants, from the yearly Form N-CEN.
+  ai_context:
     instructions: >-
-      Each row is one yearly report: filter one period so a fund is counted once. A yes-or-no column holds the answer as filed. Average net
-      assets are per fund and year: monthly_avg_net_assets is empty for a money market fund, whose figure is daily_avg_net_assets. Fees are
-      text, as filed. A registrant's or fund's detail table joins on the filing or the fund alone, never on row, which is the detail's own line.
-    question: Which registrants have the most fund series?
-    sql: >-
-      SELECT JSON_VALUE(m.body, '$.fields.name.value') AS registrant, c.label AS country, r.total_series
-      FROM silver.ncen_registrant r
-      LEFT JOIN rdm.published_code c ON c.code_set = 'iso-3166-countries' AND c.code = r.country
-      JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.cik
-      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
-      WHERE r.total_series IS NOT NULL AND r.period = '2026-03-31T00:00:00+00:00'
-      ORDER BY r.total_series DESC FETCH FIRST 20 ROWS ONLY
-    metrics:
-      registered funds reporting:
-        description: Different fund series that reported. Filter one period.
-        sql: SELECT COUNT(DISTINCT series_id) FROM silver.ncen_fund
-      registrants reporting:
-        description: Different registrants that reported. Filter one period.
-        sql: SELECT COUNT(DISTINCT cik) FROM silver.ncen_registrant
-      median average net assets:
-        description: The middle monthly average net assets of the funds; a money market fund has none. Filter one period.
-        sql: SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY monthly_avg_net_assets) FROM silver.ncen_fund
-
-  private_funds:
-    description: Private funds and custody as investment advisers report them on Form ADV.
+      Each row is one yearly report: filter one period so a fund is counted once. A yes-or-no column holds the answer as filed. Average
+      net assets are per fund and year: monthly_avg_net_assets is empty for a money market fund, whose figure is daily_avg_net_assets.
+      Fees are text, as filed. A registrant's or fund's detail table joins on the filing or the fund alone, never on row, which is the
+      detail's own line.
+    examples:
+    - Which registrants have the most fund series?
+- name: private_funds
+  source: |-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS adviser, SUM(f.fund_value) AS gross_asset_value FROM (SELECT b.master_id, p.fund_id, MAX(p.gross_asset_value) AS fund_value
+          FROM silver.private_fund_report p
+          JOIN silver.master_binding b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = p.filing_id
+          JOIN (SELECT c.master_id, MAX(r.published) AS published FROM silver.private_fund_report r
+                JOIN silver.master_binding c ON c.source_code = 'iapd.adv.filings.v2' AND c.source_key = r.filing_id
+                GROUP BY c.master_id) latest ON latest.master_id = b.master_id AND latest.published = p.published
+          WHERE p.fund_id IS NOT NULL
+          GROUP BY b.master_id, p.fund_id) f
+    JOIN mdm.mastering_master a ON a.entity_id = f.master_id JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company' GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 20 ROWS ONLY
+  description: Private funds and custody as investment advisers report them on Form ADV.
+  ai_context:
     instructions: >-
-      Each row is as of one published month: filter one published. Several advisers can report the same fund, so summing gross_asset_value
-      across advisers can count a fund twice. One adviser can also report a fund more than once in a month, in two filings or as both adviser
-      classes: take one figure for each adviser and fund before summing, as the saved query does. Custody dollars are per adviser and custodian.
-    question: Which advisers report the most private fund assets?
-    sql: >-
-      SELECT JSON_VALUE(m.body, '$.fields.name.value') AS adviser, SUM(f.fund_value) AS gross_asset_value
-      FROM (SELECT b.master_id, p.fund_id, MAX(p.gross_asset_value) AS fund_value
-            FROM silver.private_fund_report p
-            JOIN silver.master_binding b ON b.source_code = 'iapd.adv.filings.v2' AND b.source_key = p.filing_id
-            WHERE p.published = '2026-06-30T00:00:00+00:00' AND p.fund_id IS NOT NULL
-            GROUP BY b.master_id, p.fund_id) f
-      JOIN mdm.mastering_master a ON a.entity_id = f.master_id
-      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
-      GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 20 ROWS ONLY
-    metrics:
-      private funds reported:
-        description: Different private funds reported.
-        sql: SELECT COUNT(DISTINCT fund_id) FROM silver.private_fund_report
-      total gross asset value:
-        description: Gross asset value of private funds, in US dollars. Filter one published; take one figure for each adviser and fund first.
-        sql: SELECT SUM(gross_asset_value) FROM silver.private_fund_report
-      total custody assets:
-        description: Adviser assets held by custodians, in US dollars. Filter one published.
-        sql: SELECT SUM(assets_held_dollars) FROM silver.adv_custody
-
-  insider_ownership:
-    description: The holdings and trades of company insiders, from Forms 3, 4 and 5.
+      Each row is as of one published month, and a month holds only the advisers that filed in it: to rank or total advisers take each
+      adviser's own latest published, as the saved query does, and filter one published only to describe that month. Several advisers
+      can report the same fund, so summing gross_asset_value across advisers can count a fund twice. One adviser can also report a fund
+      more than once in a month, in two filings or as both adviser classes: take one figure for each adviser and fund before summing,
+      as the saved query does. Custody dollars are per adviser and custodian.
+    examples:
+    - Which advisers report the most private fund assets?
+- name: insider_ownership
+  source: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS issuer, c.label AS transaction_kind, SUM(p.transaction_shares) AS shares FROM
+    silver.insider_position p JOIN reference.ref_sec_ownership_transaction_codes c ON c.code = p.transaction_code
+    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = p.issuer_cik JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
+    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure') WHERE p.line_table = 'non_derivative_transaction'
+    AND p.transaction_code = 'P' GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(p.transaction_shares) DESC NULLS LAST FETCH FIRST
+    20 ROWS ONLY
+  description: The holdings and trades of company insiders, from Forms 3, 4 and 5.
+  ai_context:
     instructions: >-
-      line_table says what a line is: a transaction or a holding, of the security itself (non_derivative) or of a derivative on it. A
-      purchase is transaction_code P and a sale is S, and that code alone decides it: never also filter
-      transaction_acquired_disposed_code, whose A covers grants and awards too. Sum shares for one transaction_code at a time. Shares owned after a line are a balance and are never summed over time. A filing can name several reporting owners, so joining
-      owners to positions repeats the positions.
-    question: Which issuers had the most shares bought by insiders?
-    sql: >-
-      SELECT JSON_VALUE(m.body, '$.fields.name.value') AS issuer, c.label AS transaction_kind, SUM(p.transaction_shares) AS shares
-      FROM silver.insider_position p
-      JOIN rdm.published_code c ON c.code_set = 'sec-ownership-transaction-codes' AND c.code = p.transaction_code
-      JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = p.issuer_cik
-      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure')
-      WHERE p.line_table = 'non_derivative_transaction' AND p.transaction_code = 'P'
-      GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(p.transaction_shares) DESC NULLS LAST FETCH FIRST 20 ROWS ONLY
-    metrics:
-      shares in insider transactions:
-        description: Shares in transactions of the security itself, derivatives left out. Filter one transaction_code.
-        sql: SELECT SUM(CASE WHEN line_table = 'non_derivative_transaction' THEN transaction_shares END) FROM silver.insider_position
-      ownership filings:
-        description: Different ownership filings.
-        sql: SELECT COUNT(DISTINCT accession_number) FROM silver.insider_position
-      reporting owners:
-        description: Different reporting owners.
-        sql: SELECT COUNT(DISTINCT rpt_owner_cik) FROM silver.insider_reporting_owner
-
-  public_offerings:
-    description: Companies going public and their offerings, from registration filings and prospectuses.
+      line_table says what a line is: a transaction or a holding, of the security itself (non_derivative) or of a derivative on it.
+      A purchase is transaction_code P and a sale is S, and that code alone decides it: never also filter transaction_acquired_disposed_code,
+      whose A covers grants and awards too. Sum shares for one transaction_code at a time. Shares owned after a line are a balance and
+      are never summed over time. A filing can name several reporting owners, so joining owners to positions repeats the positions.
+      The filings held are not all that were filed: with every answer give the count of filings by month in its period, and say that
+      the insider data is incomplete when a month holds far fewer than another.
+    examples:
+    - Which issuers had the most shares bought by insiders?
+- name: public_offerings
+  source: >-
+    SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, f.form, f.filing_date FROM silver.ipo_filing f JOIN mdm.mastering_identifier
+    i ON i.namespace = 'cik' AND i.value = f.cik JOIN mdm.mastering_master a ON a.entity_id = i.entity_id JOIN mdm.mastering_master
+    m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure') WHERE f.stage = 'filed' ORDER BY f.filing_date DESC
+    FETCH FIRST 20 ROWS ONLY
+  description: Companies going public and their offerings, from registration filings and prospectuses.
+  ai_context:
     instructions: >-
-      An offering can have several filings as it moves from filed to priced: count companies by cik, not by filing. stage says what a filing
-      is: draft, filed, amended, effective, listed, priced or withdrawn. Shares an underwriter agreed to buy add up within one filing.
-    question: Which companies filed to go public, most recent first?
-    sql: >-
-      SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, f.form, f.filing_date
-      FROM silver.ipo_filing f
-      JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = f.cik
-      JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-      JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure')
-      WHERE f.stage = 'filed' ORDER BY f.filing_date DESC FETCH FIRST 20 ROWS ONLY
-    metrics:
-      companies filing to go public:
-        description: Different filers that publicly filed to register an offering.
-        sql: SELECT COUNT(DISTINCT CASE WHEN stage = 'filed' THEN cik END) FROM silver.ipo_filing
-      prospectus offerings:
-        description: Prospectuses with an offering.
-        sql: SELECT COUNT(DISTINCT accession_number) FROM silver.prospectus_offering
-      underwritten shares:
-        description: Shares the underwriters agreed to buy. Filter one filing.
-        sql: SELECT SUM(shares) FROM silver.prospectus_underwriter
+      An offering can have several filings as it moves from filed to priced: count companies by cik, not by filing. stage says what
+      a filing is: draft, filed, amended, effective, listed, priced or withdrawn. Shares an underwriter agreed to buy add up within
+      one filing.
+    examples:
+    - Which companies filed to go public, most recent first?
+relationships:
+- name: nport_holding_to_nport_fund_report
+  from: nport_holding
+  to: nport_fund_report
+  from_columns:
+  - accession_number
+  to_columns:
+  - accession_number
