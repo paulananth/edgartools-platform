@@ -331,6 +331,10 @@ read-only on the store, with the rule's exact tests:
    quoted value: a merge would then spread the error. Compare with the names of that master's other records too, and
    expect a harmless difference in spelling (`Ltd` and `Limited`, a state suffix).
 6. **Send each pair of records that disagree to a data steward**, since the rule itself is the operator's choice, and never merge across two values of an identifier that takes one.
+7. **Replay the real records before the store changes.** Copy, read-only, every record of the masters concerned; on a disposable
+   store merge them source by source in the load's order without the rule, then with it, then once more. The masters that hold
+   two values of an identifier that takes one stay at zero, the second reading changes nothing, and invented cases gain
+   whatever the replay breaks. Show the operator these counts before a load.
 
 A rule that asks whether two records state the same time compares them as
 instants, never as text: the Stage stores a record's `effective_at` in UTC

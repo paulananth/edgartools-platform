@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from uuid import uuid4
 
-from bezalel.mastering import store as stored
+from bezalel.mastering import quoted, store as stored
 from bezalel.mastering.store import Contended, read_values
 from bezalel.mdm.activation import activated
 from bezalel.mdm import matching
@@ -62,9 +62,10 @@ def _kind_rules(settings: "Settings") -> list[dict]:
 
 
 def exact_namespaces(settings: "Settings") -> list[str]:
-    """Every cross reference an exact-name rule of this kind keys on, declared or switched on."""
+    """Every cross reference a rule of this kind finds a record by: an exact-name rule's, or a quoted identifier."""
     rules = _kind_rules(settings)
-    return sorted({NAME_ID, *(r.get("cross_reference", NAME_ID) for r in rules if r.get("family") == matching.EXACT_NAME_FAMILY)})
+    return sorted({NAME_ID, *(r.get("cross_reference", NAME_ID) for r in rules
+                   if r.get("family") in (matching.EXACT_NAME_FAMILY, matching.QUOTED_FAMILY))})
 
 
 def name_keys(record: dict, namespaces=(NAME_ID,)) -> list[tuple]:
@@ -350,6 +351,9 @@ def _merge(store, settings: Settings, records: list[dict], key: str, again: bool
     touched = set(held.values()) | survivors
     if touched:
         found = _write_masters(store, settings, sorted(touched), counts)
+        joined = _match_quoted(store, settings, records, counts)
+        if joined:
+            found |= _write_masters(store, settings, sorted(joined), counts)
         if arrived is not None:
             arrived.update(found)
     if not (again and store.file_done(key)):
@@ -458,6 +462,26 @@ def _match_identifiers(store, settings: Settings, records, bound: dict, counts: 
         counts[review["reason"]] += 1
         if review.get("subject"):
             store.open_reviews(review["reason"], [(review["subject"], review.get("assertion_id"))])
+    return survivors
+
+
+def _match_quoted(store, settings: Settings, records, counts: Counter) -> set:
+    """The masters left by merging those a quoted identifier shows to be one (`quoted.settle`). Their records, identifiers and
+    masters are written first, so either record may arrive last."""
+    survivors: set = set()
+
+    def merge_pair(decision, left, right):
+        if store.shared:
+            raise Contended("a merge of golden records")
+        keep = store.oldest([left, right])[0]
+        gone = right if keep == left else left
+        merge_masters(store, settings, decision, keep, gone, True)
+        survivors.discard(gone)
+        survivors.add(keep)
+        return keep, gone
+
+    merged, reviewed = quoted.settle(store, settings, records, merge_pair)
+    counts.update({"merges": merged, quoted.REVIEW: reviewed})
     return survivors
 
 

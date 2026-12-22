@@ -32,6 +32,18 @@ both, so the record's own `first` identifier still settles the conflict.
 Registration refuses a cross-reference only on a namespace the dataset
 itself issues (Design 5).
 
+**A quoted identifier merges two masters only with an agreeing name** (`family: quoted_identifier`, `bezalel/mastering/quoted.py`).
+The rule names its `source`, the `cross_reference` it quotes, the `holder_source` whose record key is that identifier, and the
+name normalizer (`key`). Whichever record arrives last, the source's master and the issuer record's master become one when:
+- the two records' names agree in that normalizer;
+- the issuer record's master holds the name in another of its records too, where it has any: that record may sit on the wrong master;
+- no identifier that takes one value (`claim.reverse: 1`) has two between them.
+
+Two values of the quoted identifier are two things, and a pair a steward split stays split. Anything else opens the review
+`possible_same_master`, as does an identifier the record gave way on when no quoted identifier settles it; the record stays on
+its own master meanwhile. A load runs the issuer's subpipeline before the quoting source's (`waits_for`): two merges running
+beside each other do not see each other's new master.
+
 **A rule's merge** is a `merge` decision (`actor: rule:<id>@<version>`, no
 survivor named). It names every live merge either side rests on
 (`depends_on`), stored or made earlier in the batch; replay applies a merge
@@ -88,7 +100,7 @@ scope instead of inventing a mapping or silently omitting the check.
 ### Examples
 
 An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, the custodians feed and N-PORT registrants, and not
-the Form ADV filings feed, whose Item 1.P LEI is the lookup-only cross-reference `adv_lei`. A FIGI is a Security identifier that OpenFIGI
+the Form ADV filings feed, whose Item 1.P LEI is the cross-reference `adv_lei` (it merges two Companies only with an agreeing name). A FIGI is a Security identifier that OpenFIGI
 issues, never a Company's.
 A Form ADV filing states a CRD, the adviser's identity, and the CIKs Item 1.D(3) lists. Its CRD rule says `on_conflict: first`: when its CRD and a
 listed CIK reach two Companies it joins the CRD's and the other's CIK is withheld; a filing whose listed CIKs reach two Companies and whose CRD

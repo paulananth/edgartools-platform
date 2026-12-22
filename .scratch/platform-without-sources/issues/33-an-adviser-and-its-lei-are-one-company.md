@@ -1,0 +1,65 @@
+# An adviser and its LEI are one Company
+
+Type: task
+Status: open
+Owner: claude
+
+## Question
+
+Form ADV creates an adviser's Company by its CRD, and GLEIF creates the same company by its LEI. When does one record that names two
+Companies make them one?
+
+## Decision
+
+Operator, 2026-12-22: "Merge" (a record naming two existing Companies), then "Maybe try lei before finalizing", then, asked "merge when
+LEI and name both agree, and send the rest to review?": "Yes". It replaces, for these cases, the rulings of 2026-10-09 ("Keep LEI, lookup
+only") and 2026-12-07 (the CIK is withheld, never merged).
+
+1. The LEI and the name both agree: the two Companies merge.
+2. Each has its own LEI: two companies, never merged.
+3. The LEI agrees and the name does not, or no LEI settles it: a data steward decides.
+
+## Measured on the hosted store (read-only, 2026-12-22)
+
+23,167 filings, 4,715 of them stating an LEI:
+
+| Outcome | Filings |
+|---|---|
+| Already one Company | 1,156 |
+| LEI and name agree, two Companies | 2,803 (2,405 pairs) |
+| LEI agrees, name differs | 267 (235 pairs) |
+| No Company of GLEIF's holds the LEI | 462 |
+| No Company yet, waiting | 27 |
+
+Of the 2,405 pairs 29 hold two CIKs and 3 two LEIs. In 3 pairs GLEIF's record sits on a trust that filed its adviser's LEI, so the names of
+that Company's other records must agree too. Comparing names by the spelling of the legal form (`Ltd`, `Limited`) and not letter by letter
+took the pairs from 2,309 to 2,405.
+
+## Proof on a disposable store
+
+The real records of the 6,633 Companies concerned (13,991 records), replayed under the rules without this one, then with it. A filing that
+lists several CIKs lends none, as its reading does:
+
+| | Companies | Two of one CIK, CRD, LEI or BD number | Reviews |
+|---|---|---|---|
+| Before | 6,688 | 0 | 0 |
+| After: 2,409 merged | 4,279 | 0 | 297 |
+| Read again | 4,279 | 0 | 297 |
+
+## Parts
+
+- [x] The rule `iapd-adv-lei-and-name`, family `quoted_identifier`, and its step (`bezalel/mastering/quoted.py`): 12 tests on PostgreSQL and
+  MySQL, among them either arrival order, a trust holding the adviser's LEI, two CIKs, two CRDs, a steward's split, and advisers loaded
+  before the rule (2026-12-22 14:21 ET)
+- [x] A record dated after the load's own time decides nothing yet: found by the replay (`KeyError`), then its own test (2026-12-22 14:21 ET)
+- [x] Exercised: the rule's own cases and two with several sources (2026-12-22 14:21 ET)
+- [x] `adv-mastering` waits for `gleif-companies` in a load: two merges running beside each other do not see each other's new Company (2026-12-22 14:21 ET)
+- [x] The replay above: a second read changes nothing (2026-12-22 14:21 ET)
+- [ ] The operator sees the counts before a load changes the hosted store
+- [ ] After the load, read back: the Companies merged, the reviews, and no Company with two CIKs or CRDs
+- [ ] ~~The same rule for N-CEN's advisers and registrants~~ deferred to the operator's word: about 151 advisers Form ADV does not list state an
+  LEI; 168 registrant pairs agree by LEI and name, and 132 differ, mostly an insurer's separate account stating the insurer's LEI
+- [ ] ~~A new trust that files an adviser's LEI joins the Company holding it when that Company has no CIK (rule `nport-registrant-lei`)~~
+  deferred to its own ticket: it is so without this rule, and the Company now carries the adviser's CRD too
+- [x] Learning → skill: mdm-engineering CROSS-REFERENCE, "A quoted identifier merges two masters only with an agreeing name";
+  refining-rules, "Replay the real records" (2026-12-22 14:21 ET)

@@ -231,7 +231,7 @@ subpipelines:
   minutes: 30
   attempts: 3
 - name: adv-mastering
-  waits_for: [nport-registrant, company, company-named, ncen-registrant]
+  waits_for: [nport-registrant, company, company-named, ncen-registrant, gleif-companies]
   source: iapd.adv
   target: mastering
   minutes: 60

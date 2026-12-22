@@ -20,6 +20,7 @@ from .names import JURISDICTIONS
 from .store import Conflict
 
 FAMILY = "name_binding"
+QUOTED_FAMILY = "quoted_identifier"  # keyed by an identifier the source quotes and another issues
 EXACT_NAME_FAMILY = "exact_name_binding"  # keyed by the name id both sides carry (ticket 01)
 
 

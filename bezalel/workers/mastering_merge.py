@@ -22,10 +22,10 @@ QUALITY_CHECK = "mdm.quality.evidence.v1"
 
 def runtime_files() -> list[Path]:
     from bezalel import mastering
-    from bezalel.mastering import merge, store
+    from bezalel.mastering import merge, quoted, store
     from bezalel.mdm import connections, execution
 
-    return [Path(mastering.__file__), Path(merge.__file__), Path(store.__file__), Path(connections.__file__),
+    return [Path(mastering.__file__), Path(merge.__file__), Path(quoted.__file__), Path(store.__file__), Path(connections.__file__),
             *execution.runtime_files()]
 
 

@@ -21,7 +21,7 @@ from .primitives import NORMALIZERS, primitive_family
 from .store import Conflict, canonical
 
 from .catalog import CATALOG, assert_current
-from .identifier_types import TYPES
+from .identifier_types import COMPARISONS, TYPES
 
 ENTRY = frozenset({"kind", "family", "rule_id", "rule_version", "verdict"})
 
@@ -467,9 +467,24 @@ def check_exact_name_rule(kind: str, rule: dict, kinds: dict) -> None:
         raise Conflict(f"Exact-name rule {rule_id} rests on one of the ids {sorted(EXACT_NAME_KEYS)} and no other test")
 
 
+def check_quoted_rule(kind: str, rule: dict, kinds: dict) -> None:
+    """A quoted-identifier rule: the master of a source's record and the master of the issuer's own record, keyed by the
+    identifier the first quotes, are one when the names agree in the rule's normalizer. Any other pair goes to review."""
+    rule_id = rule.get("rule_id")
+    if rule.get("applies_to_verdict") != kind or rule.get("emits") != ["merge"]:
+        raise Conflict(f"Quoted-identifier rule {rule_id} applies to {kind} and emits exactly merge")
+    if not rule.get("source") or not rule.get("holder_source") or rule["source"] == rule["holder_source"]:
+        raise Conflict(f"Quoted-identifier rule {rule_id} names its source and the other source that issues the identifier")
+    if not isinstance(rule.get("cross_reference"), str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", rule["cross_reference"]):
+        raise Conflict(f"Quoted-identifier rule {rule_id} names its cross reference in at most 16 lowercase letters, digits or underscores")
+    if rule.get("key") not in NORMALIZERS or rule["key"] in COMPARISONS or rule.get("when"):
+        raise Conflict(f"Quoted-identifier rule {rule_id} compares names by a declared name normalizer and has no other test")
+
+
 RULE_CHECKS = {
     "classification": _check_classification_rule,
     "binding": check_binding_rule,
     "name_binding": check_name_binding_rule,
     "exact_name_binding": check_exact_name_rule,
+    "quoted_identifier": check_quoted_rule,
 }
