@@ -30,3 +30,5 @@ found; its 277 values each have one Company so far.
   joins the Form ADV Company; the record under the old key keeps the second Company alive until it is retired. Prove the repair on a
   disposable store first, then count again: 0 CRDs held by two Companies
 - [x] Learning → skill: exercise-rules, "A holder is found only by the compared form of an identifier" (2026-12-22 13:03 ET)
+- [x] Learning → skill: refining-rules, "Merging masters that already exist", from measuring the merge by LEI and name on the hosted
+  store: read-only, by outcome, with the names read; a sponsor's GLEIF record was found on a trust's Company (2026-12-22 14:09 ET)
