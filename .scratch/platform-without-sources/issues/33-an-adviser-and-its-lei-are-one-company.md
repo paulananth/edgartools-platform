@@ -59,6 +59,8 @@ ways; others sit on another firm's Company, because the filing lists that firm's
 - [x] `adv-mastering` waits for `gleif-companies` in a load: two merges running beside each other do not see each other's new Company; `load_jobs.py --closure` lists it
   before `adv-mastering` (2026-12-22 14:21 ET)
 - [x] The replay above: a second read changes nothing (2026-12-22 14:21 ET)
+- [ ] Before the load: silver rows and relationships that name a merged Company follow it. A small load on a disposable store under the
+  rules without this one, then with it by several workers, then the finish: no row names a merged-away id, and a second run changes nothing
 - [ ] The operator sees the counts before a load changes the hosted store
 - [ ] After the load, read back: the Companies merged, the reviews, and no Company with two CIKs or CRDs
 - [ ] ~~The same rule for N-CEN's advisers and registrants~~ deferred to ticket 34: the operator decides; about 151 advisers Form ADV does not list state an

@@ -166,7 +166,7 @@ company:
 # proven name rule (ticket 07b). Switched on (rebuild-priorities ticket 76;
 # operator, 2026-10-17 08:31 ET: "Switch on all three (Recommended)").
 # The CRD is the adviser's identity, so a filing binds by it first: when its CRD and a CIK it lists reach two Companies, it
-# joins the one its CRD names and the other's CIK is withheld, never merged (the Security rules' CUSIP-first, `on_conflict: first`;
+# joins the one its CRD names and the other's CIK is withheld; a CIK merges no two (the Security rules' CUSIP-first, `on_conflict: first`;
 # operator, 2026-12-07: "accept recommendation"). A filing lends a CIK only when it lists one (iapd.adv combine.yaml).
   - rule_id: gleif-lei
     version: 2026-11-16.gleif-creates-company
