@@ -61,7 +61,7 @@ file: profile one delivery (`profile_load.py`, data-operations) and read the sto
 
 ## Find missing indexes and wrong column types
 
-Each rule here is the database vendors' own, cited in [the research note](../../.scratch/performance-tuning/research/relational-tuning-primary-sources.md);
+Each rule here is the database vendors' own, cited in the research note `.scratch/performance-tuning/research/relational-tuning-primary-sources.md`;
 where they differ, it says so.
 
 1. **Find candidates from measurement, never by guess.** Read what the store measured: its statement statistics and its

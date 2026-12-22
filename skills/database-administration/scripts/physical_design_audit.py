@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit the stores' physical design (keys, indexes and column types) as the read-only login. Changes nothing.
 
-Run from a checkout with a reader's file sourced (its DATA_URL):
+Run from a checkout with the reader's duty file sourced:
   PYTHONPATH=. uv run --extra mdm python <this file> [--stores mdm,reference,silver] [--answers <probe answers>.json ...]
 
 It reports, by table and column, never a value:
