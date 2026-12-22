@@ -451,7 +451,7 @@ dataset_contracts:
           capacity: advisor
           each: advisors
           source_key: [item.crd]
-          source_source: sec.ncen.adviser.v1
+          source_source: sec.ncen.adviser.v2
           target_key: [series_id]
           target_source: sec.ncen.fund.v1
           on: latest.filed_at
@@ -462,7 +462,7 @@ dataset_contracts:
           capacity: subadvisor
           each: subadvisors
           source_key: [item.crd]
-          source_source: sec.ncen.adviser.v1
+          source_source: sec.ncen.adviser.v2
           target_key: [series_id]
           target_source: sec.ncen.fund.v1
           on: latest.filed_at

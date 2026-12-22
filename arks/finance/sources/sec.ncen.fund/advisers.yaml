@@ -2,7 +2,7 @@ pass:
   units: {each: file}
 # Each adviser row of N-CEN's ADVISER.tsv (Item C.11: the fund's investment
 # advisers and sub-advisers, one row per fund and adviser): the filing's row id
-# it belongs to, the adviser's CRD number as filed, its capacity as N-CEN's
+# it belongs to, the adviser's CRD number without its leading zeros, its capacity as N-CEN's
 # adviser type names it (`advisor` or `subadvisor`, the word "Terminated" set
 # aside) and whether it is held (false for a "Terminated" type). Profiling, four
 # quarters: 23,859 rows, every one with a CRD; 14,283 Advisor, 9,049
@@ -19,7 +19,9 @@ read:
       select: {test: {path: CRD_NUM, kind: truthy}}
       columns:
         fund_id: {text: {path: FUND_ID}}
-        crd: {text: {path: CRD_NUM}}
+        # Stored without the leading zeros N-CEN writes: a CRD is found by its digits without them.
+        # Nine zeros keep one, which the identifier type refuses.
+        crd: {text: {path: CRD_NUM, transforms: [{regex_replace: {pattern: '^0{1,8}', with: ''}}]}}
         capacity:
           text:
             path: ADVISER_TYPE

@@ -151,6 +151,8 @@ def _configured_values(row: dict, mapping: dict, column: str) -> dict:
     except SourceRejected as error:
         if error.code in {"value_type", "join_shape"}:
             raise UnsupportedRecord("invalid_field_shape") from None
+        if error.code == "assertion_failed":  # the contract's own statement of a record: its reason sets the record aside
+            raise UnsupportedRecord(error.detail) from None
         # Configuration and execution failures stop the run, not a record.
         raise
 

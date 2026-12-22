@@ -33,7 +33,7 @@ bookkeeping:
       delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$'}
       # The combine's rows are the records, one per adviser (`distinct_on`); no reduce or record step.
       extract: combine.yaml
-      master: {keys: {dataset: sec.ncen.adviser.v1, distinct_on: [crd], table: adviser}}
+      master: {keys: {dataset: sec.ncen.adviser.v2, distinct_on: [crd], table: adviser}}
     # Form N-CEN's own tables, each landed as filed in a silver table of its own (silver-<table>.yaml, <table>-csv.yaml).
     # A row's master is found by a join on `master_binding`. The quarter comes in as the run fact `period`.
     ncen_fund_adviser:
@@ -64,7 +64,9 @@ read:
       # Every row names a CRD (four quarters); a row with none is not read.
       select: {test: {path: CRD_NUM, kind: truthy}}
       columns:
-        crd: {text: {path: CRD_NUM}}
+        # Stored without the leading zeros N-CEN writes: a CRD is found by its digits without them.
+        # Nine zeros keep one, which the identifier type refuses.
+        crd: {text: {path: CRD_NUM, transforms: [{regex_replace: {pattern: '^0{1,8}', with: ''}}]}}
         fund_id: {text: {path: FUND_ID}}
         filed_at:
           member_value: {lookup: filed, key: {text: {path: FUND_ID}}, on_many: error}
@@ -94,12 +96,12 @@ read:
     max_spool_bytes: 1073741824
     max_output_rows: 1000000
 dataset_contracts:
-  sec.ncen.adviser.v1:
+  sec.ncen.adviser.v2:
     contract:
       provider: SEC
       family: sec.ncen-datasets
       schema_version: sec-ncen-adviser-v1
-      record_key: the adviser's CRD number as filed; one record per adviser over the quarter, from the row of its latest filing
+      record_key: the adviser's CRD number without its leading zeros; one record per adviser over the quarter, from the row of its latest filing
       publication_key: the quarter's N-CEN data set file and the reduction and combine contracts
       effective_time: the latest filing date that names the adviser, as an observation
       semantics: patch
@@ -146,8 +148,7 @@ dataset_contracts:
         effective_at: latest.filed_at
         record_key:
         - crd
-        # The CRD joins the adviser's Form ADV Company (crd-v2 compares it
-        # without N-CEN's leading zeros), or creates it. The LEI an adviser
+        # The CRD joins the adviser's Form ADV Company, or creates it. The LEI an adviser
         # reports is lookup only, as Form ADV's is (operator, 2026-10-09:
         # "Keep LEI, lookup only (Recommended)").
         identifiers:

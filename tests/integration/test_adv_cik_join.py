@@ -18,7 +18,7 @@ from tests.integration.test_openfigi_security import bound
 from tests.support import policy_layers
 from tests.support import masters
 
-FILINGS, COMPANIES, NCEN = "iapd.adv.filings.v2", "sec.company.v1", "sec.ncen.adviser.v1"
+FILINGS, COMPANIES, NCEN = "iapd.adv.filings.v2", "sec.company.v1", "sec.ncen.adviser.v2"
 ADVISER_CIK, FUND_CIK, NEW_CIK = "0000900001", "0000900002", "0000900003"
 
 

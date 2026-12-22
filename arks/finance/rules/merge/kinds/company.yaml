@@ -157,9 +157,8 @@ identifiers:
     compatibility:
       field: kind
       predicate: kind_equal@1
-  # Form ADV (ticket 07). Version 2 compares a CRD without its leading zeros:
-  # N-CEN writes it as nine digits with leading zeros, Form ADV without them
-  # (operator, 2026-11-14 09:51 ET: "yes"); the value is stored as filed.
+  # A CRD is compared without its leading zeros (operator, 2026-11-14 09:51 ET: "yes"). N-CEN writes it as nine digits
+  # with them, Form ADV without; the N-CEN readings store it without them, since a holder is found by that form only.
   crd:
     authority: FINRA Central Registration Depository
     normalizer: normalize_identifier@crd-v2
@@ -190,11 +189,11 @@ identifiers:
     compatibility:
       field: kind
       predicate: kind_equal@1
-  # Compared by its digits (rules/identifiers/bd_number.yaml): "8-129" is 8129. Over 13 months
-  # the 326 BD numbers have no zero-padded variant (no "8-00129").
+  # Compared as filed, hyphen included (rules/identifiers/bd_number.yaml): over 13 months the 326 BD numbers have no
+  # zero-padded variant (no "8-00129").
   bd_number:
     authority: SEC (broker-dealer file number, 8-)
-    normalizer: normalize_identifier@bd_number-v1
+    normalizer: normalize_identifier@bd_number-v2
     claim:
       forward: 1
       # One value per master (ticket 138): what the engine has always enforced
