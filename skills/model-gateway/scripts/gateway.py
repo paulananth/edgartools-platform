@@ -202,20 +202,30 @@ def usage_row(payload: dict, api_prices: dict) -> dict:
             "trace": payload.get("trace_id")}
 
 
+def read_usage(lines: list[str]) -> tuple[list[dict], int]:
+    """The kept lines, each with `start`, its attempt's start as a time; a line cut short, say by a stop while it was written, is
+    counted, not read."""
+    rows, unread = [], 0
+    for line in lines:
+        try:
+            row = json.loads(line)
+            row["start"] = datetime.fromisoformat(row["at"])
+            rows.append(row)
+        except (ValueError, KeyError, TypeError):
+            unread += 1
+    return rows, unread
+
+
 def usage(args: argparse.Namespace) -> None:
     """The calls kept since a day, by ET hour or day and model. A call is its attempts (one `trace`); it ended as its last attempt did, and
     its tokens and cost are all its attempts'. Seconds and context are per attempt."""
     if not USAGE.exists():
         sys.exit(f"no call kept yet: {USAGE} is written by a gateway started with `up`")
-    shape, unread = "%Y-%m-%d %H:00" if args.by == "hour" else "%Y-%m-%d", 0
+    shape = "%Y-%m-%d %H:00" if args.by == "hour" else "%Y-%m-%d"
     groups = defaultdict(list)
-    for line in USAGE.read_text().splitlines():
-        try:
-            row = json.loads(line)
-            at = datetime.fromisoformat(row["at"]).astimezone(ET)
-        except (ValueError, KeyError, TypeError):  # a line cut short, say by a stop while it was written
-            unread += 1
-            continue
+    rows, unread = read_usage(USAGE.read_text().splitlines())
+    for row in rows:
+        at = row["start"].astimezone(ET)
         if at.date() >= args.since:
             groups[at.strftime(shape), row["model"]].append(row)
     for (period, model), rows in sorted(groups.items()):

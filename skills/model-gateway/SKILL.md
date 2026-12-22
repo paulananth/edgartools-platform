@@ -75,10 +75,11 @@ price), the median and slowest seconds of an attempt, and the largest share of t
 cannot be read is counted, not summed.
 
 - **What each question cost.** AutoOntology keeps each question's ask and answer times; `scripts/question_cost.py --auto-env <its .env>
-  [--since <ET day>]` (`--with sqlalchemy --with 'psycopg[binary]'`) reads them read-only and gives each question the attempts its window
-  alone holds: seconds, calls, tokens, cost and API price. An attempt two windows hold is shared and counted apart, never split, so
+  [--since <ET day>]` (`--with sqlalchemy --with 'psycopg[binary]'`) reads them read-only and gives each question the calls (all their
+  attempts) its window alone holds: seconds, calls, tokens, cost and API price, the price only when every attempt has one. A call two
+  windows hold, an unanswered question's included, is shared and counted apart, never split, so
   questions asked side by side show only their own calls: ask one at a time (`ask_questions.py --at-once 1`) for an exact cost. A
-  question asked before the gateway's first kept call went to its models another way, and is counted, not costed. Attempts in no
+  question asked before the gateway's first kept call went to its models another way, and one with no call kept is counted, never costed at nothing. Attempts in no
   question are the app's other work (an import, a compilation, a feed).
 - **A refusal for the usage limit is final until the plan resets.** The gateway asks none again (`RateLimitErrorRetries: 0`);
   AutoOntology still asks up to six times, so each refusal it reports is several lines here.
