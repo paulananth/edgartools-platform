@@ -301,8 +301,6 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
     for extra in names:
         values = {**fields, **extra, "fetched": fetched}
         body = get(rule["url"].format(**values))
-        if body == b"":  # the provider has the document and gave none of it: asked again, as after a server error
-            raise transport.Unanswered("The provider answered with an empty document", None)
         yield None if body is None else (rule["into"].format(**values), body)
 
 
@@ -478,7 +476,7 @@ def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
     return registry[name]["hosts"]
 
 
-# Seconds waited before each new ask after the SEC's server failed or was busy (no answer, 429 or 5xx): one such answer
+# Seconds waited before each new ask after the SEC's server failed or was busy (no answer, an empty one, 429 or 5xx): one such answer
 # would otherwise leave a whole date to capture again. A refusal (403) or a missing file (404) is never asked again.
 WAITS = (5, 15, 45, 120)
 
@@ -500,6 +498,8 @@ def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_re
             try:
                 answer = transport.fetch(transport.approved_url(url, approved, allowed), identity, max_bytes=None,
                                          requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
+                if answer.status != 404 and not body.getvalue():  # it has the document and gave none of it
+                    raise transport.Unanswered("The provider answered with an empty document")
             except transport.Unanswered as failed:
                 if seconds is None or not passing(failed.status):
                     raise
