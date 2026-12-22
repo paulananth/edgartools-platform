@@ -65,6 +65,8 @@ it against the seven, and drop what adds no value:
 | Over-production | Building a feature, a target, a check or a Gold table before a source or question needs it | Build only what the step in hand needs |
 | Defects | Guessed times, unchecked limits, a skill word CI refuses: rework | Read the clock; check bounds first; run the checks the change can affect |
 
+**Couple nothing that does not need it**: a part takes only what it reads ([the rule and its proof](COUPLING.md)).
+
 **Find the root cause** of every surprise, failure and disagreement of two readings by the [five whys](ROOT-CAUSE.md), silently.
 
 **Carry a proof forward** instead of running it again: when and how is in

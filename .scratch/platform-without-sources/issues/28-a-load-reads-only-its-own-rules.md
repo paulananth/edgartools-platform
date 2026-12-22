@@ -27,7 +27,7 @@ only what that target reads?
 | The two lookup settings removed | not measured | 0 |
 | A new company source, ranked last | not measured | 0 |
 | A pair setting (only the company kind pairs by name) | not measured | 7 |
-| The CUSIP identifier type | 0: the identity did not hold it, so its change was skipped in silence | 9 |
+| The CUSIP identifier type | 0: the identity did not hold it, so its change was skipped in silence | 7 |
 | The reading rules of one Form ADV fund table's file | not measured | 1 of 38 |
 | The load mode of one Form ADV fund table | not measured | 2 of 38 (its two files) |
 
@@ -50,11 +50,12 @@ only what that target reads?
 - [x] The identity is built from the target's own steps, contracts, Dataset Contract, landed tables, policy slice and the engine
   settings, pins and identifier types those name (`changed_files.rules_read`, `read_inputs`); a contract section or an engine setting
   no one has placed is refused or counts. `tests/contracts/test_a_target_is_identified_by_what_it_reads.py`, one case for each kind
-  of rule in both directions; the old code moved 122, 38, 27 and 25 targets where 0 should ({{now}})
+  of rule in both directions; the old code moved 122, 38, 27 and 25 targets where 0 should (2026-12-22 11:37 ET)
 - [x] The policy slice drops the kind's version label, the sources ranked below and the other issuers; the new
-  `policy_slice` tests pass ({{now}})
-- [x] Each change in the table above counted on the real rules after the fix ({{now}})
+  `policy_slice` tests pass (2026-12-22 11:37 ET)
+- [x] Each change in the table above counted on the real rules after the fix (2026-12-22 11:37 ET)
 - [ ] ~~Rules files nothing reads are deleted~~ deferred to ticket 29: an unread file moves no
   identity, so it can follow
 - [x] Learning → skill: change-journal, "Skipping and forcing": what the identity holds, built from the run's objects and never a
-  folder, proved in both directions; company-financials, ADR 0019 ({{now}})
+  folder, proved in both directions; data-platform, "Couple nothing that does not need it" (operator, 2026-12-22: "Update the skills to
+  never couple when not need"); company-financials, ADR 0019 (2026-12-22 11:37 ET)

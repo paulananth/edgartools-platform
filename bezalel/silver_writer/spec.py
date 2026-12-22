@@ -192,7 +192,7 @@ def shape(spec: dict) -> dict:
 
 
 def without_indexes(spec: dict) -> dict:
-    """What decides the table's rows: an index only finds them, so adding one rebuilds nothing and processes no file again."""
+    """What decides the table's rows: an index only finds them, so adding one rebuilds nothing."""
     return {name: value for name, value in spec.items() if name != "indexes"}
 
 

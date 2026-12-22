@@ -193,7 +193,7 @@ keeps, name the waste each step holds, and propose the fold or split that remove
 **A lookup reads its own small file.** A read that needs one pair set from another source (one key's
 identifier, nothing more) takes it from a read file holding only the key and the value, with no lookups of
 its own, never from that source's whole read. The whole read brings its own lookups as steps that wait on each
-other, computes columns no one uses here, and makes every change to that source's rules reprocess this one.
+other, computes columns no one uses here, and makes every change to that read reprocess this one.
 
 Write `grain: run` on the target: [the grain](../bookkeeping/SKILL.md#grain-how-much-bookkeeping-a-target-uses).
 

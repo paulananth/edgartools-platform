@@ -75,3 +75,15 @@ def test_a_pin_named_by_its_code_set_or_in_the_kind_the_source_matches_in_joins(
     assert _names(changed_files.read_inputs(rules, policy, {}, "fixture.rows")).keys() == {
         "catalog", "pin:places", "pin:forms"}
     assert _names(changed_files.read_inputs({}, policy, {}, "fixture.other")).keys() == {"catalog"}
+
+
+def test_a_pin_or_type_only_another_sources_rule_of_the_kind_names_does_not_join():
+    policy = {"reference_pins": {"forms": {"code_set": "legal-forms", "version": "1", "sha256": "b" * 64}}, "kinds": {
+        "company": {"identifiers": {"plate": {"sources": ["fixture.other"], "normalizer": "plate"}}, "rules": [
+            {"rule_id": "r", "source": "fixture.rows"},
+            {"rule_id": "s", "source": "fixture.other", "when": [
+                {"args": {"namespace": "plate", "table": "legal-forms"}}]}]}}}
+    types = {"plate": {"identifier": "plate", "version": 1}}
+    assert _names(changed_files.read_inputs({}, policy, {}, "fixture.rows", types=types)).keys() == {"catalog"}
+    assert _names(changed_files.read_inputs({}, policy, {}, "fixture.other", types=types)).keys() == {
+        "catalog", "pin:forms", "identifier:plate"}

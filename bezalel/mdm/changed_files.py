@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import UTC
 
 from bezalel.change_journal.store import FOUND_LIMIT
-from bezalel.control_contract import digest
+from bezalel.control_contract import digest, source_policy_slice
 
 PRODUCER = "change-propagation"
 EVENT_TYPE = "file.processed"
@@ -58,12 +58,12 @@ def _settings(catalog: dict, kinds: dict) -> dict:
 def read_inputs(rules, policy: dict, catalog: dict, dataset: str = "", *, types: dict | None = None) -> list[dict]:
     """The shared inputs a target's files are processed under beyond its rules and its slice of the policy: the engine
     settings its merge reads (none for a target that merges nothing), and each reference pin (by its name or its code
-    set) and declared identifier type (by its name) that its rules, the kinds its matching rules act in or those
-    settings name. One no one names moves no identity."""
-    kinds = {name: kind for name, kind in (policy.get("kinds") or {}).items()
-             if any(rule.get("source") == dataset for rule in kind.get("rules") or [])} if dataset else {}
+    set) and declared identifier type (by its name) that its rules, its slice of the policy or those settings name. One no one names moves no identity."""
+    kinds = source_policy_slice(policy, dataset)["kinds"] if dataset else {}
     settings = _settings(catalog, kinds) if dataset else {}
     named = _strings(rules) | _strings(kinds) | _strings(settings)
+    # A rule also names a type through its normalizer or its format: `normalize_identifier@<type>-v2`, `<type>@1`.
+    named |= {part for text in named if "@" in text for part in (text.split("@")[0], text.split("@")[-1].rsplit("-v", 1)[0])}
     pins = policy.get("reference_pins") or {}
     return [*([{"name": "catalog", "sha256": digest(settings)}] if dataset else []),
             *({"name": f"pin:{name}", "sha256": pin["sha256"]} for name, pin in sorted(pins.items())
@@ -87,7 +87,8 @@ def event_key(source: str, processing: str, key: str, sha256: str) -> str:
 # The sections of a contract a reader takes its rows by, and those it does not: a bound on the work refuses a file or
 # lets it pass, and a refused file is recorded nowhere.
 READ_SECTIONS = frozenset({"read", "attestation", "combine", "reduce"})
-UNREAD_SECTIONS = frozenset({"execution", "source"})
+UNREAD_SECTIONS = frozenset({"execution", "source", "acquisition", "bookkeeping", "bronze", "catalog", "certified",
+                             "dataset_contracts", "owner"})
 # What a Dataset Contract says about its data in words.
 CONTRACT_WORDS = frozenset({"provider", "family", "record_key", "publication_key", "effective_time", "semantics",
                             "completeness", "publication_families"})
@@ -104,11 +105,13 @@ def _step(step: dict) -> dict:
 
 
 def _contract(name: str, body: dict) -> dict:
-    """What a reader takes of a contract. `source.yaml` holds the source's other sections too; any other rules file
-    holds only sections placed here, so a new one is never left out in silence."""
-    if name.rsplit("/", 1)[-1] != "source.yaml" and (unknown := set(body) - READ_SECTIONS - UNREAD_SECTIONS):
+    """What a reader takes of a contract; a section placed nowhere here is refused, never left out in silence."""
+    if unknown := set(body) - READ_SECTIONS - UNREAD_SECTIONS:
         raise ValueError(f"Contract {name} holds {sorted(unknown)}: say in changed_files whether a reader takes it")
-    return {section: value for section, value in body.items() if section in READ_SECTIONS}
+    found = {section: value for section, value in body.items() if section in READ_SECTIONS}
+    if isinstance(found.get("read"), dict):  # its limits bound the work, as `execution` does
+        found["read"] = {name: value for name, value in found["read"].items() if name != "limits"}
+    return found
 
 
 def _tables(source: str, names: set[str]) -> dict:

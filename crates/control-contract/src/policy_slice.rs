@@ -10,8 +10,8 @@
 //! - the source's rules, with their activations, and
 //! - the identifier contracts those rules search or that name the source as an issuer, each naming no other issuer.
 //!
-//! No other section of the policy is in it, nor the kind's version, which is a label. A reference pin joins the identity as a shared input where the source's
-//! rules or the engine catalog name it (`changed_files.read_inputs`).
+//! No other section of the policy is in it, nor the kind's version, which is a label. A reference pin joins the
+//! identity as a shared input where what the target reads names it (`changed_files.read_inputs`).
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
@@ -134,8 +134,13 @@ pub fn source_policy_slice(policy: &Value, source: &str) -> Value {
 
 /// The digest of that slice, for the processing identity.
 pub fn source_policy_digest(policy: &str, source: &str) -> Result<String, String> {
+    crate::digest_json(&source_policy_slice_text(policy, source)?)
+}
+
+/// That slice as JSON text, for what it names (a reference pin, an identifier type).
+pub fn source_policy_slice_text(policy: &str, source: &str) -> Result<String, String> {
     let policy: Value = serde_json::from_str(policy).map_err(|_| "Invalid policy".to_string())?;
-    crate::digest_json(&source_policy_slice(&policy, source).to_string())
+    Ok(source_policy_slice(&policy, source).to_string())
 }
 
 #[cfg(test)]

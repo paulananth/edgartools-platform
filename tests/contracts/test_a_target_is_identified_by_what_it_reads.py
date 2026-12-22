@@ -113,6 +113,7 @@ def test_what_a_target_reads_moves_that_target_alone(clinic, change, moves):
     _at("source", "owner", value="another-desk"),
     _at("source", "certified", value={"date": "2026-02-02"}),
     _at("source", "execution", "workers", value=2),
+    _at("visits", "read", "limits", value={"max_bytes": 10}),
     _at("source", "bookkeeping", "targets", value={"visits": {}, "people": {}, "a_new_one": {}}),
     _at("source", "dataset_contracts", "clinic.other", "contract", value={}),
     _at("source", "dataset_contracts", "clinic.person", "contract", value={**CONTRACT, "semantics": "other words"}),
@@ -122,7 +123,7 @@ def test_what_a_target_reads_moves_that_target_alone(clinic, change, moves):
     _at("catalog", "pair_passes", value={"parts": {"street": {}}}),
     _at("types", "plate", "parts", 0, "length", value=8),
     _at("types", "badge", "description", value="Another word."),
-], ids=["why", "table words", "column words", "sensitivity", "check words", "index", "owner", "certification", "workers",
+], ids=["why", "table words", "column words", "sensitivity", "check words", "index", "owner", "certification", "workers", "read limit",
         "another target", "another dataset", "contract words", "slice size", "search setting", "lookup setting",
         "another kind's pair setting", "an identifier type no one names", "identifier words"])
 def test_what_no_target_reads_moves_none(clinic, change):
@@ -132,6 +133,12 @@ def test_what_no_target_reads_moves_none(clinic, change):
 def test_a_kind_its_pair_comparison_applies_to_reads_the_pair_settings(clinic):
     clinic.policy["kinds"]["company"]["rules"][0]["source"] = "clinic.person"
     assert clinic.moved(_at("catalog", "pair_passes", value={"parts": {"street": {}}})) == {"people"}
+
+
+@pytest.mark.parametrize("handle", ["normalize_identifier@plate-v1", "plate@1"])
+def test_a_type_named_through_its_normalizer_or_format_is_read(clinic, handle):
+    clinic.visits["read"]["tables"]["visit"]["columns"]["visit_id"]["format"] = handle
+    assert clinic.moved(_at("types", "plate", "parts", 0, "length", value=8)) == {"visits"}
 
 
 def test_a_derived_table_moves_no_target_since_its_build_names_what_it_rebuilds(clinic):
