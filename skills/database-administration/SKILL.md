@@ -64,7 +64,8 @@ restore test before it holds data worth keeping. A backup that was never restore
   each database, and who looks at it. Monitoring only reads it; this skill decides it.
 - `scripts/physical_design_audit.py` audits the stores' keys, indexes and column types as the reader
   ([how to read it](../performance-tuning/SKILL.md#find-missing-indexes-and-wrong-column-types)).
-- An index is added or dropped only with a before and after measurement on the same data, by the
+- A silver table's index is declared in its spec (`indexes`), and registering the spec creates it. An index is added or
+  dropped only with a before and after measurement on the same data, by the
   [performance-tuning](../performance-tuning/SKILL.md) method. Merge-query indexes are designed in
   [mdm-engineering](../mdm-engineering/SKILL.md).
 - A plan is read with the statement's side effects in mind: a plan check that runs the statement runs inside a

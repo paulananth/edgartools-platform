@@ -322,6 +322,8 @@ links:                          # pointers to masters
   # venue: <col> when the row's column naming its exchange decides a value several masters hold
 time: {as_of: <col|null>, as_at: <col>, event_time: <col|null>}
 partition: [<col>]              # e.g. a date
+indexes:                        # optional; each a list of columns that queries filter on and the key does not lead with
+  - [<col>, ...]
 load_mode: append|upsert|snapshot
 why: <plain words for each choice above>
 dq_checks:                      # optional; data-onboarding writes them

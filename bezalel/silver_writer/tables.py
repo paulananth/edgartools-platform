@@ -30,6 +30,14 @@ def elapsed_text(value):
     return timedelta(days=int(days or 0), microseconds=int(microseconds) * (-1 if sign == "-" else 1))
 
 
+def text_prefixes(spec, columns):
+    """How much of each text or blob column an index holds, for a store whose index has a key budget (InnoDB's);
+    the query's own predicate still verifies exact values."""
+    width = min(191, max(1, (3072 - 32 * len(columns)) // (4 * len(columns))))
+    types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
+    return {name: width for name in columns if types[name] in {"text", "binary", "json"}}
+
+
 class Duration(TypeDecorator):
     """Exact delivered durations, without a calendar date or session timezone."""
     impl = Interval

@@ -9,7 +9,7 @@ from sqlalchemy import Index, UniqueConstraint, inspect, insert, select, text, u
 from bezalel.control_contract import Blocked, digest
 from . import spec as specs
 from .storage import registry
-from .tables import data_table, staging_name
+from .tables import data_table, staging_name, text_prefixes
 
 PAYLOAD = Path(__file__).parent / "schema/mysql-v1.sql"
 
@@ -108,12 +108,8 @@ def register(engine, spec, *, runtime_role):
         table.append_constraint(UniqueConstraint(table.c._silver_key, name="silver_key"))
         partition = None
         if spec["partition"]:
-            # Text/blob fields need bounded prefixes for InnoDB's key budget.
-            # The original column predicate still verifies exact values.
-            width = min(191, max(1, (3072 - 32 * len(spec["partition"])) // (4 * len(spec["partition"]))))
-            types = {c["name"]: specs.silver_type(c["type"]) for c in spec["columns"]}
-            lengths = {name: width for name in spec["partition"] if types[name] in {"text", "binary", "json"}}
-            partition = Index("silver_partition", *(table.c[name] for name in spec["partition"]), mysql_length=lengths)
+            partition = Index("silver_partition", *(table.c[name] for name in spec["partition"]),
+                              mysql_length=text_prefixes(spec, spec["partition"]))
         shaped = digest(specs.shape(spec))  # a spec changed only in its links or words keeps its tables
         table.comment = "silver-shape:" + shaped
         for column in table.c:

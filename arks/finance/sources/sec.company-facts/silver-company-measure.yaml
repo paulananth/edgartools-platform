@@ -73,6 +73,8 @@ time:
   event_time: null
 partition:
 - company_key
+indexes:
+- [measure, window_years, fiscal_year]
 load_mode: snapshot
 why: >-
   Stored, built from silver (ticket 39), from the latest-filed line items, and

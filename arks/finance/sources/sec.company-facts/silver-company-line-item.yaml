@@ -138,6 +138,8 @@ time:
   event_time: null
 partition:
 - company_key
+indexes:
+- [line_item, currency, fiscal_year]
 load_mode: snapshot
 why: >-
   Rebuilt whole from company_fact each run, so a new filing replaces a year's

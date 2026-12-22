@@ -31,9 +31,9 @@ set -a; . ~/.config/bezalel/hosted/reader.env; set +a   # the stores folder; nev
 python scripts/db_monitor.py summary   # from this skill's folder
 ```
 
-The script uses a read-only session with a 15 s statement timeout and refuses a superuser. `--database NAME` reads another
-store (statements and table churn are per database; sessions and locks cover the whole instance). `--json` prints one
-object per reading.
+The script uses a read-only session with a 15 s statement timeout and refuses a superuser. `statements` and `tables` are kept
+for each database, so they are read for every one, each under its name; `--database NAME` reads one alone. Every other reading
+covers the whole instance. `--json` prints one object per reading.
 
 ## What to read, in order
 

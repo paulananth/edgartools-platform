@@ -84,6 +84,22 @@ where they differ, it says so.
    vendor calls approximate; whole numbers that may pass 32 bits in a 64-bit integer (`BIGINT`).
 9. **Measure before and after on the same data**: the same queries' plans and times, and that the plan uses the new index.
    Keep the change only if the number moved ([Tune a slow step](#tune-a-slow-step)).
+10. **Declare a silver table's index in its spec** (`indexes`, a list of column lists), never by hand on a store: registering
+    the spec creates it on a table that holds rows, and rebuilds nothing. A candidate the key, the partition or another
+    index already leads with is refused.
+
+### Read a query's time honestly
+
+This platform's own practice, from measuring:
+
+- **A first run reads the disk; the next reads memory.** Compare blocks read beside seconds, and run each variant right after
+  a warming run. A setting or an index that looks faster only because it ran second has changed nothing.
+- **A copy proves a change only when it runs the store's plan.** Compare the copy's plan with the store's first. When they
+  differ, force the store's plan on the copy (turn off the join kinds it did not use), then measure with and without the change.
+- **Measure the write too**: load the whole table with and without the index, twice each in turn.
+- **Read the repeats of a plan step.** A cheap step repeated many times (`loops`) is often the cost, and rows planned far below
+  rows found is why it was chosen.
+- **Say how many questions moved, of how many measured**, never that a store is tuned.
 
 The audit also reports text columns (not identifiers) whose every sampled value is a number or a date. That check is this
 platform's rule, one declared shape per field ([data-profiling](../data-profiling/SKILL.md)), not a vendor's: the vendors'
