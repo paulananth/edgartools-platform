@@ -73,7 +73,8 @@ A rule that does not work is fixed by its owner: [refining-rules](../refining-ru
 
    The exerciser merges the records in every order they can arrive. Where a rule's stated reason makes the order decide, write one case for
    each order (`as_listed`) and quote the reason above it. An order that matters with no reason stated is a finding: count it on the store
-   within one kind, since two kinds may hold one identifier, and take the choice to the operator. These cases join by identifier; a name
+   within one kind, since two kinds may hold one identifier, read the names behind the count
+   ([merging masters](../refining-rules/SKILL.md#change-matching-add-or-tune-a-matching-rule)), and take the choice to the operator. These cases join by identifier; a name
    match is a matching-rule case with `paired`.
 
 ## Completion

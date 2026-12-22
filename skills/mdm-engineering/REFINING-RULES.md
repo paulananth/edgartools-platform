@@ -317,6 +317,21 @@ where the name is unique on both sides:
    name, a conflict in place of incorporation, a name another candidate
    holds) as the adversarial fixture.
 
+**Merging masters that already exist.** Before proposing or building a rule that merges two masters, measure it
+read-only on the store, with the rule's exact tests:
+1. **Compare the source records' own values, in the rule's normalizer**, never the names the masters show. Look
+   identifiers up within the one kind: another kind may hold the same value.
+2. **Count every outcome**: merged, already one, refused by each identifier that takes one value, name differs, no
+   evidence. The outcomes add up to the records read.
+3. **Read a random sample of names from each outcome** before giving the operator the choice. A count cannot show
+   that two masters are two companies; their names can.
+4. **An identifier a filer quotes is evidence, not proof.** A trust files its sponsor's LEI, so the LEI finds the
+   wrong company. Ask for a second, independent agreement such as the name.
+5. **Check what else the other master holds.** The issuer's record may itself sit on the wrong master, by such a
+   quoted value: a merge would then spread the error. Compare with the names of that master's other records too, and
+   expect a harmless difference in spelling (`Ltd` and `Limited`, a state suffix).
+6. **Put every disagreement in front of a data steward**, and never merge across two values of an identifier that takes one.
+
 A rule that asks whether two records state the same time compares them as
 instants, never as text: the Stage stores a record's `effective_at` in UTC
 (`+00:00`), while a Name Matching or a source keeps the provider's spelling (`Z`, an
