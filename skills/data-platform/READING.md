@@ -12,32 +12,6 @@ consumer's work. The extract keeps every structured source field, so each mappin
 
 ## Streamed JSON record projection
 
-### Full-source archive attestation
-
-For native publication verification, `workers.source_attestation.attest_zip`
-uses the same configured stream policy and native readers without retaining
-projected partitions. Declare the raw record and source ordinal columns:
-
-```yaml
-attestation:
-  table: level1
-  record_column: record
-  ordinal_column: source_index
-```
-
-This boundary authenticates a private compressed snapshot, requires one
-unencrypted ZIP member and the pinned exact record count, and checks CRC,
-expanded length and original-source EOF. It hashes every configured raw record,
-including records outside the mastering scope; table selection is removed only
-from a private contract copy. Callbacks produce provisional evidence. A returned
-report is required before committing any callback result.
-
-Publisher authority and XML header references must be authenticated separately.
-A source's publication binding supplies them from its pinned manifest. The generic
-boundary interprets no source fields and grants no identity or binding authority.
-Use `source.read` for Bookkeeping-managed partition publication and verification;
-the callable attestation boundary is not a separate execution profile.
-
 For a captured single-wrapper array, `source.read` can authenticate the entire
 input into a private bounded snapshot, then project each object through the
 ordinary configured engine. Declare `read.stream` and use one execution worker:
@@ -282,7 +256,7 @@ use `join_limit`. Empty output returns text unless `null_if_empty` is true.
 `null_if_empty: true` to return null for an empty result. Both default false.
 Base fields retain their nulls; collision checks still precede omission.
 
-A source's bundled `*-fields.yaml` recipes demonstrate these operations. Freeze
+Freeze
 the entire source extract under the Dataset Contract's `adapter.reading` before
 qualification. The generic record mapper validates all expressions before
 selective evaluation, then evaluates fields and matching at their existing
@@ -1271,9 +1245,7 @@ The sources this repository reads today, and where each rule above is applied.
 
 ### Recipes and contracts
 
-- GLEIF's bundled `*-fields.yaml` recipes demonstrate the joined-text and
-  nullable-object operations; the SEC Company `fields.yaml` recipe demonstrates
-  the `input_fields` boundary.
+- The SEC Company `fields.yaml` recipe demonstrates the `input_fields` boundary.
 - The SEC Company main contract requires an object document and an object
   `addresses` member when present; a business member gives a row only when it is
   an object; its place lookup converts the selected SEC code with Python text
@@ -1341,24 +1313,6 @@ ordinal. It reads every Level 1 record: no scope is given to the read, and the
 Merge Stage decides what each record joins (a record that finds no Company
 waits there). `record` retains typed source fields for MDM interpretation;
 `source_index` is one-based.
-
-The complete archive framing parity result and the captured-sample performance
-measurement do not by themselves prove installed configured projection,
-producer publication, XML parity or complete Company mastering. Complete those
-checks before replacing the active GLEIF runtime or activating source Rules.
-
-
-### The GLEIF member templates
-
-The bundled `sources/gleif/` folder contains `level1`, `relationships` and
-`reporting-exceptions` templates for both `json` and `xml`. Read them through
-`rules.files.load` from the installed `rules.files.ROOT`; copy and pin the
-result before submitting `source.read`. They are qualification templates,
-not activated source Rules. Their selection preserves complete source
-records and original one-based ordinals. Both relationship endpoints must
-belong to the approved scope. Scope selection makes no identity or binding
-decision and does not replace the later MDM checks.
-
 
 ### Whole-publication GLEIF contracts
 

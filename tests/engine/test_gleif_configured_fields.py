@@ -25,7 +25,7 @@ def expected(key, outcome):
 
 
 def project(member, row):
-    config=files.load(files.sources_root() / 'gleif'/f'{member.replace("_","-")}-fields.yaml')
+    config=contract(member)['adapter']['reading']
     # The field projection alone; the contract's record checks have their own tests.
     mapped=config['read']['tables']['mapped']
     mapped.pop('dq_checks',None)
@@ -92,12 +92,6 @@ def test_scalar_and_repeated_parents_match_dictionary_only_traversal(value):
 def test_reserved_text_alias_is_not_a_literal_dictionary_field(value):
     row=raw(); row['Entity']['LegalName']=value
     expected(f'gleif/alias/{value!r}',digest(project('level1',row)))
-
-@pytest.mark.parametrize('member',['level1','relationships','reporting_exceptions'])
-def test_frozen_inline_reading_matches_bundled_recipe(member):
-    configured=files.source('gleif')['dataset_contracts'][f'gleif.{member}.v1']['contract']['adapter']['reading']
-    recipe=files.load(files.sources_root() / 'gleif'/f'{member.replace("_","-")}-fields.yaml')
-    assert digest(configured)==digest(recipe)
 
 @pytest.mark.parametrize('case',['valid','invalid_lei','non_company','bad_name','bad_address','bad_matching'])
 def test_configured_normalization_preserves_assertion_ids_and_deferrals(case):

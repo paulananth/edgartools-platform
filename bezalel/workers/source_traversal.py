@@ -113,18 +113,11 @@ def _compile(contract):
 
 
 class Traversal:
-    """Compile once, then traverse snapshots under one explicit archive policy.
+    """Compile once, then traverse snapshots; the contract may select a ZIP's member. Native engines stay private."""
 
-    ``configured`` permits the contract's member selection; ``whole`` requires
-    a single-member ZIP for full-source attestation. Native engines stay private.
-    """
-
-    def __init__(self, contract, *, archive_policy):
-        if archive_policy not in ("configured", "whole"):
-            raise ValueError("Traversal archive policy is configured or whole")
+    def __init__(self, contract):
         contract = copy.deepcopy(contract)
         self._spec, self._engine, self._header_engine = _compile(contract)
-        self._archive_policy = archive_policy
         self._lookups = contract["read"].get("lookup_sets") or {}
 
     @property
@@ -138,19 +131,12 @@ class Traversal:
         ordinal = spec["ordinal_context"]
         expected_name = spec.get("expected_records_context")
         expected_count = context.get(expected_name) if expected_name is not None else None
-        if self._archive_policy == "whole":
-            if (spec["container"] != "zip" or expected_name is None
-                    or type(expected_count) is not int or not 0 <= expected_count <= spec["max_records"]):
-                raise ValueError("Attestation requires a ZIP and bounded pinned record count")
-            if ordinal is None or ordinal in context:
-                raise ValueError("Attestation generates the configured ordinal context")
-        else:
-            if spec.get("framing") == "xml_records" and self._lookups:
-                raise ValueError("Indexed stream lookup receipts currently require JSON or delimited framing")
-            if ordinal is not None and ordinal in context:
-                raise ValueError("Stream ordinal context is generated, never supplied by a caller")
+        if spec.get("framing") == "xml_records" and self._lookups:
+            raise ValueError("Indexed stream lookup receipts currently require JSON or delimited framing")
+        if ordinal is not None and ordinal in context:
+            raise ValueError("Stream ordinal context is generated, never supplied by a caller")
         self._engine.validate_context({**context, **({ordinal: 1} if ordinal is not None else {})})
-        if self._archive_policy == "configured" and expected_name is not None and (
+        if expected_name is not None and (
                 type(expected_count) is not int or not 0 <= expected_count <= spec["max_records"]):
             raise ValueError("Stream expected record count is outside its declared bound")
         return expected_count
@@ -163,25 +149,21 @@ class Traversal:
         """
         expected_count = self.validate_context(context)
         spec = self._spec
-        whole = self._archive_policy == "whole"
-        if whole and spec.get("framing", "json_array") not in ("json_array", "xml_records"):
-            raise ValueError("Attestation supports JSON or XML framing only")
         with ExitStack() as stack:
             stream = snapshot
             member_size = None
             if spec["container"] == "zip":
                 archive = stack.enter_context(zipfile.ZipFile(snapshot))
                 members = archive.infolist()
-                if not whole and "member" in spec:
+                if "member" in spec:
                     members = [m for m in members if fnmatch.fnmatchcase(m.filename, spec["member"])]
                 if len(members) != 1 or members[0].is_dir() or members[0].flag_bits & 1:
-                    raise ValueError("Source requires one unencrypted ZIP member" if whole else
-                        "Stream ZIP requires exactly one unencrypted file"
-                        + (" matching its member pattern" if "member" in spec else ""))
+                    raise ValueError("Stream ZIP requires exactly one unencrypted file"
+                                     + (" matching its member pattern" if "member" in spec else ""))
                 member_size = members[0].file_size
                 stream = stack.enter_context(archive.open(members[0]))
             arguments = {"max_bytes": sys.maxsize, "max_record": spec["max_record"]}
-            arguments.update(max_records=expected_count if whole else spec["max_records"],
+            arguments.update(max_records=spec["max_records"],
                              context=context, ordinal_context=spec["ordinal_context"], on_reading=on_reading)
             if spec.get("framing") == "delimited":
                 scan = self._engine.stream_delimited(stream, format=spec["delimited"]["format"],
@@ -195,9 +177,7 @@ class Traversal:
                     header_engine=self._header_engine, max_header=spec.get("max_header"),
                     max_depth=spec["max_depth"], **arguments)
             if expected_count is not None and scan["record_count"] != expected_count:
-                raise ValueError("Source record count or expanded length mismatch" if whole else
-                                 "Stream record count differs from pinned context")
+                raise ValueError("Stream record count differs from pinned context")
             if member_size is not None and scan["expanded_bytes"] != member_size:
-                raise ValueError("Source record count or expanded length mismatch" if whole else
-                                 "Stream ZIP expanded length differs from declared member size")
+                raise ValueError("Stream ZIP expanded length differs from declared member size")
         return scan

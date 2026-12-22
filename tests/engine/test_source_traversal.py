@@ -1,12 +1,14 @@
 """Complete traversal evidence through the same interface as both callers."""
 import copy
 import io
+import struct
+import zipfile
 from pathlib import Path
 
 import pytest
 
 from bezalel.rules.source_engine import SourceRejected
-from bezalel.workers import source_attestation, source_read
+from bezalel.workers import source_read
 from bezalel.workers.__main__ import runtime
 from bezalel.workers import source_traversal
 from bezalel.workers.source_traversal import Traversal
@@ -17,7 +19,7 @@ from tests.engine.test_xml_stream_worker import xml_contract, document
 def test_named_json_traversal_returns_complete_evidence_without_mutating_contract():
     rules = contract()
     before = copy.deepcopy(rules)
-    traversal = Traversal(rules, archive_policy="configured")
+    traversal = Traversal(rules)
     payload = b'{"records":[{"n":9007199254740993},{"n":2}]}'
     seen = []
 
@@ -48,7 +50,7 @@ def test_each_configured_framing_returns_evidence_for_plain_and_zip_inputs(frami
     body = zipped({"capture": payload}) if compressed else payload
     found = []
 
-    report = Traversal(rules, archive_policy="configured").scan(
+    report = Traversal(rules).scan(
         io.BytesIO(body), context={}, on_reading=lambda reading, _: found.extend(reading.tables["rows"]))
 
     assert report == {"record_count": 2, "expanded_bytes": len(payload)}
@@ -69,26 +71,35 @@ def test_a_delimited_record_with_no_end_is_refused_before_the_rest_of_the_file_i
     source = Counted(b"n\tname\n10\t" + b"x" * (8 * 1024**2))  # a damaged file: its last record never ends
 
     with pytest.raises(SourceRejected, match="record.* is over"):
-        Traversal(rules, archive_policy="configured").scan(source, context={}, on_reading=lambda *_: None)
+        Traversal(rules).scan(source, context={}, on_reading=lambda *_: None)
     assert source.taken < rules["read"]["stream"]["max_record"] + 1024**2
 
 
-def test_whole_archive_policy_cannot_be_weakened_by_configured_member_selection():
+@pytest.mark.parametrize("fault,refusal", [("crc", SourceRejected), ("expanded_length", (ValueError, zipfile.BadZipFile)),
+                                           ("second_member", ValueError), ("encrypted", ValueError)])
+def test_a_damaged_or_encrypted_zip_is_refused(fault, refusal):
+    payload, buffer = b'{"records":[{"n":1}]}', io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr("data.json", payload)
+        if fault == "second_member":
+            archive.writestr("extra", b"untrusted")
+    raw = bytearray(buffer.getvalue())
+    central = raw.index(b"PK\x01\x02")
+    if fault == "crc":
+        raw = raw.replace(payload, payload.replace(b"1", b"2"), 1)
+    if fault == "expanded_length":
+        struct.pack_into("<I", raw, central + 24, len(payload) + 1)
+    if fault == "encrypted":
+        struct.pack_into("<H", raw, central + 8, 1)
     rules = contract()
-    rules["read"]["context"]["total"] = {"type": "integer"}
-    rules["read"]["stream"].update(container="zip", member="chosen.json", expected_records_context="total")
-    body = zipped({"chosen.json": b'{"records":[{"n":1}]}', "other": b'untrusted'})
-    selected = Traversal(rules, archive_policy="configured").scan(
-        io.BytesIO(body), context={"total": 1}, on_reading=lambda *_: None)
-    assert selected["record_count"] == 1
-    with pytest.raises(ValueError, match="one unencrypted ZIP member"):
-        Traversal(rules, archive_policy="whole").scan(
-            io.BytesIO(body), context={"total": 1}, on_reading=lambda *_: None)
+    rules["read"]["stream"]["container"] = "zip"
+    with pytest.raises(refusal):
+        Traversal(rules).scan(io.BytesIO(raw), context={}, on_reading=lambda *_: None)
 
 
 def test_compiled_traversal_reuses_private_policy_after_caller_mutation():
     rules = contract()
-    traversal = Traversal(rules, archive_policy="configured")
+    traversal = Traversal(rules)
     rules["read"]["stream"]["wrapper"] = "changed"
     traversal.spec["wrapper"] = "also_changed"
     for _ in range(2):
@@ -96,28 +107,17 @@ def test_compiled_traversal_reuses_private_policy_after_caller_mutation():
             "record_count": 0, "expanded_bytes": 14}
 
 
-def test_shared_dispatch_does_not_expand_attestation_format_support():
-    rules = delimited_contract()
-    rules["read"]["context"]["total"] = {"type": "integer"}
-    rules["read"]["stream"]["expected_records_context"] = "total"
-    with pytest.raises(ValueError, match="JSON or XML framing only"):
-        Traversal(rules, archive_policy="whole").scan(
-            io.BytesIO(zipped({"capture": b'n\tname\n1\tx\n'})),
-            context={"total": 1}, on_reading=lambda *_: None)
-
-
 @pytest.mark.parametrize("payload", [b'{"records":[{"n":1}]} trailing', b'{"records":[{"n":1}]'])
 def test_callback_prefix_never_supplies_complete_evidence(payload):
     found = []
     with pytest.raises(SourceRejected):
-        Traversal(contract(), archive_policy="configured").scan(
+        Traversal(contract()).scan(
             io.BytesIO(payload), context={}, on_reading=lambda reading, _: found.append(reading.tables))
     assert found == [{"rows": [{"n": 1, "index": 1}]}]
 
 
-@pytest.mark.parametrize("module", [source_read, source_attestation])
-def test_traversal_byte_changes_alter_each_callers_runtime_fingerprint(monkeypatch, module):
-    before = runtime(module)
+def test_traversal_byte_changes_alter_its_callers_runtime_fingerprint(monkeypatch):
+    before = runtime(source_read)
     changed = Path(source_traversal.__file__)
     read_bytes = Path.read_bytes
 
@@ -126,4 +126,4 @@ def test_traversal_byte_changes_alter_each_callers_runtime_fingerprint(monkeypat
         return data + b"\n# Traversal implementation edit.\n" if path == changed else data
 
     monkeypatch.setattr(Path, "read_bytes", edited)
-    assert runtime(module) != before
+    assert runtime(source_read) != before

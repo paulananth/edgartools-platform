@@ -21,26 +21,6 @@ rules; a full Person acquisition/preparation reader is still separate work.
 The local cohort reconstructs the adapter's raw field names from the pinned
 fixture. It does not implement that reader or certify all Person populations.
 
-## Fresh local qualification
-
-Prepare Docker, the PostgreSQL image and locked dependencies. Use the Docker
-context already configured on the machine:
-
-```bash
-docker pull postgres:16-alpine
-uv sync --frozen --extra s3 --extra mdm
-uv run python scripts/ops/qualify_local_mastering.py \
-  --output-root /tmp/mastering-qualification-<unique-run>
-```
-
-The output directory must be new. The command checks Docker and the image, runs
-architecture and core contracts, then runs PostgreSQL integration. It saves
-logs and JUnit results and checks shell syntax. Each suite has a five-minute
-budget. PostgreSQL skips, missing cases, timeouts and missing prerequisites
-leave `qualified` false. Fixtures use disposable stores and restricted runtime
-roles. For everyday work, run the affected cases locally and let CI run the
-full engine, integration and adapter suites.
-
 ## Database inventory and cleanup
 
 The active stores are separate logical responsibilities:

@@ -395,9 +395,7 @@ Use Data Onboarding's [When a command is missing](../data-onboarding/SKILL.md#wh
   in each record's route digest). Renaming one of these alone leaves stored keys
   that nothing finds, or replays every record. Keep them, list them in the
   ticket, and rename them with the contract change that reloads the store.
-- Issued identifiers: those with an Identifier Contract in a kind file (today `cik`; GLEIF states `lei`). Name-rule proofs:
-  `.scratch/company-mastering/research/08-*` and `12-*`. A proving run:
-  `.scratch/company-mastering/research/27_proving_run.py`.
+- Issued identifiers: those with an Identifier Contract in a kind file (today `cik`; GLEIF states `lei`).
 
 
 ## Keep business catalog meaning aligned
