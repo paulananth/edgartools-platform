@@ -40,14 +40,21 @@ gh() {
 # The Tessl Reviewer's findings, for the agent to weigh: each is a top-level review comment (a reply in its thread is a
 # later round saying it still applies). Printed as path:line, its first line, and the replies in its thread.
 tessl_findings() {
-  local pages found
+  local pages found notice
   pages=$(gh api "repos/{owner}/{repo}/pulls/$pr/comments?per_page=100" --paginate --slurp) || { echo "Tessl findings: could not be read"; return 0; }
   found=$(jq -r --arg who "$TESSL_LOGIN" '
     [add // [] | .[] | select(.user.login == $who)] as $all
     | $all[] | select(.in_reply_to_id == null) | . as $c
     | "\(.path):\(.line // .original_line): \(.body | split("\n")[0] | gsub("\\*\\*"; ""))"
       + " (replies: \([$all[] | select(.in_reply_to_id == $c.id)] | length))"' <<<"$pages") || { echo "Tessl findings: could not be read"; return 0; }
-  echo "Tessl findings: $(grep -c . <<<"$found" || true)"
+  # A run that reviewed nothing (its credits spent, say) leaves no finding, only a notice on the PR: name it, never as no findings.
+  notice=$(gh api "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --paginate --slurp | jq -r --arg who "$TESSL_LOGIN" '
+    [add // [] | .[] | select(.user.login == $who)] | last // empty | .body | split("\n") | map(select(length > 0))
+    | select(.[0] | test("did not review"))
+    | "\(.[0] | gsub("\\*\\*"; "") | rtrimstr(".")): \(.[1] // "" | gsub("\\[(?<t>[^]]*)\\]\\([^)]*\\)"; "\(.t)"))"') \
+    || notice="Tessl's notices could not be read"
+  [[ -n "$notice" ]] && echo "$notice"
+  if [[ -z "$notice" || -n "$found" ]]; then echo "Tessl findings: $(grep -c . <<<"$found" || true)"; fi
   [[ -n "$found" ]] && echo "$found"
   return 0
 }

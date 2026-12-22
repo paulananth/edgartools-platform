@@ -58,6 +58,7 @@ case "$*" in
     if [[ -n "${COMMENTS_FAIL_ONCE:-}" && ! -e "$state/comments_failed" ]]; then
       touch "$state/comments_failed"; echo '[[{"id": 1'; exit 1; fi  # one page out, then the read fails
     pages "$@" < "$state/comments.json" ;;
+  *"/issues/"*"/comments"*) pages "$@" < "$state/notices.json" ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 """
@@ -70,7 +71,8 @@ def watch(tmp_path, wait_seconds, **more):
     (bin_dir / "gh").chmod(0o755)
     (bin_dir / "date").write_text('#!/bin/sh\necho $(( 1000000 + $(cat "$GH_STATE/clock" 2>/dev/null || echo 0) ))\n')
     (bin_dir / "date").chmod(0o755)
-    (tmp_path / "comments.json").write_text(json.dumps(PAGES))
+    (tmp_path / "comments.json").write_text(json.dumps(more.pop("pages", PAGES)))
+    (tmp_path / "notices.json").write_text(json.dumps(more.pop("notices", [[]])))
     env = os.environ | {"PATH": f"{bin_dir}:{os.environ['PATH']}", "GH_STATE": str(tmp_path), "MERGE_POLL_SECONDS": "0",
                         "TESSL_WAIT_SECONDS": str(wait_seconds), **{key: str(value) for key, value in more.items()}}
     return subprocess.run(["bash", str(SCRIPT), "4242", "1"], env=env, capture_output=True, text=True, timeout=60)
@@ -118,6 +120,28 @@ def test_a_read_that_fails_after_a_page_is_retried_and_only_the_retry_is_read(tm
     result = watch(tmp_path, wait_seconds=900, COMMENTS_FAIL_ONCE=1)
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines()[-3:] == [
+        "Tessl findings: 2",
+        "ward.py:12: Major · Should fix · A discharge skips the ward (replies: 1)",
+        "SKILL.md:4: Minor · Advisory · A heading names no ward (replies: 0)"]
+
+
+# Tessl's notice when it ran and reviewed nothing, as an issue comment, after an earlier notice and a person's comment.
+NOTICE = {"user": {"login": "tessl-reviewer[bot]"},
+          "body": "**Tessl did not review this pull request.**\n\nThe ward has run out of credits. [Get more](https://example.invalid)."}
+
+
+def test_a_tessl_run_that_reviewed_nothing_is_named_never_counted_as_no_findings(tmp_path):
+    notices = [[{"user": {"login": "a-person"}, "body": "**Tessl did not review this pull request.**"}, NOTICE]]
+    result = watch(tmp_path, wait_seconds=900, pages=[[]], notices=notices)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == "Tessl did not review this pull request: The ward has run out of credits. Get more."
+    assert "Tessl findings" not in result.stdout
+
+
+def test_findings_are_still_printed_beside_a_later_notice(tmp_path):
+    result = watch(tmp_path, wait_seconds=900, notices=[[NOTICE]])
+    assert result.stdout.splitlines()[-4:] == [
+        "Tessl did not review this pull request: The ward has run out of credits. Get more.",
         "Tessl findings: 2",
         "ward.py:12: Major · Should fix · A discharge skips the ward (replies: 1)",
         "SKILL.md:4: Minor · Advisory · A heading names no ward (replies: 0)"]
