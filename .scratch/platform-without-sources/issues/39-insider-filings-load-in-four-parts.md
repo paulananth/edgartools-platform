@@ -20,6 +20,10 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   to the catalog, which the next bundle's overwrote and the finished load sends again. From the logs of 2026-12-17, a silver bundle (8
   results) lost about 100 s, an insider bundle (2) about 50 s, a symbols bundle (0) about 5 s. A run keeps its counts and
   sends nothing; its report reads its own source (0.03 s for sec.ownership). `test_load_quality_results.py`, 13 passed
+- [x] Reviews (`reviewer`, three axes, both commits) answered (2026-12-22 18:54 ET): GoF leave it; Spec: every folder in one part; a rule of a shared silver
+  table is not in a run's report, and no source may land one (`changed_files._tables` refuses it); one stale sentence corrected
+- [x] One insider filing held in two folders counts once (2026-12-22 18:54 ET): the reader is given the filing's content and no file name, and the tables'
+  primary keys are the accession number with the owner or the line (`silver-owner.yaml`, `silver-line.yaml`)
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
   at once, and each step's total under 4 hours
 - [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's
