@@ -55,7 +55,7 @@ def test_the_links_build_reads_the_same_links_from_the_cut_records_as_from_whole
         monkeypatch.setattr(type(db), "linked_select", stores.Store.linked_select)
         (whole,) = [body for _, body in db.linked_records()]
         assert len(cut) < len(whole) / 2 and json.loads(cut)["relationships"] == [link]
-        edges, waiting = links.calculate(db, POLICY, AS_OF, [])
+        edges, waiting = links.calculate(db, POLICY, AS_OF)
         monkeypatch.undo()
-        again, again_waiting = links.calculate(db, POLICY, AS_OF, [])
+        again, again_waiting = links.calculate(db, POLICY, AS_OF)
         assert edges == again and waiting == again_waiting and len(edges) == 1

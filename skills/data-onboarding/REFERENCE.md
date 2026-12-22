@@ -232,7 +232,7 @@ properties:
   one_parent: true             # optional, a hierarchy: one parent at a time per scope
   ultimate_parent: accounting-chain-v2   # optional, a hierarchy: derive each record's ultimate parent
   ultimate_type: <TYPE_NAME>   # with ultimate_parent: the declared type it is written as
-  keeps_start: true            # optional, no hierarchy: a link keeps its first start
+  keeps_start: true            # optional, no hierarchy: a link several records state starts at the earliest
   ends_parent_links: true      # optional, no hierarchy: a succession ends the ceased entity's parent links
 ```
 

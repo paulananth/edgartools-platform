@@ -170,8 +170,8 @@ def test_a_snapshot_delivery_of_some_companies_removes_the_others(silver_store):
     assert whole > 1 and left == 1
 
 
-def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, monkeypatch):
-    """`silver links`: the table built whole from the stored records, each build given the last one's links."""
+def test_links_land_as_one_row_a_period_and_a_second_build_leaves_the_same_row(postgres, monkeypatch):
+    """`silver links`: the table built whole from the stored records, each time."""
     from bezalel.mastering import links, store as stores
 
     admin, _ = postgres
@@ -179,10 +179,8 @@ def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, 
             "evidence": [{"assertion_id": "c"}], "periods": [{"valid_from": "2026-03-01T00:00:00+00:00",
                                                               "valid_from_basis": "observed", "valid_to": None,
                                                               "properties": {}}]}
-    seen = []
 
-    def portions(db, policy, as_of, last, spool, *, report):
-        seen.append(list(last))
+    def portions(db, policy, as_of, spool, *, report):
         yield [edge], {"no_master": 2}
 
     with silver_database(admin) as (owner, runtime):
@@ -202,10 +200,10 @@ def test_links_land_as_one_row_a_period_and_a_second_build_keeps_them(postgres, 
         links.build(runtime, MasterPolicy(), "invented", "2026-11-06T00:00:00+00:00")
         assert first == {"table": "relationship", "links": 1, "rows": 1, "bindings": 0, "set_aside": 0,
                          "waiting": {"no_master": 2}}
-        assert seen[0] == [] and [(r["relationship_id"], r["valid_from_basis"]) for r in seen[1]] == [("invented", "observed")]
         with runtime.connect() as conn:
+            rows = [tuple(r) for r in conn.execute(text("SELECT relationship_id, valid_from_basis FROM silver.relationship"))]
             evidence = [tuple(r) for r in conn.execute(text("SELECT relationship_id, assertion_id FROM silver.relationship_evidence"))]
-        assert evidence == [("invented", "c")]
+        assert rows == [("invented", "observed")] and evidence == [("invented", "c")]
 
 
 def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full_one_is_never_emptied(postgres, monkeypatch):
@@ -223,7 +221,7 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
         for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "set-aside"):
             silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
         stores.install(owner, runtime_role=RUNTIME)
-        monkeypatch.setattr(links, "portions", lambda db, policy, as_of, last, spool, *, report: iter([(list(made), {"unresolved_endpoint": 1})]))
+        monkeypatch.setattr(links, "portions", lambda db, policy, as_of, spool, *, report: iter([(list(made), {"unresolved_endpoint": 1})]))
         monkeypatch.setattr(stores, "open_store", lambda engine: Master2())
         monkeypatch.setattr("bezalel.rules.registry.engine", lambda: Rules())
         monkeypatch.setattr("bezalel.rules.registry.policy", lambda conn, digest: {"relationships": {}})
@@ -253,7 +251,7 @@ def test_a_links_build_whose_inputs_and_tables_are_unchanged_does_nothing_and_an
                                                               "properties": {}}]}
     calculated = []
 
-    def portions(db, policy, as_of, last, spool, *, report):
+    def portions(db, policy, as_of, spool, *, report):
         calculated.append(as_of)
         yield [edge], {"no_master": 2}
 
