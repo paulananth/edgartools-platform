@@ -5,11 +5,12 @@
 //! a new rule of another source, or a section the source never reads, processes none of its files again (operator,
 //! 2026-12-13: "unless the rule again is included in other fingerprints that is also a bad design"). The slice holds,
 //! per identity kind that has a rule of the source:
-//! - the kind's own settings (its field defaults, normalizers and the shared lists its rules take), and
+//! - the kind's own settings (its normalizers, the shared lists its rules take, and its field defaults, whose ranking
+//!   of sources stops at the source: one ranked below it never wins over its values), and
 //! - the source's rules, with their activations, and
-//! - the identifier contracts those rules search or that name the source as an issuer.
+//! - the identifier contracts those rules search or that name the source as an issuer, each naming no other issuer.
 //!
-//! No other section of the policy is in it. A reference pin joins the identity as a shared input where the source's
+//! No other section of the policy is in it, nor the kind's version, which is a label. A reference pin joins the identity as a shared input where the source's
 //! rules or the engine catalog name it (`changed_files.read_inputs`).
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -29,6 +30,26 @@ fn names_source(contract: &Value, source: &str) -> bool {
         .get("sources")
         .and_then(Value::as_array)
         .is_some_and(|sources| sources.iter().any(|s| s.as_str() == Some(source)))
+}
+
+/// The field defaults with their ranking of sources cut after `source`; whole when it does not rank the source.
+fn ranked_to(defaults: &Value, source: &str) -> Value {
+    let mut out = defaults.clone();
+    if let Some(sources) = out.get_mut("sources").and_then(Value::as_array_mut) {
+        if let Some(rank) = sources.iter().position(|s| s.as_str() == Some(source)) {
+            sources.truncate(rank + 1);
+        }
+    }
+    out
+}
+
+/// The identifier contract with, of its issuers, only `source`.
+fn issued_by(contract: &Value, source: &str) -> Value {
+    let mut out = contract.clone();
+    if let Some(sources) = out.get_mut("sources").and_then(Value::as_array_mut) {
+        sources.retain(|s| s.as_str() == Some(source));
+    }
+    out
 }
 
 /// The slice of `policy` for the files of dataset `source` (a Dataset Contract code such as `openfigi.security.v4`).
@@ -59,8 +80,14 @@ pub fn source_policy_slice(policy: &Value, source: &str) -> Value {
         let searched: BTreeSet<String> = rules.iter().flat_map(namespaces_of).collect();
         let mut part = Map::new();
         for (key, value) in block.as_object().into_iter().flatten() {
-            if key != "rules" && key != "identifiers" {
-                part.insert(key.clone(), value.clone());
+            match key.as_str() {
+                "rules" | "identifiers" | "version" => {}
+                "defaults" => {
+                    part.insert(key.clone(), ranked_to(value, source));
+                }
+                _ => {
+                    part.insert(key.clone(), value.clone());
+                }
             }
         }
         let contracts: Map<String, Value> = block
@@ -71,7 +98,7 @@ pub fn source_policy_slice(policy: &Value, source: &str) -> Value {
             .filter(|(namespace, contract)| {
                 searched.contains(*namespace) || names_source(contract, source)
             })
-            .map(|(namespace, contract)| (namespace.clone(), contract.clone()))
+            .map(|(namespace, contract)| (namespace.clone(), issued_by(contract, source)))
             .collect();
         part.insert("identifiers".into(), Value::Object(contracts));
         for rule in &rules {
@@ -199,6 +226,26 @@ mod tests {
         let mut defaults = policy();
         defaults["kinds"]["security"]["defaults"]["sources"] = json!(["beta", "alpha"]);
         assert_ne!(digest(&defaults, "alpha"), before); // the kind's field defaults
+    }
+
+    #[test]
+    fn a_new_source_ranked_below_moves_no_source_above_it_and_neither_does_the_kinds_version() {
+        let mut changed = policy();
+        let security = &mut changed["kinds"]["security"];
+        security["version"] = json!("security-v2");
+        security["defaults"]["sources"] = json!(["alpha", "beta", "delta"]);
+        security["identifiers"]["code"]["sources"] = json!(["alpha", "beta", "delta"]);
+        for source in ["alpha", "beta", "gamma"] {
+            assert_eq!(digest(&changed, source), digest(&policy(), source), "a new source moved {source}");
+        }
+    }
+
+    #[test]
+    fn a_source_that_stops_issuing_an_identifier_changes_its_identity() {
+        let mut changed = policy();
+        changed["kinds"]["security"]["identifiers"]["code"]["sources"] = json!(["beta"]);
+        assert_ne!(digest(&changed, "alpha"), digest(&policy(), "alpha"));
+        assert_eq!(digest(&changed, "beta"), digest(&policy(), "beta"));
     }
 
     #[test]

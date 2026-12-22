@@ -3,12 +3,13 @@
 The Change Journal decides per file, never per field: a file is identical,
 and skipped, when the journal already records that this source processed
 this file key with this content hash under the same processing identity.
-The processing identity is the digest of the source's rules version (its
-reading, Dataset Contract and the part of the policy that acts on it) and every shared input the run reads,
-so a change to any of them processes every file again (operator,
-2026-10-13: "Rules + shared inputs"). A forced run processes every file and
-says so (`--all`). Recording happens in the run's last step,
-`journal.record`, once its merge is verified.
+The processing identity is the digest of what the run's target reads its files
+under and nothing else: its steps, the contracts they read with, the Dataset
+Contract it prepares, the tables it lands, its part of the policy and every
+shared input (`rules_read`, `read_inputs`). A change to any of them processes
+that target's files again; a change to anything else processes none. A forced
+run processes every file and says so (`--all`). Recording happens in the run's
+last step, `journal.record`, once its merge is verified.
 """
 
 from __future__ import annotations
@@ -23,12 +24,9 @@ EVENT_TYPE = "file.processed"
 
 
 def identity(rules, policy: str, shared: list[dict] | None = None) -> str:
-    """The processing identity: the rules a run reads files under (the
-    source's readings and Dataset Contracts, as their documents), the digest of
-    the part of the merge policy that acts on the source (`source_policy_digest`:
-    its rules, their identifier contracts and the kind's field defaults, so a rule
-    of another source does not process these files again), and every shared input
-    by name and sha256 (a name count, the engine catalog, a reference pin its rules name: `read_inputs`)."""
+    """The processing identity: the rules a target's files are read under (`rules_read`), the digest of the part of
+    the merge policy that acts on its dataset (`source_policy_digest`), and every shared input by name and sha256
+    (`read_inputs`, a run fact, a run file)."""
     return digest({"rules": rules, "policy": policy,
                    "shared": sorted((s["name"], s["sha256"]) for s in shared or [])})
 
@@ -43,17 +41,35 @@ def _strings(value) -> set[str]:
     return set()
 
 
-def read_inputs(rules, policy: dict, catalog: dict, dataset: str = "") -> list[dict]:
-    """The shared inputs a source's files are merged under beyond its rules and its slice of the policy: the engine
-    catalog the Merge Stage reads, and each reference pin, by its name or its code set, that the source's rules, the
-    kinds its matching rules act in or the catalog name (a pin no one names moves no identity)."""
-    kinds = [kind for kind in (policy.get("kinds") or {}).values()
-             if any(rule.get("source") == dataset for rule in kind.get("rules") or [])]
-    named = _strings(rules) | _strings(kinds) | _strings(catalog)
+# The engine's settings no load reads: its label and the two lookups over finished masters. A section added later counts
+# until it is listed here: one file read twice costs time, one skipped in silence costs the data.
+NOT_MERGED = frozenset({"version", "master_search", "detail_lookups"})
+PAIRING = frozenset({"pair_passes", "pair_comparisons", "default_pair_comparison"})
+
+
+def _settings(catalog: dict, kinds: dict) -> dict:
+    """The engine's settings a merge into `kinds` reads; those that pair records by name, only where a comparison
+    applies to one of the kinds."""
+    paired = any(comparison.get("eligibility_kind") in kinds for comparison in (catalog.get("pair_comparisons") or {}).values())
+    return {name: value for name, value in catalog.items()
+            if name not in NOT_MERGED and (paired or name not in PAIRING)}
+
+
+def read_inputs(rules, policy: dict, catalog: dict, dataset: str = "", *, types: dict | None = None) -> list[dict]:
+    """The shared inputs a target's files are processed under beyond its rules and its slice of the policy: the engine
+    settings its merge reads (none for a target that merges nothing), and each reference pin (by its name or its code
+    set) and declared identifier type (by its name) that its rules, the kinds its matching rules act in or those
+    settings name. One no one names moves no identity."""
+    kinds = {name: kind for name, kind in (policy.get("kinds") or {}).items()
+             if any(rule.get("source") == dataset for rule in kind.get("rules") or [])} if dataset else {}
+    settings = _settings(catalog, kinds) if dataset else {}
+    named = _strings(rules) | _strings(kinds) | _strings(settings)
     pins = policy.get("reference_pins") or {}
-    return [{"name": "catalog", "sha256": digest(catalog)},
+    return [*([{"name": "catalog", "sha256": digest(settings)}] if dataset else []),
             *({"name": f"pin:{name}", "sha256": pin["sha256"]} for name, pin in sorted(pins.items())
-              if name in named or pin.get("code_set") in named)]
+              if name in named or pin.get("code_set") in named),
+            *({"name": f"identifier:{name}", "sha256": digest({k: v for k, v in body.items() if k != "description"})}
+              for name, body in sorted((types or {}).items()) if name in named)]
 
 
 KEY_BYTES = 2048  # the journal's bound on an event key
@@ -68,46 +84,56 @@ def event_key(source: str, processing: str, key: str, sha256: str) -> str:
     return found
 
 
-# `delivered` says where a run fact's value is read from; the identity holds the value itself.
-HOW_HELD = frozenset({"grain", "lease_seconds", "heartbeat_seconds", "delivered"})
-# What a feed says about fetching its files (the provider, its URLs, the request and what a complete answer holds) and the
-# capture file: how files come in, not how a load reads them. Changing one processes no file again.
-HOW_FETCHED = frozenset({"provider", "url_prefixes", "capabilities", "completeness", "page_completeness",
-                         "authorizations", "secret_header"})
-CAPTURE = "capture.yaml"
+# The sections of a contract a reader takes its rows by, and those it does not: a bound on the work refuses a file or
+# lets it pass, and a refused file is recorded nowhere.
+READ_SECTIONS = frozenset({"read", "attestation", "combine", "reduce"})
+UNREAD_SECTIONS = frozenset({"execution", "source"})
+# What a Dataset Contract says about its data in words.
+CONTRACT_WORDS = frozenset({"provider", "family", "record_key", "publication_key", "effective_time", "semantics",
+                            "completeness", "publication_families"})
+# How Bookkeeping holds a step's work, not what the work writes.
+HOW_HELD = frozenset({"key", "leases", "checks"})
+# A derived table's build names what it rebuilds when it is registered, and a record of the files read changes no row.
+WRITES_NO_ROW_OF_A_FILE = frozenset({"silver.derive", "journal.record"})
 
 
-def source_rules(source: str) -> dict:
-    """The source's rules version: every rules file in its folder, by name. A target is taken as the
-    steps it gives (never its grain) and a rules file without what its pass reads (the steps hold that), so writing the same
-    steps another way processes no file again."""
+def _step(step: dict) -> dict:
+    """A step without how its work is held or how large a slice of the files each unit takes."""
+    return {name: value for name, value in step.items()
+            if name not in HOW_HELD and not (name == "units" and isinstance(value, dict) and "slices" in value)}
+
+
+def _contract(name: str, body: dict) -> dict:
+    """What a reader takes of a contract. `source.yaml` holds the source's other sections too; any other rules file
+    holds only sections placed here, so a new one is never left out in silence."""
+    if name.rsplit("/", 1)[-1] != "source.yaml" and (unknown := set(body) - READ_SECTIONS - UNREAD_SECTIONS):
+        raise ValueError(f"Contract {name} holds {sorted(unknown)}: say in changed_files whether a reader takes it")
+    return {section: value for section, value in body.items() if section in READ_SECTIONS}
+
+
+def _tables(source: str, names: set[str]) -> dict:
+    """The spec of each table a target lands, as a landing reads it, from the source's folder."""
     from bezalel.rules import files as rules_files
-    from bezalel.rules.shape import expand_source
-    from bezalel.silver_writer.spec import without_indexes
+    from bezalel.silver_writer.spec import landed
 
-    folder = rules_files.sources_root() / source
-    found = {path.name: expand_source(rules_files.contract(path), folder) for path in sorted(folder.glob("*.yaml"))
-             # a source's part of the merge policy counts through the policy's slice for the source (`identity`)
-             if path.name not in (rules_files.INPUTS, CAPTURE, rules_files.SOURCE_POLICY)}
-    # An index finds a silver table's rows and decides none of them.
-    found = {name: without_indexes(body) if name.startswith("silver-") else body for name, body in found.items()}
-    if isinstance(found.get("source.yaml"), dict):  # the owner is the catalog's: no load reads it
-        found["source.yaml"] = {key: value for key, value in found["source.yaml"].items() if key != "owner"}
-    body = found.get("source.yaml") or {}
-    feeds = (body.get("acquisition") or {}).get("feeds") if isinstance(body, dict) else None
-    if isinstance(feeds, dict):
-        found["source.yaml"] = {**body, "acquisition": {**body["acquisition"], "feeds": {
-            name: {key: value for key, value in feed.items() if key not in HOW_FETCHED} if isinstance(feed, dict) else feed
-            for name, feed in feeds.items()}}}
-    # A target's grain, and what only a target held by the unit reads, say how much of its work Bookkeeping holds,
-    # not what the work writes: changing one processes no file again.
-    targets = ((found.get("source.yaml") or {}).get("bookkeeping") or {}).get("targets") or {}
-    if any(HOW_HELD & set(target) for target in targets.values()):
-        body = found["source.yaml"]
-        found["source.yaml"] = {**body, "bookkeeping": {**body["bookkeeping"], "targets": {
-            name: {key: value for key, value in target.items() if key not in HOW_HELD}
-            for name, target in targets.items()}}}
+    specs = (rules_files.load(path) for path in sorted((rules_files.sources_root() / source).glob("silver-*.yaml"))) if names else ()
+    found = {spec["table"]: landed(spec) for spec in specs if spec["table"] in names}
+    if missing := names - set(found):
+        raise ValueError(f"Source {source} holds no silver table spec for {sorted(missing)}, which its target lands")
     return found
+
+
+def rules_read(source: str, steps: list[dict], contracts: dict, reading: dict, dataset: str = "") -> dict:
+    """The rules one target's files are processed under: its steps, each contract they read with (`contracts`, by
+    name), the Dataset Contract it prepares (`reading` is the source's document, quality rules included) and the
+    tables it lands. The source's other targets, datasets and tables, and every word about them, are no part of it."""
+    steps = [step for step in steps if step["operation"] not in WRITES_NO_ROW_OF_A_FILE]
+    contract = reading["dataset_contracts"][dataset]["contract"] if dataset else {}
+    return {"steps": [_step(step) for step in steps],
+            "contracts": {name: _contract(name, body) for name, body in contracts.items()},
+            "dataset": {name: value for name, value in contract.items() if name not in CONTRACT_WORDS},
+            "tables": _tables(source, {step["input"]["keys"]["silver"] for step in steps
+                                       if step["operation"] == "silver.land"})}
 
 
 def unprocessed(journal, source: str, processing: str, files: list[tuple[str, str]]) -> list[str]:

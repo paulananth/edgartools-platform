@@ -5,7 +5,7 @@ formed (`units`) and what each unit's input names (`input`); this one writer
 turns that into the version-2 input manifest Bookkeeping runs, so a source
 needs no writer of its own. It checks a bundle of captured documents against
 the capture's receipts, names only those the Change Journal does not record
-as processed under this source's rules (ticket 22; `force` names every one),
+as processed under what the target reads (ticket 22; `force` names every one),
 and freezes every unit's input. Each step by its operation:
 
 - `source.read`: the bundle's documents, cut by `units` and read with the
@@ -320,12 +320,9 @@ def write_manifest(
         if found != capture_properties[match["to"]]:
             raise Conflict(f"The run file {match['file']} did not count this capture's documents "
                            f"({match['path']} differs from the capture's {match['to']})")
-    # Another source's reading a step runs with is part of what a file is processed under, and so is
-    # every other run's output a combine reads.
+    # Every other run's output a combine reads is part of what a file is processed under.
     # The target too: two targets over the same files (a source's two Dataset Contracts) each process them.
     shared = [{"name": f"target:{target}", "sha256": digest(target)},
-              *({"name": f"contract:{name}", "sha256": digest(body)} for name, body in sorted(contracts.items())
-                if "/" in name),
               *({"name": f"file:{name}", "sha256": digest(_projected(name, value, declared["projections"]))}
                 for name, value in sorted(loaded.items())),
               *({"name": f"fact:{name}", "sha256": digest(value)} for name, value in sorted(facts.items()))]
@@ -371,14 +368,17 @@ def write_manifest(
     policy = digest(rules_files.policy())
     shared = [*shared, *({"name": f"always:{key}", "sha256": raw_capture.document(folder, receipts, key)["sha256"]}
                          for key in sorted(always))]
-    # The identity holds the part of the policy that acts on this source's files, so another source's rule change does
-    # not process them again (operator, 2026-11-10: "Change journal must work"); the run keeps the whole policy digest.
+    # The identity holds what this target reads, so a change to another target, dataset or source does not process its
+    # files again (operator, 2026-12-22: "Source should read only its rules nothing more than required"); the run keeps
+    # the whole policy digest.
     from bezalel.mdm.catalog import CATALOG
 
-    rules_of, whole = changed_files.source_rules(source), rules_files.policy()
+    whole = rules_files.policy()
+    rules_of = changed_files.rules_read(source, steps, contracts, reading, dataset or "")
     processing = changed_files.identity(  # a silver-only target has no dataset: an empty slice
         rules_of, source_policy_digest(whole, dataset or ""),
-        [*shared, *changed_files.read_inputs(rules_of, whole, CATALOG, dataset or "")])
+        [*shared, *changed_files.read_inputs(rules_of, whole, CATALOG, dataset or "",
+                                               types=rules_files.identifiers())])
     fresh = set(changed_files.select(source, processing, files, force=force, ledger=journal))
     listed = len(keys)
     keys = [key for key in keys if key in fresh or any(o in fresh for o, _ in paired[key])]

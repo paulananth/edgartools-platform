@@ -196,6 +196,19 @@ def without_indexes(spec: dict) -> dict:
     return {name: value for name, value in spec.items() if name != "indexes"}
 
 
+# What a landing never reads of a spec: its words, its review, its indexes, and how a query finds a row's master.
+NOT_LANDED = frozenset({"why", "definition", "grain", "dq_review", "indexes", "links", "master_columns", "master_through",
+                        "holds_no_master"})
+
+
+def landed(spec: dict) -> dict:
+    """What a landing writes the table by: its columns' shape, key, load mode and checks, without a word about them."""
+    return {**{name: value for name, value in spec.items() if name not in NOT_LANDED},
+            "columns": [{name: column[name] for name in COLUMN_SHAPE} for column in spec["columns"]],
+            "dq_checks": [{name: value for name, value in check.items() if name != "why"}
+                          for check in spec.get("dq_checks") or []]}
+
+
 def describe_link(link: dict) -> str:
     """How a link finds its master, in words: the record key of a Dataset Contract, or an identifier."""
     kinds = " or ".join(link["kinds"])

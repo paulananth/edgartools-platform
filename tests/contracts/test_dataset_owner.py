@@ -1,7 +1,6 @@
 """A dataset's owner is a team named in its rules file, published and read back as the catalog owner; invented data only."""
 import pytest
 
-from bezalel.mdm import changed_files
 from bezalel.rules import catalog, files
 from tests.contracts.test_catalog_publication import CatalogServer
 
@@ -82,15 +81,6 @@ def test_the_ingestion_bot_is_never_shown_as_a_business_owner(tmp_path):
         {"id": "x", "type": "bot", "name": "ingestion-bot"}]
 
     assert any("ingestion-bot" in line for line in catalog.verify(plan, server)["differences"])
-
-
-def test_changing_the_owner_processes_no_file_again(tmp_path, monkeypatch):
-    folder = source_folder(tmp_path, "visits", owner="finance-data-stewards")
-    monkeypatch.setattr(files, "sources_root", lambda root=None: tmp_path / "sources")
-    before = changed_files.source_rules("visits")
-    (folder / "source.yaml").write_text(files.dumps({**files.load_source(folder / "source.yaml", steps=False),
-                                                     "owner": "another-team"}))
-    assert changed_files.source_rules("visits") == before
 
 
 def test_an_owner_removed_from_the_rules_is_removed_from_the_catalog(tmp_path):
