@@ -519,16 +519,6 @@ class Store:
                                             profiles[entity])
                 for entity, *values, text in rows}
 
-    def changes(self, since: int, after: str = "", limit: int = 1000) -> list[tuple]:
-        """One page of what changed after a reader's checkpoint: (file, master id, body)."""
-        page = (f"select changed_file,entity_id,{','.join(master_row.COLUMNS)},body from mastering_master where {{}} "
-                "order by changed_file,entity_id limit %s")
-        rows = self.rows(page.format("changed_file=%s and entity_id>%s"), [since, after, limit]) if after else []
-        if len(rows) < limit:
-            rows += self.rows(page.format("changed_file>%s"), [since, limit - len(rows)])
-        bodies = self.assembled([row[1:] for row in rows])
-        return [(row[0], row[1], json.dumps(bodies[row[1]])) for row in rows]
-
     linked_select = "select subject,body from mastering_record where body like %s"
 
     def linked_records(self):

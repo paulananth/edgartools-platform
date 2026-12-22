@@ -60,24 +60,13 @@ master entities. Use the packaged
 
 Onboarding/refining-rules maps lookup-only namespaces through the Dataset
 Contract's `adapter.cross_references` and, where required, `adapter.cross_reference_formats`,
-separately from `identifiers`. MDM engineering owns their storage, indexed
-retrieval, provenance and per-engine integration; data-operations applies the
-qualified migration. Retain cross-references with the source readings and
-derive their current lookup from that authority, without a second write path.
+separately from `identifiers`. A cross-reference is kept on the source record
+and shown with the master it bound to; it joins nothing, and no master is found
+by it: a master is found by an identifier (`mastering_identifier`), and by name
+through AutoOntology. An id a question must find masters by is an identifier.
 
-The governed reader resolves cross-references through indexed source-record
-references and their retained readings. A lookup preserves the source and record,
-reading/batch provenance, original bound master and current canonical master.
-Waiting records can be found with no bound master. Preserve multiple records
-sharing one lookup value; that equality alone joins nothing. A retired native
-routine or view is not a normal reader interface.
-
-For each selected engine and affected contract, prove mapping/formatting,
-indexed lookup, waiting/unbound results, canonical lookup after a merge,
-correction/retirement behavior under its publication contract, retained
-provenance, migration/grants and unchanged replay. Verify changes commit with
-the owning MDM readings and identity state. Storing an opaque field or passing
-another engine's tests does not qualify native cross-reference retrieval.
+For each affected contract, prove the mapping and formatting, that the master
+shows the value with its source, and that an unchanged replay changes nothing.
 When inputs carry no cross-references, record the profiling evidence for that
 scope instead of inventing a mapping or silently omitting the check.
 

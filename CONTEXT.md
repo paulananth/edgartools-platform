@@ -410,7 +410,7 @@ The service identity that provisions Snowflake service users and manages their r
 
 **Managed Mirror**:
 The one Snowflake copy of the data database's final tables (MDM, RDM and silver, as the schemas `MDM`, `RDM` and `SILVER`), kept current by Snowflake at its refresh interval. It carries only the tables the mirror record lists, and Snowflake owns its writes. Init makes it once the tables exist, before any load; a store reset removes it, and the next init makes it again.
-_Avoid_: A copy written by the platform's own code, a mirror per store, mirroring working tables (the merge stage, reviews, lookups)
+_Avoid_: A copy written by the platform's own code, a mirror per store, mirroring working tables (the merge stage, reviews)
 
 **Mirror Refresh**:
 The loader operation that applies pending changes to the tables in an existing managed mirror after a successful load.

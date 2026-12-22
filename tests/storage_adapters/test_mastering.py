@@ -78,10 +78,10 @@ def test_identical_records_again_change_no_master(database_factory):
         merge.merge_file(db, COMPANY, batch)
         before = masters(db)
         assert merge.merge_file(db, COMPANY, batch)["skipped"]
-        checkpoint = db.last_file()
+        reached = db.last_file()
         merge.merge_file(db, COMPANY, batch, again=True)
         assert masters(db) == before
-        assert db.changes(checkpoint) == []
+        assert db.last_file() == reached
 
 
 def test_the_same_records_under_other_rules_are_merged_again_and_under_the_same_rules_are_not(database_factory):
@@ -202,17 +202,13 @@ def test_a_steward_override_changes_one_field_and_a_revoke_returns_it(database_f
         assert next(iter(live(db).values()))["fields"]["name"]["value"] == before
 
 
-def test_a_reader_stays_in_step_by_asking_what_changed(database_factory):
+def test_a_changed_master_carries_a_later_number_and_the_others_keep_theirs(database_factory):
     with opened(database_factory) as db:
-        merge.merge_file(db, COMPANY, [record(SEC, "1", cik="0000000017")])
-        copy, checkpoint = {}, 0
-        for file_no, entity, body in db.changes(0):
-            copy[entity], checkpoint = body, file_no
-        merge.merge_file(db, COMPANY, [record(SEC, "2", cik="0000000018")])
-        for _, entity, body in db.changes(checkpoint):
-            copy[entity] = body
-        db.commit()
-        assert {entity: json.loads(body) for entity, body in copy.items()} == masters(db)
+        merge.merge_file(db, COMPANY, [record(SEC, "1", cik="0000000017"), record(SEC, "2", cik="0000000018")])
+        ids = reads.master_ids(db, SEC, {"1", "2"})
+        first = db.last_file()
+        merge.merge_file(db, COMPANY, [record(SEC, "3", fields={"name": "INVENTED CRUCIBLE"}, cik="0000000018")])
+        assert db.master_file(ids["1"]) == first < db.master_file(ids["2"]) == db.last_file()
 
 
 def test_a_reader_finds_a_master_by_source_key_by_identifier_and_after_a_merge(database_factory):
@@ -367,7 +363,6 @@ def test_a_merge_of_another_kind_runs_beside_one_in_flight_and_a_reader_of_the_q
         merge.merge_file(first, COMPANY, [record(SEC, "1", cik="0000000017")])
         assert seen["merged"]["skipped"] is False and seen["quiet"] is False
         assert second.quiet()
-        assert sorted(json.loads(body)["kind"] for _, _, body in second.changes(0)) == ["company", "security"]
         assert sorted(body["kind"] for body in live(second).values()) == ["company", "security"]
 
 

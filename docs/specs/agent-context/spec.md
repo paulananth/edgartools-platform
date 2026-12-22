@@ -102,10 +102,8 @@ bezalel context <code_set> --search "<words>" [--limit 5]
   for an identifier. `<code_set>` takes a code. `relationship <entity_id>`
   lists that entity's relationships, following up to `--hops` (default 1,
   maximum 3), one query per hop. `silver <table>` returns a table's spec.
-- `--search` matches a code set's labels and synonyms: Postgres full-text search
-  (`websearch_to_tsquery`, `simple` configuration for codes) ranked with
-  `ts_rank_cd`; when that finds nothing, names containing the words as typed
-  (`ILIKE`, plan decision 23; no extension needed). A master is found by name
+- `--search` matches a code set's labels and synonyms by word, best first; when
+  that finds nothing, names containing the words as typed (plan decision 23). A master is found by name
   through AutoOntology. Returns the top
   matches with their path so the agent picks one. A search with no
   match is logged (`context-search-miss`), which is how embeddings would be

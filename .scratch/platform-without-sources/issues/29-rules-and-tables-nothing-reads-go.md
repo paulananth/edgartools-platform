@@ -22,4 +22,4 @@ What is built, stored or kept in the rules and read by nothing, and how does it 
   real targets against `main` (2026-12-22 11:55 ET)
 - [ ] On the hosted store, with no load running: the two lookup tables dropped by `mdm init`, read back, the space recorded
 - [ ] Rules files no target, product code or test names removed, each checked first
-- [ ] Learning → skill: mdm-engineering, "Build a derived table only for a named reader" (written with the removal)
+- [ ] Learning → skill: mdm-engineering, "Build a derived table only for a named reader"

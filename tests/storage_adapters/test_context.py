@@ -82,10 +82,12 @@ def test_a_master_is_not_searched_by_name_here_and_the_answer_says_where_to_ask(
     assert refused.value.command == "bezalel context company <namespace>:<value>"
 
 
-def test_a_cross_reference_finds_no_master(database_factory, monkeypatch):
+def test_a_cross_reference_is_shown_with_its_master_and_finds_none(database_factory, monkeypatch):
     with reader(database_factory, monkeypatch) as (db, ask):
         merge.merge_file(db, SECURITY, [security("a", figi("00TSTZ02"), cross_references={"share_class_figi": "BBG000000001"})])
         db.commit()
+        shown = ask.answer(asked("security", f"figi:{figi('00TSTZ02')}"))
+        assert shown["cross_references"] == {"share_class_figi": ["BBG000000001"]}
         with pytest.raises(ContextError, match="No security carries"):
             ask.answer(asked("security", "share_class_figi:BBG000000001"))
 

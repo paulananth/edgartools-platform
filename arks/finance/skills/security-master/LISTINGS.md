@@ -74,30 +74,29 @@ exchanges or venues". So a question goes from a venue's key to the Security.
   crosswalk gives 246 MICs their OpenFIGI code), embedded in OpenFIGI's
   source extract as `read.references.mic`; London's LN to XLON was set by
   hand (no code holds a majority of XLON's answers). A composite (US, GR, CN) is no
-  venue and has no MIC; it is found by its exchange code. The code set is
+  venue and has no MIC; it keeps its exchange code. The code set is
   OpenFIGI's own: one filter request per active MIC, recording the exchange
   codes each answer gives ("Ask OpenFIGI by MIC", 19:20 ET); no vendor's
   table is used.
 - **A listing FIGI** finds its Security through the identifier index, since
-  every listing FIGI is the Security's identifier (part A2a); no second lookup.
+  every listing FIGI is the Security's identifier (part A2a).
 - **Every match, never one picked.** Nearly every (exchange code, ticker) pair reaches
   one Security, but a few reach two or more (the market sector separates none
   of them), some reach two or more listings, and many listings have no
-  exchange code or ticker. The answer names every Security a pair reaches.
-- **Lookup only.** An exchange code and ticker never take part in matching:
+  exchange code or ticker. An answer read from the listings names every Security a pair reaches.
+- **Never matched on.** An exchange code and ticker never take part in matching:
   a reused ticker would merge two Securities.
 - **Security-only, by decision.** Operator, 19:10 ET: "this is not generic
-  anymore which is fine this must be added to security master skills". The
-  venue lookup is the Security's own; it is documented here, not in the
+  anymore which is fine this must be added to security master skills". A
+  venue's key is the Security's own; it is documented here, not in the
   generic MDM skills.
 
 Operator: "Maybe create a security detail table and keep it in
 the mdm", then "Detail rows set in config (Recommended)".
 
 - A Dataset Contract states its detail lists in configuration (OpenFIGI:
-  `listings`, keyed by FIGI), and a master's record carries them. The
-  venue lookup above is the one
-  Security-only part.
+  `listings`, keyed by FIGI), and a master's record carries them. A
+  venue's key above is the one Security-only part.
 - A Security's CUSIP and ISIN answers make **one set of listings, joined by
   FIGI**; each row records which answer gave it ("One set, joined by FIGI").
 - Each load replaces a Security's listings. **A listing a later answer drops

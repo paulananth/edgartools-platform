@@ -1,7 +1,6 @@
 """Configured mastering vocabulary; no source or entity choices in the engine."""
 from pathlib import Path
 import copy
-import math
 
 from bezalel.rules import files
 

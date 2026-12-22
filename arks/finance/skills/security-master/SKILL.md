@@ -154,13 +154,12 @@ Keys and identifiers by dataset; the identifier rules are in "The mastering proc
   reason. One dataset, `sec.nport.security.v2` (a new record key is a new dataset); one target, `mastering`.
 - **Identifiers (match):** `cusip` and `isin`, each verified by its check
   digit (`rules/identifiers/`).
-- **Cross-references (lookup only):** the only listing's FIGI, the composite
+- **Cross-references (kept, never matched on):** the only listing's FIGI, the composite
   FIGI (the US composite's, else the ISIN country's composite's), the share-class FIGI. The
   ticker is an identifier of the US composite alone: a home market's ticker can equal a US
-  symbol, which would make one symbol name several Securities and give a foreign Security a US issuer. The context command's `security <namespace>:<value>` finds a Security by them.
+  symbol, which would make one symbol name several Securities and give a foreign Security a US issuer. The context command shows them on the Security; it finds one by an identifier.
   No rule matches on any of them. Every listing's FIGI is an identifier
-  (OpenFIGI, part B1), and a listing's (exchange code, ticker) finds its
-  Security through the venue lookup (the listings section).
+  (OpenFIGI, part B1), so a listing's FIGI finds its Security (the listings section).
 
 ## How a Security is merged (live)
 
