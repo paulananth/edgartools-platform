@@ -37,6 +37,9 @@ proof is live only once its own change is proved
 
 ## The time model (decided)
 
+- **A figure comes from a financial report, never a proxy or information statement** (any form of Schedule 14A or 14C). Its
+  pay table repeats net income, often in millions and unscaled, and it is filed after the annual report, so as the latest copy
+  it would replace the audited figure. `company_fact` keeps its facts; the line-item build reads none.
 - **Every filed copy is kept; the latest is the default**. Silver keeps each filed figure, as of its
   period (start, end) and as at its filing (filed date, accession number). Measures use
   the latest-filed copy; the first-reported figure can be read back from the kept copies.

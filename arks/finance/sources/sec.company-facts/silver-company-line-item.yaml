@@ -1,6 +1,7 @@
 # The silver table of the standard line items: one row per company, line item and fiscal year, chosen from the facts
 # in `company_fact` by the lists in line-items.yaml; its build is below. Each row is the latest-filed copy of the chosen
-# concept; every filed copy stays in `company_fact`. company_line_item_input takes the same steps for its rows.
+# concept, a proxy or information statement's left out; every filed copy stays in `company_fact`. company_line_item_input
+# takes the same steps for its rows.
 table: company_line_item
 definition: "One standard line item of a company for one fiscal year, chosen from the facts it filed."
 grain: "one row per company, line item and fiscal year"
@@ -264,10 +265,12 @@ build:
       where: {not: {is_null: t.concept}}
       distinct: true
       columns: [{taxonomy: t.concept_taxonomy}, {concept: t.concept}]
-  # Each fact with its period's kind: an instant, or an annual period.
+  # Each fact with its period's kind: an instant, or an annual period. A proxy or information statement (every form of
+  # Schedule 14A and 14C) is no financial report: its pay table repeats net income, often in millions and unscaled.
   - name: typed_fact
     query:
       from: {source: company_fact, as: f}
+      where: {not: {or: [{like: [{coalesce: [f.form, {text: ''}]}, {text: '%14A'}]}, {like: [{coalesce: [f.form, {text: ''}]}, {text: '%14C'}]}]}}
       columns:
       - company_key: f.company_key
       - taxonomy: f.taxonomy
