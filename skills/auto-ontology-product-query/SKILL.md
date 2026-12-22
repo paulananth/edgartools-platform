@@ -67,6 +67,14 @@ a change to the semantic views, and report the two counts side by side. A count 
 | silent on coverage | The rows are right and the answer does not say the data is partial |
 | no answer | A question the data can answer got no query, or a declining one gave no reason: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |
 
+## See the runs
+
+Every graded run, declared or probe, is its own dated file under the private folder, so keep one folder for all of them.
+`scripts/question_dashboard.py <private folder> [--auto-env <AutoOntology's .env>]` makes one page of them, `dashboard.html` in that
+folder: each run's verdicts, and each question's expected rows beside AutoOntology's, with its query, times and cost. Run it again
+after a run. The page holds data: open it on this machine and never publish or commit it. A question has a price only when it was
+asked alone, so grade with `--at-once 1` when the cost matters.
+
 ## Enrich the context with probe questions
 
 Declared questions grade what matters; probe questions find where AutoOntology's context is thin, by the hundred, from names

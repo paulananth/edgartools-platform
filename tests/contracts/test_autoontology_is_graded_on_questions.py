@@ -111,7 +111,7 @@ def test_an_answer_shows_no_cusip():
 
 
 @pytest.mark.parametrize("row", [
-    {"ids": "CUSIP,ZZZZZZ104"}, {"ids": "cusip.zzzzzz104"}, {"ids": "isin_USZZZZZZ1047"}, {"ids": ["ZZZZZZ104"]}, {"ids": {"cusip": "ZZZZZZ104"}}, {"ZZZZZZ104": 1},
+    {"ids": "CUSIP,ZZZZZZ104"}, {"ids": "ZZZZZZ104,ZZZZZZ104"}, {"ids": "1,ZZZZZZ104"}, {"ids": "1.ZZZZZZ104"}, {"ids": "cusip.zzzzzz104"}, {"ids": "isin_USZZZZZZ1047"}, {"ids": ["ZZZZZZ104"]}, {"ids": {"cusip": "ZZZZZZ104"}}, {"ZZZZZZ104": 1},
 ], ids=str)
 def test_no_place_in_a_row_shows_a_cusip(row):
     assert "ZZZZZZ10" not in asking.shown(asking.answer_of(answered([row]))).upper()

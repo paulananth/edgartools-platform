@@ -128,7 +128,7 @@ def masked(value):
     def hidden(token):
         return any(kind.refusal(part) == (part.upper(), None) for kind in kinds for part in (token, token[2:-1]) if len(part) == kind.length)
 
-    return re.sub(r"(?<![$€£A-Za-z0-9])(?<!\d[.,])[A-Za-z0-9*@#]+", lambda found: mask if hidden(found[0]) else found[0], value)
+    return re.sub(r"(?<![$€£A-Za-z0-9])(?!(?<=\d\.)\d+(?![A-Za-z0-9*@#]))[A-Za-z0-9*@#]+", lambda found: mask if hidden(found[0]) else found[0], value)
 
 
 def shown(answer):
@@ -295,7 +295,8 @@ def grades(site, feed, args):
             results = list(pool.map(lambda each: graded(engine, site, feed.Refused, each), questions))
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
-    feed.private(args.out / (f"probe-{args.start}-{datetime.now():%Y%m%d%H%M%S}.json" if args.probe else "answers.json"), json.dumps(results, indent=1, default=str))
+    run = f"probe-{args.start}" if args.probe else "answers"
+    feed.private(args.out / f"{run}-{datetime.now():%Y%m%d%H%M%S}.json", json.dumps(results, indent=1, default=str))
     for each in results:
         print(f"{each['verdict']:<20} {each.get('seconds', 0):>4} s  {each['view']}: {each['question']}")
     right = sum(each["verdict"] == "right" for each in results)

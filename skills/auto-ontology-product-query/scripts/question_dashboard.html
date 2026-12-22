@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoOntology question runs</title>
+<style>
+:root { color-scheme: light dark; --page: light-dark(#f7f7f7, #111); --surface: light-dark(#fff, #191919); --ink: light-dark(#191919, #efefef);
+  --quiet: light-dark(#5f5f5f, #a3a3a3); --line: light-dark(#e2e2e2, #333); --pick: light-dark(#eaf2fd, #1d2c40); --focus: light-dark(#257de0, #338ced);
+  --right: #0aac23; --wrong: #dc3c3d; --silent: #fbb315; --none: #f18a59; --unmeasured: #8a8a8a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 28px 0 8px; } h3 { font-size: 13px; margin: 0 0 6px; }
+p { margin: 4px 0 0; } .quiet { color: var(--quiet); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: 0; font-weight: 600; font-size: 12px; color: var(--quiet); white-space: nowrap; }
+th.number, td.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .when { white-space: nowrap; }
+button.link { all: unset; cursor: pointer; } button.link:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--focus) !important; outline-offset: 2px; }
+tr.on { background: var(--pick); }
+.bar { display: flex; gap: 2px; height: 10px; min-width: 200px; margin-top: 5px; } .bar span { border-radius: 2px; min-width: 3px; }
+.dot { display: inline-block; width: 1.3em; font-weight: 700; text-align: center; } .verdict { white-space: nowrap; margin-right: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 10px; }
+.filters label { display: grid; gap: 3px; font-size: 12px; color: var(--quiet); }
+select, input, .clear { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+select { max-width: 260px; } input { width: 240px; } .clear { cursor: pointer; }
+.detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px; padding: 6px 0 12px; }
+.detail > * { min-width: 0; } .wide { grid-column: 1 / -1; } .words { white-space: pre-wrap; }
+.detail table { width: auto; font-size: 13px; } .detail th, .detail td { padding: 4px 14px 4px 0; } .rows { overflow: auto; max-height: 340px; }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; background: var(--page); border-radius: 6px; padding: 10px; }
+</style>
+</head>
+<body>
+<main>
+<h1>AutoOntology question runs</h1>
+<p class="quiet" id="summary"></p>
+<h2>Runs</h2>
+<div class="card"><table><thead><tr><th>Run</th><th>Verdicts</th><th class="number">Right</th><th class="number">Median answer</th><th class="number">Median query</th><th class="number">API price</th></tr></thead><tbody id="runs"></tbody></table></div>
+<h2>Questions</h2>
+<div class="filters">
+<label>Run<select id="run"></select></label><label>Verdict<select id="verdict"></select></label><label>Type<select id="kind"></select></label>
+<label>Table or view<select id="view"></select></label><label>Words<input id="words" type="search" placeholder="In the question or its query"></label>
+<button class="clear" id="clear">Clear filters</button><span class="quiet" id="count" role="status"></span>
+</div>
+<div class="card"><table><thead><tr><th>Verdict</th><th>Question</th><th>Type</th><th>Run</th><th class="number">Answer</th><th class="number">Query</th><th class="number">API price</th></tr></thead><tbody id="questions"></tbody></table></div>
+<p class="quiet">Answer: the seconds AutoOntology took, grading included. Query: the seconds the store took to run its query. API price: what the question's model calls would cost at the provider's price; shared means other questions ran beside it, so its cost cannot be told apart.</p>
+</main>
+<script type="application/json" id="data">__RUNS__</script>
+<script>
+"use strict";
+const runs = JSON.parse(document.getElementById("data").textContent);
+const VERDICTS = { "right": ["✓", "--right"], "wrong": ["✕", "--wrong"], "silent on coverage": ["!", "--silent"], "no answer": ["?", "--none"], "not measured": ["–", "--unmeasured"] };
+const FILTERS = ["run", "verdict", "kind", "view"];
+const byId = id => document.getElementById(id);
+const el = (tag, text, name) => { const made = document.createElement(tag); if (text != null) made.textContent = text; if (name) made.className = name; return made; };
+const median = list => { const s = list.filter(v => typeof v === "number").sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+const seconds = v => typeof v === "number" ? `${v < 10 ? +v.toFixed(2) : Math.round(v)} s` : v ? "failed" : "–";
+const money = v => `$${Number(v).toFixed(4)}`;
+const priced = q => q.cost && !q.cost.shared && q.cost.api_cost != null;
+const price = q => priced(q) ? money(q.cost.api_cost) : q.cost && q.cost.shared ? "shared" : "–";
+const value = v => v == null ? "empty" : typeof v === "object" ? JSON.stringify(v) : /^-?\d+\.\d+$/.test(v) ? String(v).replace(/\.?0+$/, "") : String(v);
+const mark = (v, more = "") => { const made = el("span", null, "verdict"), dot = el("span", VERDICTS[v][0], "dot"); dot.style.color = `var(${VERDICTS[v][1]})`; made.append(dot, ` ${v}${more}`); return made; };
+
+const all = [];
+runs.forEach((run, at) => { const unnamed = run.results.some(q => q.kind) ? "not recorded" : "business question"; run.results.forEach(q => {
+  q.run = at; q.reason = q.verdict; q.verdict = VERDICTS[q.verdict] ? q.verdict : "not measured"; q.kind = q.kind || unnamed; q.text = q.asked || q.question; all.push(q);
+}); });
+byId("summary").textContent = `${runs.length} runs, ${all.length} questions asked, ${runs[0].written} to ${runs.at(-1).written}. Select a run to see its questions, or a question to see its answer.`;
+
+runs.forEach((run, at) => {
+  const row = el("tr"), name = el("td", null, "when"), verdicts = el("td"), line = el("div", null, "bar"), pick = el("button", run.written, "link"), count = {}, asked = run.results.length;
+  row.dataset.run = at;
+  pick.onclick = () => { byId("run").value = byId("run").value === String(at) ? "" : at; list(); };
+  name.append(pick, el("div", run.name, "quiet"));
+  run.results.forEach(q => count[q.verdict] = (count[q.verdict] || 0) + 1);
+  Object.keys(VERDICTS).filter(v => count[v]).forEach(v => {
+    verdicts.append(mark(v, ` ${count[v]}`));
+    const part = el("span"); part.style.cssText = `flex:${count[v]};background:var(${VERDICTS[v][1]})`; part.title = `${v}: ${count[v]} of ${asked}`; line.append(part);
+  });
+  verdicts.append(line);
+  const alone = run.results.filter(priced), paid = el("td", alone.length ? money(alone.reduce((sum, q) => sum + Number(q.cost.api_cost), 0)) : "–", "number");
+  if (alone.length) paid.append(el("div", `for ${alone.length} of ${asked}`, "quiet"));
+  row.append(name, verdicts, el("td", `${count.right || 0} of ${asked}`, "number"), el("td", seconds(median(run.results.map(q => q.seconds))), "number"),
+    el("td", seconds(median(run.results.map(q => q.query_seconds))), "number"), paid);
+  byId("runs").prepend(row);
+});
+
+const choices = (id, named) => { byId(id).append(new Option("All", ""), ...named.map(([value, text]) => new Option(text, value))); byId(id).onchange = list; };
+const held = name => [...new Set(all.map(q => q[name]))].sort().map(v => [v, v]);
+choices("run", runs.map((run, at) => [at, `${run.written} · ${run.name}`]).reverse());
+choices("verdict", Object.keys(VERDICTS).filter(v => all.some(q => q.verdict === v)).map(v => [v, v]));
+choices("kind", held("kind"));
+choices("view", held("view"));
+byId("words").oninput = list;
+byId("clear").onclick = () => { [...FILTERS, "words"].forEach(id => byId(id).value = ""); list(); };
+
+function rows(title, given, none) {
+  const box = el("div");
+  box.append(el("h3", title));
+  if (!given || !given.length) { box.append(el("div", none, "quiet")); return box; }
+  const table = el("table"), body = el("tbody"), names = Array.isArray(given[0]) ? null : Object.keys(given[0]);
+  if (names) { const head = el("tr"), top = el("thead"); names.forEach(n => head.append(el("th", n))); top.append(head); table.append(top); }
+  given.forEach(r => {
+    const row = el("tr");
+    (names ? names.map(n => r[n]) : r).forEach(v => row.append(el("td", value(v))));
+    body.append(row);
+  });
+  table.append(body);
+  const scroll = el("div", null, "rows"); scroll.append(table); box.append(scroll);
+  return box;
+}
+
+function detail(q) {
+  const box = el("div", null, "detail"), answer = q.answer, words = el("div", null, "wide"), query = el("div", null, "wide"), said = [`Table or view: ${q.view}`];
+  words.append(el("h3", "AutoOntology's answer"), el("div", answer && answer.text || "None came", "words"));
+  query.append(el("h3", "AutoOntology's query"), answer && answer.sql ? el("pre", answer.sql) : el("div", "None", "quiet"));
+  box.append(rows("Expected, from the store", q.expected, q.expected ? "No row" : "None: the question expects no value, or the store was not read"),
+    rows("AutoOntology's rows", answer && answer.rows, "No row"), words, query);
+  if (q.reason !== q.verdict) said.push(q.reason);
+  if (typeof q.query_seconds === "string") said.push(`Query time: ${q.query_seconds}`);
+  if (q.error) said.push(`Error: ${q.error}`);
+  if (q.cost) said.push(`${q.cost.calls} model calls of its own, ${q.cost.tokens_in.toLocaleString()} tokens in, ${q.cost.tokens_out.toLocaleString()} out${q.cost.models.length ? ", " + q.cost.models.join(", ") : ""}`);
+  if (q.cost && q.cost.shared) said.push(`${q.cost.shared} call attempts made while other questions ran too are not counted`);
+  box.append(el("div", said.join(" · "), "wide quiet"));
+  const others = all.filter(o => o !== q && o.question === q.question);
+  if (others.length) {
+    const seen = el("div", null, "wide");
+    seen.append(el("h3", "The same question in other runs"));
+    others.forEach(o => { const line = el("div"); line.append(mark(o.verdict), runs[o.run].written); seen.append(line); });
+    box.append(seen);
+  }
+  return box;
+}
+
+function toggle(q, row, open) {
+  const under = row.nextSibling, shown = under && under.dataset.detail;
+  row.classList.toggle("on", !shown);
+  open.setAttribute("aria-expanded", String(!shown));
+  if (shown) { under.remove(); return; }
+  const made = el("tr"), cell = el("td");
+  made.dataset.detail = "1"; cell.colSpan = 7; cell.append(detail(q)); made.append(cell); row.after(made);
+}
+
+function list() {
+  const words = byId("words").value.toLowerCase(), missed = q => q.verdict === "right" ? 1 : 0;
+  const found = all.filter(q => FILTERS.every(name => byId(name).value === "" || String(q[name]) === byId(name).value)
+    && (!words || `${q.text} ${q.answer && q.answer.sql || ""}`.toLowerCase().includes(words)));
+  found.sort((a, b) => missed(a) - missed(b) || b.run - a.run);
+  byId("count").textContent = `${found.length} of ${all.length} questions, those not right first`;
+  document.querySelectorAll("#runs tr").forEach(row => row.classList.toggle("on", row.dataset.run === byId("run").value));
+  byId("questions").replaceChildren(...found.map(q => {
+    const row = el("tr"), verdict = el("td"), asked = el("td"), open = el("button", q.text, "link");
+    verdict.append(mark(q.verdict)); asked.append(open);
+    open.setAttribute("aria-expanded", "false"); open.onclick = () => toggle(q, row, open);
+    row.append(verdict, asked, el("td", q.kind), el("td", runs[q.run].written, "quiet when"), el("td", seconds(q.seconds), "number"), el("td", seconds(q.query_seconds), "number"), el("td", price(q), "number"));
+    return row;
+  }));
+}
+list();
+</script>
+</body>
+</html>
