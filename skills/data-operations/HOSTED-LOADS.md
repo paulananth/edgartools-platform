@@ -43,7 +43,8 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 - **The engine must match the code.** A Rust change reaches a load only after `readiness.py --build-engine`. A subpipeline that fails with a missing
   method or an unknown normalizer on today's `main` is a stale engine, not a data fault: rebuild, then run the gate again.
 - **The load checks its captures itself.** Its `Begin` step reads every captured document of the named subpipelines with the source's own contract,
-  and checks that no two deliveries of one share a rank, before anything is written. It refuses the load with the document and the next step to
+  and checks that no two deliveries of one share a rank, and that each quarter or month ranks above the one before it (else an
+  older period's values would replace a newer one's), before anything is written. It refuses the load with the document and the next step to
   take; do that step and start the load again. A folder that passed is remembered until the loader, the rules or its receipts change, so only new ones are read. A capture in S3, and a source
   read as a stream or with lookups, is not checked, and that never means it passed. The daily capture runs the same reading on each day it
   completes (`refused` in the day's line); `scripts/capture_reads.py --source <source> <capture folder>...` runs it by hand.
