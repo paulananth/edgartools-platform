@@ -55,6 +55,53 @@ fn read_text(raw: &RawValue) -> Result<String, String> {
     serde_json::from_str(raw.get()).map_err(|_| "Reading requires text".into())
 }
 
+/// When a revision saw a link, for a link no source dates: the day it was observed on, else the revision's own time. A link
+/// the source dates, or states as given up, has none.
+fn read_first_seen(link: &Object, effective_at: &Option<String>) -> Option<String> {
+    let text = |name: &str| link.get(name).and_then(|raw| read_text(raw).ok());
+    let observed = |basis: Option<String>| basis.as_deref() == Some("observed");
+    if let Some(on) = text("on") {
+        let held = link.get("held").is_none_or(|raw| raw.get() == "true");
+        return (held && (text("basis").is_none() || observed(text("basis")))).then_some(on);
+    }
+    match text("valid_from") {
+        Some(from) => observed(text("valid_from_basis")).then_some(from),
+        None => effective_at.clone(),
+    }
+}
+
+fn identify_link(link: &Object) -> Result<String, String> {
+    let ends = ["type", "source_subject", "target_subject", "scope", "capacity"].map(|name| link.get(name));
+    Ok(write_document(&ends)?.get().to_owned())
+}
+
+/// The links of a revision, each with the earliest time the unbroken run of revisions stating it saw it.
+fn read_links(
+    reading: &Reading,
+    before: &BTreeMap<String, String>,
+) -> Result<(Vec<Object>, BTreeMap<String, String>), String> {
+    let mut links: Vec<Object> =
+        serde_json::from_str(reading.relationships.get()).map_err(|_| "Reading requires relationships")?;
+    let mut seen = BTreeMap::new();
+    for link in &mut links {
+        let Some(now) = read_first_seen(link, &reading.effective_at) else {
+            continue;
+        };
+        let key = identify_link(link)?;
+        let mut first = now.clone();
+        for other in [before.get(&key), seen.get(&key)].into_iter().flatten() {
+            if read_time(other)? < read_time(&first)? {
+                first = other.clone();
+            }
+        }
+        if first != now {
+            link.insert("first_seen".into(), write_document(&first)?);
+        }
+        seen.insert(key, first);
+    }
+    Ok((links, seen))
+}
+
 fn write_document(value: &impl Serialize) -> Result<Document, String> {
     to_raw_value(value).map_err(|_| "Reading cannot be serialized".into())
 }
@@ -179,7 +226,14 @@ pub fn prepare_current_records(
         // Each role's earliest start over the subject's revisions: a role a later
         // revision restates keeps the start an earlier one gave it.
         let mut earliest: BTreeMap<String, (DateTime<FixedOffset>, Document)> = BTreeMap::new();
-        for reading in versions {
+        let revised = versions.len() > 1;
+        let mut links_seen = BTreeMap::new();
+        for mut reading in versions {
+            if revised {
+                let (links, seen) = read_links(&reading, &links_seen)?;
+                links_seen = seen;
+                reading.relationships = write_document(&links)?;
+            }
             let version = (
                 reading.revision.get().to_owned(),
                 reading

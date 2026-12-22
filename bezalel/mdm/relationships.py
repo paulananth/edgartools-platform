@@ -41,7 +41,6 @@ def fold_sightings(sightings: list[dict]) -> tuple[list[dict], list[dict]]:
 
 def project(
     claims: dict, state, entities: dict, as_of: str, types: dict,
-    *, stored: dict[str, dict] | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """One Rust relationship calculation for every selected database."""
     return prepare_relationships({
@@ -50,7 +49,6 @@ def project(
         "canonical": state.canonical,
         "records": entities,
         "types": types,
-        "stored": stored or {},
         "as_of": as_of,
         "clock": instant(as_of).isoformat(),
         "kinds": sorted(KINDS),

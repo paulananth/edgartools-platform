@@ -80,10 +80,9 @@ def portion_of(kind: str | None, source: str, together: set[str]) -> int:
     return TOGETHER if kind in together else 1 + _part(f"{kind} {source}")
 
 
-def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool, *,
+def portions(store, policy: dict, as_of: str, spool: Spool, *,
              report: Callable[[str], None] = lambda phase: None) -> Iterator[tuple[list[dict], Counter]]:
-    """Every link in parts, each part's links and how many of its reported links have no result yet, by reason. `last` is the
-    rows of the last build, so a link keeps a start its current record no longer shows."""
+    """Every link in parts, each part's links and how many of its reported links have no result yet, by reason."""
     report("read link assertions")
     for subject, body in store.linked_records():  # a subject's records together: its revisions fold into one
         spool.add(f"records-{_part(subject)}", body.replace("\r", " ").replace("\n", " "))  # outside a text JSON holds either only as space
@@ -108,7 +107,7 @@ def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool
     report("read endpoint master states")
     masters = store.master_states(sorted(set(bound.values())))
     store.commit()
-    report("group links and prior periods")
+    report("group links")
     types = relationships.types_of(policy)
     together = _together(types)
     for subject, claim in spool.values("claims"):
@@ -119,10 +118,6 @@ def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool
         for part, links in split.items():
             spool.add(f"links-{part}", json.dumps([subject, {**claim, "relationships": links}]))
     spool.drop("claims")
-    declared: dict = {}
-    for row in last:
-        _declare(declared, row)
-        spool.add(f"last-{portion_of(row['relationship_type'], row['source_master_id'], together)}", json.dumps(row))
     report("calculate links and periods")
     for part in range(PORTIONS + 1):
         claims = dict(spool.values(f"links-{part}"))
@@ -132,20 +127,18 @@ def portions(store, policy: dict, as_of: str, last: Iterable[dict], spool: Spool
             entities = set(found.values())
             state = SimpleNamespace(bindings=found, canonical={entity: entity for entity in entities})
             edges, reviews = relationships.project(
-                claims, state, {entity: masters[entity] for entity in entities if entity in masters}, as_of, types=types,
-                stored=stored_of(spool.values(f"last-{part}"), declared))
+                claims, state, {entity: masters[entity] for entity in entities if entity in masters}, as_of, types=types)
             yield edges, Counter(review["reason"] for review in reviews)
         spool.drop(f"links-{part}")
-        spool.drop(f"last-{part}")
 
 
-def calculate(store, policy: dict, as_of: str, last: Iterable[dict]) -> tuple[list[dict], Counter]:
+def calculate(store, policy: dict, as_of: str) -> tuple[list[dict], Counter]:
     """Every link, by its id, and how many reported links have no result yet, by reason."""
     edges, waiting = [], Counter()
     with tempfile.TemporaryDirectory(prefix="links-") as folder:
         spool = Spool(Path(folder))
         try:
-            for found, reasons in portions(store, policy, as_of, last, spool):
+            for found, reasons in portions(store, policy, as_of, spool):
                 edges += found
                 waiting += reasons
         finally:
@@ -155,7 +148,7 @@ def calculate(store, policy: dict, as_of: str, last: Iterable[dict]) -> tuple[li
 
 TABLES = ("relationship", "relationship_evidence", "relationship_path")
 PUBLISHED = (*TABLES, "master_binding")  # what a build writes
-LINKS_VERSION = 1  # bump when how links are calculated or stored changes
+LINKS_VERSION = 2  # bump when how links are calculated or stored changes
 
 
 def published_digest(silver) -> str:
@@ -195,7 +188,7 @@ def unchanged(silver, mdm, policy_digest: str, as_of: str, report: Callable[[str
 def build(silver, mdm, policy_digest: str, as_of: str, *,
           progress: Callable[[str], None] | None = None) -> dict:
     """The links table, built whole from the stored records as they are now, once a load's merges are done. A link
-    keeps the start the last build gave it."""
+    no source dates starts when a record first stated it."""
     from bezalel.mastering.store import open_store
     from bezalel.rules import registry
     from bezalel.silver_writer.relational import DatabaseSink
@@ -223,15 +216,11 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
     with tempfile.TemporaryDirectory(prefix="links-") as folder:
         spool = Spool(Path(folder))
         try:
-            report("read existing relationships")
             with silver.connect() as conn:
-                held = conn.execute(text('select * from silver."relationship"').execution_options(
-                    stream_results=True, yield_per=10_000))
-                for row in held.mappings():
-                    spool.add("last", json.dumps({name: value for name, value in row.items() if name in KEPT}))
+                held = conn.execute(text('select count(*) from silver."relationship"')).scalar()
             db = open_store(mdm)
             try:
-                for edges, reasons in portions(db, policy, as_of, spool.values("last"), spool, report=report):
+                for edges, reasons in portions(db, policy, as_of, spool, report=report):
                     made += len(edges)
                     waiting += reasons
                     for table, found in rows_of(edges).items():
@@ -241,7 +230,7 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
                 db.close()
             sink = DatabaseSink(silver)
             for table in TABLES:
-                if spool.counts[table] or spool.counts["last"]:  # a store with no link yet stays empty (as `bind`); one that holds links is never emptied
+                if spool.counts[table] or held:  # a store with no link yet stays empty (as `bind`); one that holds links is never emptied
                     report(f"write {table}")
                     land(sink, table, spool.values(table))
         finally:
@@ -470,27 +459,3 @@ def around(silver, ids: list[str], relationship_type: str = "") -> list[dict]:
             if period is not None:  # a chain whose period the table no longer holds is not read
                 period["path"] = [*(period["path"] or []), row["step_relationship_id"]]
     return [links[key] for key in sorted(links)]
-
-# What the next build reads of a stored row.
-KEPT = {"relationship_id", "relationship_type", "scope", "source_master_id", "valid_from", "valid_from_basis", "valid_to",
-        "valid_to_basis", *PROPERTIES}
-
-
-def _declare(declared: dict, row: dict) -> None:
-    declared.setdefault((row["relationship_type"], row["scope"]), set()).update(
-        name for name in PROPERTIES if row[name] is not None)
-
-
-def stored_of(rows: Iterable[dict], declared: dict) -> dict:
-    """The links of the last build, in the form the calculation takes. A source rule declares the same properties for
-    every period of its scope, an empty one as null: `declared` holds, by type and scope, the names some period fills."""
-    found = {}
-    for row in rows:
-        names = declared[(row["relationship_type"], row["scope"])]
-        period = {"valid_from": row["valid_from"], "valid_from_basis": row["valid_from_basis"],
-                  "valid_to": row["valid_to"], "valid_to_basis": row["valid_to_basis"],
-                  "properties": {name: row[name] for name in PROPERTIES if name in names}}
-        if period["valid_to_basis"] is None:
-            del period["valid_to_basis"]
-        found.setdefault(row["relationship_id"], {"periods": []})["periods"].append(period)
-    return found

@@ -142,8 +142,8 @@ def mastered_issuer(database):
     return policy
 
 
-def issued_by(database, policy, last=None):
-    return masters.links(database.application, policy, as_of="2026-10-16T00:00:00+00:00", of_type="ISSUED_BY", last=last)
+def issued_by(database, policy):
+    return masters.links(database.application, policy, as_of="2026-10-16T00:00:00+00:00", of_type="ISSUED_BY")
 
 
 def starts(link):
@@ -167,9 +167,8 @@ def test_a_later_quarter_keeps_the_start(database, tmp_path):
     q3 = prepared_records(tmp_path / "q3", Q3, revision=20263, filings={"A-1": "14-AUG-2026", "A-2": "14-AUG-2026"})
     policy = mastered_issuer(database)
     masters.seed(database.application, q2, policy)
-    first = issued_by(database, policy)
     masters.seed(database.application, q3, policy)
-    (link,) = issued_by(database, policy, last=first)
+    (link,) = issued_by(database, policy)
     assert starts(link) == [(MAY28, "observed")]
 
 
@@ -181,7 +180,7 @@ def test_a_backfilled_earlier_quarter_moves_the_start_back(database, tmp_path):
     first = issued_by(database, policy)
     assert [starts(link) for link in first] == [[(AUG14, "observed")]]
     masters.seed(database.application, q2, policy)
-    (link,) = issued_by(database, policy, last=first)
+    (link,) = issued_by(database, policy)
     assert starts(link) == [(MAY28, "observed")]
 
 
