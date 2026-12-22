@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from bezalel.workers.provider_transport import Unanswered
+from tests.support.patching import checked
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("sec_daily_capture", ROOT / "scripts/ops/sec_daily_capture.py")
@@ -35,8 +36,8 @@ def day_of(tmp_path, monkeypatch, answers):
             raise Unanswered(f"Provider answered {answer}", answer)
         return answer
 
-    monkeypatch.setattr(daily, "next_folder", lambda *_: "family/daily-20260203")
-    monkeypatch.setattr(daily, "unreadable", lambda *_: {})
+    checked(monkeypatch, daily, "next_folder", lambda captures, source, day: "family/daily-20260203")
+    checked(monkeypatch, daily, "unreadable", lambda source, captures, folder: {})
     try:
         done, = daily.capture(str(tmp_path), [DAY], get, lambda: NOW, source="sec.ownership")
     except Unanswered:

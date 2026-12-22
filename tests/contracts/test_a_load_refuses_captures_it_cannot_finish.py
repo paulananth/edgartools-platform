@@ -28,9 +28,9 @@ def load(tmp_path, monkeypatch):
         (tmp_path / day / key).write_bytes(body)
         (tmp_path / day / "receipts.jsonl").write_text(json.dumps({"key": key, "sha256": hashlib.sha256(body).hexdigest()}) + "\n")
 
-    def begin(first=1, second=2, prerequisites=False):
+    def begin(first=1, second=2, prerequisites=False, names=("one", "two")):
         subpipeline = {"name": "holdings", "source": "sec.thirteenf.securities", "deliveries": [
-            {"delivery": "one", "capture": "one", "revision": first}, {"delivery": "two", "capture": "two", "revision": second}]}
+            {"delivery": names[0], "capture": "one", "revision": first}, {"delivery": names[1], "capture": "two", "revision": second}]}
         return load_jobs.begin([subpipeline], logs / "chain.log", ["holdings"], prerequisites=prerequisites)
     begin.write, begin.logs = write, logs
     write("one", WHOLE)
@@ -50,6 +50,12 @@ def test_a_document_no_load_can_read_refuses_it_and_says_what_to_do(load, capsys
 def test_two_days_that_share_a_rank_refuse_it(load, capsys):
     assert load(first=7, second=7) == 2
     assert "one and two share revision 7" in capsys.readouterr().err
+
+
+def test_an_older_quarter_that_ranks_above_a_newer_one_refuses_it(load, capsys):
+    assert load(first=7, second=6, names=("2026q1", "2026q2")) == 2
+    assert "2026q2 would rank below 2026q1" in capsys.readouterr().err
+    assert not (load.logs / "chain.log").exists()
 
 
 def test_a_load_whose_captures_are_sound_begins(load):

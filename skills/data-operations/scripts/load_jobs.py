@@ -2129,6 +2129,29 @@ def shared_ranks(subpipelines: list[dict]) -> list[str]:
     return problems
 
 
+def period_named(delivery: str) -> str | None:
+    """The quarter or month a delivery's name holds, as its last month (yyyymm); None for any other name."""
+    if quarter := re.search(r"(?<!\d)(\d{4})q([1-4])(?!\d)", delivery):
+        return f"{quarter[1]}{int(quarter[2]) * 3:02d}"
+    month = re.search(r"(?<!\d)(\d{4})-?(0[1-9]|1[0-2])(?!\d)", delivery)
+    return month and month[1] + month[2]
+
+
+def out_of_order(subpipelines: list[dict]) -> list[str]:
+    """Each quarter or month that would not rank above the one before it: the older period's values would replace the newer's. A delivery
+    that states no revision takes its file's date, which is below every rank a capture states. A day is no period here: a day of filings
+    ranks by `day_ranks_from`, and any other day's file holds its subject as it stood when captured."""
+    problems = {}
+    for subpipeline in subpipelines:
+        held = sorted(((period, one.get("revision"), one["delivery"]) for one in subpipeline.get("deliveries", ())
+                       if (period := period_named(one["delivery"]))), key=lambda one: one[0])
+        for (before, low, older), (after, high, newer) in zip(held, held[1:]):
+            if before < after and low is not None and (high is None or high <= low):
+                problems[f"{subpipeline['source']}: {newer} would rank below {older}, an older period, and lose its values to it: "
+                         "state its `revision` in the source's inputs.yaml, between its neighbours' ranks"] = None
+    return list(problems)
+
+
 def unreadable(subpipelines: list[dict]) -> list[str]:
     """Each captured document of these subpipelines their source cannot read, with what to do. A folder read whole is remembered for its
     source as soon as it passes (`captures-read.json`), under the loader version, rules and receipts it was read with, so it is read once.
@@ -2190,8 +2213,8 @@ def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None,
               + "; ".join(untold), file=sys.stderr)
         return 2
     taken = [one for one in subpipelines if named is None or one["name"] in named]
-    if problems := shared_ranks(taken) + unreadable(taken):
-        print("Not started: a capture would stop the load half way:\n  " + "\n  ".join(problems), file=sys.stderr)
+    if problems := shared_ranks(taken) + out_of_order(taken) + unreadable(taken):
+        print("Not started: the captures are not ready to load:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
     if not prerequisites:
         begin_load(state, named)
