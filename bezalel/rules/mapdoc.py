@@ -346,6 +346,13 @@ def _conditions(items: list[dict], kind: str) -> str:
     return "; and ".join(condition(w) for w in items)
 
 
+QUOTED_WORDS = ("the record states, as {cross_reference}, the identifier that is the other record's key; and both records have the same "
+                "name ({key}); and the other record's master holds that name in another of its records, where it has any; and no "
+                "identifier that takes one value has two. Then the two masters merge")
+QUOTED_OTHERWISE = ("review by a data steward; two values of the stated identifier are two masters, and a pair a steward split stays "
+                    "split, both without a review")
+
+
 def _kind_sheets(kind: str, rules: dict, by_field: dict[str, list[str]]) -> dict[str, list[list[str]]]:
     """`by_field`: this kind's rows from `winners`."""
     preferred = [["Rank (1 wins)", "Dataset", "Rules path"]]
@@ -370,9 +377,12 @@ def _kind_sheets(kind: str, rules: dict, by_field: dict[str, list[str]]) -> dict
                                        f"{at}.steps[{j}]"])
         else:
             order += 1
+            must_hold, otherwise = _conditions(rule.get("when") or [], kind), _text(rule.get("on_no_match"))
+            if rule.get("family") == "quoted_identifier":
+                must_hold, otherwise = QUOTED_WORDS.format(**rule), QUOTED_OTHERWISE
             matching.append([str(order), _text(rule.get("rule_id")), _text(rule.get("version")),
                              _text(rule.get("source")), _text(rule.get("holder_source")),
-                             _conditions(rule.get("when") or [], kind), _text(rule.get("on_no_match")), at])
+                             must_hold, otherwise, at])
     about = [["What", "Value"], ["How to change this", HOW_TO_CHANGE], ["Kind", kind],
              ["Rules version", _text(rules.get("version"))]]
     return {"Kind": about, "Preferred sources": preferred, "Who wins each field": per_field,

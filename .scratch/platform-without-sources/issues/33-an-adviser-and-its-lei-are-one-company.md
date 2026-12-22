@@ -53,13 +53,15 @@ lists several CIKs lends none, as its reading does:
   before the rule (2026-12-22 14:21 ET)
 - [x] A record dated after the load's own time decides nothing yet: found by the replay (`KeyError`), then its own test (2026-12-22 14:21 ET)
 - [x] Exercised: the rule's own cases and two with several sources (2026-12-22 14:21 ET)
-- [x] `adv-mastering` waits for `gleif-companies` in a load: two merges running beside each other do not see each other's new Company (2026-12-22 14:21 ET)
+- [x] `adv-mastering` waits for `gleif-companies` in a load: two merges running beside each other do not see each other's new Company; `load_jobs.py --closure` lists it
+  before `adv-mastering` (2026-12-22 14:21 ET)
 - [x] The replay above: a second read changes nothing (2026-12-22 14:21 ET)
 - [ ] The operator sees the counts before a load changes the hosted store
 - [ ] After the load, read back: the Companies merged, the reviews, and no Company with two CIKs or CRDs
-- [ ] ~~The same rule for N-CEN's advisers and registrants~~ deferred to the operator's word: about 151 advisers Form ADV does not list state an
+- [ ] ~~The same rule for N-CEN's advisers and registrants~~ deferred to ticket 34: the operator decides; about 151 advisers Form ADV does not list state an
   LEI; 168 registrant pairs agree by LEI and name, and 132 differ, mostly an insurer's separate account stating the insurer's LEI
 - [ ] ~~A new trust that files an adviser's LEI joins the Company holding it when that Company has no CIK (rule `nport-registrant-lei`)~~
-  deferred to its own ticket: it is so without this rule, and the Company now carries the adviser's CRD too
+  deferred to ticket 34: it is so without this rule, and the Company now carries the adviser's CRD too
+- [x] The workbook states the rule's conditions and what happens otherwise in words (Standards review): read back from `company.xlsx` (2026-12-22 14:26 ET)
 - [x] Learning → skill: mdm-engineering CROSS-REFERENCE, "A quoted identifier merges two masters only with an agreeing name";
   refining-rules, "Replay the real records" (2026-12-22 14:21 ET)
