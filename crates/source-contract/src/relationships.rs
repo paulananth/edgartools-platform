@@ -23,6 +23,7 @@ const NOT_PERIOD: &[&str] = &[
     "periods",
     "evidence",
     "last_seen",
+    "first_seen",
     "on",
     "basis",
     "held",
@@ -39,7 +40,6 @@ struct Command {
     /// The types as typed rules, parsed once after the check (never in the command).
     #[serde(skip)]
     rules: IndexMap<String, TypeRules>,
-    stored: BTreeMap<String, Object>,
     as_of: String,
     clock: String,
     kinds: BTreeSet<String>,
@@ -595,6 +595,9 @@ pub fn prepare_relationships(raw: &str) -> Result<String, String> {
             if !eligible {
                 continue;
             }
+            if let Some(first) = reported.get("first_seen").filter(|_| !sighting) {
+                period.insert("valid_from".into(), first.clone());
+            }
             let mut identity = Object::from([
                 ("type".into(), values::write_value(&kind)?),
                 ("source_id".into(), values::write_value(source_id)?),
@@ -631,31 +634,42 @@ pub fn prepare_relationships(raw: &str) -> Result<String, String> {
             }
             let edge = edges.get_mut(&key).ok_or("Missing prepared relationship")?;
             if sighting {
-                edge.sightings
-                    .get_or_insert_with(Vec::new)
-                    .push(Object::from([
-                        ("on".into(), values::read_optional_value(&reported, "on")?),
-                        (
-                            "basis".into(),
-                            values::write_value(&default_text(&reported, "basis", "observed")?)?,
-                        ),
-                        (
-                            "held".into(),
-                            reported
-                                .get("held")
-                                .cloned()
-                                .map_or_else(|| values::write_value(&true), Ok)?,
-                        ),
-                        (
-                            "title".into(),
-                            values::read_optional_value(&reported, "title")?,
-                        ),
+                let sightings = edge.sightings.get_or_insert_with(Vec::new);
+                if let Some(first) = reported.get("first_seen") {
+                    sightings.push(Object::from([
+                        ("on".into(), first.clone()),
+                        ("basis".into(), values::write_value(&"observed")?),
+                        ("held".into(), values::write_value(&true)?),
                         (
                             "assertion_id".into(),
                             values::read_optional_value(record, "assertion_id")?,
                         ),
                         ("subject".into(), values::write_value(subject)?),
                     ]));
+                }
+                sightings.push(Object::from([
+                    ("on".into(), values::read_optional_value(&reported, "on")?),
+                    (
+                        "basis".into(),
+                        values::write_value(&default_text(&reported, "basis", "observed")?)?,
+                    ),
+                    (
+                        "held".into(),
+                        reported
+                            .get("held")
+                            .cloned()
+                            .map_or_else(|| values::write_value(&true), Ok)?,
+                    ),
+                    (
+                        "title".into(),
+                        values::read_optional_value(&reported, "title")?,
+                    ),
+                    (
+                        "assertion_id".into(),
+                        values::read_optional_value(record, "assertion_id")?,
+                    ),
+                    ("subject".into(), values::write_value(subject)?),
+                ]));
             } else if values::read_text(&period, "valid_from_basis")
                 .ok()
                 .as_deref()
@@ -1122,32 +1136,6 @@ fn finish_relationships(
                 group, &invalid, &rules, scope,
             )?),
             None => {}
-        }
-    }
-    for edge in &mut result {
-        if !edge.contains_key("periods") {
-            continue;
-        }
-        let key = values::read_text(edge, "relationship_id")?;
-        let kind = values::read_text(edge, "type")?;
-        let keeps_start = command
-            .rules
-            .get(&kind)
-            .is_some_and(TypeRules::keeps_start);
-        if let Some(stored) = command.stored.get(&key) {
-            let mut periods: Vec<Object> = values::read_value(&edge["periods"])?;
-            for raw in values::read_array(stored, "periods")? {
-                let period: Object = values::read_value(&raw)?;
-                if keeps_start
-                    || values::read_text(&period, "valid_from_basis")
-                        .ok()
-                        .as_deref()
-                        == Some("observed")
-                {
-                    keep_earlier_start(&mut periods, &period, keeps_start)?;
-                }
-            }
-            edge.insert("periods".into(), values::write_value(&periods)?);
         }
     }
     let mut ordered = Vec::new();

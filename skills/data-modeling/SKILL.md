@@ -297,9 +297,10 @@ each joined to the master id and marked matching or lookup only. For each identi
   is derived.
 - **Dates:** each period has `valid_from` and `valid_to`; say what each comes
   from (stated, first seen, last seen). Prefer a date the source states for
-  each record over the delivery's date, which is only a fallback. If a link's start must never move later, whatever a
-  later delivery states, declare the type with `keeps_start`: an earlier
-  start, even one backfilled, still moves it back.
+  each record over the delivery's date, which is only a fallback. If several records state one link with different
+  starts and it is one link all the same, declare the type with `keeps_start`: it starts at the earliest of them.
+  A link no source dates starts at the first of its record's consecutive revisions that state it, so its start
+  follows from the stored records alone: a merge, a split or a rebuild never moves it.
 - **Events that end links:** if the data holds a succession (one entity
   ceased and another took it over), declare it as a type with
   `ends_parent_links`, so the ceased entity's parent links end on its date.
