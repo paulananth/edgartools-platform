@@ -10,7 +10,8 @@ sources read it:
       due_days: 10              days after a period ends until it is due; for newest, the days the latest may be old.
                                 A business day is due at 06:00 New York time the next day, and states none
       before: <ticket>          the history before `first` is open, in this ticket
-      known: [{from: "20261207", to: "20261218", ticket: <ticket>}]    missing periods a ticket holds
+      known: [{from: "20261207", to: "20261218", ticket: <ticket>}]    missing periods a ticket holds; for newest,
+                                the days on which one was due, so the latest is too old only until `to` is
 
     missing(captures, families, now)     each due period with no complete folder, with its ticket when one holds it
     told(missing)                        the same, one line for each folder pattern and ticket
@@ -28,7 +29,7 @@ import capture_folders
 NEW_YORK = ZoneInfo("America/New_York")
 DUE_HOUR = 6
 MONDAY, THURSDAY = 0, 3
-NAMED = {"business day": r"\d{8}", "month": r"\d{6}", "quarter": r"\d{4}q[1-4]", "newest": r"\d{8}"}
+NAMED = {"business day": r"\d{8}", "month": r"\d{4}(?:0[1-9]|1[0-2])", "quarter": r"\d{4}q[1-4]", "newest": r"\d{8}"}
 KEYS = {"folders", "every", "first", "due_days", "before", "known"}
 
 
@@ -61,17 +62,29 @@ def latest_due(now: datetime) -> date:
     return (now.astimezone(NEW_YORK) - timedelta(hours=DUE_HOUR)).date() - timedelta(days=1)
 
 
+def names_period(period, every: str) -> bool:
+    """Whether a text is a period as the folders name one: a real day, month or quarter."""
+    if not isinstance(period, str) or not re.fullmatch(NAMED[every], period):
+        return False
+    try:
+        return len(period) < 8 or bool(datetime.strptime(period, "%Y%m%d"))
+    except ValueError:
+        return False
+
+
 def checked(stated: dict, family: str) -> dict:
     """A family's coverage, refused when its periods cannot be computed from it."""
-    pattern = NAMED.get(stated.get("every"))
-    newest, daily = stated.get("every") == "newest", stated.get("every") == "business day"
+    every = stated.get("every")
+    newest, daily, due = every == "newest", every == "business day", stated.get("due_days")
     periods = [*([] if newest else [stated.get("first")]), *(hole.get(end) for hole in stated.get("known", []) for end in ("from", "to"))]
-    if (pattern is None or set(stated) - KEYS - {"except"} or not stated.get("folders") or daily == ("due_days" in stated)
-            or newest and {"first", "before", "known"} & set(stated)
-            or not all(isinstance(period, str) and re.fullmatch(pattern, period) for period in periods)
+    if (every not in NAMED or set(stated) - KEYS - {"except"} or not stated.get("folders")
+            or ("due_days" in stated if daily else type(due) is not int or due < 0)
+            or newest and {"first", "before"} & set(stated)
+            or not all(names_period(period, every) for period in periods)
             or not all(set(hole) == {"from", "to", "ticket"} for hole in stated.get("known", []))):
         raise ValueError(f"{family}: a coverage states {sorted(KEYS)}: folders and every ({', '.join(NAMED)}), first and each known "
-                         "hole's from, to and ticket as the folders name a period, and due_days unless every is business day")
+                         "hole's from, to and ticket as the folders name a period, and due_days (a whole number, "
+                         "zero or more) unless every is business day")
     return stated
 
 
@@ -108,6 +121,11 @@ def expected(stated: dict, now: datetime) -> list[str]:
     return found
 
 
+def held_by(stated: dict, period: str) -> dict:
+    """The ticket that holds a missing period, as {"ticket": it}, or {} when none does."""
+    return next(({"ticket": hole["ticket"]} for hole in stated.get("known", []) if hole["from"] <= period <= hole["to"]), {})
+
+
 def missing(captures: str | Path, families: dict[str, dict], now: datetime) -> list[dict]:
     """Each due period with no complete folder: its family's `folders`, the `period`, and the `ticket` that holds it, if any."""
     found = []
@@ -119,14 +137,13 @@ def missing(captures: str | Path, families: dict[str, dict], now: datetime) -> l
         if stated["every"] == "newest":
             oldest = f"{now.astimezone(NEW_YORK).date() - timedelta(days=stated['due_days']):%Y%m%d}"
             if max(held, default="") < oldest:
-                found.append({"folders": folders, "period": f"newest is {max(held, default='none')}"})
+                found.append({"folders": folders, "period": f"newest is {max(held, default='none')}", **held_by(stated, oldest)})
             continue
         if "before" in stated:
             found.append({"folders": folders, "period": f"before {stated['first']}", "ticket": stated["before"]})
         for period in expected(stated, now):
             if period not in held:
-                ticket = next((hole["ticket"] for hole in stated.get("known", []) if hole["from"] <= period <= hole["to"]), None)
-                found.append({"folders": folders, "period": period, **({"ticket": ticket} if ticket else {})})
+                found.append({"folders": folders, "period": period, **held_by(stated, period)})
     return found
 
 

@@ -17,6 +17,7 @@ import json
 import os
 import shutil
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Iterable
@@ -28,6 +29,7 @@ BRONZE = "warehouse/bronze/"  # a receipt's bronze key is kept under `bronze/` i
 BLOCK = 1024 * 1024
 DELIVERY_BYTES = 1024 * 1024
 GLOB = frozenset("*?[")
+READERS = 16  # folders read at once: a daily history is thousands of them, each its own request
 PLACES = 5  # a revision's digits after its time's 14: every revision stays within a signed 64-bit integer
 
 
@@ -194,7 +196,8 @@ def complete(captures: str | Path, pattern: str) -> list[str]:
     store = located(captures)
     named = sorted(name for name in store.folders(parent) if fnmatch.fnmatchcase(name, glob))
     found = [f"{parent}/{name}" if parent else name for name in named]
-    return [folder for folder in found if RECEIPTS in store.files(folder)]
+    with ThreadPoolExecutor(READERS) as readers:
+        return [folder for folder, files in zip(found, readers.map(store.files, found), strict=True) if RECEIPTS in files]
 
 
 def delivery(captures: str | Path, folder: str) -> dict:

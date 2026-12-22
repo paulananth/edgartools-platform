@@ -93,6 +93,12 @@ def worker_env() -> dict:
     return load_env(path) if path.exists() else {}
 
 
+def input_names(subpipeline: dict, held: dict) -> list[str]:
+    """The inputs a subpipeline takes of the ones its source holds: those its `input` names (a name, or a list), else every one."""
+    wanted = subpipeline.get("input", list(held))
+    return [wanted] if isinstance(wanted, str) else wanted
+
+
 def resolve_input(subpipeline: dict, sources: Path) -> dict:
     """The subpipeline with its `deliveries`, read from its source's `inputs.yaml`, which holds the inputs by name: the ones the subpipeline
     names with `input` (a name, or a list of names), else every one, in that order. An input is one folder (`folder`), or every
@@ -108,10 +114,9 @@ def resolve_input(subpipeline: dict, sources: Path) -> dict:
         held = (yaml.safe_load(path.read_text()) or {}).get("inputs") or {}
     if not held:
         raise ValueError(f"{subpipeline['name']}: names no input, and {subpipeline['source']} holds none")
-    wanted = subpipeline.get("input", list(held))
-    names = [wanted] if isinstance(wanted, str) else wanted
+    names = input_names(subpipeline, held)
     if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
-        raise ValueError(f"{subpipeline['name']}: input is a name or a list of names, not {wanted!r}")
+        raise ValueError(f"{subpipeline['name']}: input is a name or a list of names, not {names!r}")
     for name in names:
         if name not in held:
             raise ValueError(f"{subpipeline['name']}: {subpipeline['source']} has no input {name!r} (it holds {sorted(held)})")
@@ -2073,17 +2078,18 @@ def wait_problems(subpipelines: list[dict], named: list[str] | None = None, done
 
 
 def missing_periods(subpipelines: list[dict], named: list[str] | None) -> list[dict]:
-    """The due periods the captures place lacks, of each family a subpipeline of this load reads."""
+    """The due periods the captures place lacks, of each family an input this load takes is in."""
     from bezalel.rules import files
 
     sources = files.sources_root(RULES)
     read = set()
-    for source in {each["source"] for each in subpipelines if "source" in each and (not named or each["name"] in named)}:
-        path = sources / source / "inputs.yaml"
-        entries = (files.load(path).get("inputs") or {}).values() if path.is_file() else ()
-        read |= {(entry.get("folders") or entry["folder"]).split("/")[0] for entry in entries}
-    held = {family: stated for family, stated in capture_coverage.families(sources).items() if family in read} if read else {}
-    return capture_coverage.missing(captures(), held, datetime.now(timezone.utc)) if held else []
+    for each in subpipelines:
+        if "source" in each and (not named or each["name"] in named):
+            path = sources / each["source"] / "inputs.yaml"
+            held = (files.load(path).get("inputs") or {}) if path.is_file() else {}
+            read |= {(held[name].get("folders") or held[name]["folder"]).split("/")[0] for name in input_names(each, held)}
+    stated = {family: stated for family, stated in capture_coverage.families(sources).items() if family in read} if read else {}
+    return capture_coverage.missing(captures(), stated, datetime.now(timezone.utc)) if stated else []
 
 
 def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None, prerequisites: bool = False) -> int:

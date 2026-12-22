@@ -61,6 +61,14 @@ def test_a_replacing_publication_is_missing_once_its_newest_is_too_old(tmp_path)
     assert missed(place, {"folders": "daily-*", "every": "newest", "due_days": 7}) == [("newest is 20261123", None)]
 
 
+def test_a_ticket_holds_a_publication_too_old_only_until_its_last_day(tmp_path):
+    place = held(tmp_path, "ward/daily-20261120-1600")
+    stated = {"folders": "daily-*", "every": "newest", "due_days": 7,
+              "known": [{"from": "20261121", "to": "20261124", "ticket": "ward/2"}]}  # on December 1, one of November 24 is due
+    assert missed(place, stated) == [("newest is 20261120", "ward/2")]
+    assert missed(place, stated, NOW.replace(day=2)) == [("newest is 20261120", None)]
+
+
 def test_a_hole_a_ticket_holds_is_named_with_it_and_others_are_not(tmp_path):
     stated = {**DAILY, "before": "ward/1", "known": [{"from": "20261124", "to": "20261125", "ticket": "ward/2"}]}
     assert missed(held(tmp_path, "ward/daily-20261130"), stated) == [
@@ -69,7 +77,12 @@ def test_a_hole_a_ticket_holds_is_named_with_it_and_others_are_not(tmp_path):
 
 @pytest.mark.parametrize("stated", [{"folders": "daily-*", "every": "fortnight", "first": "20261124"}, {**DAILY, "first": "2026-11-24"},
                                     {**DAILY, "known": [{"from": "20261124", "to": "20261125"}]}, {**DAILY, "firts": "20261124"},
-                                    {"folders": "daily-*", "every": "month", "first": "202611"}])
+                                    {"folders": "daily-*", "every": "month", "first": "202611"},
+                                    {**DAILY, "first": "20261131"}, {**DAILY, "known": [{"from": "20261124", "to": "20261199", "ticket": "ward/2"}]},
+                                    {"folders": "*", "every": "month", "first": "202613", "due_days": 10},
+                                    {"folders": "*", "every": "month", "first": "202611", "due_days": "10"},
+                                    {"folders": "*", "every": "quarter", "first": "2026q1", "due_days": -1},
+                                    {"folders": "daily-*", "every": "newest", "due_days": True}])
 def test_a_coverage_no_period_can_be_computed_from_is_refused(stated):
     with pytest.raises(ValueError):
         coverage.checked(stated, "ward")
@@ -120,3 +133,41 @@ def test_no_period_is_expected_whose_folder_every_load_leaves_out():
         never += [(family, period) for period in due if period in left_out
                   and not any(hole["from"] <= period <= hole["to"] for hole in stated.get("known", []))]
     assert never == []
+
+
+def test_a_load_is_held_only_to_the_families_of_the_inputs_it_takes(tmp_path, monkeypatch):
+    import load_jobs
+    from bezalel.rules import files
+
+    sources = tmp_path / "sources"
+    for source, text in {"ward": "inputs:\n  ward: {folders: 'ward/daily-*'}\n  bed: {folders: 'bed/daily-*'}\n"}.items():
+        (sources / source).mkdir(parents=True)
+        (sources / source / "inputs.yaml").write_text(text)
+    for family in ("ward", "bed"):
+        (sources / f"{family}-capture").mkdir()
+        (sources / f"{family}-capture/capture.yaml").write_text(f"folder: {family}\ncoverage: {{folders: 'daily-*', every: newest, due_days: 7}}\n")
+    monkeypatch.setattr(files, "sources_root", lambda *_: sources)
+    monkeypatch.setattr(load_jobs, "CAPTURES", str(tmp_path / "captures"))
+    jobs = [{"name": "one", "source": "ward", "input": "ward"}, {"name": "several", "source": "ward", "input": ["bed"]}, {"name": "all", "source": "ward"}]
+    read = {name: sorted(each["folders"] for each in load_jobs.missing_periods(jobs, [name])) for name in ("one", "several", "all")}
+    assert read == {"one": ["ward/daily-*"], "several": ["bed/daily-*"], "all": ["bed/daily-*", "ward/daily-*"]}
+
+
+def test_a_long_history_is_read_side_by_side(monkeypatch):
+    """Each folder's own reading waits until another's has begun: one after the other, the first would wait for good."""
+    import threading
+
+    import capture_folders
+
+    together = threading.Barrier(2, timeout=5)
+
+    class Place:
+        def folders(self, parent):
+            return ["daily-20261124", "daily-20261125"]
+
+        def files(self, folder):
+            together.wait()
+            return {"receipts.jsonl"}
+
+    monkeypatch.setattr(capture_folders, "located", lambda captures: Place())
+    assert capture_folders.complete("anywhere", "ward/daily-*") == ["ward/daily-20261124", "ward/daily-20261125"]
