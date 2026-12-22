@@ -79,7 +79,7 @@ def checked(stated: dict, family: str) -> dict:
     newest, daily, due = every == "newest", every == "business day", stated.get("due_days")
     periods = [*([] if newest else [stated.get("first")]), *([stated["last"]] if "last" in stated else []),
                *(hole.get(end) for hole in stated.get("known", []) for end in ("from", "to"))]
-    if (every not in NAMED or set(stated) - KEYS - {"except"} or not stated.get("folders")
+    if (every not in NAMED or set(stated) - KEYS or not stated.get("folders")
             or ("due_days" in stated if daily else type(due) is not int or due < 0)
             or newest and {"first", "last", "before"} & set(stated)
             or not all(names_period(period, every) for period in periods)

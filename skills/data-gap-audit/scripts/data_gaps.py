@@ -8,7 +8,7 @@ The sourced duty file is a read-only login to the data store, on any database th
 No address, folder or login is assumed.
 
 Every question comes from the rules: a table with no row, a column never filled, a parent row with no detail, a key no master holds, a date after the
-day it was recorded, a declared input no load takes, a captured folder one place lacks, and a due period no place holds. `--ask` puts each gap the rules do not allow to AutoOntology and says whether its answer agrees.
+day it was recorded, a declared input no load takes, a captured folder one place lacks, and a due period a place lacks. `--ask` puts each gap the rules do not allow to AutoOntology and says whether its answer agrees.
 Changes nothing. Prints names and counts, never a value.
 """
 from __future__ import annotations

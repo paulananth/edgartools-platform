@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "skills/data-operations/scripts"))
 import capture_coverage as coverage  # noqa: E402
+from tests.support.patching import checked  # noqa: E402
 
 NOW = datetime(2026, 12, 1, 9, tzinfo=ZoneInfo("America/New_York"))  # a Tuesday: Monday's folder is due since 06:00
 
@@ -114,10 +115,10 @@ def test_a_load_stops_on_a_period_no_ticket_holds_and_goes_on_past_a_known_one(t
     monkeypatch.setattr(load_jobs, "CAPTURES", str(tmp_path))
     jobs = [{"name": "ward", "source": "ward"}]
     hole = {"folders": "ward/daily-*", "period": "20261127"}
-    monkeypatch.setattr(load_jobs, "missing_periods", lambda subpipelines, named: [hole])
+    checked(monkeypatch, load_jobs, "missing_periods", lambda subpipelines, named: [hole])
     assert load_jobs.begin(jobs, tmp_path / "state") == 2
     assert "ward/daily-* 20261127" in capsys.readouterr().err and not (tmp_path / "state").exists()
-    monkeypatch.setattr(load_jobs, "missing_periods", lambda subpipelines, named: [{**hole, "ticket": "ward/2"}])
+    checked(monkeypatch, load_jobs, "missing_periods", lambda subpipelines, named: [{**hole, "ticket": "ward/2"}])
     assert load_jobs.begin(jobs, tmp_path / "state") == 0
     assert "ward/2" in capsys.readouterr().out
 
@@ -151,17 +152,19 @@ def test_a_load_is_held_only_to_the_families_of_the_inputs_it_takes(tmp_path, mo
     from bezalel.rules import files
 
     sources = tmp_path / "sources"
-    for source, text in {"ward": "inputs:\n  ward: {folders: 'ward/daily-*'}\n  bed: {folders: 'bed/daily-*'}\n"}.items():
+    for source, text in {"ward": "inputs:\n  ward: {folders: 'ward/daily-*'}\n  bed: {folders: 'bed/daily-*'}\n  picked: {folders: 'ward/picked-*'}\n"}.items():
         (sources / source).mkdir(parents=True)
         (sources / source / "inputs.yaml").write_text(text)
     for family in ("ward", "bed"):
         (sources / f"{family}-capture").mkdir()
         (sources / f"{family}-capture/capture.yaml").write_text(f"folder: {family}\ncoverage: {{folders: 'daily-*', every: newest, due_days: 7}}\n")
-    monkeypatch.setattr(files, "sources_root", lambda *_: sources)
+    checked(monkeypatch, files, "sources_root", lambda root=None: sources)
     monkeypatch.setattr(load_jobs, "CAPTURES", str(tmp_path / "captures"))
-    jobs = [{"name": "one", "source": "ward", "input": "ward"}, {"name": "several", "source": "ward", "input": ["bed"]}, {"name": "all", "source": "ward"}]
-    read = {name: sorted(each["folders"] for each in load_jobs.missing_periods(jobs, [name])) for name in ("one", "several", "all")}
-    assert read == {"one": ["ward/daily-*"], "several": ["bed/daily-*"], "all": ["bed/daily-*", "ward/daily-*"]}
+    jobs = [{"name": "one", "source": "ward", "input": "ward"}, {"name": "several", "source": "ward", "input": ["bed"]}, {"name": "all", "source": "ward"},
+            {"name": "other", "source": "ward", "input": "picked"}]
+    read = {name: sorted(each["folders"] for each in load_jobs.missing_periods(jobs, [name])) for name in ("one", "several", "all", "other")}
+    assert read == {"one": ["ward/daily-*"], "several": ["bed/daily-*"], "all": ["bed/daily-*", "ward/daily-*"],
+                    "other": []}  # it reads the ward's picked folders, never its daily ones
 
 
 def test_a_long_history_is_read_side_by_side(monkeypatch):
@@ -180,5 +183,5 @@ def test_a_long_history_is_read_side_by_side(monkeypatch):
             together.wait()
             return {"receipts.jsonl"}
 
-    monkeypatch.setattr(capture_folders, "located", lambda captures: Place())
+    checked(monkeypatch, capture_folders, "located", lambda captures: Place())
     assert capture_folders.complete("anywhere", "ward/daily-*") == ["ward/daily-20261124", "ward/daily-20261125"]

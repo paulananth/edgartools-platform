@@ -33,6 +33,7 @@ import fcntl
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import functools
+import fnmatch
 import hashlib
 import json
 import os
@@ -2101,7 +2102,7 @@ def wait_problems(subpipelines: list[dict], named: list[str] | None = None, done
 
 
 def missing_periods(subpipelines: list[dict], named: list[str] | None) -> list[dict]:
-    """The due periods the captures place lacks, of each family an input this load takes is in."""
+    """The due periods the captures place lacks, of each family whose dated folders an input of this load takes."""
     from bezalel.rules import files
 
     sources = files.sources_root(RULES)
@@ -2110,8 +2111,9 @@ def missing_periods(subpipelines: list[dict], named: list[str] | None) -> list[d
         if "source" in each and (not named or each["name"] in named):
             path = sources / each["source"] / "inputs.yaml"
             held = (files.load(path).get("inputs") or {}) if path.is_file() else {}
-            read |= {(held[name].get("folders") or held[name]["folder"]).split("/")[0] for name in input_names(each, held)}
-    stated = {family: stated for family, stated in capture_coverage.families(sources).items() if family in read} if read else {}
+            read |= {held[name].get("folders") or held[name]["folder"] for name in input_names(each, held)}
+    stated = {family: stated for family, stated in capture_coverage.families(sources).items()
+              if any(fnmatch.fnmatchcase(taken, f"{family}/{stated['folders']}") for taken in read)} if read else {}
     return capture_coverage.missing(captures(), stated, datetime.now(timezone.utc)) if stated else []
 
 
