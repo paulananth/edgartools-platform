@@ -2133,22 +2133,27 @@ def period_named(delivery: str) -> str | None:
     """The quarter or month a delivery's name holds, as its last month (yyyymm); None for any other name."""
     if quarter := re.search(r"(?<!\d)(\d{4})q([1-4])(?!\d)", delivery):
         return f"{quarter[1]}{int(quarter[2]) * 3:02d}"
-    month = re.search(r"(?<!\d)(\d{4})-?(0[1-9]|1[0-2])(?!\d)", delivery)
+    month = re.search(r"(?<!\d)(\d{4})-?(0[1-9]|1[0-2])(?!-?\d)", delivery)
     return month and month[1] + month[2]
 
 
 def out_of_order(subpipelines: list[dict]) -> list[str]:
-    """Each quarter or month that would not rank above the one before it: the older period's values would replace the newer's. A delivery
+    """Each quarter or month that would not rank above every older one: the older period's values would replace the newer's. A delivery
     that states no revision takes its file's date, which is below every rank a capture states. A day is no period here: a day of filings
     ranks by `day_ranks_from`, and any other day's file holds its subject as it stood when captured."""
     problems = {}
     for subpipeline in subpipelines:
-        held = sorted(((period, one.get("revision"), one["delivery"]) for one in subpipeline.get("deliveries", ())
-                       if (period := period_named(one["delivery"]))), key=lambda one: one[0])
-        for (before, low, older), (after, high, newer) in zip(held, held[1:]):
-            if before < after and low is not None and (high is None or high <= low):
-                problems[f"{subpipeline['source']}: {newer} would rank below {older}, an older period, and lose its values to it: "
-                         "state its `revision` in the source's inputs.yaml, between its neighbours' ranks"] = None
+        held: dict[str, list] = {}
+        for one in subpipeline.get("deliveries", ()):
+            if period := period_named(one["delivery"]):
+                held.setdefault(period, []).append((one.get("revision"), one["delivery"]))
+        top, older = None, None  # the highest rank of every older period, and the delivery that holds it
+        for period in sorted(held):
+            for rank, newer in held[period]:
+                if top is not None and (rank is None or rank <= top):
+                    problems[f"{subpipeline['source']}: {newer} would rank below {older}, an older period, and lose its values to it: "
+                             "state its `revision` in the source's inputs.yaml, between its neighbours' ranks"] = None
+            top, older = max([(top, older), *held[period]], key=lambda one: -1 if one[0] is None else one[0])
     return list(problems)
 
 

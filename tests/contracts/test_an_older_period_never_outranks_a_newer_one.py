@@ -22,10 +22,18 @@ def test_a_newer_period_that_does_not_rank_above_the_older_is_named(older, newer
     assert found.startswith(f"a.source: {newer} would rank below {older}")
 
 
+@pytest.mark.parametrize("listed", [("2026q2", "quarterly-2026q2"), ("quarterly-2026q2", "2026q2")])
+def test_each_delivery_of_a_period_ranks_above_every_older_one_however_they_are_listed(listed):
+    ranks = {"2026q2": EARLY, "quarterly-2026q2": LATE + 1}
+    found, = problems(("2026q1", LATE), *((name, ranks[name]) for name in listed))
+    assert found.startswith("a.source: 2026q2 would rank below 2026q1")
+
+
 @pytest.mark.parametrize("deliveries", [
     [("2026q2", LATE), ("quarterly-2026q1", EARLY)],  # captured in any order, ranked in their own
     [("2026q1", None), ("2026q2", None)],             # each takes its own file's date
     [("2026q1", None), ("quarterly-2026q2", EARLY)],  # a file's date is below every capture's rank
+    [("monthly-202606", LATE), ("daily-2026-07-02", EARLY)],
     [("daily-20260709", LATE), ("daily-20260710", EARLY)],  # a day's file holds its subject as captured
 ])
 def test_periods_in_their_own_order_pass(deliveries):
