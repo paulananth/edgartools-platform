@@ -1,6 +1,6 @@
 # Tune the hosted store
 
-Status: open
+Status: resolved
 Type: task
 Owner: claude (operator, 2026-12-22: "Before that performance tune hosted store")
 
@@ -47,7 +47,10 @@ The indexes take 16 MB and 27 MB. The two-column forms were 1 MB smaller each an
 - [x] A silver spec declares its indexes; registering creates each one its table lacks, on a table that holds rows too, and rebuilds nothing (`tests/silver_storage/test_declared_indexes.py`: 11 failed before, "A silver table spec holds ..."; 11 pass on PostgreSQL and MySQL) (2026-12-22 10:45 ET)
 - [x] The monitor reads `statements` and `tables` of every database (`tests/contracts/test_db_monitor_reads_every_database.py`: `assert [] == ['orders', 'stock']` before) (2026-12-22 10:45 ET)
 - [x] An added index moves no processing identity, so no file is processed again (`tests/contracts/test_an_index_processes_no_file_again.py` failed before: the rules version held `indexes`; found by the review) (2026-12-22 10:45 ET)
-- [ ] The two indexes are on the hosted store, by `deploy-silver.sh`, with no load running. Code without this change refuses a store
-  whose specs declare an index, so every checkout or image that loads has it first
-- [ ] The slow questions timed again on the hosted store: how many of the 21 moved
+- [x] The two indexes are on the hosted store, by `deploy-silver.sh`, with no load running: 2 min 13 s, two specs recorded and 97
+  unchanged; both indexes read back (16 MB and 27 MB). Code without this change refuses a store whose specs declare an index, so
+  every checkout or image that loads has it first (2026-12-22 10:58 ET)
+- [x] The 21 slow questions timed again on the hosted store, first runs before and after: 110.3 s in all, then 68.3 s. Seven take
+  less than half their time (the slowest 23.0 s, then 1.0 s; its largest read 22.9 KK blocks, then 4.7 K); at least six of the seven read through the new
+  indexes. The other 14 did not move: their time is in the holdings and in the masters (findings above) (2026-12-22 10:58 ET)
 - [x] Learning → skill: performance-tuning (declare an index in the spec; read a query's time honestly), database-monitoring (every database), database-administration, data-onboarding TARGETS, testing (one `adapter_test.sh` at a time) (2026-12-22 10:45 ET)
