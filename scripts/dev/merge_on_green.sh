@@ -96,7 +96,7 @@ while (( $(date +%s) < deadline )); do
   fi
   gh pr merge "$pr" --squash --match-head-commit "$head" || continue
   echo "merged ${head:0:8}"
-  gh pr list --state open --json number,title,createdAt,mergeable -q ".[] | select(.number != $pr)
+  gh pr list --state open --limit 1000 --json number,title,createdAt,mergeable -q ".[] | select(.number != $pr)
     | \"still open: PR \\(.number), since \\(.createdAt[0:10]), \\(.mergeable): \\(.title)\"" || echo "still open: could not be read"
   if [[ "$tessl" != completed ]]; then
     echo "Tessl findings: not read, its review of ${head:0:8} had not finished"

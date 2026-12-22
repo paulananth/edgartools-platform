@@ -177,7 +177,7 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   code CI had not run (#1185, 2026-10-26; #1245, 2026-10-30).
 - **A PR is watched from the day it opens.** One that waits for another PR is watched as soon as that one merges: the watcher names each
   PR still open, and each of yours is then watched, or its report says why it waits. A review fix is committed and pushed the day it is
-  made. (#2898 waited for another PR with no watcher and its fixes uncommitted, until the operator asked, 2026-12-22.)
+  made.
 - **Weigh every Tessl Reviewer finding the watcher prints.** It waits for the Tessl Reviewer (advisory) on the green
   head, merges, and lists every finding on the PR as `path:line: severity · verdict · title (replies: n)`; a reply is a
   later round, saying it still applies or is addressed. Read each thread, fix a valid open one in a follow-up PR with its
