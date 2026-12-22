@@ -8,6 +8,12 @@ description: How a change is proved on this platform - never copy files without 
 Take the cheapest proof that proves the change
 ([Choose the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
 
+## A proof is a build artifact
+
+A proof (a qualification script, a saved sample or answer, a parity report, a proving run's output) shows one change is right
+before it ships. Once that change is deployed, the same ticket deletes the proof: its result stays as one line in the ticket, and
+what must stay true stays as an ordinary test that CI runs. A check of the live rules prints its result and saves nothing.
+
 ## Never copy without a check
 
 A copy costs time and money every time it runs. Before any step that copies files (a sync, a download, an upload, a task

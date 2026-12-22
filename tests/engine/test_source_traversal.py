@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from bezalel.rules.source_engine import SourceRejected
-from bezalel.workers import source_attestation, source_read
+from bezalel.workers import source_read
 from bezalel.workers.__main__ import runtime
 from bezalel.workers import source_traversal
 from bezalel.workers.source_traversal import Traversal
@@ -115,9 +115,8 @@ def test_callback_prefix_never_supplies_complete_evidence(payload):
     assert found == [{"rows": [{"n": 1, "index": 1}]}]
 
 
-@pytest.mark.parametrize("module", [source_read, source_attestation])
-def test_traversal_byte_changes_alter_each_callers_runtime_fingerprint(monkeypatch, module):
-    before = runtime(module)
+def test_traversal_byte_changes_alter_its_callers_runtime_fingerprint(monkeypatch):
+    before = runtime(source_read)
     changed = Path(source_traversal.__file__)
     read_bytes = Path.read_bytes
 
@@ -126,4 +125,4 @@ def test_traversal_byte_changes_alter_each_callers_runtime_fingerprint(monkeypat
         return data + b"\n# Traversal implementation edit.\n" if path == changed else data
 
     monkeypatch.setattr(Path, "read_bytes", edited)
-    assert runtime(module) != before
+    assert runtime(source_read) != before
