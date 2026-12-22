@@ -1,4 +1,4 @@
-"""The silver test types that read numbers: `parts_sum` and `at_least`; invented data only."""
+"""The silver test types that read numbers: `parts_sum`, `at_least` and `out_of_scale`; invented data only."""
 from decimal import Decimal
 
 import pytest
@@ -81,5 +81,67 @@ def test_an_exception_on_a_failed_sum_refuses_the_row():
 ])
 def test_a_check_that_cannot_run_on_its_columns_is_refused(item, message):
     spec = table(item)
+    with pytest.raises(Blocked, match=message):
+        checks.check(spec, columns(spec))
+
+
+def yearly(*amounts, patient="p1", unit="mg"):
+    """One patient's yearly amounts from 2020 on; None is a year with no amount."""
+    return [{"patient": patient, "unit": unit, "year": 2020 + n, "dose": amount} for n, amount in enumerate(amounts)]
+
+
+def doses(**keys):
+    item = {"id": "dose_in_the_scale_of_its_years", "check": "out_of_scale", "column": "dose", "within": ["patient", "unit"], "order": "year",
+            "times": 500, "side": "above", "why": "A dose in the wrong unit misleads the total.", "on_fail": "flag"} | keys
+    def column(name, kind, nullable=False):
+        return {"name": name, "type": kind, "nullable": nullable, "definition": None, "source": f"d.{name}", "sensitivity": "none"}
+    return a_spec(columns=[column("patient", "VARCHAR"), column("unit", "VARCHAR", True), column("year", "BIGINT", True), column("dose", "DECIMAL(38,10)", True)],
+                  key=["patient"], links=[], partition=["patient"], time={"as_of": None, "as_at": "loaded_at", "event_time": None},
+                  load_mode="append", dq_checks=[item])
+
+
+def out_of_scale(rows, **keys):
+    return checks.run(doses(**keys), rows)[1]["checks"]["dose_in_the_scale_of_its_years"]["rows_failed"]
+
+
+@pytest.mark.parametrize("amounts, above, below", [
+    ((2, 2000, 3), 1, 0),                        # a thousand times its neighbours
+    ((2000, 2, 3000), 0, 1),                     # filed in thousands
+    ((2, 999, 3), 0, 0),                         # 333 times the later year
+    ((2, 1500, 3), 1, 0),                        # exactly 500 times the larger of its neighbours
+    ((-2, "2000", 3), 1, 0),                     # the size counts, not the sign; an amount delivered as text
+    ((2, 2000, 2500, 3), 0, 0),                  # beside a year of its own size: a change that lasted
+    ((2, None, 2000, 3), 1, 0),                  # a year with no amount is passed over
+    ((0, 2000, 3), 0, 0),                        # nothing has no scale, and one year alone decides nothing
+    ((None, 2000, None), 0, 0),
+    ((2000, 2), 0, 0),                           # two years cannot say which is wrong
+])
+def test_a_value_far_from_both_its_nearest_steps_is_out_of_scale(amounts, above, below):
+    assert (out_of_scale(yearly(*amounts)), out_of_scale(yearly(*amounts), side="below")) == (above, below)
+
+
+@pytest.mark.parametrize("amounts, side", [((2000, 2, 3), "above"), ((2, 3, 2000), "above"), ((2, 2000, 3000), "below"), ((3000, 2000, 2), "below")])
+def test_an_end_of_the_series_is_judged_by_its_two_nearest_only_when_asked(amounts, side):
+    assert (out_of_scale(yearly(*amounts), side=side), out_of_scale(yearly(*amounts), side=side, ends=True)) == (0, 1)
+
+
+def test_a_series_is_every_column_of_within_an_empty_one_too_in_any_order():
+    apart = [*yearly(2, 3, 2), {"patient": "p1", "unit": "g", "year": 2021, "dose": 2000}, *yearly(2000, 2000, 2000, patient="p2")]
+    assert out_of_scale(apart) == 0
+    assert out_of_scale(yearly(2, 2000, 3, unit=None)[::-1]) == 1
+
+
+def test_a_row_with_no_place_in_the_order_is_in_no_series():
+    assert out_of_scale([*yearly(2, 2000, 3), {"patient": "p1", "unit": "mg", "year": None, "dose": 9000}]) == 1
+
+
+@pytest.mark.parametrize("keys, message", [
+    ({"column": "unit"}, "reads a number column"), ({"within": []}, "within lists"), ({"within": ["ward"]}, "within lists"),
+    ({"within": ["patient", "patient"]}, "within lists"), ({"order": "unit"}, "order names a BIGINT column"),
+    ({"order": "ward"}, "order names a BIGINT column"), ({"times": 1}, "times is above 1"), ({"side": "beside"}, "side is above or below"),
+    ({"ends": "yes"}, "ends is true or false"),
+])
+def test_a_scale_check_that_cannot_run_is_refused(keys, message):
+    spec = doses(**keys)
     with pytest.raises(Blocked, match=message):
         checks.check(spec, columns(spec))

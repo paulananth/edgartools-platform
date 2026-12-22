@@ -328,6 +328,7 @@ dq_checks:                      # optional; data-onboarding writes them
   - {id: <name>, check: identifier, column: <col>, type: <rules/identifiers name>, on_fail: flag|exception, why: <words>}
   - {id: <name>, check: in_set, column: <col>, values: [...], on_fail: flag|exception, why: <words>}
   - {id: <name>, check: one_value, column: <col>, per: <col>, on_fail: flag|exception, why: <words>}
+  - {id: <name>, check: out_of_scale, column: <col>, within: [<col>], order: <col>, times: <number>, side: above|below, on_fail: flag|exception, why: <words>}  # optional ends: true
 ```
 
 `dq_checks` run on each delivery as it lands (ticket 105; operator, 2026-10-17:

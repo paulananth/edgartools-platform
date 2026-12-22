@@ -481,6 +481,23 @@ def test_workers_build_on_the_stores_they_are_given_not_the_configured_ones(silv
     assert held(runtime) == {"a": Decimal("9"), "b": Decimal("15")}
 
 
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_a_table_built_in_batches_reports_its_checks_once_for_all_its_rows(silver, monkeypatch, tmp_path, workers):
+    monkeypatch.setattr(derived, "PARTITIONS", 1)  # each pair is a batch; a spawned worker builds its share in one
+    monkeypatch.setenv("QUALITY_RESULTS_FILE", str(tmp_path / "results.json"))
+    low = {"id": "total_under_12", "check": "at_most", "column": "total", "maximum": 12, "on_fail": "flag", "why": "An invented limit."}
+    runtime = registered(silver, {**copy.deepcopy(SPEC), "dq_checks": [low, {**low, "id": "total_under_5", "maximum": 5}]})
+    said = []
+    silver_derive.rebuild(runtime, None, workers=workers, progress=said.append if workers == 1 else silver_derive.say)
+    found = json.loads((tmp_path / "results.json").read_text())["results"]
+    # a is 9 and b is 15; c gives no row, and is the last batch
+    assert {name: (one["rows_checked"], one["rows_failed"]) for name, one in found.items()} == {
+        "pair_total.total_under_12": (2, 1), "pair_total.total_under_5": (2, 2)}
+    if workers == 1:
+        assert said[-1] == "checks: pair_total: 2 of 2 rows flagged, 0 refused (total_under_12 1, total_under_5 2)"
+
+
 def test_an_append_table_built_by_partition_is_landed_whole(silver):
     runtime = registered(silver, {**copy.deepcopy(SPEC), "load_mode": "append"})
     derived.run(runtime, None, DatabaseSink(runtime), "pair_total")

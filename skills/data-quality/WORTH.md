@@ -42,6 +42,8 @@ Write the answers in the rule's `why`, in plain words. A check with an unanswere
 
 1. **Business invariants across fields.** A date that must not follow another (`not_after`); parts that sum to their
    total; a status that makes another field required (`reason_if_empty`); one value across the rows of a group (`one_value`);
+   a figure in the scale of the periods beside it (`out_of_scale`: judge each side apart, and an end of the series only where a
+   start-up's small first years are not the finding);
    a parent and its children that must agree.
 2. **Relationships.** A link resolving at its declared inclusion; one master for an identifier; a child row with no parent;
    two sources stating one fact two ways.

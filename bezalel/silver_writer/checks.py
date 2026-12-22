@@ -28,6 +28,12 @@ The checks:
   nothing, and a row whose parts are all empty or all zero passes: nothing was split;
 - `at_least` and `at_most`: `column` (a number column) is not below `minimum`, or not above `maximum` (a whole number
   or a decimal in text);
+- `out_of_scale`: in the series of rows that share `within` (columns; an empty one is a value of its own), in the order of
+  `order` (a `BIGINT` column), a value of `column` (a number column) is not `times` (above 1) or more its two nearest
+  values (`side: above`), nor they it (`side: below`): an amount filed in the wrong unit, K or KK. Sizes are compared,
+  whatever the sign. An empty value, a zero and a row with an empty `order` are passed over. The nearest are the one
+  before and the one after; `ends: true` also judges the first and the last value, by the two beside it. It holds
+  within one delivery;
 - `not_null`: `column` (a column that may be empty) is filled. It is the second check that reads an empty value;
   a column that cannot be empty already refuses one, so the check is refused there;
 - `unique`: the `columns` (one or more) never repeat a combination within the delivery; the first row of a
@@ -195,6 +201,22 @@ def _valid_bound(key: str) -> Callable:
     return valid
 
 
+def _valid_out_of_scale(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
+    within = item["within"]
+    if not _number(types[item["column"]]):
+        raise Blocked(f"Check {item['id']}: out_of_scale reads a number column, not {item['column']} ({types[item['column']]})")
+    if not isinstance(within, list) or not within or len(set(within)) != len(within) or not set(within) <= set(names):
+        raise Blocked(f"Check {item['id']}: within lists one or more columns of the spec, each once")
+    if types.get(item["order"]) != WHOLE:
+        raise Blocked(f"Check {item['id']}: order names a {WHOLE} column of the spec, not {item['order']!r}")
+    if _bound(item, "times") <= 1:
+        raise Blocked(f"Check {item['id']}: times is above 1")
+    if item["side"] not in ("above", "below"):
+        raise Blocked(f"Check {item['id']}: side is above or below, not {item['side']!r}")
+    if type(item.get("ends", False)) is not bool:
+        raise Blocked(f"Check {item['id']}: ends is true or false")
+
+
 def _valid_not_null(item: dict, spec: dict, names: list[str], types: dict[str, str]) -> None:
     held = next(c for c in spec["columns"] if c["name"] == item["column"])
     if not held.get("nullable", True):
@@ -244,6 +266,13 @@ def run(spec: dict, rows: list[dict], today: date | None = None) -> tuple[list[d
     report = {"checks": {c["id"]: {"on_fail": c["on_fail"], "rows_failed": counts[c["id"]]} for c in checks},
               "rows_checked": len(rows), "rows_flagged": flagged, "rows_refused": sum(refused_rows)}
     return kept, report
+
+
+def together(one: dict, other: dict) -> dict:
+    """Two deliveries' reports of one table's checks as one report: every count summed."""
+    return {"checks": {name: {**found, "rows_failed": found["rows_failed"] + other["checks"][name]["rows_failed"]}
+                       for name, found in one["checks"].items()},
+            **{count: one[count] + other[count] for count in ("rows_checked", "rows_flagged", "rows_refused")}}
 
 
 def _identifier(item: dict, rows: list[dict], today: date) -> list[int]:
@@ -347,6 +376,30 @@ def _at_most(item: dict, rows: list[dict], today: date) -> list[int]:
     return [n for n, row in enumerate(rows) if not _empty(row.get(item["column"])) and _decimal(row[item["column"]]) > ceiling]
 
 
+def _out_of_scale(item: dict, rows: list[dict], today: date) -> list[int]:
+    series: dict[tuple, list[tuple]] = defaultdict(list)
+    for n, row in enumerate(rows):
+        if _empty(row.get(item["order"])) or _empty(row.get(item["column"])):
+            continue
+        if size := abs(_decimal(row[item["column"]])):
+            series[tuple(row.get(column) for column in item["within"])].append((int(row[item["order"]]), n, size))
+    times, above, ends = _bound(item, "times"), item["side"] == "above", item.get("ends", False)
+    out = []
+    for steps in series.values():
+        steps.sort()
+        last = len(steps) - 1
+        if last < 2:
+            continue
+        for at, (_, n, size) in enumerate(steps):
+            if at in (0, last) and not ends:
+                continue
+            first = min(max(at - 1, 0), last - 2)  # the three values that hold this one and its two nearest
+            nearest = [steps[near][2] for near in range(first, first + 3) if near != at]
+            if size >= times * max(nearest) if above else size * times <= min(nearest):
+                out.append(n)
+    return sorted(out)
+
+
 def _not_null(item: dict, rows: list[dict], today: date) -> list[int]:
     return [n for n, row in enumerate(rows) if _empty(row.get(item["column"]))]
 
@@ -444,6 +497,8 @@ TEST_TYPES: dict[str, TestType] = {
     "parts_sum": TestType(frozenset({"parts", "total", "tolerance"}), _valid_parts_sum, _parts_sum_fails),
     "at_least": TestType(frozenset({"column", "minimum"}), _valid_bound("minimum"), _at_least),
     "at_most": TestType(frozenset({"column", "maximum"}), _valid_bound("maximum"), _at_most),
+    "out_of_scale": TestType(frozenset({"column", "within", "order", "times", "side"}), _valid_out_of_scale, _out_of_scale,
+                             frozenset({"ends"})),
     "not_null": TestType(frozenset({"column"}), _valid_not_null, _not_null),
     "unique": TestType(frozenset({"columns"}), _valid_unique, _unique),
     "pattern": TestType(frozenset({"column", "regex"}), _valid_pattern, _pattern),

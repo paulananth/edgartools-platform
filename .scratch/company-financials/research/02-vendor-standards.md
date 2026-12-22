@@ -38,6 +38,8 @@ Gathered 2026-10-21 for tickets 35 (time model), 38 (line items) and 39 (measure
 - **FAC fills a missing concept with impute rules** (for example, liabilities = current + noncurrent liabilities) and checks each filing with consistency rules. The full rule lists were not readable on the public pages.
 - **Compustat keeps totals apart from their parts.** REVT (Revenue – Total) and SALE (Sales/Turnover, Net) are separate items, and excise taxes are their own item (TXW). A total is not replaced by a part.
 - **Vendors adjust company by company.** Intrinio says its mapping is company-specific; FactSet and Compustat apply analysts' judgement to each filing (**unverified** in detail). A configured, auditable rule list, as here, cannot do that silently; a value that fails a check goes to a steward instead.
+- **A consolidated trust's debt is its parent's debt.** US GAAP consolidates a securitization trust its sponsor controls, so the trust's debt is among the sponsor's liabilities. It is shown apart, by its own line or in brackets, only where its creditors have no recourse to the sponsor (ASC 810-10-45-25, read in PwC's guide, section 18.4.1; the Codification's own text was not opened). Compustat's total debt is debt in current liabilities plus long-term debt (DLC + DLTT); whether its analysts keep trust debt in was not found.
+- **Measured on the hosted store (2026-12-22):** the lender whose total debt breaks files its trusts' debt inside one undimensioned debt total in one year's annual report. In the next year's report no undimensioned debt concept holds it, for either year shown. Company facts carry no dimensioned figure, so no order of concepts gives an unbroken series; its total liabilities do not break.
 
 ## Measured on the captured cohort (counts only)
 
@@ -74,6 +76,8 @@ Gathered 2026-10-21 for tickets 35 (time model), 38 (line items) and 39 (measure
 - [CRSP/Compustat income statement items](https://www.crsp.org/wp-content/uploads/ccm_files/IncomeStatementIndustrialAnnual.html)
 - [FAC: map from Fundamental Accounting Concepts to us-gaap concepts](https://accounting.auditchain.finance/reporting-scheme/us-gaap/fac/Rules_Mapping/ConceptMap_General-mapping.html)
 - [FAC documentation (2016)](http://www.xbrlsite.com/2016/Prototype/FundamentalAccountingConceptsPureXBRL/Documentation/FundamentalAccountingConcepts.html)
+- [PwC Viewpoint: variable interest entities, presentation (section 18.4.1)](https://viewpoint.pwc.com/dt/us/en/pwc/accounting_guides/financial_statement_/financial_statement___18_US/chapter_18_consolida_US/184_variable_interes_US.html)
+- [S&P query library: total debt from DLC and DLTT](https://marketplace.spglobal.com/en/support/query-library/query-(162))
 - [Bloomberg BQL fundamentals fact sheet](https://www.wu.ac.at/fileadmin/wu/s/library/databases_info_image/Bloomberg_BQL_Fundamentals_FactSheet.pdf)
 - [FactSet Fundamentals DataFeed](https://insight.factset.com/resources/at-a-glance-factset-fundamental-datafeed)
 - [Intrinio: mapping documentation](https://help.intrinio.com/does-intrinio-provide-mapping-documentation-for-its-standardized-financials)

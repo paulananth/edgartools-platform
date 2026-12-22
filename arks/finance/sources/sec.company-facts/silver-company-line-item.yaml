@@ -168,6 +168,31 @@ dq_checks:
   - cash_flow
   on_fail: flag
   why: A line item belongs to one of the three financial statements; any other word in line-items.yaml lands flagged, never refused (validity).
+- id: amount_under_500_times_its_nearest_years
+  check: out_of_scale
+  column: line_item_amount
+  within: [company_key, line_item, currency]
+  order: fiscal_year
+  times: 500
+  side: above
+  ends: true
+  on_fail: flag
+  why: >-
+    One figure filed K or KK times too large leads every ranking and total it is in. A filer tags a figure in the wrong
+    unit, so it lands as filed and a steward reads it against the report (consistency). On the hosted store 510 of 1,609,071
+    figures fail.
+- id: amount_over_a_500th_of_the_years_beside_it
+  check: out_of_scale
+  column: line_item_amount
+  within: [company_key, line_item, currency]
+  order: fiscal_year
+  times: 500
+  side: below
+  on_fail: flag
+  why: >-
+    A figure filed in K or KK and not scaled hides a company from a ranking and breaks its growth and per-share measures; a
+    steward reads it against the report (consistency). The first and last year are not judged: a young company's first years
+    are often this small. On the hosted store 727 of 1,609,071 figures fail.
 build:
   reads: [company_fact, company_split]
   partition: company_key

@@ -95,7 +95,7 @@ identifier type; `refused_as` counts a wrong shape and a wrong check digit apart
 a reference hierarchy's rule), `not_after` (a start is not after its end),
 `reason_if_empty` (a value is empty exactly when its reason column is filled),
 `parts_sum` (number columns add up to a total, give or take a tolerance for a filer's rounding; a row of empty or
-all-zero parts passes), `at_least` and `at_most` (a number column is not below a minimum or above a maximum), `not_null` (a column that may be empty is filled), `unique` (columns never repeat a combination within a delivery), `pattern` (a text column matches a regular expression in full), `row_count` (the delivery holds a number of rows within a range) and `newest` (the newest date of a column is recent; both fail every row of the delivery and take `flag` only). A row failing a `flag` check lands and the
+all-zero parts passes), `at_least` and `at_most` (a number column is not below a minimum or above a maximum), `out_of_scale` (a number is not many times larger, or smaller, than the values beside it in its series: a figure filed in the wrong unit, K or KK), `not_null` (a column that may be empty is filled), `unique` (columns never repeat a combination within a delivery), `pattern` (a text column matches a regular expression in full), `row_count` (the delivery holds a number of rows within a range) and `newest` (the newest date of a column is recent; both fail every row of the delivery and take `flag` only). A row failing a `flag` check lands and the
 landing report counts it (a DQ check adds no column to the table); `exception` keeps it out. Measure each check on the delivery first,
 with the writer's own code (`bezalel.silver_writer.checks.run`), and
 write each count in the check's comment; a check that flags rows the source
@@ -418,7 +418,7 @@ test suite, follow [the TestGen workflow](RESUME.md#add-draft-rules-with-testgen
   rules file or its code list in the reference store, and a count measured on
   the delivery goes in the comment (see above), never into the list.
 - **Order by what a defect costs.** After the test types this engine has
-  (`identifier`, `stand_in`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`, `at_most`, `not_null`, `unique`, `pattern`, `row_count`, `newest`), the test types that find most
+  (`identifier`, `stand_in`, `in_set`, `one_value`, `not_after`, `reason_if_empty`, `parts_sum`, `at_least`, `at_most`, `out_of_scale`, `not_null`, `unique`, `pattern`, `row_count`, `newest`), the test types that find most
   and are not built are: a date bound (a date in the future; a date order is `not_after`),
   a row condition over columns, and a second-table match. Statistical drift types need a baseline run
   this platform does not keep; leave them out of a first set.
