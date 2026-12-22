@@ -45,10 +45,9 @@ always needs separate, explicit operator consent for the exact proven version.
    evidence. If configuration cannot express it, [hand off the capability gap](#decisions-artifacts-and-handoffs).
 3. **Check the revision.** Follow [check and load](#check-and-load) for the
    exact offline commands, affected Mapping Documents and refusal handling.
-   Passing Rules and workbook checks do not prove stored results.
-4. **Hand off proof.** Give Data Operations the checked revision, pins,
-   target and expected effects. Link its disposable readback to that exact
-   revision before reporting it proved. Record any missing evidence and
+   Passing Rules and workbook checks do not show stored results; the tests do.
+4. **Hand off the revision.** Give Data Operations the checked revision, pins,
+   target and expected effects, which the next load is read back against. Record any missing evidence and
    the next owner. Proof is not switch-on or permission for a hosted load.
 
 ## Decisions, artifacts and handoffs
@@ -256,9 +255,7 @@ For example: a waterfall pass, a name rule, or records waiting for review.
    must never join (parent and subsidiary, a registered agent's address,
    the same name in two places).
 3. **Measure both what joins and what must not.** An issued-identifier
-   rule uses its Identifier Contract; measure before/after movement and
-   refusals on a pinned cohort containing each new case. Use
-   [the scoped disposable proof](#check-and-load), not production identities.
+   rule uses its Identifier Contract; count on real records, read-only, before the rule is set.
 4. A rule switched off, or a newer version, leaves the binds it already made
    standing. A correction batch revokes them and the active rules reconsider
    those records (`correction.correction_batch`: revoke, quarantine, lift),
@@ -331,10 +328,10 @@ read-only on the store, with the rule's exact tests:
    quoted value: a merge would then spread the error. Compare with the names of that master's other records too, and
    expect a harmless difference in spelling (`Ltd` and `Limited`, a state suffix).
 6. **Send each pair of records that disagree to a data steward**, since the rule itself is the operator's choice, and never merge across two values of an identifier that takes one.
-7. **Replay the real records before the store changes.** Copy, read-only, every record of the masters concerned; on a disposable
+7. **Replay the real records before the rule is set**, when counting cannot show what it would merge. Copy, read-only, every record of the masters concerned; on a disposable
    store merge them source by source in the load's order without the rule, then with it, then once more. The masters that hold
    two values of an identifier that takes one stay at zero, the second reading changes nothing, and invented cases gain
-   whatever the replay breaks. Show the operator these counts before a load.
+   whatever the replay breaks. Show the operator these counts with the choice.
 
 A rule that asks whether two records state the same time compares them as
 instants, never as text: the Stage stores a record's `effective_at` in UTC
@@ -363,19 +360,10 @@ new scenario tests. A planted measurement control does not grant that approval.
 
 Hand Data Operations the exact checked Rules version, affected Mapping
 Documents, prior proof, capture manifest and reference pins, and expected
-changes and non-changes. Use the smallest [proof cohort](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)
-that covers each changed case. Data Operations runs the authorized load on
-a disposable store and reconciles exact stored outcomes. Record the before
-and after with their version, scope and limits in the refining log.
-
-To measure a rule delta, run the same pinned capture against the baseline
-and candidate in separately seeded disposable stores. Compare by source
-key and issued identifier, not by master IDs generated in different
-stores. Verify both the intended stored changes and the controls that
-must stay unchanged. Reconcile quality evidence and processed-file
-receipts separately from row and binding readback. Replay the candidate
-without force in its original store generation: require zero newly
-processed files or runs and unchanged stored evidence.
+changes and non-changes. A set rule is shown right by
+[its tests and review](../mdm-engineering/SKILL.md#choose-the-cheapest-proof): the
+intended change, and the controls that must stay as they are. The next load
+is read back against the expected changes. Record both in the refining log.
 
 A test of a source prepares with the keys the source itself declares for its
 `mdm.prepare` step, read from the rules file, never keys the test writes. A

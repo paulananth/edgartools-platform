@@ -77,7 +77,7 @@ split into subpipelines of one source and target is taken in turn by the lanes: 
 faster. Two subpipelines of one pair run together only when each states `concurrent: true` and their capture runs (one for each delivery of
 their inputs) share none; a load running outside the scheduler always holds its pair, while a load of a subpipeline the scheduler runs is its own and holds nothing from its siblings; its processes, memory, errors and status are told
 apart by the `--capture-run` on the command lines of its driver and of each run's worker. A worker whose driver is gone still counts for its part.
-A process naming no capture run belongs to the part it descends from. Each outside load (one capture run of one pair) holds a lane. Write `concurrent: true` only after a proof on a disposable store that two of them loading at once leave the same rows as
+A process naming no capture run belongs to the part it descends from. Each outside load (one capture run of one pair) holds a lane. Write `concurrent: true` only with a test that two of them loading at once leave the same rows as
 loading in turn. Disjoint capture runs do not prove it: an upsert by key commutes only when no key is written by both, a derived
 table rebuilt for the companies a run's files changed may not, and a snapshot never does.
 
@@ -202,10 +202,9 @@ Size `--workers` and `--bundles` by **Fit the load into the window**.
 
 - `--stores` is the stores folder configured through
   [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
-- **Prove on the intended engine.** Follow [Testing](../testing/SKILL.md),
-  obtain scenario approval before new test code and reuse matching proof.
-  For a changed path, rebase and `uv sync --reinstall-package source-contract`
-  before disposable proof; never substitute a shared-store load.
+- **Test on the intended engine.** Follow [Testing](../testing/SKILL.md),
+  and obtain scenario approval before new test code. For a changed path, rebase and
+  `uv sync --reinstall-package source-contract` before the tests; never substitute a shared-store load.
 - **Create a store from an up-to-date checkout, and keep its lifecycle there.** `up` refuses a checkout
   behind `origin/main`, and a store belongs to the checkout that created it: `up`, `stop`, `backup` and `copy`
   from another checkout stop at "Environment belongs to another worktree". A stale untracked skill link
@@ -318,7 +317,7 @@ this one lacks (`aws s3 sync --size-only --dryrun <other> <this>`, each source's
 and a subpipeline of `rules/load-jobs.yaml` loads them all in order, or names the ones it takes with `input:` (a name or a list). A subpipeline's name holds no date: a new file is a line there. A source captured every day names its folders by a pattern instead (`folders: <parent>/daily-*`): each complete folder (one holding `receipts.jsonl`) is a delivery named after it, in name order, with the facts and revision its `delivery.json` states; a complete folder without one stops the load. `newest: true` takes the last folder alone, for a source whose every folder holds all its records, so a load never reads superseded copies again. The load's AWS task lists the captures prefix, so its role holds `s3:ListBucket` on that prefix as well as `s3:GetObject`. A capture checks what the load will refuse (its size limit, an answer it cannot wholly read) before it writes receipts. Each such folder states a revision above every earlier delivery of its source: the merge refuses two publications of one source at one revision whose records differ ("contradictory publications"), and ranks a longer revision above a shorter one, so a capture's revision is its time on the scale a forced load's is on (`capture_folders.revision`), or every folder captured after a forced load loses to it. A capture command approves its own URLs. Read that file, never a list copied here; `load_jobs.py --list` shows each subpipeline's resolved folder.
 
 **A load never proves.** It reads its deliveries from `captures/` only, at every stage (extract, transformation, merge,
-silver): no second root, no proving run before or inside it. Check a rule change on a disposable store ([cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
+silver): no second root, no proving run before or inside it. A rule is shown right by [its tests](../mdm-engineering/SKILL.md#choose-the-cheapest-proof).
 
 ### When it stops
 

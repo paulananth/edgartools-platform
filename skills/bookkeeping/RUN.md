@@ -78,10 +78,10 @@ work remains; inspect the returned state. Report partial progress and the
 next authorized recovery action. Deployment, provisioning and history
 retirement are separately scoped operations.
 
-For a disposable run-grain recovery proof, fail a required destination check
-after a verified extract. Read back the open run, its stored effects and the
-absence of processed-file receipts. Resume the same frozen run and compare
-the extract identity, exact destination keys and Journal receipts. Separate
+A test of run-grain recovery fails a required destination check
+after a verified extract. It reads back the open run, its stored effects and the
+absence of processed-file receipts, resumes the same frozen run and compares
+the extract identity, exact destination keys and Journal receipts. It separates
 reused extracts and non-duplicated effects from worker checks that may run
 again; run grain has no unit cursor.
 

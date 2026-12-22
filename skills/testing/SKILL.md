@@ -5,7 +5,7 @@ description: How a change is proved on this platform - never copy files without 
 
 # Testing
 
-Take the cheapest proof that proves the change
+The tests and the review of a change are its proof
 ([Choose the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
 
 ## A proof is a build artifact
