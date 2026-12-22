@@ -10,7 +10,7 @@ import json
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from zlib import crc32
@@ -75,7 +75,7 @@ def _together(types: dict) -> set[str]:
 
 
 def portion_of(kind: str | None, source: str, together: set[str]) -> int:
-    """The part a link is calculated in: the same for every record that states it and for its stored row. `source` is the
+    """The part a link is calculated in: the same for every record that states it. `source` is the
     source's master, or its subject while it has none (the link then only waits)."""
     return TOGETHER if kind in together else 1 + _part(f"{kind} {source}")
 

@@ -56,9 +56,12 @@ fn read_text(raw: &RawValue) -> Result<String, String> {
 }
 
 /// When a revision saw a link, for a link no source dates: the day it was observed on, else the revision's own time. A link
-/// the source dates, or states as given up, has none.
+/// the source dates, or states as given up or ended, has none.
 fn read_first_seen(link: &Object, effective_at: &Option<String>) -> Option<String> {
     let text = |name: &str| link.get(name).and_then(|raw| read_text(raw).ok());
+    if text("valid_to").is_some() {
+        return None;
+    }
     let observed = |basis: Option<String>| basis.as_deref() == Some("observed");
     if let Some(on) = text("on") {
         let held = link.get("held").is_none_or(|raw| raw.get() == "true");
@@ -78,16 +81,18 @@ fn identify_link(link: &Object) -> Result<String, String> {
 /// The links of a revision, each with the earliest time the unbroken run of revisions stating it saw it.
 fn read_links(
     reading: &Reading,
-    before: &BTreeMap<String, String>,
+    mut before: BTreeMap<String, String>,
 ) -> Result<(Vec<Object>, BTreeMap<String, String>), String> {
     let mut links: Vec<Object> =
         serde_json::from_str(reading.relationships.get()).map_err(|_| "Reading requires relationships")?;
     let mut seen = BTreeMap::new();
     for link in &mut links {
+        let key = identify_link(link)?;
         let Some(now) = read_first_seen(link, &reading.effective_at) else {
+            before.remove(&key);
+            seen.remove(&key);
             continue;
         };
-        let key = identify_link(link)?;
         let mut first = now.clone();
         for other in [before.get(&key), seen.get(&key)].into_iter().flatten() {
             if read_time(other)? < read_time(&first)? {
@@ -230,7 +235,7 @@ pub fn prepare_current_records(
         let mut links_seen = BTreeMap::new();
         for mut reading in versions {
             if revised {
-                let (links, seen) = read_links(&reading, &links_seen)?;
+                let (links, seen) = read_links(&reading, links_seen)?;
                 links_seen = seen;
                 reading.relationships = write_document(&links)?;
             }

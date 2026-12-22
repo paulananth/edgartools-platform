@@ -3,7 +3,7 @@ import pytest
 
 from bezalel.mastering import links, merge, steward
 from bezalel.mdm.evidence import assertion, subject_key
-from tests.storage_adapters.test_mastering import AS_OF, COMPANY, FIGI, POLICY, SECURITY, opened, record
+from tests.storage_adapters.test_mastering import AS_OF, COMPANY, FIGI, GLEIF, POLICY, SECURITY, opened, record
 from tests.support.masters import figi
 
 CUSTODIAN = "iapd.adv.custodians.v1"
@@ -21,7 +21,7 @@ def share(key, value, start, revision=1, **link):
 
 
 def starts(db):
-    """Each relationship's source master and start, built with nothing kept from an earlier build."""
+    """Each relationship's source master and start."""
     return {(row["source_master_id"], row["valid_from"])
             for row in links.rows_of(links.calculate(db, POLICY, AS_OF)[0])["relationship"]}
 
@@ -60,6 +60,31 @@ def test_a_start_survives_a_merge_and_the_split_that_undoes_it(store):
     assert starts(store) == {(gone, FIRST)}
 
 
+def test_a_start_survives_the_merge_of_the_company_a_link_points_to(store):
+    """An adviser's filing and its LEI's own record are two Companies until a later filing states the LEI."""
+    lei = "ZZZZ00INVENTED000350"
+
+    def filing(revision, stated):
+        return assertion(source_code="iapd.adv.filings.v2", record_key="f1", publication_key="invented", revision=revision,
+                         effective_at=None, kind="company", fields={"name": "INVENTED ADVISER LP"}, identifiers={"crd": "117"},
+                         cross_references={"adv_lei": lei} if stated else None)
+
+    named = assertion(source_code=GLEIF, record_key=lei, publication_key="invented", revision=1, effective_at=None, kind="company",
+                      fields={"name": "Invented Adviser, L.P."}, identifiers={"lei": lei})
+    for one in (filing(1, False), named):
+        merge.merge_file(store, COMPANY, [one])
+    adviser, issuer = (store.bound([one["subject"]])[one["subject"]] for one in (filing(1, False), named))
+    load(store, share("one", A, FIRST, target_subject=named["subject"]), share("one", A, LATER, 2, target_subject=named["subject"]))
+
+    def ends():
+        return [(row["target_master_id"], row["valid_from"])
+                for row in links.rows_of(links.calculate(store, POLICY, AS_OF)[0])["relationship"]]
+
+    assert adviser != issuer and ends() == [(issuer, FIRST)]
+    merge.merge_file(store, COMPANY, [filing(2, True)])
+    assert ends() == [(adviser, FIRST)]
+
+
 def test_two_relationships_that_become_one_start_at_the_earlier_and_part_again_after_a_split(store):
     load(store, share("older", A, LATER), share("younger", B, FIRST), share("younger", B, LAST, 2),
          record(FIGI, "both", "security", figi=[A, B]))
@@ -79,7 +104,7 @@ def test_a_relationship_that_stopped_and_came_back_starts_when_it_came_back(stor
 def owner(seen, revision, **link):
     """A Company that states a link to another, in a record seen on `seen`."""
     return assertion(source_code=CUSTODIAN, record_key="owner", publication_key=f"p{revision}", revision=revision, effective_at=seen,
-                     kind="company", fields={"name": "INVENTED OWNER"}, identifiers={"lei": "529900T8BM49AURSDO55"},
+                     kind="company", fields={"name": "INVENTED OWNER"}, identifiers={"lei": "ZZZZ00INVENTED000350"},
                      relationships=[{"target_subject": subject_key(CUSTODIAN, "issuer"), "scope": "invented", "properties": {}, **link}])
 
 
@@ -112,3 +137,10 @@ def test_a_role_given_up_ends_and_is_not_seen_again_from_its_first_day(store):
     role = {"type": "BENEFICIAL_OWNER_OF", "capacity": "ten_percent_owner"}
     assert periods(store, owner(FIRST, 1, on=FIRST, held=True, **role), owner(LATER, 2, on=LATER, held=False, **role),
                    owner(LAST, 3, on=LAST, held=True, **role)) == [("ten_percent_owner", LAST, "observed", None)]
+
+
+def test_a_role_that_ended_starts_again_from_the_day_it_is_next_seen(store):
+    """One record states a period with its end, the next an open one."""
+    seen = {"type": "RELATED_PERSON", "valid_from_basis": "observed"}
+    assert periods(store, owner(FIRST, 1, valid_from=FIRST, valid_to=LATER, **seen),
+                   owner(LAST, 2, valid_from=LAST, valid_to=None, **seen)) == [(None, LAST, "observed", None)]

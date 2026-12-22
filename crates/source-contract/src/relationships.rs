@@ -565,9 +565,6 @@ pub fn prepare_relationships(raw: &str) -> Result<String, String> {
                 {
                     period.insert("valid_to_basis".into(), values::write_value(&"stated")?);
                 }
-                if let Some(first) = reported.get("first_seen") {
-                    period.insert("valid_from".into(), first.clone());
-                }
                 let (lo, hi) = interval(&period)?;
                 if lo >= hi {
                     add_review(&mut reviews, "invalid_relationship_interval", context)?;
@@ -597,6 +594,9 @@ pub fn prepare_relationships(raw: &str) -> Result<String, String> {
             }
             if !eligible {
                 continue;
+            }
+            if let Some(first) = reported.get("first_seen").filter(|_| !sighting) {
+                period.insert("valid_from".into(), first.clone());
             }
             let mut identity = Object::from([
                 ("type".into(), values::write_value(&kind)?),
