@@ -255,3 +255,13 @@ def test_a_review_does_not_depend_on_which_filing_is_read_first(database_factory
             load(db, gleif(), gleif(OTHER_LEI, "Invented Other Inc."))
             merge.merge_file(db, COMPANY, [filing(keys[0], lei=OTHER_LEI, name="Invented Trade Name"), filing(keys[1])])
             assert len(live(db)) == 2 and open_reviews(db) == [], keys
+
+
+def test_a_record_that_stays_after_a_split_gives_way_on_the_returning_companys_lei(database_factory):
+    """The registrant states the LEI of GLEIF's Company and the CIK a later filing of the adviser lists, so it stays."""
+    with opened(database_factory) as db:
+        registrant = company(NPORT_REGISTRANT, "n", cik="0000000118", lei=LEI)
+        load(db, filing(), gleif(), registrant, filing("f2", cik="0000000118"))
+        split_the_merge(db)
+        assert one(db, filing(), registrant) and not one(db, gleif(), registrant)
+        assert sorted(m["identifiers"].get("lei", []) for m in live(db).values()) == [[], [LEI]]

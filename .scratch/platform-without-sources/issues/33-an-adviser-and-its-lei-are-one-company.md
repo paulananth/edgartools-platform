@@ -72,7 +72,7 @@ ways; others sit on another firm's Company, because the filing lists that firm's
 - [x] A steward's split, for every kind, returns every revision of a record and the records of a master the returning one had absorbed.
   By row, a revised record stayed or went by the order the store read it (4 of 6 cases failed on MySQL) (2026-12-22 15:05 ET)
 - [x] After a split of this rule's merge, a filing that joined later goes back by its CRD and gives way on a CIK the other Company
-  states; for no other rule, since Securities share tickers (2026-12-22 15:05 ET)
+  states, as a record that stays gives way on the returning Company's LEI; for no other rule, since Securities share tickers (2026-12-22 15:05 ET)
 - [x] A review no longer depends on which of an adviser's filings is read first (2026-12-22 15:05 ET)
 - [ ] ~~Advisers already on another firm's Company~~ deferred to ticket 35: they were there before this rule, which sends them to review
 - [x] Learning → skill: mdm-engineering CROSS-REFERENCE, "A quoted identifier merges two masters only with an agreeing name";

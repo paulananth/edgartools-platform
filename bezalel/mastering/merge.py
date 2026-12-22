@@ -330,7 +330,7 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
 def _return_later_records(store, settings: Settings, rule: dict, rows: list[tuple], gone: str) -> None:
     """After a quoted-identifier merge is split, a record that joined later goes back with the master it names: by the rule's own
     identifier, or by another identifier of that master's when no record staying behind states one of its own. It gives way on
-    a value a staying record states, so no value is on two masters."""
+    a value a staying record states, and a staying record on a value the returning master states, so no value is on two masters."""
     contracts = settings.policy["kinds"][settings.kind]["identifiers"]
     withheld = store.withheld(sorted({subject for subject, _, _ in rows}))
     stated = defaultdict(dict)  # {record: {(namespace, compared value): the value as filed}}
@@ -349,6 +349,7 @@ def _return_later_records(store, settings: Settings, rule: dict, rows: list[tupl
     store.rebind(sorted(back), gone)
     store.add_withheld([(s, namespace, raw) for s in sorted(back) for (namespace, form), raw in stated[s].items()
                         if (namespace, form) in kept])
+    store.add_withheld([(s, key[0], stated[s][key]) for s in sorted(later.keys() - back) for key in sorted(later[s])])
 
 
 def _merge(store, settings: Settings, records: list[dict], key: str, again: bool, arrived: set | None = None) -> dict:
