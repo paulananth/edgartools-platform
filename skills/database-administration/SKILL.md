@@ -62,6 +62,8 @@ restore test before it holds data worth keeping. A backup that was never restore
 
 - Every store has a statistics and clean-up policy: what keeps table statistics current and dead rows reclaimed on
   each database, and who looks at it. Monitoring only reads it; this skill decides it.
+- `scripts/physical_design_audit.py` audits the stores' keys, indexes and column types as the reader
+  ([how to read it](../performance-tuning/SKILL.md#find-missing-indexes-and-wrong-column-types)).
 - An index is added or dropped only with a before and after measurement on the same data, by the
   [performance-tuning](../performance-tuning/SKILL.md) method. Merge-query indexes are designed in
   [mdm-engineering](../mdm-engineering/SKILL.md).
