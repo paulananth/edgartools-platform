@@ -180,7 +180,7 @@ Check and load several sources in one run by naming them all (`load.sh --prerequ
   subpipelines, and the execution fails at the end with no finish. Fix, merge, start again: on the Mac with the same `RUN` (done subpipelines cost one call
   each); on AWS a new execution with no `steps`: every subpipeline runs, leaving out what the Change Journal holds, then the finish. A subpipeline this load
   runs is done only once this load finishes it.
-- **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `lookups`) and no `chain done`; the log is
+- **A finish that fails fails the load**: the state file has `finish stopped: links rc=<n>` (or `derived`) and no `chain done`; the log is
   `chain-<RUN>-links.log` in the CloudWatch `keep/keep/<task-id>` stream. Each links phase logs its start and cumulative elapsed time.
   Compare adjacent timestamps to locate the slow phase before changing the build. Set-aside timing separates contract lookup,
   identifier reads and formatting, and snapshot writes. For slow PostgreSQL reads, compare the assertion cursor with the set-aside source lookup and body read.
@@ -251,8 +251,7 @@ uses the AWS parameter.
   transaction` (`ClientRead`) with little client CPU is the next batch waiting on the upload, not a lock; measure both ends before adding workers.
 - **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): `mastering_delivery` (`records`, `deferred`
   per `source_code`) against the file's `record_count`. Rows written a minute is no measure of it.
-- **`readiness.py` beside a load is read-only in effect**: it fails QUIET and leaves the passing record in place. `mdm build-lookups` and
-  `mdm clear` refuse while Bookkeeping holds a running run of a mastering target: resume it, never skip the check.
+- **`readiness.py` beside a load is read-only in effect**: it fails QUIET and leaves the passing record in place.
 - **A scheduler that "stopped" has usually finished everything it could**: it names the failed subpipelines and what waits on them. Fix the cause
   and start it again.
 
@@ -264,8 +263,8 @@ uses the AWS parameter.
 - **A dead run's wrapper that is still alive keeps waiting on the old execution**: stop it before starting again.
 - **A forced load reprocesses every document of every job**, so its time is the whole of the lanes: plan its window from the last forced run's
   longest chain.
-- **The finish runs three builds together, once every load is done: the lookups, the derived tables (`silver derive`: a derived table may read masters that other loads make; the builds that share a partition run together a batch of companies at a time, and the finish starts one
-  worker process a core, as many as the memory free carries at half a gigabyte each) and the links tables with `master_binding` and `set_aside`.** Each reads the stored records and writes tables of its own, so none waits for another; `run_report.py` gives each one's seconds and exit. The links build is three minutes; the lookups read only the masters that changed since the last build, and the first build after a reset reads every master. A batch may empty its companies' rows, so a whole rebuild (`silver derive --all`) whose rule gives a table no rows from a source that holds rows empties it batch by batch and then stops at the floor check (`empty although ... holds rows`): fix the rule and rebuild, since a derived table is made from its reads. Only a snapshot is built a batch at a time; any other derived table lands whole. Its log ends with one `checks: <table>:` line for each table that has checks: the rows flagged and refused, by check, over every batch. Verify the elapsed time and
+- **The finish runs two builds together, once every load is done: the derived tables (`silver derive`: a derived table may read masters that other loads make; the builds that share a partition run together a batch of companies at a time, and the finish starts one
+  worker process a core, as many as the memory free carries at half a gigabyte each) and the links tables with `master_binding` and `set_aside`.** Each reads the stored records and writes tables of its own, so none waits for another; `run_report.py` gives each one's seconds and exit. The links build is three minutes. A batch may empty its companies' rows, so a whole rebuild (`silver derive --all`) whose rule gives a table no rows from a source that holds rows empties it batch by batch and then stops at the floor check (`empty although ... holds rows`): fix the rule and rebuild, since a derived table is made from its reads. Only a snapshot is built a batch at a time; any other derived table lands whole. Its log ends with one `checks: <table>:` line for each table that has checks: the rows flagged and refused, by check, over every batch. Verify the elapsed time and
   equivalent output on a comparable hosted store. Time each phase before changing it; sample a native step (`sample <pid> 30`) before reading its code; write a table move
   inside one database as one statement, never through Python; keep of each record only what the result reads.
 

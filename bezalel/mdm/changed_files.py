@@ -41,9 +41,9 @@ def _strings(value) -> set[str]:
     return set()
 
 
-# The engine's settings no load reads: its label and the two lookups over finished masters. A section added later counts
+# The engine's settings no load reads: its label and the fields a shown name is read from. A section added later counts
 # until it is listed here: one file read twice costs time, one skipped in silence costs the data.
-NOT_MERGED = frozenset({"version", "master_search", "detail_lookups"})
+NOT_MERGED = frozenset({"version", "name_fields"})
 PAIRING = frozenset({"pair_passes", "pair_comparisons", "default_pair_comparison"})
 
 

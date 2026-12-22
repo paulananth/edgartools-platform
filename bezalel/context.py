@@ -18,8 +18,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import shlex
-import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -33,7 +31,6 @@ CLIP = 1000
 RELATED_INLINE = 10
 SEARCH_MAX = 20
 PROG = "bezalel context"
-LOOKUPS = "bezalel mdm build-lookups"
 
 
 class ContextError(Exception):
@@ -49,18 +46,15 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         "context",
         help="Read context for an agent: an entity, its relationships, or a code, as JSON of at most 8 KB",
         description=(
-            "Look up a master entity by its id or by <namespace>:<value>, search names, list an "
+            "Look up a master entity by its id or by <namespace>:<value>, list an "
             "entity's relationships, or look up a code of a code set (or search its labels). Read only. "
             "Answers are JSON of at most 8 KB; follow next_step."
         ),
     )
     parser.add_argument("subject", help="A master kind (company, person, ...), 'relationship', 'silver', or a code set")
     parser.add_argument("key", nargs="?", help="An entity id, <namespace>:<value> for an identifier, or a code")
-    parser.add_argument("--search", help="Words to find in names, in place of a key")
+    parser.add_argument("--search", help="Words to find in a code set's labels, in place of a code")
     parser.add_argument("--limit", type=int, default=5, help=f"How many search matches (1-{SEARCH_MAX})")
-    parser.add_argument("--detail-key", nargs="+", metavar="NAME_OR_VALUE",
-                        help="A configured detail key's name and values, in place of a key "
-                             "(security: mic <MIC> <ticker>, or exchange <code> <ticker>): every master holding it")
     parser.add_argument("--as-of", help="Business time, for relationships and code sets (ISO time with a zone)")
     parser.add_argument("--as-at", help="Recording time, for code sets (ISO time with a zone)")
     parser.add_argument("--hops", type=int, default=1, help=f"Relationships: how far to walk (1-{MAX_HOPS})")
@@ -282,47 +276,37 @@ class Context:
         if args.subject not in KINDS:
             raise ContextError(
                 f"{args.subject!r} is not a master kind. Kinds: {', '.join(sorted(KINDS))}, or 'relationship'.",
-                f"{PROG} {sorted(KINDS)[0]} --search \"<words>\"",
+                f"{PROG} {sorted(KINDS)[0]} <namespace>:<value>",
             )
         if args.as_of:
             raise ContextError("MDM keeps current masters, so --as-of reads relationships only.",
                                f"{PROG} relationship {args.key or '<entity_id>'} --as-of {args.as_of}")
-        if getattr(args, "detail_key", None):
-            if args.key or args.search is not None:
-                raise ContextError("Give a key, --search or --detail-key, not two.", f"{PROG} {args.subject} --detail-key <name> <values>")
-            return self.held(args)
         if args.search is not None:
-            if args.key:
-                raise ContextError("Give a key or --search, not both.", f"{PROG} {args.subject} --search {shlex.quote(args.search)}")
-            return self.search(args)
+            raise ContextError("--search reads code sets only. Find a master by an identifier, or by name through "
+                               "AutoOntology (the auto-ontology-product-query skill).", f"{PROG} {args.subject} <namespace>:<value>")
         if not args.key:
-            raise ContextError(f"Name the {args.subject}: an entity id or <namespace>:<value>.", f"{PROG} {args.subject} --search \"<words>\"")
+            raise ContextError(f"Name the {args.subject}: an entity id or <namespace>:<value>.", f"{PROG} {args.subject} <namespace>:<value>")
         return self.entity(args)
 
     # -- Entities ------------------------------------------------------------
 
     def _resolve(self, store, kind: str | None, key: str) -> str:
         """The entity a key names: an id, or the one entity carrying an identifier."""
-        from bezalel.mastering import lookups, reads
+        from bezalel.mastering import reads
         from bezalel.rules import files
 
         if ":" not in key:
             return key
         namespace, value = key.split(":", 1)
-        try:
-            found = reads.carriers(store, files.policy(), kind, namespace, value)
-        except lookups.NotBuilt as error:
-            raise ContextError(str(error), LOOKUPS) from None
+        found = reads.carriers(store, files.policy(), kind, namespace, value)
         if not found:
             raise ContextError(f"No {kind or 'entity'} carries {namespace}:{value}.",
-                               f"{PROG} {kind or 'company'} --search \"<name>\"")
+                               f"{PROG} {kind or 'company'} <entity_id>")
         if len(found) > 1:
             names = self._names(store, list(found))
             listed = "; ".join(f"{names.get(i, {}).get('name') or '(no name)'} ({i})" for i in sorted(found))
             raise ContextError(
-                f"{namespace}:{value} is carried by {len(found)} entities: {listed}. "
-                + ("It is a cross-reference id, lookup only: sharing it does not make them one entity."
-                   if "cross_reference" in found.values() else "Pick one by its id."),
+                f"{namespace}:{value} is carried by {len(found)} entities: {listed}. Pick one by its id.",
                 f"{PROG} {kind or 'relationship'} {sorted(found)[0]}",
             )
         return next(iter(found))
@@ -339,7 +323,7 @@ class Context:
             try:
                 body = reads.master(store, entity_id)
             except KeyError:
-                raise ContextError(f"No {args.subject} {entity_id} in MDM.", f"{PROG} {args.subject} --search \"<name>\"") from None
+                raise ContextError(f"No {args.subject} {entity_id} in MDM.", f"{PROG} {args.subject} <namespace>:<value>") from None
             if body["kind"] != args.subject:
                 raise ContextError(f"{entity_id} is a {body['kind']}, not a {args.subject}.", f"{PROG} {body['kind']} {entity_id}")
             canonical = body["entity_id"]
@@ -387,72 +371,6 @@ class Context:
         answer["next_step"] = f"{PROG} relationship {canonical}" + (" --detail full" if not full else "")
         command = f"{PROG} {args.subject} {args.key}" + (f" --detail {args.detail}" if args.detail else "")
         return fit(answer, "fields", page_offset(args.page), command)
-
-    def search(self, args: argparse.Namespace) -> dict:
-        from bezalel.mastering import lookups
-
-        if not 1 <= args.limit <= SEARCH_MAX:
-            raise ContextError(f"--limit is 1 to {SEARCH_MAX}.", f"{PROG} {args.subject} --search {shlex.quote(args.search)} --limit 5")
-        words = args.search.strip()
-        if not words:
-            raise ContextError("--search needs some words.", f"{PROG} {args.subject} --search \"<words>\"")
-        with self._store() as store:
-            try:
-                rows = lookups.search(store, args.subject, words, args.limit)
-            except lookups.NotBuilt as error:
-                raise ContextError(str(error), LOOKUPS) from None
-            trust = {"file": store.last_file()}
-        matches = [{"name": r["name"], "kind": r["kind"], "entity_id": r["entity_id"], "status": r["status"],
-                    "matched_by": r["matched_by"]} for r in rows]
-        if not matches:
-            print(json.dumps({"event": "context-search-miss", "kind": args.subject, "words": words}), file=sys.stderr)
-        answer = {
-            "search": words,
-            "kind": args.subject,
-            "definition": definitions().get("kinds", {}).get(args.subject, ""),
-            "matches": matches,
-            "trust": trust,
-            "truncated": False,
-            "next_page": None,
-            "next_step": (f"{PROG} {args.subject} <entity_id>" if matches
-                          else f"No {args.subject} name matches. Try fewer words, or {PROG} {args.subject} <namespace>:<value>."),
-        }
-        return fit(answer, "matches", page_offset(args.page), f"{PROG} {args.subject} --search {shlex.quote(words)} --limit {args.limit}")
-
-    def held(self, args: argparse.Namespace) -> dict:
-        """Every current master whose detail rows hold a configured key: never one picked."""
-        from bezalel.mastering import lookups
-        from bezalel.mdm import detail_lookups
-
-        name, values = args.detail_key[0], args.detail_key[1:]
-        again = f"{PROG} {args.subject} --detail-key {shlex.join(args.detail_key)}"
-        spec = detail_lookups.configuration()
-        if spec is None or spec["kind"] != args.subject:
-            raise ContextError(f"No detail lookup is configured for {args.subject}.",
-                               f"{PROG} {args.subject} <entity_id> or {PROG} {args.subject} <namespace>:<value>")
-        if name not in spec["keys"] or len(values) != len(spec["keys"][name]):
-            shapes = "; ".join(name + " " + " ".join(f"<{field}>" for field in fields)
-                               for name, fields in sorted(spec["keys"].items()))
-            raise ContextError(f"--detail-key takes a key name and its values: {shapes}.",
-                               f"{PROG} {args.subject} --detail-key {sorted(spec['keys'])[0]} <values>")
-        with self._store() as store:
-            try:
-                rows = lookups.holders_of_detail(store, name, values)
-            except lookups.NotBuilt as error:
-                raise ContextError(str(error), LOOKUPS) from None
-            trust = {"file": store.last_file()}
-        answer = {
-            "detail_key": {"name": name, "values": values, "fields": spec["keys"][name]},
-            "kind": args.subject,
-            "definition": definitions().get("kinds", {}).get(args.subject, ""),
-            "matches": rows,
-            "trust": trust,
-            "truncated": False,
-            "next_page": None,
-            "next_step": (f"{PROG} {args.subject} <entity_id>" if rows
-                          else f"No {args.subject} holds it. Keys: {', '.join(sorted(spec['keys']))}."),
-        }
-        return fit(answer, "matches", page_offset(args.page), again)
 
     # -- Relationships -------------------------------------------------------
 
@@ -511,7 +429,7 @@ class Context:
             try:
                 entity_id = reads.master(store, self._resolve(store, None, args.key))["entity_id"]
             except KeyError:
-                raise ContextError(f"No entity {args.key} in MDM.", f"{PROG} company --search \"<name>\"") from None
+                raise ContextError(f"No entity {args.key} in MDM.", f"{PROG} relationship <namespace>:<value>") from None
             names = self._names(store, [entity_id])
             links, count, cut = self._walk(store, silver, entity_id, args.hops, at, args.relationship_type, WALK_CAP)
             trust = {"file": store.last_file()}
@@ -542,16 +460,10 @@ class Context:
 
 
 def _name(body: dict):
-    from bezalel.mdm.master_search import configuration, configured_name
-    spec = configuration()
-    if spec is not None:
-        return configured_name(body, spec)
-    fields = body.get("fields", {})
-    for name in ("name", "legal_name", "display_name"):
-        value = fields.get(name, {}).get("value")
-        if value:
-            return value
-    return None
+    from bezalel.mdm.catalog import CATALOG
+
+    values = (body.get("fields", {}).get(field, {}).get("value") for field in CATALOG["name_fields"])
+    return next((value for value in values if value), None)
 
 
 def _period(body: dict, at: datetime) -> dict | None:

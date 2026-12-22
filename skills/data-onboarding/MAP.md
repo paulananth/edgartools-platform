@@ -8,7 +8,7 @@ Part of the `data-onboarding` skill: [SKILL.md](SKILL.md) says when to read this
 source first"); read here only what it left out. If a document named here is
 missing, go on and log it.
 - `CONTEXT.md`: the words MDM uses.
-- What MDM and RDM already hold: `bezalel context <kind|relationship|code set> <key|--search words>`
+- What MDM and RDM already hold: `bezalel context <kind|relationship|code set> <key>` (`--search words` for a code set)
   (read only, at most 8 KB; [REFERENCE.md](REFERENCE.md), "Reading MDM's context").
   Check a kind's existing records, a relationship type's links, or a code set's
   codes before you map onto them.
@@ -21,7 +21,7 @@ missing, go on and log it.
   be decided is set aside, never mastered. `rules check` refuses a contract that states none; the Mapping Document's
   `kind` row on the Source sheet shows each contract's entity type, and `bezalel rules entity-types`
   lists it per saved source version, the same on every database.
-- The fields MDM keeps for a kind: `bezalel context <kind> --search`
+- The fields MDM keeps for a kind: `bezalel context <kind> <namespace>:<value>`
   shows a live record's fields; the kind's field list in code, or, for a kind
   with none, its consumer spec's projection. Use these names; a new field is
   a question for the operator.

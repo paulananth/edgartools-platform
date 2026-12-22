@@ -176,7 +176,7 @@ for it, and the log of a subpipeline with one document stays silent. That is a w
 Masters come first and each source's silver target last, so silver rows find their masters as they land; a silver subpipeline
 needs none before it (a row lands with its link key and finds its master by a join on `master_binding`, which `--finish` builds). A source's later
 delivery is a new publication and carries the next `--revision`. The load stops at the first subpipeline that does not finish
-in its attempts and names why in that subpipeline's log. After the last subpipeline it brings the lookups up to date (they read only the masters that changed since the last build), then builds the derived tables, the links tables and `master_binding` once (`--finish` runs only those). Check a running load every 30 minutes; a subpipeline that stops reports at its
+in its attempts and names why in that subpipeline's log. After the last subpipeline it builds the derived tables, the links tables and `master_binding` once (`--finish` runs only those). Check a running load every 30 minutes; a subpipeline that stops reports at its
 check, never on a tighter loop.
 
 ### The derived tables, the links tables and `master_binding` are built once

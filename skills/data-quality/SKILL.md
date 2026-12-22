@@ -486,7 +486,7 @@ incomplete/unknown detail and exact readback.
 ### Who runs the checks, and where the results go
 
 The load runs every check: silver checks in the lane's land step, MDM checks in the merge path, one work unit at a time. The
-finish runs the links and the lookups and no check. Each result is in the unit's Bookkeeping receipt. A publish after the load
+finish runs the derived tables and the links and no check. Each result is in the unit's Bookkeeping receipt. A publish after the load
 (`rules catalog publish --bookkeeping-run`) posts the results to OpenMetadata, which runs none of them, and a load never
 depends on it. A source with no rule has nothing to post: a Governed Dataset needs a rule and its result.
 

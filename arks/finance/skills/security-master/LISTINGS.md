@@ -60,28 +60,16 @@ and a repeated code, two roots or a single line give none (a single line's
 ticker often ends in a code by chance). Lines without an exchange
 code form one group. Steps: `line-counts.yaml`, `lines.yaml`, `listing.yaml`.
 
-**What listings are for: resolving a venue's key to its Security (decided;
-being built).** Operator: "Listing table is
+**What listings are for: resolving a venue's key to its Security.** Operator: "Listing table is
 inside mdm primary use is the resolution of securities trading in different
-exchanges or venues". So the lookups run from a venue's key to the Security,
-never from a Security to its listings, so nothing indexes (master id, exchange,
-currency).
+exchanges or venues". So a question goes from a venue's key to the Security.
 
-- **Where they live** ("1", Index on the Security, 19:05 ET): the listings
-  stay inside the Security's record; MDM keeps a lookup from (exchange code,
-  ticker) and from (MIC, ticker) to the Security on every store (PostgreSQL, MySQL). It follows the
-  Security's own history and merges: a merged-away or retired Security leaves
-  it; a listing a later answer drops leaves it. No new kind of row. Built as
-  configuration: `detail_lookups` in `rules/mastering/engine-v1.finance.yaml` (kind
-  `security`, detail `listings`, keys `mic` and `exchange`, each with
-  `ticker`); the engine's `detail_lookups.py` names no kind or field, and its keys are tokens in the one lookup
-  table the name search uses (`mastering_lookup`).
-  A listing with a MIC is found by both keys, so a caller holding OpenFIGI's
-  code needs no crosswalk.
+- **Where they live**: inside the Security's record, so they follow its history and merges. No table or index of
+  their own is kept: nothing asks for a Security by its venue in bulk.
 - **The venue is its ISO 10383 MIC**. OpenFIGI states only Bloomberg's
   exchange code (UN, UW, US), never a MIC, so each listing keeps that code as
   given and gets its MIC beside it from an RDM code set ("MIC beside, from
-  RDM", 19:14 ET); the lookup is MIC + ticker. The code set is RDM's
+  RDM", 19:14 ET); a venue's key is MIC + ticker. The code set is RDM's
   `iso-10383-mic` (every active MIC, segments under their operating MIC; its
   crosswalk gives 246 MICs their OpenFIGI code), embedded in OpenFIGI's
   source extract as `read.references.mic`; London's LN to XLON was set by

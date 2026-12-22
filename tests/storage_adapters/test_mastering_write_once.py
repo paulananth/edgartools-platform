@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from bezalel.mastering import lookups, merge, store as stores
+from bezalel.mastering import merge, store as stores
 from bezalel.mastering.store import open_store
 from tests.storage_adapters.test_mastering import FIGI, SECURITY, record
 from tests.support.masters import figi
@@ -94,13 +94,3 @@ def test_quiet_sees_another_sessions_kind_lock_and_never_its_own(database_factor
         caller.take_lock("company")
         assert caller.quiet()  # its own kind lock is not another merge
         caller.commit()
-
-
-def test_building_the_lookups_refuses_while_another_session_merges(database_factory):
-    with opened(database_factory) as another:
-        merging, builder = another(), another()
-        merging.take_lock("company")
-        with pytest.raises(lookups.NotQuiet):
-            lookups.build(builder)
-        merging.commit()
-        assert lookups.build(builder)["masters"] == 0

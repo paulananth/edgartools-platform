@@ -342,8 +342,6 @@ def test_a_record_joins_the_security_holding_its_cusip_or_creates_it(database, t
     # The Security holds its CUSIP and every listing FIGI (no reverse limit).
     assert joined["status"] == "accepted" and joined["identifiers"] == {
         "cusip": [EQUITY], "figi": figis(EQUITY), **classes(EQUITY), "ticker": ["EXA"]}
-    assert masters.cross_referencing(database.application, "composite_figi", "BBGZ0000VS14") == [
-        bound(database, CODE, EQUITY)]
 
 
 def test_a_filed_figi_finds_its_security_and_never_becomes_one_of_its_identifiers(database, tmp_path):
@@ -582,7 +580,6 @@ def test_a_security_stops_holding_a_ticker_its_record_no_longer_states_when_it_i
     masters.seed(database.application, [redelivered(home, 2)], policy_body())
     after = securities(database)[bound(database, CODE, HOME)]
     assert "ticker" not in after["identifiers"] and after["identifiers"]["isin"] == [HOME]
-    assert masters.cross_referencing(database.application, "composite_figi", "BBGZ0000JP69") == [bound(database, CODE, HOME)]
 
 
 def test_the_corrected_reading_of_the_same_revision_is_refused_and_the_master_keeps_what_it_held(database, tmp_path):

@@ -18,7 +18,7 @@ SCAN_FROM = 50_000  # a lookup of this many keys or more reads the table in one 
 # random read a key: 2,000 keys cost 300 to 630 ms on the hosted store, and a whole table streams at 150,000 rows a second)
 CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its kind; more merge alone
 WRITTEN = ("master", "file", "delivery", "identifier", "record", "name_key", "review", "withheld", "deferred",
-           "lookup", "lookup_progress", "profile")
+           "profile")
 
 
 
@@ -565,42 +565,6 @@ class Store:
             found.update(self.assembled(self.rows(
                 f"select entity_id,{','.join(master_row.COLUMNS)},body from mastering_master where entity_id in ({marks(block)})", block)))
         return found
-
-    def cross_referenced(self, entities) -> list[tuple]:
-        """Each master's member records that carry a cross-reference: (master id, record body)."""
-        found = []
-        for block in blocks(entities):
-            found += self.rows("select entity_id,body from mastering_record where body like %s "
-                               f"and entity_id in ({marks(block)})", ['%"cross_references":{"%', *block])
-        return found
-
-    def lookup_progress(self, pin: str) -> tuple:
-        """Where the lookups built under `pin` have reached: (changed file, last master id)."""
-        found = self.rows("select changed_file,entity_id from mastering_lookup_progress where pin=%s", [pin])
-        return found[0] if found else (-1, "")
-
-    def save_lookups(self, pin: str, entities: list, rows: list, reached: tuple) -> None:
-        for block in blocks(entities):
-            self.cursor.execute(f"delete from mastering_lookup where entity_id in ({marks(block)})", block)
-        self.bulk("mastering_lookup", ("token", "entity_id"), rows)
-        self.cursor.execute("delete from mastering_lookup_progress where pin=%s", [pin])
-        self.cursor.execute("insert into mastering_lookup_progress(pin,changed_file,entity_id) values (%s,%s,%s)",
-                            [pin, *reached])
-
-    def masters_containing(self, text: str, limit: int) -> list:
-        """Masters whose stored text holds this, up to the limit."""
-        like = text.replace("|", "||").replace("%", "|%").replace("_", "|_")
-        rows = self.rows(f"select entity_id,{','.join(master_row.COLUMNS)},body from mastering_master "
-                         "where lower(body) like %s escape '|' limit %s", [f"%{like}%", limit])
-        bodies = self.assembled(rows)
-        return [(row[0], json.dumps(bodies[row[0]])) for row in rows]
-
-    def holding_all(self, tokens: list) -> list[str]:
-        """The masters holding every token."""
-        tokens = sorted(set(tokens))
-        return [row[0] for row in self.rows(
-            f"select entity_id from mastering_lookup where token in ({marks(tokens)}) "
-            "group by entity_id having count(*)=%s order by entity_id", [*tokens, len(tokens)])]
 
     def records_named(self, assertions) -> dict:
         """Each named record's source and key: {assertion id: (source code, record key)}."""

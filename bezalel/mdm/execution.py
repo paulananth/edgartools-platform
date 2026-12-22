@@ -25,7 +25,7 @@ def runtime_files() -> list[Path]:
     from bezalel.bookkeeping.clean import config
     from bezalel.mdm import (
         activation, adapters, binding, catalog, classification, correction, evidence, identifier_types, identity,
-        matching, names, master_search, detail_lookups, primitives, quality, relationships, store, survivorship,
+        matching, names, primitives, quality, relationships, store, survivorship,
         waterfall_passes,
     )
     from bezalel.rules import files, registry, source_engine
@@ -35,7 +35,7 @@ def runtime_files() -> list[Path]:
     # CLI presentation is not executable merge behavior. This is not
     # the separately tracked complete environment/reproducibility fingerprint.
     modules = (activation, adapters, binding, catalog, classification, config, correction, evidence, files,
-               identifier_types, identity, limits, matching, names, master_search, detail_lookups, primitives, quality,
+               identifier_types, identity, limits, matching, names, primitives, quality,
                registry, relationships, source_mapping, store, survivorship, waterfall_passes)
     return [Path(__file__), *[Path(getfile(module)) for module in modules],
             *source_engine.runtime_files(), *catalog.paths()]

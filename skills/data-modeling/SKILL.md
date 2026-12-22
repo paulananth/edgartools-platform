@@ -100,7 +100,7 @@ Read these before deciding, and use their words:
 Ask what is already held, only for the question at hand:
 
 ```bash
-bezalel context <kind> --search "<words>"      # a master already held
+bezalel context <kind> <namespace>:<value>     # a master already held
 bezalel context <code set> --search "<words>"  # a code already held
 bezalel rdm list                                 # every code set
 bezalel rdm describe <code set>                  # its meaning, version, where used, hints

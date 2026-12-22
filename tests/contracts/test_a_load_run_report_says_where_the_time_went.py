@@ -49,10 +49,10 @@ def test_the_wastes_are_said_from_what_was_measured():
 
 FINISH = """\
 12-18 10:00:00 ET load begins
-12-18 10:00:00 ET lookups start
+12-18 10:00:00 ET links start
 12-18 10:00:00 ET derived start
 12-18 10:00:00 ET links start
-12-18 10:00:03 ET lookups rc=0
+12-18 10:00:03 ET links rc=0
 12-18 10:00:16 ET links rc=0
 12-18 10:47:09 ET derived rc=0
 12-18 10:47:09 ET finish took 47.2 min
@@ -62,6 +62,6 @@ FINISH = """\
 
 def test_each_finish_build_has_its_seconds_and_its_exit():
     finish = {row["name"]: row for row in run_report.read(FINISH.splitlines())["finish"]}
-    assert finish == {"lookups": {"name": "lookups", "seconds": 3, "rc": 0},
+    assert finish == {"links": {"name": "links", "seconds": 3, "rc": 0},
                       "links": {"name": "links", "seconds": 16, "rc": 0},
                       "derived": {"name": "derived", "seconds": 2829, "rc": 0}}

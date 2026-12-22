@@ -1,5 +1,5 @@
-"""The finish builds the derived tables with as many workers as the memory free now carries, less a share for each build running
-beside it (the lookups and the links), one a core at most."""
+"""The finish builds the derived tables with as many workers as the memory free now carries, less a share for the links
+build running beside it, one a core at most."""
 
 import load_jobs
 from tests.support.patching import checked
@@ -15,8 +15,8 @@ def derive_command(monkeypatch, tmp_path, free, cores):
     return next(c for c in commands if c[:2] == ["silver", "derive"])
 
 
-def test_the_derive_takes_a_worker_for_each_half_gigabyte_free_but_the_two_beside_it(monkeypatch, tmp_path):
-    assert derive_command(monkeypatch, tmp_path, free=3.0, cores=8) == ["silver", "derive", "--workers", "4"]
+def test_the_derive_takes_a_worker_for_each_half_gigabyte_free_but_the_one_beside_it(monkeypatch, tmp_path):
+    assert derive_command(monkeypatch, tmp_path, free=3.0, cores=8) == ["silver", "derive", "--workers", "5"]
 
 
 def test_the_derive_takes_no_more_workers_than_cores(monkeypatch, tmp_path):

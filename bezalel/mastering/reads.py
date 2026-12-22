@@ -9,8 +9,6 @@ from collections import Counter, defaultdict
 from bezalel.mdm.evidence import subject_key
 from bezalel.mdm.primitives import prepare_matching_value
 
-from . import lookups
-
 
 def master_ids(store, source_code: str, keys) -> dict:
     """Each source key's current master; a key with no master is left out. A source gives one kind."""
@@ -44,18 +42,17 @@ def master(store, requested: str) -> dict:
     raise ValueError(f"Merged masters point at each other: {requested}")
 
 
-def carriers(store, policy: dict, kind: str | None, namespace: str, value: str) -> dict:
-    """The masters carrying `namespace:value`, each marked as an identifier or a cross-reference (lookup only)."""
+def carriers(store, policy: dict, kind: str | None, namespace: str, value: str) -> set[str]:
+    """The masters holding `namespace:value` as an identifier."""
     values = {value} if value else set()
     for block in (policy.get("kinds") or {}).values():
         contract = block.get("identifiers", {}).get(namespace)
         normalized = prepare_matching_value(contract["normalizer"], value, block) if contract else None
         if normalized:
             values.add(normalized)
-    found = {entity: "identifier" for entity in (store.identifier_holders(namespace, sorted(values)) if values else [])}
-    found = found or {entity: "cross_reference" for entity in lookups.cross_referencing(store, namespace, value)}
+    found = store.identifier_holders(namespace, sorted(values)) if values else []
     bodies = store.master_bodies(found)
-    return {entity: how for entity, how in found.items() if kind is None or bodies[entity]["kind"] == kind}
+    return {entity for entity in found if kind is None or bodies[entity]["kind"] == kind}
 
 
 def splits_of(store, entity: str) -> list[dict]:

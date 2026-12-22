@@ -346,8 +346,8 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
   one is read once into a seeded sample, then read again in full for its key
   candidates. The run prints the estimate before it starts.
 - **Kinds:** pass the master kinds that already exist, read from the RDM code
-  set `mdm-kinds` (`bezalel context mdm-kinds`), and check a few of the
-  part's names with `bezalel context <kind> --search "<words>"`, so a
+  set `mdm-kinds` (`bezalel context mdm-kinds`), and ask AutoOntology for a few of
+  the part's names (the auto-ontology-product-query skill), so a
   matching part is not proposed as new. See "Identify an MDM kind" below.
 - **Code sets:** before proposing a code list as new reference data, look for
   it: `bezalel rdm list`, then

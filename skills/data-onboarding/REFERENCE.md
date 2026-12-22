@@ -273,10 +273,9 @@ parent chain through `mdm.relationship_chain(entity, type, max_hops)`.
 at most 8 KB. Use it before proposing a kind, an identifier or a relationship
 type, and cite what it showed in your question to the operator.
 
-- `bezalel context <kind> --search "<words>"`: entities whose name
-  matches, best first.
+- A master by its name: ask AutoOntology (the auto-ontology-product-query skill).
 - `bezalel context <kind> <namespace>:<value>`: the one entity carrying
-  that identifier (or cross-reference id, lookup only), with its fields, each
+  that identifier, with its fields, each
   field's winning source, and its source records.
 - `bezalel context relationship <entity id> --hops 2`: its links, both
   ways.

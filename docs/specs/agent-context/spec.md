@@ -94,7 +94,7 @@ Each view and each of its columns has a `COMMENT ON` in plain English. Ticket
 
 ```
 bezalel context <kind|code_set|relationship|silver> <key>
-bezalel context <kind|code_set> --search "<words>" [--limit 5]
+bezalel context <code_set> --search "<words>" [--limit 5]
     [--as-of <ISO time>] [--as-at <ISO time>] [--hops N] [--detail brief|full] [--page <token>]
 ```
 
@@ -102,12 +102,12 @@ bezalel context <kind|code_set> --search "<words>" [--limit 5]
   for an identifier. `<code_set>` takes a code. `relationship <entity_id>`
   lists that entity's relationships, following up to `--hops` (default 1,
   maximum 3), one query per hop. `silver <table>` returns a table's spec.
-- `--search` matches labels, synonyms and names: Postgres full-text search
+- `--search` matches a code set's labels and synonyms: Postgres full-text search
   (`websearch_to_tsquery`, `simple` configuration for codes) ranked with
   `ts_rank_cd`; when that finds nothing, names containing the words as typed
-  (`ILIKE`, plan decision 23; no extension needed). MDM names are searched by
-  `mdm.entity_search`, which uses a word index on each name. Returns the top
-  matches with their path or kind so the agent picks one. A search with no
+  (`ILIKE`, plan decision 23; no extension needed). A master is found by name
+  through AutoOntology. Returns the top
+  matches with their path so the agent picks one. A search with no
   match is logged (`context-search-miss`), which is how embeddings would be
   reconsidered later.
 - It reads through the existing environment variable (`DATA_URL`, the data database that holds mdm),
@@ -146,9 +146,7 @@ bezalel context <kind|code_set> --search "<words>" [--limit 5]
   another. A relationship answer lists `related` links (`depth`, `type`, `from`
   and `to` each named, `role` for a person's capacity, `derived`) with each
   type's `definitions`, and under `--detail full` each link's stating records
-  (`sources`). A search answer lists `matches`
-  (`name`, `kind`, `entity_id`, `status`, `matched_by`). Search and
-  relationship answers carry `trust` for MDM's latest generation, a
+  (`sources`). Relationship answers carry `trust` for MDM's latest generation, a
   relationship answer `--as-at` for the generation it read; an entity read
   `--as-at` or `--as-of`, and a relationship answer `--as-at`, say which parts
   are current (`trust.current_parts`).
