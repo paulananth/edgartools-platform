@@ -159,9 +159,12 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
 - A conclusion reached by reading code is not proof of behaviour: test each
   case the claim covers (one test per kind, per source), since the untested
   case is where a gap hides.
+- **Tests and review are the proof** (operator, 2026-12-22: "proof is not
+  needed after build, its not even needed once rule is set"). Once a rule is
+  set or a change is built, run no load, replay or comparison on a disposable
+  store to prove it, write no such part in its ticket, and hold no load for one.
 - **Stay close to reality** (operator, 2026-11-17: "always be close to
-  reality"). Prove a change on a real case, end to end, the way production
-  runs it (a real capture on a disposable store), before calling it done.
+  reality"). Decide a rule from real captured cases, before it is set.
   Count with the field the code reads, not a neighbour that looks the same,
   and give every number with where it was measured; an estimate says so.
 
@@ -189,13 +192,11 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   PRs each green alone broke `main` together (2026-10-18).
 
 **Long steps and runs**
-- Before any step that takes more than a few minutes (a proof, a load, a full
+- Before any step that takes more than a few minutes (a load, a full
   test run), check it against [the seven wastes](skills/data-platform/SKILL.md#the-seven-wastes)
   and drop what adds no value: run the cheap check that can fail it first, never
   repeat a full-size step only to confirm it, and keep a failed run's stores so it
   restarts at the failed step (ticket 48, 2026-10-30: two runs of 45 min, one lost).
-- Choose the cheapest proof that proves the change (the `mdm-engineering`
-  skill, "Choose the cheapest proof").
 - A step over ten minutes (a full scan, a large test suite, a deploy): say its
   time before starting it, sample its first two minutes with
   `scripts/dev/run_sample.py` (it reports what limits the run, and whether the

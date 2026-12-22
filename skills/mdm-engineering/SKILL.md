@@ -367,23 +367,20 @@ location: `Path(__file__).parents[N]` and `.parent`. Before the move, grep `pare
 
 ## Choose the cheapest proof
 
-Name the claim in one sentence, then take the smallest cohort that can falsify it. The agent chooses that cohort; the operator does not pick a size each time. A proof drops work that cannot change the claim. A recurring load is a different claim and still processes every file ([data-operations](../data-operations/SKILL.md), "Size the work").
+**Once a rule is set or a change is built, its tests and its review are the whole proof.** No load, replay or comparison on a disposable
+store follows, no ticket carries one as a part, and no load waits for one. What the load did is read back after it.
 
-| The change | The proof |
+| The change | What shows it is right |
 |---|---|
-| A proof on a large delivery | [A sample chosen by kind](../data-profiling/SKILL.md#choose-a-proof-sample-by-kind): the batches richest in each rare case and one ordinary batch |
-| A stage that changes what readers see, on top of its own proof | Trace one well-known entity end to end: every source that names it, its masters, its silver rows and links, and each reader's answer. Keep the questions as a script that runs again. A bulk comparison checks that two paths agree, and agreement hides what both get wrong; a traced entity shows a stripped identifier, an empty name or a missing link at once |
-| A rebuilt merge path | Replay real stored records and compare with the stored masters: members, identifiers, each field's value, winner and conflicts. Pick whole masters, so none is cut in two, and run batches of the real size as well as one record a batch: each size hides faults the other shows. |
-| Any code, a migration, a rules or data file | The affected tests, locally, and CI (`CLAUDE.md`, "Tests"). A source's rules file is also read by tests that never name the source, through a shared helper. Before the first push of a change to a source's rules, run the whole test folder CI runs for it once (`tests/integration` takes 12 minutes) rather than the files whose names match |
-| A rule upstream of MDM (a source extract, a combine step) | Compare the changed step's output over a capture, and the combined output on one bundle. Equal combined bytes mean everything downstream is unchanged |
-| A lookup moved to another read file | Compare the pair set from the old read and the new one on every captured delivery. Equal pairs prove every reader that uses the set: load one reader end to end at most, never each reader again |
-| A source extract folded or split | Load the same capture with main and with the change on two disposable stores, then compare them (below) |
-| The Merge Stage engine, a worker, Bookkeeping | A Proving Run on a pinned cohort, and the full installed proof on an empty store: every count as before, a killed worker resumes, the second pass changes nothing |
-| Matching rules, a Dataset Contract | The smallest cohort that contains each new case. One slice whose second pass changes nothing proves the path on real records. A case that slice did not contain is the one bundle that contains it, then stop. The whole delivery is needed only when the claim concerns that delivery's totals; a switch-on follows its separate approval gate |
-| A storage adapter or a change claimed to work across databases | The shared per-engine behavior checks above for every affected kind and source; preserve restricted-role, transaction and recovery guarantees |
-| A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: they build the bundle from the last commit, and the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker. Run the full local set after the last edit, not before it |
-| Speed | Time per batch over a whole feed: flat, not growing with the store. Each worker's process time is in the run's progress lines; `mastering.merge` gives one total a file. |
-| A Rules version whose changed rules were proved in merged PRs | Run the applicable row's proof for the version. Retain the merged PR evidence; it does not register proof against this version. |
+| Any code, a schema change, a rules or data file | The affected tests, locally, and CI (`CLAUDE.md`, "Tests"). A source's rules file is also read by tests that never name the source, through a shared helper: before the first push of a change to a source's rules, run `tests/integration` once |
+| A matching rule, a Dataset Contract | Invented cases through the real rules, one for each new case and each way it must refuse ([exercise-rules](../exercise-rules/SKILL.md)) |
+| Merging, a worker, Bookkeeping, a storage adapter | The shared behaviour tests on each engine: restricted roles, a killed worker resumes, a second pass changes nothing |
+| A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker |
+| Speed | A measurement, not a proof: time a batch when the store is small and when it is large |
+
+**While the answer is still open** (which rule is right, what a source holds), look at real records: name the question in one sentence and read
+the smallest set that can answer it ([a sample chosen by kind](../data-profiling/SKILL.md#choose-a-proof-sample-by-kind)). Keep what the answer
+rests on in the ticket. The rest of this section is for that work.
 
 ### Resume a proof
 
@@ -399,24 +396,7 @@ how many keys find a master. Links: each master and assertion id mapped to the r
 list sorted, since it keeps store order. Build the links (`silver links`) after the kinds they point to are mastered. Two full loads side by side on one laptop share its memory, so
 each runs slower than alone; say the pair's time.
 
-Say the time of any proof over ten minutes before starting it. When a run
-shows a case the cohort did not contain, prove that case and stop. Name what
-stays unchecked, including delivery totals when they were not measured. A
-domain skill that names a whole-delivery test uses that test only when the
-claim concerns the delivery's totals. A ticket checklist follows the same
-claim: a line written as "proof on the capture" is met by the limited test
-that answers it, never by a multi-hour run that repeats it at scale.
-Stop the proof's containers when it ends,
-whatever the outcome.
-
-**A full-size proof runs once, with its final checks.** Before it:
-review its checks (the Spec review included); run every step through the
-installed commands on a sample (the answer key's few records) until it
-passes; then run full size once. Each check states what it proves: the
-source record found is not a value equal to it. A failed run keeps its
-stores and restarts at the failed step; a rerun check (the second load
-changes nothing) runs on a slice, not the whole load. A sample finds an
-installed-bundle fault in minutes; a full proof run to find one is waste.
+Stop the containers when the reading ends, whatever the outcome.
 
 **A module reads a rules file through `rules.files.ROOT`**, never a path
 beside a checkout (`Path(__file__).parents[n] / "rules"`): the installed

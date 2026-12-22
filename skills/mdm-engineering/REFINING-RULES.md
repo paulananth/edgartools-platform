@@ -363,19 +363,10 @@ new scenario tests. A planted measurement control does not grant that approval.
 
 Hand Data Operations the exact checked Rules version, affected Mapping
 Documents, prior proof, capture manifest and reference pins, and expected
-changes and non-changes. Use the smallest [proof cohort](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)
-that covers each changed case. Data Operations runs the authorized load on
-a disposable store and reconciles exact stored outcomes. Record the before
-and after with their version, scope and limits in the refining log.
-
-To measure a rule delta, run the same pinned capture against the baseline
-and candidate in separately seeded disposable stores. Compare by source
-key and issued identifier, not by master IDs generated in different
-stores. Verify both the intended stored changes and the controls that
-must stay unchanged. Reconcile quality evidence and processed-file
-receipts separately from row and binding readback. Replay the candidate
-without force in its original store generation: require zero newly
-processed files or runs and unchanged stored evidence.
+changes and non-changes. A set rule is shown right by
+[its tests and review](../mdm-engineering/SKILL.md#choose-the-cheapest-proof): the
+intended change, and the controls that must stay as they are. The next load
+is read back against the expected changes. Record both in the refining log.
 
 A test of a source prepares with the keys the source itself declares for its
 `mdm.prepare` step, read from the rules file, never keys the test writes. A
