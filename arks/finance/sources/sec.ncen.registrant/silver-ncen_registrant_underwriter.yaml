@@ -91,9 +91,10 @@ dq_checks:
   column: crd_num
   values:
   - "N/A"
+  - "000000000"
   on_fail: flag
   why: >-
-    A filing writes N/A where its underwriter has no CRD number; the row lands flagged and is counted apart from a real one, so a
+    A filing writes N/A or all zeros where its underwriter has no CRD number; the row lands flagged and is counted apart from a real one, so a
     steward sees how many have none (completeness).
 - id: state_is_a_country_dash_subdivision_code
   check: pattern

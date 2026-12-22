@@ -5,15 +5,15 @@ company:
   rank:
     # N-CEN's advisers (ticket 234), last: Form ADV, the adviser's own filing,
     # wins every field N-CEN fills.
-    sec.ncen.adviser.v1: 70
+    sec.ncen.adviser.v2: 70
   identifiers:
     crd:
-    - sec.ncen.adviser.v1
+    - sec.ncen.adviser.v2
   rules:
   - rule_id: ncen-adviser-crd
-    version: 2026-11-14.crd
+    version: 2026-12-22.source-v2
     family: binding
-    source: sec.ncen.adviser.v1
+    source: sec.ncen.adviser.v2
     applies_to_verdict: company
     emits:
     - bind
@@ -34,5 +34,5 @@ company:
   automatic:
   - family: binding
     rule_id: ncen-adviser-crd
-    rule_version: 2026-11-14.crd
+    rule_version: 2026-12-22.source-v2
     verdict: bind

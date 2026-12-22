@@ -189,8 +189,8 @@ identifiers:
     compatibility:
       field: kind
       predicate: kind_equal@1
-  # Compared by its digits (rules/identifiers/bd_number.yaml): "8-129" is 8129. Over 13 months
-  # the 326 BD numbers have no zero-padded variant (no "8-00129").
+  # Compared as filed, hyphen included (rules/identifiers/bd_number.yaml): over 13 months the 326 BD numbers have no
+  # zero-padded variant (no "8-00129").
   bd_number:
     authority: SEC (broker-dealer file number, 8-)
     normalizer: normalize_identifier@bd_number-v2

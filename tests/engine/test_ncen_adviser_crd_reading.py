@@ -26,6 +26,7 @@ def fund_advisers():
 
 @pytest.mark.parametrize("contract, lookups", [
     (adviser, {"lookups": {"filed": [("F1", "2026-01-02T00:00:00+00:00")]}}), (fund_advisers, {})])
-def test_a_crd_is_stored_without_its_leading_zeros(contract, lookups):
-    found = SourceEngine(contract()).read(json.dumps(ROW).encode(), **lookups)
-    assert [row["crd"] for row in found.tables["adviser"]] == ["117"]
+@pytest.mark.parametrize("filed, stored", [("000000117", "117"), ("117", "117"), ("000000100", "100"), ("000000000", "0")])
+def test_a_crd_is_stored_without_its_leading_zeros(contract, lookups, filed, stored):
+    found = SourceEngine(contract()).read(json.dumps({**ROW, "CRD_NUM": filed}).encode(), **lookups)
+    assert [row["crd"] for row in found.tables["adviser"]] == [stored]

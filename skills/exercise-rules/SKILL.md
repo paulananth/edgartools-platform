@@ -27,9 +27,10 @@ The finance ark's cases are `tests/fixtures/rule-cases/finance.yaml`. CI runs bo
 | Value fixes, record checks | A value it acts on, and one it leaves |
 | Silver checks | A row that fails and a near miss that passes |
 | What a record is | One record for each step, which no earlier step decides |
-| Records set aside, links | A source record, and the reason or the links it gives |
+| Records set aside, links | A source record, and the reason or the links it gives: one for each reason the contract, its checks and its links name |
 | Matching rules | Masters already held, a record, and what becomes of it: joins, creates, merges or waits |
 | Which source wins | The sources in order; each in turn is the first to state the field |
+| Sources together | Several sources' records of the same things, the masters they end in and the value each shows |
 
 ## 2. Read the result
 
@@ -37,7 +38,7 @@ The finance ark's cases are `tests/fixtures/rule-cases/finance.yaml`. CI runs bo
 |---|---|---|
 | does not work | The answer given is not the one written, or a matching rule can be switched off and every answer stays | Find which is wrong (step 3) |
 | no case | An active rule nobody has shown to work | Write its case |
-| changes nothing | A condition can be taken out and every answer stays | Write the case it is there for; if none exists, propose removing it |
+| changes nothing | A condition can be taken out, the engine still takes the rule, and every answer stays | Write the case it is there for; if none exists, propose removing it |
 | not active | Declared, and never switched on | Report it: the operator switches it on or it goes |
 
 The run fails on the first two.
@@ -61,7 +62,18 @@ A rule that does not work is fixed by its owner: [refining-rules](../refining-ru
 1. Invent every name and number; an identifier passes its own check digit, worked out from the standard and not by the engine.
 2. Write the answer before running it.
 3. Give each condition a pair of records that differ in that condition alone.
-4. One case serves every check that says the same thing: silver cases are found by the check's id, with `*` for the column.
+4. One case serves every check that says the same thing: silver cases are found by the check's id, with `*` for the column. Checks with
+   different lists have a case each, holding every word of the list: a shared case hides the check that lacks one.
+
+5. **Exercise each kind with its sources together** (`together`), since a rule that works alone can fail beside the others. Cover:
+   - every source of the kind naming one thing, some records carrying two identifiers and some one;
+   - two things that must stay two: two classes of one issuer, one number in two identifier types, an identifier filed beside a stronger one;
+   - each ruling on a record that names two masters already held: joins one, merges them, or goes to review.
+
+   The exerciser merges the records in every order they can arrive. Where a rule's stated reason makes the order decide, write one case for
+   each order (`as_listed`) and quote the reason above it. An order that matters with no reason stated is a finding: count it on the store
+   within one kind, since two kinds may hold one identifier, and take the choice to the operator. These cases join by identifier; a name
+   match is a matching-rule case with `paired`.
 
 ## Completion
 

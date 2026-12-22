@@ -4,10 +4,9 @@ from types import SimpleNamespace
 import pytest
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
-from bezalel.mdm.adapters import normalize
+from bezalel.mdm.adapters import UnsupportedRecord, normalize
 from bezalel.mdm.relationships import project, types_of
 from bezalel.rules import files
-from bezalel.rules.source_engine import SourceRejected
 from bezalel.workers.source_readings import iter_artifacts
 from tests.support import source_chain
 
@@ -94,8 +93,8 @@ def test_file_date_does_not_bypass_endpoint_qualification(tmp_path, resolved, ta
 
 
 @pytest.mark.parametrize('filed,exception,message', [
-    (None, SourceRejected, 'missing_provisional_file_date'),
-    ('', SourceRejected, 'missing_provisional_file_date'),
+    (None, UnsupportedRecord, 'missing_provisional_file_date'),
+    ('', UnsupportedRecord, 'missing_provisional_file_date'),
     ('bad-date', ValueError, 'Invalid isoformat'),
 ])
 def test_a_missing_or_invalid_filing_date_never_becomes_today(tmp_path, filed, exception, message):
@@ -105,8 +104,8 @@ def test_a_missing_or_invalid_filing_date_never_becomes_today(tmp_path, filed, e
 
 @pytest.mark.parametrize('filing', ['latest', 'first'])
 @pytest.mark.parametrize('filed,exception,message', [
-    (None, SourceRejected, 'missing_provisional_file_date'),
-    ('', SourceRejected, 'missing_provisional_file_date'),
+    (None, UnsupportedRecord, 'missing_provisional_file_date'),
+    ('', UnsupportedRecord, 'missing_provisional_file_date'),
     ('bad-date', ValueError, 'Invalid isoformat|Effective time must include a timezone'),
 ])
 def test_registrant_requires_valid_filing_and_registration_observations(tmp_path, filing, filed, exception, message):

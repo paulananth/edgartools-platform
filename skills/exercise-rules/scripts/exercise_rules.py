@@ -13,11 +13,12 @@ import copy
 import sys
 from collections import Counter
 from fnmatch import fnmatchcase
+from itertools import permutations
 from pathlib import Path
 from typing import Any, Iterator, NamedTuple
 
 from bezalel.mastering import merge
-from bezalel.mdm import adapters, classification, quality, waterfall, waterfall_passes
+from bezalel.mdm import activation, adapters, classification, quality, waterfall, waterfall_passes
 from bezalel.mdm.evidence import assertion, subject_key
 from bezalel.mdm.identifier_types import TYPES
 from bezalel.rules import files
@@ -108,7 +109,8 @@ def _both(result: Result, case: dict) -> Result:
 
 def silver_checks(cases: dict) -> Iterator[Result]:
     """Each check of a silver table. A case is found by the check's id, which says what must be true; `*` covers the same
-    rule on another column. A value stands for a one-row delivery; `{rows, failed}` is a delivery and its failing rows."""
+    rule on another column. A value stands for a one-row delivery; `{rows, failed}` is a delivery and its failing rows.
+    A check that lists words needs each of them in its case."""
     for path in sorted(files.sources_root().glob("*/silver-*.yaml")):
         spec = files.load(path)
         for item in spec.get("dq_checks") or []:
@@ -149,9 +151,10 @@ def readings(cases: dict, policy: dict) -> Iterator[Result]:
                 return error.reason
 
         tables = ((adapter.get("reading") or {}).get("read") or {}).get("tables") or {}
-        for item in [i for table in tables.values() for i in table.get("dq_checks") or []]:
-            answers = [(reason, read(row)) for reason, row in (case.get("set_aside") or {}).get(item["column"], [])]
-            yield judged("record set aside", f"{code} {item['column']}", answers)
+        checked = [item["column"] for table in tables.values() for item in table.get("dq_checks") or []]
+        for name in dict.fromkeys([*checked, *_refusals(contract)]):
+            answers = [(reason, read(row)) for reason, row in (case.get("set_aside") or {}).get(name, [])]
+            yield judged("record set aside", f"{code} {name}", answers)
         given = [(each["gives"], read(each["row"])) for each in case.get("links") or []]
         for spec in adapter.get("relationships") or []:
             for stated in spec.get("type_values", {}).values() or [spec["type"]]:
@@ -161,6 +164,17 @@ def readings(cases: dict, policy: dict) -> Iterator[Result]:
                     (link["type"], link.get("capacity"), link["to"].split(" ")[0])
                     == (stated, spec.get("capacity"), spec["target_source"]) for link in written)]
                 yield judged("link", f"{code} {name}", mine)
+
+
+def _refusals(contract: dict) -> list[str]:
+    """The reasons a contract sets a record aside for besides its column checks: an assertion of its reading, or what its
+    links say of their ends, dates, status and the one item they need."""
+    adapter = contract["adapter"]
+    asserted = [each["reason"] for each in ((adapter.get("reading") or {}).get("read") or {}).get("assertions") or []]
+    links = adapter.get("relationships") or []
+    stated = [link[part]["reason"] for link in links for part in ("ends", "interval", "status") if part in link]
+    stated += [one["one"] for link in links for one in (link.get("find") or {}).values() if "one" in one]
+    return [reason for reason in [*asserted, *stated] if reason in contract["nonblocking_deferred_reasons"] or reason in stated]
 
 
 def _written(link: dict) -> dict:
@@ -189,7 +203,9 @@ def outcome(store, kind: str, case: dict, policy: dict) -> str:
     for each in held:
         merge.merge_file(store, settings, [each])
     if left := case.get("paired"):
-        merge.apply_pairs(store, settings, left, _paired(store, left, record, policy))
+        spec = waterfall_passes.spec(policy)
+        merge.apply_pairs(store, settings, left, _paired(store, left, record, spec, case.get("address_used_by", 1)),
+                          comparison=spec["comparison"])
     before = store.bound([each["subject"] for each in held])
     merge.merge_file(store, settings, [record])
     bound = store.bound([record["subject"], *before])
@@ -199,13 +215,14 @@ def outcome(store, kind: str, case: dict, policy: dict) -> str:
     return "waits" if mine is None else "joins" if mine in {bound[s] for s in before} else "creates"
 
 
-def _paired(store, left: str, record: dict, policy: dict) -> dict:
-    """What the name matching passes pair the record with, among the stored records of `left`."""
-    spec = waterfall_passes.spec(policy)
+def _paired(store, left: str, record: dict, spec: dict, used_by: int) -> dict:
+    """What the name matching passes pair the record with, among the stored records of `left`, each address of theirs used
+    by `used_by` records. The record is the whole publication, and has no other name."""
     fields = {name: claim.get("value") for name, claim in record["fields"].items()}
     right = waterfall_passes.right_of(record, frozenset(), spec["comparison"], waterfall_passes.normalizer(
         spec["right_normalizer"]), eligible=waterfall_passes.eligible(fields, spec))
-    return waterfall.assignments(waterfall.stored_lefts(store, left, spec), [right], spec, right_addresses=Counter())
+    lefts = waterfall.stored_lefts(store, left, spec) * used_by  # an address counts once for each record given
+    return waterfall.assignments(lefts, [right], spec, right_addresses=Counter())
 
 
 def _without(policy: dict, kind: str, rule_id: str, condition: int | None = None) -> dict:
@@ -220,6 +237,15 @@ def _without(policy: dict, kind: str, rule_id: str, condition: int | None = None
     return changed
 
 
+def _accepted(policy: dict) -> bool:
+    """Whether the engine takes these rules: one that must state a condition is refused without it."""
+    try:
+        activation.check_policy(policy)
+    except activation.Conflict:
+        return False
+    return True
+
+
 def matching(cases: dict, policy: dict, fresh) -> Iterator[Result]:
     """Each rule that joins or creates. `fresh()` opens an empty mastering store. The cases must give their written answers,
     and at least one must change with the rule off: otherwise another rule does its work. So must one for each condition."""
@@ -229,10 +255,7 @@ def matching(cases: dict, policy: dict, fresh) -> Iterator[Result]:
         found = []
         for case in mine:
             with fresh() as store:
-                try:
-                    found.append(outcome(store, kind, case, rules))
-                except Exception as error:  # a rule the engine refuses without this condition: the condition is read
-                    found.append(type(error).__name__)
+                found.append(outcome(store, kind, case, rules))
         return found
 
     for kind, block in policy["kinds"].items():
@@ -250,7 +273,8 @@ def matching(cases: dict, policy: dict, fresh) -> Iterator[Result]:
                 result = result._replace(status=WRONG, detail="with the rule off every answer is the same")
             yield result
             for number, test in enumerate(rule.get("when") or []) if result.status == WORKS else ():
-                if test["primitive"] not in NAMES_THE_IDENTIFIER and answers(kind, mine, _without(policy, kind, name, number)) == given:
+                rest = _without(policy, kind, name, number)
+                if test["primitive"] not in NAMES_THE_IDENTIFIER and _accepted(rest) and answers(kind, mine, rest) == given:
                     yield Result("condition", f"{name} {test['primitive']}", UNUSED, "taken out, every answer is the same")
 
 
@@ -280,6 +304,27 @@ def winners(cases: list, policy: dict, fresh) -> Iterator[Result]:
                 yield Result("source that wins", f"{kind} {source}", NO_CASE)
 
 
+def together(cases: list, policy: dict, fresh) -> Iterator[Result]:
+    """Several sources' records of the same things, merged one file each in every order they can arrive, or in the one listed
+    when the case is `as_listed`: each order must end in the written masters, each showing its written value."""
+    for case in cases:
+        field, records = case["field"], [_record(case["kind"], body) for body in case["records"]]
+        keys = {record["subject"]: body["key"] for record, body in zip(records, case["records"])}
+        written = sorted((sorted(master["of"]), master["shows"]) for master in case["masters"])
+        given = Counter()
+        for order in [records] if case.get("as_listed") else permutations(records):
+            with fresh() as store:
+                for each in order:
+                    merge.merge_file(store, merge.Settings(policy, "invented-digest", case["kind"], AS_OF), [each])
+                bound = store.bound(keys)
+                shown = {entity: (body["fields"].get(field) or {}).get("value")
+                         for entity, body in store.master_bodies(sorted(set(bound.values()))).items()}
+            found = [(sorted(keys[s] for s in bound if bound[s] == entity), value) for entity, value in shown.items()]
+            given[repr(sorted([*found, *(([keys[s]], "waits") for s in keys if s not in bound)]))] += 1
+        wrong = [f"{number} of {given.total()} orders give {answer}" for answer, number in given.items() if answer != repr(written)]
+        yield Result("sources together", f"{case['kind']}: {case['says']}", WRONG if wrong else WORKS, "; ".join(wrong))
+
+
 def _states_a_field(contract: dict) -> bool:
     columns = contract["adapter"]["reading"]["read"]["tables"]["mapped"]["columns"]
     return bool(columns["fields"]["object"]["fields"])
@@ -291,7 +336,8 @@ def storeless(cases: dict, policy: dict) -> list[Result]:
 
 
 def stored(cases: dict, policy: dict, fresh) -> list[Result]:
-    return [*matching(cases["matching"], policy, fresh), *winners(cases["winners"], policy, fresh)]
+    return [*matching(cases["matching"], policy, fresh), *winners(cases["winners"], policy, fresh),
+            *together(cases["together"], policy, fresh)]
 
 
 def report(results: list[Result], everything: bool = False) -> str:

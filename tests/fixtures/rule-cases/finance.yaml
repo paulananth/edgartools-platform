@@ -182,7 +182,8 @@ silver:
   report_date_not_after_filing_date:
     fails: [{rows: [{report_date: '2025-04-02', filing_date: '2025-04-01'}], failed: 1}]
     passes: [{rows: [{report_date: '2025-03-31', filing_date: '2025-04-01'}]}]
-  '*_not_na_or_zeros': {fails: [N/A], passes: ['000000117']}
+  crd_num*_is_a_number_not_na_or_zeros: {fails: [N/A, '000000000'], passes: ['000000117']}
+  cco_employer_id_is_a_number_not_na_or_zeros: {fails: [N/A, 00-0000000], passes: [00-0000117]}
   '*_not_na': {fails: [N/A], passes: [INVENTED]}
   '*lei_is_18_letters_or_digits_then_2_digits': {fails: [ZZZZ00INVENTED0001], passes: [ZZZZ00INVENTED000156, ZZZZ00INVENTED000157]}
   '*lei_last_2_digits_match_the_other_18': {fails: [ZZZZ00INVENTED000157], passes: [ZZZZ00INVENTED000156]}
@@ -274,6 +275,19 @@ readings:
               LegalEntityEventEffectiveDate: {$: '2025-01-02T00:00:00Z'}
               AffectedFields: {AffectedField: [{$: ZZZZ00INVENTED000253}]}
       gives: [{type: SUCCESSOR_ENTITY, to: gleif.level1.v1 ZZZZ00INVENTED000253, from: '2025-01-02T00:00:00Z'}]
+  sec.ncen.adviser.v2:
+    set_aside:
+      # A record no filing dates has no day it was seen.
+      missing_provisional_file_date:
+      - [missing_provisional_file_date, {crd: '117', latest: {name: Invented Adviser}}]
+  sec.ncen.registrant.v1:
+    set_aside:
+      missing_provisional_file_date:
+      - [missing_provisional_file_date, {cik: '0000000117', latest: {name: Invented Trust}}]
+  sec.nport.registrant.v2:
+    set_aside:
+      missing_provisional_file_date:
+      - [missing_provisional_file_date, {cik: '0000000117', latest: {name: Invented Trust}, first: {}}]
   gleif.relationships.v1:
     set_aside:
       _start:
@@ -286,6 +300,16 @@ readings:
       - [unsupported_relationship_endpoint, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: OTHER}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}}}}]
       _deletion:
       - [gleif_deletion_flag, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}}, Extension: {gleif:Deletion: {$: 'true'}}}}]
+      # A relationship starts, and before it ends; an ended one has its end; and it has one period of its own.
+      invalid_relationship_interval:
+      - [invalid_relationship_interval, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: ACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: RELATIONSHIP_PERIOD}}]}}}}]
+      - [invalid_relationship_interval, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: INACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2021-01-01T00:00:00Z'}, EndDate: {$: '2020-01-01T00:00:00Z'}}]}}}}]
+      invalid_relationship_status_interval:
+      - [invalid_relationship_status_interval, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: INACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2020-01-01T00:00:00Z'}}]}}}}]
+      - [invalid_relationship_status_interval, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: PENDING}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2020-01-01T00:00:00Z'}}]}}}}]
+      ambiguous_relationship_period:
+      - [ambiguous_relationship_period, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: ACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2020-01-01T00:00:00Z'}}, {PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2021-01-01T00:00:00Z'}}]}}}}]
+      - [ambiguous_relationship_period, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: ACTIVE}, RelationshipPeriods: {RelationshipPeriod: []}}}}]
     links:
     - row: {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: ACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: ACCOUNTING_PERIOD}, StartDate: {$: '2019-01-01T00:00:00Z'}}, {PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2020-01-01T00:00:00Z'}}]}}}}
       gives: [{type: IS_DIRECTLY_CONSOLIDATED_BY, start: gleif.level1.v1 ZZZZ00INVENTED000156, to: gleif.level1.v1 ZZZZ00INVENTED000253, from: '2020-01-01T00:00:00+00:00'}]
@@ -315,25 +339,36 @@ readings:
     - row: {id: ZZZZZZ104, cusip: ZZZZZZ104, issuer_cik: '0000000117', issuer_seen: '2026-01-02', found: found}
       gives: [{type: ISSUED_BY, to: sec.company.v1 0000000117, from: '2026-01-02T00:00:00+00:00'}]
   sec.ncen.class.v1:
+    set_aside:
+      missing_provisional_file_date:
+      - [missing_provisional_file_date, {class_id: C000000117, latest: {series_id: S000000117, name: Class A}}]
     links:
     - row: {class_id: C000000117, latest: {series_id: S000000117, filed_at: '2026-01-02T00:00:00+00:00', name: Class A}}
       gives: [{type: ISSUED_BY, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}]
   sec.ncen.compliance_officer.v1:
     links:
-    - row: {crd: '000000117', latest: {name: Invented Person}, registrants: [{registrant_cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', held: true, title: CCO}]}
-      gives: [{type: EMPLOYED_BY, capacity: officer, held: true, start: sec.ncen.compliance_officer.v1 000000117, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}]
+    - row: {crd: '117', latest: {name: Invented Person}, registrants: [{registrant_cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', held: true, title: CCO}]}
+      gives: [{type: EMPLOYED_BY, capacity: officer, held: true, start: sec.ncen.compliance_officer.v1 117, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}]
   sec.ncen.director.v1:
     links:
-    - row: {crd: '000000117', latest: {name: Invented Person}, registrants: [{registrant_cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', held: false}]}
-      gives: [{type: EMPLOYED_BY, capacity: director, held: false, start: sec.ncen.director.v1 000000117, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}]
+    - row: {crd: '117', latest: {name: Invented Person}, registrants: [{registrant_cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', held: false}]}
+      gives: [{type: EMPLOYED_BY, capacity: director, held: false, start: sec.ncen.director.v1 117, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}]
   sec.ncen.fund.v1:
+    set_aside:
+      missing_provisional_file_date:
+      - [missing_provisional_file_date, {series_id: S000000117, latest: {cik: '0000000118', name: Invented Fund}}]
     links:
     - row: {series_id: S000000117, latest: {cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', name: Invented Fund}, advisors: [{crd: '000000119', held: true}], subadvisors: [{crd: '000000120', held: true}]}
       gives:
       - {type: IS_SUBFUND_OF, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}
-      - {type: INVESTMENT_ADVISER_TO, capacity: advisor, held: true, start: sec.ncen.adviser.v1 000000119, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
-      - {type: INVESTMENT_ADVISER_TO, capacity: subadvisor, held: true, start: sec.ncen.adviser.v1 000000120, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
+      - {type: INVESTMENT_ADVISER_TO, capacity: advisor, held: true, start: sec.ncen.adviser.v2 000000119, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
+      - {type: INVESTMENT_ADVISER_TO, capacity: subadvisor, held: true, start: sec.ncen.adviser.v2 000000120, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
   sec.nport.fund.v1:
+    set_aside:
+      missing_provisional_file_date:
+      - [missing_provisional_file_date, {series_id: S000000117, latest: {cik: '0000000118', name: Invented Fund}}]
+      missing_record_identity:
+      - [missing_record_identity, {series_id: S000000117, latest: {filed_at: '2026-01-02T00:00:00+00:00', authoritative_start: '2026-01-02T00:00:00+00:00', name: Invented Fund}}]
     links:
     - row: {series_id: S000000117, latest: {cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', authoritative_start: '2026-01-02T00:00:00+00:00', name: Invented Fund}}
       gives: [{type: IS_SUBFUND_OF, to: sec.nport.registrant.v2 0000000118, from: '2026-01-02T00:00:00+00:00'}]
@@ -342,6 +377,12 @@ readings:
     - row: {key: ZZZZZZ104, key_class: cusip, cusip: ZZZZZZ104, issuer_series: [{issuer_series: S000000117}], series_filed: [{filed: '2026-01-02'}], issuer: [{issuer_lei: ZZZZ00INVENTED000156}], filed: [{filed: '2026-01-03'}]}
       gives: [{type: ISSUED_BY, to: sec.nport.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}, {type: ISSUED_BY, to: gleif.level1.v1 ZZZZ00INVENTED000156, from: '2026-01-03T00:00:00+00:00'}]
   sec.ownership.reporting_owner.v1:
+    set_aside:
+      # A capacity needs the company it is held at and the day it was filed for.
+      relationship_end_missing:
+      - [relationship_end_missing, {accession_number: a, rpt_owner_cik: '0000000117', rpt_owner_name: INVENTED JOHN Q, period_of_report: '2026-01-02', is_director: true, is_officer: false, is_other: false, is_ten_percent_owner: false}]
+      invalid_relationship_interval:
+      - [invalid_relationship_interval, {accession_number: a, rpt_owner_cik: '0000000117', rpt_owner_name: INVENTED JOHN Q, issuer_cik: '0000000118', is_director: true, is_officer: false, is_other: false, is_ten_percent_owner: false}]
     links:
     - row: {accession_number: a, rpt_owner_cik: '0000000117', rpt_owner_name: INVENTED JOHN Q, issuer_cik: '0000000118', period_of_report: '2026-01-02', is_director: true, is_officer: false, is_other: false, is_ten_percent_owner: true}
       gives:
@@ -359,6 +400,17 @@ matching:
   - {gives: creates, held: [{source: sec.ncen.registrant.v1, key: h, identifiers: {cik: '0000000118'}}], record: {source: sec.company.v1, key: a, identifiers: {cik: '0000000117'}}}
   sec-gleif-name-city-or-postcode:
   - gives: joins
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}}}
+  # An address 25 records use still says who a company is; one more, and it is an agent's.
+  - gives: joins
+    address_used_by: 25
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}}}
+  - gives: creates
+    address_used_by: 26
     paired: sec.company.v1
     held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
     record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}}}
@@ -396,10 +448,10 @@ matching:
   - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: gleif.level1.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
   iapd-adv-crd:
   - {gives: creates, record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117'}}}
-  - {gives: joins, held: [{source: sec.ncen.adviser.v1, key: h, identifiers: {crd: '117'}}], record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117'}}}
+  - {gives: joins, held: [{source: sec.ncen.adviser.v2, key: h, identifiers: {crd: '117'}}], record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117'}}}
   # Its CRD and its CIK name two companies: the CRD settles it.
   - gives: joins
-    held: [{source: sec.ncen.adviser.v1, key: h, identifiers: {crd: '117'}}, {source: sec.company.v1, key: i, identifiers: {cik: '0000000118'}}]
+    held: [{source: sec.ncen.adviser.v2, key: h, identifiers: {crd: '117'}}, {source: sec.company.v1, key: i, identifiers: {cik: '0000000118'}}]
     record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117', cik: '0000000118'}}
   iapd-adv-cik:
   - {gives: waits, record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}}}
@@ -427,8 +479,8 @@ matching:
   - {gives: creates, record: {source: sec.nport.registrant.v2, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
   - {gives: joins, held: [{source: gleif.level1.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}}
   ncen-adviser-crd:
-  - {gives: creates, record: {source: sec.ncen.adviser.v1, key: a, identifiers: {crd: '117'}}}
-  - {gives: joins, held: [{source: iapd.adv.filings.v2, key: h, identifiers: {crd: '117'}}], record: {source: sec.ncen.adviser.v1, key: a, identifiers: {crd: '117'}}}
+  - {gives: creates, record: {source: sec.ncen.adviser.v2, key: a, identifiers: {crd: '117'}}}
+  - {gives: joins, held: [{source: iapd.adv.filings.v2, key: h, identifiers: {crd: '117'}}], record: {source: sec.ncen.adviser.v2, key: a, identifiers: {crd: '117'}}}
   ncen-registrant-cik:
   - {gives: creates, record: {source: sec.ncen.registrant.v1, key: a, identifiers: {cik: '0000000117'}}}
   - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.ncen.registrant.v1, key: a, identifiers: {cik: '0000000117'}}}
@@ -548,7 +600,7 @@ winners:
   - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}}
   - {source: iapd.adv.custodians.v1, identifiers: {lei: ZZZZ00INVENTED000156}}
   - {source: sec.nport.registrant.v2, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}
-  - {source: sec.ncen.adviser.v1, identifiers: {crd: '117'}}
+  - {source: sec.ncen.adviser.v2, identifiers: {crd: '117'}}
   - {source: sec.ncen.registrant.v1, identifiers: {cik: '0000000117'}}
 - kind: fund_structure
   field: name
@@ -582,3 +634,164 @@ winners:
   - {source: sec.thirteenf.securities.v2, identifiers: {cusip: ZZZZZZ104}}
   - {source: sec.nport.security.v2, identifiers: {cusip: ZZZZZZ104}}
   - {source: sec.ncen.class.v1, identifiers: {ticker: INVA}}
+
+# What several sources say of the same things, merged in every order they can arrive, or in the one listed where the rule's
+# answer depends on it (`as_listed`). `masters` is what each order ends in: the records of each master and the value it
+# shows. A record that waits is a master of its own that shows `waits`.
+together:
+- kind: company
+  says: five sources name one adviser, the records with two identifiers first
+  field: name
+  as_listed: true
+  records:
+  - {source: sec.nport.registrant.v2, key: nport, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
+  - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117', cik: '0000000117'}, fields: {name: From Form ADV}}
+  - {source: sec.ncen.adviser.v2, key: ncen, identifiers: {crd: '117'}, fields: {name: From N-CEN}}
+  - {source: gleif.level1.v1, key: gleif, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: From GLEIF}}
+  - {source: sec.company.v1, key: sec, identifiers: {cik: '0000000117'}, fields: {name: From SEC}}
+  masters: [{of: [sec, gleif, nport, adv, ncen], shows: From SEC}]
+# "Two Companies hold it: the record goes to review" (nport-registrant-lei).
+- kind: company
+  says: a registrant naming a CIK and an LEI that two Companies already hold goes to review and merges neither
+  field: name
+  as_listed: true
+  records:
+  - {source: sec.company.v1, key: sec, identifiers: {cik: '0000000117'}, fields: {name: From SEC}}
+  - {source: gleif.level1.v1, key: gleif, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: From GLEIF}}
+  - {source: sec.nport.registrant.v2, key: nport, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
+  masters: [{of: [sec], shows: From SEC}, {of: [gleif], shows: From GLEIF}, {of: [nport], shows: waits}]
+# "It joins the one its CRD names and the other's CIK is withheld, never merged" (iapd-adv-crd).
+- kind: company
+  says: an adviser naming a CRD and a CIK that two Companies already hold joins the CRD's
+  field: name
+  as_listed: true
+  records:
+  - {source: sec.company.v1, key: sec, identifiers: {cik: '0000000117'}, fields: {name: From SEC}}
+  - {source: sec.ncen.adviser.v2, key: ncen, identifiers: {crd: '117'}, fields: {name: From N-CEN}}
+  - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117', cik: '0000000117'}, fields: {name: From Form ADV}}
+  masters: [{of: [sec], shows: From SEC}, {of: [ncen, adv], shows: From Form ADV}]
+- kind: company
+  says: two companies stay two, each with its own adviser record
+  field: name
+  records:
+  - {source: sec.company.v1, key: sec one, identifiers: {cik: '0000000117'}, fields: {name: Invented One}}
+  - {source: sec.company.v1, key: sec two, identifiers: {cik: '0000000118'}, fields: {name: Invented Two}}
+  - {source: iapd.adv.filings.v2, key: adv one, identifiers: {crd: '117', cik: '0000000117'}, fields: {name: Adviser One}}
+  - {source: sec.ncen.adviser.v2, key: ncen two, identifiers: {crd: '118'}, fields: {name: Adviser Two}}
+  masters: [{of: [sec one, adv one], shows: Invented One}, {of: [sec two], shows: Invented Two}, {of: [ncen two], shows: Adviser Two}]
+- kind: fund_structure
+  says: N-PORT and N-CEN name one fund by its series and LEI, and a private fund stays apart
+  field: name
+  records:
+  - {source: sec.nport.fund.v1, key: nport, identifiers: {sec_series_id: S000000117, lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
+  - {source: sec.ncen.fund.v1, key: ncen, identifiers: {sec_series_id: S000000117}, fields: {name: From N-CEN}}
+  - {source: iapd.adv.fund.v1, key: adv, identifiers: {pfid: 805-0000000117}, fields: {name: Private Fund}}
+  - {source: iapd.adv.fund_filing.v1, key: adv filing, identifiers: {pfid: 805-0000000117}, fields: {}}
+  masters: [{of: [nport, ncen], shows: From N-PORT}, {of: [adv, adv filing], shows: Private Fund}]
+- kind: person
+  says: a CIK joins an insider's two sources and a CRD a fund officer's two, and the same number in both joins nothing
+  field: legal_name
+  records:
+  - {source: sec.submissions.person.v1, key: submissions, identifiers: {cik: '0000000117'}, fields: {legal_name: From submissions}}
+  - {source: sec.ownership.reporting_owner.v1, key: insider, identifiers: {cik: '0000000117'}, fields: {legal_name: From ownership}}
+  - {source: sec.ncen.director.v1, key: director, identifiers: {crd: '117'}, fields: {legal_name: From director}}
+  - {source: sec.ncen.compliance_officer.v1, key: officer, identifiers: {crd: '117'}, fields: {legal_name: From officer}}
+  masters: [{of: [submissions, insider], shows: From submissions}, {of: [director, officer], shows: From director}]
+- kind: security
+  says: five sources name one share class by its CUSIP, FIGI and ticker
+  field: name_of_issuer
+  records:
+  - {source: openfigi.security.v4, key: openfigi, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
+  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, fields: {name_of_issuer: From 13F}}
+  - {source: sec.nport.security.v2, key: nport, identifiers: {cusip: ZZZZZZ104, isin: ZZINVENTED07}, matching: {key_class: cusip}, fields: {name_of_issuer: From N-PORT}}
+  - {source: sec.ncen.class.v1, key: ncen, identifiers: {ticker: INVA}, fields: {}}
+  - {source: sec.ownership.security.v2, key: form 4, identifiers: {ticker: INVA}, fields: {}}
+  masters: [{of: [openfigi, 13f, nport, ncen, form 4], shows: From OpenFIGI}]
+- kind: security
+  says: OpenFIGI's CUSIP answer and ISIN answer meet by a listing FIGI, and FIGIs of two Securities merge them
+  field: name_of_issuer
+  records:
+  - {source: openfigi.security.v4, key: asked by cusip, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  - {source: openfigi.security.v4, key: asked by isin, identifiers: {isin: ZZINVENTED07, figi: BBGZZZZZZZ23}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  - {source: openfigi.security.v4, key: both listings, identifiers: {figi: [BBGZZZZZZZ14, BBGZZZZZZZ23]}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  masters: [{of: [asked by cusip, asked by isin, both listings], shows: Invented}]
+- kind: security
+  says: two classes of one issuer stay two, whatever name each source files
+  field: name_of_issuer
+  records:
+  - {source: openfigi.security.v4, key: figi a, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  - {source: sec.thirteenf.securities.v2, key: 13f a, identifiers: {cusip: ZZZZZZ104}, fields: {name_of_issuer: Invented}}
+  - {source: sec.thirteenf.securities.v2, key: 13f b, identifiers: {cusip: ZZZZZZ112}, fields: {name_of_issuer: Invented}}
+  - {source: sec.nport.security.v2, key: nport b, identifiers: {cusip: ZZZZZZ112}, matching: {key_class: cusip}, fields: {name_of_issuer: Invented Inc}}
+  masters: [{of: [figi a, 13f a], shows: Invented}, {of: [13f b, nport b], shows: Invented}]
+- kind: security
+  says: an answer OpenFIGI did not find waits for the Security that holds the CUSIP
+  field: name_of_issuer
+  records:
+  - {source: openfigi.security.v4, key: not found, identifiers: {cusip: ZZZZZZ104}, fields: {}}
+  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, fields: {name_of_issuer: From 13F}}
+  - {source: sec.nport.security.v2, key: nport, identifiers: {cusip: ZZZZZZ104}, matching: {key_class: cusip}, fields: {name_of_issuer: From N-PORT}}
+  masters: [{of: [not found, 13f, nport], shows: From 13F}]
+- kind: security
+  says: one SEDOL filed beside two CUSIPs joins nothing
+  field: name_of_issuer
+  records:
+  - {source: sec.nport.security.v2, key: nport a, identifiers: {cusip: ZZZZZZ104, sedol: ZZZZZ16}, matching: {key_class: cusip}, fields: {name_of_issuer: Invented A}}
+  - {source: sec.nport.security.v2, key: nport b, identifiers: {cusip: ZZZZZZ112, sedol: ZZZZZ16}, matching: {key_class: cusip}, fields: {name_of_issuer: Invented B}}
+  masters: [{of: [nport a], shows: Invented A}, {of: [nport b], shows: Invented B}]
+- kind: security
+  says: a holding filed with a CUSIP and an ISIN brings the ISIN's later holding to one Security
+  field: name_of_issuer
+  as_listed: true
+  records:
+  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, fields: {name_of_issuer: From 13F}}
+  - {source: sec.nport.security.v2, key: both, identifiers: {cusip: ZZZZZZ104, isin: ZZINVENTED07}, matching: {key_class: cusip}, fields: {name_of_issuer: From N-PORT}}
+  - {source: sec.nport.security.v2, key: isin only, identifiers: {isin: ZZINVENTED07}, matching: {key_class: isin}, fields: {name_of_issuer: From N-PORT}}
+  masters: [{of: [13f, both, isin only], shows: From 13F}]
+# "Bind by the CUSIP; the ISIN the other Security holds is withheld from this one, never merged" (nport-security-cusip).
+- kind: security
+  says: a CUSIP and an ISIN that two Securities already hold bind by the CUSIP and never merge
+  field: name_of_issuer
+  as_listed: true
+  records:
+  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, fields: {name_of_issuer: From 13F}}
+  - {source: sec.nport.security.v2, key: isin only, identifiers: {isin: ZZINVENTED07}, matching: {key_class: isin}, fields: {name_of_issuer: From N-PORT}}
+  - {source: sec.nport.security.v2, key: both, identifiers: {cusip: ZZZZZZ104, isin: ZZINVENTED07}, matching: {key_class: cusip}, fields: {name_of_issuer: From N-PORT}}
+  masters: [{of: [13f, both], shows: From 13F}, {of: [isin only], shows: From N-PORT}]
+# "A new CUSIP whose listing FIGIs a Security holds joins it: one Security, both CUSIPs."
+- kind: security
+  says: a new CUSIP with a listing FIGI a Security holds joins it
+  field: name_of_issuer
+  records:
+  - {source: openfigi.security.v4, key: old cusip, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  - {source: openfigi.security.v4, key: new cusip, identifiers: {cusip: ZZZZZZ112, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  masters: [{of: [old cusip, new cusip], shows: Invented}]
+# "It needs OpenFIGI loaded first: a 13F record read before OpenFIGI answers creates its own Security" (thirteenf-security-figi).
+- kind: security
+  says: the FIGI a 13F filer states finds OpenFIGI's Security
+  field: name_of_issuer
+  as_listed: true
+  records:
+  - {source: openfigi.security.v4, key: openfigi, identifiers: {isin: ZZINVENTED07, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
+  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14}, fields: {name_of_issuer: From 13F}}
+  masters: [{of: [openfigi, 13f], shows: From OpenFIGI}]
+# "It joins nothing and goes to review ... The share class never merges two Securities" (openfigi-security-share-class-figi).
+- kind: security
+  says: a share class FIGI held by a Security with another CUSIP sends the record to review
+  field: name_of_issuer
+  as_listed: true
+  records:
+  - {source: openfigi.security.v4, key: first, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14, share_class_figi: BBGZZZZZZZ32}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  - {source: openfigi.security.v4, key: second, identifiers: {cusip: ZZZZZZ112, figi: BBGZZZZZZZ23, share_class_figi: BBGZZZZZZZ32}, matching: {found: found}, fields: {name_of_issuer: Invented}}
+  masters: [{of: [first], shows: Invented}, {of: [second], shows: waits}]
+# "A symbol reaching several Securities goes to review" (form4-security-ticker, ncen-class-ticker).
+- kind: security
+  says: a ticker two Securities hold sends a Form 4 and a fund class to review
+  field: name_of_issuer
+  as_listed: true
+  records:
+  - {source: openfigi.security.v4, key: figi a, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: Invented A}}
+  - {source: openfigi.security.v4, key: figi b, identifiers: {cusip: ZZZZZZ112, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: Invented B}}
+  - {source: sec.ownership.security.v2, key: form 4, identifiers: {ticker: INVA}, fields: {}}
+  - {source: sec.ncen.class.v1, key: ncen, identifiers: {ticker: INVA}, fields: {}}
+  masters: [{of: [figi a], shows: Invented A}, {of: [figi b], shows: Invented B}, {of: [form 4], shows: waits}, {of: [ncen], shows: waits}]
