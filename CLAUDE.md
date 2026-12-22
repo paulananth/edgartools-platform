@@ -175,6 +175,9 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   commit and merges that commit by name. Right after a push, `gh pr checks`
   still lists the previous commit's green checks; loops that read it merged
   code CI had not run (#1185, 2026-10-26; #1245, 2026-10-30).
+- **A PR is watched from the day it opens.** One that waits for another PR is watched as soon as that one merges: the watcher names each
+  PR still open, and each of yours is then watched, or its report says why it waits. A review fix is committed and pushed the day it is
+  made.
 - **Weigh every Tessl Reviewer finding the watcher prints.** It waits for the Tessl Reviewer (advisory) on the green
   head, merges, and lists every finding on the PR as `path:line: severity · verdict · title (replies: n)`; a reply is a
   later round, saying it still applies or is addressed. Read each thread, fix a valid open one in a follow-up PR with its
