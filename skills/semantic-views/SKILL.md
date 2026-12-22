@@ -13,7 +13,7 @@ It holds **one model for a database**, and every question searches all of it. A 
 
 | Part | Held as | Read when answering |
 |---|---|---|
-| The domain's tables; an MDM or RDM table is in every domain that uses it | A zone, which only groups tables for browsing: it limits neither a question nor a person | No |
+| The domain's tables; a master view or reference view is in every domain that uses it, and no engine table is in any ([the context layer is reality](../auto-ontology/SKILL.md#source-scope-and-repeatable-sync)) | A zone, which only groups tables for browsing: it limits neither a question nor a person | No |
 | Metrics | A SQL attribute on the term of the metric's table | Yes |
 | Instructions, and a worked query that names masters and codes | A custom analysis | Yes |
 | Primary keys and joins | One set for the model, shared by every view | Yes |

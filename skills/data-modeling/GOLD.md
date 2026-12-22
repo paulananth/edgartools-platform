@@ -194,6 +194,14 @@ replaced in place, so its grants stay. The login that sets up RDM runs it; on a 
 makes the schema once, provisioning hands it to the group, and the deployment login runs it from then on. A reader that is
 not Gold, such as AutoOntology, reads these views and never RDM's own tables; its next provisioning grants it a new view.
 
+**The masters reach a reader the same way.** A reader that is not Gold, such as AutoOntology, reads MDM as the master views:
+one per dimension Gold lists (a kind of real thing: company, security, person, fund), each canonical master once with its
+name and its identifiers, a masked identifier shown masked. It never reads the mastering tables. The views and Gold's
+dimensions are built once, database neutral, through the layer that compiles for every store; nothing is written for one
+database only (operator, 2026-12-21: "you cannot build anything for a particular db only like snowflake"). A code set that
+only classifies the engine's records, such as the kinds of master, has no view for such a reader: the master views are named
+by it already.
+
 **KISS in shapes:** the fewest objects that answer the questions. One fact view per silver grain; one base view of the
 masters with a thin view per kind on it; one view per published code set; one date dimension. No surrogate keys (the
 master id is the key), no history dimension until a named business date needs it, no bridge until its rows are counted
