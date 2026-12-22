@@ -272,7 +272,7 @@ filers' files in slices of at most 8 MiB), `land` (`silver.land`: the reading's
 `company_fact` table into silver, once per filer file), `splits`, `line_items` and
 `measures` (`silver.derive`), and `processed` (`journal.record`). A load that is one of several defers the derived
 builds, and the finish builds them once (`silver derive`). The Change Journal skips a file recorded under the same
-rules and content, and a changed facts, line-item or measure rule is a new processing identity. A run with no changed
+rules and content, and a changed facts rule is a new processing identity; a changed split, line-item or measure rule is a changed build, which rebuilds its own table when it is registered and reads no file again. A run with no changed
 file does not start. The splits, the line items and the measures are declared builds: in a store that holds the change
 list they rebuild only the companies a delivery changed, landing them within those companies, and each table with its
 inputs table comes from one evaluation.

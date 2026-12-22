@@ -70,13 +70,25 @@ See the [shared ownership index](../data-platform/OWNERSHIP.md) for both sides o
 ## Skipping and forcing
 
 The loader skips a file when the journal holds its source, key, content hash
-and **processing identity**. The loader computes that digest from the source
-rules, the part of the merge policy that applies and every shared input it
-reads. Target identity matters: two targets over the same files can record
-separate processing. The identity holds only what the source's files are read
-and merged under: a name, a label or a section no reader of those files reads
-stays out of it, so changing one reprocesses nothing. A reference pin joins it
-where the source's rules or the engine catalog name the pin; a Merge Stage
+and **processing identity**: the digest of what the run's one target reads
+those files under, and nothing else.
+
+| In the identity | Not in it |
+|---|---|
+| The target's steps and the contracts they read with | Another target, dataset or table of the source; how a unit is held, its slice size, a bound on its work |
+| The Dataset Contract it prepares, with its quality rules | The contract's words; the owner and the certification |
+| The shape, key, load mode and checks of each table it lands | A table's words, sensitivity, links and indexes; a derived table (registering its build names what it rebuilds) |
+| Its dataset's matching rules, and the sources ranked above it | A source ranked below it; a kind's version label |
+| For a target that merges: the engine settings a merge reads | Those settings, for a target that only lands; the lookups over finished masters |
+| Each reference pin and identifier type those name; run facts and files | A pin or a type none of them names |
+
+Build it from the objects the run holds, never from a folder: a folder also
+holds what other targets read. A section no one has placed counts, or is
+refused, until someone says it is unread: one file read twice costs time, one
+skipped in silence costs the data. After changing what the identity holds,
+prove both directions on the real rules: change one unread thing and count the
+targets that move (none), then one read thing (only its readers). Every trim
+costs one reread, so make them together. A Merge Stage
 batch is keyed by the identity its files were read under. A target with `record: false` has no processed-file
 receipt to skip against.
 

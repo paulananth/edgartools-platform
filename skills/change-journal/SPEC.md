@@ -164,9 +164,9 @@ producer branches to the Journal. Record three independent results:
 ## Which files a run processes
 
 A run processes only the files its source has not processed under the same
-**processing identity**: the digest of the source's rules version (its
-readings, Dataset Contracts and policy) and every shared input it reads. A
-change to any of them processes every file of the source again. The unit is a
+**processing identity**: the digest of what the run's target reads them
+under ([what it holds](SKILL.md#skipping-and-forcing)). A change to any of it
+processes that target's files again, and no other target's. The unit is a
 whole file, never a field or a record inside one (a reader finds record-level
 change by pulling the masters changed after its checkpoint).
 

@@ -299,7 +299,7 @@ The run ID, state, source and target remain visible to the catalog.
 - The loader does the run's steps; `--workers` still splits each step (data-operations Resource sizing (Edgar Intelligence daily-run runbook)), and bundles still load at once (`--bundles`).
 - A run reads only its own steps. A target that needs what another target read names the same last rules file and reads
   the files itself, with its own `context` (`extract: [{file: ..., context: ...}]`). Worker checks and retained receipts do not create Bookkeeping unit rows or prove that catalog quality results were published.
-- The grain is no part of a source's processing identity: changing it loads no file again.
+- The grain is no part of a target's processing identity: changing it loads no file again.
 
 **Write `grain: run` on every target but a provider capture.** Every other step is a deterministic function of its input and
 each destination protects itself, so the run's start and completion are all Bookkeeping needs to hold; a test holds every

@@ -12,5 +12,5 @@ Which source wins a field is stated by the source itself: each source's `merge.y
 - The finance ark is `arks/finance/`: SEC, GLEIF, OpenFIGI and IAPD sources, their kinds, identifier types, code sets, pipelines and Gold parts. The core keeps only what names no domain; a new source is written into its ark.
 - An ark may hold its guides (Markdown beside `ark.yaml`) and `skills/`, the skills of its domain. They are read where they are: `skills/link.sh` links them beside the core's, `ark install` copies none, and no core skill names one.
 - Two datasets of one rank for a kind are refused by the rules check; an entry two parts of a shared list name, or a setting they give differently, is refused on reading.
-- A source's processing identity counts its own folder without `merge.yaml`, whose effect it counts through the policy slice: a change to one source's rules reprocesses that source alone.
+- A processing identity belongs to one target of a source and counts only what that target reads (the change-journal skill, "Skipping and forcing"): a change to one target's rules reprocesses that target alone.
 - The name: an **Ark** (operator, 2026-12-12), after Exodus 37:1, "Bezalel made the ark"; the ark also carried every kind. The decisions are in `.scratch/platform-without-sources/issues/05-the-sec-configuration-is-a-source-pack.md`.

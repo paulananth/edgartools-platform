@@ -53,7 +53,7 @@ given ([Hard stops](#hard-stops)); or the processing asked lacks the evidence [S
 ## The seven wastes
 
 Every skill works lean. Before a step, check
-it against the seven, and drop what adds no value:
+it against the seven, and drop what adds no value. [Couple nothing that does not need it](COUPLING.md): a part takes only what it reads.
 
 | Waste | Here | Instead |
 |---|---|---|

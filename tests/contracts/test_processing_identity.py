@@ -1,4 +1,4 @@
-"""A source's processing identity holds only what its files are read and merged under."""
+"""The shared inputs of a processing identity, and the merge batches it keys."""
 
 from bezalel.mdm import changed_files
 
@@ -13,30 +13,33 @@ def _names(inputs):
     return {entry["name"]: entry["sha256"] for entry in inputs}
 
 
-def test_a_pin_joins_where_the_sources_rules_or_the_catalog_name_it():
-    assert _names(changed_files.read_inputs(RULES, POLICY, CATALOG)).keys() == {
-        "catalog", "pin:place-codes", "pin:link-types"}
-    alone = _names(changed_files.read_inputs({"source.yaml": {}}, POLICY, CATALOG))
-    assert alone.keys() == {"catalog", "pin:place-codes"}  # named by the catalog only
+def _inputs(rules=RULES, pins=PINS, catalog=CATALOG):
+    return changed_files.read_inputs(rules, {"reference_pins": pins, "kinds": {}}, catalog, "fixture.rows")
+
+
+def test_a_pin_joins_where_the_targets_rules_or_the_engine_settings_name_it():
+    assert _names(_inputs()).keys() == {"catalog", "pin:place-codes", "pin:link-types"}
+    alone = _names(_inputs(rules={"source.yaml": {}}))
+    assert alone.keys() == {"catalog", "pin:place-codes"}  # named by the settings only
     assert alone["pin:place-codes"] == "a" * 64
 
 
+def test_a_target_that_merges_nothing_holds_only_the_pins_its_own_rules_name():
+    assert _names(changed_files.read_inputs(RULES, POLICY, CATALOG)).keys() == {"pin:link-types"}
+
+
 def test_a_pin_no_one_names_moves_no_identity():
-    before = changed_files.identity(RULES, "s" * 64, changed_files.read_inputs(RULES, POLICY, CATALOG))
     moved = {**PINS, "unread": {"code_set": "unread", "version": "1", "sha256": "c" * 64}}
-    after = changed_files.identity(RULES, "s" * 64,
-                                   changed_files.read_inputs(RULES, {**POLICY, "reference_pins": moved}, CATALOG))
-    assert after == before
+    assert _inputs(pins=moved) == _inputs()
 
 
-def test_a_named_pin_or_the_catalog_moves_the_identity():
-    def identity(policy, catalog):
-        return changed_files.identity(RULES, "s" * 64, changed_files.read_inputs(RULES, policy, catalog))
+def test_a_named_pin_or_an_engine_setting_moves_the_identity():
+    def identity(**changed):
+        return changed_files.identity(RULES, "s" * 64, _inputs(**changed))
 
-    before = identity(POLICY, CATALOG)
     repinned = {**PINS, "link-types": {**PINS["link-types"], "version": "4", "sha256": "d" * 64}}
-    assert identity({**POLICY, "reference_pins": repinned}, CATALOG) != before
-    assert identity(POLICY, {**CATALOG, "version": "engine-v2"}) != before
+    assert identity(pins=repinned) != identity()
+    assert identity(catalog={**CATALOG, "profiles": {"adviser": ["person"]}}) != identity()
 
 
 def test_a_merge_batch_is_keyed_by_the_processing_identity_its_files_were_read_under():
@@ -72,3 +75,15 @@ def test_a_pin_named_by_its_code_set_or_in_the_kind_the_source_matches_in_joins(
     assert _names(changed_files.read_inputs(rules, policy, {}, "fixture.rows")).keys() == {
         "catalog", "pin:places", "pin:forms"}
     assert _names(changed_files.read_inputs({}, policy, {}, "fixture.other")).keys() == {"catalog"}
+
+
+def test_a_pin_or_type_only_another_sources_rule_of_the_kind_names_does_not_join():
+    policy = {"reference_pins": {"forms": {"code_set": "legal-forms", "version": "1", "sha256": "b" * 64}}, "kinds": {
+        "company": {"identifiers": {"plate": {"sources": ["fixture.other"], "normalizer": "plate"}}, "rules": [
+            {"rule_id": "r", "source": "fixture.rows"},
+            {"rule_id": "s", "source": "fixture.other", "when": [
+                {"args": {"namespace": "plate", "table": "legal-forms"}}]}]}}}
+    types = {"plate": {"identifier": "plate", "version": 1}}
+    assert _names(changed_files.read_inputs({}, policy, {}, "fixture.rows", types=types)).keys() == {"catalog"}
+    assert _names(changed_files.read_inputs({}, policy, {}, "fixture.other", types=types)).keys() == {
+        "catalog", "pin:forms", "identifier:plate"}
