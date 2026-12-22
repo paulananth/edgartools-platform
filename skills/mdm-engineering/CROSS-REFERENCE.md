@@ -24,13 +24,33 @@ record in review merges nothing.
 
 **A filer's copy of an identifier it does not issue is lookup only.** A
 source the Identifier Contract does not name in `sources` maps it as a
-cross-reference; a matching rule naming that source (`on_no_match: wait`;
+cross-reference; a binding rule naming that source (`on_no_match: wait`;
 a rule open to every source never does) reads the cross-reference, finds the master holding the value and binds to
 it, but the value is never minted, projected or counted as held, and the
-rule may not merge (activation refuses it). A value two masters hold reaches
+binding rule may not merge (activation refuses it; a `quoted_identifier` rule, below, may). A value two masters hold reaches
 both, so the record's own `first` identifier still settles the conflict.
 Registration refuses a cross-reference only on a namespace the dataset
 itself issues (Design 5).
+
+**A quoted identifier merges two masters only with an agreeing name** (`family: quoted_identifier`, `bezalel/mastering/quoted.py`).
+The rule names its `source`, the `identifier` that source issues, the `cross_reference` it quotes, the `holder_source` whose record key is that identifier, and the
+name normalizer (`key`). Whichever record arrives last, the source's master and the issuer record's master become one when:
+- the two records' names agree in that normalizer;
+- each of the two masters holds the name in another of its records too, where it has any: either record may sit on the wrong master
+  (a record under the quoting record's own `identifier` is the same thing, whatever its name, and does not count);
+- no identifier that takes one value (`claim.reverse: 1`) has two between them.
+
+The step reads each record as it stands, never a value an earlier revision stated. A source's record whose master states two of the
+quoted identifier under its own name, before either has merged, is evidence for neither: review. Masters holding two values of it are
+two things, and a pair a steward split stays split. Anything else opens the review
+`possible_same_master`, as does an identifier the record gave way on when no quoted identifier settles it; the record stays on
+its own master meanwhile. A load runs the issuer's subpipeline before the quoting source's (`waits_for`): two merges running
+beside each other do not see each other's new master.
+
+**A split returns records, not rows**: every revision of a record goes back with the master that record was first bound to, and so do
+the records of a master the returning one had absorbed. After a `quoted_identifier` merge a record that joined later goes back by the
+rule's own `identifier`, or by another identifier of the returning master when no staying record states one of its own. No value
+ends on two masters: a returning record gives way on a staying record's values, and a staying one on the returning master's.
 
 **A rule's merge** is a `merge` decision (`actor: rule:<id>@<version>`, no
 survivor named). It names every live merge either side rests on
@@ -38,7 +58,8 @@ survivor named). It names every live merge either side rests on
 after those it depends on, even at the same time. The planner reads the
 stored merges, Match Exclusions and their reversals about the masters
 reached once per batch; the save repeats that read under the lock, and a
-change makes the proposal stale. An excluded pair goes to review.
+change makes the proposal stale. A pair a steward split or excluded never merges again: a binding rule's record goes to
+review, and a `quoted_identifier` rule leaves the pair as it is, with no review.
 
 **Which values a record gives its master** is decided in one place,
 `bezalel/mdm/withholding.py`. Every reader that answers
@@ -51,7 +72,7 @@ withheld value; the readers drop it.
 
 MDM owns source-record identity bindings, canonical master redirects and
 lookup-only cross-references. Keep those roles distinct: a cross-reference
-finds records but is never a master's identifier and never merges masters. Binding/merging goes through
+finds records but is never a master's identifier, and merges masters only through a `quoted_identifier` rule. Binding/merging goes through
 approved matching rules or authorized steward decisions, with the kind's
 Identifier Contract enforced.
 RDM owns versioned code-set crosswalks; they do not resolve source records to
@@ -61,9 +82,8 @@ master entities. Use the packaged
 Onboarding/refining-rules maps lookup-only namespaces through the Dataset
 Contract's `adapter.cross_references` and, where required, `adapter.cross_reference_formats`,
 separately from `identifiers`. A cross-reference is kept on the source record
-and shown with the master it bound to; it joins nothing, and no master is found
-by it: a master is found by an identifier (`mastering_identifier`), and by name
-through AutoOntology. An id a question must find masters by is an identifier.
+and shown with the master it bound to. Only a rule that names it reads it; a question finds no master by it: a master is
+found by an identifier (`mastering_identifier`), and by name through AutoOntology. An id a question must find masters by is an identifier.
 
 For each affected contract, prove the mapping and formatting, that the master
 shows the value with its source, and that an unchanged replay changes nothing.
@@ -74,7 +94,7 @@ scope instead of inventing a mapping or silently omitting the check.
 
 - **The issuing authority is the contract's `authority`; its `sources` are the feeds whose value joins.** The contract names the
   authority's own feed and any feed the operator accepted as a source. A feed that states an identifier it does not issue and is not
-  named in `sources` maps it as a cross-reference (above): found by a rule that names the feed, never held, minted or merged by. An
+  named in `sources` maps it as a cross-reference (above): found by a rule that names the feed, never held or minted, and merged by only with an agreeing name. An
   identifier of one kind (a security's) is never another kind's (an entity's), whatever feed states it.
 - **A record waits or goes to review for a reason the stores keep.** `binding_required` is a record waiting for a master its rule has not
   yet reached; `conflicting_identifiers` is a record whose identifier reaches a master holding another value of a key its contract
@@ -88,7 +108,7 @@ scope instead of inventing a mapping or silently omitting the check.
 ### Examples
 
 An LEI is issued by GLEIF (ISO 17442): the Company LEI contract names the GLEIF feed, the custodians feed and N-PORT registrants, and not
-the Form ADV filings feed, whose Item 1.P LEI is the lookup-only cross-reference `adv_lei`. A FIGI is a Security identifier that OpenFIGI
+the Form ADV filings feed, whose Item 1.P LEI is the cross-reference `adv_lei` (it merges two Companies only with an agreeing name). A FIGI is a Security identifier that OpenFIGI
 issues, never a Company's.
 A Form ADV filing states a CRD, the adviser's identity, and the CIKs Item 1.D(3) lists. Its CRD rule says `on_conflict: first`: when its CRD and a
 listed CIK reach two Companies it joins the CRD's and the other's CIK is withheld; a filing whose listed CIKs reach two Companies and whose CRD

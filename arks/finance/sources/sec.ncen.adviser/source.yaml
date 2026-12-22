@@ -149,7 +149,7 @@ dataset_contracts:
         record_key:
         - crd
         # The CRD joins the adviser's Form ADV Company, or creates it. The LEI an adviser
-        # reports is lookup only, as Form ADV's is (operator, 2026-10-09:
+        # reports is lookup only: no rule reads it (operator, 2026-10-09:
         # "Keep LEI, lookup only (Recommended)").
         identifiers:
           crd: crd
