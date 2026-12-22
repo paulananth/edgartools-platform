@@ -1169,7 +1169,7 @@ def test_complete_name_count_projection_keeps_global_duplicates_and_pair_scoped_
     config = files.load(files.sources_root() / "gleif/name-count-complete-stream.yaml")
     config["read"]["stream"]["container"] = "none"
     found = []
-    receipt = Traversal(config, archive_policy="configured").scan(
+    receipt = Traversal(config).scan(
         io.BytesIO(json.dumps({"records": records}).encode()),
         lookups={"wanted": {"EXAMPLE", "ANOTHER"}}, context={"publication_count": len(records)},
         on_reading=lambda reading, index: found.append(reading.tables))

@@ -1314,24 +1314,6 @@ Merge Stage decides what each record joins (a record that finds no Company
 waits there). `record` retains typed source fields for MDM interpretation;
 `source_index` is one-based.
 
-The complete archive framing parity result and the captured-sample performance
-measurement do not by themselves prove installed configured projection,
-producer publication, XML parity or complete Company mastering. Complete those
-checks before replacing the active GLEIF runtime or activating source Rules.
-
-
-### The GLEIF member templates
-
-The bundled `sources/gleif/` folder contains `level1`, `relationships` and
-`reporting-exceptions` templates for both `json` and `xml`. Read them through
-`rules.files.load` from the installed `rules.files.ROOT`; copy and pin the
-result before submitting `source.read`. They are qualification templates,
-not activated source Rules. Their selection preserves complete source
-records and original one-based ordinals. Both relationship endpoints must
-belong to the approved scope. Scope selection makes no identity or binding
-decision and does not replace the later MDM checks.
-
-
 ### Whole-publication GLEIF contracts
 
 The waterfall pass reads the full Golden Copy through `gleif/name-count-complete-stream.yaml`,

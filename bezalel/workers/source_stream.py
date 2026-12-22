@@ -37,7 +37,7 @@ def _encode_piece(piece):
 
 def output(envelope, artifacts, documents, context_for, lookup_for, *, publish, max_index_bytes):
     manifest, contract, execution, inputs = documents
-    traversal = Traversal(contract, archive_policy="configured")
+    traversal = Traversal(contract)
     spec = traversal.spec
     if execution["workers"] != 1:
         raise ValueError("Streamed source.read uses one worker: one private spool")
