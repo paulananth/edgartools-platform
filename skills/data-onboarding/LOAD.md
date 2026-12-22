@@ -58,7 +58,8 @@ the shared path cannot express to its owner; do not compensate in the fixture.
 `sources/<source>/capture.yaml` names the capture folder, the index rows to
 select by form, and one rule per document: the URL and the file name inside the folder, as templates over the row's
 fields, with `unique_by` for one document per unit, `expand` for a document whose file names a listing gives, `once` for a
-document fetched once a run, and `on_missing: stop|skip`. The daily capture script in `scripts/ops/` runs it
+document fetched once a run, and `on_missing: stop|skip` (`skip` counts a listed file the provider does not have; use it for
+filings, or one absent file loses its whole day). The daily capture script in `scripts/ops/` runs it
 (`--source <source>`; its header lists every key and field), and the file's own URLs are the approved ones. The reader must
 select only the files it reads (`files:` on its pass), since each folder also holds its index. Add the daily `folders:`
 line to the source's `inputs.yaml`, capture one real day into a disposable folder, and load it once.

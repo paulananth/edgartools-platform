@@ -56,6 +56,7 @@ import capture_reads  # noqa: E402
 from capture_coverage import NEW_YORK, business_day, latest_due  # noqa: E402
 from capture_progress import CaptureProgress  # noqa: E402
 from bezalel.config_home import config_home  # noqa: E402
+from bezalel.workers import provider_transport as transport  # noqa: E402
 
 DEFAULT_SOURCE = "sec.company"
 DATED = re.compile(r"daily-(\d{8})(?:-\d+)?")  # a day captured again takes the next number
@@ -302,6 +303,9 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
         yield (rule["into"].format(**values), body) if body else None  # no answer and an empty answer are both missing
 
 
+DOWN = 3  # a server that fails on this many documents in a row is down, not stuck on one
+
+
 def fetched(spec: dict, rows: list[Filing], counted: Get, clock: Callable[[], datetime], once: dict, counts: dict, left: str):
     """The (key, bytes) of every document the capture file's rules give for the selected rows; counts units and missing.
     `left` names what stays incomplete when a document that must exist is missing."""
@@ -317,8 +321,19 @@ def fetched(spec: dict, rows: list[Filing], counted: Get, clock: Callable[[], da
             continue
         found_units = units(rule, rows)
         counts["units"] += len(found_units)
-        for fields in found_units:
-            for found in documents(rule, fields, counted, clock()):
+        failed: list[dict] = []  # the units the server failed on: asked again once, after the others
+        in_a_row = 0
+        for place, fields in enumerate(chain(found_units, failed)):
+            try:
+                given = list(documents(rule, fields, counted, clock()))
+            except transport.Unanswered as error:
+                in_a_row += 1
+                if not passing(error.status) or place >= len(found_units) or in_a_row == DOWN:
+                    raise
+                failed.append(fields)
+                continue
+            in_a_row = 0
+            for found in given:
                 if found is not None:
                     yield found
                 elif rule.get("on_missing", "stop") == "stop":
@@ -473,7 +488,6 @@ def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_re
             wait: Callable[[float], None] = time.sleep) -> Get:
     """A GET to the SEC through the platform's request code: an approved URL, the identity, at most `rate` a second; None
     for a 404."""
-    from bezalel.workers import provider_transport as transport
 
     approved, allowed = prefixes(source), hosts(source)
 

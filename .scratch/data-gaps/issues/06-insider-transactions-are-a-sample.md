@@ -17,4 +17,9 @@ The filing list names 3,302,896 insider filings; 5,614 have their positions and 
 - [ ] Captured and loaded; filings listed and filings loaded agree for each quarter in the chosen range
 - [ ] Until then the AutoOntology description of the insider tables says which months they hold
 - [ ] 2026-11-30 is captured again: its folder holds a copy of each filing per company it names, so every load leaves it out
+- [x] One stuck filing no longer stops its day (2026-12-22 12:07 ET). 34 of the 2026 days ended incomplete: 27 on a filing the SEC's server failed on for
+  over three minutes, 7 on a listed filing the SEC has no file for (each asked again the next day: 27 answered, 7 gave 404). A failed filing is
+  asked again after the others; a missing one is counted, as every other filing source does (`test_one_stuck_filing_does_not_stop_its_day.py`:
+  4 of 5 failed first, `ValueError: A named document has no response body` and `Unanswered`)
+- [ ] The 34 days are captured again
 - [ ] Learning → skill
