@@ -358,11 +358,11 @@ readings:
       missing_provisional_file_date:
       - [missing_provisional_file_date, {series_id: S000000117, latest: {cik: '0000000118', name: Invented Fund}}]
     links:
-    - row: {series_id: S000000117, latest: {cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', name: Invented Fund}, advisors: [{crd: '000000119', held: true}], subadvisors: [{crd: '000000120', held: true}]}
+    - row: {series_id: S000000117, latest: {cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', name: Invented Fund}, advisors: [{crd: '119', held: true}], subadvisors: [{crd: '120', held: true}]}
       gives:
       - {type: IS_SUBFUND_OF, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}
-      - {type: INVESTMENT_ADVISER_TO, capacity: advisor, held: true, start: sec.ncen.adviser.v2 000000119, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
-      - {type: INVESTMENT_ADVISER_TO, capacity: subadvisor, held: true, start: sec.ncen.adviser.v2 000000120, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
+      - {type: INVESTMENT_ADVISER_TO, capacity: advisor, held: true, start: sec.ncen.adviser.v2 119, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
+      - {type: INVESTMENT_ADVISER_TO, capacity: subadvisor, held: true, start: sec.ncen.adviser.v2 120, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
   sec.nport.fund.v1:
     set_aside:
       missing_provisional_file_date:
@@ -542,13 +542,13 @@ matching:
   # Its CUSIP and its FIGI name two Securities: the CUSIP settles it.
   - gives: joins
     held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}}, {source: openfigi.security.v4, key: i, identifiers: {figi: BBGZZZZZZZ14}}]
-    record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14}}
+    record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {cusip: ZZZZZZ104}, references: {figi: BBGZZZZZZZ14}}
   thirteenf-security-filed-cusip:
   - {gives: creates, record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {filed_cusip: ZZZZZZ105}}}
   - {gives: joins, held: [{source: sec.nport.security.v2, key: h, identifiers: {filed_cusip: ZZZZZZ105}}], record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {filed_cusip: ZZZZZZ105}}}
   thirteenf-security-figi:
-  - {gives: waits, record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}}}
-  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}}}
+  - {gives: waits, record: {source: sec.thirteenf.securities.v2, key: a, references: {figi: BBGZZZZZZZ14}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.thirteenf.securities.v2, key: a, references: {figi: BBGZZZZZZZ14}}}
   nport-security-cusip:
   - {gives: creates, record: {source: sec.nport.security.v2, key: a, identifiers: {cusip: ZZZZZZ104}}}
   - gives: joins
@@ -570,21 +570,21 @@ matching:
   - {gives: joins, held: [{source: sec.nport.security.v2, key: h, identifiers: {loanx: LX000117}, matching: {key_class: loanx}}], record: {source: sec.nport.security.v2, key: a, identifiers: {loanx: LX000117}, matching: {key_class: loanx}}}
   - {gives: waits, record: {source: sec.nport.security.v2, key: a, identifiers: {loanx: LX000117}, matching: {key_class: isin}}}
   nport-security-figi:
-  - {gives: waits, record: {source: sec.nport.security.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}, matching: {key_class: figi}}}
-  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.nport.security.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}, matching: {key_class: figi}}}
-  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.nport.security.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}, matching: {key_class: isin}}}
+  - {gives: waits, record: {source: sec.nport.security.v2, key: a, references: {figi: BBGZZZZZZZ14}, matching: {key_class: figi}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.nport.security.v2, key: a, references: {figi: BBGZZZZZZZ14}, matching: {key_class: figi}}}
+  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.nport.security.v2, key: a, references: {figi: BBGZZZZZZZ14}, matching: {key_class: isin}}}
   ncen-class-id:
   - {gives: creates, record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117}}}
   - {gives: joins, held: [{source: sec.ncen.class.v1, key: h, identifiers: {sec_class_id: C000000117}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117}}}
   ncen-class-ticker:
-  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117, ticker: INVA}}}
-  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}, {source: openfigi.security.v4, key: i, identifiers: {cusip: ZZZZZZ112, ticker: INVA}, matching: {found: found}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {ticker: INVA}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117}, references: {ticker: INVA}}}
+  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}, {source: openfigi.security.v4, key: i, identifiers: {cusip: ZZZZZZ112, ticker: INVA}, matching: {found: found}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117}, references: {ticker: INVA}}}
   form4-security-ticker:
-  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}}}
-  - {gives: waits, record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA}}}
+  - {gives: waits, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA}}}
   form4-security-issuer-symbol:
-  - {gives: creates, record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}, references: {issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
-  - {gives: joins, held: [{source: sec.ownership.security.v2, key: h, identifiers: {ticker: INVA}, references: {issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}], record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}, references: {issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
+  - {gives: creates, record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
+  - {gives: joins, held: [{source: sec.ownership.security.v2, key: h, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}], record: {source: sec.ownership.security.v2, key: a, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
 
 # The sources in the order their value of the field is shown. All the records are one master's; each source in turn is the
 # first that states the field. `with` holds a record that only ties the others together.
@@ -633,12 +633,13 @@ winners:
   order:
   - {source: sec.thirteenf.securities.v2, identifiers: {cusip: ZZZZZZ104}}
   - {source: sec.nport.security.v2, identifiers: {cusip: ZZZZZZ104}}
-  - {source: sec.ncen.class.v1, identifiers: {ticker: INVA}}
+  - {source: sec.ncen.class.v1, identifiers: {sec_class_id: C000000117}, references: {ticker: INVA}}
 
 # What several sources say of the same things, merged in every order they can arrive, or in the one listed where the rule's
 # answer depends on it (`as_listed`). `masters` is what each order ends in: the records of each master and the value it
-# shows. A record that waits is a master of its own that shows `waits`.
+# shows. A record with no master is one of its own that shows `waits`, or `review` when a data steward must decide.
 together:
+# The two cases after it say what a record with two identifiers does when it comes last.
 - kind: company
   says: five sources name one adviser, the records with two identifiers first
   field: name
@@ -659,7 +660,7 @@ together:
   - {source: sec.company.v1, key: sec, identifiers: {cik: '0000000117'}, fields: {name: From SEC}}
   - {source: gleif.level1.v1, key: gleif, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: From GLEIF}}
   - {source: sec.nport.registrant.v2, key: nport, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}, fields: {name: From N-PORT}}
-  masters: [{of: [sec], shows: From SEC}, {of: [gleif], shows: From GLEIF}, {of: [nport], shows: waits}]
+  masters: [{of: [sec], shows: From SEC}, {of: [gleif], shows: From GLEIF}, {of: [nport], shows: review}]
 # "It joins the one its CRD names and the other's CIK is withheld, never merged" (iapd-adv-crd).
 - kind: company
   says: an adviser naming a CRD and a CIK that two Companies already hold joins the CRD's
@@ -697,15 +698,17 @@ together:
   - {source: sec.ncen.director.v1, key: director, identifiers: {crd: '117'}, fields: {legal_name: From director}}
   - {source: sec.ncen.compliance_officer.v1, key: officer, identifiers: {crd: '117'}, fields: {legal_name: From officer}}
   masters: [{of: [submissions, insider], shows: From submissions}, {of: [director, officer], shows: From director}]
+# "It needs OpenFIGI first" (form4-security-ticker); a class joins by its ticker, "else it creates a Security by its class id".
 - kind: security
   says: five sources name one share class by its CUSIP, FIGI and ticker
   field: name_of_issuer
+  as_listed: true
   records:
   - {source: openfigi.security.v4, key: openfigi, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
   - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, fields: {name_of_issuer: From 13F}}
   - {source: sec.nport.security.v2, key: nport, identifiers: {cusip: ZZZZZZ104, isin: ZZINVENTED07}, matching: {key_class: cusip}, fields: {name_of_issuer: From N-PORT}}
-  - {source: sec.ncen.class.v1, key: ncen, identifiers: {ticker: INVA}, fields: {}}
-  - {source: sec.ownership.security.v2, key: form 4, identifiers: {ticker: INVA}, fields: {}}
+  - {source: sec.ncen.class.v1, key: ncen, identifiers: {sec_class_id: C000000117}, references: {ticker: INVA}, fields: {}}
+  - {source: sec.ownership.security.v2, key: form 4, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}, fields: {}}
   masters: [{of: [openfigi, 13f, nport, ncen, form 4], shows: From OpenFIGI}]
 - kind: security
   says: OpenFIGI's CUSIP answer and ISIN answer meet by a listing FIGI, and FIGIs of two Securities merge them
@@ -773,7 +776,7 @@ together:
   as_listed: true
   records:
   - {source: openfigi.security.v4, key: openfigi, identifiers: {isin: ZZINVENTED07, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
-  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14}, fields: {name_of_issuer: From 13F}}
+  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, references: {figi: BBGZZZZZZZ14}, fields: {name_of_issuer: From 13F}}
   masters: [{of: [openfigi, 13f], shows: From OpenFIGI}]
 # "It joins nothing and goes to review ... The share class never merges two Securities" (openfigi-security-share-class-figi).
 - kind: security
@@ -783,7 +786,7 @@ together:
   records:
   - {source: openfigi.security.v4, key: first, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14, share_class_figi: BBGZZZZZZZ32}, matching: {found: found}, fields: {name_of_issuer: Invented}}
   - {source: openfigi.security.v4, key: second, identifiers: {cusip: ZZZZZZ112, figi: BBGZZZZZZZ23, share_class_figi: BBGZZZZZZZ32}, matching: {found: found}, fields: {name_of_issuer: Invented}}
-  masters: [{of: [first], shows: Invented}, {of: [second], shows: waits}]
+  masters: [{of: [first], shows: Invented}, {of: [second], shows: review}]
 # "A symbol reaching several Securities goes to review" (form4-security-ticker, ncen-class-ticker).
 - kind: security
   says: a ticker two Securities hold sends a Form 4 and a fund class to review
@@ -792,6 +795,34 @@ together:
   records:
   - {source: openfigi.security.v4, key: figi a, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: Invented A}}
   - {source: openfigi.security.v4, key: figi b, identifiers: {cusip: ZZZZZZ112, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: Invented B}}
-  - {source: sec.ownership.security.v2, key: form 4, identifiers: {ticker: INVA}, fields: {}}
-  - {source: sec.ncen.class.v1, key: ncen, identifiers: {ticker: INVA}, fields: {}}
-  masters: [{of: [figi a], shows: Invented A}, {of: [figi b], shows: Invented B}, {of: [form 4], shows: waits}, {of: [ncen], shows: waits}]
+  - {source: sec.ownership.security.v2, key: form 4, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}, fields: {}}
+  - {source: sec.ncen.class.v1, key: ncen, identifiers: {sec_class_id: C000000117}, references: {ticker: INVA}, fields: {}}
+  masters: [{of: [figi a], shows: Invented A}, {of: [figi b], shows: Invented B}, {of: [form 4], shows: review}, {of: [ncen], shows: review}]
+- kind: security
+  says: a Form 4 and a fund class read before OpenFIGI each create their own Security
+  field: name_of_issuer
+  as_listed: true
+  records:
+  - {source: sec.ownership.security.v2, key: form 4, references: {ticker: INVA, issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}, fields: {}}
+  - {source: openfigi.security.v4, key: openfigi, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
+  - {source: sec.ncen.class.v1, key: ncen, identifiers: {sec_class_id: C000000117}, references: {ticker: INVB}, fields: {}}
+  - {source: openfigi.security.v4, key: openfigi b, identifiers: {cusip: ZZZZZZ112, ticker: INVB}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
+  masters: [{of: [form 4], shows: null}, {of: [openfigi], shows: From OpenFIGI}, {of: [ncen], shows: null}, {of: [openfigi b], shows: From OpenFIGI}]
+- kind: security
+  says: a 13F filer's FIGI read before OpenFIGI answers creates its own Security
+  field: name_of_issuer
+  as_listed: true
+  records:
+  - {source: sec.thirteenf.securities.v2, key: 13f, identifiers: {cusip: ZZZZZZ104}, references: {figi: BBGZZZZZZZ14}, fields: {name_of_issuer: From 13F}}
+  - {source: openfigi.security.v4, key: openfigi, identifiers: {isin: ZZINVENTED07, figi: BBGZZZZZZZ14}, matching: {found: found}, fields: {name_of_issuer: From OpenFIGI}}
+  masters: [{of: [13f], shows: From 13F}, {of: [openfigi], shows: From OpenFIGI}]
+# "A record whose series id and LEI point at two Funds goes to review" (nport-fund-lei).
+- kind: fund_structure
+  says: a fund naming a series and an LEI that two Funds already hold goes to review and merges neither
+  field: name
+  as_listed: true
+  records:
+  - {source: sec.ncen.fund.v1, key: by series, identifiers: {sec_series_id: S000000117}, fields: {name: Invented One}}
+  - {source: sec.ncen.fund.v1, key: by lei, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Two}}
+  - {source: sec.nport.fund.v1, key: both, identifiers: {sec_series_id: S000000117, lei: ZZZZ00INVENTED000156}, fields: {name: Invented}}
+  masters: [{of: [by series], shows: Invented One}, {of: [by lei], shows: Invented Two}, {of: [both], shows: review}]

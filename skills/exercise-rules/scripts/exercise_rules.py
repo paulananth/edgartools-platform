@@ -188,7 +188,11 @@ def _stated(link: dict) -> dict:
             "start": link.get("source_subject"), "to": link["target_subject"]}
 
 
-def _record(kind: str, body: dict) -> dict:
+def _record(kind: str, body: dict, policy: dict) -> dict:
+    """The case's record, as its reading hands it on: a value the source only quotes is one of its `references`."""
+    for name in body.get("identifiers", {}):
+        if body["source"] not in policy["kinds"][kind]["identifiers"][name]["sources"]:
+            raise ValueError(f"{body['source']} issues no {name}: the case states it under `references`")
     body = copy.deepcopy(body)
     return assertion(source_code=body.pop("source"), record_key=body.pop("key"), publication_key="invented", revision=1,
                      effective_at=body.pop("effective_at", None), kind=kind, fields=body.pop("fields", {"name": "INVENTED"}),
@@ -199,7 +203,7 @@ def _record(kind: str, body: dict) -> dict:
 def outcome(store, kind: str, case: dict, policy: dict) -> str:
     """What became of the case's record: it joins a record of `held`, creates its own master, merges two, or waits."""
     settings = merge.Settings(policy, "invented-digest", kind, AS_OF)
-    held, record = [_record(kind, body) for body in case.get("held") or []], _record(kind, case["record"])
+    held, record = [_record(kind, body, policy) for body in case.get("held") or []], _record(kind, case["record"], policy)
     for each in held:
         merge.merge_file(store, settings, [each])
     if left := case.get("paired"):
@@ -285,8 +289,8 @@ def winners(cases: list, policy: dict, fresh) -> Iterator[Result]:
         order, answers = case["order"], []
         for first in range(len(order)):
             stated = [_record(case["kind"], {**body, "key": body["source"], "fields":
-                              {case["field"]: body["source"]} if number >= first else {}}) for number, body in enumerate(order)]
-            tied = [_record(case["kind"], {**body, "key": "tie", "fields": {}}) for body in case.get("with") or []]
+                              {case["field"]: body["source"]} if number >= first else {}}, policy) for number, body in enumerate(order)]
+            tied = [_record(case["kind"], {**body, "key": "tie", "fields": {}}, policy) for body in case.get("with") or []]
             with fresh() as store:
                 for each in [*tied, *reversed(stated)]:
                     merge.merge_file(store, merge.Settings(policy, "invented-digest", case["kind"], AS_OF), [each])
@@ -308,7 +312,7 @@ def together(cases: list, policy: dict, fresh) -> Iterator[Result]:
     """Several sources' records of the same things, merged one file each in every order they can arrive, or in the one listed
     when the case is `as_listed`: each order must end in the written masters, each showing its written value."""
     for case in cases:
-        field, records = case["field"], [_record(case["kind"], body) for body in case["records"]]
+        field, records = case["field"], [_record(case["kind"], body, policy) for body in case["records"]]
         keys = {record["subject"]: body["key"] for record, body in zip(records, case["records"])}
         written = sorted((sorted(master["of"]), master["shows"]) for master in case["masters"])
         given = Counter()
@@ -319,8 +323,11 @@ def together(cases: list, policy: dict, fresh) -> Iterator[Result]:
                 bound = store.bound(keys)
                 shown = {entity: (body["fields"].get(field) or {}).get("value")
                          for entity, body in store.master_bodies(sorted(set(bound.values()))).items()}
+                reviewed = {subject for subject, in store.rows(
+                    "select subject from mastering_review where open_review=1 and reason<>%s", ["binding_required"])}
             found = [(sorted(keys[s] for s in bound if bound[s] == entity), value) for entity, value in shown.items()]
-            given[repr(sorted([*found, *(([keys[s]], "waits") for s in keys if s not in bound)]))] += 1
+            alone = [([keys[s]], "review" if s in reviewed else "waits") for s in keys if s not in bound]
+            given[repr(sorted([*found, *alone]))] += 1
         wrong = [f"{number} of {given.total()} orders give {answer}" for answer, number in given.items() if answer != repr(written)]
         yield Result("sources together", f"{case['kind']}: {case['says']}", WRONG if wrong else WORKS, "; ".join(wrong))
 

@@ -38,8 +38,11 @@ Does every rule do what it says (operator, 2026-12-22: "Can you exercise each ru
 - [x] The underwriter's CRD check flags nine zeros, as its name says; 0 of the 3,238 rows loaded hold them (2026-12-22 13:16 ET)
 - [x] The two matching rules that did not join are fixed (ticket 32) (2026-12-22 13:03 ET)
 - [x] Several sources together (operator, 2026-12-22: "Test merge rules using multiple sources", "Test security master too", "Add this to the
-  skills"): 17 cases over the four kinds, 11 of them on Security, each merged in every order or in the order a ruling names. All give the
+  skills"): 20 cases over the four kinds, 13 of them on Security, each merged in every order or in the order a ruling names. All give the
   written masters on PostgreSQL and MySQL. On the hosted store no CUSIP, ISIN, FIGI or ticker is held by two Securities (2026-12-22 13:28 ET)
+- [x] A case states what its reading hands on: the exerciser refuses an identifier the source only quotes (2026-12-22 13:39 ET)
+- [x] A Form 4 or fund class read before OpenFIGI answers creates its own Security, which the later answer does not join, as its rule says.
+  On the hosted store 2 fund classes are split so, and no Form 4 security (counted 2026-12-22). OpenFIGI loads first (2026-12-22 13:39 ET)
 - [x] An address many companies use: at 25 records it still matches a name, at 26 it does not (2026-12-22 13:28 ET)
 - [ ] The operator decides: a record that names two Companies already held stays in review, or merges them. Within Companies, 8 are
   reached by 36 Form ADV filings that list a CIK another holds (28 of them wait), and 4 by an N-PORT registrant's LEI (counted 2026-12-22)

@@ -47,7 +47,8 @@ The run fails on the first two.
 
 Read, in this order: the rule's stated reason, the outside standard or operator ruling it cites, then the code. Change the written answer
 only for one of the first two, and never because the code gives another. A record in a case is what the reading hands on, so check that
-the reading can produce it: a value the reading never lets through proves nothing about the rule.
+the reading can produce it: a value the reading never lets through proves nothing about the rule. State every identifier a real record
+carries, one its source issues under `identifiers` and one it only quotes under `references`: leaving one out hides what the record does.
 
 - **A holder is found only by the compared form of an identifier.** A type whose compared form differs from its stored form joins nothing,
   without an error. The reading stores the compared form, or the type compares values as filed.

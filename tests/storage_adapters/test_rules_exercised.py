@@ -69,9 +69,17 @@ def test_a_matching_rule_or_source_order_that_does_not_do_what_is_written_is_nam
     assert ("nport-security-figi field_in_set@1", "changes nothing") in said("nport-security-figi", figi[:2])
     swapped = {**people, "order": people["order"][::-1]}
     assert next(exercise.winners([swapped], files.policy(), fresh)).status == "does not work"
+    # A 13F filer quotes a FIGI and issues none, so no reading gives it as an identifier.
+    quoted = {"gives": "waits", "record": {"source": "sec.thirteenf.securities.v2", "key": "a", "identifiers": {"figi": "BBGZZZZZZZ14"}}}
+    with pytest.raises(ValueError, match="issues no figi"):
+        said("thirteenf-security-figi", [quoted])
     # One Security written as two, and a Security written with another source's value.
     pair = next(case for case in CASES["together"] if case["says"].startswith("a new CUSIP"))
     apart = [{"of": [body["key"]], "shows": "Invented"} for body in pair["records"]]
     other = [{**pair["masters"][0], "shows": "Another"}]
     assert [next(exercise.together([{**pair, "masters": masters}], files.policy(), fresh)).status
             for masters in (pair["masters"], apart, other)] == ["works", "does not work", "does not work"]
+    # A record a steward must decide is not one that only waits.
+    review = next(case for case in CASES["together"] if case["says"].startswith("a share class FIGI"))
+    waits = [{**master, "shows": "waits"} if master["shows"] == "review" else master for master in review["masters"]]
+    assert next(exercise.together([{**review, "masters": waits}], files.policy(), fresh)).status == "does not work"
