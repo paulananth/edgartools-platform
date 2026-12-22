@@ -16,7 +16,7 @@ The empty `relationship_path` table and the never-filled `source_relationship_st
 
 - [x] The operator's word (2026-12-20): "get the latest gleif"; "yes" to the relationship and reporting-exceptions files; "do we have loaders for these make sure the load reflects what it is actually loading"; "load it to hosted store" (2026-12-20 21:50 ET)
 - [x] A load job for the relationship file (2026-12-20 21:50 ET): `gleif-parent-links` reads the direct and ultimate accounting parents, and `gleif-companies` the company records; each job is named for what it loads and takes that file's newest folder alone. `gleif-pairs` is removed: nothing read its pairs
-- [ ] The reporting exceptions: a silver table (LEI, category, reason) and its job, on its own PR. The merge would set each of the 6.6 million aside with its whole body, so it is not used
+- [ ] ~~The reporting exceptions: a silver table (LEI, category, reason) and its job~~ deferred to ticket 20: its own work, after the coming load. The merge would set each of the 6.6 million aside with its whole body, so it is not used
 - [x] The daily GLEIF capture fetches the relationship and exception files beside Level 1 (2026-12-20 21:50 ET): each into its own family with its own record count; `tests/contracts/test_gleif_captures_each_file_it_loads.py`, 4 tests, all failed first (only `lei2` asked; `DID NOT RAISE`; `not enough values to unpack`)
 - [x] The publication of 2026-12-20 19:00 ET is in the bucket, sizes checked (2026-12-20 21:50 ET): 3,534,553 company records, 495,833 relationships, 6,562,010 reporting exceptions
 - [x] The unusable `golden-copy` input is replaced by a whole capture (2026-12-20 21:50 ET): the inputs are `companies` and `relationships`, the newest daily folder of each
