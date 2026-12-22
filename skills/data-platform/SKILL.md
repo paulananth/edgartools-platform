@@ -53,7 +53,7 @@ given ([Hard stops](#hard-stops)); or the processing asked lacks the evidence [S
 ## The seven wastes
 
 Every skill works lean. Before a step, check
-it against the seven, and drop what adds no value:
+it against the seven, and drop what adds no value. [Couple nothing that does not need it](COUPLING.md): a part takes only what it reads.
 
 | Waste | Here | Instead |
 |---|---|---|
@@ -64,8 +64,6 @@ it against the seven, and drop what adds no value:
 | Over-processing | The rest of a delivery after its tests, a slice, and each new case are already proved | The cheapest proof (`mdm-engineering`); [a sample chosen by kind](../data-profiling/SKILL.md#choose-a-proof-sample-by-kind); carry a proof forward |
 | Over-production | Building a feature, a target, a check or a Gold table before a source or question needs it | Build only what the step in hand needs |
 | Defects | Guessed times, unchecked limits, a skill word CI refuses: rework | Read the clock; check bounds first; run the checks the change can affect |
-
-**Couple nothing that does not need it**: a part takes only what it reads ([the rule and its proof](COUPLING.md)).
 
 **Find the root cause** of every surprise, failure and disagreement of two readings by the [five whys](ROOT-CAUSE.md), silently.
 
