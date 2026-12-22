@@ -8,12 +8,13 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from uuid import uuid4
 
-from bezalel.mastering import store as stored
+from bezalel.mastering import quoted, store as stored
 from bezalel.mastering.store import Contended, read_values
 from bezalel.mdm.activation import activated
 from bezalel.mdm import matching
 from bezalel.mdm.evidence import PROFILE_KINDS
 from bezalel.mdm.identifier_types import COMPARISONS
+from bezalel.mdm.primitives import prepare_matching_value
 from bezalel.mdm.store import identifier_values
 from bezalel.rules.source_engine import (
     current_record_views,
@@ -62,9 +63,10 @@ def _kind_rules(settings: "Settings") -> list[dict]:
 
 
 def exact_namespaces(settings: "Settings") -> list[str]:
-    """Every cross reference an exact-name rule of this kind keys on, declared or switched on."""
+    """Every cross reference a rule of this kind finds a record by: an exact-name rule's, or a quoted identifier."""
     rules = _kind_rules(settings)
-    return sorted({NAME_ID, *(r.get("cross_reference", NAME_ID) for r in rules if r.get("family") == matching.EXACT_NAME_FAMILY)})
+    return sorted({NAME_ID, *(r.get("cross_reference", NAME_ID) for r in rules
+                   if r.get("family") in (matching.EXACT_NAME_FAMILY, matching.QUOTED_FAMILY))})
 
 
 def name_keys(record: dict, namespaces=(NAME_ID,)) -> list[tuple]:
@@ -310,7 +312,12 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
     try:
         store.take_lock(settings.kind)
         refuse_if_split(store, verdict["target"], keep, gone)
-        records = [json.loads(body) for _, _, body in store.split(keep, gone)]
+        rows = [(subject, entity, json.loads(body)) for subject, entity, body in store.split(keep, gone)]
+        made_by = {d["decision_id"]: d.get("rule_id") for d in store.decisions_about([keep, gone])}[verdict["target"]]
+        for rule in quoted.rules_of(settings):
+            if rule["rule_id"] == made_by:
+                _return_later_records(store, settings, rule, rows, gone)
+        records = [record for _, _, record in rows]
         store.add_decision(verdict, keep, gone)
         counts = _merge(store, settings, records, file_key(records, settings), True)
         store.commit()
@@ -318,6 +325,31 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
     except BaseException:
         store.rollback()
         raise
+
+
+def _return_later_records(store, settings: Settings, rule: dict, rows: list[tuple], gone: str) -> None:
+    """After a quoted-identifier merge is split, a record that joined later goes back with the master it names: by the rule's own
+    identifier, or by another identifier of that master's when no record staying behind states one of its own. It gives way on
+    a value a staying record states, and a staying record on a value the returning master states, so no value is on two masters."""
+    contracts = settings.policy["kinds"][settings.kind]["identifiers"]
+    withheld = store.withheld(sorted({subject for subject, _, _ in rows}))
+    stated = defaultdict(dict)  # {record: {(namespace, compared value): the value as filed}}
+    for subject, _, record in rows:
+        gave_way = {(w["namespace"], w["raw"]) for w in withheld.get(subject, ())}
+        for namespace, values in record["identifiers"].items():
+            for value in identifier_values(values):
+                if (namespace, value) not in gave_way:
+                    form = prepare_matching_value(contracts[namespace]["normalizer"], value)
+                    stated[subject][(namespace, form)] = value
+    returned = {subject for subject, entity, _ in rows if entity == gone}
+    theirs = {value for s in returned for value in stated[s]}
+    later = {s: stated[s].keys() & theirs for s in stated if s not in returned}
+    kept = {value for s, shared in later.items() if not shared for value in stated[s]}
+    back = {s for s, shared in later.items() if shared and (any(n == rule["identifier"] for n, _ in shared) or not stated[s].keys() & kept)}
+    store.rebind(sorted(back), gone)
+    store.add_withheld([(s, namespace, raw) for s in sorted(back) for (namespace, form), raw in stated[s].items()
+                        if (namespace, form) in kept])
+    store.add_withheld([(s, key[0], stated[s][key]) for s in sorted(later.keys() - back) for key in sorted(later[s])])
 
 
 def _merge(store, settings: Settings, records: list[dict], key: str, again: bool, arrived: set | None = None) -> dict:
@@ -350,6 +382,9 @@ def _merge(store, settings: Settings, records: list[dict], key: str, again: bool
     touched = set(held.values()) | survivors
     if touched:
         found = _write_masters(store, settings, sorted(touched), counts)
+        joined = _match_quoted(store, settings, records, counts)
+        if joined:
+            found |= _write_masters(store, settings, sorted(joined), counts)
         if arrived is not None:
             arrived.update(found)
     if not (again and store.file_done(key)):
@@ -458,6 +493,26 @@ def _match_identifiers(store, settings: Settings, records, bound: dict, counts: 
         counts[review["reason"]] += 1
         if review.get("subject"):
             store.open_reviews(review["reason"], [(review["subject"], review.get("assertion_id"))])
+    return survivors
+
+
+def _match_quoted(store, settings: Settings, records, counts: Counter) -> set:
+    """The masters left by merging those a quoted identifier shows to be one (`quoted.settle`). Their records, identifiers and
+    masters are written first, so either record may arrive last."""
+    survivors: set = set()
+
+    def merge_pair(decision, left, right):
+        if store.shared:
+            raise Contended("a merge of golden records")
+        keep = store.oldest([left, right])[0]
+        gone = right if keep == left else left
+        merge_masters(store, settings, decision, keep, gone, True)
+        survivors.discard(gone)
+        survivors.add(keep)
+        return keep, gone
+
+    merged, reviewed = quoted.settle(store, settings, records, merge_pair)
+    counts.update({"merges": merged, quoted.REVIEW: reviewed})
     return survivors
 
 

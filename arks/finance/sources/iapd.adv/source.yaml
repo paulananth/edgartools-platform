@@ -111,12 +111,12 @@ dataset_contracts:
         record_key:
         - filing_id
         # CRD joins an adviser's filings into one Company (binding rule
-        # iapd-adv-crd); it is the adviser's identity. Item 1.P's LEI is lookup
-        # only (`adv_lei`): advisers report an affiliate's or another
-        # firm's LEI (8 valid LEIs on 2 to 7 advisers each, 3 advisers with
-        # two, over 13 months), so it cannot join records. Operator,
-        # 2026-10-09: "Keep LEI, lookup only (Recommended)". The SEC file
-        # number (801-) is lookup only too. Item 1.D(3)
+        # iapd-adv-crd); it is the adviser's identity. Item 1.P's LEI is a
+        # cross-reference (`adv_lei`), never the adviser's identifier: advisers
+        # report an affiliate's or another firm's LEI (8 valid LEIs on 2 to 7
+        # advisers each, 3 advisers with two, over 13 months). With an agreeing
+        # name it shows that two Companies are one (rule iapd-adv-lei-and-name).
+        # The SEC file number (801-) is lookup only. Item 1.D(3)
         # lists 1 to 46 CIKs a filing (571 filings several). A filing that
         # lists one lends it as the adviser's identifier (rule iapd-adv-cik):
         # the adviser joins the SEC Company holding it. A filing that lists

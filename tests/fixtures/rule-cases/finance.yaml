@@ -456,6 +456,14 @@ matching:
   iapd-adv-cik:
   - {gives: waits, record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}}}
   - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}}}
+  # The adviser's Company, found by its CRD, and GLEIF's, found by the LEI the filing states, under one name.
+  iapd-adv-lei-and-name:
+  - gives: merges
+    held: [{source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: 'Invented Adviser, L.P.'}}, {source: sec.ncen.adviser.v2, key: n, identifiers: {crd: '117'}}]
+    record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117'}, references: {adv_lei: ZZZZ00INVENTED000156}, fields: {name: INVENTED ADVISER LP}}
+  - gives: joins
+    held: [{source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Affiliate LLC}}, {source: sec.ncen.adviser.v2, key: n, identifiers: {crd: '117'}}]
+    record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117'}, references: {adv_lei: ZZZZ00INVENTED000156}, fields: {name: INVENTED ADVISER LP}}
   iapd-adv-custodian-lei:
   - {gives: creates, record: {source: iapd.adv.custodians.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
   - {gives: joins, held: [{source: gleif.level1.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: iapd.adv.custodians.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
@@ -651,6 +659,25 @@ together:
   - {source: gleif.level1.v1, key: gleif, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: From GLEIF}}
   - {source: sec.company.v1, key: sec, identifiers: {cik: '0000000117'}, fields: {name: From SEC}}
   masters: [{of: [sec, gleif, nport, adv, ncen], shows: From SEC}]
+# "Merge when LEI and name both agree" (iapd-adv-lei-and-name).
+- kind: company
+  says: an adviser and GLEIF's record of the LEI it states, under one name, are one Company
+  field: name
+  records:
+  - {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: 'Invented Adviser, L.P.'}}
+  - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117'}, references: {adv_lei: ZZZZ00INVENTED000156}, fields: {name: INVENTED ADVISER LP}}
+  - {source: sec.ncen.adviser.v2, key: ncen, identifiers: {crd: '117'}, fields: {name: Invented Adviser}}
+  masters: [{of: [ZZZZ00INVENTED000156, adv, ncen], shows: 'Invented Adviser, L.P.'}]
+# "A trust files its sponsor's LEI" (iapd-adv-lei-and-name). A load merges N-PORT's registrants, then GLEIF, then Form ADV.
+- kind: company
+  says: an adviser stays apart from the trust that filed the adviser's LEI as its own
+  field: name
+  as_listed: true
+  records:
+  - {source: sec.nport.registrant.v2, key: trust, identifiers: {cik: '0000000118', lei: ZZZZ00INVENTED000156}, fields: {name: Invented Funds Trust}}
+  - {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: 'Invented Adviser, L.P.'}}
+  - {source: iapd.adv.filings.v2, key: adv, identifiers: {crd: '117'}, references: {adv_lei: ZZZZ00INVENTED000156}, fields: {name: INVENTED ADVISER LP}}
+  masters: [{of: [trust, ZZZZ00INVENTED000156], shows: 'Invented Adviser, L.P.'}, {of: [adv], shows: INVENTED ADVISER LP}]
 # "Two Companies hold it: the record goes to review" (nport-registrant-lei).
 - kind: company
   says: a registrant naming a CIK and an LEI that two Companies already hold goes to review and merges neither

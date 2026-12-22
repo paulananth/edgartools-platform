@@ -35,7 +35,7 @@ def split(store, settings_of, *, merge_id: str, actor: str, reason: str, at: str
     report = {"merge": merge_id, "left": keep, "right": gone, "decision": verdict["decision_id"], "by": verdict["actor"],
               "reason": verdict["reason"], "at": verdict["at"], "written": bool(confirm),
               "effect": "Both masters return, with their listings and links; the pair becomes a Match Exclusion: "
-                        "a later record reaching both goes to review."}
+                        "a later record reaching both never merges them again."}
     if confirm:
         kind = store.master_bodies([keep])[keep]["kind"]
         store.rollback()
