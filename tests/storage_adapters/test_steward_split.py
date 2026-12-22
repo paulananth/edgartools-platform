@@ -67,3 +67,30 @@ def test_a_split_needs_who_why_and_a_time_after_the_merge(database_factory):
         with pytest.raises(ValueError, match="later than the merge"):
             steward.split(db, SETTINGS, merge_id=merge_id, **{**WORDS, "at": "2026-11-01T00:00:00+00:00"})
         assert len(live(db)) == 1
+
+
+def test_a_ticker_two_securities_share_moves_no_record_when_they_are_split(database_factory):
+    with opened(database_factory) as db:
+        a, b, c = figi("00TSTX01"), figi("00TSTX02"), figi("00TSTX03")
+        stay = [record(FIGI, "a", "security", figi=a, ticker="EXA"), record(FIGI, "x", "security", figi=[a, c], ticker="EXA"),
+                record(FIGI, "a3", "security", figi=c)]
+        other, both = record(FIGI, "b", "security", figi=b, ticker="EXA"), record(FIGI, "c", "security", figi=[a, b])
+        for each in (*stay, other, both):
+            merge.merge_file(db, SECURITY, [each])
+        ((merge_id, keep, gone),) = db.merges()
+        steward.split(db, SETTINGS, merge_id=merge_id, confirm=True, **WORDS)
+        assert db.bound([r["subject"] for r in (*stay, other)]) == {**{r["subject"]: keep for r in stay}, other["subject"]: gone}
+
+
+def test_a_split_returns_the_records_of_a_master_the_returning_one_had_absorbed(database_factory):
+    with opened(database_factory) as db:
+        a, b, c = figi("00TSTX01"), figi("00TSTX02"), figi("00TSTX03")
+        first, second, third = (record(FIGI, k, "security", figi=v) for k, v in (("a", a), ("b", b), ("c", c)))
+        for each in (first, second, third, record(FIGI, "bc", "security", figi=[b, c])):
+            merge.merge_file(db, SECURITY, [each])
+        merge.merge_file(db, SECURITY, [record(FIGI, "ab", "security", figi=[a, b])])
+        at = db.bound([first["subject"]])[first["subject"]]
+        (merge_id,) = [m for m, keep, _ in db.merges() if keep == at]
+        steward.split(db, SETTINGS, merge_id=merge_id, confirm=True, **WORDS)
+        found = db.bound([r["subject"] for r in (first, second, third)])
+        assert found[second["subject"]] == found[third["subject"]] != found[first["subject"]]

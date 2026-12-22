@@ -46,6 +46,10 @@ quoted identifier under its own name, in one file, is evidence for neither: revi
 its own master meanwhile. A load runs the issuer's subpipeline before the quoting source's (`waits_for`): two merges running
 beside each other do not see each other's new master.
 
+**A split returns records, not rows**: every revision of a record goes back with the master that record was first bound to, and so do
+the records of a master the returning one had absorbed. After a `quoted_identifier` merge a record that joined later goes back by the
+rule's own `identifier`, and gives way on a value a record staying behind states.
+
 **A rule's merge** is a `merge` decision (`actor: rule:<id>@<version>`, no
 survivor named). It names every live merge either side rests on
 (`depends_on`), stored or made earlier in the batch; replay applies a merge

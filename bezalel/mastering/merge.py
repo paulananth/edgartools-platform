@@ -313,7 +313,10 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
         store.take_lock(settings.kind)
         refuse_if_split(store, verdict["target"], keep, gone)
         rows = [(subject, entity, json.loads(body)) for subject, entity, body in store.split(keep, gone)]
-        store.rebind(_came_after(store, settings, rows, gone), gone)
+        made_by = {d["decision_id"]: d.get("rule_id") for d in store.decisions_about([keep, gone])}[verdict["target"]]
+        for rule in quoted.rules_of(settings):
+            if rule["rule_id"] == made_by:
+                _return_later_records(store, settings, rule, rows, gone)
         records = [record for _, _, record in rows]
         store.add_decision(verdict, keep, gone)
         counts = _merge(store, settings, records, file_key(records, settings), True)
@@ -324,23 +327,28 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
         raise
 
 
-def _came_after(store, settings: Settings, rows: list[tuple], gone: str) -> list[str]:
-    """The records that joined the merged master by an identifier of the one now returning: they state one that its records
-    state, and none that a record staying behind states. A record that names both stays."""
-    contracts = ((settings.policy.get("kinds") or {}).get(settings.kind) or {}).get("identifiers") or {}
+def _return_later_records(store, settings: Settings, rule: dict, rows: list[tuple], gone: str) -> None:
+    """After a quoted-identifier merge is split, a record that joined later goes back with the master it names: by the rule's own
+    identifier, or by another identifier of that master's when no record staying behind states one of its own. It gives way on
+    a value a staying record states, so no value is on two masters."""
+    contracts = settings.policy["kinds"][settings.kind]["identifiers"]
     withheld = store.withheld(sorted({subject for subject, _, _ in rows}))
-    stated = defaultdict(set)
+    stated = defaultdict(dict)  # {record: {(namespace, compared value): the value as filed}}
     for subject, _, record in rows:
         gave_way = {(w["namespace"], w["raw"]) for w in withheld.get(subject, ())}
         for namespace, values in record["identifiers"].items():
-            form = (contracts.get(namespace) or {}).get("normalizer")
-            stated[subject] |= {(namespace, prepare_matching_value(form, v) if form else v) for v in identifier_values(values)
-                                if (namespace, v) not in gave_way}
+            for value in identifier_values(values):
+                if (namespace, value) not in gave_way:
+                    form = prepare_matching_value(contracts[namespace]["normalizer"], value)
+                    stated[subject][(namespace, form)] = value
     returned = {subject for subject, entity, _ in rows if entity == gone}
-    theirs = set().union(*(stated[s] for s in returned))
-    stay = {s for s in stated if s not in returned and not stated[s] & theirs}
-    kept = set().union(*(stated[s] for s in stay))
-    return sorted(s for s in stated if s not in returned | stay and not stated[s] & kept) if stay else []
+    theirs = {value for s in returned for value in stated[s]}
+    later = {s: stated[s].keys() & theirs for s in stated if s not in returned}
+    kept = {value for s, shared in later.items() if not shared for value in stated[s]}
+    back = {s for s, shared in later.items() if shared and (any(n == rule["identifier"] for n, _ in shared) or not stated[s].keys() & kept)}
+    store.rebind(sorted(back), gone)
+    store.add_withheld([(s, namespace, raw) for s in sorted(back) for (namespace, form), raw in stated[s].items()
+                        if (namespace, form) in kept])
 
 
 def _merge(store, settings: Settings, records: list[dict], key: str, again: bool, arrived: set | None = None) -> dict:

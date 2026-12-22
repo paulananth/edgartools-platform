@@ -182,10 +182,14 @@ def _settle(store, settings, rule: dict, records, merge_pair) -> tuple[int, set,
         joined = (joined - {gone}) | {keep}
         merged += 1
     for subject, other in sorted(withheld):
-        mine, theirs = masters.live(alone[subject]), masters.live(other)
-        if mine != theirs and not masters.kept_apart(mine, theirs) and not masters.differ_on(mine, theirs) & own:
-            asked[subject] = (views[subject]["assertion_id"], mine, theirs)
-    return merged, looked, asked, joined
+        asked[subject] = (views[subject]["assertion_id"], alone[subject], other)
+
+    def open_still(left, right) -> bool:
+        """Asked once every merge is made: a later record may have answered it."""
+        left, right = masters.live(left), masters.live(right)
+        return left != right and not masters.kept_apart(left, right) and not masters.differ_on(left, right) & own
+
+    return merged, looked, {s: found for s, found in asked.items() if open_still(*found[1:])}, joined
 
 
 def settle(store, settings, records, merge_pair) -> tuple[int, int]:

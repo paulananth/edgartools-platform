@@ -3,6 +3,8 @@ real rules, with invented records: Form ADV creates an adviser by its CRD, GLEIF
 
 import json
 
+import pytest
+
 from bezalel.mastering import merge, steward
 from bezalel.mdm.evidence import assertion
 from tests.storage_adapters.test_mastering import AS_OF, COMPANY, GLEIF, POLICY, SEC, live, opened
@@ -207,3 +209,49 @@ def test_an_adviser_filing_on_a_company_of_another_name_goes_to_review(database_
         load(db, trust, gleif(), mine)
         assert one(db, trust, mine) and not one(db, gleif(), mine)
         assert open_reviews(db) == [(mine["subject"], REVIEW)]
+
+
+def split_the_merge(db):
+    ((merge_id, _, _),) = db.merges()
+    steward.split(db, lambda kind: COMPANY, merge_id=merge_id, confirm=True, **WORDS)
+
+
+@pytest.mark.parametrize("name", [f"Invented Adviser {n}, L.P." for n in range(6)])
+def test_a_split_returns_a_record_revised_after_the_merge(database_factory, name):
+    """Six names: which of a record's revisions a store reads first must not decide where it goes."""
+    issuer = [company(GLEIF, LEI, name, revision=n, lei=LEI) for n in (1, 2)]
+    adviser = [company(ADV, "f1", name, {"adv_lei": LEI}, revision=n, crd="117") for n in (1, 2)]
+    for (first, _), (last, revised) in ((adviser, issuer), (issuer, adviser)):
+        with opened(database_factory) as db:
+            load(db, first, last, revised)
+            split_the_merge(db)
+            assert len(live(db)) == 2 and not one(db, first, last)
+            assert len(db.rows("select distinct subject,entity_id from mastering_record")) == 2  # one master a record
+
+
+def test_a_split_returns_a_later_filing_by_its_crd_and_leaves_the_cik_it_lists(database_factory):
+    with opened(database_factory) as db:
+        registrant = company(NPORT_REGISTRANT, "n", cik="0000000118", lei=LEI)
+        load(db, registrant, gleif(), filing(), filing("f2", cik="0000000118"))
+        split_the_merge(db)
+        load(db, filing("f3"))
+        assert one(db, filing(), filing("f2"), filing("f3")) and one(db, registrant, gleif())
+        assert sorted(m["identifiers"].get("cik", []) for m in live(db).values()) == [[], ["0000000118"]]
+        assert open_reviews(db) == []
+
+
+def test_a_split_returns_the_company_record_that_joined_by_the_advisers_cik(database_factory):
+    with opened(database_factory) as db:
+        sec = company(SEC, "0000000118", cik="0000000118")
+        load(db, gleif(), filing(cik="0000000118"), sec)
+        split_the_merge(db)
+        assert one(db, filing(), sec) and not one(db, gleif(), sec) and len(live(db)) == 2
+
+
+def test_a_review_does_not_depend_on_which_filing_is_read_first(database_factory):
+    """One filing states another LEI under a trade name; the other makes the adviser and its LEI's Company one."""
+    for keys in (("f1", "f2"), ("f2", "f1"), ("f3", "f4"), ("f5", "f6")):
+        with opened(database_factory) as db:
+            load(db, gleif(), gleif(OTHER_LEI, "Invented Other Inc."))
+            merge.merge_file(db, COMPANY, [filing(keys[0], lei=OTHER_LEI, name="Invented Trade Name"), filing(keys[1])])
+            assert len(live(db)) == 2 and open_reviews(db) == [], keys

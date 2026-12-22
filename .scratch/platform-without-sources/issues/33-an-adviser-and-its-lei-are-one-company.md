@@ -51,7 +51,7 @@ ways; others sit on another firm's Company, because the filing lists that firm's
 
 ## Parts
 
-- [x] The rule `iapd-adv-lei-and-name`, family `quoted_identifier`, and its step (`bezalel/mastering/quoted.py`): 19 tests on PostgreSQL and
+- [x] The rule `iapd-adv-lei-and-name`, family `quoted_identifier`, and its step (`bezalel/mastering/quoted.py`): its tests on PostgreSQL and
   MySQL, among them either arrival order, a trust holding the adviser's LEI, two CIKs, two CRDs, a steward's split, and advisers loaded
   before the rule (2026-12-22 14:21 ET)
 - [x] A record dated after the load's own time decides nothing yet: found by the replay (`KeyError`), then its own test (2026-12-22 14:21 ET)
@@ -69,7 +69,11 @@ ways; others sit on another firm's Company, because the filing lists that firm's
 - [x] Correctness review, each fault with a test that failed first: a merge into an alias an earlier merge left; an LEI a filing no longer
   states; a review left open after its two Companies became one; an adviser stating two LEIs, decided by reading order; a review between
   Companies with two LEIs; an adviser on another firm's Company (2026-12-22 14:38 ET)
-- [x] A steward's split returns the records that joined after the merge by the returning Company's identifier (`_came_after`), for every
-  kind: before, one CRD stayed on two Companies (2026-12-22 14:38 ET)
+- [x] A steward's split, for every kind, returns every revision of a record and the records of a master the returning one had absorbed.
+  By row, a revised record stayed or went by the order the store read it (4 of 6 cases failed on MySQL) (2026-12-22 15:05 ET)
+- [x] After a split of this rule's merge, a filing that joined later goes back by its CRD and gives way on a CIK the other Company
+  states; for no other rule, since Securities share tickers (2026-12-22 15:05 ET)
+- [x] A review no longer depends on which of an adviser's filings is read first (2026-12-22 15:05 ET)
+- [ ] ~~Advisers already on another firm's Company~~ deferred to ticket 35: they were there before this rule, which sends them to review
 - [x] Learning → skill: mdm-engineering CROSS-REFERENCE, "A quoted identifier merges two masters only with an agreeing name";
   refining-rules, "Replay the real records" (2026-12-22 14:21 ET)

@@ -310,8 +310,16 @@ class Store:
         return found
 
     def split(self, keep: str, gone: str) -> list[tuple]:
-        """A merged-away master's records return to it: a record keeps the master it was first bound to."""
-        self.cursor.execute("update mastering_record set entity_id=%s where entity_id=%s and bound_id=%s", [gone, keep, gone])
+        """A merged-away master's records return to it, every revision of them: a record keeps the master it was first bound to.
+        So do the records of a master it had absorbed itself."""
+        merges, back = self.merges(), {gone}
+        while more := {right for _, left, right in merges if left in back} - back:
+            back |= more
+        for block in blocks(sorted(back)):
+            subjects = [row[0] for row in self.rows("select distinct subject from mastering_record where entity_id=%s "
+                                                    f"and bound_id in ({marks(block)})", [keep, *block])]
+            for some in blocks(subjects):
+                self.cursor.execute(f"update mastering_record set entity_id=%s where subject in ({marks(some)})", [gone, *some])
         self.cursor.execute("delete from mastering_identifier where entity_id=%s", [keep])
         return self.rows("select subject,entity_id,body from mastering_record where entity_id in (%s,%s)", [keep, gone])
 
