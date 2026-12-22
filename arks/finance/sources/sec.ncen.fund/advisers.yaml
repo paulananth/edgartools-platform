@@ -19,7 +19,8 @@ read:
       select: {test: {path: CRD_NUM, kind: truthy}}
       columns:
         fund_id: {text: {path: FUND_ID}}
-        crd: {text: {path: CRD_NUM}}
+        # Stored without the leading zeros N-CEN writes: a CRD is found by its digits without them.
+        crd: {text: {path: CRD_NUM, transforms: [{regex_replace: {pattern: '^0+', with: ''}}]}}
         capacity:
           text:
             path: ADVISER_TYPE

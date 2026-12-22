@@ -64,7 +64,8 @@ read:
       # Every row names a CRD (four quarters); a row with none is not read.
       select: {test: {path: CRD_NUM, kind: truthy}}
       columns:
-        crd: {text: {path: CRD_NUM}}
+        # Stored without the leading zeros N-CEN writes: a CRD is found by its digits without them.
+        crd: {text: {path: CRD_NUM, transforms: [{regex_replace: {pattern: '^0+', with: ''}}]}}
         fund_id: {text: {path: FUND_ID}}
         filed_at:
           member_value: {lookup: filed, key: {text: {path: FUND_ID}}, on_many: error}
@@ -146,8 +147,7 @@ dataset_contracts:
         effective_at: latest.filed_at
         record_key:
         - crd
-        # The CRD joins the adviser's Form ADV Company (crd-v2 compares it
-        # without N-CEN's leading zeros), or creates it. The LEI an adviser
+        # The CRD joins the adviser's Form ADV Company, or creates it. The LEI an adviser
         # reports is lookup only, as Form ADV's is (operator, 2026-10-09:
         # "Keep LEI, lookup only (Recommended)").
         identifiers:

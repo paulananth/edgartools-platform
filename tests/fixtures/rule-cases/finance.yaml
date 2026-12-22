@@ -1,0 +1,584 @@
+# Invented cases for the finance ark's rules, each with the answer the rule must give, written by hand from the rule's
+# `why`, its standard or the operator's ruling, never from what the engine gave. Every name and number is invented.
+
+identifiers:
+  bd_number:
+    kept: [[8-129, 8-129], ['8-12345678', '8-12345678']]
+    refused: [[8-12, invalid_bd_number], [9-12345, invalid_bd_number], ['812345', invalid_bd_number]]
+    same: [[8-129, 8-129]]
+    different: [[8-129, 8-00129]]
+  crd:
+    kept: [['117', '117'], ['000000117', '000000117']]
+    refused: [['000000000', invalid_crd], ['1234567890', invalid_crd], [N/A, invalid_crd]]
+    same: [['117', '000000117']]
+    different: [['117', '1170']]
+  cusip:
+    kept: [[ZZZZZZ104, ZZZZZZ104], [zzzzzz104, ZZZZZZ104]]
+    refused: [[ZZZZZZ105, invalid_cusip_checksum], [ZZZZZZ10, invalid_cusip], ['000000000', invalid_cusip], ['999999999', invalid_cusip]]
+    same: [[ZZZZZZ104, zzzzzz104]]
+    different: [[ZZZZZZ104, ZZZZZZ112]]
+  figi:
+    kept: [[BBGZZZZZZZ14, BBGZZZZZZZ14], [bbgzzzzzzz14, BBGZZZZZZZ14]]
+    refused: [[BBGZZZZZZZ15, invalid_figi_checksum], [BAGZZZZZZZ14, invalid_figi], [BBGZZZZZZZ1, invalid_figi]]
+    different: [[BBGZZZZZZZ14, BBGZZZZZZZ23]]
+  filed_cusip:
+    kept: [[ZZZZZZ105, ZZZZZZ105], [zzzzzz10x, ZZZZZZ10X]]
+    refused: [['000000000', invalid_filed_cusip], [ZZZZZZ10, invalid_filed_cusip]]
+    different: [[ZZZZZZ105, ZZZZZZ104]]
+  isin:
+    kept: [[USZZZZZZ1046, USZZZZZZ1046], [uszzzzzz1046, USZZZZZZ1046]]
+    refused: [[USZZZZZZ1047, invalid_isin_checksum], [1SZZZZZZ1046, invalid_isin], [USZZZZZZ104, invalid_isin]]
+    different: [[USZZZZZZ1046, ZZINVENTED07]]
+  issuer_symbol_id:
+    same: [[{issuer_cik: '0000000117', symbol: INV.A}, {issuer_cik: '0000000117', symbol: INV A}]]
+    different:
+    - [{issuer_cik: '0000000117', symbol: INV}, {issuer_cik: '0000000118', symbol: INV}]
+    - [{issuer_cik: '0000000117', symbol: INVA}, {issuer_cik: '0000000117', symbol: INVB}]
+  lei:
+    kept: [[ZZZZ00INVENTED000156, ZZZZ00INVENTED000156]]
+    refused: [[ZZZZ00INVENTED000157, invalid_lei_checksum], [ZZZZ00INVENTED0001, invalid_lei], [N/A, invalid_lei]]
+    same: [[ZZZZ00INVENTED000156, ZZZZ00INVENTED000156]]
+    different: [[ZZZZ00INVENTED000156, ZZZZ00INVENTED000253]]
+  loanx:
+    kept: [[LX000117, LX000117], [lx000117, LX000117]]
+    refused: [[LX00117, invalid_loanx], [XL000117, invalid_loanx], [LX00011A, invalid_loanx]]
+    different: [[LX000117, LX000118]]
+  name_id:
+    same: [[Invented Holdings Inc., INVENTED HOLDINGS INC]]
+    # Class A is not class C, and a legal form is part of the name.
+    different: [[Invented Class A, Invented Class C], [Invented Inc, Invented LLC]]
+  name_place_id:
+    same: [[{name: Invented Co, city: Anytown, region: CA, country: US}, {name: INVENTED CO., city: ANYTOWN, region: CA, country: US}]]
+    different: [[{name: Invented Co, city: Anytown, region: CA, country: US}, {name: Invented Co, city: Othertown, region: CA, country: US}]]
+  pfid:
+    kept: [[805-0000000117, 805-0000000117]]
+    refused: [[805-117, invalid_pfid], [806-0000000117, invalid_pfid], ['8050000000117', invalid_pfid]]
+    different: [[805-0000000117, 805-0000000118]]
+  sec_cik:
+    kept: [['117', '0000000117'], ['0000000117', '0000000117']]
+    refused: [['0000000000', invalid_cik], ['12345678901', invalid_cik], [CIK117, invalid_cik]]
+    same: [['117', '0000000117']]
+    different: [['117', '118']]
+  sec_class_id:
+    kept: [[C000000117, C000000117], [c000000117, C000000117]]
+    refused: [[S000000117, invalid_sec_class_id], [C00000117, invalid_sec_class_id]]
+    different: [[C000000117, C000000118]]
+  sec_series_id:
+    kept: [[S000000117, S000000117], [s000000117, S000000117]]
+    refused: [[C000000117, invalid_sec_series_id], [S00000117, invalid_sec_series_id], [N/A, invalid_sec_series_id]]
+    different: [[S000000117, S000000118]]
+  ticker:
+    kept: [[INVA, INVA], [inva, INVA]]
+    refused: [[INV.A, invalid_ticker], [INVENTED01, invalid_ticker]]
+    different: [[INVA, INVB]]
+  sedol:
+    kept: [[ZZZZZ16, ZZZZZ16], [zzzzz16, ZZZZZ16]]
+    refused: [[ZZZZZ17, invalid_sedol_checksum], [AZZZZ16, invalid_sedol], [ZZZZ16, invalid_sedol]]
+    different: [[ZZZZZ16, ZZZZZ27]]
+
+records:
+  gleif.level1.v1:
+    creation_date_not_after_registration_date:
+    - given: {fields: {gleif_entity_creation_date: '2024-05-02', gleif_initial_registration: '2020-01-01'}}
+      gives: {fields.gleif_entity_creation_date: '2020-01-01'}
+    - given: {fields: {gleif_entity_creation_date: '2019-05-02', gleif_initial_registration: '2020-01-01'}}
+      gives: {fields.gleif_entity_creation_date: '2019-05-02'}
+    standard_address:
+    - given: {fields: {address: {street: '1 Example Street, Suite 100', city: Anytown, postcode: 12345-6789}}}
+      gives:
+        matching.address: {street: 1 EXAMPLE ST, city: ANYTOWN, postcode: '12345'}
+        fields.address: {street: '1 Example Street, Suite 100', city: Anytown, postcode: 12345-6789}
+    standard_headquarters_address:
+    - given: {matching: {headquarters_address: {street: 2 North Example Avenue, city: Anytown}}}
+      gives: {matching.headquarters_address: {street: 2 N EXAMPLE AVE, city: ANYTOWN}}
+    name_present: {fails: [null, ''], passes: [Invented Co]}
+    address_not_registered_agent:
+      fails: [{street: 1209 ORANGE ST, city: ANYTOWN}, {street: C/O CORPORATION SERVICE COMPANY}]
+      passes: [{street: 1 EXAMPLE ST, city: ANYTOWN}]
+    street_not_placeholder: {fails: [N/A, UNKNOWN, NONE, '0000'], passes: [1 EXAMPLE ST]}
+    headquarters_not_registered_agent:
+      fails: [{street: 1209 ORANGE ST, city: ANYTOWN}, {street: C/O CORPORATION SERVICE COMPANY}]
+      passes: [{street: 1 EXAMPLE ST, city: ANYTOWN}]
+    headquarters_street_not_placeholder: {fails: [N/A, UNKNOWN, NONE, '0000'], passes: [1 EXAMPLE ST]}
+  iapd.adv.filings.v2: {filing_name_present: {fails: [null, ''], passes: [Invented Co]}}
+  iapd.adv.custodians.v1: {custodian_name_present: {fails: [null, ''], passes: [Invented Co]}}
+  iapd.adv.fund.v1:
+    fund_name_present: {fails: [null, ''], passes: [Invented Co]}
+    fund_name_has_a_letter: {fails: ['117', --], passes: [Fund 117]}
+  sec.company.v1:
+    dc_state_is_empty:
+    - {given: {fields: {state_of_incorporation: DC}}, gives: {fields.state_of_incorporation: null}}
+    - {given: {fields: {state_of_incorporation: DE}}, gives: {fields.state_of_incorporation: DE}}
+    state_from_name_tag:
+    - {given: {fields: {name: INVENTED CO /DE/, state_of_incorporation: null}}, gives: {fields.state_of_incorporation: DE}}
+    - {given: {fields: {name: INVENTED CO /DE/, state_of_incorporation: NV}}, gives: {fields.state_of_incorporation: NV}}
+    - {given: {fields: {name: INVENTED CO /ADV, state_of_incorporation: null}}, gives: {fields.state_of_incorporation: null}}
+    phone_to_international_format:
+    - {given: {fields: {phone: (555) 010-0117, address: {country: US}}}, gives: {fields.phone: '+15550100117'}}
+    - {given: {fields: {phone: '0117', address: {country: US}}}, gives: {fields.phone: '0117'}}
+    standard_address:
+    - given: {fields: {address: {street: '1 Example Street, Suite 100', city: Anytown, postcode: 12345-6789}}}
+      gives:
+        matching.address: {street: 1 EXAMPLE ST, city: ANYTOWN, postcode: '12345'}
+        fields.address: {street: '1 Example Street, Suite 100', city: Anytown, postcode: 12345-6789}
+    name_present: {fails: [null, ''], passes: [Invented Co]}
+    address_not_registered_agent:
+      fails: [{street: 1209 ORANGE ST, city: ANYTOWN}, {street: C/O CORPORATION SERVICE COMPANY}]
+      passes: [{street: 1 EXAMPLE ST, city: ANYTOWN}]
+    phone_is_in_international_format: {fails: [555-0117, '+0550100117'], passes: ['+15550100117']}
+    category_holds_no_html_tags: {fails: [Filer<br>], passes: [Filer]}
+    street_not_placeholder: {fails: [N/A, UNKNOWN, NONE, '0000'], passes: [1 EXAMPLE ST]}
+    state_code_known: {fails: [ZZ], passes: [DE]}
+  sec.nport.security.v2:
+    name_of_issuer_is_not_na_none_or_unknown: {fails: [N/A, NONE, UNKNOWN], passes: [Invented Co]}
+    investment_country_is_an_iso_3166_country: {fails: [ZZ], passes: [US]}
+    cusip_check_digit: {fails: [ZZZZZZ105], passes: [ZZZZZZ104]}
+    share_class_one_letter: {fails: [AC], passes: [A]}
+  sec.ownership.reporting_owner.v1:
+    legal_name_present: {fails: [null, ''], passes: [Invented Co]}
+    legal_name_has_letter: {fails: ['117', --], passes: [Invented Person]}
+  sec.submissions.person.v1:
+    legal_name_present: {fails: [null, ''], passes: [Invented Co]}
+    legal_name_has_letter: {fails: ['117', --], passes: [Invented Person]}
+  sec.thirteenf.securities.v2:
+    name_of_issuer_is_not_na_none_or_unknown: {fails: [N/A, NONE, UNKNOWN], passes: [Invented Co]}
+    investment_country_is_an_iso_3166_country: {fails: [ZZ], passes: [US]}
+    cusip_check_digit: {fails: [ZZZZZZ105], passes: [ZZZZZZ104]}
+    share_class_one_letter: {fails: [AC], passes: [A]}
+
+silver:
+  related_person_is_y_or_n: {fails: [X, y], passes: [Y, N, null]}
+  '*_not_negative': {fails: [-1], passes: [0, 5, null]}
+  one_*_per_filing:
+    fails: [{rows: [{accession_number: a, form: 10-K, filed: '2025-01-02', fiscal_year_filed: 2024, fiscal_period_filed: FY},
+                                {accession_number: a, form: 10-K, filed: '2025-01-02', fiscal_year_filed: 2024, fiscal_period_filed: FY},
+                                {accession_number: a, form: 10-Q, filed: '2025-01-03', fiscal_year_filed: 2025, fiscal_period_filed: Q1}], failed: 1}]
+    passes: [{rows: [{accession_number: a, form: 10-K, filed: '2025-01-02', fiscal_year_filed: 2024, fiscal_period_filed: FY},
+                     {accession_number: b, form: 10-Q, filed: '2025-01-03', fiscal_year_filed: 2025, fiscal_period_filed: Q1}]}]
+  period_start_not_after_end:
+    fails: [{rows: [{period_start: '2025-02-01', period_end: '2025-01-31'}], failed: 1}]
+    passes: [{rows: [{period_start: '2025-01-01', period_end: '2025-01-31'}, {period_start: null, period_end: '2025-01-31'}]}]
+  accession_number_is_10_2_6_digits_joined_by_hyphens: {fails: ['000000011725000001', 0000000117-25-1], passes: [0000000117-25-000001]}
+  period_is_a_day_or_a_span: {fails: [2025, 2025-01-01/], passes: ['2025-01-31', 2025-01-01/2025-01-31]}
+  frame_is_a_calendar_frame: {fails: [CY2025Q5, FY2025], passes: [CY2025, CY2025Q1, CY2025Q1I]}
+  empty_value_has_reason:
+    fails: [{rows: [{line_item_amount: null, measure_value: null, null_reason: null}], failed: 1},
+            {rows: [{line_item_amount: 5, measure_value: 5, null_reason: missing year}], failed: 1}]
+    passes: [{rows: [{line_item_amount: null, measure_value: null, null_reason: missing year},
+                     {line_item_amount: 5, measure_value: 5, null_reason: null}]}]
+  statement_is_a_known_statement: {fails: [equity], passes: [balance_sheet, income_statement, cash_flow]}
+  # A figure 1,000 times the years beside it was filed in the wrong scale; one year ten times another is business.
+  amount_under_500_times_its_nearest_years:
+    fails: [{rows: [{company_key: a, line_item: revenue, currency: USD, fiscal_year: 2022, line_item_amount: 100},
+                    {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2023, line_item_amount: 100000},
+                    {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2024, line_item_amount: 110}], failed: 1}]
+    passes: [{rows: [{company_key: a, line_item: revenue, currency: USD, fiscal_year: 2022, line_item_amount: 100}, {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2023, line_item_amount: 1000}, {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2024, line_item_amount: 110}]}]
+  amount_over_a_500th_of_the_years_beside_it:
+    fails: [{rows: [{company_key: a, line_item: revenue, currency: USD, fiscal_year: 2022, line_item_amount: 100000},
+                    {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2023, line_item_amount: 100},
+                    {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2024, line_item_amount: 110000}], failed: 1}]
+    passes: [{rows: [{company_key: a, line_item: revenue, currency: USD, fiscal_year: 2022, line_item_amount: 100000}, {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2023, line_item_amount: 10000}, {company_key: a, line_item: revenue, currency: USD, fiscal_year: 2024, line_item_amount: 110000}]}]
+  window_years_known: {fails: [2], passes: [1, 3, 5, 10]}
+  report_date_not_after_filing_date:
+    fails: [{rows: [{report_date: '2025-04-02', filing_date: '2025-04-01'}], failed: 1}]
+    passes: [{rows: [{report_date: '2025-03-31', filing_date: '2025-04-01'}]}]
+  '*_not_na_or_zeros': {fails: [N/A], passes: ['000000117']}
+  '*_not_na': {fails: [N/A], passes: [INVENTED]}
+  '*lei_is_18_letters_or_digits_then_2_digits': {fails: [ZZZZ00INVENTED0001], passes: [ZZZZ00INVENTED000156, ZZZZ00INVENTED000157]}
+  '*lei_last_2_digits_match_the_other_18': {fails: [ZZZZ00INVENTED000157], passes: [ZZZZ00INVENTED000156]}
+  country_agrees_per_*:
+    fails: [{rows: [{broker_lei: a, principal_lei: a, country: US}, {broker_lei: a, principal_lei: a, country: US},
+                    {broker_lei: a, principal_lei: a, country: CA}], failed: 1}]
+    passes: [{rows: [{broker_lei: a, principal_lei: a, country: US}, {broker_lei: b, principal_lei: b, country: CA}]}]
+  state_is_a_country_dash_subdivision_code: {fails: [CA, US-], passes: [US-CA]}
+  country_is_a_two_character_code: {fails: [USA, us], passes: [US]}
+  purchased_cash_and_non_cash_make_100:
+    fails: [{rows: [{purchased_avg_pct_cash: 40, purchased_avg_pct_non_cash: 50, redeemed_avg_pct_cash: 40, redeemed_avg_pct_non_cash: 50}], failed: 1}]
+    passes: [{rows: [{purchased_avg_pct_cash: 40, purchased_avg_pct_non_cash: 60, redeemed_avg_pct_cash: 40, redeemed_avg_pct_non_cash: 60},
+                     {purchased_avg_pct_cash: 0, purchased_avg_pct_non_cash: 0, redeemed_avg_pct_cash: 0, redeemed_avg_pct_non_cash: 0}]}]
+  redeemed_cash_and_non_cash_make_100:
+    fails: [{rows: [{purchased_avg_pct_cash: 40, purchased_avg_pct_non_cash: 50, redeemed_avg_pct_cash: 40, redeemed_avg_pct_non_cash: 50}], failed: 1}]
+    passes: [{rows: [{purchased_avg_pct_cash: 40, purchased_avg_pct_non_cash: 60, redeemed_avg_pct_cash: 40, redeemed_avg_pct_non_cash: 60},
+                     {purchased_avg_pct_cash: 0, purchased_avg_pct_non_cash: 0, redeemed_avg_pct_cash: 0, redeemed_avg_pct_non_cash: 0}]}]
+  direct_or_indirect_known: {fails: [X], passes: [D, I]}
+  transaction_date_not_after_filed:
+    fails: [{rows: [{transaction_date: '2025-01-03', filed: '2025-01-02'}], failed: 1}]
+    passes: [{rows: [{transaction_date: '2025-01-02', filed: '2025-01-02'}]}]
+  shares_offered_at_least_one: {fails: [0], passes: [1]}
+  over_allotment_not_above_offered:
+    fails: [{rows: [{over_allotment_shares: 11, shares_offered: 10}], failed: 1}]
+    passes: [{rows: [{over_allotment_shares: 1, shares_offered: 10}]}]
+
+classification:
+  sec-company-candidate:
+    '1': {gives: deferred, record: {sic: '6189', entity_type: operating, entity_name: INVENTED INC, forms: [10-K]}}
+    '2': {gives: deferred, record: {sic: '6221', entity_type: operating, entity_name: INVENTED INC, forms: [10-K]}}
+    '3': {gives: deferred, record: {sic: '8888', entity_type: other, entity_name: REPUBLIC OF INVENTED, forms: [18-K]}}
+    '4': {gives: company, record: {sic: '', entity_type: investment, entity_name: INVENTED TRUST, forms: [N-CEN]}}
+    '5': {gives: deferred, record: {sic: '', entity_type: operating, entity_name: INVENTED FUND LP, forms: [10-K]}}
+    '8': {gives: company, record: {sic: '7372', entity_type: operating, entity_name: INVENTED INC, forms: [10-K]}}
+    '9': {gives: deferred, record: {sic: '', entity_type: other, entity_name: INVENTED JOHN Q JR, forms: ['4']}}
+    '10': {gives: company, record: {sic: '', entity_type: other, entity_name: INVENTED, forms: [20-F]}}
+    10a: {gives: company, record: {sic: '', entity_type: other, entity_name: INVENTED, forms: [S-1], tickers: [INV]}}
+    '12': {gives: deferred, record: {sic: '', entity_type: other, entity_name: INVENTED FUND, forms: ['4']}}
+    '13': {gives: deferred, record: {sic: '', entity_type: other, entity_name: INVENTED LLC, forms: [D, D/A]}}
+    '14': {gives: company, record: {sic: '', entity_type: other, entity_name: INVENTED LLC, forms: ['4']}}
+    '15': {gives: deferred, record: {sic: '', entity_type: other, entity_name: INVENTED PERSON, forms: ['4']}}
+  gleif-company-candidate:
+    '0': {gives: deferred, record: {Entity: {EntityCategory: {$: FUND}, EntityStatus: {$: ACTIVE}}}}
+    '1': {gives: deferred, record: {Entity: {EntityCategory: {$: BRANCH}, EntityStatus: {$: ACTIVE}}}}
+    '2': {gives: deferred, record: {Entity: {EntityCategory: {$: RESIDENT_GOVERNMENT_ENTITY}, EntityStatus: {$: ACTIVE}}}}
+    '3': {gives: deferred, record: {Entity: {EntityCategory: {$: INTERNATIONAL_ORGANIZATION}, EntityStatus: {$: ACTIVE}}}}
+    '4': {gives: deferred, record: {Entity: {EntityCategory: {$: GENERAL}, EntityStatus: {$: ACTIVE}}, Registration: {RegistrationStatus: {$: DUPLICATE}}}}
+    '5': {gives: company, record: {Entity: {EntityCategory: {$: GENERAL}, EntityStatus: {$: ACTIVE}}, Registration: {RegistrationStatus: {$: ISSUED}}}}
+    '6': {gives: deferred, record: {Entity: {EntityCategory: {$: GENERAL}, EntityStatus: {$: INACTIVE}}, Registration: {RegistrationStatus: {$: ISSUED}}}}
+  sec-person-candidate:
+    '1': {gives: deferred, record: {entityType: operating, name: INVENTED INC}}
+    # One legal-form word on a name shaped like a person's: a surname such as Bank or a company, a steward decides.
+    2-guard: {gives: deferred, record: {entityType: other, name: BANK JOHN}}
+    '2': {gives: entity_undetermined, record: {entityType: other, name: INVENTED HOLDINGS 2020 LLC}}
+    '3': {gives: person, record: {entityType: other, name: INVENTED JOHN Q}}
+    '4': {gives: deferred, record: {entityType: other, name: INVENTED}}
+  sec-ownership-person:
+    2-guard: {gives: deferred, record: {rpt_owner_name: BANK JOHN, is_director: true}}
+    '2': {gives: entity_undetermined, record: {rpt_owner_name: INVENTED HOLDINGS 2020 LLC, is_director: true}}
+    3-director: {gives: person, record: {rpt_owner_name: INVENTED JOHN Q, is_director: true, is_officer: false}}
+    3-officer: {gives: person, record: {rpt_owner_name: INVENTED JOHN Q, is_director: false, is_officer: true}}
+    # A ten percent owner alone may be a person or a company under a person's name.
+    '4': {gives: deferred, record: {rpt_owner_name: INVENTED JOHN Q, is_director: false, is_officer: false}}
+  openfigi-listed:
+    '1': {gives: not_listed, record: {id: INV, ticker: INV}}
+    '2': {gives: security, record: {id: ZZZZZZ104, cusip: ZZZZZZ104}}
+
+readings:
+  gleif.level1.v1:
+    set_aside:
+      _lei:
+      - [invalid_lei_checksum, {LEI: {$: ZZZZ00INVENTED000157}, Entity: {LegalName: {$: Invented}, EntityCategory: {$: GENERAL}, EntityStatus: {$: ACTIVE}}}]
+      _deletion:
+      - [gleif_deletion_flag, {LEI: {$: ZZZZ00INVENTED000156}, Entity: {LegalName: {$: Invented}, EntityCategory: {$: GENERAL}, EntityStatus: {$: ACTIVE}}, Extension: {gleif:Deletion: {$: 'true'}}}]
+      _category:
+      - [invalid_identity_kind, {LEI: {$: ZZZZ00INVENTED000156}, Entity: {LegalName: {$: Invented}, EntityCategory: {$: SOMETHING_ELSE}, EntityStatus: {$: ACTIVE}}}]
+    links:
+    - row:
+        LEI: {$: ZZZZ00INVENTED000156}
+        Entity:
+          LegalName: {$: Invented}
+          EntityCategory: {$: GENERAL}
+          EntityStatus: {$: ACTIVE}
+          SuccessorEntity: [{SuccessorLEI: {$: ZZZZ00INVENTED000253}}]
+          LegalEntityEvents:
+            LegalEntityEvent:
+            - '@event_status': COMPLETED
+              LegalEntityEventType: {$: MERGERS_AND_ACQUISITIONS}
+              LegalEntityEventEffectiveDate: {$: '2025-01-02T00:00:00Z'}
+              AffectedFields: {AffectedField: [{$: ZZZZ00INVENTED000253}]}
+      gives: [{type: SUCCESSOR_ENTITY, to: gleif.level1.v1 ZZZZ00INVENTED000253, from: '2025-01-02T00:00:00Z'}]
+  gleif.relationships.v1:
+    set_aside:
+      _start:
+      - [invalid_lei_checksum, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000157}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}}}}]
+      _end:
+      - [invalid_lei_checksum, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000254}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}}}}]
+      _start_type:
+      - [unsupported_relationship_endpoint, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: OTHER}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}}}}]
+      _end_type:
+      - [unsupported_relationship_endpoint, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: OTHER}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}}}}]
+      _deletion:
+      - [gleif_deletion_flag, {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}}, Extension: {gleif:Deletion: {$: 'true'}}}}]
+    links:
+    - row: {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_DIRECTLY_CONSOLIDATED_BY}, RelationshipStatus: {$: ACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: ACCOUNTING_PERIOD}, StartDate: {$: '2019-01-01T00:00:00Z'}}, {PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2020-01-01T00:00:00Z'}}]}}}}
+      gives: [{type: IS_DIRECTLY_CONSOLIDATED_BY, start: gleif.level1.v1 ZZZZ00INVENTED000156, to: gleif.level1.v1 ZZZZ00INVENTED000253, from: '2020-01-01T00:00:00+00:00'}]
+    - row: {RelationshipRecord: {Relationship: {StartNode: {NodeID: {$: ZZZZ00INVENTED000156}, NodeIDType: {$: LEI}}, EndNode: {NodeID: {$: ZZZZ00INVENTED000253}, NodeIDType: {$: LEI}}, RelationshipType: {$: IS_ULTIMATELY_CONSOLIDATED_BY}, RelationshipStatus: {$: ACTIVE}, RelationshipPeriods: {RelationshipPeriod: [{PeriodType: {$: ACCOUNTING_PERIOD}, StartDate: {$: '2019-01-01T00:00:00Z'}}, {PeriodType: {$: RELATIONSHIP_PERIOD}, StartDate: {$: '2020-01-01T00:00:00Z'}}]}}}}
+      gives: [{type: IS_ULTIMATELY_CONSOLIDATED_BY, start: gleif.level1.v1 ZZZZ00INVENTED000156, to: gleif.level1.v1 ZZZZ00INVENTED000253, from: '2020-01-01T00:00:00+00:00'}]
+  gleif.reporting_exceptions.v1:
+    set_aside:
+      _lei: [[invalid_lei_checksum, {LEI: {$: ZZZZ00INVENTED000157}, ExceptionCategory: {$: DIRECT_ACCOUNTING_CONSOLIDATION_PARENT}}]]
+      _deletion: [[gleif_deletion_flag, {LEI: {$: ZZZZ00INVENTED000156}, ExceptionCategory: {$: DIRECT_ACCOUNTING_CONSOLIDATION_PARENT}, Extension: {gleif:Deletion: {$: 'true'}}}]]
+      _category: [[unsupported_exception_category, {LEI: {$: ZZZZ00INVENTED000156}, ExceptionCategory: {$: SOMETHING_ELSE}}]]
+  iapd.adv.filings.v2:
+    links:
+    - row: {filing_id: '117', legal_name: Invented Adviser, crd: '117', custodians: [c1], related_persons: ['0000000118']}
+      gives: [{type: CUSTODIAN, to: iapd.adv.custodians.v1 c1}, {type: RELATED_PERSON, to: sec.company.v1 0000000118}]
+  iapd.adv.fund.v1:
+    links:
+    - row: {fund_id: 805-0000000117, name: Invented Feeder, published: '2026-03-31T00:00:00+00:00', reported: {master_fund_id: 805-0000000118}}
+      gives: [{type: IS_FEEDER_TO, to: iapd.adv.fund.v1 805-0000000118, from: '2026-03-31T00:00:00+00:00'}]
+  iapd.adv.fund_filing.v1:
+    links:
+    - row: {filing_id: '117', fund_id: 805-0000000117, published: '2026-03-31T00:00:00+00:00', as_advisor: true, as_subadvisor: false}
+      gives:
+      - {type: INVESTMENT_ADVISER_TO, capacity: advisor, held: true, start: iapd.adv.filings.v2 117, to: iapd.adv.fund.v1 805-0000000117, from: '2026-03-31T00:00:00+00:00'}
+      - {type: INVESTMENT_ADVISER_TO, capacity: subadvisor, held: false, start: iapd.adv.filings.v2 117, to: iapd.adv.fund.v1 805-0000000117, from: '2026-03-31T00:00:00+00:00'}
+  openfigi.security.v4:
+    links:
+    - row: {id: ZZZZZZ104, cusip: ZZZZZZ104, issuer_cik: '0000000117', issuer_seen: '2026-01-02', found: found}
+      gives: [{type: ISSUED_BY, to: sec.company.v1 0000000117, from: '2026-01-02T00:00:00+00:00'}]
+  sec.ncen.class.v1:
+    links:
+    - row: {class_id: C000000117, latest: {series_id: S000000117, filed_at: '2026-01-02T00:00:00+00:00', name: Class A}}
+      gives: [{type: ISSUED_BY, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}]
+  sec.ncen.compliance_officer.v1:
+    links:
+    - row: {crd: '000000117', latest: {name: Invented Person}, registrants: [{registrant_cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', held: true, title: CCO}]}
+      gives: [{type: EMPLOYED_BY, capacity: officer, held: true, start: sec.ncen.compliance_officer.v1 000000117, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}]
+  sec.ncen.director.v1:
+    links:
+    - row: {crd: '000000117', latest: {name: Invented Person}, registrants: [{registrant_cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', held: false}]}
+      gives: [{type: EMPLOYED_BY, capacity: director, held: false, start: sec.ncen.director.v1 000000117, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}]
+  sec.ncen.fund.v1:
+    links:
+    - row: {series_id: S000000117, latest: {cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', name: Invented Fund}, advisors: [{crd: '000000119', held: true}], subadvisors: [{crd: '000000120', held: true}]}
+      gives:
+      - {type: IS_SUBFUND_OF, to: sec.ncen.registrant.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}
+      - {type: INVESTMENT_ADVISER_TO, capacity: advisor, held: true, start: sec.ncen.adviser.v1 000000119, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
+      - {type: INVESTMENT_ADVISER_TO, capacity: subadvisor, held: true, start: sec.ncen.adviser.v1 000000120, to: sec.ncen.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}
+  sec.nport.fund.v1:
+    links:
+    - row: {series_id: S000000117, latest: {cik: '0000000118', filed_at: '2026-01-02T00:00:00+00:00', authoritative_start: '2026-01-02T00:00:00+00:00', name: Invented Fund}}
+      gives: [{type: IS_SUBFUND_OF, to: sec.nport.registrant.v2 0000000118, from: '2026-01-02T00:00:00+00:00'}]
+  sec.nport.security.v2:
+    links:
+    - row: {key: ZZZZZZ104, key_class: cusip, cusip: ZZZZZZ104, issuer_series: [{issuer_series: S000000117}], series_filed: [{filed: '2026-01-02'}], issuer: [{issuer_lei: ZZZZ00INVENTED000156}], filed: [{filed: '2026-01-03'}]}
+      gives: [{type: ISSUED_BY, to: sec.nport.fund.v1 S000000117, from: '2026-01-02T00:00:00+00:00'}, {type: ISSUED_BY, to: gleif.level1.v1 ZZZZ00INVENTED000156, from: '2026-01-03T00:00:00+00:00'}]
+  sec.ownership.reporting_owner.v1:
+    links:
+    - row: {accession_number: a, rpt_owner_cik: '0000000117', rpt_owner_name: INVENTED JOHN Q, issuer_cik: '0000000118', period_of_report: '2026-01-02', is_director: true, is_officer: false, is_other: false, is_ten_percent_owner: true}
+      gives:
+      - {type: EMPLOYED_BY, capacity: director, held: true, to: sec.company.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}
+      - {type: EMPLOYED_BY, capacity: officer, held: false, to: sec.company.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}
+      - {type: EMPLOYED_BY, capacity: other, held: false, to: sec.company.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}
+      - {type: BENEFICIAL_OWNER_OF, capacity: ten_percent_owner, held: true, to: sec.company.v1 0000000118, from: '2026-01-02T00:00:00+00:00'}
+
+# `held` is merged first, one file each; `gives` is what then becomes of `record`: it joins a master of `held`, creates one,
+# merges two of them, or waits for a data steward or a later file. `paired` runs the name matching of that source first.
+matching:
+  company-cik:
+  - {gives: creates, record: {source: sec.company.v1, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: joins, held: [{source: sec.ncen.registrant.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.company.v1, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: creates, held: [{source: sec.ncen.registrant.v1, key: h, identifiers: {cik: '0000000118'}}], record: {source: sec.company.v1, key: a, identifiers: {cik: '0000000117'}}}
+  sec-gleif-name-city-or-postcode:
+  - gives: joins
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}}}
+  # The same name in another town is not the same company.
+  - gives: creates
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 2 EXAMPLE WAY, city: OTHERTOWN, postcode: '54321', country: US}}}
+  - gives: creates
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ANNULLED}, matching: {headquarters_address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}}}
+  # The company the name finds holds another LEI: a data steward decides, and nothing joins.
+  - gives: waits
+    paired: sec.company.v1
+    held:
+    - {source: sec.nport.registrant.v2, key: h, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000253}}
+    - {source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}}}
+  sec-gleif-name-jurisdiction:
+  - gives: joins
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO, state_of_incorporation: DE}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., jurisdiction: US-DE, gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 2 EXAMPLE WAY, city: OTHERTOWN, postcode: '54321', country: US}}}
+  - gives: creates
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO, state_of_incorporation: DE}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., jurisdiction: US-NV, gleif_entity_status: ACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 2 EXAMPLE WAY, city: OTHERTOWN, postcode: '54321', country: US}}}
+  - gives: creates
+    paired: sec.company.v1
+    held: [{source: sec.company.v1, key: '0000000117', identifiers: {cik: '0000000117'}, fields: {name: INVENTED CO, state_of_incorporation: DE}, matching: {address: {street: 1 EXAMPLE WAY, city: ANYTOWN, postcode: '12345', country: US}, business_country: US}}]
+    record: {source: gleif.level1.v1, key: ZZZZ00INVENTED000156, identifiers: {lei: ZZZZ00INVENTED000156}, fields: {name: Invented Co., jurisdiction: US-DE, gleif_entity_status: INACTIVE, gleif_registration_status: ISSUED}, matching: {headquarters_address: {street: 2 EXAMPLE WAY, city: OTHERTOWN, postcode: '54321', country: US}}}
+  gleif-lei:
+  - {gives: creates, record: {source: gleif.level1.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: gleif.level1.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  iapd-adv-crd:
+  - {gives: creates, record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117'}}}
+  - {gives: joins, held: [{source: sec.ncen.adviser.v1, key: h, identifiers: {crd: '117'}}], record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117'}}}
+  # Its CRD and its CIK name two companies: the CRD settles it.
+  - gives: joins
+    held: [{source: sec.ncen.adviser.v1, key: h, identifiers: {crd: '117'}}, {source: sec.company.v1, key: i, identifiers: {cik: '0000000118'}}]
+    record: {source: iapd.adv.filings.v2, key: a, identifiers: {crd: '117', cik: '0000000118'}}
+  iapd-adv-cik:
+  - {gives: waits, record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: iapd.adv.filings.v2, key: a, identifiers: {cik: '0000000117'}}}
+  iapd-adv-custodian-lei:
+  - {gives: creates, record: {source: iapd.adv.custodians.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  - {gives: joins, held: [{source: gleif.level1.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: iapd.adv.custodians.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  iapd-adv-custodian-bd:
+  - {gives: creates, record: {source: iapd.adv.custodians.v1, key: a, identifiers: {bd_number: 8-129}}}
+  - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, identifiers: {bd_number: 8-129}}], record: {source: iapd.adv.custodians.v1, key: a, identifiers: {bd_number: 8-129}}}
+  iapd-adv-custodian-name:
+  - {gives: waits, record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}}
+  - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}}
+  - {gives: waits, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}, {source: sec.company.v1, key: i, identifiers: {cik: '0000000118'}, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'}}}
+  iapd-adv-custodian-name-form:
+  - {gives: creates, record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_form_id: 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'}}}
+  - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_form_id: 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_form_id: 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'}}}
+  iapd-adv-custodian-name-place:
+  - {gives: joins, held: [{source: iapd.adv.custodians.v1, key: h, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'}}}
+  - {gives: creates, held: [{source: iapd.adv.custodians.v1, key: h, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'}}], record: {source: iapd.adv.custodians.v1, key: a, references: {name_id: 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1', name_place_id: 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4'}}}
+  nport-registrant-cik:
+  - {gives: creates, record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117'}}}
+  nport-registrant-lei:
+  - {gives: creates, record: {source: sec.nport.registrant.v2, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  - {gives: joins, held: [{source: gleif.level1.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: sec.nport.registrant.v2, key: a, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}}
+  ncen-adviser-crd:
+  - {gives: creates, record: {source: sec.ncen.adviser.v1, key: a, identifiers: {crd: '117'}}}
+  - {gives: joins, held: [{source: iapd.adv.filings.v2, key: h, identifiers: {crd: '117'}}], record: {source: sec.ncen.adviser.v1, key: a, identifiers: {crd: '117'}}}
+  ncen-registrant-cik:
+  - {gives: creates, record: {source: sec.ncen.registrant.v1, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: joins, held: [{source: sec.company.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.ncen.registrant.v1, key: a, identifiers: {cik: '0000000117'}}}
+  nport-fund-series:
+  - {gives: creates, record: {source: sec.nport.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
+  - {gives: joins, held: [{source: sec.ncen.fund.v1, key: h, identifiers: {sec_series_id: S000000117}}], record: {source: sec.nport.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
+  nport-fund-lei:
+  - {gives: creates, record: {source: sec.nport.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  - {gives: joins, held: [{source: sec.ncen.fund.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: sec.nport.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  ncen-fund-series:
+  - {gives: creates, record: {source: sec.ncen.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
+  - {gives: joins, held: [{source: sec.nport.fund.v1, key: h, identifiers: {sec_series_id: S000000117}}], record: {source: sec.ncen.fund.v1, key: a, identifiers: {sec_series_id: S000000117}}}
+  ncen-fund-lei:
+  - {gives: creates, record: {source: sec.ncen.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  - {gives: joins, held: [{source: sec.nport.fund.v1, key: h, identifiers: {lei: ZZZZ00INVENTED000156}}], record: {source: sec.ncen.fund.v1, key: a, identifiers: {lei: ZZZZ00INVENTED000156}}}
+  iapd-adv-fund-pfid:
+  - {gives: creates, record: {source: iapd.adv.fund.v1, key: a, identifiers: {pfid: 805-0000000117}}}
+  - {gives: joins, held: [{source: iapd.adv.fund_filing.v1, key: h, identifiers: {pfid: 805-0000000117}}], record: {source: iapd.adv.fund.v1, key: a, identifiers: {pfid: 805-0000000117}}}
+  iapd-adv-fund-filing-pfid:
+  - {gives: creates, record: {source: iapd.adv.fund_filing.v1, key: a, identifiers: {pfid: 805-0000000117}}}
+  - {gives: joins, held: [{source: iapd.adv.fund.v1, key: h, identifiers: {pfid: 805-0000000117}}], record: {source: iapd.adv.fund_filing.v1, key: a, identifiers: {pfid: 805-0000000117}}}
+  person-cik:
+  - {gives: creates, record: {source: sec.submissions.person.v1, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: joins, held: [{source: sec.ownership.reporting_owner.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.submissions.person.v1, key: a, identifiers: {cik: '0000000117'}}}
+  sec-ownership-person-cik:
+  - {gives: creates, record: {source: sec.ownership.reporting_owner.v1, key: a, identifiers: {cik: '0000000117'}}}
+  - {gives: joins, held: [{source: sec.submissions.person.v1, key: h, identifiers: {cik: '0000000117'}}], record: {source: sec.ownership.reporting_owner.v1, key: a, identifiers: {cik: '0000000117'}}}
+  ncen-director-crd:
+  - {gives: creates, record: {source: sec.ncen.director.v1, key: a, identifiers: {crd: '117'}}}
+  - {gives: joins, held: [{source: sec.ncen.compliance_officer.v1, key: h, identifiers: {crd: '117'}}], record: {source: sec.ncen.director.v1, key: a, identifiers: {crd: '117'}}}
+  ncen-compliance-officer-crd:
+  - {gives: creates, record: {source: sec.ncen.compliance_officer.v1, key: a, identifiers: {crd: '117'}}}
+  - {gives: joins, held: [{source: sec.ncen.director.v1, key: h, identifiers: {crd: '117'}}], record: {source: sec.ncen.compliance_officer.v1, key: a, identifiers: {crd: '117'}}}
+  openfigi-security-cusip:
+  - {gives: creates, record: {source: openfigi.security.v4, key: a, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}}}
+  - {gives: joins, held: [{source: sec.thirteenf.securities.v2, key: h, identifiers: {cusip: ZZZZZZ104}}], record: {source: openfigi.security.v4, key: a, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}}}
+  # OpenFIGI does not know the CUSIP: no Security is made from its answer.
+  - {gives: waits, record: {source: openfigi.security.v4, key: a, identifiers: {cusip: ZZZZZZ104}}}
+  openfigi-security-isin:
+  - {gives: creates, record: {source: openfigi.security.v4, key: a, identifiers: {isin: ZZINVENTED07}, matching: {found: found}}}
+  - {gives: joins, held: [{source: sec.nport.security.v2, key: h, identifiers: {isin: ZZINVENTED07}}], record: {source: openfigi.security.v4, key: a, identifiers: {isin: ZZINVENTED07}, matching: {found: found}}}
+  - {gives: waits, record: {source: openfigi.security.v4, key: a, identifiers: {isin: ZZINVENTED07}}}
+  openfigi-not-found-cusip:
+  - {gives: waits, record: {source: openfigi.security.v4, key: a, identifiers: {cusip: ZZZZZZ104}}}
+  - {gives: joins, held: [{source: sec.thirteenf.securities.v2, key: h, identifiers: {cusip: ZZZZZZ104}}], record: {source: openfigi.security.v4, key: a, identifiers: {cusip: ZZZZZZ104}}}
+  openfigi-not-found-isin:
+  - {gives: waits, record: {source: openfigi.security.v4, key: a, identifiers: {isin: ZZINVENTED07}}}
+  - {gives: joins, held: [{source: sec.nport.security.v2, key: h, identifiers: {isin: ZZINVENTED07}}], record: {source: openfigi.security.v4, key: a, identifiers: {isin: ZZINVENTED07}}}
+  openfigi-security-figi:
+  - {gives: creates, record: {source: openfigi.security.v4, key: a, identifiers: {figi: BBGZZZZZZZ14}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: openfigi.security.v4, key: a, identifiers: {figi: BBGZZZZZZZ14}}}
+  - {gives: merges, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}, {source: openfigi.security.v4, key: i, identifiers: {figi: BBGZZZZZZZ23}}], record: {source: openfigi.security.v4, key: a, identifiers: {figi: [BBGZZZZZZZ14, BBGZZZZZZZ23]}}}
+  openfigi-security-share-class-figi:
+  - {gives: creates, record: {source: openfigi.security.v4, key: a, identifiers: {share_class_figi: BBGZZZZZZZ32}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14, share_class_figi: BBGZZZZZZZ32}}], record: {source: openfigi.security.v4, key: a, identifiers: {figi: BBGZZZZZZZ23, share_class_figi: BBGZZZZZZZ32}}}
+  security-cusip:
+  - {gives: creates, record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {cusip: ZZZZZZ104}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}}], record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {cusip: ZZZZZZ104}}}
+  # Its CUSIP and its FIGI name two Securities: the CUSIP settles it.
+  - gives: joins
+    held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}}, {source: openfigi.security.v4, key: i, identifiers: {figi: BBGZZZZZZZ14}}]
+    record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {cusip: ZZZZZZ104, figi: BBGZZZZZZZ14}}
+  thirteenf-security-filed-cusip:
+  - {gives: creates, record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {filed_cusip: ZZZZZZ105}}}
+  - {gives: joins, held: [{source: sec.nport.security.v2, key: h, identifiers: {filed_cusip: ZZZZZZ105}}], record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {filed_cusip: ZZZZZZ105}}}
+  thirteenf-security-figi:
+  - {gives: waits, record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.thirteenf.securities.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}}}
+  nport-security-cusip:
+  - {gives: creates, record: {source: sec.nport.security.v2, key: a, identifiers: {cusip: ZZZZZZ104}}}
+  - gives: joins
+    held: [{source: sec.thirteenf.securities.v2, key: h, identifiers: {cusip: ZZZZZZ104}}, {source: sec.nport.security.v2, key: i, identifiers: {isin: ZZINVENTED07}}]
+    record: {source: sec.nport.security.v2, key: a, identifiers: {cusip: ZZZZZZ104, isin: ZZINVENTED07}}
+  nport-security-isin:
+  - {gives: creates, record: {source: sec.nport.security.v2, key: a, identifiers: {isin: ZZINVENTED07}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {isin: ZZINVENTED07}, matching: {found: found}}], record: {source: sec.nport.security.v2, key: a, identifiers: {isin: ZZINVENTED07}}}
+  nport-security-filed-cusip:
+  - {gives: creates, record: {source: sec.nport.security.v2, key: a, identifiers: {filed_cusip: ZZZZZZ105}}}
+  - {gives: joins, held: [{source: sec.thirteenf.securities.v2, key: h, identifiers: {filed_cusip: ZZZZZZ105}}], record: {source: sec.nport.security.v2, key: a, identifiers: {filed_cusip: ZZZZZZ105}}}
+  nport-security-sedol:
+  - {gives: creates, record: {source: sec.nport.security.v2, key: a, identifiers: {sedol: ZZZZZ16}, matching: {key_class: sedol}}}
+  - {gives: joins, held: [{source: sec.nport.security.v2, key: h, identifiers: {sedol: ZZZZZ16}, matching: {key_class: sedol}}], record: {source: sec.nport.security.v2, key: a, identifiers: {sedol: ZZZZZ16}, matching: {key_class: sedol}}}
+  # A holding keyed by another identifier is not mastered by its SEDOL.
+  - {gives: waits, record: {source: sec.nport.security.v2, key: a, identifiers: {sedol: ZZZZZ16}, matching: {key_class: isin}}}
+  nport-security-loanx:
+  - {gives: creates, record: {source: sec.nport.security.v2, key: a, identifiers: {loanx: LX000117}, matching: {key_class: loanx}}}
+  - {gives: joins, held: [{source: sec.nport.security.v2, key: h, identifiers: {loanx: LX000117}, matching: {key_class: loanx}}], record: {source: sec.nport.security.v2, key: a, identifiers: {loanx: LX000117}, matching: {key_class: loanx}}}
+  - {gives: waits, record: {source: sec.nport.security.v2, key: a, identifiers: {loanx: LX000117}, matching: {key_class: isin}}}
+  nport-security-figi:
+  - {gives: waits, record: {source: sec.nport.security.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}, matching: {key_class: figi}}}
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.nport.security.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}, matching: {key_class: figi}}}
+  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {figi: BBGZZZZZZZ14}}], record: {source: sec.nport.security.v2, key: a, identifiers: {figi: BBGZZZZZZZ14}, matching: {key_class: isin}}}
+  ncen-class-id:
+  - {gives: creates, record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117}}}
+  - {gives: joins, held: [{source: sec.ncen.class.v1, key: h, identifiers: {sec_class_id: C000000117}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117}}}
+  ncen-class-ticker:
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {sec_class_id: C000000117, ticker: INVA}}}
+  - {gives: waits, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}, {source: openfigi.security.v4, key: i, identifiers: {cusip: ZZZZZZ112, ticker: INVA}, matching: {found: found}}], record: {source: sec.ncen.class.v1, key: a, identifiers: {ticker: INVA}}}
+  form4-security-ticker:
+  - {gives: joins, held: [{source: openfigi.security.v4, key: h, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}], record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}}}
+  - {gives: waits, record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}}}
+  form4-security-issuer-symbol:
+  - {gives: creates, record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}, references: {issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
+  - {gives: joins, held: [{source: sec.ownership.security.v2, key: h, identifiers: {ticker: INVA}, references: {issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}], record: {source: sec.ownership.security.v2, key: a, identifiers: {ticker: INVA}, references: {issuer_symbol_id: 'e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5'}}}
+
+# The sources in the order their value of the field is shown. All the records are one master's; each source in turn is the
+# first that states the field. `with` holds a record that only ties the others together.
+winners:
+- kind: company
+  field: name
+  with:
+  - {source: sec.nport.registrant.v2, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}
+  - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}}
+  order:
+  - {source: sec.company.v1, identifiers: {cik: '0000000117'}}
+  - {source: gleif.level1.v1, identifiers: {lei: ZZZZ00INVENTED000156}}
+  - {source: iapd.adv.filings.v2, identifiers: {crd: '117', cik: '0000000117'}}
+  - {source: iapd.adv.custodians.v1, identifiers: {lei: ZZZZ00INVENTED000156}}
+  - {source: sec.nport.registrant.v2, identifiers: {cik: '0000000117', lei: ZZZZ00INVENTED000156}}
+  - {source: sec.ncen.adviser.v1, identifiers: {crd: '117'}}
+  - {source: sec.ncen.registrant.v1, identifiers: {cik: '0000000117'}}
+- kind: fund_structure
+  field: name
+  order:
+  - {source: sec.nport.fund.v1, identifiers: {sec_series_id: S000000117}}
+  - {source: sec.ncen.fund.v1, identifiers: {sec_series_id: S000000117}}
+- kind: fund_structure
+  field: name
+  order:
+  - {source: iapd.adv.fund.v1, identifiers: {pfid: 805-0000000117}}
+- kind: person
+  field: legal_name
+  order:
+  - {source: sec.submissions.person.v1, identifiers: {cik: '0000000117'}}
+  - {source: sec.ownership.reporting_owner.v1, identifiers: {cik: '0000000117'}}
+- kind: person
+  field: legal_name
+  order:
+  - {source: sec.ncen.director.v1, identifiers: {crd: '117'}}
+  - {source: sec.ncen.compliance_officer.v1, identifiers: {crd: '117'}}
+- kind: security
+  field: name_of_issuer
+  order:
+  - {source: openfigi.security.v4, identifiers: {cusip: ZZZZZZ104}, matching: {found: found}}
+  - {source: sec.thirteenf.securities.v2, identifiers: {cusip: ZZZZZZ104}}
+  - {source: sec.nport.security.v2, identifiers: {cusip: ZZZZZZ104}}
+- kind: security
+  field: title_of_class
+  with: [{source: openfigi.security.v4, identifiers: {cusip: ZZZZZZ104, ticker: INVA}, matching: {found: found}}]
+  order:
+  - {source: sec.thirteenf.securities.v2, identifiers: {cusip: ZZZZZZ104}}
+  - {source: sec.nport.security.v2, identifiers: {cusip: ZZZZZZ104}}
+  - {source: sec.ncen.class.v1, identifiers: {ticker: INVA}}
