@@ -963,3 +963,27 @@ def test_postgresql_keeps_the_mastering_tables_in_the_mdm_schema_and_nothing_in_
         assert {"mastering_master", "mastering_identifier"} <= held("mdm")
         assert held("public") == set()
         assert db.rows("select current_schema()")[0][0] == "mdm"
+
+
+def test_installing_again_drops_a_mastering_table_no_code_reads_and_keeps_the_masters(database_factory):
+    with database_factory() as (owner, runtime, role):
+        if owner.dialect.name == "mssql":
+            pytest.skip("Mastering runs on PostgreSQL and MySQL")
+        stores.install(owner, runtime_role=role)
+        db = open_store(runtime)
+        try:
+            merge.merge_file(db, COMPANY, [record(SEC, "1", cik="0000000017")])
+            before = masters(db)
+            db.commit()
+            where = f"{stores.SCHEMA}." if owner.dialect.name == "postgresql" else ""
+            with owner.begin() as conn:
+                for name in ("mastering_lookup", "mastering_lookup_progress"):
+                    conn.exec_driver_sql(f"create table if not exists {where}{name}(token char(64) primary key)")
+            stores.install(owner, runtime_role=role)
+            schema = "current_schema()" if owner.dialect.name == "postgresql" else "database()"
+            held = {name for (name,) in db.rows(f"select table_name from information_schema.tables where table_schema={schema}")}
+            assert not {"mastering_lookup", "mastering_lookup_progress"} & held and "mastering_master" in held
+            assert masters(db) == before and len(before) == 1
+        finally:
+            db.rollback()
+            db.close()
