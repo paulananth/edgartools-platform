@@ -1,7 +1,6 @@
 """Configured mastering vocabulary; no source or entity choices in the engine."""
 from pathlib import Path
 import copy
-import math
 
 from bezalel.rules import files
 
@@ -32,42 +31,21 @@ def _read(body, path):
     return _validate(body)
 
 
-# A section no ark gives, empty; `master_search` and `detail_lookups` stay absent.
-DEFAULTS = {"kinds": [], "profiles": {}, "reference_tables": {}, "default_jurisdiction_table": None,
+# A section no ark gives, empty.
+DEFAULTS = {"kinds": [], "name_fields": [], "profiles": {}, "reference_tables": {}, "default_jurisdiction_table": None,
             "pair_comparisons": {}, "default_pair_comparison": None, "pair_passes": None}
-SECTIONS = DEFAULTS.keys() | {"master_search", "detail_lookups"}
 
 
 def _validate(body):
     """The core names only the version; each section an ark gives is checked, and one no ark gives is empty."""
-    if (not isinstance(body, dict) or set(body) - SECTIONS - {"version"}
+    if (not isinstance(body, dict) or set(body) - DEFAULTS.keys() - {"version"}
         or not isinstance(body.get("version"), str) or not body["version"]):
         raise ValueError("Mastering engine catalog must name its version and configured sections")
-    if "master_search" in body:
-        search = body["master_search"]
-        if (not isinstance(search, dict) or set(search) != {"version", "name_fields", "position_weight"}
-            or not isinstance(search["version"], str) or not search["version"].strip()
-            or not isinstance(search["name_fields"], list) or not search["name_fields"]
-            or any(not isinstance(field, str) or not field or field.strip() != field
-                   for field in search["name_fields"])
-            or len(set(search["name_fields"])) != len(search["name_fields"])
-            or type(search["position_weight"]) not in (int, float)
-            or not math.isfinite(search["position_weight"]) or not 0 < search["position_weight"] <= 1):
-            raise ValueError("Master search needs versioned name fields and a position weight")
+    named = body.get("name_fields", [])
+    if (not isinstance(named, list) or any(not isinstance(field, str) or not field or field.strip() != field for field in named)
+            or len(set(named)) != len(named)):
+        raise ValueError("Mastering engine catalog names each name field once")
     kinds = body.get("kinds", [])
-    if "detail_lookups" in body:
-        lookup = body["detail_lookups"]
-        if (not isinstance(lookup, dict) or set(lookup) != {"version", "kind", "detail", "keys"}
-            or any(not isinstance(lookup[part], str) or not lookup[part].strip()
-                   or lookup[part].strip() != lookup[part] for part in ("version", "kind", "detail"))
-            or not isinstance(kinds, list) or lookup["kind"] not in kinds
-            or not isinstance(lookup["keys"], dict) or not lookup["keys"]
-            or any(not isinstance(name, str) or not name or name.strip() != name
-                   or not isinstance(fields, list) or not fields
-                   or any(not isinstance(field, str) or not field or field.strip() != field for field in fields)
-                   or len(set(fields)) != len(fields)
-                   for name, fields in lookup["keys"].items())):
-            raise ValueError("Detail lookups need a version, a configured kind, a detail list and named keys")
     if "kinds" in body and (not isinstance(kinds, list) or not kinds
                             or not all(isinstance(k, str) and k.strip() == k and k for k in kinds)
                             or len(set(kinds)) != len(kinds)):

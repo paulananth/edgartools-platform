@@ -60,56 +60,43 @@ and a repeated code, two roots or a single line give none (a single line's
 ticker often ends in a code by chance). Lines without an exchange
 code form one group. Steps: `line-counts.yaml`, `lines.yaml`, `listing.yaml`.
 
-**What listings are for: resolving a venue's key to its Security (decided;
-being built).** Operator: "Listing table is
+**What listings are for: resolving a venue's key to its Security.** Operator: "Listing table is
 inside mdm primary use is the resolution of securities trading in different
-exchanges or venues". So the lookups run from a venue's key to the Security,
-never from a Security to its listings, so nothing indexes (master id, exchange,
-currency).
+exchanges or venues". So a question goes from a venue's key to the Security.
 
-- **Where they live** ("1", Index on the Security, 19:05 ET): the listings
-  stay inside the Security's record; MDM keeps a lookup from (exchange code,
-  ticker) and from (MIC, ticker) to the Security on every store (PostgreSQL, MySQL). It follows the
-  Security's own history and merges: a merged-away or retired Security leaves
-  it; a listing a later answer drops leaves it. No new kind of row. Built as
-  configuration: `detail_lookups` in `rules/mastering/engine-v1.finance.yaml` (kind
-  `security`, detail `listings`, keys `mic` and `exchange`, each with
-  `ticker`); the engine's `detail_lookups.py` names no kind or field, and its keys are tokens in the one lookup
-  table the name search uses (`mastering_lookup`).
-  A listing with a MIC is found by both keys, so a caller holding OpenFIGI's
-  code needs no crosswalk.
+- **Where they live**: inside the Security's record, so they follow its history and merges. No table or index of
+  their own is kept: nothing asks for a Security by its venue in bulk.
 - **The venue is its ISO 10383 MIC**. OpenFIGI states only Bloomberg's
   exchange code (UN, UW, US), never a MIC, so each listing keeps that code as
   given and gets its MIC beside it from an RDM code set ("MIC beside, from
-  RDM", 19:14 ET); the lookup is MIC + ticker. The code set is RDM's
+  RDM", 19:14 ET); a venue's key is MIC + ticker. The code set is RDM's
   `iso-10383-mic` (every active MIC, segments under their operating MIC; its
   crosswalk gives 246 MICs their OpenFIGI code), embedded in OpenFIGI's
   source extract as `read.references.mic`; London's LN to XLON was set by
   hand (no code holds a majority of XLON's answers). A composite (US, GR, CN) is no
-  venue and has no MIC; it is found by its exchange code. The code set is
+  venue and has no MIC; it keeps its exchange code. The code set is
   OpenFIGI's own: one filter request per active MIC, recording the exchange
   codes each answer gives ("Ask OpenFIGI by MIC", 19:20 ET); no vendor's
   table is used.
 - **A listing FIGI** finds its Security through the identifier index, since
-  every listing FIGI is the Security's identifier (part A2a); no second lookup.
+  every listing FIGI is the Security's identifier (part A2a).
 - **Every match, never one picked.** Nearly every (exchange code, ticker) pair reaches
   one Security, but a few reach two or more (the market sector separates none
   of them), some reach two or more listings, and many listings have no
-  exchange code or ticker. The answer names every Security a pair reaches.
-- **Lookup only.** An exchange code and ticker never take part in matching:
+  exchange code or ticker. An answer read from the listings names every Security a pair reaches.
+- **Never matched on.** An exchange code and ticker never take part in matching:
   a reused ticker would merge two Securities.
 - **Security-only, by decision.** Operator, 19:10 ET: "this is not generic
-  anymore which is fine this must be added to security master skills". The
-  venue lookup is the Security's own; it is documented here, not in the
+  anymore which is fine this must be added to security master skills". A
+  venue's key is the Security's own; it is documented here, not in the
   generic MDM skills.
 
 Operator: "Maybe create a security detail table and keep it in
 the mdm", then "Detail rows set in config (Recommended)".
 
 - A Dataset Contract states its detail lists in configuration (OpenFIGI:
-  `listings`, keyed by FIGI), and a master's record carries them. The
-  venue lookup above is the one
-  Security-only part.
+  `listings`, keyed by FIGI), and a master's record carries them. A
+  venue's key above is the one Security-only part.
 - A Security's CUSIP and ISIN answers make **one set of listings, joined by
   FIGI**; each row records which answer gave it ("One set, joined by FIGI").
 - Each load replaces a Security's listings. **A listing a later answer drops

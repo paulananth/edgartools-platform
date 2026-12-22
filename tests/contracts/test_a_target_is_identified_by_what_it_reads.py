@@ -37,7 +37,7 @@ SOURCE = {"source": "clinic", "owner": "desk", "certified": {"date": "2026-01-01
           "bookkeeping": {"targets": {"visits": {}, "people": {}}},
           "dataset_contracts": {"clinic.person": {"contract": CONTRACT}, "clinic.other": {"contract": CONTRACT}}}
 CATALOG = {"version": "engine-1", "kinds": ["company", "person"], "profiles": {"adviser": ["person"]},
-           "master_search": {"weight": 1}, "detail_lookups": {"kind": "security"}, "pair_passes": {"parts": {}},
+           "name_fields": ["name"], "pair_passes": {"parts": {}},
            "default_pair_comparison": "names", "pair_comparisons": {"names": {"eligibility_kind": "company"}}}
 POLICY = {"reference_pins": {}, "kinds": {"person": {"rules": [{"rule_id": "r", "source": "clinic.person"}]},
                                           "company": {"rules": [{"rule_id": "c", "source": "clinic.other"}]}}}
@@ -118,13 +118,12 @@ def test_what_a_target_reads_moves_that_target_alone(clinic, change, moves):
     _at("source", "dataset_contracts", "clinic.other", "contract", value={}),
     _at("source", "dataset_contracts", "clinic.person", "contract", value={**CONTRACT, "semantics": "other words"}),
     _at("steps", "visits", 0, "units", value={"slices": {"bytes": 20}}),
-    _at("catalog", "master_search", value={"weight": 2}),
-    _at("catalog", "detail_lookups", value={}),
+    _at("catalog", "name_fields", value=["title"]),
     _at("catalog", "pair_passes", value={"parts": {"street": {}}}),
     _at("types", "plate", "parts", 0, "length", value=8),
     _at("types", "badge", "description", value="Another word."),
 ], ids=["why", "table words", "column words", "sensitivity", "check words", "index", "owner", "certification", "workers", "read limit",
-        "another target", "another dataset", "contract words", "slice size", "search setting", "lookup setting",
+        "another target", "another dataset", "contract words", "slice size", "shown name fields",
         "another kind's pair setting", "an identifier type no one names", "identifier words"])
 def test_what_no_target_reads_moves_none(clinic, change):
     assert clinic.moved(change) == set()

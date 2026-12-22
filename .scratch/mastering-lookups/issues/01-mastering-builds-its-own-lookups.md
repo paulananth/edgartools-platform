@@ -33,10 +33,9 @@ Ticket 29 (2026-12-07) has the finish bring the lookups up to date on every load
 - [x] `--finish` no longer builds the lookups: a load reads none of them. `--finish --lookups` builds them first, for whoever needs the
   context search (2026-11-18 11:07 ET; `test_a_load_does_not_build_the_name_search_lookups_and_they_are_built_only_when_asked`: `finish` took no `lookups`,
   `AssertionError: ['mdm', 'build-lookups'] not in ...`)
-- [ ] Measure a finish after a full build with nothing new to load (load `local-20261218-noop`): the lookups step's seconds and the whole finish's minutes; if the step takes seconds, the 72 minutes was the first build only
-- [ ] Measure one page of the build with a page of 1,000 and of 10,000 masters (round trips and seconds a page) on a disposable store
-- [ ] Design with the GoF consult: the merge writes each changed master's tokens in its own transaction, the configuration pin stays a
-  rebuild command, and a master merged away removes its tokens
-- [ ] Measure a merge batch with and without the token writes (statements and milliseconds per batch, locks) on a disposable store
+- [ ] ~~Measure a finish after a full build with nothing new to load (load `local-20261218-noop`): the lookups step's seconds and the whole finish's minutes; if the step takes seconds, the 72 minutes was the first build only~~ deferred to `platform-without-sources/29`: the lookup table is removed (operator, 2026-12-22: "Remove all of it (Recommended)")
+- [ ] ~~Measure one page of the build with a page of 1,000 and of 10,000 masters (round trips and seconds a page) on a disposable store~~ deferred to `platform-without-sources/29`: the lookup table is removed (operator, 2026-12-22: "Remove all of it (Recommended)")
+- [ ] ~~Design with the GoF consult: the merge writes each changed master's tokens in its own transaction, the configuration pin stays a rebuild command, and a master merged away removes its tokens~~ deferred to `platform-without-sources/29`: the lookup table is removed (operator, 2026-12-22: "Remove all of it (Recommended)")
+- [ ] ~~Measure a merge batch with and without the token writes (statements and milliseconds per batch, locks) on a disposable store~~ deferred to `platform-without-sources/29`: the lookup table is removed (operator, 2026-12-22: "Remove all of it (Recommended)")
 - [ ] The same question for the links table (`silver links` rebuilds it whole after every load): can the merge keep it?
-- [ ] Learning → skill: mdm-engineering and the runbooks
+- [ ] ~~Learning → skill: mdm-engineering and the runbooks~~ deferred to `platform-without-sources/29`: the lookup table is removed (operator, 2026-12-22: "Remove all of it (Recommended)")

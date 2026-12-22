@@ -7,7 +7,7 @@ import pytest
 
 from bezalel import context
 from bezalel.context import Context, ContextError
-from bezalel.mastering import links, lookups, merge, reads
+from bezalel.mastering import links, merge, reads
 from bezalel.mastering import store as stores
 from bezalel.mastering.store import open_store
 from bezalel.mdm.evidence import assertion
@@ -15,7 +15,7 @@ from tests.storage_adapters.test_mastering import COMPANY, FIGI, SEC, SECURITY, 
 
 
 def asked(subject, key=None, **more):
-    return Namespace(**{"subject": subject, "key": key, "search": None, "detail_key": None, "limit": 5, "as_of": None,
+    return Namespace(**{"subject": subject, "key": key, "search": None, "limit": 5, "as_of": None,
                         "as_at": None, "detail": "brief", "page": None, "hops": 1, "relationship_type": "", **more})
 
 
@@ -48,7 +48,6 @@ def reader(database_factory, monkeypatch, silver_links=()):
 def test_a_company_is_found_by_its_id_and_by_its_identifier(database_factory, monkeypatch):
     with reader(database_factory, monkeypatch) as (db, ask):
         merge.merge_file(db, COMPANY, [record(SEC, "1", fields={"name": "INVENTED ANVIL"}, cik="0000000021")])
-        lookups.build(db)
         db.commit()
         found = ask.answer(asked("company", "cik:0000000021", detail="full"))
         assert (found["name"], found["kind"], found["status"]) == ("INVENTED ANVIL", "company", "accepted")
@@ -77,36 +76,28 @@ def test_a_merged_away_id_answers_with_its_survivor(database_factory, monkeypatc
             entity for entity in ids if entity != survivor]
 
 
-def test_search_and_detail_keys_read_the_lookups_and_say_when_they_are_behind(database_factory, monkeypatch):
-    with reader(database_factory, monkeypatch) as (db, ask):
-        one = figi("00TSTZ01")
-        listing = {"key": one, "ticker": "INVT", "mic": "XINV", "exchange": "IV", "description": "INVENTED"}
-        merge.merge_file(db, COMPANY, [record(SEC, "1", fields={"name": "INVENTED ANVIL"}, cik="0000000021")])
-        merge.merge_file(db, SECURITY, [security("a", one, details={"listings": [listing]})])
-        db.commit()
-        with pytest.raises(ContextError) as behind:
-            ask.answer(asked("company", search="anvil"))
-        assert behind.value.command == context.LOOKUPS
-        lookups.build(db)
-        db.commit()
-        assert [row["name"] for row in ask.answer(asked("company", search="anvil"))["matches"]] == ["INVENTED ANVIL"]
-        assert ask.answer(asked("company", search="missing"))["matches"] == []
-        held = ask.answer(asked("security", detail_key=["mic", "XINV", "INVT"]))
-        assert [row["entity_id"] for row in held["matches"]] == [reads.master_ids(db, FIGI, {"a"})["a"]]
-        with pytest.raises(ContextError, match="takes a key name"):
-            ask.answer(asked("security", detail_key=["mic", "XINV"]))
-        with pytest.raises(ContextError, match="No detail lookup"):
-            ask.answer(asked("company", detail_key=["mic", "XINV", "INVT"]))
+def test_a_master_is_not_searched_by_name_here_and_the_answer_says_where_to_ask():
+    with pytest.raises(ContextError, match="AutoOntology") as refused:
+        Context(None).answer(asked("company", search="anvil"))
+    assert refused.value.command == "bezalel context company <namespace>:<value>"
 
 
-def test_a_cross_reference_two_masters_share_is_not_settled_for_the_reader(database_factory, monkeypatch):
+def test_a_cross_reference_is_shown_with_its_master_and_finds_none(database_factory, monkeypatch):
     with reader(database_factory, monkeypatch) as (db, ask):
-        shared = {"cross_references": {"share_class_figi": "BBG000000001"}}
-        merge.merge_file(db, SECURITY, [security("a", figi("00TSTZ02"), **shared), security("b", figi("00TSTZ03"), **shared)])
-        lookups.build(db)
+        merge.merge_file(db, SECURITY, [security("a", figi("00TSTZ02"), cross_references={"share_class_figi": "BBG000000001"})])
         db.commit()
-        with pytest.raises(ContextError, match="carried by 2 entities"):
+        shown = ask.answer(asked("security", f"figi:{figi('00TSTZ02')}"))
+        assert shown["cross_references"] == {"share_class_figi": ["BBG000000001"]}
+        with pytest.raises(ContextError, match="No security carries"):
             ask.answer(asked("security", "share_class_figi:BBG000000001"))
+
+
+def test_a_security_is_named_by_the_first_filled_name_field(database_factory, monkeypatch):
+    with reader(database_factory, monkeypatch) as (db, ask):
+        one = figi("00TSTZ04")
+        merge.merge_file(db, SECURITY, [record(FIGI, "a", "security", fields={"name_of_issuer": "INVENTED ISSUER"}, figi=one)])
+        db.commit()
+        assert ask.answer(asked("security", f"figi:{one}"))["name"] == "INVENTED ISSUER"
 
 
 @pytest.mark.parametrize("past", [{"as_of": "2020-01-01T00:00:00+00:00"}, {"as_at": "2020-01-01T00:00:00+00:00"}])

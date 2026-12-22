@@ -6,7 +6,7 @@
 A task's input says what to run: `{"action": "readiness"}`, `{"action": "begin", "steps": [...]}` (named subpipelines: refuse the
 load when a wait could never end, else mark its start), `{"action": "lanes"}` (the same for every subpipeline, then the load's
 lanes as the task's output), `{"action": "lane", "lane": "<number>", "prerequisites": false}`, `{"action": "step", "step": "<name>", "prerequisites": false}`,
-`{"action": "finish"}` (what follows the loads: links and lookups), or `{"action": "refresh"}` (the mirror applies the load's
+`{"action": "finish"}` (what follows the loads: the derived tables and the links), or `{"action": "refresh"}` (the mirror applies the load's
 writes now). The worker runs one task per lane at once; each lane
 takes the next subpipeline whose waits are done, until none is left. It
 sends a heartbeat while a task runs, so the state machine learns of a worker that died. Each task's output goes to this

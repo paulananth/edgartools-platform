@@ -1,4 +1,4 @@
-"""The finish's builds (the lookups, the derived tables, the links tables) read the stored records and write tables of their own, so
+"""The finish's builds (the derived tables, the links tables) read the stored records and write tables of their own, so
 they run together; the load is done only when every one exits 0."""
 
 import threading
@@ -6,7 +6,7 @@ import threading
 import load_jobs
 from tests.support.patching import checked
 
-BUILDS = 3
+BUILDS = 2
 
 
 def finish(monkeypatch, tmp_path, codes=None):
@@ -24,13 +24,13 @@ def finish(monkeypatch, tmp_path, codes=None):
     return load_jobs.finish({}, state), sorted(ran), state.read_text()
 
 
-def test_the_lookups_the_derive_and_the_links_run_at_the_same_time(monkeypatch, tmp_path):
+def test_the_derive_and_the_links_run_at_the_same_time(monkeypatch, tmp_path):
     done, ran, state = finish(monkeypatch, tmp_path)
-    assert done and ran == ["build-lookups", "derive", "links"]
+    assert done and ran == ["derive", "links"]
     assert state.rstrip().endswith("chain done")
 
 
 def test_one_failed_build_stops_the_load_and_the_others_still_finish(monkeypatch, tmp_path):
     done, ran, state = finish(monkeypatch, tmp_path, codes={"derive": -9})
-    assert not done and ran == ["build-lookups", "derive", "links"]
+    assert not done and ran == ["derive", "links"]
     assert "finish stopped: derived rc=-9" in state and "chain done" not in state

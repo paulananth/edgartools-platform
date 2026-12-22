@@ -8,7 +8,7 @@
     python load_jobs.py --only <subpipeline>        one subpipeline
     python load_jobs.py --lane <number>      one lane: takes ready subpipeline after ready subpipeline; run `--lane-count` of them at once
     python load_jobs.py --begin              mark a load's start in the load jobs state, before its lanes start
-    python load_jobs.py --finish             only what follows the loads, once every lane is done: the lookups, the derived tables, then the links tables
+    python load_jobs.py --finish             only what follows the loads, once every lane is done: the derived tables and the links tables
     python load_jobs.py --catalog-status     publish the catalog quality results and status of every subpipeline already done
     python load_jobs.py --clean-stopped      once no load runs: release to clean.sh the bundles stopped loads left that no unfinished run reads
     python load_jobs.py --status --run <label>  what the named load is doing: progress, rate, processes, a verdict
@@ -2624,13 +2624,11 @@ def derive_workers(beside: int = 0) -> int:
 
 
 def finish(env: dict, state: Path) -> bool:
-    """After the loads, together: the lookups brought up to date (they read only the masters that changed since the last build), the
-    derived tables (line items and measures) and the links tables with master_binding (a silver row finds its master by a join on it,
+    """After the loads, together: the derived tables (line items and measures) and the links tables with master_binding (a silver row finds its master by a join on it,
     so no id is filled). Each reads the stored records and writes tables of its own, so none waits for another.
     The load is done (`chain done`) only when every build exits 0; otherwise a `finish stopped:` line names the build that failed."""
     began = time.monotonic()
-    builds = {"lookups": ['mdm', 'build-lookups'],
-              "derived": ['silver', 'derive', '--workers', str(derive_workers(beside=2))],  # the lookups and the links
+    builds = {"derived": ['silver', 'derive', '--workers', str(derive_workers(beside=1))],  # the links
               "links": ['silver', 'links']}
 
     def build(name: str) -> int:

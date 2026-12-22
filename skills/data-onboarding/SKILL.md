@@ -221,7 +221,7 @@ onboarding log under "The source":
   identifiers, stand-in values such as all-zero ids, how often it publishes,
   full files or changes only), only with the operator's permission for that
   request (Hard stops);
-- what MDM already holds: `mdm-kinds` and `bezalel context <kind> --search "<words>"`.
+- what MDM already holds: `mdm-kinds`, and a name asked of AutoOntology (the auto-ontology-product-query skill).
 
 Then pass what it gives to the run: the existing kinds (`--kinds`), and each
 known stand-in and identifier type, named in the log, so a finding that

@@ -270,11 +270,9 @@ identifier up with JSON containment. MySQL has no `plan_cache_mode`; keep the
 key list in the statement that is planned for that list, not in a reused
 prepared statement whose plan was chosen for a different list size.
 
-**A lookup over current masters is one table of tokens.** `mastering/lookups.py` builds `mastering_lookup` after a
-load from the masters that changed: one row (token, master id) per name word, detail key and cross-reference, each
-token the digest of what it finds under the pin of the configuration (`master_search` and `detail_lookups` in the
-engine catalog). A changed configuration starts the build again from the first file, and a reader refuses until it is
-built. A new lookup adds its tokens there, never a table or index of its own.
+**Build a derived table only for a named reader.** Before a load or its finish builds one, name what reads it, and read the
+store's own statistics to see that it does. A table no load, view or question reads costs every load its time and its space.
+A master is found by name through AutoOntology and by identifier through `mastering_identifier`.
 
 **A merge keeps an index only after the owner has built it.** An index with no
 coverage row is not built, at any generation: the merge writes nothing for it

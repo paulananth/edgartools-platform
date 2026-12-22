@@ -6,7 +6,7 @@ import json
 from collections import defaultdict
 from contextlib import contextmanager
 
-from bezalel.mastering import links as link_builder, lookups, merge, reads
+from bezalel.mastering import links as link_builder, merge, reads
 from bezalel.mastering.store import open_store
 from bezalel.mdm.identifier_types import TYPES
 from bezalel.rules import files
@@ -58,13 +58,6 @@ def reviews(engine) -> list[str]:
     """The reason of each open review."""
     with opened(engine) as store:
         return [reason for reason, in store.rows("select reason from mastering_review where open_review=1")]
-
-
-def cross_referencing(engine, namespace: str, value: str) -> list[str]:
-    """The masters whose records carry the cross reference, once the lookups are built."""
-    with opened(engine) as store:
-        lookups.build(store)
-        return lookups.cross_referencing(store, namespace, value)
 
 
 def link_run(engine, policy: dict | None = None, as_of: str = "2026-12-31T00:00:00+00:00", last: list[dict] | None = None):

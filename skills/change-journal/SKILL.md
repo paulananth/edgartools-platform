@@ -79,7 +79,7 @@ those files under, and nothing else.
 | The Dataset Contract it prepares, with its quality rules | The contract's words; the owner and the certification |
 | The shape, key, load mode and checks of each table it lands | A table's words, sensitivity, links and indexes; a derived table (registering its build names what it rebuilds) |
 | Its dataset's matching rules, and the sources ranked above it | A source ranked below it; a kind's version label |
-| For a target that merges: the engine settings a merge reads | Those settings, for a target that only lands; the lookups over finished masters |
+| For a target that merges: the engine settings a merge reads | Those settings, for a target that only lands; the fields a shown name is read from |
 | Each reference pin and identifier type those name; run facts and files | A pin or a type none of them names |
 
 Build it from the objects the run holds, never from a folder: a folder also

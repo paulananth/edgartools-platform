@@ -1,6 +1,6 @@
 """CLI subcommand: `bezalel mdm ...`, MDM only.
 
-Commands: init, prepare-capture, build-lookups and steward split.
+Commands: init, prepare-capture and steward split.
 """
 from __future__ import annotations
 
@@ -39,9 +39,6 @@ def register_mdm_subparser(subparsers: argparse._SubParsersAction) -> None:
                          help="Leave derived tables for `silver derive`, run once after the loads")
     capture.set_defaults(handler=_logged_handler("prepare-capture", _command("prepare_capture")))
 
-    lookups = mdm_sub.add_parser("build-lookups", help="Bring the name, detail and cross-reference lookups "
-                                 "up to the last load; a stopped build resumes")
-    lookups.set_defaults(handler=_logged_handler("build-lookups", _command("build_lookups")))
     steward = mdm_sub.add_parser("steward", help="Steward decisions on master data")
     steward_sub = steward.add_subparsers(dest="steward_command", required=True)
     split = steward_sub.add_parser("split", help="Split a consolidation a matching rule made: both masters return and "
