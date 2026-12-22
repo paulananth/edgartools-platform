@@ -325,12 +325,12 @@ read-only on the store, with the rule's exact tests:
    evidence. The outcomes add up to the records read.
 3. **Read a random sample of names from each outcome** before giving the operator the choice. A count cannot show
    that two masters are two companies; their names can.
-4. **An identifier a filer quotes is evidence, not proof.** A trust files its sponsor's LEI, so the LEI finds the
+4. **An identifier a filer quotes is evidence, never enough to merge alone.** A trust files its sponsor's LEI, so the LEI finds the
    wrong company. Ask for a second, independent agreement such as the name.
 5. **Check what else the other master holds.** The issuer's record may itself sit on the wrong master, by such a
    quoted value: a merge would then spread the error. Compare with the names of that master's other records too, and
    expect a harmless difference in spelling (`Ltd` and `Limited`, a state suffix).
-6. **Put every disagreement in front of a data steward**, and never merge across two values of an identifier that takes one.
+6. **Send each pair of records that disagree to a data steward**, since the rule itself is the operator's choice, and never merge across two values of an identifier that takes one.
 
 A rule that asks whether two records state the same time compares them as
 instants, never as text: the Stage stores a record's `effective_at` in UTC
