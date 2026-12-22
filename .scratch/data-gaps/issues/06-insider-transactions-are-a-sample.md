@@ -21,5 +21,8 @@ The filing list names 3,302,896 insider filings; 5,614 have their positions and 
   over three minutes, 7 on a listed filing the SEC has no file for (each asked again the next day: 27 answered, 7 gave 404). A failed filing is
   asked again after the others; a missing one is counted, as every other filing source does (`test_one_stuck_filing_does_not_stop_its_day.py`:
   4 of 5 failed first, `ValueError: A named document has no response body` and `Unanswered`)
+- [x] An empty answer leaves its day open (2026-12-22 13:06 ET). It was counted as a filing the SEC does not have, and the day ended complete without it. It is
+  asked again after the others, as a failed one is (`test_one_stuck_filing_does_not_stop_its_day.py`: 2 of 7 failed first, on the filing
+  left out and on `'missing': 1` where the day should stay open)
 - [ ] The 34 days are captured again
 - [ ] Learning → skill

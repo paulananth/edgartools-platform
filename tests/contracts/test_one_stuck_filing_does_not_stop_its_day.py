@@ -77,3 +77,16 @@ def test_a_filing_the_provider_has_no_file_for_is_counted_and_the_day_goes_on(tm
     done, held, _ = day_of(tmp_path, monkeypatch, {NAMES[1]: [None]})
     assert held == [NAMES[0], *NAMES[2:]]
     assert (done["units"], done["files"], done["missing"]) == (8, 7, 1)
+
+
+def test_an_empty_answer_is_asked_again_and_never_counted_as_a_filing_the_provider_does_not_have(tmp_path, monkeypatch):
+    done, held, asked = day_of(tmp_path, monkeypatch, {NAMES[1]: [b"", b"<filing/>"]})
+    assert held == NAMES
+    assert asked == [*NAMES, NAMES[1]]
+    assert done["missing"] == 0
+
+
+def test_a_filing_still_empty_when_asked_again_leaves_the_day_incomplete(tmp_path, monkeypatch):
+    done, _, asked = day_of(tmp_path, monkeypatch, {NAMES[1]: [b""]})
+    assert done is None
+    assert asked == [*NAMES, NAMES[1]]
