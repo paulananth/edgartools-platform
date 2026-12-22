@@ -29,16 +29,17 @@ def in_page(html):
     return json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)[1])
 
 
-def test_every_graded_run_is_read_oldest_first_and_other_files_are_named(tmp_path):
+def test_every_run_of_business_questions_is_read_oldest_first_and_other_files_are_named(tmp_path):
     (tmp_path / "declared").mkdir()
-    for name, at in (("probe-0.json", T), ("declared/answers-1.json", T - timedelta(hours=1))):
+    for name, at in (("answers-2.json", T), ("declared/answers-1.json", T - timedelta(hours=1))):
         (tmp_path / name).write_text(json.dumps([graded()]))
         os.utime(tmp_path / name, (at.timestamp(), at.timestamp()))
+    (tmp_path / "probe-0.json").write_text(json.dumps([graded() | {"kind": "rows"}]))
     (tmp_path / "broken.json").write_text("[{")
     (tmp_path / "other.json").write_text('[{"name": "x"}]')
     found, other = dashboard.runs(tmp_path)
-    assert [(run["name"], run["written"]) for run in found] == [("declared/answers-1", T - timedelta(hours=1)), ("probe-0", T)]
-    assert other == ["broken.json", "other.json"]
+    assert [(run["name"], run["written"]) for run in found] == [("declared/answers-1", T - timedelta(hours=1)), ("answers-2", T)]
+    assert other == ["broken.json", "other.json", "probe-0.json"]
 
 
 def test_a_question_has_the_cost_of_its_own_run_only():

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""One private web page of the graded question runs: each run's verdicts, and each question's answer beside the rows the store gave.
+"""One private web page of the graded business questions: each run's verdicts, and each question with AutoOntology's answer and the right rows.
 
 Run from a checkout with the rules assembled:
   PYTHONPATH=. uv run --extra mdm python <this file> <the private folder of runs> [--auto-env <AutoOntology's .env>]
 
 Reads every file `ask_questions.py --out` wrote under the folder and writes `dashboard.html` there, readable by its owner only. The page
 holds data and needs no server; a masked identifier is masked in it. With --auto-env each question has its model calls and cost
-(`question_cost.py`, model-gateway). It asks AutoOntology nothing.
+(`question_cost.py`, model-gateway). It asks AutoOntology nothing. A run of probe questions, which test the context, is left out.
 """
 from __future__ import annotations
 
@@ -26,14 +26,15 @@ SLACK = timedelta(minutes=1)  # between a run's last answer and its file
 
 
 def runs(folder):
-    """([each run, oldest first], [the files that hold none]). A run is a list of graded questions; its time is its file's."""
+    """([each run of business questions, oldest first], [the other files]). A run is a list of graded questions, and its time is its file's; only a
+    probe question has a kind."""
     found, other = [], []
     for path in sorted(folder.rglob("*.json")):
         try:
             results = json.loads(path.read_text())
         except ValueError:
             results = None
-        if isinstance(results, list) and results and all(isinstance(each, dict) and "verdict" in each for each in results):
+        if isinstance(results, list) and results and all(isinstance(each, dict) and "verdict" in each and not each.get("kind") for each in results):
             found.append({"name": str(path.relative_to(folder).with_suffix("")), "results": results,
                           "written": datetime.fromtimestamp(path.stat().st_mtime, question_cost.ET)})
         else:
@@ -69,7 +70,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     found, other = runs(args.folder)
     if not found:
-        sys.exit(f"No graded run under {args.folder}")
+        sys.exit(f"No graded run of business questions under {args.folder}")
     if args.auto_env:
         add_costs(found, question_cost.costed(args.auto_env, found[0]["written"].date() - timedelta(days=1))[0])
     out = args.folder / "dashboard.html"
@@ -77,7 +78,7 @@ def main(argv=None):
     results = [each for run in found for each in run["results"]]
     print(f"{out}: {len(found)} runs, {len(results)} questions, {sum('cost' in each for each in results)} with their model calls")
     if other:
-        print(f"Not a graded run, left out: {', '.join(other)}")
+        print(f"Not a run of business questions, left out: {', '.join(other)}")
     return 0
 
 

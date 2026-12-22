@@ -70,9 +70,9 @@ a change to the semantic views, and report the two counts side by side. A count 
 ## See the runs
 
 Every graded run, declared or probe, is its own dated file under the private folder, so keep one folder for all of them.
-`scripts/question_dashboard.py <private folder> [--auto-env <AutoOntology's .env>]` makes one page of them, `dashboard.html` in that
-folder: each run's verdicts, and each question's expected rows beside AutoOntology's, with its query, times and cost. Run it again
-after a run. The page holds data: open it on this machine and never publish or commit it. A question has a price only when it was
+`scripts/question_dashboard.py <private folder> [--auto-env <AutoOntology's .env>]` makes one page of the business questions'
+runs, `dashboard.html` in that folder: each run's verdicts, and each question with its answer, the expected rows, its query, times and
+cost. It leaves out probe runs. Run it again after a run. The page holds data: open it on this machine and never publish or commit it. A question has a price only when it was
 asked alone, so grade with `--at-once 1` when the cost matters.
 
 ## Enrich the context with probe questions
