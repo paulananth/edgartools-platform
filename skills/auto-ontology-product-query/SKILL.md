@@ -67,6 +67,38 @@ a change to the semantic views, and report the two counts side by side. A count 
 | silent on coverage | The rows are right and the answer does not say the data is partial |
 | no answer | A question the data can answer got no query, or a declining one gave no reason: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |
 
+**Declare a question that can be graded.** A wrong verdict is as often the question's fault as the model's:
+
+- **One reading.** Name the unit ("in percent"), the sign (ask for "the net income" of a loss, not "the loss"), what a ranking is
+  by, the first and last period of a run of years, and what a missing value does ("of those that reported both in all three years").
+- **One row for each thing.** Say "each fund once, from its latest filed report" where a report can be amended or filed twice, and
+  write the SQL so: an amendment holds its fund again at the same date.
+- **Read the right rows as a person in that business would** before declaring them. A total a small company cannot have, or a
+  margin near zero at a large one, is wrong data: trace it to its filing first, since a question is never graded on a wrong figure.
+- **Each date means what its column holds**: read the column's lowest and highest beside a neighbouring date before naming it in a question. A
+  period can be the quarter a report was filed in, not the one it covers.
+- **No tie at the cut-off, and an answer in seconds:** run the SQL with one row more, and rewrite it when it is slow.
+
+**Keep a run fair.** From its first question to its last, change no data, rule or question, and run no heavy query on the store: a figure that
+moves or a query that times out reads as a wrong answer. A question reworded or an answer key corrected since the last run is no gain of
+the model's: count those apart when two runs are compared.
+
+**Fix a miss at its cause.** Set the expected rows, the answer's rows and its query side by side, and group the misses before changing anything:
+
+| The answer's query | Fix |
+|---|---|
+| Asks another reading of the question | The question's words |
+| Is right, and the declared SQL is not | The SQL |
+| Is right, and the verdict is wrong | The grader, with a failing test |
+| Lacks a rule every answer keeps (names, codes, rows with no name) | The model's instructions |
+| Lacks a rule of one domain (amended reports, the right table) | That domain's instructions |
+| Breaks a rule that is declared | First prove the rule reaches the model whole ([Saved is not shown](../auto-ontology/SKILL.md#lessons)), then its words |
+| Was cut off by a time limit | The view, index or worked query it reads |
+| Is right, on a figure no reader would believe | The rule or load that made the figure |
+
+Then ask every question again, not only the misses: a rule that mends one can break another. Move `REASONING` to the larger model only for the misses left: `--missed <the run's answers file>` asks
+those, and any question worded since, alone.
+
 ## See the runs
 
 Every graded run, declared or probe, is its own dated file under the private folder, so keep one folder for all of them.

@@ -1,4 +1,5 @@
 """AutoOntology's answer is graded against the rows the store gives for the same question."""
+import datetime
 import http.client
 import importlib.util
 import json
@@ -35,6 +36,9 @@ def answered(rows, sql="SELECT 1", text="Two wards."):
     ([(Decimal(1000),)], [{"n": 1001}], "wrong"),  # nor a count that a sum gave
     ([(Decimal("1000.5"),), (Decimal("999.7"),)], [{"n": 999.7}, {"n": 1000.5}], "right"),  # each is near both; the order of the answer does not matter
     ([(None,)], [{"n": 5}], "wrong"),
+    ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-31T00:00:00.000", "n": 4}], "right"),  # a day may carry midnight
+    ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-30T00:00:00.000", "n": 4}], "wrong"),
+    ([(datetime.date(2026, 3, 31), 4)], [{"day": "2026-03-31T09:30:00", "n": 4}], "wrong"),  # another time is no day
     ([], [], "right"),
     ([], [{"n": 5}], "wrong"),
 ])
@@ -52,6 +56,11 @@ def test_a_question_the_store_cannot_answer_is_right_only_when_it_declines_and_s
     assert asking.verdict(DECLINES, None, asking.answer_of(answered(None, sql="", text="There is no forecast in the data."))) == "right"
     assert asking.verdict(DECLINES, None, asking.answer_of(answered(None, sql="", text=FALLBACK))) == "no answer"
     assert asking.verdict(DECLINES, None, asking.answer_of(answered([{"price": 5}]))) == "wrong"
+
+
+def test_a_word_typed_with_a_curly_apostrophe_is_the_same_word():
+    question = {"declines": True, "says": ["can't determine"]}
+    assert asking.verdict(question, None, asking.answer_of(answered(None, sql="", text="I can\u2019t determine that."))) == "right"
 
 
 @pytest.mark.parametrize("rows", [[], [{"total": None}]])
@@ -153,3 +162,11 @@ class Refused(Exception):
 def test_a_question_no_answer_came_to_gives_the_reason_there_is(capsys, reply, said):
     assert asking.answers(Site(reply), Refused, SimpleNamespace(ask=["How many wards?"], at_once=1)) == 1
     assert capsys.readouterr().out == f"## How many wards?\n{said}\n\n"
+
+
+def test_the_questions_a_run_missed_are_those_not_right_in_it_and_those_worded_since(tmp_path):
+    run = tmp_path / "answers-1.json"
+    run.write_text(json.dumps([{"question": "How many wards?", "verdict": "right"}, {"question": "How many beds?", "verdict": "wrong"},
+                               {"question": "Who is on call?", "verdict": "no answer"}]))
+    declared = [{"question": each} for each in ("How many wards?", "How many beds?", "Who is on call?", "How many nurses?")]
+    assert [each["question"] for each in asking.missed(declared, run)] == ["How many beds?", "Who is on call?", "How many nurses?"]

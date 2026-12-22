@@ -304,3 +304,12 @@ def test_a_stalled_check_ends_by_itself_inside_the_container(tmp_path):
         (tmp_path / f"{module}.py").write_text(text)
     ended = subprocess.run([sys.executable, "-c", embedding.CONTAINER_CHECK, "1"], env={**os.environ, "PYTHONPATH": str(tmp_path)}, timeout=10)
     assert ended.returncode == -signal.SIGALRM
+
+
+@pytest.mark.parametrize("pid, told", [(4321, True), (None, False)])
+def test_a_model_written_while_the_gateway_runs_says_the_gateway_must_start_again(tmp_path, monkeypatch, capsys, pid, told):
+    for name, value in {"HOME": tmp_path, "ENV": tmp_path / "gateway.env", "CONFIG": tmp_path / "config.yaml",
+                        "GATEWAY": argparse.Namespace(running=lambda: pid)}.items():
+        monkeypatch.setattr(gateway, name, value)
+    gateway.init(argparse.Namespace(role=[("REASONING", "chatgpt/larger-model")], app_env=None, endpoint=""))
+    assert ("RESTART:" in capsys.readouterr().out) is told
