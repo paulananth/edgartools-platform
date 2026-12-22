@@ -520,8 +520,8 @@ These configure the platform around the expression engine:
   `source.read → source.combine → mdm.prepare → mastering.merge`, with Silver
   steps where required. Profiles/check names must exist in this build.
 - **Source inputs:** receipt hashes, context and lookup receipts bind the exact
-  evidence. Processing identity determines whether the Change Journal recognizes
-  an unchanged input. A changed rule can require processing again.
+  evidence. The Change Journal recognizes an unchanged input by its source, target,
+  key and content. A changed rule reaches it only through a forced load.
 - **Silver specifications:** declare table grain, key, exact types, master-link
   lookups and checks. They do not create MDM matching authority.
 - **Reference pins:** select immutable published RDM code-set versions used by

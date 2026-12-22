@@ -124,7 +124,7 @@ from copies in the log.
   pending, the owner recovers the exact committed event; a matching receipt
   is reused and no business work is repeated. A not-yet-delivered intent
   still needs append and readback through that same owner.
-- **Invalidate:** A different file hash or processing identity reopens only
+- **Invalidate:** A different file hash, or a forced run under another processing identity, reopens only
   the affected processed-file claim and its dependent handoff. The loader
   evaluates the new key; the original receipt remains valid for its own
   scope. A new event or destination is not a retry of the original.
@@ -149,9 +149,9 @@ producer branches to the Journal. Record three independent results:
    receipt with the original ID, canonical hash, content and recording time.
    Different content under the same producer and key must leave it intact.
 2. **Different processing.** Prepare matching captured inputs against recorded
-   keys, then change only the processing identity without forcing the load.
-   Verify the unchanged delivery selects no work and the changed identity
-   selects the expected keys. Read back the original receipts unchanged.
+   keys, then change only the processing identity. Verify neither delivery
+   selects work, a new file and another target select the expected keys, and a
+   forced load selects every one. Read back the original receipts unchanged.
    Selection is not proof of execution or a destination effect.
 3. **Delivery-only recovery.** Stop a committed producer intent before its
    delivery is acknowledged. Read back the pending intent and stored business
@@ -163,10 +163,9 @@ producer branches to the Journal. Record three independent results:
 
 ## Which files a run processes
 
-A run processes only the files its source has not processed under the same
-**processing identity**: the digest of what the run's target reads them
-under ([what it holds](SKILL.md#skipping-and-forcing)). A change to any of it
-processes that target's files again, and no other target's. The unit is a
+A run processes only the files its target has not processed, under whatever rules
+([what a record holds](SKILL.md#skipping-and-forcing)). A changed rule reaches
+the files already processed only through a forced run. The unit is a
 whole file, never a field or a record inside one (a reader finds record-level
 change by pulling the masters changed after its checkpoint).
 
@@ -182,7 +181,10 @@ change by pulling the masters changed after its checkpoint).
   key>`, its time the run's own (a retry appends the same event). Its verifier
   reads every event back.
 - A manifest writer asks `journal.found(producer, keys)` (up to 10,000 keys,
-  each joined on the unique `(producer, event_key)` index) and names only the
+  each joined on the unique `(producer, event_key)` index) under the present
+  identity. For files still left it reads the source's other identities
+  (`journal.key_prefixes`, with a run of each), keeps its own target's by
+  Bookkeeping's record of those runs, and asks under them too. It names only the
   files without an event; when none is left it starts no run.
 - `--all` names every file; its events say `forced: yes`.
 

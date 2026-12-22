@@ -301,9 +301,11 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
 
 **Loads**
 - Initial and daily runs enumerate the entire available source delivery
-  (operator: "always load everything from source"). The Change Journal skips
-  files already processed with the same source, key, content hash and processing
-  identity. Changed rules or relevant shared inputs also require reprocessing.
+  (operator: "always load everything from source"), and load only its new files
+  (operator, 2026-12-22: "skip and load only the new files"): the Change Journal
+  skips a file the same source and target processed with the same key and content
+  hash, under whatever rules. A changed rule reaches files already loaded only
+  through a forced load of the subpipelines it names.
 - Leave `--all` off for normal runs; use it only for an explicit forced replay
   (force publish: `load --force`, which ignores the Change Journal and processes
   the source again). Provider access retains its existing authorization.

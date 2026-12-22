@@ -149,6 +149,10 @@ class ChangeJournal:
         bezalel_control.prepare_journal_read(canonical({"operation":"found", "producer":producer, "keys":event_keys}))
         return storage.found_events(self.engine, producer, event_keys)
 
+    def key_prefixes(self, producer: str, source: str, event_type: str, length: int) -> dict[str, str]:
+        from . import storage
+        return storage.key_prefixes(self.engine, producer, source, event_type, length)
+
     def list(self, *, source: str | None = None, feed: str | None = None,
              run_id: str | None = None, limit: int = 100, after: int = 0) -> list[dict]:
         import bezalel_control

@@ -379,7 +379,7 @@ def write_manifest(
         rules_of, source_policy_digest(whole, dataset or ""),
         [*shared, *changed_files.read_inputs(rules_of, whole, CATALOG, dataset or "",
                                                types=rules_files.identifiers())])
-    fresh = set(changed_files.select(source, processing, files, force=force, ledger=journal))
+    fresh = set(changed_files.select(source, target, processing, files, force=force, ledger=journal))
     listed = len(keys)
     keys = [key for key in keys if key in fresh or any(o in fresh for o, _ in paired[key])]
     keys = [key for key in sorted({*keys, *(always if keys else ())})]

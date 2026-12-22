@@ -73,8 +73,8 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
 - **Diagnose a failed run from stored records only when needed.** Use the
   [reader duty](../data-platform/CONNECTIONS.md#database-connections-and-duties)
   for source-scoped shapes and counts, with a 60-second statement limit;
-  never return record values. A first run under changed rules may reprocess the
-  source, so unchanged-rerun evidence belongs to the rules it ran under.
+  never return record values. A run under changed rules loads new files only;
+  the files already loaded keep what the rules they ran under gave them until a forced load.
 - **Nothing else runs beside a load.** One load at a time (Step Functions' own record; no lock file). Never start `load_jobs.py` on the Mac
   beside the worker. A plan or smoke run before a load repeats readiness and is skipped.
 

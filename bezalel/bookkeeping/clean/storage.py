@@ -253,6 +253,18 @@ def pending_events(engine, run_id, limit):
         return rows(conn, statement)
 
 
+def targets(engine, run_ids):
+    """{run id: the target it ran}, for each of the runs held."""
+    table = tables(engine.dialect.name)["pipeline_run"]
+    found, wanted = {}, sorted(run_ids)
+    with engine.connect() as conn:
+        for start in range(0, len(wanted), 400):
+            held = rows(conn, select(table.c.run_id, json_text(engine, table.c.submission, "target").label("target")
+                                     ).where(table.c.run_id.in_(wanted[start:start + 400])))
+            found.update((str(row["run_id"]), row["target"]) for row in held)
+    return found
+
+
 def runs(engine, limit, *, state=None):
     table = tables(engine.dialect.name)["pipeline_run"]
     statement = select(*(table.c[key] for key in

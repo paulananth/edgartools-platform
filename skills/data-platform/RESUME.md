@@ -40,7 +40,7 @@ repository, hashes and counts, never an address, a login or a data value.
 
 **Unchanged inputs repeat nothing.** A completed phase whose fields are all reused is not run again, its artifacts are
 handed on as they are, and a stopped load is resumed by running the same `bezalel load` again: the Change
-Journal skips each file already processed with the same source, key, content hash and processing identity.
+Journal skips each file the same source and target already processed with the same key and content hash.
 
 **Changed inputs reuse no proof.** A reopened phase's earlier artifacts stay where they are, marked reopened in the
 record with the field that reopened them; nothing is deleted and no pinned version is silently repinned

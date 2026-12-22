@@ -252,12 +252,9 @@ What it does, in order:
    preparation (even with every document loaded), or a bundle of new documents. With none, nothing is checked; a refusal stops every bundle. `--bundles N` loads N bundles at once. Each is its own run,
    because bundles of one target are one wave, not a
    queue, and on PostgreSQL their silver rows merge by key side by side (a snapshot takes the whole table). A bundle that stops does not stop the others. Once `--minutes`
-   has passed no new bundle starts, and every stop is named at the end. The Change Journal leaves out documents already loaded under
-   these rules. Already-loaded documents are counted and skipped, and an
-   unchanged rerun starts no work. "These rules" are the source's own rules and the part of the merge policy that
-   acts on it (its rules, their identifier contracts, the kind's field defaults), so a rule of another source does
-   not load its documents again. If a bundle says `512 of 512 documents to load` when you expected `already loaded`,
-   something in that slice changed: find what before the load spends hours.
+   has passed no new bundle starts, and every stop is named at the end. The Change Journal leaves out documents
+   this source and target already loaded, under whatever rules: they are counted and skipped, and an unchanged rerun starts no
+   work. A changed rule reaches them only through a forced load of the subpipelines its ticket names.
    **Force publish** (`load --force`) is the explicit exception: it ignores the Change Journal and processes every
    document of the source again, as a new publication of the capture run (`<run>+force-<time>`); the journal records
    it as forced. Use it only for the operator-authorized rebuild scope, never for a daily run.

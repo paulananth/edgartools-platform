@@ -19,5 +19,9 @@ class MemoryJournal:
         found = self.events.get((producer, event_key))
         return None if found is None else {"event": found}
 
+    def key_prefixes(self, producer: str, source: str, event_type: str, length: int) -> dict[str, str]:
+        return {key[:length]: value["run_id"] for (made_by, key), value in self.events.items()
+                if made_by == producer and value["source"] == source and value["event_type"] == event_type}
+
     def found(self, producer: str, event_keys: list[str]) -> set[str]:
         return {key for key in event_keys if (producer, key) in self.events}

@@ -31,10 +31,10 @@ def test_the_worker_records_each_file_once_and_its_verifier_reads_them_back(data
     assert journal_record.execute(task, store) == first  # a retry appends the same events
     assert journal_record.check({**task, "candidate": first}, store) == ({journal_record.CHECK: True}, [])
     pairs = [(f["key"], f["sha256"]) for f in FILES]
-    assert changed_files.unprocessed(databases.ledger, source, "i" * 64, pairs) == []
-    assert changed_files.unprocessed(databases.ledger, source, "j" * 64, pairs) == [f["key"] for f in FILES]
+    assert changed_files.unprocessed(databases.ledger, source, ["i" * 64], pairs) == []
+    assert changed_files.unprocessed(databases.ledger, source, ["j" * 64], pairs) == [f["key"] for f in FILES]
     changed = [(FILES[0]["key"], "9" * 64), pairs[1]]
-    assert changed_files.unprocessed(databases.ledger, source, "i" * 64, changed) == [FILES[0]["key"]]
+    assert changed_files.unprocessed(databases.ledger, source, ["i" * 64], changed) == [FILES[0]["key"]]
 
 
 def test_the_verifier_refuses_receipts_that_do_not_match_the_files(databases, tmp_path, monkeypatch):  # noqa: F811

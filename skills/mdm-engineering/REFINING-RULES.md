@@ -375,8 +375,9 @@ A test that merges runs a policy with every kind it loads: each kind has its
 through `register_policy`, which checks it. A policy handed straight to the
 merge skips that check and passes where the real load refuses.
 
-When a revision changes the applicable processing identity, prior Journal
-receipts do not skip files under that identity. Keep earlier run pins and
+A load under a revised rule takes new files only. Name in the ticket the targets
+whose loaded files need the revision and what a forced load of them takes; until
+it runs, those files keep what the earlier rules gave them. Keep earlier run pins and
 proof with their original version. Before any separately authorized hosted
 run, qualify the changed path on pinned captured records and count
 refusals; route a failure that cannot be located without exposing values

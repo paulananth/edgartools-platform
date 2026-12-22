@@ -11,7 +11,7 @@ Part of the `data-operations` skill: [SKILL.md](SKILL.md) says when to read this
    independent ready sources proceed when another source is delayed; hold only
    genuinely dependent work. Never start acquisition to resolve a missing delivery.
 2. **Changes.** Compare with the last verified inventory and consult the Change
-   Journal under the actual processing identity. Distinguish new bytes, changed
+   Journal for the same source and target. Distinguish new bytes, changed
    rules/shared inputs, suspected renames and schema drift using the Edgar Intelligence daily-run runbook. Route
    new feeds to [data-onboarding](../data-onboarding/SKILL.md), shape/meaning changes
    to [data-profiling](../data-profiling/SKILL.md), and existing rule changes to
