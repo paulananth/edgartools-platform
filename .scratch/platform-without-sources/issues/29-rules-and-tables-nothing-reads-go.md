@@ -1,7 +1,7 @@
 # Rules and tables nothing reads go
 
 Type: task
-Status: resolved
+Status: open
 Owner: claude
 Blocked by: 28
 
@@ -22,8 +22,9 @@ What is built, stored or kept in the rules and read by nothing, and how does it 
   real targets against `main` (2026-12-22 11:55 ET)
 - [x] On the hosted store, with no load running: the two lookup tables dropped by `mdm init` in 3 s, as the deployment login (2026-12-22 12:11 ET).
   Read back: the other 11 mastering tables hold the rows they held; the database went from 104.2 GB to 94.3 GB
-- [x] Rules files no target, product code or test names removed (2026-12-22 12:21 ET): eight, all GLEIF's (`level1-fields`, `level1-xml`, `relationships-*`,
-  `reporting-exceptions-*`), 987 lines, found by searching every tracked file for each file's name. 845 contract and architecture tests pass,
-  and none of the 122 targets' identities moves, so no file is read again. The GLEIF reporting exceptions stay captured and not loaded
+- [ ] The GLEIF publication proof goes whole: `attest_publication` and `bezalel/mdm/publication.py`, its two qualification scripts, their
+  tests, `publication.yaml` and the eight readings only they use (`level1-fields`, `level1-xml`, `relationships-*`,
+  `reporting-exceptions-*`, 987 lines). No load calls it (its callers searched, 2026-12-22): only tests and those scripts do. The
+  files alone cannot go: the code builds their names, and 44 engine tests fail without them (found in review)
 - [x] Learning → skill: mdm-engineering, "Build a derived table only for a named reader", with what reads the rules (operator, 2026-12-22:
   "Only the source extract and merge process needs to read the" rules) (2026-12-22 12:21 ET)

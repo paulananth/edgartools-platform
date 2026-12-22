@@ -272,8 +272,9 @@ prepared statement whose plan was chosen for a different list size.
 
 **Build a derived table only for a named reader.** Before a load or its finish builds one, name what reads it, and read the
 store's own statistics to see that it does. A table no load, view or question reads costs every load its time and its space.
-A master is found by name through AutoOntology and by identifier through `mastering_identifier`. The rules are the same: the source
-extract and the merge read them, each only its own source's, and a rules file neither they nor a table's definition names is deleted.
+A master is found by name through AutoOntology and by identifier through `mastering_identifier`. The rules are the same: only the
+source extract and the merge read them. Code builds a rules file's name as it runs (`<member>-<format>.yaml`), so a search for the
+name does not show it unread: take it away and run every test CI runs.
 
 **A merge keeps an index only after the owner has built it.** An index with no
 coverage row is not built, at any generation: the merge writes nothing for it
