@@ -14,6 +14,7 @@ from bezalel.mdm.activation import activated
 from bezalel.mdm import matching
 from bezalel.mdm.evidence import PROFILE_KINDS
 from bezalel.mdm.identifier_types import COMPARISONS
+from bezalel.mdm.primitives import prepare_matching_value
 from bezalel.mdm.store import identifier_values
 from bezalel.rules.source_engine import (
     current_record_views,
@@ -311,7 +312,9 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
     try:
         store.take_lock(settings.kind)
         refuse_if_split(store, verdict["target"], keep, gone)
-        records = [json.loads(body) for _, _, body in store.split(keep, gone)]
+        rows = [(subject, entity, json.loads(body)) for subject, entity, body in store.split(keep, gone)]
+        store.rebind(_came_after(store, settings, rows, gone), gone)
+        records = [record for _, _, record in rows]
         store.add_decision(verdict, keep, gone)
         counts = _merge(store, settings, records, file_key(records, settings), True)
         store.commit()
@@ -319,6 +322,25 @@ def split_merge(store, settings: Settings, keep: str, gone: str, verdict: dict) 
     except BaseException:
         store.rollback()
         raise
+
+
+def _came_after(store, settings: Settings, rows: list[tuple], gone: str) -> list[str]:
+    """The records that joined the merged master by an identifier of the one now returning: they state one that its records
+    state, and none that a record staying behind states. A record that names both stays."""
+    contracts = ((settings.policy.get("kinds") or {}).get(settings.kind) or {}).get("identifiers") or {}
+    withheld = store.withheld(sorted({subject for subject, _, _ in rows}))
+    stated = defaultdict(set)
+    for subject, _, record in rows:
+        gave_way = {(w["namespace"], w["raw"]) for w in withheld.get(subject, ())}
+        for namespace, values in record["identifiers"].items():
+            form = (contracts.get(namespace) or {}).get("normalizer")
+            stated[subject] |= {(namespace, prepare_matching_value(form, v) if form else v) for v in identifier_values(values)
+                                if (namespace, v) not in gave_way}
+    returned = {subject for subject, entity, _ in rows if entity == gone}
+    theirs = set().union(*(stated[s] for s in returned))
+    stay = {s for s in stated if s not in returned and not stated[s] & theirs}
+    kept = set().union(*(stated[s] for s in stay))
+    return sorted(s for s in stated if s not in returned | stay and not stated[s] & kept) if stay else []
 
 
 def _merge(store, settings: Settings, records: list[dict], key: str, again: bool, arrived: set | None = None) -> dict:

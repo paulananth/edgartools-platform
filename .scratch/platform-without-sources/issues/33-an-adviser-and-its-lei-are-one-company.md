@@ -43,12 +43,15 @@ lists several CIKs lends none, as its reading does:
 | | Companies | Two of one CIK, CRD, LEI or BD number | Reviews |
 |---|---|---|---|
 | Before | 6,688 | 0 | 0 |
-| After: 2,409 merged | 4,279 | 0 | 297 |
-| Read again | 4,279 | 0 | 297 |
+| After: 2,387 merged | 4,301 | 0 | 325 |
+| Read again | 4,301 | 0 | 325 |
+
+29 filings agree by LEI and name while another record of the adviser's own Company carries another name. Some are one firm spelled two
+ways; others sit on another firm's Company, because the filing lists that firm's CIK (a law firm, a fund, a sister company).
 
 ## Parts
 
-- [x] The rule `iapd-adv-lei-and-name`, family `quoted_identifier`, and its step (`bezalel/mastering/quoted.py`): 12 tests on PostgreSQL and
+- [x] The rule `iapd-adv-lei-and-name`, family `quoted_identifier`, and its step (`bezalel/mastering/quoted.py`): 19 tests on PostgreSQL and
   MySQL, among them either arrival order, a trust holding the adviser's LEI, two CIKs, two CRDs, a steward's split, and advisers loaded
   before the rule (2026-12-22 14:21 ET)
 - [x] A record dated after the load's own time decides nothing yet: found by the replay (`KeyError`), then its own test (2026-12-22 14:21 ET)
@@ -63,5 +66,10 @@ lists several CIKs lends none, as its reading does:
 - [ ] ~~A new trust that files an adviser's LEI joins the Company holding it when that Company has no CIK (rule `nport-registrant-lei`)~~
   deferred to ticket 34: it is so without this rule, and the Company now carries the adviser's CRD too
 - [x] The workbook states the rule's conditions and what happens otherwise in words (Standards review): read back from `company.xlsx` (2026-12-22 14:26 ET)
+- [x] Correctness review, each fault with a test that failed first: a merge into an alias an earlier merge left; an LEI a filing no longer
+  states; a review left open after its two Companies became one; an adviser stating two LEIs, decided by reading order; a review between
+  Companies with two LEIs; an adviser on another firm's Company (2026-12-22 14:38 ET)
+- [x] A steward's split returns the records that joined after the merge by the returning Company's identifier (`_came_after`), for every
+  kind: before, one CRD stayed on two Companies (2026-12-22 14:38 ET)
 - [x] Learning → skill: mdm-engineering CROSS-REFERENCE, "A quoted identifier merges two masters only with an agreeing name";
   refining-rules, "Replay the real records" (2026-12-22 14:21 ET)

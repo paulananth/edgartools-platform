@@ -315,6 +315,12 @@ class Store:
         self.cursor.execute("delete from mastering_identifier where entity_id=%s", [keep])
         return self.rows("select subject,entity_id,body from mastering_record where entity_id in (%s,%s)", [keep, gone])
 
+    def rebind(self, subjects, entity: str) -> None:
+        """These records belong to this master as if first bound to it."""
+        for block in blocks(subjects):
+            self.cursor.execute(f"update mastering_record set entity_id=%s,bound_id=%s where subject in ({marks(block)})",
+                                [entity, entity, *block])
+
     def name_pairs(self, role: str, holder_source: str, source: str, holders: list) -> list[tuple]:
         """(candidate, holder) bodies: a waiting candidate with a holder of this file, then a candidate of this file."""
         found = set()

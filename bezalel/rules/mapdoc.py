@@ -347,7 +347,8 @@ def _conditions(items: list[dict], kind: str) -> str:
 
 
 QUOTED_WORDS = ("the record states, as {cross_reference}, the identifier that is the other record's key; and both records have the same "
-                "name ({key}); and the other record's master holds that name in another of its records, where it has any; and no "
+                "name ({key}); and each record's master holds that name in another of its records, where it has any, not counting those "
+                "with the record's own {identifier}; and no "
                 "identifier that takes one value has two. Then the two masters merge")
 QUOTED_OTHERWISE = ("review by a data steward; two values of the stated identifier are two masters, and a pair a steward split stays "
                     "split, both without a review")

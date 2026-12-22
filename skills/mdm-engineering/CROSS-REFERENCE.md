@@ -33,13 +33,15 @@ Registration refuses a cross-reference only on a namespace the dataset
 itself issues (Design 5).
 
 **A quoted identifier merges two masters only with an agreeing name** (`family: quoted_identifier`, `bezalel/mastering/quoted.py`).
-The rule names its `source`, the `cross_reference` it quotes, the `holder_source` whose record key is that identifier, and the
+The rule names its `source`, the `identifier` that source issues, the `cross_reference` it quotes, the `holder_source` whose record key is that identifier, and the
 name normalizer (`key`). Whichever record arrives last, the source's master and the issuer record's master become one when:
 - the two records' names agree in that normalizer;
-- the issuer record's master holds the name in another of its records too, where it has any: that record may sit on the wrong master;
+- each of the two masters holds the name in another of its records too, where it has any: either record may sit on the wrong master
+  (a record under the quoting record's own `identifier` is the same thing, whatever its name, and does not count);
 - no identifier that takes one value (`claim.reverse: 1`) has two between them.
 
-Two values of the quoted identifier are two things, and a pair a steward split stays split. Anything else opens the review
+The step reads each record as it stands, never a value an earlier revision stated. A source's record whose master states two of the
+quoted identifier under its own name, in one file, is evidence for neither: review. Masters holding two values of it are two things, and a pair a steward split stays split. Anything else opens the review
 `possible_same_master`, as does an identifier the record gave way on when no quoted identifier settles it; the record stays on
 its own master meanwhile. A load runs the issuer's subpipeline before the quoting source's (`waits_for`): two merges running
 beside each other do not see each other's new master.

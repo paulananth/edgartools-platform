@@ -142,3 +142,68 @@ def test_advisers_loaded_before_the_rule_become_one_when_read_again_and_a_third_
         assert len(settled) == 1
         merge.merge_file(db, COMPANY, [filing()], again=True)
         assert live(db) == settled and len(db.merges()) == 1
+
+
+def test_a_merge_reaches_the_live_company_whichever_side_an_earlier_merge_kept(database_factory):
+    """GLEIF's Company is the older, so the adviser's became its alias; a later merge joins the Company, not the alias."""
+    with opened(database_factory) as db:
+        sec, second = company(SEC, "0000000118", cik="0000000118"), company(ADV, "f2", NAME, {"adv_lei": LEI}, cik="0000000118")
+        load(db, gleif(), filing(), sec, second)
+        assert one(db, gleif(), filing(), sec, second)
+        (golden,) = live(db).values()
+        assert golden["identifiers"]["cik"] == ["0000000118"] and golden["identifiers"]["lei"] == [LEI]
+
+
+def test_an_lei_a_filing_no_longer_states_merges_nothing(database_factory):
+    for references in ({"adv_lei": OTHER_LEI}, None):
+        with opened(database_factory) as db:
+            load(db, filing(), company(ADV, "f1", "INVENTED ADVISER LP", references, revision=2, crd="117"), gleif())
+            assert len(live(db)) == 2 and open_reviews(db) == []
+
+
+def test_a_split_returns_the_filings_that_came_after_the_merge_to_the_adviser(database_factory):
+    with opened(database_factory) as db:
+        load(db, gleif(), filing(), filing("f2"))
+        ((merge_id, _, _),) = db.merges()
+        steward.split(db, lambda kind: COMPANY, merge_id=merge_id, confirm=True, **WORDS)
+        load(db, filing("f3"))
+        assert one(db, filing(), filing("f2"), filing("f3")) and not one(db, gleif(), filing())
+        assert len(live(db)) == 2 and open_reviews(db) == []
+
+
+def test_a_review_closes_when_another_filing_of_the_adviser_makes_the_two_one(database_factory):
+    """The first filing states no LEI and lists the CIK of the Company GLEIF's record sits on; the second states the LEI."""
+    with opened(database_factory) as db:
+        registrant = company(NPORT_REGISTRANT, "n", cik="0000000118", lei=LEI)
+        first = filing("f1", lei=None, cik="0000000118")
+        load(db, filing("f0", lei=None), registrant, gleif(), first)
+        assert open_reviews(db) == [(first["subject"], REVIEW)]
+        load(db, filing("f2"))
+        assert one(db, gleif(), first) and open_reviews(db) == []
+
+
+def test_an_adviser_whose_filings_state_two_leis_under_its_name_goes_to_review(database_factory):
+    with opened(database_factory) as db:
+        load(db, gleif(), gleif(OTHER_LEI))
+        mine = [filing("f1"), filing("f2", lei=OTHER_LEI)]
+        merge.merge_file(db, COMPANY, mine)
+        assert len(live(db)) == 3
+        assert open_reviews(db) == sorted((m["subject"], REVIEW) for m in mine)
+        merge.merge_file(db, COMPANY, [gleif()], again=True)  # one of the two LEIs read alone settles nothing
+        assert len(live(db)) == 3 and open_reviews(db) == sorted((m["subject"], REVIEW) for m in mine)
+
+
+def test_a_cik_of_a_company_with_another_lei_needs_no_review(database_factory):
+    with opened(database_factory) as db:
+        other = company(NPORT_REGISTRANT, "n", "Invented Other Inc.", cik="0000000118", lei=OTHER_LEI)
+        load(db, gleif(), filing(), other, filing("f2", lei=None, cik="0000000118"))
+        assert len(live(db)) == 2 and open_reviews(db) == []
+
+
+def test_an_adviser_filing_on_a_company_of_another_name_goes_to_review(database_factory):
+    with opened(database_factory) as db:
+        trust = company(NPORT_REGISTRANT, "n", "Invented Funds Trust", cik="0000000118")
+        mine = filing(cik="0000000118")
+        load(db, trust, gleif(), mine)
+        assert one(db, trust, mine) and not one(db, gleif(), mine)
+        assert open_reviews(db) == [(mine["subject"], REVIEW)]

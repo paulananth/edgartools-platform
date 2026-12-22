@@ -477,6 +477,9 @@ def check_quoted_rule(kind: str, rule: dict, kinds: dict) -> None:
         raise Conflict(f"Quoted-identifier rule {rule_id} names its source and the other source that issues the identifier")
     if not isinstance(rule.get("cross_reference"), str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,15}", rule["cross_reference"]):
         raise Conflict(f"Quoted-identifier rule {rule_id} names its cross reference in at most 16 lowercase letters, digits or underscores")
+    contract = ((kinds.get(kind) or {}).get("identifiers") or {}).get(rule.get("identifier")) or {}
+    if rule["source"] not in (contract.get("sources") or ()) or (contract.get("claim") or {}).get("reverse") != 1:
+        raise Conflict(f"Quoted-identifier rule {rule_id} names the identifier its source issues, one to a {kind}")
     if rule.get("key") not in NORMALIZERS or rule["key"] in COMPARISONS or rule.get("when"):
         raise Conflict(f"Quoted-identifier rule {rule_id} compares names by a declared name normalizer and has no other test")
 
