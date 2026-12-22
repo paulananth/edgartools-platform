@@ -29,6 +29,7 @@ The window runs from the first captured date (or `--since`) to the latest date w
 
 An index 404 leaves the date open. An unreadable index, or a document the rule says must exist (`on_missing: stop`),
 stops the capture without completing the date; a document marked `on_missing: skip` is counted and skipped.
+An empty answer is a failure of the server, never a missing document: it is asked again, and still empty it leaves the date open.
 Each completed folder keeps its index and `delivery.json` (observation time and revision). Receipts are written last.
 A completed local folder is then read as its load will read it: the line counts the documents `refused`, and stderr names each.
 
@@ -300,7 +301,7 @@ def documents(rule: dict, fields: dict, get: Callable[[str], "bytes | None"], fe
     for extra in names:
         values = {**fields, **extra, "fetched": fetched}
         body = get(rule["url"].format(**values))
-        yield (rule["into"].format(**values), body) if body else None  # no answer and an empty answer are both missing
+        yield None if body is None else (rule["into"].format(**values), body)
 
 
 DOWN = 3  # a server that fails on this many documents in a row is down, not stuck on one
@@ -475,7 +476,7 @@ def hosts(source: str = DEFAULT_SOURCE) -> list[str]:
     return registry[name]["hosts"]
 
 
-# Seconds waited before each new ask after the SEC's server failed or was busy (no answer, 429 or 5xx): one such answer
+# Seconds waited before each new ask after the SEC's server failed or was busy (no answer, an empty one, 429 or 5xx): one such answer
 # would otherwise leave a whole date to capture again. A refusal (403) or a missing file (404) is never asked again.
 WAITS = (5, 15, 45, 120)
 
@@ -497,6 +498,8 @@ def sec_get(identity: str, rate: int, *, source: str = DEFAULT_SOURCE, before_re
             try:
                 answer = transport.fetch(transport.approved_url(url, approved, allowed), identity, max_bytes=None,
                                          requests_per_second=rate, before_request=before_request, absent_ok=True, sink=body)
+                if answer.status != 404 and not body.getvalue():  # it has the document and gave none of it
+                    raise transport.Unanswered("The provider answered with an empty document")
             except transport.Unanswered as failed:
                 if seconds is None or not passing(failed.status):
                     raise

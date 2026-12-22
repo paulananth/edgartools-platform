@@ -18,12 +18,20 @@ spec.loader.exec_module(daily)
 URL = "https://www.sec.gov/Archives/edgar/data/9000001/000900000126000001/index.json"
 
 
+EMPTY = "empty"
+
+
+def answered(status):
+    return httpx.Response(200, content=b"") if status == EMPTY else httpx.Response(status, content=b"{}")
+
+
 def asking(monkeypatch, statuses):
-    """A GET whose provider gives these statuses in turn, the last one from then on; and the waits it took."""
+    """A GET whose provider gives these statuses in turn, the last one from then on (`EMPTY`: a 200 with no body); and the waits
+    it took."""
     answers, waits = list(statuses), []
     real = httpx.Client
     monkeypatch.setattr(transport.httpx, "Client", partial(real, transport=httpx.MockTransport(
-        lambda request: httpx.Response(answers.pop(0) if len(answers) > 1 else answers[0], content=b"{}"))))
+        lambda request: answered(answers.pop(0) if len(answers) > 1 else answers[0]))))
     return daily.sec_get("invented invented@example.com", 9, source="sec.thirteenf.securities", wait=waits.append), waits
 
 
@@ -67,3 +75,16 @@ def test_a_missing_file_is_none_and_not_asked_again(monkeypatch):
     get, waits = asking(monkeypatch, [404])
     assert get(URL) is None
     assert waits == []
+
+
+def test_an_empty_answer_is_asked_again(monkeypatch):
+    get, waits = asking(monkeypatch, [EMPTY, 200])
+    assert get(URL) == b"{}"
+    assert waits == [5]
+
+
+def test_a_document_that_stays_empty_stops_the_date_and_is_never_a_missing_one(monkeypatch):
+    get, waits = asking(monkeypatch, [EMPTY])
+    with pytest.raises(transport.Unanswered, match="empty document"):
+        get(URL)
+    assert waits == [5, 15, 45, 120]
