@@ -179,7 +179,8 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
   head, merges, and lists every finding on the PR as `path:line: severity · verdict · title (replies: n)`; a reply is a
   later round, saying it still applies or is addressed. Read each thread, fix a valid open one in a follow-up PR with its
   own ticket part, or answer it with why it does not hold. When the watcher says it merged without the reviewer's
-  findings, read them on the PR once the reviewer finishes.
+  findings, read them on the PR once the reviewer finishes. When it says Tessl did not review the PR (its credits spent),
+  the PR had no outside review: say so in the merge report, never "0 findings".
 - Green means green on today's `main`: a PR whose base moved since its CI ran is
   updated (`gh pr update-branch`) and waits for CI again before it merges; two
   PRs each green alone broke `main` together (2026-10-18).
