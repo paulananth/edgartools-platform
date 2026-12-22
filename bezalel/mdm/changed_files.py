@@ -169,8 +169,8 @@ def journal():
 
 def earlier_identities(ledger, source: str, target: str, targets_of=None) -> list[str]:
     """Every processing identity this source's target recorded files under. The journal names a run for each identity and
-    Bookkeeping that run's target: an identity belongs to one target, since the target is part of it. One whose run is not
-    held is left out, so its files load again."""
+    Bookkeeping that run's target: an identity belongs to one target, since no two targets of a source
+    take the same steps (a test holds it). One whose run is not held is left out, so its files load again."""
     opening = f"{EVENT_TYPE}:{source}:"
     runs = ledger.key_prefixes(PRODUCER, source, EVENT_TYPE, len(opening) + 64)
     ran = (targets_of or _targets_of)(set(runs.values())) if runs else {}

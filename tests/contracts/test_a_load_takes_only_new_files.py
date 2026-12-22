@@ -61,3 +61,20 @@ def test_a_forced_run_takes_every_file(loaded):
 def test_a_file_whose_run_bookkeeping_does_not_hold_is_taken(loaded):
     loaded.record("visits", OLD, ONE)
     assert chosen(loaded, [ONE], held={}) == ["day/1.json"]
+
+
+def test_no_two_targets_of_a_source_take_the_same_steps():
+    """A file is skipped by its fingerprint, which does not name the target: two targets that share one would skip each other's files."""
+    from bezalel.rules import files
+
+    shared, seen = [], 0
+    for folder in sorted(path.parent for path in files.sources_root().glob("*/source.yaml")):
+        found = {}
+        for name, target in ((files.source(folder.name).get("bookkeeping") or {}).get("targets") or {}).items():
+            seen += 1
+            steps = [changed_files._step(step) for step in target.get("steps", ())
+                     if step["operation"] not in changed_files.WRITES_NO_ROW_OF_A_FILE]
+            if (other := found.setdefault(repr(steps), name)) != name:
+                shared.append((folder.name, other, name))
+    assert seen > 100  # the assembled sources were read
+    assert shared == []
