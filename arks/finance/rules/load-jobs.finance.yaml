@@ -636,21 +636,107 @@ subpipelines:
   target: custodians
   minutes: 60
   attempts: 3
-- name: ownership
+  # The insider filings in four parts of about the same documents, one split for each step that reads them. Two parts run together
+  # (`concurrent: true`): a filing's rows are written by its own key, and a filing two parts hold is one content.
+- name: ownership-part-1
+  concurrent: true
   source: sec.ownership
   target: mastering
-  minutes: 300
+  capture_run: fresh-v1-ownership
+  input: [p07-cohort, company, 2026-03]
+  minutes: 60
   attempts: 8
-- name: ownership-symbols
-  waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, ownership]
+- name: ownership-part-2
+  concurrent: true
+  source: sec.ownership
+  target: mastering
+  capture_run: fresh-v1-ownership
+  input: [2026-02-and-04]
+  minutes: 60
+  attempts: 8
+- name: ownership-part-3
+  concurrent: true
+  source: sec.ownership
+  target: mastering
+  capture_run: fresh-v1-ownership
+  input: [2026-05-and-06]
+  minutes: 60
+  attempts: 8
+- name: ownership-part-4
+  concurrent: true
+  source: sec.ownership
+  target: mastering
+  capture_run: fresh-v1-ownership
+  input: [2026-01-and-07-to-09, 2026-10-to-12, 2020-to-2029-but-2026, other-years]
+  minutes: 60
+  attempts: 8
+- name: ownership-symbols-part-1
+  waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, ownership-part-1, ownership-part-2, ownership-part-3, ownership-part-4]
+  concurrent: true
   source: sec.ownership
   target: security_symbols
+  capture_run: fresh-v1-ownership-symbols
+  input: [p07-cohort, company, 2026-03]
   minutes: 60
   attempts: 3
-- name: ownership-silver
+- name: ownership-symbols-part-2
+  waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, ownership-part-1, ownership-part-2, ownership-part-3, ownership-part-4]
+  concurrent: true
+  source: sec.ownership
+  target: security_symbols
+  capture_run: fresh-v1-ownership-symbols
+  input: [2026-02-and-04]
+  minutes: 60
+  attempts: 3
+- name: ownership-symbols-part-3
+  waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, ownership-part-1, ownership-part-2, ownership-part-3, ownership-part-4]
+  concurrent: true
+  source: sec.ownership
+  target: security_symbols
+  capture_run: fresh-v1-ownership-symbols
+  input: [2026-05-and-06]
+  minutes: 60
+  attempts: 3
+- name: ownership-symbols-part-4
+  waits_for: [openfigi-tickers, openfigi-registration-tickers, 13f-securities, nport-security-other-keys, ownership-part-1, ownership-part-2, ownership-part-3, ownership-part-4]
+  concurrent: true
+  source: sec.ownership
+  target: security_symbols
+  capture_run: fresh-v1-ownership-symbols
+  input: [2026-01-and-07-to-09, 2026-10-to-12, 2020-to-2029-but-2026, other-years]
+  minutes: 60
+  attempts: 3
+- name: ownership-silver-part-1
+  concurrent: true
   source: sec.ownership
   target: silver
-  minutes: 300
+  capture_run: fresh-v1-ownership-silver
+  input: [p07-cohort, company, 2026-03]
+  minutes: 60
+  attempts: 3
+- name: ownership-silver-part-2
+  concurrent: true
+  source: sec.ownership
+  target: silver
+  capture_run: fresh-v1-ownership-silver
+  input: [2026-02-and-04]
+  minutes: 60
+  attempts: 3
+- name: ownership-silver-part-3
+  concurrent: true
+  source: sec.ownership
+  target: silver
+  capture_run: fresh-v1-ownership-silver
+  input: [2026-05-and-06]
+  minutes: 60
+  attempts: 3
+- name: ownership-silver-part-4
+  concurrent: true
+  source: sec.ownership
+  target: silver
+  capture_run: fresh-v1-ownership-silver
+  input: [2026-01-and-07-to-09, 2026-10-to-12, 2020-to-2029-but-2026, other-years]
+  minutes: 60
   attempts: 3
 - name: 13f-filings
   priority: 1
@@ -790,10 +876,36 @@ subpipelines:
   minutes: 240
   attempts: 4
   # Each insider filing's row, from the SEC header of the files sec.ownership captured.
-- name: insider-filing
+- name: insider-filing-part-1
+  concurrent: true
   source: sec.filing
   target: insider
-  input: [insider-p07-cohort, insider-daily, insider-company]
+  capture_run: fresh-v1-insider-filing
+  input: [insider-p07-cohort, insider-company, insider-2026-03]
+  minutes: 60
+  attempts: 3
+- name: insider-filing-part-2
+  concurrent: true
+  source: sec.filing
+  target: insider
+  capture_run: fresh-v1-insider-filing
+  input: [insider-2026-02-and-04]
+  minutes: 60
+  attempts: 3
+- name: insider-filing-part-3
+  concurrent: true
+  source: sec.filing
+  target: insider
+  capture_run: fresh-v1-insider-filing
+  input: [insider-2026-05-and-06]
+  minutes: 60
+  attempts: 3
+- name: insider-filing-part-4
+  concurrent: true
+  source: sec.filing
+  target: insider
+  capture_run: fresh-v1-insider-filing
+  input: [insider-2026-01-and-07-to-09, insider-2026-10-to-12, insider-2020-to-2029-but-2026, insider-other-years]
   minutes: 60
   attempts: 3
 - name: prospectus

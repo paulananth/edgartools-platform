@@ -327,7 +327,7 @@ Run the same command again after fixing the cause: it finishes the open run firs
 | `Run <id> of <source> <target> is blocked` | Bookkeeping stopped that run under the active rules version, on corrupt or missing evidence. | Recover it ([recovery](../bookkeeping/RECOVERY.md)), then run again. |
 | `declares no <target> target` | No target of that name in the source file. | Use a target listed there. |
 | `lands silver table(s) ... with no silver-*.yaml spec` | The target lands a table no spec describes. | Add the approved spec ([data-onboarding](../data-onboarding/TARGETS.md)). |
-| `all N documents already loaded` | The Change Journal holds every document of that bundle under these rules. | Nothing to do. |
+| `all N documents already loaded` | This source and target loaded every document of that bundle before. | Nothing to do. |
 
 Two kinds of run are reported and left as they are, and their documents load again in a new run (the Change
 Journal never recorded them): a blocked run under a retired rules version, and an open run pinned to other
@@ -342,10 +342,10 @@ finished run finish.
 
 ### A source loaded under rules that no longer fit it
 
-Load it again: no command clears a source, and no row is deleted by hand. A changed rule or dataset code is a new processing
-identity, so the Change Journal passes the documents again and the Merge Stage merges each file again under the new policy. A
+Force it (`load --force`, the subpipelines the change's ticket names): no command clears a source, and no row is deleted by hand.
+Only a forced load reads files already loaded, and the Merge Stage merges each again under the new policy. A
 golden record made under the old rules stays; removing one is a hosted reset ([HOSTED-RESET](HOSTED-RESET.md)). Reload the rules
-under a new version label and activate them (merge policy first), then `load` with a **new** `--capture-run`. Runs left open before
+under a new version label and activate them (merge policy first), then force the load. Runs left open before
 are finished or left as they are (see "When it stops"). Read the load's own report (`Done: N documents loaded`, and the runs it
 finished or left) before the next source.
 

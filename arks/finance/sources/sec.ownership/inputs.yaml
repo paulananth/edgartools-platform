@@ -6,12 +6,39 @@ inputs:
     folder: sec.ownership/p07-cohort
     capture_name: ""
     revision: 2
-  # Written by sec_daily_capture.py --source sec.ownership; each folder states its own revision.
-  daily:
-    folders: "sec.ownership/daily-*"
-    except: [daily-20261130]  # holds a copy of each filing per CIK it names; the capture now writes one
-    revision: 2026120201265300001  # above the last the store holds for a delivery under other rules
-    day_ranks_from: 2026120600000000000  # a folder that states this revision or a later one ranks by its filing day
+  # Written by sec_daily_capture.py --source sec.ownership; each folder states its own revision. Together the patterns below name
+  # every dated folder once (a test holds it), so the load jobs take them in parts beside each other.
+  # `revision` is above the last the store holds for a delivery under other rules; a folder that states `day_ranks_from` or a
+  # later revision ranks by its filing day. `daily-20261130` holds a copy of each filing per CIK it names; `daily-20261130-2` one.
+  2026-03:
+    folders: "sec.ownership/daily-202603*"
+    revision: 2026120201265300001
+    day_ranks_from: 2026120600000000000
+  2026-02-and-04:
+    folders: "sec.ownership/daily-20260[24]*"
+    revision: 2026120201265300001
+    day_ranks_from: 2026120600000000000
+  2026-05-and-06:
+    folders: "sec.ownership/daily-20260[56]*"
+    revision: 2026120201265300001
+    day_ranks_from: 2026120600000000000
+  2026-01-and-07-to-09:
+    folders: "sec.ownership/daily-20260[1789]*"
+    revision: 2026120201265300001
+    day_ranks_from: 2026120600000000000
+  2026-10-to-12:
+    folders: "sec.ownership/daily-20261*"
+    except: [daily-20261130]
+    revision: 2026120201265300001
+    day_ranks_from: 2026120600000000000
+  2020-to-2029-but-2026:
+    folders: "sec.ownership/daily-202[0-57-9]*"
+    revision: 2026120201265300001
+    day_ranks_from: 2026120600000000000
+  other-years:
+    folders: "sec.ownership/daily-20[013-9]*"
+    revision: 2026120201265300001
+    day_ranks_from: 2026120600000000000
   # One company's filings: sec_daily_capture.py --source sec.ownership --filing-list; each folder states its own revision.
   company:
     folders: "sec.ownership/company-*"
