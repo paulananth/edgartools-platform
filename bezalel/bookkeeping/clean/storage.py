@@ -10,6 +10,8 @@ from functools import lru_cache
 import hashlib
 import json
 
+from uuid import UUID
+
 from sqlalchemy import (JSON, BigInteger, Boolean, Column, DateTime, LargeBinary,
                         MetaData, String, Table, UnicodeText, Uuid, and_, case, cast, column, func, literal, literal_column, select)
 from sqlalchemy.dialects.mysql import BINARY, DATETIME, LONGTEXT
@@ -254,14 +256,14 @@ def pending_events(engine, run_id, limit):
 
 
 def targets(engine, run_ids):
-    """{run id: the target it ran}, for each of the runs held."""
+    """{run id: the target it ran}, for each of the runs held; an id is written one way whatever the store gives."""
     table = tables(engine.dialect.name)["pipeline_run"]
     found, wanted = {}, sorted(run_ids)
     with engine.connect() as conn:
         for start in range(0, len(wanted), 400):
             held = rows(conn, select(table.c.run_id, json_text(engine, table.c.submission, "target").label("target")
                                      ).where(table.c.run_id.in_(wanted[start:start + 400])))
-            found.update((str(row["run_id"]), row["target"]) for row in held)
+            found.update((str(UUID(str(row["run_id"]))), row["target"]) for row in held)
     return found
 
 

@@ -49,8 +49,8 @@ and how a rule uses it. The steps of a draft are [CODE-SETS](../data-profiling/C
     pin: its args `table` and `sha256`, as a check's. A fix that cannot read the value from the set leaves it as filed and a
     check counts it.
 11. A silver column names its set in `code_set`, so the catalog shows "a code of `<set>`".
-12. Name the set in `reference-pins` before a rule reads it: a pin no rule names moves no identity, so a source reprocesses
-    only when a rule that names the pin changes.
+12. Name the set in `reference-pins` before a rule reads it: a pin no rule names is no part of what a source's files are
+    recorded under.
 
 ## Telephone numbers
 

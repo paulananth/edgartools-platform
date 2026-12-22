@@ -188,8 +188,8 @@ proposed it by editing a workbook in a PR, capture the changed cells first.
 When a field, key, lookup or rule is retired, remove it from every place in the same change: the reader's column, the
 contract's field and its input list, the matching and provenance containers that carried it, the tests that set it, and the
 recorded answers (regenerate each once). A mapping left behind emits an explicit null for a value nobody supplies; an engine that
-reads that container as an object refuses the record, and a load after the next rules change reprocesses the whole capture to
-find it. Search the retired name across `sources/`, `rules/`, `tests/` and the engine before closing the ticket, and prove it on
+reads that container as an object refuses the record, and only a load of the whole capture
+finds it. Search the retired name across `sources/`, `rules/`, `tests/` and the engine before closing the ticket, and prove it on
 real captured records: count the records that still carry the key (none).
 
 ### change-quality: add or change a data quality check or fix
