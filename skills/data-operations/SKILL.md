@@ -103,6 +103,8 @@ are initialized, on its own (the init runbook's catalog step, `docs/runbooks/edg
 ## Report a running load from its evidence
 
 Never report a load as "running". Run `load_jobs.py --status --run <label>` with the exact `RUN` passed to `infra/load-pipeline/load.sh`; the output names it.
+Read it where the load runs: a load started by `load.sh` runs in the pipeline's worker container (`docker exec <worker> python
+/app/skills/data-operations/scripts/load_jobs.py --status --run <label>`); from elsewhere it names the subpipeline as not seen.
 Omitting `--run` may inspect a different run's state. `--json` feeds [load-monitoring](../load-monitoring/SKILL.md). For each subpipeline, report:
 how long against its bound, how far (bundles done and the minutes left at the rate so far), what it wrote (rows a minute
 in its store, and which other running subpipelines share that store), its processes' CPU and memory, the age of its log, and its
