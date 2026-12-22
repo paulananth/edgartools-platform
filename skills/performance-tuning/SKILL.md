@@ -59,6 +59,37 @@ file: profile one delivery (`profile_load.py`, data-operations) and read the sto
    the output is the same ([the cheapest proof](../mdm-engineering/SKILL.md#choose-the-cheapest-proof)).
 6. Record before and after, with the store size, in the ticket.
 
+## Find missing indexes and wrong column types
+
+Each rule here is the database vendors' own, cited in [the research note](../../.scratch/performance-tuning/research/relational-tuning-primary-sources.md);
+where they differ, it says so.
+
+1. **Find candidates from measurement, never by guess.** Read what the store measured: its statement statistics and its
+   per-table and per-index scan counts (each database has its own views; [database-monitoring](../database-monitoring/SKILL.md)
+   reads them), and the queries people and AutoOntology actually ask. The database-administration skill's
+   `scripts/physical_design_audit.py [--answers <probe answer files>]` reports, as the reader, each column those queries filter,
+   join, group or sort on that no index or primary key leads with, how many queries use it and the slowest on the store.
+2. **A suggestion is a candidate, not a change.** An engine's own index suggestion is an estimate made before the query ran
+   and is never tested afterwards; check the indexes the table already holds for one that overlaps first.
+3. **Every index costs every write**, and space and upkeep: add one only for a query that needs it, keep a multicolumn index
+   rare, and drop one nothing uses.
+4. **In a multicolumn index, the columns compared with `=` come first**: only a leading part of the key narrows the search.
+5. **Index the referencing columns of a foreign key** where the database does not: some create that index with the key,
+   others never do.
+6. **Read a plan without side effects.** A plan with actual times runs the statement: run it for a change of data only
+   inside a transaction that is rolled back, or on a disposable store.
+7. **Keep the statistics current.** The optimizer plans from them; automatic upkeep is on by default, but a large load
+   changes a table faster than it runs: refresh them after one.
+8. **Exact values in exact types**: money and every exact figure in a decimal (`NUMBER`), never floating point, which every
+   vendor calls approximate; whole numbers that may pass 32 bits in a 64-bit integer (`BIGINT`).
+9. **Measure before and after on the same data**: the same queries' plans and times, and that the plan uses the new index.
+   Keep the change only if the number moved ([Tune a slow step](#tune-a-slow-step)).
+
+The audit also reports text columns (not identifiers) whose every sampled value is a number or a date. That check is this
+platform's rule, one declared shape per field ([data-profiling](../data-profiling/SKILL.md)), not a vendor's: the vendors'
+date type guidance was not found. A type is changed in the table's spec by its owner. A slow answer is split first into the
+model's time and the query's time: only a slow query points at an index.
+
 ## Hand off
 
 - Worker counts, bundles, windows and running the load: [data-operations](../data-operations/SKILL.md).

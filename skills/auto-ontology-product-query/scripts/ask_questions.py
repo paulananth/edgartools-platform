@@ -4,6 +4,8 @@
 Run from a checkout, in its environment, with AUTO_ONTOLOGY_URL set (or --url):
   PYTHONPATH=. uv run python <this file> --ask "<question>" [--ask "<question>" ...]    prints each answer, its query and its rows
   PYTHONPATH=. uv run python <this file> --out <a private folder> [--only <words>]      asks the declared questions and grades each
+  PYTHONPATH=. uv run python <this file> --out <a private folder> --probe [--start N] [--limit N] [--skip <words>]
+                                                                    asks data quality questions made from the stores' tables and grades each
 
 Grading needs the rules assembled and a sourced read-only login to the data store: the declared questions are `ontology_questions` in
 `destination/ontology/questions.yaml`, and each answer is compared with the rows the store gives. It prints each question as declared and its
@@ -16,11 +18,13 @@ import concurrent.futures
 import functools
 import http.client
 import importlib.util
+import itertools
 import json
 import os
 import re
 import sys
 import time
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
@@ -153,9 +157,61 @@ def expected(engine, question):
     return question["question"].format(**subject), rows
 
 
+COUNTABLE = (str, int, float, Decimal, date, datetime, bool)
+
+
+def countable(kind):
+    """Whether a column's values can be counted apart: a document or an array cannot."""
+    try:
+        return kind.python_type in COUNTABLE
+    except NotImplementedError:
+        return False
+
+
+def probes(engine, stores, skip=()):
+    """Data quality questions made from the names of the stores' tables, columns and foreign keys, each with the SQL whose rows answer
+    it: a table's rows, the rows a foreign key finds no parent for, and each column's empty rows and different values. Made at run
+    time, never written down. Taken a table at a time, in turn, so the first questions cover every table."""
+    held = sa.inspect(engine)
+    quote = engine.dialect.identifier_preparer.quote
+    every = []
+    for store in stores:
+        for table in sorted(held.get_table_names(schema=store) + held.get_view_names(schema=store)):
+            if any(word in f"{store}.{table}" for word in skip):
+                continue
+            named, words = f"{quote(store)}.{quote(table)}", f"the {table.replace('_', ' ')} table in {store}"
+            asks = [("rows", f"How many rows does {words} hold?", f"SELECT COUNT(*) FROM {named}")]
+            for key in held.get_foreign_keys(table, schema=store):
+                parent = f"{quote(key['referred_schema'] or store)}.{quote(key['referred_table'])}"
+                pairs = list(zip(key["constrained_columns"], key["referred_columns"]))
+                filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" for mine, _ in pairs)
+                found = " AND ".join(f"p.{quote(theirs)} = c.{quote(mine)}" for mine, theirs in pairs)
+                asks.append(("no parent", f"How many rows of {words} have a {', '.join(c.replace('_', ' ') for c, _ in pairs)} that matches "
+                             f"no row of the {key['referred_table'].replace('_', ' ')} table in {key['referred_schema'] or store}?",
+                             f"SELECT COUNT(*) FROM {named} c WHERE {filled} AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE {found})"))
+            for column in held.get_columns(table, schema=store):
+                if countable(column["type"]):
+                    name, said = quote(column["name"]), column["name"].replace("_", " ")
+                    asks.append(("empty", f"How many rows of {words} have no {said}?", f"SELECT COUNT(*) FROM {named} WHERE {name} IS NULL"))
+                    asks.append(("different", f"How many different {said} values does {words} hold?", f"SELECT COUNT(DISTINCT {name}) FROM {named}"))
+            every.append([{"kind": kind, "view": f"{store}.{table}", "question": asked, "sql": sql} for kind, asked, sql in asks])
+    return [each for turn in itertools.zip_longest(*every) for each in turn if each]
+
+
+def timed(engine, sql):
+    """The seconds the store takes to run the answer's query as the reader, or why it did not."""
+    began = time.monotonic()
+    try:
+        with engine.connect() as store:
+            store.execute(sa.text(re.sub(r"(?<![:\w\\]):(?=\w)", r"\\:", sql))).fetchall()  # a colon in the query is not a parameter
+    except sa.exc.SQLAlchemyError as error:  # its message can hold the address
+        return f"failed ({type(error).__name__})"
+    return round(time.monotonic() - began, 3)
+
+
 def graded(engine, site, refused, question):
     began = time.monotonic()
-    result = {"question": question["question"], "view": question["view"]}
+    result = {"question": question["question"], "view": question["view"], "kind": question.get("kind")}
     try:
         asked, wanted = expected(engine, question)
     except sa.exc.SQLAlchemyError as error:  # its message can hold the address
@@ -164,7 +220,17 @@ def graded(engine, site, refused, question):
         answer = asked_of(site, asked)
     except (refused, ValueError, http.client.HTTPException) as error:
         answer, result["error"] = None, type(error).__name__
-    return result | {"verdict": verdict(question, wanted, answer), "seconds": round(time.monotonic() - began), "asked": asked, "expected": wanted, "answer": answer}
+    found = verdict(question, wanted, answer)
+    if found == "wrong" and question.get("sql"):  # a store a load is writing moves: read it again once
+        try:
+            asked, wanted = expected(engine, question)
+            found = verdict(question, wanted, answer)
+        except sa.exc.SQLAlchemyError as error:
+            result["error"] = type(error).__name__
+    if answer and answer["sql"]:
+        result["query_seconds"] = timed(engine, answer["sql"])
+    return result | {"verdict": found, "seconds": round(time.monotonic() - began), "asked": asked,
+                     "expected": wanted, "answer": answer}
 
 
 def main(argv=None):
@@ -175,6 +241,11 @@ def main(argv=None):
     doing.add_argument("--out", type=Path, help="Grade the declared questions; a private folder for the answers")
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
     parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
+    parser.add_argument("--probe", action="store_true", help="With --out: ask data quality questions made from the stores' tables")
+    parser.add_argument("--stores", default="mdm,reference,silver", help="With --probe: the stores (schemas) AutoOntology reads")
+    parser.add_argument("--start", type=int, default=0, help="With --probe: the first question, counted from 0")
+    parser.add_argument("--limit", type=int, default=50, help="With --probe: how many questions")
+    parser.add_argument("--skip", default="", help="With --probe: leave out tables whose store.table holds one of these words, comma-separated")
     args = parser.parse_args(argv)
     feed = site_client()
     if not args.url:
@@ -209,20 +280,30 @@ def grades(site, feed, args):
 
     if not configured("silver"):
         sys.exit(f"Set {url_variable('silver')} first")
-    questions = [each for each in declared_questions(files.ROOT.parent / "destination/ontology/questions.yaml") if args.only.casefold() in each["question"].casefold()]
-    if not questions:
-        sys.exit("No declared question holds those words")
     try:
         engine = store_engine("silver")
+        if args.probe:
+            made = probes(engine, args.stores.split(","), [word for word in args.skip.split(",") if word])
+            questions = made[args.start:args.start + args.limit]
+            print(f"questions {args.start} to {args.start + len(questions) - 1} of the {len(made)} made from the stores")
+        else:
+            questions = [each for each in declared_questions(files.ROOT.parent / "destination/ontology/questions.yaml")
+                         if args.only.casefold() in each["question"].casefold()]
+        if not questions:
+            sys.exit("No question holds those words")
         with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
             results = list(pool.map(lambda each: graded(engine, site, feed.Refused, each), questions))
     except Exception as error:  # a driver's message can hold the address
         sys.exit(f"Stopped ({type(error).__name__})")
-    feed.private(args.out / "answers.json", json.dumps(results, indent=1, default=str))
+    feed.private(args.out / (f"probe-{args.start}-{datetime.now():%Y%m%d%H%M%S}.json" if args.probe else "answers.json"), json.dumps(results, indent=1, default=str))
     for each in results:
         print(f"{each['verdict']:<20} {each.get('seconds', 0):>4} s  {each['view']}: {each['question']}")
     right = sum(each["verdict"] == "right" for each in results)
     print(f"{right} of {len(results)} right")
+    if args.probe:
+        for kind, of_kind in itertools.groupby(sorted(results, key=lambda each: each["kind"]), key=lambda each: each["kind"]):
+            of_kind = list(of_kind)
+            print(f"  {kind}: {sum(each['verdict'] == 'right' for each in of_kind)} of {len(of_kind)} right")
     if any(each["verdict"] == "no answer" for each in results):
         print("A question with no answer is not graded: AutoOntology's log says whether its model failed (a 429 is a usage limit)")
     return 0 if right == len(results) else 1

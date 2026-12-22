@@ -67,6 +67,28 @@ a change to the semantic views, and report the two counts side by side. A count 
 | silent on coverage | The rows are right and the answer does not say the data is partial |
 | no answer | A question the data can answer got no query, or a declining one gave no reason: AutoOntology gives the same words when its model fails (its log shows a 429 at a usage limit) as when it finds nothing, so it grades nothing |
 
+## Enrich the context with probe questions
+
+Declared questions grade what matters; probe questions find where AutoOntology's context is thin, by the hundred, from names
+alone. `scripts/ask_questions.py --out <private folder> --probe [--start N] [--limit N] [--skip <words>]` makes them at run time
+from the tables of the stores it is given (`--stores`), never written down: a table's rows, each column's empty rows and its
+different values, the rows a foreign key finds no parent for. The right answer is the same question's SQL run as the reader,
+read again once when it differs, since a load may be writing. Each answer keeps its query's own time on the store.
+
+1. **Probe only the context layer.** Ask about what AutoOntology should hold ([the context layer is reality](../auto-ontology/SKILL.md#source-scope-and-repeatable-sync));
+   leave out, with `--skip`, a table a running load writes.
+2. **Simple first, in batches.** The first questions are each table's rows, a table at a time; a batch of 50 covers 50 tables.
+   Grade a batch, read every miss and its query, fix the cause, ask the same batch again (`--start` with the same number), and
+   report the two counts side by side before the next batch.
+3. **A miss names the gap; the fix goes where the context lives:** a wrong table means its description or name does not say
+   what it holds (its definition, in AutoOntology); a wrong filter or join means an instruction or a worked query
+   ([semantic-views](../semantic-views/SKILL.md)); an engine table chosen means it should not be in the context layer at all.
+   One fix for a pattern, never one per question.
+4. **Then performance:** pass the answer files to the physical design audit
+   ([performance-tuning](../performance-tuning/SKILL.md#find-missing-indexes-and-wrong-column-types)).
+
+"No answer" with no 429 in AutoOntology's log is a question its model could not place: ask it once more before reading it as a gap.
+
 ## Publish the interface
 
 Hand users the AutoOntology Chat/MCP entry point, supported product names, example business questions, and validated limitations. MCP signs in each caller and is read-only; use the current handshake/tool list. Keep connection management, semantic edits, model import, and compilation reset out of ordinary query access. Model import defaults to replacement and compilation reset is destructive; use neither as an automatic product sync.
