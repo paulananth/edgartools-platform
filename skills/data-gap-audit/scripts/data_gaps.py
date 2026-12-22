@@ -8,7 +8,7 @@ The sourced duty file is a read-only login to the data store, on any database th
 No address, folder or login is assumed.
 
 Every question comes from the rules: a table with no row, a column never filled, a parent row with no detail, a key no master holds, a date after the
-day it was recorded, a declared input no load takes, and a captured folder one place lacks. `--ask` puts each gap the rules do not allow to AutoOntology and says whether its answer agrees.
+day it was recorded, a declared input no load takes, a captured folder one place lacks, and a due period a place lacks. `--ask` puts each gap the rules do not allow to AutoOntology and says whether its answer agrees.
 Changes nothing. Prints names and counts, never a value.
 """
 from __future__ import annotations
@@ -19,13 +19,17 @@ import importlib.util
 import json
 import os
 import re
-from decimal import Decimal
 import sys
+from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import sqlalchemy as sa
 
 SKILLS = Path(__file__).resolve().parents[2]
+
+
+sys.path.insert(0, str(SKILLS / "data-operations/scripts"))  # the coverage reading imports the folder reading beside it
 
 
 def loaded(path):
@@ -128,6 +132,14 @@ def agrees(answer, finding):
     numbers = {Decimal(each) for each in re.findall(r"(?<![\w.+-])[+-]?\d+(?:\.\d+)?(?!\w|\.\d)", answer or "")}
     rows, missing = finding["rows"], finding["missing"]
     return missing in numbers or (rows > 0 and any(abs(each - Decimal(100 * missing) / rows) < Decimal("0.01") for each in numbers))
+
+
+def uncaptured(place, missing):
+    """The due periods a place lacks, from the coverage each captured family declares, with the ticket that holds them."""
+    coverage = loaded("data-operations/scripts/capture_coverage.py")
+    return [{"kind": "period not captured", "name": f"{each['folders']}, not in {place}: {each['periods']}", "missing": each["count"],
+             **({"ticket": each["ticket"]} if each["ticket"] else {})}
+            for each in sorted(coverage.told(missing), key=lambda each: -each["count"])]
 
 
 def answer_of(text):
@@ -272,6 +284,9 @@ def main(argv=None):
             found = unmeasured + [each for made in pool.map(lambda each: counted(engine, each), measures(args.schema, views.load(), datasets, joins)) for each in made]
         held, unlisted = listed(held)
         found += unlisted + (folder_gaps(inputs, held, not unlisted) if held else [])
+        coverage = loaded("data-operations/scripts/capture_coverage.py")
+        expected = coverage.families(files.ROOT.parent / "sources") if held else {}
+        found += [each for place in held for each in uncaptured(place, coverage.missing(place, expected, datetime.now(timezone.utc)))]
         found += unread_inputs(declared_inputs, files.combined(files.ROOT / "load-jobs.yaml")["subpipelines"])
         if args.ask:
             site = feed.Site(args.ask, os.environ["AUTO_ONTOLOGY_TOKEN"])

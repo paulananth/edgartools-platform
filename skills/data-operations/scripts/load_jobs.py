@@ -33,6 +33,7 @@ import fcntl
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import functools
+import fnmatch
 import hashlib
 import json
 import os
@@ -53,6 +54,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # load_limits and capture_folders sit beside this file
+import capture_coverage  # noqa: E402
 import capture_folders  # noqa: E402
 import capture_reads  # noqa: E402
 import load_limits  # noqa: E402
@@ -93,6 +95,12 @@ def worker_env() -> dict:
     return load_env(path) if path.exists() else {}
 
 
+def input_names(subpipeline: dict, held: dict) -> list[str]:
+    """The inputs a subpipeline takes of the ones its source holds: those its `input` names (a name, or a list), else every one."""
+    wanted = subpipeline.get("input", list(held))
+    return [wanted] if isinstance(wanted, str) else wanted
+
+
 def resolve_input(subpipeline: dict, sources: Path) -> dict:
     """The subpipeline with its `deliveries`, read from its source's `inputs.yaml`, which holds the inputs by name: the ones the subpipeline
     names with `input` (a name, or a list of names), else every one, in that order. An input is one folder (`folder`), or every
@@ -108,10 +116,9 @@ def resolve_input(subpipeline: dict, sources: Path) -> dict:
         held = (yaml.safe_load(path.read_text()) or {}).get("inputs") or {}
     if not held:
         raise ValueError(f"{subpipeline['name']}: names no input, and {subpipeline['source']} holds none")
-    wanted = subpipeline.get("input", list(held))
-    names = [wanted] if isinstance(wanted, str) else wanted
+    names = input_names(subpipeline, held)
     if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
-        raise ValueError(f"{subpipeline['name']}: input is a name or a list of names, not {wanted!r}")
+        raise ValueError(f"{subpipeline['name']}: input is a name or a list of names, not {names!r}")
     for name in names:
         if name not in held:
             raise ValueError(f"{subpipeline['name']}: {subpipeline['source']} has no input {name!r} (it holds {sorted(held)})")
@@ -2094,6 +2101,22 @@ def wait_problems(subpipelines: list[dict], named: list[str] | None = None, done
     return [f"the subpipelines cannot finish: {', '.join(stuck)} wait on each other"] if stuck else []
 
 
+def missing_periods(subpipelines: list[dict], named: list[str] | None) -> list[dict]:
+    """The due periods the captures place lacks, of each family whose dated folders an input of this load takes."""
+    from bezalel.rules import files
+
+    sources = files.sources_root(RULES)
+    read = set()
+    for each in subpipelines:
+        if "source" in each and (not named or each["name"] in named):
+            path = sources / each["source"] / "inputs.yaml"
+            held = (files.load(path).get("inputs") or {}) if path.is_file() else {}
+            read |= {held[name].get("folders") or held[name]["folder"] for name in input_names(each, held)}
+    stated = {family: stated for family, stated in capture_coverage.families(sources).items()
+              if any(fnmatch.fnmatchcase(taken, f"{family}/{stated['folders']}") for taken in read)} if read else {}
+    return capture_coverage.missing(captures(), stated, datetime.now(timezone.utc)) if stated else []
+
+
 def shared_ranks(subpipelines: list[dict]) -> list[str]:
     """Each two deliveries of one subpipeline that share a revision: the store refuses the second where their records differ."""
     problems = []
@@ -2157,6 +2180,14 @@ def begin(subpipelines: list[dict], state: Path, named: list[str] | None = None,
     problems = wait_problems(subpipelines, named, done_subpipelines(state))
     if problems:
         print("Not started: a subpipeline would wait for what cannot come: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    missing = capture_coverage.told(missing_periods(subpipelines, named))
+    for each in missing:
+        if each["ticket"]:
+            print(f"Not captured, in {each['ticket']}: {each['folders']} {each['periods']}")
+    if untold := [f"{each['folders']} {each['periods']}" for each in missing if not each["ticket"]]:
+        print("Not started: due periods are not captured. Capture them, or name the ticket that holds them in the source's capture.yaml: "
+              + "; ".join(untold), file=sys.stderr)
         return 2
     taken = [one for one in subpipelines if named is None or one["name"] in named]
     if problems := shared_ranks(taken) + unreadable(taken):
