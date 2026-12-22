@@ -52,10 +52,13 @@ since a store's registry may keep a mapping's keys in any order). An expression 
 
 from __future__ import annotations
 
+import os
 from decimal import Decimal
 from pathlib import Path
 
 from bezalel.control_contract import Blocked
+
+from . import checks, results
 
 
 def check(spec: dict, read) -> str:
@@ -485,7 +488,7 @@ def build(silver_engine, mdm_engine, sink, steps: list[dict], keys: list[str], p
                 for out, (_, names_), values in zip(kept, tables, engine.evaluate(sending)):
                     out.extend(dict(zip(names_, value)) for value in values)
             for (table, _), out in zip(tables, kept):
-                result = land(sink, table, out, within={partition: batch})
+                result = land(sink, table, out, record_quality_results=False, within={partition: batch})
                 _add(landed, table, result)
                 recorded += [result["change"]] if result.get("change") else []
                 rows += len(out)
@@ -506,7 +509,8 @@ def clear(silver_engine, sink, steps: list[dict], keys: list[str], pending: list
     for one in built(steps):
         gone = sorted(set(_held(silver_engine, sink, one, partition)) - held)
         for start in range(0, len(gone), PARTITIONS):
-            _add(landed, one["table"], land(sink, one["table"], [], within={partition: gone[start:start + PARTITIONS]}))
+            _add(landed, one["table"], land(sink, one["table"], [], record_quality_results=False,
+                                             within={partition: gone[start:start + PARTITIONS]}))
     changes = _change_list(sink)
     left = [row for row in pending if row[1] not in held]
     if changes is not None and left:
@@ -542,16 +546,35 @@ def run(silver_engine, mdm_engine, sink, table: str, together: bool = False, eve
         return {name: land(sink, name, []) for name in tables}
     landed = build(silver_engine, mdm_engine, sink, steps, keys, pending)
     if every_partition:
-        for name, result in clear(silver_engine, sink, steps, keys, pending).items():
-            _add(landed, name, result)
+        add(landed, clear(silver_engine, sink, steps, keys, pending))
+    report_checks(landed)
     return landed
 
 
+def add(landed: dict, more: dict) -> None:
+    """Each table's writer results of another share of its partitions, added to those landed."""
+    for table, result in more.items():
+        _add(landed, table, result)
+
+
+def report_checks(landed: dict, progress=lambda text: None) -> None:
+    """Each table's checks over all its batches: one line, and its entries in the results file when one is named."""
+    for table, result in landed.items():
+        if quality := result.get("quality"):
+            failed = ", ".join(f"{name} {found['rows_failed']}" for name, found in quality["checks"].items())
+            progress(f"checks: {table}: {quality['rows_flagged']} of {quality['rows_checked']} rows flagged, "
+                     f"{quality['rows_refused']} refused ({failed})")
+            if path := os.environ.get(results.ENVIRONMENT):
+                results.record(Path(path), table, quality)
+
+
 def _add(landed: dict, table: str, result: dict) -> None:
-    """The batches' writer results of a table as one: each count summed."""
+    """The batches' writer results of a table as one: each count summed, its checks' counts too."""
     held = landed.setdefault(table, {"table": table})
     for name, value in result.items():
-        if isinstance(value, int) and not isinstance(value, bool):
+        if name == "quality":
+            held[name] = checks.together(held[name], value) if name in held else value
+        elif isinstance(value, int) and not isinstance(value, bool):
             held[name] = held.get(name, 0) + value
         elif name not in ("table", "change"):  # a batch's change id says nothing of the whole table
             held[name] = value

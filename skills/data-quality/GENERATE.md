@@ -55,6 +55,7 @@ operator; the platform check that carries it is named, or "new test type" when t
 | One frequent pattern, more than 10 distinct values, in an attribute, date-time, phone or identifier | a pattern | MDM `pattern@1`; silver `pattern` on a text column (a regular expression matched in full) |
 | An email pattern found in a text column | an email shape | `pattern@1` |
 | A date column whose minimum is plain and no date lies ahead | a lower bound; not in the future | a lower bound is `at_least` and an upper bound `at_most` on a number column; a date bound and "not in the future" are a new test type when a rule needs one (`not_after` compares two columns of a row) |
+| A number whose size jumps K or KK times for one period and comes back | the figure is in the unit of its series | `out_of_scale`, one check for each side |
 | One distinct value in every recent profile | the column is constant | `in_set` with one value |
 | A profile that shows every row kept (a cumulative table) | the row count never falls | per-delivery evidence (`records`), see [MDM execution evidence](SKILL.md#mdm-execution-evidence) |
 | Earlier deliveries of one size, within a narrow band | the delivery's size stays in the band | `row_count` with the band's minimum and maximum, from the counted deliveries |

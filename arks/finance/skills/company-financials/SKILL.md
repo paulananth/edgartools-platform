@@ -94,6 +94,12 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
   rule that flags a period where the chosen revenue is smaller than another
   revenue total filed for it (another unflagged concept of its list, same
   unit: never an industry kind), for a steward. Never a silent switch to the larger total.
+- **A figure far out of the scale of its own years is flagged, never changed**: 500 times or more both nearest years, or a
+  500th or less of both (`out_of_scale` in `company_line_item`'s spec). It is mostly a filer's unit slip, K or KK times out, and it
+  lands as filed. Share counts lead the flags, so read a per-share figure of a flagged year against the report first.
+- **A lender's total debt can leave out its consolidated trusts' debt.** The standard counts it (research 02, section 2), but a
+  report that gives it only by dimension puts none in company facts, so the series breaks and no order of concepts mends it. Judge such
+  a lender on its total liabilities.
 - **A missing line item** is empty, with the reason "no concept filed", and
   counted per line item.
 - **The line items are an RDM code set**: `financial-line-items`, 23 codes with label,
