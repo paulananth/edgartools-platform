@@ -8,7 +8,7 @@ import copy
 import hashlib
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import Index, inspect, text
 
 from bezalel.control_contract import Blocked, canonical, digest as spec_digest, sets_up, runs_on
 
@@ -75,7 +75,7 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
     spec (`same`). The same spec again changes nothing; a spec of the same
     shape (`specs.shape`: only its links, words, DQ checks or load mode differ) is recorded over the held
     one with its comments; any other changed spec for a registered table is
-    refused: register it as a new table."""
+    refused: register it as a new table. Each index the spec declares that the table lacks is created."""
     sets_up(engine, "silver")
     if spec.get("build"):  # a table built from other silver tables, checked against their registered specs
         from .derived import check
@@ -83,7 +83,8 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
 
         check(spec, lambda name: next((row["spec"] for row in registered(engine, name)), None))
         held = next(iter(registered(engine, spec["table"])), None)
-        if held is None or held["sha256"] != spec_digest(specs.check(copy.deepcopy(spec))):
+        asked = specs.without_indexes(specs.check(copy.deepcopy(spec)))
+        if held is None or spec_digest(specs.without_indexes(held["spec"])) != spec_digest(asked):
             # A new or changed build rebuilds every partition: each is named in the change list before the spec is
             # recorded, so a failed registration leaves one rebuild too many, never one too few.
             from .relational import every_partition
@@ -93,6 +94,7 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
         result = selected_register(engine, spec, runtime_role=runtime_role)
     else:
         result = _register_postgres(engine, spec, runtime_role=runtime_role)
+    _create_indexes(engine, spec)
     from .relational import CHANGES, every_partition
     if spec["table"] == CHANGES and result["created"]:
         # A store's builds registered before its change list rebuild every partition once, then what changes.
@@ -101,6 +103,16 @@ def register(engine, spec: dict, *, runtime_role: str) -> dict:
             if row["spec"].get("build"):
                 every_partition(engine, row["spec"])
     return result
+
+
+def _create_indexes(engine, spec: dict) -> None:
+    """Create each index the spec declares that its table lacks: a table that holds rows gains it in place."""
+    from .tables import data_table, text_prefixes
+    table = data_table(spec, engine.dialect.name)
+    for columns in spec.get("indexes") or []:
+        if columns not in [held["column_names"] for held in inspect(engine).get_indexes(table.name, schema=table.schema)]:
+            name = f"{table.name[:40]}_by_{spec_digest([table.name, columns])[:12]}"
+            Index(name, *(table.c[column] for column in columns), mysql_length=text_prefixes(spec, columns)).create(engine)
 
 
 def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:

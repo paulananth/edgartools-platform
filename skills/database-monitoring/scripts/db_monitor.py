@@ -130,6 +130,33 @@ def connect(database: str | None = None):
     return conn
 
 
+# What PostgreSQL keeps for each database alone; every other reading covers the instance.
+PER_DATABASE = ("statements", "tables")
+
+
+def databases(conn) -> list[str]:
+    """Each database of the instance the login may open, but the administrative one."""
+    with conn.cursor() as cur:
+        cur.execute("select datname from pg_database where datallowconn and not datistemplate and datname <> 'postgres' "
+                    "and has_database_privilege(datname, 'CONNECT') order by datname")
+        return [name for name, in cur.fetchall()]
+
+
+def per_database(conn, name: str, asked: str | None, as_json: bool, **params) -> None:
+    """A reading PostgreSQL keeps for each database, for the one asked for or for every one, each under its name. One that
+    cannot be read (it lacks the statistics extension) is named and the others are read."""
+    import psycopg2
+
+    for database in [asked] if asked else databases(conn):
+        other = connect(database)
+        try:
+            show(f"{name} of {database}", rows(other, name, **params), as_json)
+        except psycopg2.Error as error:
+            print(f"{name} of {database}: not read ({type(error).__name__})", file=sys.stderr)
+        finally:
+            other.close()
+
+
 def rows(conn, name: str, **params) -> list[dict]:
     sql = SQL[name].replace("{order}", ORDER[params.pop("by", "total")]) if name == "statements" else SQL[name]
     with conn.cursor() as cur:
@@ -361,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["summary", "locks", "sessions", "statements", "tables", "memory", "databases", "logs",
                                             "telemetry", "upload", "budget", "all"])
-    parser.add_argument("--database", help="a database of the instance (the statements and tables are per database)")
+    parser.add_argument("--database", help="statements and tables: this database alone (default: every database, one after the other)")
     parser.add_argument("--min-seconds", type=int, default=30, help="sessions: only those running at least this long")
     parser.add_argument("--top", type=int, default=10)
     parser.add_argument("--by", choices=sorted(ORDER), default="total", help="statements: order")
@@ -395,7 +422,9 @@ def main(argv: list[str] | None = None) -> int:
         wanted = (["summary", "locks", "sessions", "memory", "databases", "statements", "tables"]
                   if args.command == "all" else [args.command])
         for name in wanted:
-            if name != "logs":
+            if name in PER_DATABASE:
+                per_database(conn, name, args.database, args.json, **options[name])
+            elif name != "logs":
                 show(name, rows(conn, name, **options.get(name, {})), args.json)
         if args.command == "logs" or (args.command == "all" and os.environ.get("MONITOR_SNOWFLAKE_CONNECTION")):
             show("logs", logs(args.minutes), args.json)

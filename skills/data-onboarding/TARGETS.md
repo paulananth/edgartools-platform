@@ -39,7 +39,7 @@ source with several kinds of part is several parts.
   restates fields between captures (an acceptance time changed on about one in eight shared rows, a document name on a
   few), so every later capture folder, daily or initial, can deliver a key seen before. `snapshot` is for a table a
   builder command rebuilds whole. A table already registered as `append` moves to `upsert` when its source is next
-  touched: the registration records the new mode over the held spec, since the columns and key stay the same. A changed column, key, partition or check is a new table.
+  touched: the registration records the new mode over the held spec, since the columns and key stay the same. A changed column, key or partition is a new table; an added [index](../performance-tuning/SKILL.md#find-missing-indexes-and-wrong-column-types) is created in place.
 
 ### Three decisions for every source, written in the onboarding log
 

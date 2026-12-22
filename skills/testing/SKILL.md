@@ -63,6 +63,8 @@ merging or closing. Stop test containers when a run ends, however it ends.
 - **Storage-adapter scenarios** run locally on MySQL with `CI=true SKILL_ADAPTER_TEST_ENGINE=mysql uv run --no-sync
   pytest tests/storage_adapters/...` (the database clients are in the `dev` group); remove the `skill-adapter-proof-*`
   containers after.
+- **One `adapter_test.sh` at a time on a machine.** As it ends it removes every proof container started since it began, a
+  second run's included, and that run then fails with connection errors. Name the tests of both in one command.
 - **A script or a delegated agent that imports load or capture code** runs with AWS pointed at nothing, since reading the
   load jobs lists the captures folder, S3 included, and the core contracts' guard covers only `tests/contracts/`. Put this in the
   agent's brief: `export AWS_ENDPOINT_URL=http://127.0.0.1:9 AWS_ACCESS_KEY_ID=invalid AWS_SECRET_ACCESS_KEY=invalid

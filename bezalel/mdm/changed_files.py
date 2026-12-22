@@ -83,11 +83,14 @@ def source_rules(source: str) -> dict:
     steps another way processes no file again."""
     from bezalel.rules import files as rules_files
     from bezalel.rules.shape import expand_source
+    from bezalel.silver_writer.spec import without_indexes
 
     folder = rules_files.sources_root() / source
     found = {path.name: expand_source(rules_files.contract(path), folder) for path in sorted(folder.glob("*.yaml"))
              # a source's part of the merge policy counts through the policy's slice for the source (`identity`)
              if path.name not in (rules_files.INPUTS, CAPTURE, rules_files.SOURCE_POLICY)}
+    # An index finds a silver table's rows and decides none of them.
+    found = {name: without_indexes(body) if name.startswith("silver-") else body for name, body in found.items()}
     if isinstance(found.get("source.yaml"), dict):  # the owner is the catalog's: no load reads it
         found["source.yaml"] = {key: value for key, value in found["source.yaml"].items() if key != "owner"}
     body = found.get("source.yaml") or {}

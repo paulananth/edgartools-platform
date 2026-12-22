@@ -14,7 +14,8 @@ from bezalel.control_contract import Blocked
 from .checks import check as check_quality
 
 KEYS = {"table", "grain", "columns", "key", "links", "time", "partition", "load_mode", "why"}
-OPTIONAL = {"definition", "dq_checks", "dq_review", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build"}
+OPTIONAL = {"definition", "dq_checks", "dq_review", "may_be_empty", "master_columns", "master_through", "holds_no_master", "build",
+            "indexes"}
 COLUMN_KEYS = {"name", "type", "nullable", "definition", "source", "sensitivity"}
 REVIEW_KEYS = {"profiled", "rows", "findings"}
 LINK_KEYS = {"columns", "kinds", "source_code", "identifier", "venue", "to_part", "source_key", "inclusion"}
@@ -159,7 +160,22 @@ def check(spec: dict) -> dict:
         raise Blocked(f"Two columns of the table share a name: {sorted(n for n in every if every.count(n) > 1)}")
     if not isinstance(spec["partition"], list) or not set(spec["partition"]) <= set(names):
         raise Blocked("partition names columns of the spec")
+    if "indexes" in spec:
+        _indexes(spec, names)
     return spec
+
+
+def _indexes(spec: dict, names: list[str]) -> None:
+    """Each index lists columns of the spec. One the key, the partition or another index already leads with is refused on
+    every store, so a spec means the same on each."""
+    declared = spec["indexes"]
+    if not isinstance(declared, list) or not all(isinstance(index, list) and index for index in declared):
+        raise Blocked("indexes is a list, each index a list of column names")
+    for position, index in enumerate(declared):
+        if not all(isinstance(name, str) and name in names for name in index) or len(set(index)) != len(index):
+            raise Blocked(f"An index names columns of the spec, each once: {index!r}")
+        if any(other[:len(index)] == index for other in (spec["key"], spec["partition"], *declared[:position], *declared[position + 1:])):
+            raise Blocked(f"The key, the partition or another index already leads with the index {index!r}")
 
 
 def columns(spec: dict) -> list[str]:
@@ -173,6 +189,11 @@ def shape(spec: dict) -> dict:
     return {"table": spec["table"], "columns": [{k: c[k] for k in COLUMN_SHAPE} for c in spec["columns"]],
             "key": spec["key"], "partition": spec["partition"],
             "as_at": spec["time"]["as_at"]}
+
+
+def without_indexes(spec: dict) -> dict:
+    """What decides the table's rows: an index only finds them, so adding one rebuilds nothing and processes no file again."""
+    return {name: value for name, value in spec.items() if name != "indexes"}
 
 
 def describe_link(link: dict) -> str:
