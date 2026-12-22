@@ -59,6 +59,9 @@ case "$*" in
     if [[ -n "${COMMENTS_FAIL_ONCE:-}" && ! -e "$state/comments_failed" ]]; then
       touch "$state/comments_failed"; echo '[[{"id": 1'; exit 1; fi  # one page out, then the read fails
     pages "$@" < "$state/comments.json" ;;
+  "pr list --state open"*)
+    want=""; while (( $# )); do [[ "$1" == -q ]] && want="$2"; shift; done
+    echo "${OPEN_PRS:-[]}" | jq -r "$want" ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 """
@@ -131,3 +134,12 @@ def test_a_tessl_run_that_could_not_review_is_named_never_counted_as_no_findings
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines()[-1] == "Tessl did not review c0ffee12: Tessl Reviewer needs credits: The ward is out of credits."
     assert "Tessl findings" not in result.stdout
+
+
+def test_a_merge_names_each_pr_still_open_so_none_is_forgotten(tmp_path):
+    still = [{"number": 4242, "title": "The merged one", "createdAt": "2026-12-01T09:00:00Z", "mergeable": "UNKNOWN"},
+             {"number": 17, "title": "Beds are counted", "createdAt": "2026-11-30T09:00:00Z", "mergeable": "CONFLICTING"}]
+    result = watch(tmp_path, wait_seconds=900, OPEN_PRS=json.dumps(still))
+    assert result.returncode == 0, result.stderr
+    assert [line for line in result.stdout.splitlines() if line.startswith("still open")] == [
+        "still open: PR 17, since 2026-11-30, CONFLICTING: Beds are counted"]

@@ -16,6 +16,8 @@
 # The Tessl Reviewer is advisory and an app check, not a workflow run: with CI green the watcher waits for it on the same
 # head, at most TESSL_WAIT_SECONDS (default 900), then merges and prints its findings for the agent to weigh.
 #
+# After the merge it names each PR still open, so one that waited for this one is taken up, not forgotten.
+#
 # Exit 0: merged, or the PR was closed or merged by someone else.
 # Exit 1: a run failed or was cancelled, or the PR conflicts with main. Exit 2: the deadline passed.
 # Usage: bash scripts/dev/merge_on_green.sh <pr> [minutes, default 60]
@@ -94,6 +96,8 @@ while (( $(date +%s) < deadline )); do
   fi
   gh pr merge "$pr" --squash --match-head-commit "$head" || continue
   echo "merged ${head:0:8}"
+  gh pr list --state open --json number,title,createdAt,mergeable -q ".[] | select(.number != $pr)
+    | \"still open: PR \\(.number), since \\(.createdAt[0:10]), \\(.mergeable): \\(.title)\"" || echo "still open: could not be read"
   if [[ "$tessl" != completed ]]; then
     echo "Tessl findings: not read, its review of ${head:0:8} had not finished"
   elif jq -e '.output.title // "" | test("completed .*review")' <<<"$run" >/dev/null; then
