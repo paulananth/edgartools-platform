@@ -51,6 +51,6 @@ The indexes take 16 MB and 27 MB. The two-column forms were 1 MB smaller each an
   unchanged; both indexes read back (16 MB and 27 MB). Code without this change refuses a store whose specs declare an index, so
   every checkout or image that loads has it first (2026-12-22 10:58 ET)
 - [x] The 21 slow questions timed again on the hosted store, first runs before and after: 110.3 s in all, then 68.3 s. Seven take
-  less than half their time (the slowest 23.0 s, then 1.0 s; its largest read 22.9 KK blocks, then 4.7 K); six of the seven read through the new
+  less than half their time (the slowest 23.0 s, then 1.0 s; its largest read 22.9 KK blocks, then 4.7 K); at least six of the seven read through the new
   indexes. The other 14 did not move: their time is in the holdings and in the masters (findings above) (2026-12-22 10:58 ET)
 - [x] Learning → skill: performance-tuning (declare an index in the spec; read a query's time honestly), database-monitoring (every database), database-administration, data-onboarding TARGETS, testing (one `adapter_test.sh` at a time) (2026-12-22 10:45 ET)
