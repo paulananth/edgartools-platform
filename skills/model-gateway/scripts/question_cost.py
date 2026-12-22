@@ -86,19 +86,16 @@ def show(report: list[dict], rest: dict, unread: int) -> None:
           + (f"; lines not read {unread}" if unread else ""))
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--auto-env", required=True, type=Path, help="AutoOntology's own .env (its database login, never printed)")
-    parser.add_argument("--since", type=date.fromisoformat, default=datetime.now(ET).date(), help="the first ET day, YYYY-MM-DD (default today)")
-    args = parser.parse_args()
+def costed(auto_env: Path, first_day: date) -> tuple[list[dict], dict, int]:
+    """`cost` of the questions asked from this ET day, read from AutoOntology's log and the gateway's calls, and how many lines were not read."""
     if not USAGE.exists():
         sys.exit(f"no call kept yet: {USAGE} is written by a gateway started with `up`")
     import sqlalchemy as sa
-    since = datetime.combine(args.since, datetime.min.time(), ET)
+    since = datetime.combine(first_day, datetime.min.time(), ET)
     window_from = since - timedelta(days=1)  # a question asked the day before can still hold calls of this one
     try:
         env = dict(item.split("=", 1) for item in subprocess.run(
-            ["bash", "-c", 'set -ae; source "$1" >/dev/null; env -0', "env", str(args.auto_env.expanduser())],
+            ["bash", "-c", 'set -ae; source "$1" >/dev/null; env -0', "env", str(auto_env.expanduser())],
             capture_output=True, check=True, text=True).stdout.split("\0") if "=" in item)
         url = sa.URL.create("postgresql+psycopg", username=env["POSTGRES_USER"], password=env["POSTGRES_PASSWORD"],
                             host=env["POSTGRES_HOST"], port=int(env["POSTGRES_PORT"]), database=env["POSTGRES_DATABASE"])
@@ -111,7 +108,15 @@ def main() -> None:
     if not rows:
         sys.exit(f"no call kept in {USAGE}")
     kept_from = min(r["start"] for r in rows)
-    show(*cost(questions, [r for r in rows if r["start"] >= window_from], kept_from, since), unread)
+    return *cost(questions, [r for r in rows if r["start"] >= window_from], kept_from, since), unread
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--auto-env", required=True, type=Path, help="AutoOntology's own .env (its database login, never printed)")
+    parser.add_argument("--since", type=date.fromisoformat, default=datetime.now(ET).date(), help="the first ET day, YYYY-MM-DD (default today)")
+    args = parser.parse_args()
+    show(*costed(args.auto_env, args.since))
 
 
 if __name__ == "__main__":
