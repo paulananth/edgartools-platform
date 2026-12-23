@@ -372,7 +372,7 @@ They answer different questions; one rule should not silently answer another.
 | How do we read this file? | The source's `read:` block or accompanying reading YAML | Locate records and extract typed fields from the captured format. |
 | What does a row mean? | Dataset Contracts under `dataset_contracts:` in `source.yaml` | Name its kind, record key, identifiers, fields, links and time. |
 | Is a value usable? | `quality.yaml` | Apply declared fixes, check the result and report what was set aside or withheld. |
-| Do records describe the same subject? | The source's `merge.yaml` (its matching rules), under the kind in `arks/<ark>/rules/merge/kinds/<kind>.yaml` | Approved matching rules use identity evidence; lookup references alone do not join records. |
+| Do records describe the same subject? | The source's `merge.yaml` (its matching rules), under the kind in `arks/<ark>/rules/merge/entity_types/<kind>.yaml` | Approved matching rules use identity evidence; lookup references alone do not join records. |
 | Which source supplies a field? | Each source's `rank` in its `merge.yaml` (the lower wins), which the install's `ranking.yaml` may override | Rank eligible source values after identity has been resolved. |
 | Is an identifier well formed, and may it decide identity? | `arks/<ark>/rules/identifiers/` and the kind's Identifier Contracts | Format validation and identity authority are separate requirements. |
 | What do codes and links mean? | `arks/<ark>/rules/reference/`, pinned reference versions, including the relationship types (RDM code set `mdm-relationship-types`) | Give values and relationship types a shared, explicit meaning. |
@@ -427,7 +427,7 @@ contract's declared reasons; a rejected record must remain visible in the report
 For a concrete example, read the
 [Company source contract](arks/finance/sources/sec.company/source.yaml),
 its [quality rules](arks/finance/sources/sec.company/quality.yaml) and
-the [Company merge policy](arks/finance/rules/merge/kinds/company.yaml) together. The
+the [Company merge policy](arks/finance/rules/merge/entity_types/company.yaml) together. The
 [contract reference](skills/data-onboarding/REFERENCE.md) explains the full language.
 
 ## Implementing and operating MDM
@@ -606,7 +606,7 @@ the rules files** into the platform's `edgartools-rules` service.
 | Catalog area | What a reader can discover | Metadata input |
 | --- | --- | --- |
 | **Sources and datasets** | Feeds, record meaning, source paths, identifier use, mappings and critical data elements. | `source.yaml` and its Dataset Contracts. |
-| **Master fields** | Master kinds, their fields, the datasets that fill each field in priority order, and column-level source-to-master lineage. | Source mappings, `arks/<ark>/rules/merge/kinds/*.yaml` and each source's `merge.yaml`. |
+| **Master fields** | Master kinds, their fields, the datasets that fill each field in priority order, and column-level source-to-master lineage. | Source mappings, `arks/<ark>/rules/merge/entity_types/*.yaml` and each source's `merge.yaml`. |
 | **Silver** | A table specification per profiled part, every field's logical type, nullability and sensitivity, and the quality rules it needs with failed-row counts from that profiled delivery. | Approved profiling findings summarized in `profile.yaml`. |
 | **Reference data** | Code sets the profiled data needs, whether existing or proposed, and lineage to the silver tables that use them. | Code-set metadata in the same approved profile summary. |
 

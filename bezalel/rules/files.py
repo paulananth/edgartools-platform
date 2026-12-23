@@ -529,7 +529,7 @@ def policy(root: Path | None = None) -> dict:
     embedded, as `reference`."""
     root = root or ROOT
     body = load(root / "merge" / "policy.yaml")
-    body["kinds"] = {path.stem: load(path) for path in sorted((root / "merge" / "kinds").glob("*.yaml"))}
+    body["kinds"] = {path.stem: load(path) for path in sorted((root / "merge" / "entity_types").glob("*.yaml"))}
     for key, name in POLICY_FILES.items():
         if section := combined(root / "merge" / name):
             body[key] = section
@@ -546,7 +546,7 @@ def write_policy(body: dict, root: Path) -> None:
     and only such a body checks that folder (today it also holds tables the
     policy no longer embeds)."""
     body = _unshare_lists(_split_sources(body, root))
-    split = {"kinds": root / "merge" / "kinds"}
+    split = {"kinds": root / "merge" / "entity_types"}
     if "reference" in body:
         split["reference"] = root / "reference"
     for key, folder in split.items():

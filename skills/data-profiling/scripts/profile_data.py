@@ -70,7 +70,7 @@ def profiled_with(sources: dict[str, str], args) -> dict | None:
     return {"profiler_sha256": profiler_sha256(), "duckdb": duckdb.__version__,
             "python": ".".join(map(str, sys.version_info[:3])), "name": args.name,
             "inputs": {name: {"location": str(path), "sha256": inputs.digest(path)} for name, path in located.items()},
-            "kinds": sorted(k for k in args.kinds.split(",") if k), "limit_gb": args.limit_gb,
+            "kinds": sorted(k for k in args.entity_types.split(",") if k), "limit_gb": args.limit_gb,
             "sample": args.sample, "seed": args.seed}
 
 
@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     profile.add_argument("--limit-gb", type=float, default=inputs.DEFAULT_LIMIT / inputs.GB)
     profile.add_argument("--sample", type=int, default=inputs.SAMPLE_RECORDS)
     profile.add_argument("--seed", type=int, default=0)
-    profile.add_argument("--kinds", default="", help="existing master kinds, comma separated")
+    profile.add_argument("--entity-types", default="", help="existing master kinds, comma separated")
     profile.add_argument("--again", action="store_true",
                          help="profile even when the findings in --out came from these same inputs and profiler")
     compare = commands.add_parser("compare", help="Profile a new delivery and list its drift from approved findings")
@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
                              "(--again replaces it and drops the approval)")
         with _work() as work:
             findings = run.profile_inputs(sources, args.name, int(args.limit_gb * inputs.GB), args.sample, args.seed,
-                                          tuple(k for k in args.kinds.split(",") if k), work)
+                                          tuple(k for k in args.entity_types.split(",") if k), work)
         findings["dataset"]["profiled_with"] = basis
         data, text = report.write(findings, args.out)
         print(f"wrote {data} and {text}")

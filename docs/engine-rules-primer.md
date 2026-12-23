@@ -456,7 +456,7 @@ A kind's source priority determines which eligible contribution fills each
 field. It does not decide which records represent the same entity.
 
 ```yaml
-# Fragment of rules/merge/kinds/<kind>.yaml:
+# Fragment of rules/merge/entity_types/<kind>.yaml:
 defaults:
   sources: [example.register.v1, example.directory.v1]
   allow_unknown_effective: true

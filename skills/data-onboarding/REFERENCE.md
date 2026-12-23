@@ -281,7 +281,7 @@ A new kind adds its code there (`golden_records: true`) and its rules file in th
 Each source's `sources/<source>/merge.yaml` gives its `rank` for each kind it
 fills (the lower wins every field it fills) and holds its matching rules; the
 rules check refuses two sources of one rank, and the install's own
-`rules/ranking.yaml` may override a rank. `rules/merge/kinds/<kind>.yaml` holds
+`rules/ranking.yaml` may override a rank. `rules/merge/entity_types/<kind>.yaml` holds
 the kind. One field may have
 its own rule, `fields.<name>`: it takes `defaults` and changes any part of
 it, such as `sources` (its own order), `clear_sources` (who may empty it),
@@ -382,7 +382,7 @@ workbook cells are not an independent relationship-vocabulary authority.
 | Workbook | Sheets |
 |---|---|
 | `sources/<source>/MAPPING.xlsx` (every configured source) | Source, Fields (MDM field or matching only), Identifiers, Critical data elements (a `present@1` check with `on_fail: exception`), Data quality, Who wins, Notes |
-| `rules/merge/kinds/<kind>.xlsx` | Kind, Preferred sources, Who wins each field, Classification, Matching rules (each condition in plain words), Notes |
+| `rules/merge/entity_types/<kind>.xlsx` | Kind, Preferred sources, Who wins each field, Classification, Matching rules (each condition in plain words), Notes |
 
 Source workbooks also contain Pipeline targets and Pipeline steps. Standalone
 pipelines have `rules/pipelines/<pipeline>/MAPPING.xlsx`; pinned relationship

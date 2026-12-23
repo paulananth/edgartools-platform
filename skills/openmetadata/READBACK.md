@@ -125,7 +125,7 @@ send authorizes another write.
 - What the catalog holds for quality and mapping: a quality case sits on the table
   it checks (source datasets and silver tables from their quality rules; a master
   kind table from its identifier limits: one case per `claim.forward` and
-  `claim.reverse` of each identifier in `merge/kinds/<kind>.yaml`, none where the
+  `claim.reverse` of each identifier in `merge/entity_types/<kind>.yaml`, none where the
   limit is null). The complete per-source `MAPPING.xlsx` remains the
   integration specification in the rules repository. The operator deferred
   publishing the document itself as a Pipeline custom property ("defer document but publish lineage"). OpenMetadata 2.0.7 stores

@@ -98,7 +98,7 @@ tables:
   table: golden_record_identifier
   scope: current
   grain: one row per identifier namespace, value and MDM id
-  requirement: rules/merge/kinds
+  requirement: rules/merge/entity_types
   definition: >-
     Each identifier a golden record holds, one row per value, for finding a
     golden record by an identifier.

@@ -223,7 +223,7 @@ onboarding log under "The source":
   request (Hard stops);
 - what MDM already holds: `entity-types`, and a name asked of AutoOntology (the auto-ontology-product-query skill).
 
-Then pass what it gives to the run: the existing kinds (`--kinds`), and each
+Then pass what it gives to the run: the existing kinds (`--entity-types`), and each
 known stand-in and identifier type, named in the log, so a finding that
 matches it is expected and not news. Whatever the source's documentation
 leaves open, the one profiling run measures. This is the same reading the
@@ -339,7 +339,7 @@ This runs the same schema setup as **init** after a schema change; it does not a
    - the capture family the repo already names for these files; if it names
      none, the folder name. Log it either way.
 5. **A new domain.** If the records are a kind with no merge rules yet (no
-   `rules/merge/kinds/<kind>.yaml`), say so. A kind is a code of the RDM code
+   `rules/merge/entity_types/<kind>.yaml`), say so. A kind is a code of the RDM code
    set `entity-types` ([data-profiling](../data-profiling/SKILL.md), "Identify an
    MDM kind"); a new one needs the operator's ruling, then one change publishes
    `entity-types` with it and its rules file. Its spec in `docs/specs/` is its requirements.

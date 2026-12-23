@@ -174,7 +174,7 @@ Run these commands from this skill's `scripts` folder:
 ```sh
 uv run --with duckdb --with pyyaml python profile_data.py run --name "<data set>" \
   --input <name>=<folder|database file|env:VARIABLE#schema.table> [--input ...] \
-  --out <private folder> --kinds <existing kind>,... [--limit-gb 5] [--sample 100000] [--seed 0]
+  --out <private folder> --entity-types <existing kind>,... [--limit-gb 5] [--sample 100000] [--seed 0]
 ```
 
 This writes private `REPORT.md`, `findings.yaml`, `fingerprints.json` and
@@ -299,7 +299,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
     tables are parts of their own (a table whose name an earlier input took
     gets its input's name in front), and keys and classes are counted per
     delivery, not over the data set;
-  - pass the existing kinds (`--kinds`);
+  - pass the existing kinds (`--entity-types`);
   - check that no limit is below the inputs' sizes.
 
   A question the findings leave open goes to onboarding's one test or Proving
@@ -359,7 +359,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
 A kind is the category of a golden record. The list of kinds is
 reference data: it classifies the golden records (DAMA: reference data classifies other data; master
 data describes the entities), so it is the RDM code set `entity-types`, beside `mdm-relationship-types`,
-whose types name the kinds at each end. A kind is rules, one file per code (`rules/merge/kinds/<kind>.yaml`);
+whose types name the kinds at each end. A kind is rules, one file per code (`rules/merge/entity_types/<kind>.yaml`);
 how each source's records are matched to it is in that source's `merge.yaml`. MDM products keep the same split: an entity type is model
 configuration, and code lists live in reference data management (Reltio's entity types and lookup
 types). Nothing else holds a list of kinds.

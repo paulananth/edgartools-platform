@@ -185,7 +185,7 @@ starting from its "Defaults".
   [SPEC](../bookkeeping/SPEC.md), shaped like an existing source's target
   (Examples); keep both sections as they are in an existing file.
 
-**A new domain** also needs `rules/merge/kinds/<kind>.yaml`. Copy the shape
+**A new domain** also needs `rules/merge/entity_types/<kind>.yaml`. Copy the shape
 of an existing kind's file, and declare:
 - in your source's `sources/<source>/merge.yaml`, under the kind: `rank`
   (your dataset code and a number; the lower wins a field), and the rules below;

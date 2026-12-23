@@ -63,7 +63,7 @@ def test_merge_rule_steps_require_a_new_version_when_existing_rule_changes():
 
 def test_a_changed_path_in_an_ark_is_read_at_its_place_in_the_install():
     assert guard.installed_path("arks/finance/sources/gleif/source.yaml") == "sources/gleif/source.yaml"
-    assert guard.installed_path("arks/finance/rules/merge/kinds/company.yaml") == "rules/merge/kinds/company.yaml"
+    assert guard.installed_path("arks/finance/rules/merge/entity_types/company.yaml") == "rules/merge/entity_types/company.yaml"
     assert guard.installed_path("sources/managed-mirror.yaml") == "sources/managed-mirror.yaml"
 
 

@@ -247,7 +247,7 @@ counts look wrong, or **compare** lists drift handled by data-quality:
 ### change-matching: add or tune a matching rule
 
 For example: a waterfall pass, a name rule, or records waiting for review.
-1. Read `rules/merge/kinds/<kind>.yaml` and `rules/merge/policy.yaml` (which
+1. Read `rules/merge/entity_types/<kind>.yaml` and `rules/merge/policy.yaml` (which
    rules are on: those listed under `automatic_rules`). A word list two kinds'
    rules read lives once in `rules/merge/lists.yaml`: a kind takes each shared
    list its tests name, and the loader refuses a kind's own copy of one.

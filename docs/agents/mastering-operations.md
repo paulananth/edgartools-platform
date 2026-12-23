@@ -9,8 +9,8 @@ The CLI entry is `bezalel/cli.py`; configured execution is
 
 | Domain | Input and rules | Boundary |
 | --- | --- | --- |
-| Company | SEC Company submissions landing and GLEIF Level 1; `rules/merge/kinds/company.yaml` | Filing history forms are evidence within the Company document. They are not separate form-based mastering inputs. |
-| Person | Raw SEC individual-filer submissions; `sec.submissions.person.v1` and `rules/merge/kinds/person.yaml` | The approved feed covers individual filers. Forms 3/4/5 owners, 8-K officers, DEF 14A and ADV people require their own onboarding. |
+| Company | SEC Company submissions landing and GLEIF Level 1; `rules/merge/entity_types/company.yaml` | Filing history forms are evidence within the Company document. They are not separate form-based mastering inputs. |
+| Person | Raw SEC individual-filer submissions; `sec.submissions.person.v1` and `rules/merge/entity_types/person.yaml` | The approved feed covers individual filers. Forms 3/4/5 owners, 8-K officers, DEF 14A and ADV people require their own onboarding. |
 | Relationships | GLEIF relationship records with explicit child/parent subjects, plus the typed projection engine | A relationship needs accepted canonical endpoints, compatible kinds and valid periods. Missing or conflicting endpoints produce reviews. |
 
 `mdm` exposes init, prepare-capture and steward split. Mastering work is submitted through configured

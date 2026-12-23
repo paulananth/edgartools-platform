@@ -163,7 +163,7 @@ Keys and identifiers by dataset; the identifier rules are in "The mastering proc
 
 ## How a Security is merged (live)
 
-The kind is `rules/merge/kinds/security.yaml`; each source's matching rules and
+The kind is `rules/merge/entity_types/security.yaml`; each source's matching rules and
 rank are in its own `sources/<source>/merge.yaml`. Together with
 `rules/merge/policy.yaml` they are the Mastering Policy. A record passes three stages in the Merge Stage.
 

@@ -51,7 +51,7 @@ A shared rule names its home beside it; the rest are this phase's own. This list
 Use this for each part whose class, identity, relationship or destination needs mapping. Start only from approved `findings.yaml` and `REPORT.md`. Read `CONTEXT.md`. Do not rescan the files.
 
 1. Require `approval.status: approved` and the class tests, new-kind tests, key and identifiers. Missing approval or a needed measurement goes back to [Data Profiling](../data-profiling/SKILL.md#decisions-artifacts-and-handoffs).
-2. Read held kinds with `bezalel context entity-types` and the kind's Identifier Contract in `rules/merge/kinds/<kind>.yaml`. A proposed kind needs all three new-kind tests; otherwise use the existing kind or leave it unknown. An identifier pair or a profile is not a kind.
+2. Read held kinds with `bezalel context entity-types` and the kind's Identifier Contract in `rules/merge/entity_types/<kind>.yaml`. A proposed kind needs all three new-kind tests; otherwise use the existing kind or leave it unknown. An identifier pair or a profile is not a kind.
 3. For a reference code set or relationship type, run `bezalel rdm list`, then `bezalel rdm describe <code set>`. Compare the part with the published rows. An absent or uncertain meaning stops under the hard stops.
 4. Write one decision: class and destination, kind or code set, matching identity versus lookup-only identifiers, and why. Carry an unknown with the finding that failed to settle it.
 5. Hand the decision and the approved findings to Data Onboarding for a new feed, or Refining Rules for a live one. A change to joins or row grain also completes [Prove the model](#9-prove-the-model-on-the-data-before-building) first.
@@ -74,7 +74,7 @@ Read these before deciding, and use their words:
 - RDM code set `entity-types`: the master kinds, one code each with its definition
   ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
 - `bezalel/mdm/evidence.py`: `PROFILE_KINDS` (a profile and the kinds it may hang on).
-- `rules/merge/kinds/<kind>.yaml`, `identifiers`: the kind's Identifier
+- `rules/merge/entity_types/<kind>.yaml`, `identifiers`: the kind's Identifier
   Contract, the namespaces that decide identity.
 - RDM code set `mdm-relationship-types`, at the version and sha256 pinned in
   `rules/merge/reference-pins.yaml`: the authority for code → `label` /
@@ -198,7 +198,7 @@ The Cross-reference is the one table of every identifier a master carries,
 each joined to the master id and marked matching or lookup only. For each identifier, decide which it is:
 
 - **Matching:** a namespace the kind's Identifier Contract declares
-  (`rules/merge/kinds/<kind>.yaml`, `identifiers`): two records with the same
+  (`rules/merge/entity_types/<kind>.yaml`, `identifiers`): two records with the same
   value are one entity. A record looks up each matching identifier first and
   mints a master only when none is found ("first lookup if not exists then
   master"). Records of two sources also join through the matching rules the
@@ -438,7 +438,7 @@ operator's.
 Examples only; nothing above depends on them.
 
 - **Identity:** the company kind's Identifier Contract declares `cik`
-  (`rules/merge/kinds/company.yaml`); its records join GLEIF's through the
+  (`rules/merge/entity_types/company.yaml`); its records join GLEIF's through the
   matching rules switched on in the policy. An EIN mapped by a contract's
   `cross_references` would be a cross-reference, lookup only (no contract maps
   one today).

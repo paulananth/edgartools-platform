@@ -2,7 +2,7 @@
 ticket 11).
 
 One workbook per source that feeds MDM (`sources/<source>/MAPPING.xlsx`)
-and one per kind (`rules/merge/kinds/<kind>.xlsx`). Every sheet but Notes is
+and one per kind (`rules/merge/entity_types/<kind>.xlsx`). Every sheet but Notes is
 generated from the rules; stewards change it, `diff` prints what they
 changed, cell by cell, and Claude turns that into the rules. The Notes sheet
 is the stewards' own and is kept as written when the workbook is regenerated.
@@ -185,7 +185,7 @@ def winners(policy: dict, root: Path, sources: dict[Path, dict] | None = None) -
             if field in own:
                 extra = {k: v for k, v in own[field].items() if k != "sources"}
                 which = "Its own rule" + (f" ({_text(extra)})" if extra else "")
-                at = f"merge/kinds/{entity_type}.yaml fields.{field}"
+                at = f"merge/entity_types/{entity_type}.yaml fields.{field}"
                 if "sources" not in own[field]:  # its order is still the kind's
                     which += ", order from the sources' rank"
                     at += f"; each source's merge.yaml {entity_type}.rank"
@@ -471,7 +471,7 @@ def documents(root: Path | None = None) -> dict[Path, tuple[str, dict[str, list[
             [*files.part_files(root / "merge" / "relationships.yaml"),
              *files.part_files(root / "merge" / "reference-pins.yaml")])
     for entity_type, rules in sorted((policy.get("kinds") or {}).items()):
-        yaml = root / "merge" / "kinds" / f"{entity_type}.yaml"
+        yaml = root / "merge" / "entity_types" / f"{entity_type}.yaml"
         parts = sorted(path for path in (root.parent / "sources").glob(f"*/{files.SOURCE_POLICY}")
                        if entity_type in (files.load(path) or {}))
         found[yaml.with_suffix(".xlsx")] = (entity_type, _entity_type_sheets(entity_type, rules, by_entity_type.get(entity_type, {})), [yaml, *parts])
