@@ -103,3 +103,6 @@ infra/dbt/gold/.user.yml
 /install/
 /install.building-*/
 /install.previous-*/
+
+# A folder made when a file:// address is used as a relative path
+/file:/

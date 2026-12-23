@@ -26,6 +26,10 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   primary keys are the accession number with the owner or the line (`silver-owner.yaml`, `silver-line.yaml`)
 - [x] The installed package names the renamed module (2026-12-22 19:00 ET): CI failed 36 installed-package tests with "Forced include not found", since
   `packages/data-skill/pyproject.toml` still named the earlier file; `uv build` of the package now holds `quality_report.py`
+- [x] Four files of a timing test leave the repository (2026-12-22 19:02 ET): #2955 committed them under `file:/`; they list 512 filings by accession number and
+  folder paths of one machine, with no password, token or database address (searched by pattern). `.gitignore` names the folder, and
+  `git ls-files` holds none. Cause: the test gave a `file://` address where a path was read, and `git add -A` took the folder it made
+- [ ] The operator decides whether main's history is rewritten to drop those four files
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
   at once, and each step's total under 4 hours
 - [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's; testing, "Which tests to run": a module added, renamed or removed
