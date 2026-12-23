@@ -40,6 +40,10 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   - [ ] "Kind" to "entity type" in columns, rule files and code: after the tables, its name list shown first ("After the tables")
   - [ ] The hosted store changed from the merged commit, in one window ("The hosted cutover" below)
   - [x] Review (Standards, Spec, GoF, `risky-reviewer`): GoF leave it; Standards and Spec findings fixed or listed in the cutover (2026-12-23 13:00 ET)
+- [x] Table names audited again after the renames, from the schema files and silver specs (2026-12-23 13:00 ET)
+- [ ] Names found by that audit, proposed, not approved: `rules.policy`, `rules.draft`, `rules.dataset_reading`,
+  `bookkeeping.checkpoint`, `bookkeeping.lease`, `journal.event`, `ncen_fund_master`, `ncen_fund_feeder`,
+  `fund_adviser_role`, `adv_custody`
 - [ ] Learning → skill
 
 ## The hosted cutover
