@@ -11,6 +11,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/skills/data-platform/scripts/ask_of_a_new_thing.py\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

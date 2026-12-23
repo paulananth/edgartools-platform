@@ -26,6 +26,20 @@ Each rule below has one home, named beside it; this list grants no permission.
 - **Configuration only, no data value in public, no guessed identifier, no invented command, one question at a
   time:** the [data-onboarding hard stops](../data-onboarding/SKILL.md#hard-stops).
 
+## Before anything new is created
+
+A new file, table, list, setting, script or store is asked one question before it is made (operator, 2026-12-23):
+**"If everything were rebuilt from nothing, is there a fact that would be lost, or one held in two places?"**
+
+- **Lost:** the fact is written only where a rebuild does not reach (typed into a running tool, made by a model, kept on one
+  machine). Put it in its system of record, or in what the rebuild reads.
+- **Held twice:** a second copy, or a second way to rebuild the same store. Keep the one record and the one path; the other
+  reads it.
+- Never make a new system of record for a fact that has one (operator, 2026-12-23: "Do not invent systems of records").
+
+The repo asks it too: a hook when a file is about to be written, and `scripts/dev/commit_push.sh` for the files a commit adds
+([ask_of_a_new_thing.py](scripts/ask_of_a_new_thing.py)).
+
 ## Start here: route the work
 
 Inputs: the requested source and work, its configuration and retained run evidence, [Source readiness](#source-readiness), the
