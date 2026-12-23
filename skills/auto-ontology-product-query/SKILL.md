@@ -80,7 +80,7 @@ asked alone, so grade with `--at-once 1` when the cost matters.
 Declared questions grade what matters; probe questions find where AutoOntology's context is thin, by the hundred, from names
 alone. `scripts/ask_questions.py --out <private folder> --probe [--start N] [--limit N] [--skip <words>]` makes them at run time
 from the tables of the stores it is given (`--stores`), never written down: a table's rows, each column's empty rows and its
-different values, the rows a foreign key finds no parent for. With `--joins` they ask about the data model instead: each join of
+different values, the rows a foreign key finds no parent for. With `--joins` they ask about the data model instead: each one-column join of
 the [semantic views](../semantic-views/SKILL.md) the data bears out, from both sides (a child with no parent, a parent with no child),
 whether or not the store declares a key. The right answer is the same question's SQL run as the reader,
 read again once when it differs, since a load may be writing. Each answer keeps its query's own time on the store. A question

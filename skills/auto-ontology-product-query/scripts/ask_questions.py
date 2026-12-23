@@ -168,11 +168,17 @@ def countable(kind):
         return False
 
 
-def orphans(quote, child, parent, pairs):
+def text_columns(held, store, table):
+    """The table's text columns: in one, empty text is empty as much as no value is."""
+    return {column["name"] for column in held.get_columns(table, schema=store) if isinstance(column["type"], sa.String)}
+
+
+def orphans(quote, child, parent, pairs, text):
     """(question, SQL) for the child rows whose filled join columns match no parent row. `child` and `parent` are (store, table),
-    `pairs` the (child column, parent column) of the join."""
+    `pairs` the (child column, parent column) of the join, `text` the child's text columns."""
     (store, table), (held, name) = child, parent
-    filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" for mine, _ in pairs)
+    filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" + (f" AND c.{quote(mine)} <> ''" if mine in text else "")
+                          for mine, _ in pairs)
     found = " AND ".join(f"p.{quote(theirs)} = c.{quote(mine)}" for mine, theirs in pairs)
     columns = ", ".join(f'the column "{mine}"' for mine, _ in pairs)
     return (f"How many rows of the {table.replace('_', ' ')} table in {store} have a value in {columns} that matches "
@@ -184,10 +190,10 @@ def orphans(quote, child, parent, pairs):
 def join_probes(engine, joins):
     """Data model questions: each join (store, child, parent, column) asked from both sides, a child with no parent and a parent with
     no child."""
-    quote = engine.dialect.identifier_preparer.quote
+    held, quote = sa.inspect(engine), engine.dialect.identifier_preparer.quote
     made = []
     for store, child, parent, column in joins:
-        lone, sql = orphans(quote, (store, child), (store, parent), [(column, column)])
+        lone, sql = orphans(quote, (store, child), (store, parent), [(column, column)], text_columns(held, store, child))
         childless = (f"How many rows of the {parent.replace('_', ' ')} table in {store} have no row in the {child.replace('_', ' ')} "
                      f'table in {store} with the same value in the column "{column}"?')
         missing = (f"SELECT COUNT(*) FROM {quote(store)}.{quote(parent)} p WHERE NOT EXISTS "
@@ -226,7 +232,9 @@ def probes(engine, stores, skip=()):
             named, words = f"{quote(store)}.{quote(table)}", f"the {table.replace('_', ' ')} table in {store}"
             asks = [("rows", f"How many rows does {words} hold?", f"SELECT COUNT(*) FROM {named}")]
             for key in held.get_foreign_keys(table, schema=store):
-                asks.append(("no parent", *orphans(quote, (store, table), (key["referred_schema"] or store, key["referred_table"]), pairs)))
+                pairs = list(zip(key["constrained_columns"], key["referred_columns"]))
+                asks.append(("no parent", *orphans(quote, (store, table), (key["referred_schema"] or store, key["referred_table"]),
+                                                   pairs, text_columns(held, store, table))))
             for column in held.get_columns(table, schema=store):
                 if countable(column["type"]):
                     name, said = quote(column["name"]), f'the column "{column["name"]}"'  # a column named row is not "no row"

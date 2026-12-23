@@ -70,6 +70,20 @@ def test_each_join_of_the_model_is_asked_from_both_sides(tmp_path):
         assert store.exec_driver_sql(asked["no child"][1]).scalar() == 2  # neither price has a fact
 
 
+def test_a_foreign_key_is_asked_and_empty_text_is_not_a_value(tmp_path):
+    engine = stores(tmp_path)
+    with engine.begin() as store:
+        store.exec_driver_sql("CREATE TABLE silver.quote (quote_id TEXT PRIMARY KEY, price_id TEXT REFERENCES price (price_id))")
+        store.exec_driver_sql("INSERT INTO silver.quote VALUES ('q1', 'p1'), ('q2', 'p9'), ('q3', ''), ('q4', NULL)")
+
+    made = ask_questions.probes(engine, ["silver"]) + ask_questions.join_probes(engine, [("silver", "quote", "price", "price_id")])
+
+    asked = [each["sql"] for each in made if each["kind"] == "no parent"]
+    assert len(asked) == 2  # the declared key, and the model's join
+    with engine.connect() as store:
+        assert [store.exec_driver_sql(sql).scalar() for sql in asked] == [1, 1]  # q2 alone: q3 and q4 name no price
+
+
 def test_a_query_names_the_columns_it_filters_joins_groups_and_sorts_on():
     held = {("silver", "fact"): {"fact_id": 1, "company_id": 1, "period": 1, "amount": 1},
             ("mdm", "company"): {"company_id": 1, "name": 1}}
