@@ -247,14 +247,13 @@ Remove what is unused and clean up after it, with no note that it existed. Histo
 
 **Code and stores**
 - **No version-specific implementation** (operator, 2026-12-07: "Never pin anything to pg16 no version-specific
-  implementation"): code, tests, docs and skills name PostgreSQL (or MySQL, SQL Server), never a version of it. A
+  implementation"): code, tests, docs and skills name PostgreSQL, never a version of it. A
   statement or test that works only on one version is a defect to fix, not a version to name.
-- **Database neutral** (operator, 2026-12-09: "We should not be putting any pg related information in rules or I'm
-  the system. Platform must be database neutral"): a rules file, spec, skill or engine path names no database. Rules
-  hold data or standard terms, never one database's syntax, settings or catalog (no `::` casts, `DISTINCT ON`,
-  `SET LOCAL`, `search_path`, `EXPLAIN`, `pg_*` names). Code reaches a store through a layer that serves every
-  supported one (SQLAlchemy compiles for PostgreSQL, MySQL and SQL Server); a dependency or check that works for one
-  database only (a PostgreSQL-only parser) is refused. A new path is proved on more than one store.
+- **Database neutral, tested on PostgreSQL** (operator, 2026-12-09: "Platform must be database neutral"; 2026-12-23:
+  "how ca we still be database neutral but not forced to test mysql and postgress simplify", "Delete it"): rules,
+  sources, specs, workers and the engine name no database, its syntax, settings or catalog. Database-specific code
+  lives only in the store modules, through SQLAlchemy. Tests run on PostgreSQL. Another database arrives with its
+  module and its tests together.
 - **Build generic** (operator, 2026-11-04: "Always build generic make it a
   rule"): a case that has a sibling (a second identifier class, source, kind or
   format) is built once for all of them, as a list, a parameter or one shared

@@ -1,4 +1,4 @@
-"""Step 4 of mastering, on each engine under the real rules, with invented records: one found joins, none found creates
+"""Step 4 of mastering under the real rules, with invented records: one found joins, none found creates
 or waits as the entity type's rule says, and two found are merged with the older kept and nothing lost."""
 
 import json

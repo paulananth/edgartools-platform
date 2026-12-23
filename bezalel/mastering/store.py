@@ -49,9 +49,7 @@ def blocks(items):
 
 class Store:
     dialect = ""
-    ignore = ""
     conflict_nothing = ""
-    can_share = False  # whether merges of one entity type may run side by side on this engine
 
     def __init__(self, connection):
         self.connection = connection
@@ -67,20 +65,14 @@ class Store:
         self.changed.clear()
         self.shared = None
         self.minted.clear()
-        try:
-            self.connection.commit()
-        finally:
-            self.release_locks()
+        self.connection.commit()
 
     def rollback(self) -> None:
         self.number = None
         self.changed.clear()
         self.shared = None
         self.minted.clear()
-        try:
-            self.connection.rollback()
-        finally:
-            self.release_locks()
+        self.connection.rollback()
 
     def take_number(self) -> int:
         """This transaction's change number: taken once, at its first write, from a counter no merge holds. Each golden record
@@ -98,7 +90,6 @@ class Store:
         raise NotImplementedError
 
     def close(self) -> None:
-        self.release_locks()
         self.connection.close()
 
     def rows(self, sql: str, values=()) -> list[tuple]:
@@ -108,7 +99,7 @@ class Store:
     def insert(self, table: str, columns: tuple, rows: list) -> None:
         for block in blocks(rows):
             one = "(" + marks(columns) + ")"
-            self.cursor.execute(f"insert {self.ignore} into {table}({','.join(columns)}) values "
+            self.cursor.execute(f"insert into {table}({','.join(columns)}) values "
                                 + ",".join([one] * len(block)) + self.conflict_nothing,
                                 [value for row in block for value in row])
 
@@ -170,9 +161,6 @@ class Store:
 
     def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
         raise NotImplementedError
-
-    def release_locks(self) -> None:
-        return
 
     def file_done(self, key: str) -> bool:
         return bool(self.rows("select 1 from merged_file where file_key=%s", [key]))
@@ -242,7 +230,6 @@ class Store:
             self.claim_identifiers(rows)
             self.insert("golden_record_identifier", ("namespace", "value", "entity_id"), rows)
 
-    scans = False  # whether this engine streams a table (`stream`); one that does not probes by key
 
     def stream(self, sql: str, values=()):
         """The rows of one query as they arrive, never all held at once."""
@@ -255,7 +242,7 @@ class Store:
 
     def bound(self, subjects) -> dict:
         subjects = list(subjects)
-        if self.scans and len(subjects) >= SCAN_FROM:
+        if len(subjects) >= SCAN_FROM:
             wanted = set(subjects)
             return {subject: entity for subject, entity in self.stream(
                 "select subject,entity_id from source_record where entity_id is not null") if subject in wanted}
@@ -272,16 +259,10 @@ class Store:
                          "join golden_record m on m.entity_id=r.entity_id")
 
     held_back_from = "from deferred_record where reason like 'classification%%'"
-    held_back_select = f"select source_code,reason,body {held_back_from}"
 
     def held_back_sources(self) -> list[str]:
         """The source codes of the records a classification rule held back."""
         return [code for (code,) in self.rows(f"select distinct source_code {self.held_back_from}")]
-
-    def held_back(self, paths) -> Iterator:
-        """(source code, reason, body) of every record a classification rule held back by its verdict: the Set Aside
-        records. `paths` are the raw record's paths the caller reads (an engine may send only those, as JSON)."""
-        return self.stream(self.held_back_select) if self.scans else iter(self.rows(self.held_back_select))
 
     def members_bound(self, entities) -> dict:
         found = {}
@@ -544,13 +525,13 @@ class Store:
         """The subject and the stored text of every record that states a link, as they arrive: Rust reads the text, Python
         never parses it."""
         values = ['%"relationships":[{%']
-        return self.stream(self.linked_select, values) if self.scans else iter(self.rows(self.linked_select, values))
+        return self.stream(self.linked_select, values)
 
     def master_states(self, entities) -> dict:
         """What a link reads of each golden record: its kind and status columns and its profile rows, never its text."""
         found = {}
         entities = list(entities)
-        if self.scans and len(entities) >= SCAN_FROM:
+        if len(entities) >= SCAN_FROM:
             wanted = set(entities)
             for entity, entity_type, status in self.stream("select entity_id,entity_type,status from golden_record"):
                 if entity in wanted:
@@ -606,7 +587,6 @@ SCHEMA = "mdm"  # PostgreSQL: the mastering tables live in MDM's own schema, nev
 
 class Postgres(Store):
     dialect = "postgresql"
-    can_share = True
     conflict_nothing = " on conflict do nothing"
     master_upsert = (" on conflict(entity_id) do update set body=excluded.body,entity_type=excluded.entity_type,status=excluded.status,"
                      "canonical_id=excluded.canonical_id,policy_digest=excluded.policy_digest,entity_type_version=excluded.entity_type_version,"
@@ -614,8 +594,6 @@ class Postgres(Store):
                      "golden_record.canonical_id,golden_record.policy_digest,golden_record.entity_type_version) is distinct from "
                      "(excluded.body,excluded.entity_type,excluded.status,excluded.canonical_id,excluded.policy_digest,excluded.entity_type_version)")
     review_upsert = " on conflict(subject,reason) do update set assertion_id=excluded.assertion_id,open_review=1"
-
-    scans = True
 
     def held_back_snapshot(self) -> None:
         """Read deferred identity and any needed bodies from the same snapshot."""
@@ -697,90 +675,27 @@ class Postgres(Store):
                              "and pid<>pg_backend_pid() limit 1", [LOCK_CLASS + 1])
 
 
-class MySQL(Store):
-    dialect = "mysql"
-    ignore = "ignore"
-    master_upsert = (" as new on duplicate key update changed_file=if(golden_record.body=new.body and golden_record.entity_type<=>new.entity_type"
-                     " and golden_record.status<=>new.status and golden_record.canonical_id<=>new.canonical_id"
-                     " and golden_record.policy_digest<=>new.policy_digest and golden_record.entity_type_version<=>new.entity_type_version,"
-                     "golden_record.changed_file,new.changed_file),body=new.body,entity_type=new.entity_type,status=new.status,"
-                     "canonical_id=new.canonical_id,policy_digest=new.policy_digest,entity_type_version=new.entity_type_version")
-    review_upsert = " as new on duplicate key update assertion_id=new.assertion_id,open_review=1"
-    def __init__(self, connection):
-        super().__init__(connection)
-        self.held: list[str] = []
-        # Each statement reads what is committed, as on PostgreSQL: a number is read after its lock is held.
-        self.cursor.execute("set session transaction isolation level read committed")
-
-    def bulk(self, table: str, columns: tuple, rows: list) -> None:
-        self.insert(table, columns, rows)
-
-    def _acquire(self, name: str, timeout: int) -> bool:
-        got = self.rows("select get_lock(%s, %s)", [name, timeout])[0][0]
-        if int(got or 0) != 1:
-            return False
-        self.held.append(name)
-        return True
-
-    def lock_store(self) -> None:
-        if not self._acquire("mastering-store", 86400):
-            raise TimeoutError("Mastering store lock was not acquired")
-
-    def lock_entity_type(self, entity_type: str, *, shared: bool = False) -> None:
-        if shared:
-            raise ValueError("MySQL merges one entity type at a time")
-        if not self._acquire(f"mastering-kind-{entity_type}", 86400):
-            raise TimeoutError(f"Mastering lock for {entity_type} was not acquired")
-
-    def next_number(self) -> int:
-        """An auto-increment row: the counter is allocated outside the transaction, so no merge holds it."""
-        self.cursor.execute("insert into change_number() values ()")
-        return self.rows("select last_insert_id()")[0][0]
-
-    def quiet(self) -> bool:
-        """No other session holds the entity type lock of any entity type the policy names (`is_used_lock` is the holder's connection;
-        this session's own locks are left out)."""
-        from bezalel.rules import files
-
-        mine = self.rows("select connection_id()")[0][0]
-        for entity_type in files.policy()["kinds"]:
-            holder = self.rows("select is_used_lock(%s)", [f"mastering-kind-{entity_type}"])[0][0]
-            if holder not in (None, mine):
-                return False
-        return True
-
-    def release_locks(self) -> None:
-        for name in self.held:
-            self.cursor.execute("select release_lock(%s)", [name])
-        self.held.clear()
-
-
 def open_store(engine) -> Store:
     runs_on("mdm", engine.dialect.name)
-    opened = {"postgresql": Postgres, "mysql": MySQL}[engine.dialect.name](engine.raw_connection())
-    if engine.dialect.name == "postgresql":
-        opened.cursor.execute(f"set search_path to {SCHEMA}")
-        opened.connection.commit()  # a session setting, kept past later rollbacks
+    opened = Postgres(engine.raw_connection())
+    opened.cursor.execute(f"set search_path to {SCHEMA}")
+    opened.connection.commit()  # a session setting, kept past later rollbacks
     return opened
 
 
 def install(engine, *, runtime_role: str) -> None:
     """Create the tables, then let the runtime merge without changing structure or decisions."""
     source = (Path(__file__).parent / "schema" / f"{engine.dialect.name}.sql").read_text()
-    grantee = f'"{runtime_role}"' if engine.dialect.name == "postgresql" else f"'{runtime_role}'@'%%'"
+    grantee = f'"{runtime_role}"'
     with engine.begin() as conn:
-        if engine.dialect.name == "postgresql":
-            if not conn.exec_driver_sql("select 1 from pg_namespace where nspname = %(s)s", {"s": SCHEMA}).first():
-                conn.exec_driver_sql(f"create schema {SCHEMA}")
-            conn.exec_driver_sql(f"set local search_path to {SCHEMA}")
-            conn.exec_driver_sql(f'grant usage on schema {SCHEMA} to {grantee}')
+        if not conn.exec_driver_sql("select 1 from pg_namespace where nspname = %(s)s", {"s": SCHEMA}).first():
+            conn.exec_driver_sql(f"create schema {SCHEMA}")
+        conn.exec_driver_sql(f"set local search_path to {SCHEMA}")
+        conn.exec_driver_sql(f'grant usage on schema {SCHEMA} to {grantee}')
         for statement in source.split(";"):
             if statement.strip():
                 conn.exec_driver_sql(statement)
         for name in WRITTEN:
             conn.exec_driver_sql(f"grant select,insert,update,delete on {name} to {grantee}")
-        if engine.dialect.name == "postgresql":
-            conn.exec_driver_sql(f"grant usage,select on sequence change_number to {grantee}")  # the change counter
-        else:
-            conn.exec_driver_sql(f"grant select,insert on change_number to {grantee}")
+        conn.exec_driver_sql(f"grant usage,select on sequence change_number to {grantee}")  # the change counter
         conn.exec_driver_sql(f"grant select,insert on match_decision to {grantee}")

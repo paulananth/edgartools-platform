@@ -5,7 +5,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from tests.support.duty import duty_url
 from bezalel.control_contract import Blocked
 from bezalel.rules import frozen
 from bezalel.rules.db import TABLE, Rules, migrate
@@ -22,9 +21,7 @@ def pipeline(seconds=60):
 
 
 def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypatch, capsys):
-    with database_factory(store="rules") as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
+    with database_factory() as (owner, runtime, role):
         made = {"tables": sorted([TABLE, "mastering_policy", "dataset_contract_version", "rule_draft"])}
         assert migrate(owner, agent_role=role) == made
         assert migrate(owner, agent_role=role) == made  # rerunning changes nothing
@@ -47,15 +44,13 @@ def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypa
             conn.execute(text(f"DELETE FROM {target}"))
         from bezalel.cli import main
 
-        monkeypatch.setenv("CONFIG_URL", duty_url(runtime, "rules"))
+        monkeypatch.setenv("CONFIG_URL", runtime.url.render_as_string(hide_password=False))
         assert main(["rules", "status", "--pipeline", "invented.pipeline"]) == 0
         assert [row["digest"] for row in json.loads(capsys.readouterr().out)] == [first["digest"], changed["digest"]]
 
 
 def test_a_draft_is_stored_once_and_the_runtime_cannot_change_it(database_factory):
-    with database_factory(store="rules") as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
+    with database_factory() as (owner, runtime, role):
         migrate(owner, agent_role=role)
         rules = Rules(runtime)
         body = {"trim": "quantity", "version": "draft-1"}
@@ -89,9 +84,7 @@ def test_the_registry_keeps_each_policy_and_each_reading_and_the_runtime_only_re
     from bezalel.mdm.store import current_reading, reading_at, register_policy
     from bezalel.rules import registry
 
-    with database_factory(store="rules") as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
+    with database_factory() as (owner, runtime, role):
         migrate(owner, agent_role=role)
         body = {"version": "invented-approved", "required_consumers": ["invented"], "automatic_rules": []}
         with owner.begin() as conn:

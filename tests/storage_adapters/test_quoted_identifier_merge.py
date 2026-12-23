@@ -1,4 +1,4 @@
-"""Two Companies one record names become one when its source's quoted LEI and the names agree (ticket 33), on each engine under the
+"""Two Companies one record names become one when its source's quoted LEI and the names agree (ticket 33) under the
 real rules, with invented records: Form ADV creates an adviser by its CRD, GLEIF creates the same company by its LEI."""
 
 import json

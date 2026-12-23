@@ -33,16 +33,16 @@ def fake(refused):
 def test_the_next_registry_is_tried_when_one_refuses():
     run, asked = fake(refused=["mirror.gcr.io/"])
 
-    found = pull_from_any("mysql:8", ("mirror.gcr.io/library/", "public.ecr.aws/docker/library/", ""), run, sleep=lambda s: None)
+    found = pull_from_any("postgres:16", ("mirror.gcr.io/library/", "public.ecr.aws/docker/library/", ""), run, sleep=lambda s: None)
 
-    assert found == "public.ecr.aws/docker/library/mysql:8" and asked[0].startswith("mirror.gcr.io/")
+    assert found == "public.ecr.aws/docker/library/postgres:16" and asked[0].startswith("mirror.gcr.io/")
 
 
 def test_every_registry_refusing_is_reported_with_the_last_message_after_each_was_tried_twice():
-    run, asked = fake(refused=["mirror.gcr.io/", "public.ecr.aws/", "mysql"])
+    run, asked = fake(refused=["mirror.gcr.io/", "public.ecr.aws/", "postgres"])
 
     try:
-        pull_from_any("mysql:8", ("mirror.gcr.io/library/", "public.ecr.aws/docker/library/", ""), run, sleep=lambda s: None)
+        pull_from_any("postgres:16", ("mirror.gcr.io/library/", "public.ecr.aws/docker/library/", ""), run, sleep=lambda s: None)
     except RuntimeError as error:
         assert "429 Too Many Requests" in str(error)
     else:

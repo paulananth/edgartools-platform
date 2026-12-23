@@ -8,8 +8,7 @@ from bezalel.control_contract import DRIVERS
 
 
 def connect(value: str | URL, selected: str, *, runtime_role: str | None = None):
-    """An engine for one URL on the selected database engine. With `runtime_role`, every connection acts as that role:
-    PostgreSQL sets it; MySQL and SQL Server must have logged in as it, and a connection that did not is refused."""
+    """An engine for one URL on the selected database engine. With `runtime_role`, every connection acts as that role."""
     url = make_url(value)
     if selected not in DRIVERS or url.get_backend_name() != selected:
         raise ValueError("Connection does not match the selected database engine")
@@ -25,17 +24,7 @@ def connect(value: str | URL, selected: str, *, runtime_role: str | None = None)
         def select_runtime_principal(dbapi_connection, _):
             try:
                 with dbapi_connection.cursor() as cursor:
-                    if selected == "postgresql":
-                        cursor.execute(f"SET ROLE {quoted}")
-                    else:
-                        # These stores authenticate the runtime login directly; never emulate SET ROLE.
-                        cursor.execute("SELECT CURRENT_USER()" if selected == "mysql"
-                                       else "SELECT USER_NAME(), ORIGINAL_LOGIN()")
-                        principal = cursor.fetchone()
-                        valid = (principal[0].rsplit("@", 1)[0] == runtime_role if selected == "mysql"
-                                 else principal == (runtime_role, runtime_role))
-                        if not valid:
-                            raise ValueError("Authenticate as the configured runtime principal")
+                    cursor.execute(f"SET ROLE {quoted}")
                 dbapi_connection.commit()
             except BaseException:
                 # The pool has not adopted this connection yet: a rejected login keeps no session.
@@ -87,13 +76,7 @@ def store_url(store: str, environment=None):
     url = make_url(value)
     if not url.database:
         raise ValueError(f"{variable} must name its database")
-    return own_database(url, store)
-
-
-def own_database(url, store: str):
-    """MySQL keeps its own database per store (a MySQL database is a schema), named after the URL's: `control_bookkeeping`.
-    Operator: "kiss, mysql keep its own database per store". Every other engine keeps the stores as schemas of the URL's database."""
-    return url.set(database=f"{url.database}_{store}") if url.get_backend_name() == "mysql" else url
+    return url
 
 
 def owner_url(store: str, environment=None) -> str:

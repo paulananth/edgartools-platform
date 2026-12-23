@@ -49,13 +49,13 @@ def _declared(sink, table: str, reads: str) -> dict:
     return spec
 
 
-def _silver(dialect: str, name: str, *columns: str):
-    """A silver table by name, for a statement any store compiles: in the `silver` schema, or the silver database."""
+def _silver(name: str, *columns: str):
+    """A silver table by name, in the `silver` schema."""
     from sqlalchemy import column, table
 
     from bezalel.silver_writer.tables import silver_schema
 
-    return table(name, *[column(c) for c in columns], schema=silver_schema(dialect))
+    return table(name, *[column(c) for c in columns], schema=silver_schema())
 
 
 def _floor(silver, sink, table: str, source: str, rows: int, *, keyed: bool) -> None:
@@ -63,8 +63,7 @@ def _floor(silver, sink, table: str, source: str, rows: int, *, keyed: bool) -> 
     companies (`keyed`), only for companies the source holds."""
     from sqlalchemy import exists, func, select
 
-    dialect = silver.dialect.name
-    held, read = _silver(dialect, table, "company_key"), _silver(dialect, source, "company_key")
+    held, read = _silver(table, "company_key"), _silver(source, "company_key")
     with silver.connect() as conn:
         holds = conn.execute(select(1).select_from(read).limit(1)).first() is not None  # a count would read every row
         strangers = conn.execute(  # not exists: `not in` scans the whole source once for every row
@@ -86,7 +85,7 @@ def _receipt(silver, sink, table: str) -> bytes:
     from sqlalchemy import select
 
     spec = sink.spec(table)
-    held = _silver(silver.dialect.name, spec["table"], *spec["key"])
+    held = _silver(spec["table"], *spec["key"])
     with silver.connect() as conn:
         keys = sorted(tuple(None if v is None else str(v) for v in row)
                       for row in conn.execute(select(*[held.c[k] for k in spec["key"]])))
@@ -161,7 +160,7 @@ def rebuild(silver, mdm, every: bool = False, workers: int = 1, progress=None) -
             continue  # built with the table whose steps it takes
         with silver.connect() as conn:
             if not coming & set(reads) and all(
-                    conn.execute(select(1).select_from(_silver(silver.dialect.name, read)).limit(1)).first() is None
+                    conn.execute(select(1).select_from(_silver(read)).limit(1)).first() is None
                     for read in reads):
                 continue
         tables.append(table)
@@ -189,7 +188,7 @@ def rebuild(silver, mdm, every: bool = False, workers: int = 1, progress=None) -
     built = {}
     for one in derived.built(steps):
         with silver.connect() as conn:
-            built[one["table"]] = conn.execute(select(func.count()).select_from(_silver(silver.dialect.name, one["table"]))).scalar()
+            built[one["table"]] = conn.execute(select(func.count()).select_from(_silver(one["table"]))).scalar()
         reads = first_read[one["table"]]
         _floor(silver, sink, one["table"], reads, built[one["table"]], keyed=_keyed(sink, one["table"], reads))
     return built

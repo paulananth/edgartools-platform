@@ -13,7 +13,6 @@ import re
 from datetime import UTC, datetime
 
 from sqlalchemy import BigInteger, Column, MetaData, String, Table, Text, select
-from sqlalchemy.dialects.mysql import LONGTEXT, VARCHAR
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
@@ -39,7 +38,7 @@ def tables(dialect: str) -> dict[str, Table]:
     registered Mastering Policy under its digest. `dataset_contract_version`: each reading of a Dataset Contract, numbered
     from 1 per source code, with the frozen rules version it was registered from. `rule_draft`: one immutable draft
     under the version label the person typed, with the case kept beside it. A draft is not switched on."""
-    body = Text().with_variant(LONGTEXT(charset="utf8mb4", collation="utf8mb4_0900_bin"), "mysql")
+    body = Text()
     metadata = MetaData(schema="rules" if dialect == "postgresql" else None)
     return {
         TABLE: Table(TABLE, metadata,
@@ -54,9 +53,9 @@ def tables(dialect: str) -> dict[str, Table]:
                                  Column("body", body, nullable=False),
                                  Column("registered_at", UTCDateTime(), nullable=False)),
         DRAFT: Table(DRAFT, metadata,
-                     Column("kind", _exact(16), primary_key=True),
-                     Column("name", _exact(128), primary_key=True),
-                     Column("version", _exact(128), primary_key=True),
+                     Column("kind", String(16), primary_key=True),
+                     Column("name", String(128), primary_key=True),
+                     Column("version", String(128), primary_key=True),
                      Column("digest", String(64), nullable=False),
                      Column("body", body, nullable=False),
                      Column("case_body", body, nullable=False),
@@ -67,11 +66,6 @@ def tables(dialect: str) -> dict[str, Table]:
 
 def table(dialect: str) -> Table:
     return tables(dialect)[TABLE]
-
-
-def _exact(size: int):
-    """A label is compared exactly. MySQL's default collation folds case and accents."""
-    return String(size).with_variant(VARCHAR(size, charset="utf8mb4", collation="utf8mb4_0900_bin"), "mysql")
 
 
 def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None = None, deployer_role: str | None = None) -> dict:
@@ -102,8 +96,6 @@ def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None
                 if postgres:
                     conn.exec_driver_sql(f'GRANT USAGE ON SCHEMA rules TO "{role}"')
                     conn.exec_driver_sql(f'GRANT {privileges} ON rules.{name} TO "{role}"')
-                elif engine.dialect.name == "mysql":
-                    conn.exec_driver_sql(f"GRANT {privileges} ON {name} TO '{role}'@'%%'")
     return {"tables": sorted(made)}
 
 

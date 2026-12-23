@@ -210,7 +210,7 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
                               connect_args={"connect_timeout": 10})
         reference = {"codes": RDM(data).published_count(), "specs": specs,
                      "code_sets": len(list(rules.glob("reference/published/*/*"))),
-                     "silver_tables": count("data", f"select count(*) from information_schema.tables where table_schema = '{silver_schema('postgresql')}'")}
+                     "silver_tables": count("data", f"select count(*) from information_schema.tables where table_schema = '{silver_schema()}'")}
     except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address
         print(f"reference facts unreadable: {type(unreadable).__name__}", flush=True)
         reference = None

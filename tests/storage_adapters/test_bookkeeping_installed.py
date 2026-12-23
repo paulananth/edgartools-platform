@@ -3,7 +3,6 @@ import json
 import os
 import subprocess
 
-import pytest
 from sqlalchemy import inspect, text
 
 from tests.integration.test_bookkeeping_wheel_postgres import control_python, DOMAIN  # noqa: F401
@@ -13,13 +12,10 @@ from bezalel.control_contract import digest
 from bezalel.workers import copy, count
 from bezalel.workers.control import report_document
 
-pytestmark = pytest.mark.skipif(os.environ.get("SKILL_ADAPTER_TEST_ENGINE") == "mssql",
-                                reason="Full SQL Server control lifecycle follows PostgreSQL/MySQL")
 
 
 def test_independent_installed_control_cli_from_empty_stores(control_python, database_factory, store_databases, tmp_path):
     python = control_python
-    root = python.parents[2]
     probe = subprocess.run([str(python), "-I", "-c", f'''
 import importlib.metadata
 names = {{d.metadata["Name"].lower() for d in importlib.metadata.distributions()}}
@@ -28,15 +24,9 @@ assert not names & set({DOMAIN!r})
     assert probe.returncode == 0, "Control installation has a workload dependency"
     with database_factory() as (_, reader, reader_role):
         with database_factory() as (owner, worker, role):
-            # Bookkeeping and the journal share the control database; on MySQL each keeps its own (control_<store>). One login.
-            mine = ("control",) if owner.dialect.name != "mysql" else ("control_bookkeeping", "control_change_journal")
+            # Bookkeeping and the journal share the control database. One login.
+            mine = ("control",)
             with store_databases(owner, *mine) as (prefix, stores):
-                if owner.dialect.name == "mysql":
-                    wheel = next((root / "dist").glob("bezalel_bookkeeping-*.whl"))
-                    added = subprocess.run(["uv", "pip", "install", "--python", str(python),
-                                            "bezalel-bookkeeping[mysql] @ " + wheel.as_uri()],
-                                           capture_output=True, text=True, timeout=60)
-                    assert added.returncode == 0, "Declared MySQL control extra failed to install"
                 control = prefix + "control"
 
                 def url(engine):  # a duty file's control URL: the login's, naming the control database
@@ -61,7 +51,7 @@ assert not names & set({DOMAIN!r})
                        module="bezalel.change_journal.cli")
                 granted = []
                 with owner.connect() as conn:
-                    known = set(conn.scalars(text("SELECT User FROM mysql.user" if owner.dialect.name == "mysql" else "SELECT rolname FROM pg_roles")))
+                    known = set(conn.scalars(text("SELECT rolname FROM pg_roles")))
                 try:
                     for profile in ("artifact.copy", "jsonl.count"):
                         groups = invoke("grant-profile", "--profile", profile, "--worker", role)
@@ -119,5 +109,5 @@ finally: book.close()
                 finally:
                     with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
                         for group in granted:
-                            principal = "'" + group + "'@'%'" if owner.dialect.name == "mysql" else conn.dialect.identifier_preparer.quote(group)
+                            principal = conn.dialect.identifier_preparer.quote(group)
                             conn.execute(text("DROP ROLE " + principal))

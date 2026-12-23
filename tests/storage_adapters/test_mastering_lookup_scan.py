@@ -1,7 +1,6 @@
 """A large lookup of the links reads a table in one streamed pass; a small one probes by key. Both give the same answer."""
 from contextlib import contextmanager
 
-import pytest
 
 from bezalel.mastering import merge, store as stores
 from bezalel.mastering.store import open_store
@@ -11,8 +10,6 @@ from tests.storage_adapters.test_mastering import COMPANY, SEC, record
 @contextmanager
 def merged_store(database_factory):
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
         stores.install(owner, runtime_role=role)
         db = open_store(runtime)
         try:
@@ -36,10 +33,8 @@ def test_a_large_lookup_of_bindings_and_masters_reads_one_pass_and_equals_the_pr
         assert "no such subject" not in scanned[0] and "no-such-master" not in scanned[1]
 
 
-def test_a_large_lookup_is_not_probed_by_key_on_an_engine_that_can_stream(database_factory, monkeypatch):
+def test_a_large_lookup_is_not_probed_by_key(database_factory, monkeypatch):
     with merged_store(database_factory) as db:
-        if not db.scans:
-            pytest.skip("this engine probes by key")
         subjects = [r[0] for r in db.rows("select subject from source_record")]
         monkeypatch.setattr(stores, "SCAN_FROM", 1)
         seen = []

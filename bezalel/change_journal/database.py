@@ -18,9 +18,6 @@ def _execute_sql(conn, sql):
 def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_name: str = "change_journal") -> dict:
     runs_on("change_journal", engine.dialect.name)
     sets_up(engine, "journal")
-    if engine.dialect.name != "postgresql":
-        from .storage_migrations import migrate_storage
-        return migrate_storage(engine, runtime_role=runtime_role, existing_only=existing_only, database_name=database_name)
     from .storage_sql import statements
     additions = statements("postgresql")
     addition_checksum = hashlib.sha256("\n".join(additions).encode()).hexdigest()

@@ -1,6 +1,6 @@
 # Retire redundant tests by their obligations
 
-Inventory collected cases for every selected engine, including fixture and
+Inventory collected cases, including fixture and
 parameter variants. For each proposed retirement, answer five whys: the failure
 it detects, its consequence, its current caller, the retained proof of the same
 boundary, and what would be lost. Compare the complete setup and assertions;

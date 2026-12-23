@@ -14,7 +14,6 @@ requires-python = ">=3.12"
 dependencies = ["bezalel-change-journal", "SQLAlchemy>=2.0.0,<2.1", "psycopg2-binary>=2.9.9", "PyYAML>=6.0.2"]
 
 [project.optional-dependencies]
-mysql = ["PyMySQL[rsa]>=1.1,<2"]
 # s3:// manifests and outputs; file:// needs nothing more.
 s3 = ["boto3>=1.34"]
 
@@ -39,7 +38,6 @@ bypass-selection = true
 "../../bezalel/bookkeeping/clean/storage.py" = "bezalel/bookkeeping/clean/storage.py"
 "../../bezalel/bookkeeping/clean/run_storage.py" = "bezalel/bookkeeping/clean/run_storage.py"
 "../../bezalel/bookkeeping/clean/lifecycle.py" = "bezalel/bookkeeping/clean/lifecycle.py"
-"../../bezalel/bookkeeping/clean/mysql.py" = "bezalel/bookkeeping/clean/mysql.py"
 "../../bezalel/bookkeeping/clean/feeds.py" = "bezalel/bookkeeping/clean/feeds.py"
 "../../bezalel/bookkeeping/clean/migrations" = "bezalel/bookkeeping/clean/migrations"
 "../../bezalel/rules/__init__.py" = "bezalel/rules/__init__.py"

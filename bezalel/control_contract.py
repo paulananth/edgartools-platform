@@ -5,22 +5,22 @@ from __future__ import annotations
 import json
 
 # Each database engine's driver, when a URL names none.
-DRIVERS = {"postgresql": "postgresql+psycopg2", "mysql": "mysql+pymysql", "mssql": "mssql+pymssql"}
+DRIVERS = {"postgresql": "postgresql+psycopg2"}
 
 
 class Blocked(ValueError):
     """Execution cannot safely reconstruct or verify its frozen scope."""
 
 
-ENGINE_NAMES = {"postgresql": "PostgreSQL", "mysql": "MySQL", "mssql": "SQL Server", "sqlite": "SQLite"}
+ENGINE_NAMES = {"postgresql": "PostgreSQL", "sqlite": "SQLite"}
 # The databases each store runs on: the one list each store refuses by, shown in skills/data-platform/STORES.md.
 STORE_ENGINES = {
-    "rules": ("postgresql", "mysql", "sqlite"),
-    "bookkeeping": ("postgresql", "mysql"),
-    "change_journal": ("postgresql", "mysql", "mssql"),
-    "mdm": ("postgresql", "mysql"),
-    "rdm": ("postgresql", "mysql"),
-    "silver": ("postgresql", "mysql"),
+    "rules": ("postgresql", "sqlite"),
+    "bookkeeping": ("postgresql",),
+    "change_journal": ("postgresql",),
+    "mdm": ("postgresql",),
+    "rdm": ("postgresql",),
+    "silver": ("postgresql",),
 }
 
 

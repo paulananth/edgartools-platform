@@ -19,8 +19,6 @@ own limits, and the store's runbook holds the chosen figures.
 | Local PostgreSQL | A dump, restored with the restore tool of the same family, checked with its list mode ([data-platform LOCAL-TESTING](../data-platform/LOCAL-TESTING.md)) | None: the last dump |
 | Snowflake Postgres | The provider's point-in-time recovery, which makes a new instance (a fork) from a time inside its window; the fork is separate from the original | Inside the provider's window |
 | Databricks Lakebase | The provider's point-in-time restore, which makes a new branch; existing connections are not affected | Inside the provider's window |
-| MySQL | A full backup plus the binary logs after it | From the full backup to the end of the logs kept |
-| SQL Server | Full, differential and log backups; a log backup needs the full recovery model | Only under the full recovery model |
 
 The provider's current window is read from its documentation on the day the policy is written, because it changes.
 A window that is not read is not stated.

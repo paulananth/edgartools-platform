@@ -11,6 +11,9 @@ import time
 from uuid import uuid4
 
 import bezalel_control
+import re
+from pathlib import Path
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -22,12 +25,16 @@ from tests.storage_adapters.test_bookkeeping_reads import control_tables, add_ru
 
 
 def execution_grant(owner, role, verb, capability="record_run_checks"):
-    kind = owner.dialect.name
-    principal = f"'{role}'@'%'" if kind == "mysql" else owner.dialect.identifier_preparer.quote(role)
-    target = {"postgresql": f"FUNCTION bookkeeping.{capability}(text)",
-              "mysql": f"PROCEDURE bookkeeping_{capability}",
-              "mssql": f"OBJECT::bookkeeping.{capability}"}[kind]
-    return f"{verb} EXECUTE ON {target} {'FROM' if verb == 'REVOKE' else 'TO'} {principal}"
+    principal = owner.dialect.identifier_preparer.quote(role)
+    return f"{verb} EXECUTE ON FUNCTION bookkeeping.{capability}(text) {'FROM' if verb == 'REVOKE' else 'TO'} {principal}"
+
+
+def install_function(conn, name):
+    """The function as `init` installs it, from the store's schema, closed to every other login."""
+    schema = (Path(run_storage.__file__).parent / "migrations" / "schema.sql").read_text()
+    found = re.search(rf"CREATE FUNCTION bookkeeping\.{name}\(.*?AS (\$\w*\$).*?\1;", schema, re.DOTALL)
+    run_storage.execute_ddl(conn, found.group(0))
+    conn.exec_driver_sql(f"REVOKE ALL ON FUNCTION bookkeeping.{name}(text) FROM PUBLIC")
 
 
 @pytest.fixture(scope="module")
@@ -35,17 +42,13 @@ def completion(control_tables):
     owner, runtime, models = control_tables
     role = runtime.url.username
     with owner.begin() as conn:
-        for statement in run_storage.statements(owner):
-            run_storage.execute_ddl(conn, statement)
+        install_function(conn, "record_run_checks")
         conn.execute(text(execution_grant(owner, role, "GRANT")))
     try:
         yield owner, runtime, models
     finally:
-        drop = {"postgresql": "DROP FUNCTION bookkeeping.record_run_checks(text)",
-                "mysql": "DROP PROCEDURE bookkeeping_record_run_checks",
-                "mssql": "DROP PROCEDURE bookkeeping.record_run_checks"}[owner.dialect.name]
         with owner.begin() as conn:
-            conn.execute(text(drop))
+            conn.execute(text("DROP FUNCTION bookkeeping.record_run_checks(text)"))
 
 
 def ready_run(completion):
@@ -197,22 +200,12 @@ def test_destination_failure_rolls_back_and_the_same_intent_can_retry(completion
     rid = ready_run(completion)
     wire = prepared(runtime, rid)
     before = Bookkeeping(runtime)._run(rid)
-    kind = owner.dialect.name
-    if kind == "postgresql":
-        install = ["""CREATE FUNCTION bookkeeping.reject_completion() RETURNS trigger
-            LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'invented_completion_failure'; END $$""",
-            """CREATE TRIGGER reject_completion AFTER UPDATE ON bookkeeping.pipeline_run
-            FOR EACH ROW EXECUTE FUNCTION bookkeeping.reject_completion()"""]
-        remove = ["DROP TRIGGER reject_completion ON bookkeeping.pipeline_run",
-                  "DROP FUNCTION bookkeeping.reject_completion()"]
-    elif kind == "mysql":
-        install = ["""CREATE TRIGGER reject_completion AFTER UPDATE ON bookkeeping_pipeline_run
-            FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='invented_completion_failure'"""]
-        remove = ["DROP TRIGGER reject_completion"]
-    else:
-        install = ["""CREATE TRIGGER bookkeeping.reject_completion ON bookkeeping.pipeline_run
-            AFTER UPDATE AS BEGIN; THROW 50001,'invented_completion_failure',1; END"""]
-        remove = ["DROP TRIGGER bookkeeping.reject_completion"]
+    install = ["""CREATE FUNCTION bookkeeping.reject_completion() RETURNS trigger
+        LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'invented_completion_failure'; END $$""",
+        """CREATE TRIGGER reject_completion AFTER UPDATE ON bookkeeping.pipeline_run
+        FOR EACH ROW EXECUTE FUNCTION bookkeeping.reject_completion()"""]
+    remove = ["DROP TRIGGER reject_completion ON bookkeeping.pipeline_run",
+              "DROP FUNCTION bookkeeping.reject_completion()"]
     with owner.begin() as conn:
         for statement in install:
             run_storage.execute_ddl(conn, statement)

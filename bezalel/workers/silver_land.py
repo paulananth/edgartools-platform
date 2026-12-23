@@ -245,19 +245,19 @@ def _missing(engine, spec: dict, wanted: KeySet) -> int:
     """How many of the unit's own keys silver lacks. Silver is asked only for the rows of the unit's
     first-key values (a filer, say), in groups, so other units' rows cannot hide a missing one; the keys are read in key
     order from the key set, a group at a time."""
-    from sqlalchemy import text
+    from sqlalchemy import Text, cast, select
+    from bezalel.silver_writer.tables import data_table
 
     types = {column["name"]: column["type"] for column in spec["columns"]}
-    columns = ", ".join(f'"{name}"' if types[name].upper().startswith(("DECIMAL", "NUMERIC")) else f'"{name}"::text'
-                        for name in spec["key"])
-    first = spec["key"][0]
+    table = data_table(spec, engine.dialect.name)
+    columns = [table.c[name] if types[name].upper().startswith(("DECIMAL", "NUMERIC")) else cast(table.c[name], Text)
+               for name in spec["key"]]
+    first = cast(table.c[spec["key"][0]], Text)
 
     def fetch(values: list[str]) -> set:
         with engine.connect() as conn:
             return {tuple(_key_text(value, types[name]) for name, value in zip(spec["key"], row))
-                    for row in conn.execute(
-                text(f'select {columns} from silver."{spec["table"]}" where "{first}"::text = any(:values)'),
-                {"values": values})}
+                    for row in conn.execute(select(*columns).where(first.in_(values)))}
 
     return missing(wanted.sorted(), fetch)
 

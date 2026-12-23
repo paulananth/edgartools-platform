@@ -23,10 +23,8 @@ ADAPTERS = {
 
 @contextmanager
 def opened(database_factory):
-    """MDM and silver each in its own isolated database, as MySQL keeps them (PostgreSQL takes the same)."""
-    with database_factory("mdm") as (mdm_owner, mdm, mdm_role), database_factory("silver") as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
+    """MDM and silver each in its own isolated database."""
+    with database_factory() as (mdm_owner, mdm, mdm_role), database_factory() as (owner, runtime, role):
         stores.install(mdm_owner, runtime_role=mdm_role)
         silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)
@@ -47,7 +45,7 @@ def held_back(db, *records):
 
 
 def held(engine):
-    table = "silver.held_back_identifier" if engine.dialect.name == "postgresql" else "held_back_identifier"  # MySQL's silver is its own database
+    table = "silver.held_back_identifier"
     with engine.connect() as conn:
         return [tuple(row) for row in conn.execute(text(HELD.format(table=table)))]
 
@@ -119,7 +117,7 @@ def test_classification_source_lookup_can_use_the_partial_postgresql_index(datab
 
 
 def test_a_second_init_keeps_a_registered_snapshot(database_factory):
-    with database_factory("silver") as (owner, runtime, role):
+    with database_factory() as (owner, runtime, role):
         if owner.dialect.name != "postgresql":
             pytest.skip("PostgreSQL silver init")
         silver.init(owner, runtime_role=role)

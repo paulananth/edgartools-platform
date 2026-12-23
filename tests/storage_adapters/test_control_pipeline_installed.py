@@ -1,17 +1,13 @@
 """Installed Rules submission, real worker processes and controller handoffs."""
 from contextlib import ExitStack
 import json
-import os
 
-import pytest
 from sqlalchemy import text
 
 from tests.engine.test_data_skill_bundle_postgres import installed, _run  # noqa: F401
 from tests.integration.test_configured_bookkeeping_postgres import config
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 
-pytestmark = pytest.mark.skipif(os.environ.get("SKILL_ADAPTER_TEST_ENGINE") == "mssql",
-                                reason="Full SQL Server control lifecycle follows PostgreSQL/MySQL")
 
 
 def test_installed_rules_and_real_workers_complete_and_resume_one_run(installed, database_factory, store_databases):
@@ -20,8 +16,8 @@ def test_installed_rules_and_real_workers_complete_and_resume_one_run(installed,
         _, reader, reader_role = stack.enter_context(database_factory())
         owner, worker, role = stack.enter_context(database_factory())
         # Bookkeeping and the journal share the control database, Rules has the config database; one runtime login reaches
-        # them all. On MySQL each store keeps its own database, named after the URL's (control_<store>, config_rules).
-        mine = ("control", "config") if owner.dialect.name != "mysql" else ("control_bookkeeping", "control_change_journal", "config_rules")
+        # them all.
+        mine = ("control", "config")
         prefix, stores = stack.enter_context(store_databases(owner, *mine))
         urls = lambda engine: {variable: engine.url.set(database=prefix + database).render_as_string(hide_password=False)
                                for variable, database in (("CONTROL_URL", "control"), ("CONFIG_URL", "config"))}
@@ -41,7 +37,7 @@ def test_installed_rules_and_real_workers_complete_and_resume_one_run(installed,
         command("bookkeeping", "init", "--runtime-role", reader_role)
         command("change-journal", "init", "--runtime-role", role)
         with owner.connect() as conn:
-            known = set(conn.scalars(text("SELECT User FROM mysql.user" if owner.dialect.name == "mysql" else "SELECT rolname FROM pg_roles")))
+            known = set(conn.scalars(text("SELECT rolname FROM pg_roles")))
         groups = []
         try:
             for profile in ("artifact.copy", "jsonl.count"):
@@ -74,5 +70,5 @@ def test_installed_rules_and_real_workers_complete_and_resume_one_run(installed,
         finally:
             with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
                 for group in groups:
-                    principal = "'" + group + "'@'%'" if owner.dialect.name == "mysql" else conn.dialect.identifier_preparer.quote(group)
+                    principal = conn.dialect.identifier_preparer.quote(group)
                     conn.execute(text("DROP ROLE " + principal))

@@ -55,15 +55,10 @@ These are not portable, and SQLGlot must not be asked to carry them:
 - `LATERAL`, `unnest(...) WITH ORDINALITY`, advisory locks, `pg_catalog` checks
 - partial indexes, `GIN`, and `plan_cache_mode`
 
-A migration containing these constructs needs engineering before it can run
-on another engine. Keep the operator's selected database and identify each
-missing operation. For MDM, follow
-[database-agnostic merge logic](../mdm-engineering/SKILL.md#database-agnostic-merge-logic):
-move merge computation into the shared Rust/Python engine and implement
-storage/concurrency differences in the selected engine's adapter. Compile
-portable tables from a logical model; qualify grants, constraints and atomic
-operations on that engine. Copying PostgreSQL functions or maintaining a
-second dialect's business merge algorithm is not a translation.
+A migration holding these constructs belongs to a store module. For MDM, follow
+[database-neutral merge logic](../mdm-engineering/SKILL.md#database-agnostic-merge-logic): merge computation stays in
+the shared Rust and Python engine. Copying PostgreSQL functions or keeping a second database's merge algorithm is not
+a translation.
 
 Run compiled DDL through the owning migration or silver-registration path so
 its checksums, registry and restricted grants remain authoritative. A table
@@ -78,7 +73,7 @@ Report the missing implementation until that complete path works.
 | `mysql` | `mysql` | `mysql` |
 | `mssql` | `mssql` | `tsql` |
 
-SQL Server (the Change Journal only) uses the `mssql` dialect.
+The platform's stores run on PostgreSQL.
 
 ## What this skill does not do
 

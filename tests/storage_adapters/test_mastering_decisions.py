@@ -1,4 +1,4 @@
-"""Step 6 of mastering, on each engine under the real rules, with invented records: every judgement is recorded as a
+"""Step 6 of mastering under the real rules, with invented records: every judgement is recorded as a
 decision (the rule and its version, the policy, the source record used and the golden record): a name match, a creation
 by an exact name, a merge, a steward's resolution. A join by an identifier is no judgement and writes none (operator,
 2026-11-10); the record's `bound_id` and the golden record's winners explain it."""

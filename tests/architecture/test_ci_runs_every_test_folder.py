@@ -27,14 +27,10 @@ def test_ci_deselects_no_tests() -> None:
 
 def test_storage_families_have_independent_bounded_jobs_and_all_gate_merge() -> None:
     jobs = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]
-    expected = {
-        "storage-adapters": ("storage_adapters", ["postgresql"]),
-        "reference-storage": ("reference_storage", ["postgresql"]),
-        "silver-storage": ("silver_storage", ["postgresql"]),
-    }
-    for name,(folder,engines) in expected.items():
+    expected = {"storage-adapters": "storage_adapters", "reference-storage": "reference_storage",
+                "silver-storage": "silver_storage"}
+    for name, folder in expected.items():
         job = jobs[name]
-        assert job["strategy"]["matrix"]["engine"] == engines
         assert 1 <= job["timeout-minutes"] <= 20
         commands = [step.get("run", "") for step in job["steps"]]
         assert any(f"pytest tests/{folder}/" in command for command in commands)

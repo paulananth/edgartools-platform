@@ -1,12 +1,10 @@
 """Normal control lifecycle on the selected engine, with separate real duties."""
 import json
-import os
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, text
 
-from tests.support.duty import duty_url
 from bezalel.bookkeeping.clean.database import migrate, grant_profile
 from bezalel.bookkeeping.clean.engine import Bookkeeping
 from bezalel.bookkeeping.clean.artifacts import Artifacts
@@ -14,14 +12,12 @@ from bezalel.control_contract import digest
 from tests.integration.test_configured_bookkeeping_postgres import config
 from tests.support.bookkeeping_protocol import complete
 
-pytestmark = pytest.mark.skipif(os.environ.get("SKILL_ADAPTER_TEST_ENGINE") == "mssql",
-                                reason="Full SQL Server control lifecycle follows PostgreSQL/MySQL")
 
 
 @pytest.fixture
 def control(database_factory):
     with database_factory() as (_, verifier_login, verifier_role):
-        with database_factory(store="bookkeeping") as (owner, worker, worker_role):
+        with database_factory() as (owner, worker, worker_role):
             verifier = create_engine(verifier_login.url.set(database=owner.url.database), hide_parameters=True)
             try:
                 checksums = migrate(owner, runtime_role=worker_role, database_name=owner.url.database)
@@ -38,7 +34,7 @@ def control(database_factory):
                     with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
                         for duty in granted.values():
                             quote = conn.dialect.identifier_preparer.quote_identifier
-                            principal = "'" + duty["role"] + "'@'%'" if conn.dialect.name == "mysql" else quote(duty["role"])
+                            principal = quote(duty["role"])
                             conn.execute(text("DROP ROLE " + principal))
             finally:
                 verifier.dispose()
@@ -109,7 +105,7 @@ def test_normal_cli_uses_configured_database_and_default_driver(control, monkeyp
             assert conn.scalar(text("SELECT 1")) == 1
     finally:
         engine.dispose()
-    monkeypatch.setenv("CONTROL_URL", duty_url(owner, "bookkeeping"))
+    monkeypatch.setenv("CONTROL_URL", owner.url.render_as_string(hide_password=False))
     assert main(["bookkeeping", "init", "--runtime-role", role, "--database-name", owner.url.database]) == 0
     assert json.loads(capsys.readouterr().out)
 
@@ -226,7 +222,7 @@ def test_a_claim_that_loses_every_retry_reports_not_claimed(control, tmp_path, m
     from sqlalchemy.exc import DBAPIError
     _, _, _, book, _ = control
     run_id, _, _ = submission(book, tmp_path, count=1, body=config())
-    refused = type("Refused", (Exception,), {"pgcode": "55P03"})(3572)
+    refused = type("Refused", (Exception,), {"pgcode": "55P03"})()
     called = []
 
     def contended(operation, **params):
@@ -238,158 +234,15 @@ def test_a_claim_that_loses_every_retry_reports_not_claimed(control, tmp_path, m
     assert called[-1] == "wait_work"
 
 
-def test_mysql_expiry_during_completion_rolls_back_every_effect(control, tmp_path):
-    from sqlalchemy.exc import DBAPIError
-    from bezalel.workers import copy
-    from tests.support.bookkeeping_protocol import check_report, finish
-    owner, _, _, book, _ = control
-    if owner.dialect.name != "mysql":
-        pytest.skip("MySQL procedure-owned commit; retained PostgreSQL deferred-commit tests cover its boundary")
-    run_id, _, _ = submission(book, tmp_path, count=1, body=config(seconds=2))
-    envelope = book.tasks(run_id, book.profile)[0]
-    candidate = copy.execute(envelope, book.artifacts)
-    report = check_report(book, envelope, candidate, copy)
-    before = book.status(run_id)
-    with owner.begin() as conn:
-        conn.execute(text("CREATE TRIGGER invented_expiry BEFORE UPDATE ON bookkeeping_work_item FOR EACH ROW BEGIN IF NEW.state='verified' THEN DO SLEEP(3); END IF; END"))
-    try:
-        with pytest.raises(DBAPIError, match="[Ee]xpired"):
-            book.report(envelope, candidate, report)
-        assert book.status(run_id) == before
-    finally:
-        with owner.begin() as conn:
-            conn.execute(text("DROP TRIGGER invented_expiry"))
-    renewed = book.tasks(run_id, book.profile)[0]
-    assert renewed["claim"]["proof"][0]["token"] > envelope["claim"]["proof"][0]["token"]
-    finish(book, renewed, copy)
-    assert book.status(run_id)["counts"] == {"verified": 1}
-
-
 def test_long_exact_control_keys_and_indexed_resource_read(control, tmp_path):
-    from sqlalchemy import event
     owner, _, _, book, _ = control
     opaque = "Invented clé 雪 " * 400 + "  "
     run_id, _, _ = submission(book, tmp_path, count=1, body=config(resource=opaque),
                               key=lambda _: opaque, cursor=lambda _: {"resource_checkpoint": {
                                   "resource": opaque, "revision": 0, "position": -1}})
     complete(book, run_id, opaque, profile=book.profile)
-    recorded = []
-    def observe(conn, cursor, statement, parameters, context, executemany):
-        if statement.lstrip().upper().startswith("SELECT") and "run_progress" in statement:
-            recorded.append((statement, parameters))
-    event.listen(book.engine, "before_cursor_execute", observe)
-    try:
-        assert book.resource_checkpoint(opaque)["resource"] == opaque
-        assert book.resource_checkpoint(opaque.rstrip()) is None
-    finally:
-        event.remove(book.engine, "before_cursor_execute", observe)
-    if owner.dialect.name == "mysql":
-        sql, params = recorded[0]
-        with owner.connect() as conn:
-            plan = list(conn.exec_driver_sql("EXPLAIN " + sql, params).mappings())
-        assert any(row["key"] == "one_resource_checkpoint" and row["type"] in ("const", "ref", "eq_ref") for row in plan)
-
-
-def test_mysql_pending_migration_denies_cached_normal_mutation(control, tmp_path):
-    from sqlalchemy.exc import DBAPIError
-    owner, _, _, book, _ = control
-    if owner.dialect.name != "mysql":
-        pytest.skip("MySQL nontransactional DDL only")
-    run_id, _, _ = submission(book, tmp_path, count=1)
-    before = book.status(run_id)
-    with owner.begin() as conn:
-        conn.execute(text("UPDATE bookkeeping_migrations SET complete=0 WHERE id=1"))
-    with pytest.raises(DBAPIError, match="migration incomplete"):
-        book.claim(run_id, "s0", "0")
-    assert book.status(run_id) == before
-
-
-def test_mysql_populated_interruption_revokes_both_cached_duties_and_recovers(control, tmp_path, monkeypatch):
-    from sqlalchemy.exc import DBAPIError
-    from bezalel.bookkeeping.clean import run_storage
-    owner, worker_role, verifier_role, book, checksums = control
-    if owner.dialect.name != "mysql":
-        pytest.skip("MySQL nontransactional DDL only")
-    run_id, _, _ = submission(book, tmp_path)
-    complete(book, run_id, "0", profile=book.profile)
-    before = book.status(run_id)
-    with book.engine.connect() as worker, book.other.engine.connect() as verifier:
-        for conn in (worker, verifier):
-            conn.execute(text("SELECT * FROM bookkeeping_pipeline_run"))
-            conn.commit()
-        with owner.begin() as conn:
-            conn.execute(text("UPDATE bookkeeping_migrations SET complete=0 WHERE id=1"))
-        original = run_storage.execute_ddl
-        def interrupted(conn, statement):
-            if statement.startswith("DROP PROCEDURE IF EXISTS bookkeeping_start_run"):
-                for cached in (worker, verifier):
-                    with pytest.raises(DBAPIError):
-                        cached.execute(text("SELECT * FROM bookkeeping_pipeline_run"))
-                    cached.rollback()
-                original(conn, statement)
-                raise RuntimeError("Invented owner interruption")
-            return original(conn, statement)
-        with monkeypatch.context() as patch:
-            patch.setattr(run_storage, "execute_ddl", interrupted)
-            with pytest.raises(RuntimeError, match="owner interruption"):
-                migrate(owner, runtime_role=worker_role, database_name=owner.url.database)
-        for cached in (worker, verifier):
-            with pytest.raises(DBAPIError):
-                cached.execute(text("SELECT * FROM bookkeeping_pipeline_run"))
-            cached.rollback()
-        for role in (worker_role, verifier_role):
-            assert migrate(owner, runtime_role=role, database_name=owner.url.database) == checksums
-        assert book.status(run_id) == before
-        assert book.other.status(run_id) == before
-    complete(book, run_id, "1", profile=book.profile)
-    assert book.status(run_id)["counts"] == {"verified": 2}
-
-
-@pytest.mark.parametrize("drift", ["procedure", "index", "table", "trigger"])
-def test_mysql_completed_control_refuses_drift_without_recreating_storage(control, drift):
-    from sqlalchemy.exc import DBAPIError
-    from bezalel.control_contract import Blocked
-    owner, role, _, book, _ = control
-    if owner.dialect.name != "mysql":
-        pytest.skip("MySQL completed owner readback only")
-    sql = {"procedure": "DROP PROCEDURE bookkeeping_claim",
-           "index": "ALTER TABLE bookkeeping_run_progress DROP INDEX one_resource_checkpoint",
-           "table": "DROP TABLE bookkeeping_run_progress",
-           "trigger": "CREATE TRIGGER invented_untracked BEFORE UPDATE ON bookkeeping_work_item FOR EACH ROW SET NEW.error=NEW.error"}[drift]
-    with owner.begin() as conn:
-        conn.execute(text(sql))
-    with pytest.raises(Blocked, match="differs|differ"):
-        migrate(owner, runtime_role=role, database_name=owner.url.database)
-    with pytest.raises(DBAPIError):
-        book.runs()
-    if drift == "table":
-        from sqlalchemy import inspect
-        assert not inspect(owner).has_table("bookkeeping_run_progress")
-
-
-@pytest.mark.parametrize("altered", [False, True])
-def test_mysql_initial_marker_recovery_requires_original_metadata(database_factory, monkeypatch, altered):
-    from sqlalchemy.engine import Connection
-    from bezalel.control_contract import Blocked
-    if os.environ.get("SKILL_ADAPTER_TEST_ENGINE") != "mysql":
-        pytest.skip("MySQL first-DDL interruption only")
-    with database_factory() as (owner, _, role):
-        original = Connection.execute
-        def interrupted(conn, statement, *args, **kwargs):
-            if str(statement).startswith("INSERT INTO bookkeeping_migrations"):
-                raise RuntimeError("Invented marker interruption")
-            return original(conn, statement, *args, **kwargs)
-        with monkeypatch.context() as patch:
-            patch.setattr(Connection, "execute", interrupted)
-            with pytest.raises(RuntimeError, match="marker interruption"):
-                migrate(owner, runtime_role=role, database_name=owner.url.database)
-        if altered:
-            with owner.begin() as conn:
-                conn.execute(text("ALTER TABLE bookkeeping_migrations ADD surprise BIGINT"))
-            with pytest.raises(Blocked, match="Untracked control migration"):
-                migrate(owner, runtime_role=role, database_name=owner.url.database)
-        else:
-            assert migrate(owner, runtime_role=role, database_name=owner.url.database)
+    assert book.resource_checkpoint(opaque)["resource"] == opaque
+    assert book.resource_checkpoint(opaque.rstrip()) is None
 
 
 def test_failed_journal_verification_retains_intent_and_retries_the_same_event(control, database_factory, tmp_path, monkeypatch):
@@ -433,53 +286,6 @@ def test_a_worker_runtime_change_rolls_back_without_repinning(control, tmp_path)
     assert book.status(run_id) == before
     book.report(envelope, candidate, original)
     assert book.status(run_id)["counts"] == {"verified": 2}
-
-
-def test_mysql_uses_the_existing_host_restricted_runtime_account(database_factory, tmp_path):
-    from sqlalchemy.exc import DBAPIError
-    from bezalel.control_contract import Blocked
-    if os.environ.get("SKILL_ADAPTER_TEST_ENGINE") != "mysql":
-        pytest.skip("MySQL authenticated account host only")
-    with database_factory() as (_, reader, reader_role):
-        with database_factory() as (owner, runtime, role):
-            def quote(value):
-                return owner.dialect.identifier_preparer.quote_identifier(value).replace("%%", "%")
-            with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-                host = conn.scalar(text("SELECT SUBSTRING_INDEX(USER(),'@',-1)"))
-                original = quote(role) + "@" + quote("%")
-                restricted = quote(role) + "@" + quote(host)
-                conn.execute(text("RENAME USER " + original + " TO " + restricted))
-            verifier = create_engine(reader.url.set(database=owner.url.database), hide_parameters=True)
-            granted = {}
-            try:
-                migrate(owner, runtime_role=role, database_name=owner.url.database)
-                migrate(owner, runtime_role=reader_role, database_name=owner.url.database)
-                profile = "invented.host." + uuid4().hex
-                granted = grant_profile(owner, profile=profile, worker=role)
-                book = Bookkeeping(runtime)
-                book.profile = profile
-                book.other = Bookkeeping(verifier, book.artifacts)
-                run_id, _, _ = submission(book, tmp_path, count=1)
-                complete(book, run_id, "0", profile=profile)
-                assert book.status(run_id)["counts"] == {"verified": 1}
-                with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-                    conn.execute(text("CREATE USER " + original + " ACCOUNT LOCK"))
-                try:
-                    with pytest.raises(Blocked, match="unambiguous"):
-                        migrate(owner, runtime_role=role, database_name=owner.url.database)
-                    second, _, _ = submission(book, tmp_path / "ambiguous", count=1)
-                    with pytest.raises(DBAPIError, match="unambiguous"):
-                        book.claim(second, "s0", "0")
-                finally:
-                    with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-                        conn.execute(text("DROP USER " + original))
-            finally:
-                verifier.dispose()
-                runtime.dispose()
-                with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-                    for group in granted.values():
-                        conn.execute(text("DROP ROLE " + quote(group["role"]) + "@" + quote("%")))
-                    conn.execute(text("RENAME USER " + restricted + " TO " + original))
 
 
 def test_a_target_at_grain_run_holds_its_start_and_completion_only(control, tmp_path):

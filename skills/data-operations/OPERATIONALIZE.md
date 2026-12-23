@@ -89,8 +89,7 @@ source's merge policy names. Walk all of them. Two named entity types are not
 the whole list.
 
 1. **Stores.** Confirm the store schemas in **Apply store DDL** and Rules are
-   current on the selected engine. Route a dialect refusal as missing engine
-   support; retain that target's blocker while independent targets proceed.
+   current. Retain a refused target's blocker while independent targets proceed.
 2. **MDM, per domain.** Use authorized configuration promotion and
    [Data Platform's activation gate](../data-platform/SKILL.md#hard-stops).
    Read back the active version. A draft, refused activation or missing proof

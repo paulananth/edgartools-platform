@@ -30,8 +30,7 @@ def _default_url(store: str) -> str:
     url = make_url(value)
     if not url.database:
         raise ValueError("CONTROL_URL must name its database")
-    # MySQL keeps its own database per store, as bezalel.database_connections.own_database names it.
-    return url.set(database=f"{url.database}_{store}").render_as_string(hide_password=False) if url.get_backend_name() == "mysql" else value
+    return value
 
 
 def get_engine(url: str | None = None):
@@ -118,7 +117,7 @@ class ChangeJournal:
 
     def append_many(self, values: list[dict]) -> list[dict]:
         """`append` for a file set: every event on one connection, then one read back. A content conflict
-        raises `JournalConflict` (events before it may stay on MySQL); the caller settles the rest singly."""
+        raises `JournalConflict` the caller settles the rest singly."""
         import bezalel_control
         import json
         from . import storage

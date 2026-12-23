@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError
 from bezalel.bookkeeping.clean import run_storage, storage
 from bezalel.bookkeeping.clean.engine import Bookkeeping
 from bezalel.control_contract import Blocked, canonical
-from tests.storage_adapters.test_bookkeeping_completion import execution_grant
+from tests.storage_adapters.test_bookkeeping_completion import execution_grant, install_function
 from tests.storage_adapters.test_bookkeeping_reads import control_tables, add_run, add_work
 
 
@@ -21,17 +21,13 @@ from tests.storage_adapters.test_bookkeeping_reads import control_tables, add_ru
 def recovery(control_tables):
     owner, runtime, models = control_tables
     with owner.begin() as conn:
-        for statement in run_storage.resume_statements(owner):
-            run_storage.execute_ddl(conn, statement)
+        install_function(conn, "resume_run_prepared")
         conn.execute(text(execution_grant(owner, runtime.url.username, "GRANT", "resume_run_prepared")))
     try:
         yield owner, runtime, models
     finally:
-        drop = {"postgresql": "DROP FUNCTION bookkeeping.resume_run_prepared(text)",
-                "mysql": "DROP PROCEDURE bookkeeping_resume_run_prepared",
-                "mssql": "DROP PROCEDURE bookkeeping.resume_run_prepared"}[owner.dialect.name]
         with owner.begin() as conn:
-            conn.exec_driver_sql(drop)
+            conn.exec_driver_sql("DROP FUNCTION bookkeeping.resume_run_prepared(text)")
 
 
 def observed_wire(runtime, rid):
@@ -105,12 +101,9 @@ def test_resume_timestamp_guard_keeps_the_destinations_full_precision(recovery):
     owner, runtime, models = recovery
     rid, _ = add_run(owner, models, state="complete")
     wire = observed_wire(runtime, rid)
-    changed = {"postgresql": "completed_at + interval '1 microsecond'",
-               "mysql": "DATE_ADD(completed_at,INTERVAL 1 MICROSECOND)",
-               "mssql": "DATEADD(NANOSECOND,100,completed_at)"}[owner.dialect.name]
     with owner.begin() as conn:
         conn.execute(models["pipeline_run"].update().where(models["pipeline_run"].c.run_id == rid).values(
-            completed_at=text(changed)))
+            completed_at=text("completed_at + interval '1 microsecond'")))
     newer = storage.resume_observations(runtime, rid)
     assert newer["completion_token"] != json.loads(wire)["expected_completion"]
     with pytest.raises(run_storage.StaleObservation):

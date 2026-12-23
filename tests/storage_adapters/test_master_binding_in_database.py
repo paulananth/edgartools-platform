@@ -1,6 +1,6 @@
 """`silver.master_binding` is built by statements inside the data database and only what changed is written (ticket 21).
 
-PostgreSQL only: MySQL keeps the writer path, since its two schemas are two databases. Invented records, the runtime role.
+Invented records, the runtime role.
 """
 from contextlib import contextmanager
 from pathlib import Path
@@ -22,8 +22,6 @@ BINDINGS = "select source_code, source_key, entity_type, master_id from silver.m
 @contextmanager
 def opened(database_factory):
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name != "postgresql":
-            pytest.skip("the in-database build is the PostgreSQL path; MySQL keeps the writer")
         stores.install(owner, runtime_role=role)
         silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)

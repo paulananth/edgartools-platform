@@ -19,9 +19,6 @@ POSTGRES = {
 
 
 def call(engine, operation, params):
-    if engine.dialect.name == "mysql":
-        from .mysql import call as selected_call
-        return selected_call(engine, operation, params)
     if engine.dialect.name != "postgresql" or operation not in POSTGRES:
         raise Blocked("Unsupported control storage capability")
     with engine.begin() as conn:
@@ -29,9 +26,6 @@ def call(engine, operation, params):
 
 
 def complete(engine, operation, params, runtime):
-    if engine.dialect.name == "mysql":
-        from .mysql import call as selected_call
-        return selected_call(engine, operation, {**params, "t": runtime})
     if engine.dialect.name != "postgresql" or operation not in {"finish", "finish_resource", "finish_expand"}:
         raise Blocked("Unsupported control completion capability")
     with engine.begin() as conn:
@@ -40,6 +34,4 @@ def complete(engine, operation, params, runtime):
 
 
 def contention(engine, error):
-    if engine.dialect.name == "postgresql":
-        return getattr(error.orig, "pgcode", None) == "55P03"
-    return engine.dialect.name == "mysql" and error.orig.args[0] in {1205, 1213, 3572}
+    return getattr(error.orig, "pgcode", None) == "55P03"

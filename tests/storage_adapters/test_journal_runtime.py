@@ -8,7 +8,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from tests.support.duty import duty_url
 from bezalel.change_journal import ChangeJournal, JournalConflict, envelope
 from bezalel.change_journal.database import migrate
 from bezalel.change_journal import storage
@@ -27,8 +26,8 @@ def event(**changes):
 def test_normal_journal_cli_initializes_the_explicit_configured_database(database_factory, monkeypatch, capsys):
     import json
     from bezalel.change_journal.cli import main
-    with database_factory(store="change_journal") as (owner, runtime, role):
-        monkeypatch.setenv("CONTROL_URL", duty_url(owner, "change_journal"))
+    with database_factory() as (owner, runtime, role):
+        monkeypatch.setenv("CONTROL_URL", owner.url.render_as_string(hide_password=False))
         options = ["--runtime-role", role, "--database-name", owner.url.database]
         assert main(["init", *options]) == 0
         before = json.loads(capsys.readouterr().out)
@@ -44,16 +43,11 @@ def test_populated_journal_migration_refuses_to_recreate_missing_event_storage(d
         options = dict(runtime_role=role, database_name=owner.url.database)
         migrate(owner, **options)
         ChangeJournal(runtime).append(event())
-        dialect = owner.dialect.name
         with owner.begin() as conn:
-            if dialect == "postgresql":
-                conn.execute(text("DROP TABLE journal.journal_event CASCADE"))
-            else:
-                conn.execute(text("DROP TABLE " + ("journal_event" if dialect == "mysql" else "journal.journal_event")))
+            conn.execute(text("DROP TABLE journal.journal_event CASCADE"))
         with pytest.raises((Blocked, DBAPIError)):
             migrate(owner, existing_only=True, **options)
-        assert not inspect(owner).has_table("journal_event",
-                                          schema=None if dialect == "mysql" else "journal")
+        assert not inspect(owner).has_table("journal_event", schema="journal")
 
 
 @pytest.fixture(scope="module")
@@ -90,36 +84,6 @@ def test_real_caller_retries_conflicts_receipts_and_bounded_reads(journal):
         with pytest.raises(ValueError):journal.list(limit=limit)
     for keys in [[True],["a"]*10001,"bad"]:
         with pytest.raises(ValueError):journal.found(value["producer"],keys)
-
-
-def test_migration_refuses_runtime_capability_administration(journal):
-    owner, runtime, role, journal = journal
-    if owner.dialect.name != "mssql":
-        # MySQL role/global grants and PostgreSQL inherited ownership have
-        # different authorization models; no SQL Server-only grant is issued.
-        return
-    principal = owner.dialect.identifier_preparer.quote(role)
-    cases = [
-        (f"EXEC(N'USE master; GRANT CONTROL SERVER TO {principal}')",
-         f"EXEC(N'USE master; REVOKE CONTROL SERVER FROM {principal}')"),
-        (f"GRANT IMPERSONATE ON USER::dbo TO {principal}", f"REVOKE IMPERSONATE ON USER::dbo FROM {principal}"),
-        (f"ALTER ROLE db_ddladmin ADD MEMBER {principal}", f"ALTER ROLE db_ddladmin DROP MEMBER {principal}"),
-        (f"GRANT ALTER ON SCHEMA::journal TO {principal}", f"REVOKE ALTER ON SCHEMA::journal FROM {principal}"),
-        (f"GRANT ALTER ON OBJECT::journal.record_event TO {principal}", f"REVOKE ALTER ON OBJECT::journal.record_event FROM {principal}"),
-        (f"GRANT ALTER ON OBJECT::journal.event_records TO {principal}", f"REVOKE ALTER ON OBJECT::journal.event_records FROM {principal}"),
-    ]
-    receipt = journal.append(event())
-    for grant, revoke in cases:
-        with owner.begin() as conn:
-            conn.exec_driver_sql(grant)
-        try:
-            with pytest.raises(Blocked, match="administer Journal"):
-                migrate(owner, runtime_role=role, database_name=owner.url.database, existing_only=True)
-        finally:
-            with owner.begin() as conn:
-                conn.exec_driver_sql(revoke)
-        migrate(owner, runtime_role=role, database_name=owner.url.database, existing_only=True)
-        assert journal.verify(receipt) == receipt
 
 
 def test_concurrent_same_key_is_one_event_and_conflicting_content_has_one_winner(journal):
@@ -171,27 +135,14 @@ def test_direct_writes_base_reads_and_bad_hash_are_rejected(journal):
 def test_populated_migration_drift_interruption_and_recovery(journal):
     owner,runtime,role,journal=journal
     receipt=journal.append(event())
-    kind=owner.dialect.name
-    if kind=="postgresql":
-        select_saved="SELECT obj_description(oid,'pg_namespace') FROM pg_namespace WHERE nspname='journal'"
-        with owner.begin() as conn:
-            saved=conn.scalar(text(select_saved))
-            conn.exec_driver_sql("COMMENT ON SCHEMA journal IS '{\"schema.sql\":\"bad\"}'")
-        try:
-            with pytest.raises(Blocked):migrate(owner,runtime_role=role,database_name=owner.url.database)
-        finally:
-            with owner.begin() as conn:conn.exec_driver_sql("COMMENT ON SCHEMA journal IS '"+saved.replace("'","''")+"'")
-    else:
-        table="journal_migrations" if kind=="mysql" else "journal.migrations"
-        with owner.begin() as conn:
-            saved=conn.scalar(text(f"SELECT checksum FROM {table} WHERE id=1"))
-            conn.execute(text(f"UPDATE {table} SET checksum=:h WHERE id=1"),{"h":"b"*64})
-        try:
-            with pytest.raises(Blocked):migrate(owner,runtime_role=role,database_name=owner.url.database)
-        finally:
-            with owner.begin() as conn:conn.execute(text(f"UPDATE {table} SET checksum=:h,complete=0 WHERE id=1"),{"h":saved})
-        with pytest.raises(Blocked,match="migration incomplete"):journal.append(event())
-        with pytest.raises(Blocked,match="migration incomplete"):journal.get(receipt["event"]["producer"],receipt["event"]["event_key"])
+    select_saved="SELECT obj_description(oid,'pg_namespace') FROM pg_namespace WHERE nspname='journal'"
+    with owner.begin() as conn:
+        saved=conn.scalar(text(select_saved))
+        conn.exec_driver_sql("COMMENT ON SCHEMA journal IS '{\"schema.sql\":\"bad\"}'")
+    try:
+        with pytest.raises(Blocked):migrate(owner,runtime_role=role,database_name=owner.url.database)
+    finally:
+        with owner.begin() as conn:conn.exec_driver_sql("COMMENT ON SCHEMA journal IS '"+saved.replace("'","''")+"'")
     migrate(owner,runtime_role=role,database_name=owner.url.database,existing_only=True)
     assert journal.verify(receipt)==receipt
 
@@ -228,35 +179,16 @@ def test_grouped_lookup_uses_the_key_index_on_the_real_engine(journal):
     with runtime.connect() as conn:
         compiled=query.compile(dialect=conn.dialect,compile_kwargs={"render_postcompile":True})
         sql=str(compiled);params=compiled.params
-        if runtime.dialect.name=="postgresql":
-            conn.exec_driver_sql("SET LOCAL enable_seqscan=off")
-            plan="\n".join(conn.exec_driver_sql("EXPLAIN "+sql,params).scalars())
-            assert "event_key_unique" in plan and "Seq Scan on event" not in plan,plan
-        elif runtime.dialect.name=="mysql":
-            with owner.connect() as inspection:
-                plan=list(inspection.exec_driver_sql("EXPLAIN "+sql,params).mappings())
-            assert any(row["key"]=="event_key_unique" for row in plan),plan
-        else:
-            # SHOWPLAN needs a narrowly granted inspection permission; the query
-            # itself is still the runtime's actual indexed view statement.
-            with owner.begin() as admin:
-                role_sql=owner.dialect.identifier_preparer.quote(role)
-                admin.exec_driver_sql(f"GRANT SHOWPLAN TO {role_sql}")
-            conn.exec_driver_sql("SET SHOWPLAN_XML ON")
-            try:
-                plan=conn.exec_driver_sql(sql,params).scalar()
-            finally:conn.exec_driver_sql("SET SHOWPLAN_XML OFF")
-            assert "event_key_unique" in plan and 'PhysicalOp="Index Seek"' in plan, 'Grouped event lookup did not use a key seek'
+        conn.exec_driver_sql("SET LOCAL enable_seqscan=off")
+        plan="\n".join(conn.exec_driver_sql("EXPLAIN "+sql,params).scalars())
+        assert "event_key_unique" in plan and "Seq Scan on event" not in plan,plan
 
 
 def test_receipt_time_is_independent_of_the_reading_sessions_timezone(journal):
     owner,runtime,role,journal=journal
     first=journal.append(event())
     from sqlalchemy import create_engine
-    kind=runtime.dialect.name
-    settings=({"init_command":"SET time_zone = '+09:00'"} if kind=="mysql" else
-              {"options":"-c timezone=America/New_York"} if kind=="postgresql" else {})
-    alternate=create_engine(runtime.url,connect_args=settings,hide_parameters=True)
+    alternate=create_engine(runtime.url,connect_args={"options":"-c timezone=America/New_York"},hide_parameters=True)
     try:
         reader=ChangeJournal(alternate)
         assert reader.get(first["event"]["producer"],first["event"]["event_key"])==first
@@ -283,8 +215,6 @@ def test_a_file_set_is_recorded_and_read_in_batches_with_one_receipt_each(journa
 def test_a_file_set_is_recorded_in_one_statement_on_postgresql(journal):
     """A hosted store costs a round trip a statement: a bundle's 512 events are one call, not 512."""
     owner, runtime, role, journal = journal
-    if runtime.dialect.name != "postgresql":
-        pytest.skip("only the PostgreSQL path sends the batch as one statement")
     from sqlalchemy import event as sql_event
 
     calls = []
@@ -322,7 +252,7 @@ def test_a_conflict_in_a_batch_raises_and_a_replay_leaves_one_event_each(journal
     before = journal.status()["events"]
     with pytest.raises(JournalConflict):
         journal.append_many([fresh, {**first, "feed": "different.feed"}])
-    assert journal.status()["events"] in (before, before + 1)  # MySQL keeps events before the refused one
+    assert journal.status()["events"] == before  # the refused batch rolled back whole
     assert journal.append_many([fresh, first]) == [journal.get(fresh["producer"], fresh["event_key"]),
                                                    journal.get(first["producer"], first["event_key"])]
     assert journal.status()["events"] == before + 1  # the replay adds nothing twice

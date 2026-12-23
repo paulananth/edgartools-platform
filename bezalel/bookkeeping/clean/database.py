@@ -24,8 +24,7 @@ def default_url(store: str = "bookkeeping") -> str:
     url = make_url(value)
     if not url.database:
         raise ValueError("CONTROL_URL must name its database")
-    # MySQL keeps its own database per store, as bezalel.database_connections.own_database names it.
-    return url.set(database=f"{url.database}_{store}").render_as_string(hide_password=False) if url.get_backend_name() == "mysql" else value
+    return value
 
 
 def get_engine(url: str | None = None):
@@ -40,9 +39,6 @@ def get_engine(url: str | None = None):
 
 def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_name: str = "bookkeeping") -> dict:
     sets_up(engine, "bookkeeping")
-    if engine.dialect.name == "mysql":
-        from .mysql import migrate as migrate_selected
-        return migrate_selected(engine, runtime_role=runtime_role, existing_only=existing_only, database_name=database_name)
     runs_on("bookkeeping", engine.dialect.name)
     quote = engine.dialect.identifier_preparer.quote
     # The current schema, then any numbered change made after it.
@@ -112,9 +108,6 @@ def grant_profile(engine, *, profile: str, worker: str) -> dict:
     on first use; grants are added, never removed."""
     if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,99}", profile):
         raise Blocked("A profile needs a name")
-    if engine.dialect.name == "mysql":
-        from .mysql import grant_profile as grant_selected
-        return grant_selected(engine, profile=profile, worker=worker)
     quote = engine.dialect.identifier_preparer.quote
     role = profile_role(profile, "worker")
     with engine.begin() as conn:

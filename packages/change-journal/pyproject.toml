@@ -11,10 +11,6 @@ requires-python = ">=3.12"
 # SQLAlchemy 2.1 changes the default driver to psycopg 3.
 dependencies = ["bezalel-control-core", "SQLAlchemy>=2.0.0,<2.1", "psycopg2-binary>=2.9.9"]
 
-[project.optional-dependencies]
-mysql = ["PyMySQL[rsa]>=1.1,<2"]
-sqlserver = ["pymssql>=2.3,<3"]
-
 [project.scripts]
 bezalel-change-journal = "bezalel.change_journal.cli:main"
 
@@ -32,5 +28,4 @@ bypass-selection = true
 "../../bezalel/change_journal/migrations/schema.sql" = "bezalel/change_journal/migrations/schema.sql"
 "../../bezalel/change_journal/storage.py" = "bezalel/change_journal/storage.py"
 "../../bezalel/change_journal/storage_sql.py" = "bezalel/change_journal/storage_sql.py"
-"../../bezalel/change_journal/storage_migrations.py" = "bezalel/change_journal/storage_migrations.py"
 "../../bezalel/change_journal/migrations/native" = "bezalel/change_journal/migrations/native"

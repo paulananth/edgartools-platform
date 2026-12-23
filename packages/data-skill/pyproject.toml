@@ -17,7 +17,6 @@ dependencies = ["bezalel-control-core",
     "source-contract",
     "SQLAlchemy>=2.0.0,<2.1",
     "psycopg2-binary>=2.9.9",
-    "PyMySQL[rsa]>=1.1,<2",
     "PyYAML>=6.0.2",
     "openpyxl>=3.1",
     # Generic source.read Parquet framing and the independent Name Count boundary.

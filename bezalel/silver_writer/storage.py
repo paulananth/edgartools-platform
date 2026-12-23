@@ -10,7 +10,7 @@ from .tables import CONFIG_SCHEMA
 
 def registry(dialect):
     runs_on("silver", dialect)
-    return Table("table_spec", MetaData(schema=CONFIG_SCHEMA if dialect == "postgresql" else None),
+    return Table("table_spec", MetaData(schema=CONFIG_SCHEMA),
                  Column("table_name", Text), Column("spec", ExactJSON()),
                  Column("sha256", String(64)), Column("registered_at", UTCDateTime()))
 

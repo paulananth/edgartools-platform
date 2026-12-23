@@ -24,7 +24,7 @@ INDEXED = {**copy.deepcopy(PART), "indexes": [["line", "pair_key"]]}
 
 @pytest.fixture
 def silver(database_factory):
-    with database_factory(store="silver") as (owner, runtime, role):
+    with database_factory() as (owner, runtime, role):
         init(owner, runtime_role=role)
         yield owner, runtime, role
 

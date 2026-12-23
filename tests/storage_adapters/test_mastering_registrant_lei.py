@@ -1,4 +1,4 @@
-"""An N-PORT registrant's LEI is searched like any identifier (step 3), on each engine under the real rules. Invented records."""
+"""An N-PORT registrant's LEI is searched like any identifier (step 3) under the real rules. Invented records."""
 
 from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import COMPANY, live, opened, record

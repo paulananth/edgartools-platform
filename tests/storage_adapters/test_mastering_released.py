@@ -1,5 +1,5 @@
 """Nothing waits forever for what has arrived (operator, 2026-11-10): a record that waits for a golden record to hold an
-identifier moves to it when a later file gives one, on each engine under the real rules. Invented records."""
+identifier moves to it when a later file gives one under the real rules. Invented records."""
 
 from bezalel.mastering import merge
 from tests.storage_adapters.test_mastering import FIGI, NPORT, SECURITY, live, opened, record

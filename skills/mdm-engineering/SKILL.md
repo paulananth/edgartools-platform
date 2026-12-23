@@ -21,7 +21,7 @@ For an existing feed's mapping, quality or matching changes, follow [REFINING-RU
 MDM Engineering owns rule refinement through the subworkflow above, reusable merge behavior, durable MDM
 storage, adapter operations and migrations, and their proof. Refinement takes approved findings and a proposed change; engine work takes a configured policy or
 contract, an observed behavior gap that configuration cannot express, and the
-selected engine's requirements. Its outputs are measured configuration changes or shared engine/adapter
+store's requirements. Its outputs are measured configuration changes or shared engine/adapter
 changes, migrations where needed, and qualification evidence for the affected
 behavior. It does not decide what a source field means or refactor the engine
 to accommodate a source mapping.
@@ -34,27 +34,25 @@ to accommodate a source mapping.
 | Load, monitoring or operational recovery of a configured feed | [Data Operations](../data-operations/SKILL.md); [Bookkeeping](../bookkeeping/SKILL.md) owns run control | Supply the MDM behavior and store contract. For Silver registration or shared DDL, follow [Apply store DDL](../data-platform/STORES.md#apply-store-ddl). |
 | A failed or slow production run without a demonstrated code gap | [Production Support](../production-support/SKILL.md) | Bring back a reproducible engine or storage gap before requesting an MDM change. |
 
-The operator chooses PostgreSQL or MySQL ([which database each store runs on](../data-platform/STORES.md#which-database-each-store-runs-on)). MDM has **one engine**: the mastering tables every merge
+The stores run on PostgreSQL ([which database each store runs on](../data-platform/STORES.md#which-database-each-store-runs-on)). MDM has **one engine**: the mastering tables every merge
 writes, and the rules it runs by, registered in the Rules Database. Entity and source names and field policies arrive as
-data; storage holds no domain branch. Read [Storage on each database engine](references/storage-adapters.md) before
+data; storage holds no domain branch. Read [MDM storage](references/storage-adapters.md) before
 provisioning, initializing or reviewing storage.
 
 - **One engine.** A store holds only the tables, code and commands its one engine uses; `init` installs only what a
   reader, command or stored record uses. A table, module or command nothing uses is removed in the change that stops
-  using it: kept, it is loaded at every worker start, tested on every database and checked at every init.
+  using it: kept, it is loaded at every worker start, tested with the store and checked at every init.
 
 ## Database-agnostic merge logic
 
-**Compute once in programs; persist through the selected engine.** Configured
+**Compute once in programs; persist through the store modules.** Configured
 matching, identity replay, source-revision folding, field/profile survivorship,
 classification and relationship/hierarchy computation belong to the shared
 Rust/Python engine. Generic configured computation belongs in Rust through
 Python callers; custom functions, coordination and database clients remain
-Python. Keep one policy interpretation and one merge algorithm for all
-engines. Policy validation and every merge/readback reader share optional-map
+Python. Keep one policy interpretation and one merge algorithm. Policy validation and every merge/readback reader share optional-map
 defaults: absent `kinds` means no per-kind rules, while required pins and
-unknown rules still fail. A dialect branch must not change which masters bind,
-which claims win, which links exist or which records wait or are rejected.
+unknown rules still fail.
 
 **Configured vocabulary lives once, in RDM, read by Rust.** A vocabulary MDM
 runs by (the relationship types) is an RDM code set the policy
@@ -69,45 +67,31 @@ sha256 in its `pin.json`) and a new pin in `rules/merge/reference-pins.yaml`; th
 vocabulary's words, count how many rows state it first: where a few do, each refining a capacity
 already held, the form's own word becomes a capacity with the stated text as its title.
 
-Storage adapters own connections, types, SQL compilation, indexed retrieval,
-schema migrations, grants and transaction/concurrency primitives. Use
-[sql-writer](../sql-writer/SKILL.md) for portable models and statements;
-isolate necessary engine-specific storage code behind the same operations.
-Business merge rules do not belong in separate stored-function copies for
-each database. Keep exact integers and decimals, null/empty distinctions,
-timestamp precision, ordering and canonical publication bytes consistent
-across adapters; preserve already-stored bytes and their hashes.
+The store modules own connections, types, SQL compilation, indexed retrieval, schema migrations, grants and
+transaction and concurrency primitives, through SQLAlchemy. Use [sql-writer](../sql-writer/SKILL.md) for portable
+models and statements. Business merge rules do not belong in stored functions. Keep exact integers and decimals,
+null and empty distinctions, timestamp precision, ordering and canonical publication bytes; preserve already-stored
+bytes and their hashes.
 
-**Prepare in code; validate and commit at the destination.** The selected
-database must authoritatively enforce current-state freshness, uniqueness,
-lease/fence ownership, authorization and atomic writes of proposals, effects,
-history, checkpoints and publication intent. Program prechecks alone cannot
-protect competing writers. Each adapter must provide equivalent transaction
-and rollback behavior using that engine's supported mechanisms. Keep the
-existing restricted function API until its replacement proves the same
-enforcement and grants; removing a PostgreSQL guard is not a portability fix.
+**Prepare in code; validate and commit at the destination.** The database must authoritatively enforce current-state
+freshness, uniqueness, lease and fence ownership, authorization and atomic writes of proposals, effects, history,
+checkpoints and publication intent. Program prechecks alone cannot protect competing writers. Keep the existing
+restricted function API until its replacement proves the same enforcement and grants.
 
-When a selected engine is refused, identify the missing storage operation or
-migration against the shared contract. Reuse the same merge logic and
-versioned policy. Keep storage implementation in the skill and domain
-computation with its existing owner. Distinguish the helper's prepared-effect
-capabilities from missing application integration, configuration registration
-or run-control operations. Report unsupported operations until qualified;
-changing a skill, deleting a dialect check or creating empty tables does not
-implement the adapter.
+Another database arrives with its store module and its tests together. It reuses the same merge logic and versioned
+policy.
 
-### Prove the same behavior on every engine
+### Prove the storage behavior
 
-For database-support work, run the same pinned fixtures, contracts and policies
-for every affected entity type and source through real PostgreSQL, MySQL and SQL
-Server test instances with restricted runtime roles. Compare identity decisions, field
+For storage work, run the pinned fixtures, contracts and policies for every affected
+entity type and source through a real PostgreSQL test instance with restricted runtime roles. Compare identity decisions, field
 and profile winners, relationship history, waiting/rejected outcomes and
 publication content; normalize independently allocated IDs only through a
 verified identity crosswalk. Exercise exact numeric and temporal boundaries,
 unchanged replay, interrupted recovery, rollback, conflicting concurrent
-writers and stale leases. Verify each engine's migrations, grants and indexed
-lookup plans as well. An engine is supported only after its full caller path
-passes; compilation, connectivity and PostgreSQL-only tests are insufficient.
+writers and stale leases. Verify migrations, grants and indexed
+lookup plans as well. A database is supported only after its full caller path
+passes; compilation and connectivity are insufficient.
 
 ### Search candidate completeness
 
@@ -115,7 +99,7 @@ Prove candidate retrieval as well as ranking. Database word indexes differ in
 minimum/maximum token length, stop words, punctuation and negative-only queries;
 a shared ranker cannot recover rows its index omitted. Qualify short and stop
 words alone and with other terms, quoted phrases, exclusions, alternatives and
-compound boundaries through the normal caller on each selected engine. Keep
+compound boundaries through the normal caller. Keep
 positive searches indexed and scope negative-only complements to the requested
 version. A derived-index upgrade must preserve published content and pins,
 revoke runtime writes during interrupted DDL, recover on retry and refresh from
@@ -125,8 +109,8 @@ authoritative content before approval freezes it.
 
 - **Shared operating rules live with their owners.** Follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops) for approval and activation, provider requests, credentials and configuration-only work; [Data Onboarding](../data-onboarding/SKILL.md#hard-stops) for configuration changes; and `CLAUDE.md` for test-scenario authorization, task checklists and completion wording. This skill grants none of those permissions. Keep engine qualification and its smallest sufficient proof here.
 - **Design for the hosted target.** MDM, Rules and Bookkeeping run on the
-  hosted engine that environment uses: PostgreSQL or MySQL. A local
-  container of that same engine is for tests only. Never
+  hosted PostgreSQL that environment uses. A local
+  container of it is for tests only. Never
   choose a cap, a batch budget or a refusal to fit a local machine. Only that
   engine's own limits apply.
 - **Never refuse work by size.** Cut the input into batches; that divides
@@ -151,11 +135,11 @@ configuration.
 Use this for a claim about MDM behaviour, storage or an engine. A rule the configuration already expresses stays in [REFINING-RULES.md](REFINING-RULES.md); a new feed starts with [Data Onboarding](../data-onboarding/SKILL.md).
 For interrupted qualification, [resume the proof](#resume-a-proof) before selecting a new cohort.
 
-Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the entity type's Identifier Contract and the matching rule); the engine it must hold on (PostgreSQL or MySQL), with its operations in [storage adapters](references/storage-adapters.md); the store it touches (MDM, Rules, Bookkeeping, silver).
+Inputs: the behaviour claim in one sentence; the merge rules that hold it (`rules/merge/`: the entity type's Identifier Contract and the matching rule); the store it touches (MDM, Rules, Bookkeeping, silver).
 
 1. **Check the rules.** Read the current answer with `bezalel context <kind or code set> [entity id or namespace:value]` and check the rules offline with `bezalel rules check`. If the configuration already gives the claimed answer, or a rule change expresses it, stop: that is configuration, not engine work.
 2. **Demonstrate the gap.** A gap is a reproducible case the configuration cannot express and the engine gets wrong or refuses. Write the case and the assertion it breaks. Without one, stop and make no code change. A gap this change does not fix becomes its own capability-gap ticket with that case.
-3. **Pick the proof.** Take the row of [Choose the cheapest proof](#choose-the-cheapest-proof) that matches the claim, at its smallest cohort. Storage or a claim across engines runs `ADAPTER_ENGINES="postgresql mysql mssql" bash scripts/dev/adapter_test.sh <tests>`; an engine is supported only after its full caller path passes.
+3. **Pick the proof.** Take the row of [Choose the cheapest proof](#choose-the-cheapest-proof) that matches the claim, at its smallest cohort. Storage runs `bash scripts/dev/adapter_test.sh <tests>`.
 4. **Hand back** the measured configuration change, or the engine change with its tests, counts and any [migration](#migrations). Name what stays unchecked.
 
 A refused engine operation is reported as unsupported, not fixed by a skill edit. Approval, provider access and switch-on belong to their owners ([Hard stops](#hard-stops)).
@@ -242,7 +226,7 @@ Before adding a field, column or table to the master store, or a reader of maste
 
 ## Lookups and indexes
 
-On every engine, a list of keys is one index seek per key. A plan that scans
+A list of keys is one index seek per key. A plan that scans
 the table, or reads a whole index, is a defect. Several indexed columns are
 separate seeks, never one `OR` across them. Reads are a few queries over the
 batch's keys, never one query per record. A whole read is allowed only for a
@@ -252,7 +236,7 @@ selects only the columns it uses: a `LATERAL` subquery with `OFFSET 0` keeps
 every column of its table, so selecting the whole table there carries a large
 column into the plan; name the columns.
 
-**PostgreSQL.** Look up with `unnest(keys) k(key) CROSS JOIN LATERAL (SELECT
+**In the MDM store module (PostgreSQL),** look up with `unnest(keys) k(key) CROSS JOIN LATERAL (SELECT
 ... FROM t WHERE t.col = k.key OFFSET 0)`. The `OFFSET 0` keeps the planner
 from folding the probe into a join that reads a whole index. Several columns
 are one branch each under `UNION ALL`. Do not use `col = ANY(keys)` under an
@@ -263,12 +247,6 @@ variable carries `SET plan_cache_mode = force_custom_plan`. No other function
 carries it, and a session never sets it. A test turns sequential scans off
 and refuses a whole-list search or a `CREATE OR REPLACE` that drops the plan
 setting.
-
-**MySQL.** Join the key list as its own derived table and require a `ref` or
-`eq_ref` access in `EXPLAIN`. A scan (`ALL`) fails the test. Do not look an
-identifier up with JSON containment. MySQL has no `plan_cache_mode`; keep the
-key list in the statement that is planned for that list, not in a reused
-prepared statement whose plan was chosen for a different list size.
 
 **Build a derived table only for a named reader.** Before a load or its finish builds one, name what reads it, and read the
 store's own statistics to see that it does. A table no load, view or question reads costs every load its time and its space.
@@ -305,8 +283,7 @@ until the load ends.
 - Test every migration against a **populated** table. An empty-table test
   proves nothing about what a migration exists to do.
 - PostgreSQL cannot defer a **partial** unique index. Order and flush multi-row status changes
-  yourself. MySQL has no partial unique index; enforce that rule in the same
-  ordered write, and do not invent a second table to imitate the index.
+  yourself.
 - Guard a privileged `GRANT` with an "already satisfied" check, so a rerun by
   a role without the admin option does not fail.
 - A migration is applied explicitly. A deploy that carries a new migration is
@@ -352,8 +329,7 @@ location: `Path(__file__).parents[N]` and `.parent`. Before the move, grep `pare
   serializes what a key lock allows: the batches of one source file carry disjoint keys. What only a merge alone may
   do (merge golden records, create by exact name, which no lock covers, or survive a deadlock) rolls it back, and it
   merges again holding the lock alone. Beside others it locks the golden records it rewrites (not one it created)
-  before reading their members, and after its commit it looks once for a wait neither merge could see. MySQL merges one entity type at a
-  time. The locks are database locks (advisory and row), not tables. Its file stays in memory:
+  before reading their members, and after its commit it looks once for a wait neither merge could see. The locks are database locks (advisory and row), not tables. Its file stays in memory:
   a shared working table would force one lock for the whole store. Only a whole-store change (`clear`) takes
   the store's lock, with no entity type, and it refuses while any merge is open (`NotQuiet`).
 - When a ruling changes what a load does (it joined, now it creates), re-check every lock rule that assumed the old
@@ -374,7 +350,7 @@ store follows, no ticket carries one as a part, and no load waits for one. What 
 |---|---|
 | Any code, a schema change, a rules or data file | The affected tests, locally, and CI (`CLAUDE.md`, "Tests"). A source's rules file is also read by tests that never name the source, through a shared helper: before the first push of a change to a source's rules, run `tests/integration` once |
 | A matching rule, a Dataset Contract | Invented cases through the real rules, one for each new case and each way it must refuse ([exercise-rules](../exercise-rules/SKILL.md)) |
-| Merging, a worker, Bookkeeping, a storage adapter | The shared behaviour tests on each engine: restricted roles, a killed worker resumes, a second pass changes nothing |
+| Merging, a worker, Bookkeeping, a storage adapter | The shared behaviour tests: restricted roles, a killed worker resumes, a second pass changes nothing |
 | A new or deleted module the workers import | The installed-bundle tests (`tests/engine/test_data_skill_bundle_postgres.py`, the installed `tests/storage_adapters` files) after a commit: the bundle ships only the modules `packages/data-skill/pyproject.toml` lists, so a module missing there passes every checkout test and fails every installed worker. Run them after the last edit, not before it |
 | Speed | A measurement, not a proof: time a batch when the store is small and when it is large |
 
@@ -452,10 +428,10 @@ affected durable state. An arbitrary exception can hide an invalid test request.
 Exercise destination commit checks as well as application validation.
 
 Keep private diagnostics and per-case outcomes in a session-owned directory
-outside automatically rotated test temporary roots. Record engine, configured
+outside automatically rotated test temporary roots. Record configured
 entity type, case, revision, configuration pin, elapsed time and verified cleanup.
 Publish counts and outcomes only. A family closes only when every required case
-passes for each selected engine and configured entity type on the final revision.
+passes for each configured entity type on the final revision.
 Exclude temporary-directory symlink aliases from artifact uploads; count each
 expected engine/kind/case once and refuse missing or contradictory outcomes.
 
@@ -474,5 +450,5 @@ failed.
   batch reads is `bezalel/mdm/scope.py`; the input cut is `bezalel/mdm/limits.py` (1,000 records and
   1 MiB a batch); the migrations are registered in `bezalel/mdm/store.py` (`MIGRATIONS`).
 - `tests/contracts/test_prepared_batch.py` verifies worker batches and rejects altered members.
-- Database portability runs the same pinned Company and Person fixtures and policies on every engine, plus every
+- Storage qualification runs the pinned Company and Person fixtures and policies, plus every
   other affected entity type and source. They are test cohorts, not limits on the shared merge algorithm.

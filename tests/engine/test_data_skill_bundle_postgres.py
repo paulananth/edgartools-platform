@@ -290,13 +290,12 @@ print(json.dumps({{"shipped": shipped, "modules": modules, "absent": absent}}))
     assert found["absent"] == {}  # every module a shipped module imports ships in the bundle
     assert {"bezalel.cli", "bezalel.workers.source_read", "bezalel.mastering.merge",
             "bezalel.rules.cli", "bezalel.database_connections", "bezalel.database_types",
-            "bezalel.rdm.storage", "bezalel.rdm.mysql_migration"} <= set(found["modules"])
+            "bezalel.rdm.storage"} <= set(found["modules"])
     assert any(p.endswith("bundle_data/skills/data-onboarding/SKILL.md") for p in found["shipped"])
     sources = sorted(p.split("bundle_data/sources/", 1)[1] for p in found["shipped"] if "bundle_data/sources/" in p)
     assert sources == ["managed-mirror.yaml"]  # the bundle ships the core: every source is an ark's
     assert not [p for p in found["shipped"] if "bundle_data/arks/" in p]
     assert any(p.endswith("mastering/schema/postgresql.sql") for p in found["shipped"])
-    assert any(p.endswith("mastering/schema/mysql.sql") for p in found["shipped"])
     assert any(p.endswith("mdm/migrations/schema.sql") for p in found["shipped"])
 
 

@@ -240,25 +240,19 @@ checks and points to the repository lifecycle script.
    domain ark or a file already there; `ark remove <name>` takes out exactly the files `rules/arks.yaml` records. A
    checkout reads `install/`: its core with every ark under `arks/`, built by `bezalel ark assemble` (run it after pulling or editing an ark).
 
-3. **Engine and container.** Use the operator's selected database, one
-   each store runs on ([STORES.md](STORES.md), "Which database each store
-   runs on": PostgreSQL or MySQL; SQL Server for the Change Journal
-   only). Select **test** or **production**
-   separately. A request for all three means three independent targets. Keep
-   that selection through database creation, schema initialization and domain
-   operation; a PostgreSQL-only command is a runtime gap to repair, not a
-   reason to substitute PostgreSQL. Check the selected engine's actual store
-   capabilities with [STORES.md](STORES.md).
+3. **Container.** The stores run on PostgreSQL ([STORES.md](STORES.md), "Which database each store runs on").
+   Select **test** or **production** separately, and keep that selection through database creation, schema
+   initialization and domain operation.
 
    This skill starts the selected container. Use the Docker context already
    configured. Leave `DOCKER_HOST` unset. Do not pass a worktree path, an
    agent name, or an owner label. If that container already exists, start it.
    Do not create a second container with the same name.
 
-   | Instance | PostgreSQL | MySQL | SQL Server Express |
-   |---|---|---|---|
-   | test | `edgartools-test-postgres` | `edgartools-test-mysql` | `edgartools-test-sqlserver` |
-   | production | `edgartools-prod-postgres` | `edgartools-prod-mysql` | `edgartools-prod-sqlserver` |
+   | Instance | Container |
+   |---|---|
+   | test | `edgartools-test-postgres` |
+   | production | `edgartools-prod-postgres` |
 
    The volume name is the container name plus `-data`. A password lives in a
    private mode `0600` file and is never printed or committed.
@@ -273,43 +267,14 @@ checks and points to the repository lifecycle script.
      postgres:16-alpine
    ```
 
-   The private file sets `POSTGRES_PASSWORD`. For a PostgreSQL selection,
-   MDM, RDM, Rules, Bookkeeping, the Change Journal and silver use this
-   container. A MySQL selection uses its own container for those stores.
-
-   Start MySQL only when the task names MySQL. Start SQL Server Express only
-   for a Change Journal on SQL Server; the other stores refuse it. Express is
-   limited to 10 GB per database.
-
-   ```bash
-   docker pull mysql:8
-   docker volume create <container>-data
-   docker run -d --name <container> --restart unless-stopped \
-     -p 127.0.0.1::3306 \
-     --env-file <private-mysql-env> \
-     -v <container>-data:/var/lib/mysql \
-     mysql:8
-   ```
-
-   ```bash
-   docker pull mcr.microsoft.com/mssql/server:2022-latest
-   docker volume create <container>-data
-   docker run -d --name <container> --platform linux/amd64 --restart unless-stopped \
-     -p 127.0.0.1::1433 \
-     --env-file <private-sqlserver-env> \
-     -v <container>-data:/var/opt/mssql \
-     mcr.microsoft.com/mssql/server:2022-latest
-   ```
-
-   The MySQL file sets `MYSQL_ROOT_PASSWORD`. The SQL Server file sets
-   `ACCEPT_EULA=Y`, `MSSQL_PID=Express`, and `MSSQL_SA_PASSWORD`. On Apple
-   Silicon, SQL Server runs as `linux/amd64`.
+   The private file sets `POSTGRES_PASSWORD`. MDM, RDM, Rules, Bookkeeping, the Change Journal and silver use this
+   container.
 
    You may remove a **test** container and its volume when the test is
    finished. You do not remove a **production** container. You do not remove
    its volume. You do not stop it to clear a worktree.
 
-4. **Databases.** On each selected engine's container, create these databases
+4. **Databases.** On the container, create these databases
    when they are missing: `rules`, `bookkeeping`, `change_journal`, `mdm`, `rdm`,
    and `silver`. Do not paste the statement or an address into the chat. Then
    apply the store schemas and create every committed silver table by
