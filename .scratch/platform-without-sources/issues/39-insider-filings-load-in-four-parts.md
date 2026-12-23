@@ -82,6 +82,9 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   on a scratch emulator with 25 pretend steps: 5 lanes at work with room for 5, 12 once the room grew to 12 in the run, all 25 done
 - [ ] The next batch, under a new `RUN`, takes `company-facts-part-8` again before `finish`, on an image holding
   ticket 40: its new delivery was refused under `local-20261222`
+- [ ] Two parts of one step never stop each other: at 2026-12-22 21:52 ET `insider-filing-part-1` attempt 1 stopped with `silver.report_filing: another delivery
+  changed the same rows at once` (a deadlock or serialization failure); the load's second attempt started. An upsert locks no table (a snapshot
+  does), and nothing retries the refused delivery itself, so a part that meets it three times gives up
 - [x] Learning → skill, sixth batch (2026-12-22 21:39 ET): load-monitoring, "Where the exporter runs": no host exporter while Prometheus reads a load on AWS
 - [x] Learning → skill, fifth batch (2026-12-22 21:07 ET): none: the cause was one repeated parse, held by its test
 - [x] Learning → skill, fourth batch (2026-12-22 20:29 ET): data-operations, HOSTED-LOADS, "How a load behaves" (the lanes follow the machine all through a load) and
