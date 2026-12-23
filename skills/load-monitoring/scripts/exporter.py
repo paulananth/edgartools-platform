@@ -76,6 +76,8 @@ def render(snapshot: dict, age: float = 0.0) -> str:
             finished, total = row["bundles"]
             lines += [sample("load_subpipeline_bundles_completed", finished, **who),
                       sample("load_subpipeline_bundles_total", total, **who)]
+        if row.get("percent_done") is not None:
+            lines.append(sample("load_subpipeline_done_percent", row["percent_done"], **who))
         if row.get("kind") != "progressing":
             lines += [sample("load_subpipeline_why", 1, **who, number=str(number), why=words)
                       for number, words in enumerate(row["why"], 1)]

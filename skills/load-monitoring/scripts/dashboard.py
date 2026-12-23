@@ -61,7 +61,7 @@ def header() -> list[dict]:
     zero_green = lambda colour: steps((None, d.GREEN), (1, colour))
     click = " Click it to show only those subpipelines on the lanes; pick All in the Subpipelines list at the top to see every subpipeline again."
     return [
-        stat("Done", "Subpipelines finished. The number ticks up when a subpipeline ends; its block stays green on the lanes below." + click,
+        stat("Done", "Whole subpipelines finished: it stays 0 until the first one ends, and Done % in Running now shows how far each is. The number ticks up when a subpipeline ends; its block stays green on the lanes below." + click,
              counted("Done"), 0, steps((None, d.NEUTRAL), (1, d.GREEN)), links=shows("Done")),
         stat("Running", "Subpipelines with a process now: progressing, stalled or locked." + click,
              counted("Running"), 3, steps((None, d.NEUTRAL), (1, d.ORANGE)), links=shows("Running")),
@@ -122,14 +122,14 @@ def colored(field: str, thresholds: dict, unit: str = "none") -> dict:
 
 def running_table() -> dict:
     d = design
-    exprs = [("load_subpipeline_attempt", "Attempt"), ("load_subpipeline_workers", "Workers"), ("load_subpipeline_elapsed_minutes", "Elapsed min"),
+    exprs = [("load_subpipeline_attempt", "Attempt"), ("load_subpipeline_workers", "Workers"), ("load_subpipeline_done_percent", "Done %"), ("load_subpipeline_elapsed_minutes", "Elapsed min"),
              ("load_subpipeline_bound_minutes", "Bound min"), ("load_subpipeline_log_age_minutes", "Log age min"),
              ("load_subpipeline_cpu_percent", "CPU %"), ("load_subpipeline_memory_mb", "Memory MB"), ("load_subpipeline_rows_per_minute", "Rows/min"),
              ("load_subpipeline_cause", "Why")]
     targets = [target(subpipeline_series(e), chr(65 + i), fmt="table", instant=True) for i, (e, _) in enumerate(exprs)]
     rename = {f"Value #{chr(65 + i)}": name for i, (_, name) in enumerate(exprs[:-1])}
     rename.update({"lane": "Lane", "subpipeline": "Subpipeline", "cause": "Why"})
-    panel = table("Running now", "Each running subpipeline. Attempt 2 or more means a restart. Log age turns amber at ten minutes and "
+    panel = table("Running now", "Each running subpipeline. Done % is how far it is through all its deliveries. Attempt 2 or more means a restart. Log age turns amber at ten minutes and "
                  "red at twenty: the first sign of a stall. A subpipeline with no CPU, no session of its own working and a silent log is stalled. Why is the last of the subpipeline's five whys.",
                  targets, rename, LANES_Y_AFTER, 0, 14,
                  [colored("Log age min", steps((None, d.GREEN), (d.LOG_AGE_MINUTES[0], d.AMBER), (d.LOG_AGE_MINUTES[1], d.RED))),

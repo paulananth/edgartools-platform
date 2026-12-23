@@ -146,7 +146,7 @@ python <data-operations skill>/scripts/load_jobs.py            # one process, th
 python <data-operations skill>/scripts/load_jobs.py --from <subpipeline>   # carry on; a subpipeline that is done costs one call
 ```
 
-**`load.sh` is the way to load a store**: the state machine runs every lane at once, and each lane takes the next subpipeline whose waits are done until none is left. `load_jobs.py --auto` is the scheduler for a machine that cannot run every lane at once (the command above, in the image). It starts the subpipelines whose waits are done, longest
+**`load.sh` is the way to load a store**: the state machine opens a lane for each ready subpipeline the machine has room for, and each lane takes the next subpipeline whose waits are done until none is left. `load_jobs.py --auto` is the scheduler for a machine with no state machine (the command above, in the image). It starts the subpipelines whose waits are done, longest
 first, while a slot is free (`--slots`, by default half the machine's gigabytes, at most its cores, at least two) and the machine has
 headroom (a load average under one and a half times the cores, and memory not short: swap over three quarters used counts only while less than a quarter of memory is free, since the system keeps swap long after the load that filled it; under a tenth of memory free presses on its own, and an unreadable memory counts as short); it also reads the database as the reader login (a subpipeline starts only while fewer than three sessions wait on locks, none for a minute, and
 less than four fifths of its connections are in use), and it starts one subpipeline a
@@ -230,7 +230,7 @@ the rules:
    to run is ready at once.
 2. Declare a wait only for a dependency: a preferred edge, or a later batch of a source's records after the batch before it.
    A wait that is not needed leaves lanes idle.
-3. Every lane starts at once and takes the ready subpipeline whose `priority`, then whose own `minutes` plus the longest chain of
+3. A lane opens when a ready subpipeline waits and no lane is idle, and takes the one whose `priority`, then whose own `minutes` plus the longest chain of
    subpipelines that wait on it, comes first.
 4. Read the critical path from the logs, not the plan: the subpipeline still running when the other lanes have ended sets the
    total. If it is not the subpipeline the plan named, a subpipeline waited for something the rules do not state; fix the load jobs file

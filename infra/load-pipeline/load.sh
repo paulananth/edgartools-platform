@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Start a load on the pipeline: the loader image the build published for the newest main commit runs readiness, then the load.
 #
-#   infra/load-pipeline/load.sh [--prerequisites|--force]                every lane of the load jobs file at once, then the finish, then the mirror's refresh
+#   infra/load-pipeline/load.sh [--prerequisites|--force]                every subpipeline of the load jobs file, then the finish, then the mirror's refresh
 #   --force: force publish: each load ignores the Change Journal and processes every document of its source again (use a new RUN)
-#   infra/load-pipeline/load.sh [--prerequisites] [--finish] [--force] <subpipeline>...   only those subpipelines, taken by the lanes at once
+#   infra/load-pipeline/load.sh [--prerequisites] [--finish] [--force] <subpipeline>...   only those subpipelines
 #
-# The subpipelines and their waits come from the load jobs file in the image: every lane starts and takes the next subpipeline that is ready when
-# the container has the memory for it, with the workers that fit (up to the load jobs file's).
+# The subpipelines and their waits come from the load jobs file in the image: a lane opens and takes the next subpipeline that is ready when
+# the container has room for it, with the workers that fit (up to the load jobs file's).
 # Runs on this machine's AWS Step Functions Local. It refuses when main's newest commit has no loader image yet (the build has not
 # finished on it), and while another execution runs (one load at a time). It waits, up to
 # LOAD_DEADLINE_HOURS (default 2: the operator's window; a miss is reported once and the load goes on), and exits 0 only when the execution succeeded.

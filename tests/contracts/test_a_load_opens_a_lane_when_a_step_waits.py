@@ -7,6 +7,8 @@ import load_jobs as jobs
 import load_scale
 import pytest
 
+from tests.support.patching import checked
+
 WARDS = [{"name": f"ward-{n}", "source": f"clinic-{n}", "target": "beds", "workers": 1, "minutes": 5} for n in range(1, 61)]
 
 
@@ -50,6 +52,25 @@ def test_a_slot_ends_when_every_step_is_taken(load):
     assert jobs.another_lane(WARDS, state, {"1"}, "2") is None
 
 
+def test_a_lane_opens_to_record_what_a_broken_lane_left_blocked(tmp_path):
+    chain, state = [WARDS[0], {**WARDS[1], "waits_for": ["ward-1"]}], tmp_path / "chain-load.log"
+    assert jobs.begin(chain, state, ["ward-1", "ward-2"]) == 0
+    takes(state, "ward-1", "1")
+    jobs.note("ward-1 stopped: not done, lane 1 broke", state)
+    assert jobs.another_lane(chain, state, set(), "2") is True
+    jobs.take(chain, state, "2")
+    assert "ward-2 stopped: blocked by ward-1" in state.read_text()
+    assert jobs.another_lane(chain, state, set(), "3") is None
+
+
+def test_a_stated_cap_shares_the_workers_over_the_lanes_it_allows(load, monkeypatch):
+    state = load(*(ward["name"] for ward in WARDS[:20]))
+    checked(monkeypatch, jobs, "carried", lambda *_, **__: (16, "store"))
+    assert jobs.lane_share(WARDS, state) == 1
+    jobs.load_limits.keep(state, {"lanes": 2})
+    assert jobs.lane_share(WARDS, state) == 8
+
+
 def test_a_paused_lane_is_neither_opened_nor_counted_as_idle(load):
     state = load("ward-1", "ward-2")
     jobs.load_limits.keep(state, {"paused_lanes": ["1"]})
@@ -74,15 +95,15 @@ def test_a_stated_ceiling_reaches_the_running_load_both_ways(load):
 
 @pytest.mark.parametrize("asked, slots", [(["ward-1", "ward-9", "ward-20"], 3), (None, 40)])
 def test_a_load_has_a_slot_for_each_step_it_names_up_to_what_a_map_runs_at_once(monkeypatch, asked, slots):
-    monkeypatch.setattr(jobs, "load_jobs", lambda *_, **__: WARDS)
+    checked(monkeypatch, jobs, "load_jobs", lambda *_, **__: WARDS)
     names = activity_worker.lanes({"action": "lanes", "steps": asked})
     assert (len(names), names[0], names[-1]) == (slots, "1", str(slots))
 
 
 def test_the_lanes_of_a_prerequisite_check_together_check_each_named_step_once(monkeypatch, capsys):
-    monkeypatch.setattr(jobs, "load_jobs", lambda *_, **__: WARDS)
-    monkeypatch.setattr(jobs, "prerequisites", lambda subpipeline, env: "ready")
-    monkeypatch.setattr(jobs, "load_env", lambda path: {})
+    checked(monkeypatch, jobs, "load_jobs", lambda *_, **__: WARDS)
+    checked(monkeypatch, jobs, "prerequisites", lambda subpipeline, env: "ready")
+    checked(monkeypatch, jobs, "load_env", lambda path: {})
     monkeypatch.setattr(jobs.subprocess, "Popen", lambda *_, **__: None)
     monkeypatch.setattr(jobs.os, "cpu_count", lambda: 4)
     names = sorted(ward["name"] for ward in WARDS[5:15])
@@ -120,6 +141,36 @@ def test_a_waiting_slot_holds_its_task_starts_no_process_and_ends_with_the_load(
     slots = activity_worker.Slots(lambda opened, lane: next(answers), every=0)
     code = activity_worker.run_task(client, "token", {"action": "lane", "lane": "2"}, started.append, every=0, slots=slots)
     assert (code, started, client.told) == (0, [], ["beat", "beat", {"exit": 0, "action": "lane", "lane": "2"}])
+
+
+def test_a_failed_heartbeat_does_not_fail_a_waiting_slot():
+    class Unreachable(Client):
+        def send_task_heartbeat(self, taskToken):
+            raise ConnectionError
+    answers = iter([False, None])
+    client = Unreachable()
+    slots = activity_worker.Slots(lambda opened, lane: next(answers), every=0)
+    assert activity_worker.run_task(client, "token", {"action": "lane", "lane": "2"}, every=0, slots=slots) == 0
+    assert client.told == [{"exit": 0, "action": "lane", "lane": "2"}]
+
+
+def test_every_lane_of_a_forced_load_has_its_one_time_and_the_next_load_has_none(monkeypatch):
+    monkeypatch.delenv(jobs.FORCE, raising=False)
+    checked(monkeypatch, jobs, "load_jobs", lambda *_, **__: WARDS)
+    checked(monkeypatch, jobs, "forced_at", lambda: "2026-12-21T17:00:00+00:00")
+    times = []
+
+    class Lane:
+        def __init__(self, argv):
+            times.append(activity_worker.os.environ.get(jobs.FORCE))
+
+        def wait(self, timeout=None):
+            return 0
+    slots = activity_worker.Slots(lambda opened, lane: True, every=0)
+    for force in (True, False):
+        for task in ({"action": "lanes", "force": force}, {"action": "lane", "lane": "1", "force": force}):
+            activity_worker.run_task(Client(), "token", task, Lane, slots=slots)
+    assert times == ["2026-12-21T17:00:00+00:00"] * 2 + [None] * 2
 
 
 def test_a_slot_whose_lane_ended_is_no_longer_counted_open():

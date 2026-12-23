@@ -233,7 +233,7 @@ uses the AWS parameter.
   limits stand. A limit of a subpipeline the load jobs no longer name (renamed or split) is left out, the rest apply, and the line says `ignored <name> (no such subpipeline)`;
   the next `set` drops it from the file.
 - **`load_scale.py`** raises the database's workers by two, to at most 16, and a stated `lanes` cap by two, whenever that limit holds subpipelines back, no reading shows the database
-  busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. More workers let more lanes open, and fewer close them. It lowers the workers by two only when both of the last two
+  busy, its CPU is at least 25% idle and the task is under 85% of its CPU and memory. More workers put more lanes to work, and fewer let fewer take a subpipeline. It lowers the workers by two only when both of the last two
   readings are busy (CPU under 15% idle, disk wait over 15%, or three sessions waiting on locks), and writes both readings as the reason. Set
   `MONITOR_SNOWFLAKE_CONNECTION` and source the reader's env file first. It runs outside the load: with no one running it, the load keeps its
   limits as they are.

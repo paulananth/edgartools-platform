@@ -53,7 +53,7 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   bundles of the stopped load), an open run of a delivery is named by every load that leaves it, and the hook logs when it gives up
 - [x] A load on this machine starts the lanes its limits state (2026-12-22 20:08 ET; operator, 2026-12-22: "can we run 16 lanes"): `load.sh` counted the lanes in a
   container that saw no limits, so it said 8 whatever was set. `test_a_load_starts_the_lanes_its_limits_state` failed first with "1 lanes at
-  once"; the loader image answers 16 with the limits given
+  once"; the loader image answers 16 with the limits given. The next part replaces the count and that test
 - [x] The number of lanes is dynamic all through a load (2026-12-22 20:22 ET; operator, 2026-12-22: "this should must be on skill and dynamic always", "but it
   fixes the lane count at startup this must change to be dynamic and ability to scale up based on maching and capacity", "load_scale.py  must scale
   lanes also"). A load has a slot for each step it names, up to the 40 a map runs at once; a slot costs a thread. A lane opens in one when a ready
@@ -61,10 +61,18 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   script counts nothing. A stated `lanes` is a cap a running load follows. `load_scale.py` raises that cap with the workers; it reads AWS loads
   only, and a load on this Mac needs none. `test_a_load_opens_a_lane_when_a_step_waits.py`; 40 slots were held at once on a scratch emulator in 0.1 s.
   Rule in data-operations, HOSTED-LOADS, "How a load behaves"
+- [x] The dashboard shows how far a running step is (2026-12-22 20:29 ET; operator, 2026-12-22: "nothing is showing as done in graffana"): the Done tile counts whole steps, and
+  the bundles read were those of the one day a step is at, so they started again each day. Running now has Done %, over all the step's
+  deliveries; `test_a_running_step_shows_how_far_it_is.py`. Rule in load-monitoring, "The design"
 - [ ] The next batch runs with the lanes it opens itself, and its memory and time are read against 8 lanes (1.2 of 5.85 GB and 2 of 8 cores at 20:06 ET)
 - [ ] An AWS load's keeper starts no exporter on this machine: `up` there tries one from a copy that lacks the load jobs script
+- [x] Reviews of the dynamic lanes (`risky-reviewer`): Standards (2026-12-22 20:29 ET): six wording and test findings fixed; GoF: leave it; Spec: a forced load has one time for
+  every lane, a cap shares the workers over the lanes it allows, a lane opens to record what a broken one left blocked, and a failed heartbeat fails no slot. The real worker, state machine and queue
+  on a scratch emulator with 25 pretend steps: 5 lanes at work with room for 5, 12 once the room grew to 12 in the run, all 25 done
+- [x] Learning → skill, fourth batch (2026-12-22 20:29 ET): data-operations, HOSTED-LOADS, "How a load behaves" (the lanes follow the machine all through a load) and
+  "Adjusting a running load" (`lanes` is a cap, `load_scale.py` raises it)
 - [x] Learning → skill, third batch (2026-12-22 20:08 ET): testing, "Writing a test" 2 and "Watchers"; data-operations, `concurrent: true`; load-monitoring, "Where the
-  exporter runs" (#2960). The lanes fix changes no skill: HOSTED-LOADS states the command as it works
+  exporter runs" (#2960). The lanes are the fourth batch's
 - [x] Learning → skill, second batch (2026-12-22 19:37 ET): load-monitoring, "Where the exporter runs": the hook takes both ways a load starts; data-operations, "What it
   does, in order", 1, and HOSTED-LOADS: open work is the delivery's own, and the merge policy and specs are checked before a commit's first load
 - [x] Learning → skill (2026-12-22 18:53 ET): performance-tuning, "Tune a slow step", 2: compare a run's own time with its driver's; testing, "Which tests to run": a module added, renamed or removed

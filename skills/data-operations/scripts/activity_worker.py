@@ -84,16 +84,36 @@ def mark_stopped(task: dict, code: int, start) -> None:
         start([sys.executable, str(HERE / "load_jobs.py"), "--lane", task["lane"], "--mark-stopped"]).wait()
 
 
+def begin_as_one(task: dict, slots: Slots | None) -> None:
+    """What every lane of the load this task begins shares: its slots ask again, and a forced load has one time, whenever a lane opens."""
+    import load_jobs
+
+    if slots:
+        slots.over = False
+    os.environ.pop(load_jobs.FORCE, None)
+    if forced(task):
+        os.environ[load_jobs.FORCE] = load_jobs.forced_at()
+
+
+def beat(client, token: str) -> bool:
+    """Tell the execution that a task is alive; False when it gave up on the task. A heartbeat that fails is sent again at the next one."""
+    try:
+        client.send_task_heartbeat(taskToken=token)
+    except client.exceptions.TaskTimedOut:
+        return False
+    except Exception as error:  # noqa: BLE001  the execution waits through several missed ones
+        print(f"heartbeat failed: {type(error).__name__}", flush=True)
+    return True
+
+
 def wait_to_open(client, token: str, lane: str, slots: Slots, every: float) -> bool | None:
     """Hold a lane's task, with its heartbeat, until its lane opens (True) or the load has nothing left to take (None); False when the
     execution gave up on the task."""
-    beat = time.monotonic()
+    last = time.monotonic()
     while (opens := slots.opens(lane)) is False:
-        if time.monotonic() - beat >= every:
-            beat = time.monotonic()
-            try:
-                client.send_task_heartbeat(taskToken=token)
-            except client.exceptions.TaskTimedOut:
+        if time.monotonic() - last >= every:
+            last = time.monotonic()
+            if not beat(client, token):
                 return False
         time.sleep(slots.every)
     return opens
@@ -108,6 +128,7 @@ def run_task(client, token: str, task: dict, start=subprocess.Popen, every: floa
         except ValueError as refused:
             client.send_task_failure(taskToken=token, error="BadInput", cause=str(refused))
             return -1
+        begin_as_one(task, slots)
         code = start(argv).wait()
         if code:
             client.send_task_failure(taskToken=token, error=f"Exit{code}", cause="load_jobs.py --begin refused or failed: read the worker's log")
@@ -142,9 +163,7 @@ def run_process(client, token: str, task: dict, argv: list[str], start, every: f
             code = process.wait(timeout=every)
             break
         except subprocess.TimeoutExpired:
-            try:
-                client.send_task_heartbeat(taskToken=token)
-            except client.exceptions.TaskTimedOut:  # the execution gave up on this task: stop the work it no longer waits for
+            if not beat(client, token):  # the execution gave up on this task: stop the work it no longer waits for
                 process.terminate()
                 code = process.wait()
                 mark_stopped(task, code, start)

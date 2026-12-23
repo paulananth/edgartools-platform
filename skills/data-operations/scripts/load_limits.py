@@ -11,7 +11,7 @@ Scaling up comes first. A change that scales anything down (fewer workers, a lan
 Limits are one JSON object, every key optional; `{}` is the load jobs file's own limits:
     {"store_workers": 8, "lanes": 16, "steps": {"<subpipeline>": 2}, "paused_lanes": ["<lane>"], "drain": false, "reason": "<why>"}
 
-`lanes` is the lanes a load starts with (the lane count is fixed when it starts; a change reaches the next load).
+`lanes` caps the lanes at work. A load opens its own lanes for as long as it runs, so none is stated to get more.
 
 A load reads them from `LOAD_LIMITS`: `ssm:<parameter name>` (its AWS parameter) or a file. This command reads and writes the same
 place: `LOAD_LIMITS` when set, else the AWS parameter `PARAMETER`, so it needs an AWS login only for the parameter. A load on this Mac

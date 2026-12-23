@@ -72,7 +72,6 @@ def test_a_prerequisite_check_removes_nothing(tmp_path):
     assert done.returncode == 0 and kept and not any("image rm" in call for call in calls)
 
 
-
 def test_stopped_bundles_are_not_judged_while_a_load_runs(monkeypatch, capsys):
     """A bundle being prepared has no run yet, so Bookkeeping cannot name it."""
     import sys

@@ -1147,6 +1147,18 @@ def bundle_progress(text: str) -> tuple[int, int] | None:
     return (finished, int(found[-1])) if found else None
 
 
+def percent_done(text: str) -> float | None:
+    """How far a subpipeline is through all its deliveries, from its log: those finished and the share of the bundles of the one it is at,
+    each delivery counted alike. None when the log names neither."""
+    inputs, progress = re.findall(r"^Input (\d+)/(\d+): ", text, re.M), bundle_progress(text)
+    if not inputs and not progress:
+        return None
+    at, total = map(int, inputs[-1]) if inputs else (1, 1)
+    over = re.search(r"^Done: ", re.split(r"^Input \d+/\d+: .*$", text, flags=re.M)[-1], re.M)
+    within = 1.0 if over else progress[0] / progress[1] if progress else 0.0
+    return 100 * (at - 1 + within) / total
+
+
 def subpipeline_log_text(name: str) -> str:
     log = LOGS / f"chain-{RUN}-{name}.log"
     return log.read_text() if log.exists() else ""
@@ -1556,6 +1568,7 @@ def status_snapshot(subpipelines: list[dict], state: Path, reader_url: str | Non
             "workers": load_workers(listing, subpipeline["source"], subpipeline["target"], runs_of(subpipeline))
                        or subpipeline.get("workers", 2),
             "elapsed": elapsed, "bound": subpipeline["minutes"], "bundles": progress, "left": left,
+            "percent_done": percent_done(log.read_text()) if log.exists() else None,
             "processes": len(seconds), "cpu": cpu, "memory_mb": memory, "store": store, "rows_per_min": mine,
             "shared_with": sharing, "log_age": age, "kind": kind, "evidence": evidence,
             "why": five_whys(subpipeline["name"], kind, elapsed, subpipeline["minutes"], age, cpu, evidence),
@@ -1586,6 +1599,8 @@ def status_lines(snapshot: dict) -> list[str]:
             f" shared with {', '.join(row['shared_with'])}" if row["shared_with"] else "")
         shown = (f"bundles {progress[0]} of {progress[1]}" + (f", about {left:.0f} min left" if left else "")
                  if progress and progress[1] > 1 else "one document, so its log shows no progress; the database does")
+        if row["percent_done"] is not None:
+            shown = f"{row['percent_done']:.0f}% of its deliveries done, at {shown}"
         use = f"{row['processes']} processes, {row['cpu']:.0f}% CPU, {row['memory_mb']:,.0f} MB"
         lines.append(f"  {row['name']} (lane {row['lane']}, attempt {row['attempt']}, {row['workers']} workers): {row['elapsed']:.0f} min of {row['bound']}; "
                      f"{shown}; {use}; wrote {wrote}; log {row['log_age']:.0f} min old; "
@@ -1937,10 +1952,10 @@ def another_lane(subpipelines: list[dict], state: Path, opened: set[str], lane: 
     when no subpipeline is left to take. An idle lane is one whose subpipeline the machine or the store has no room for yet (`admit`), so
     the lanes follow the room as it is, all through the load, and at most one waits. A paused lane is not opened, nor counted idle.
     With none open, one opens whatever is ready: a lane records what a drain or a failure leaves."""
-    pending, chosen, running, _ = queue(subpipelines, state)
+    pending, chosen, running, stuck = queue(subpipelines, state)
     limits = load_limits.applied(state)
     paused = set() if limits.get("drain") else set(limits.get("paused_lanes", ()))
-    if not pending:
+    if not pending and not stuck:
         return None
     if lane in paused:
         return False
@@ -2014,7 +2029,8 @@ def lane_share(subpipelines: list[dict], state: Path) -> int:
     load carries over the lanes at work or with a ready subpipeline. As the ready subpipelines run out, a later start gets more, up to its
     own."""
     _, chosen, running, _ = queue(subpipelines, state)
-    return max(1, carried(subpipelines)[0] // max(1, len(running) + len(chosen)))
+    at_work = min(load_limits.applied(state).get("lanes", LANE_SLOTS), len(running) + len(chosen))
+    return max(1, carried(subpipelines)[0] // max(1, at_work))
 
 
 def run_lane(subpipelines: list[dict], env: dict, state: Path, lane: str, sleep=time.sleep, poll: int = GATE_POLL_SECONDS,
@@ -2728,7 +2744,7 @@ def main() -> int:
         if args.finish or args.list or args.status or args.begin or args.prerequisites:
             print("--force goes with loads (the whole run, --lane, --only or --auto): the rest has no document to force", file=sys.stderr)
             return 2
-        os.environ[FORCE] = forced_at()
+        os.environ.setdefault(FORCE, forced_at())  # a lane is given its load's time by the worker
     if args.closure:  # a configuration check: the file alone, never the capture storage that resolving the inputs lists
         if not args.subpipelines:
             print("--closure names its subpipelines with --subpipelines", file=sys.stderr)

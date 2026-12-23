@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scale a running AWS load, its database workers and its lanes, from the database's and the task's CPU. Run outside the load.
-A lane opens for each ready step that fits (`load_jobs.another_lane`), so more workers open more lanes; a stated `lanes` ceiling that
+A lane opens for each ready step that fits (`load_jobs.another_lane`), so more workers put more lanes to work, and fewer let fewer; a stated `lanes` ceiling that
 holds steps back is raised with them.
 Scaling up comes first: the limit is lowered only for a reason that holds, written with the change.
 
