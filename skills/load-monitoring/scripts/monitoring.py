@@ -217,9 +217,11 @@ def status() -> int:
 
 def up(run: str | None = None) -> int:
     preflight()
-    start_exporter(run)
     compose("up", "-d", "--wait", "--wait-timeout", "300")
-    if not current_target():
+    target = current_target()
+    if target in ("", LOCAL_TARGET):  # a load task on AWS serves its own, and the keeper's copy can run none
+        start_exporter(run)
+    if not target:
         set_target(LOCAL_TARGET)
     provision()
     time.sleep(20)  # Prometheus scrapes every 15 s: the first reading must land before it is read back

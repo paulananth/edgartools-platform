@@ -33,7 +33,7 @@ and needs no login; the admin login is generated into a private file and never p
 
 The load pipeline's Compose project (`infra/load-pipeline`) runs the exporter from the loader image beside the worker and
 inherits its `RUN`; it needs no checkout and sees a load running in a container. `monitoring.py up` starts a host exporter
-only when nothing answers on the port; pass `--run <label>` for a standalone load.
+only when Prometheus reads this Mac and nothing answers on the port; pass `--run <label>` for a standalone load.
 
 Prometheus reads one exporter at a time, named in a file on its own named volume, so no count is summed twice. A load on
 AWS runs the same exporter in its Fargate task, sharing the task's processes (each subpipeline's CPU and memory show).
