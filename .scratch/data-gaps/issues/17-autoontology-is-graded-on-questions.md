@@ -31,3 +31,5 @@ sales count.
 - [x] Learning → skill: auto-ontology-product-query, "Grade it on declared questions" (2026-12-21 10:29 ET)
 - [x] A data quality question quotes its column, so a column called `row` is not asked as "no row"; 15 of 300 probe answers had missed for that wording. `test_probe_and_physical_design_audit.py` failed first (`KeyError` on the quoted question) (2026-12-23 07:42 ET)
 - [x] Learning → skill: auto-ontology-product-query, a probe question quotes its column name (2026-12-23 07:42 ET)
+- [x] A probe's `empty` key counts empty text in a text column: 11 of 300 right answers had been marked wrong, all on code lists' `definition`; `test_probe_and_physical_design_audit.py` failed first (`assert 1 == 2`) (2026-12-23 09:12 ET)
+- [x] Learning → skill: auto-ontology-product-query, empty text is empty (2026-12-23 09:12 ET)

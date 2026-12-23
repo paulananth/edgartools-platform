@@ -28,7 +28,7 @@ def stores(tmp_path):
                               " lines BIGINT, extra JSON)")
         store.exec_driver_sql("CREATE INDEX silver.fact_company ON fact (company_id)")
         store.exec_driver_sql("CREATE TABLE silver.skipped_table (skipped_id TEXT PRIMARY KEY)")
-        store.exec_driver_sql("INSERT INTO mdm.company VALUES ('c1', 'One'), ('c2', NULL)")
+        store.exec_driver_sql("INSERT INTO mdm.company VALUES ('c1', 'One'), ('c2', NULL), ('c3', '')")
         store.exec_driver_sql("INSERT INTO silver.fact VALUES ('f1', 'c1', '2026-03-31', 1.5, 3, 4, '{}'), ('f2', 'c9', '2026-06-30', NULL, 1, 2, '{}')")
         store.exec_driver_sql("CREATE TABLE silver.price (price_id TEXT PRIMARY KEY, amount TEXT, \"row\" BIGINT)")
         store.exec_driver_sql("INSERT INTO silver.price VALUES ('p1', '100', 1), ('p2', '100.50', NULL)")
@@ -48,7 +48,7 @@ def test_questions_are_made_a_table_at_a_time_and_each_sql_answers_its_question(
             return store.exec_driver_sql(asked[question]).scalar()
 
         assert answer("How many rows does the fact table in silver hold?") == 2
-        assert answer('In how many rows of the company table in mdm is the column "name" empty?') == 1
+        assert answer('In how many rows of the company table in mdm is the column "name" empty?') == 2  # none, and empty text
         assert answer('How many different values does the column "period" of the fact table in silver hold?') == 2
         assert answer('In how many rows of the price table in silver is the column "row" empty?') == 1  # not "have no row"
         assert answer('How many different values does the column "row" of the price table in silver hold?') == 1
