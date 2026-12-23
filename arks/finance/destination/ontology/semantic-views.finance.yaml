@@ -7,11 +7,10 @@ description: >-
   rules every answer keeps.
 ai_context:
   instructions: |-
-    - Show names, never identifiers in their place; never show a CUSIP
+    - Show names, never a series_id, fund_id, master_id or other identifier in their place; never show a CUSIP
       - company, fund, adviser: mdm.golden_record_identifier i (i.namespace 'cik', or 'sec_series_id' with a fund's series_id, i.value) or silver.master_binding b (b.master_id) gives entity_id; JOIN mdm.golden_record a ON a.entity_id = that; JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = a.kind; name = JSON_VALUE(m.body, '$.fields.name.value')
       - never read a name from mdm.source_record, nor from a without m: empty or repeated
       - a fund is named by its series_id's master ('sec_series_id'), never by its cik (that is its trust) nor by a fund_name or series_name column of a silver.ncen_ table (they miss funds)
-      - an answer lists names, never a series_id, fund_id or master_id
       - code: its label from the code set's reference view, e.g. reference.ref_iso_4217_currencies
     - Rows with no name
       - ranking or list: join the master before ORDER BY and LIMIT, keep named rows only, say how many had none
@@ -281,7 +280,7 @@ datasets:
     SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, c.label AS line_item, l.line_item_amount, l.currency FROM silver.company_line_item
     l JOIN reference.ref_financial_line_items c ON c.code = l.line_item JOIN mdm.golden_record_identifier i ON i.namespace
     = 'cik' AND i.value = l.company_key JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id
-    = a.canonical_id AND m.kind = 'company' WHERE l.line_item = 'revenue' AND l.fiscal_year = 2025 AND l.currency = 'USD' AND l.line_item_amount
+    = a.canonical_id AND m.kind = 'company' AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE l.line_item = 'revenue' AND l.fiscal_year = 2025 AND l.currency = 'USD' AND l.line_item_amount
     IS NOT NULL ORDER BY l.line_item_amount DESC FETCH FIRST 20 ROWS ONLY
   description: A company's standard line items and fundamental measures by fiscal year.
   ai_context:
@@ -301,8 +300,8 @@ datasets:
   source: |-
     SELECT JSON_VALUE(m.body, '$.fields.name.value') AS manager, SUM(h.market_value) AS market_value FROM silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing
           WHERE report_date = DATE '2026-03-31' AND form = '13F-HR'
-          GROUP BY accession_number HAVING COUNT(DISTINCT cik) = 1) f ON f.accession_number = h.accession_number
-    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = f.cik JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' GROUP BY m.entity_id, m.body ORDER BY SUM(h.market_value) DESC FETCH FIRST 20 ROWS ONLY
+          GROUP BY accession_number) f ON f.accession_number = h.accession_number
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = f.cik JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL GROUP BY m.entity_id, m.body ORDER BY SUM(h.market_value) DESC FETCH FIRST 20 ROWS ONLY
   description: What investment managers report holding each quarter on Form 13F.
   ai_context:
     instructions: |-
@@ -311,7 +310,7 @@ datasets:
       - 13F-NT is a notice and holds nothing
       - Security's name: its issuer, $.fields.name_of_issuer.value, not name
         - sum or count by cusip first, then golden_record_identifier i ON i.namespace IN ('cusip', 'filed_cusip') AND i.value = cusip, master kind 'security'
-      - One accession_number can name several managers: group filings by it before summing value; count every cik
+      - One accession_number can name several managers: group filings by it before summing value, under its lowest cik; count every cik when counting managers
       - Managers with holdings: count cik only of filings that have a row in thirteenf_holding
       - Shares owned: share_type = 'SH' and put_call empty; put_call filled is an option
       - Coverage can be partial: give the quarter's 13F-HR filings with rows in thirteenf_holding and those listed; if they differ, say holdings are incomplete
@@ -320,8 +319,8 @@ datasets:
 - name: fund_portfolios
   source: >-
     SELECT JSON_VALUE(m.body, '$.fields.name.value') AS fund, c.label AS currency, SUM(h.currency_value) AS holding_value FROM silver.nport_holding
-    h JOIN silver.nport_fund_report r ON r.accession_number = h.accession_number JOIN reference.ref_iso_4217_currencies c ON c.code = h.currency_code JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN mdm.golden_record
-    a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure' WHERE h.as_of
+    h JOIN (SELECT accession_number, series_id, ROW_NUMBER() OVER (PARTITION BY series_id ORDER BY filed DESC, accession_number DESC) AS place FROM silver.nport_fund_report WHERE as_of = DATE '2026-03-31' AND series_id IS NOT NULL) r ON r.accession_number = h.accession_number AND r.place = 1 JOIN reference.ref_iso_4217_currencies c ON c.code = h.currency_code JOIN mdm.golden_record_identifier i ON i.namespace = 'sec_series_id' AND i.value = r.series_id JOIN mdm.golden_record
+    a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'fund_structure' AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE h.as_of
     = DATE '2026-03-31' AND h.currency_code = 'EUR' GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(h.currency_value) DESC FETCH
     FIRST 20 ROWS ONLY
   description: The holdings and size of registered funds, from Form N-PORT.
@@ -342,7 +341,7 @@ datasets:
     SELECT JSON_VALUE(m.body, '$.fields.name.value') AS registrant, c.label AS country, r.total_series FROM silver.ncen_registrant r
     LEFT JOIN reference.ref_iso_3166_countries c ON c.code = r.country JOIN mdm.golden_record_identifier i ON i.namespace
     = 'cik' AND i.value = r.cik JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id
-    = a.canonical_id AND m.kind = 'company' WHERE r.total_series IS NOT NULL AND r.period = '2026-03-31T00:00:00+00:00' ORDER BY r.total_series
+    = a.canonical_id AND m.kind = 'company' AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE r.total_series IS NOT NULL AND r.period = '2026-03-31T00:00:00+00:00' ORDER BY r.total_series
     DESC FETCH FIRST 20 ROWS ONLY
   description: Registered funds and their registrants, from the yearly Form N-CEN.
   ai_context:
@@ -370,7 +369,7 @@ datasets:
                 GROUP BY c.master_id) latest ON latest.master_id = b.master_id AND latest.published = p.published
           WHERE p.fund_id IS NOT NULL
           GROUP BY b.master_id, p.fund_id) f
-    JOIN mdm.golden_record a ON a.entity_id = f.master_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 20 ROWS ONLY
+    JOIN mdm.golden_record a ON a.entity_id = f.master_id JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company' AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 20 ROWS ONLY
   description: Private funds and custody as investment advisers report them on Form ADV.
   ai_context:
     instructions: |-
@@ -388,7 +387,7 @@ datasets:
     SELECT JSON_VALUE(m.body, '$.fields.name.value') AS issuer, c.label AS transaction_kind, SUM(p.transaction_shares) AS shares FROM
     silver.insider_position p JOIN reference.ref_sec_ownership_transaction_codes c ON c.code = p.transaction_code
     JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = p.issuer_cik JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure') WHERE p.line_table = 'non_derivative_transaction'
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure') AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE p.line_table = 'non_derivative_transaction'
     AND p.transaction_code = 'P' GROUP BY m.entity_id, m.body, c.label ORDER BY SUM(p.transaction_shares) DESC NULLS LAST FETCH FIRST
     20 ROWS ONLY
   description: The holdings and trades of company insiders, from Forms 3, 4 and 5.
@@ -407,7 +406,7 @@ datasets:
   source: >-
     SELECT JSON_VALUE(m.body, '$.fields.name.value') AS company, f.form, f.filing_date FROM silver.ipo_filing f JOIN mdm.golden_record_identifier
     i ON i.namespace = 'cik' AND i.value = f.cik JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record
-    m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure') WHERE f.stage = 'filed' ORDER BY f.filing_date DESC
+    m ON m.entity_id = a.canonical_id AND m.kind IN ('company', 'fund_structure') AND JSON_VALUE(m.body, '$.fields.name.value') IS NOT NULL WHERE f.stage = 'filed' ORDER BY f.filing_date DESC
     FETCH FIRST 20 ROWS ONLY
   description: Companies going public and their offerings, from registration filings and prospectuses.
   ai_context:

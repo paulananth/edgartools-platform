@@ -45,4 +45,7 @@ sales count.
 - [x] Learning → skill: auto-ontology-product-query, a probe question quotes its column name (2026-12-23 07:42 ET)
 - [x] A probe's `empty` key counts empty text in a text column: 11 of 300 right answers had been marked wrong, all on code lists' `definition`; `test_probe_and_physical_design_audit.py` failed first (`assert 1 == 2`) (2026-12-23 09:12 ET)
 - [x] Learning → skill: auto-ontology-product-query, empty text is empty (2026-12-23 09:12 ET)
-- [x] Learning → skill: auto-ontology-product-query "Grade it on declared questions" and "Keep a run fair"; semantic-views "Declare a domain"; auto-ontology "Lessons"; data-modeling GOLD, the master views; model-gateway `init` (2026-12-21 10:29 ET)
+- [x] Learning → skill: auto-ontology-product-query "Grade it on declared questions" and "Keep a run fair"; semantic-views "Declare a domain"; auto-ontology "Lessons"; data-modeling GOLD, the master views; model-gateway `init` (2026-12-23 14:38 ET)
+- [x] A fund is named by its series's master and an adviser by its filing's; every ranking example keeps named rows only, takes
+  each fund's latest report and gives a filing of several managers to its lowest cik, as the answer keys do (contract
+  tests, 2026-12-23 14:38 ET)

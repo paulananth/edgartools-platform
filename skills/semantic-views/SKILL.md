@@ -15,7 +15,7 @@ It holds **one model for a database**, and every question searches all of it. A 
 |---|---|---|
 | The domain's tables; a master view or reference view is in every domain that uses it, and no engine table is in any ([the context layer is reality](../auto-ontology/SKILL.md#source-scope-and-repeatable-sync)) | A zone, which only groups tables for browsing: it limits neither a question nor a person | No |
 | Metrics | A SQL attribute on the term of the metric's table | Yes |
-| A worked query that names masters and codes | A custom analysis | Its first 500 characters, and the first 160 of its description |
+| A worked query that names masters and codes | A custom analysis | Cut short, with its description ([auto-ontology](../auto-ontology/SKILL.md#lessons)) |
 | Primary keys and joins | One set for the model, shared by every view | Yes |
 | What every answer keeps (the model's `ai_context` instructions), and each domain's instructions | One organization instruction | Yes, whole: put into every question's prompt |
 
@@ -53,7 +53,7 @@ Each ark's part of `destination/ontology/semantic-views.yaml` is one [Apache Oss
 | A `metrics` entry of a table's dataset (`source: {kind: table, identifier: [schema, table]}`) | A name no other metric uses, a description that names the filters it needs, the aggregate as `expression.sql`, and the domain as its one `extended_metadata.group_labels`. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): never sum a ratio, nor a balance over time |
 | `relationships` | A join between two silver tables that no spec declares as parent and child |
 
-Write standard SQL on the silver, MDM and RDM tables. Use only Certified silver tables, and never a masked column: AutoOntology returns the SQL to its readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
+Write standard SQL on the silver, MDM and RDM tables. Use only Certified silver tables, and never a masked column's value: a query may join or group on it, and selects none, since AutoOntology returns the SQL and its rows to readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
 
 ## Write the instructions as a numbered list
 

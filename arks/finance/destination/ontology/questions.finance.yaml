@@ -858,7 +858,7 @@ ontology_questions:
     silver.thirteenf_holding h JOIN (SELECT accession_number, MIN(cik) AS cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form
     = '13F-HR' GROUP BY accession_number) f ON f.accession_number = h.accession_number WHERE h.put_call IS NULL GROUP BY h.cusip) x JOIN
     mdm.golden_record_identifier i ON i.namespace IN ('cusip', 'filed_cusip') AND i.value = x.cusip JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'security' ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.v DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -868,7 +868,7 @@ ontology_questions:
     SELECT JSON_VALUE(m.body, '$.fields.name_of_issuer.value'), x.n FROM (SELECT h.cusip, COUNT(DISTINCT f.cik) AS n FROM
     silver.thirteenf_holding h JOIN (SELECT accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-09-30' AND form = '13F-HR') f ON f.accession_number = h.accession_number WHERE h.put_call IS NULL GROUP BY h.cusip) x JOIN
     mdm.golden_record_identifier i ON i.namespace IN ('cusip', 'filed_cusip') AND i.value = x.cusip JOIN mdm.golden_record a ON a.entity_id = i.entity_id
-    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'security' ORDER BY x.n DESC FETCH FIRST 10 ROWS ONLY
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.n DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
@@ -881,7 +881,7 @@ ontology_questions:
     accession_number, cik FROM silver.thirteenf_filing WHERE report_date = DATE '2026-06-30' AND form = '13F-HR') f ON f.accession_number =
     h.accession_number WHERE h.put_call IS NULL GROUP BY h.cusip) y ON y.cusip = x.cusip JOIN mdm.golden_record_identifier i ON i.namespace IN ('cusip',
     'filed_cusip') AND i.value = x.cusip JOIN mdm.golden_record a ON a.entity_id = i.entity_id JOIN mdm.golden_record m ON m.entity_id =
-    a.canonical_id AND m.kind = 'security' ORDER BY x.n - y.n DESC FETCH FIRST 10 ROWS ONLY
+    a.canonical_id AND m.kind = 'security' AND JSON_VALUE(m.body, '$.fields.name_of_issuer.value') IS NOT NULL ORDER BY x.n - y.n DESC FETCH FIRST 10 ROWS ONLY
 
 - view: institutional_holdings
   question: >-
