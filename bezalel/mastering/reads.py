@@ -74,13 +74,13 @@ def explained(store, *, page: int = 20_000) -> dict:
     another record of the same golden record (a plain identifier join writes no decision). The rest is
     `unexplained`, and its count per source is named: it must be none."""
     decided, made = set(), set()  # subjects a bind decision names, and those it says created their golden record
-    for subject, body in store.rows("select left_id,body from mastering_decision where operation='bind'"):
+    for subject, body in store.rows("select left_id,body from match_decision where operation='bind'"):
         decided.add(subject)
         if json.loads(body).get("reason", "").endswith(" created"):
             made.add(subject)
     total, by_source, last = Counter(), defaultdict(Counter), ""
     while True:
-        rows = store.rows("select entity_id,subject,source_code,body from mastering_record where entity_id is not null "
+        rows = store.rows("select entity_id,subject,source_code,body from source_record where entity_id is not null "
                           "and entity_id > %s order by entity_id limit %s", [last, page])
         if not rows:
             break
@@ -90,7 +90,7 @@ def explained(store, *, page: int = 20_000) -> dict:
             rows = [row for row in rows if row[0] != edge]
             last = rows[-1][0] if rows else edge
             if not rows:  # one golden record holds a whole page: read it by itself
-                rows = store.rows("select entity_id,subject,source_code,body from mastering_record where entity_id=%s",
+                rows = store.rows("select entity_id,subject,source_code,body from source_record where entity_id=%s",
                                   [edge])
                 last = edge
         else:
@@ -129,7 +129,7 @@ def counts(store) -> dict:
     masters, holders, digest = Counter(), defaultdict(set), hashlib.sha256()
     from .master_row import COLUMNS
 
-    rows = store.rows(f"select entity_id,{','.join(COLUMNS)},body from mastering_master order by entity_id")
+    rows = store.rows(f"select entity_id,{','.join(COLUMNS)},body from golden_record order by entity_id")
     bodies = store.assembled(rows)
     for entity in [row[0] for row in rows]:
         body = bodies[entity]
@@ -140,10 +140,10 @@ def counts(store) -> dict:
                 for value in values:
                     holders[namespace, value].add(entity)
     grouped = {part: dict(store.rows(statement)) for part, statement in (
-        ("stage_records", "select source_code,count(*) from mastering_record group by source_code"),
-        ("set_aside", "select reason,count(*) from mastering_deferred group by reason"),
-        ("open_reviews", "select reason,count(*) from mastering_review where open_review=1 group by reason"),
-        ("decisions", "select operation,count(*) from mastering_decision group by operation"))}
+        ("stage_records", "select source_code,count(*) from source_record group by source_code"),
+        ("set_aside", "select reason,count(*) from deferred_record group by reason"),
+        ("open_reviews", "select reason,count(*) from steward_review where open_review=1 group by reason"),
+        ("decisions", "select operation,count(*) from match_decision group by operation"))}
     on_two = Counter(namespace for (namespace, _), owners in holders.items() if len(owners) > 1)
     return {"masters": dict(masters), **grouped, "identifiers_on_two_masters": dict(on_two),
             "explained": explained(store), "current_records_sha256": digest.hexdigest()}

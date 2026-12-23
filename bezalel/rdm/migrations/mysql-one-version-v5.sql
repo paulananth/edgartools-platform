@@ -20,9 +20,9 @@ SELECT status, valid_to IS NOT NULL INTO held_status, held_closed FROM code_set_
 IF NOT (held_status <=> 'draft' OR held_closed = 1) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only a draft version''s content may change'; END IF;
 END
 -- statement boundary
-DROP TRIGGER IF EXISTS `level_delete_guard`
+DROP TRIGGER IF EXISTS `code_hierarchy_level_delete_guard`
 -- statement boundary
-CREATE TRIGGER `level_delete_guard` BEFORE DELETE ON `level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL; DECLARE held_closed INT DEFAULT 0;
+CREATE TRIGGER `code_hierarchy_level_delete_guard` BEFORE DELETE ON `code_hierarchy_level` FOR EACH ROW BEGIN DECLARE held_status LONGTEXT DEFAULT NULL; DECLARE held_closed INT DEFAULT 0;
 SELECT status, valid_to IS NOT NULL INTO held_status, held_closed FROM code_set_version WHERE _row_key=sha2(cast(json_array(OLD.`code_set`,OLD.`version`) as binary),256) AND code_set=OLD.`code_set` AND version=OLD.`version` FOR SHARE;
 IF NOT (held_status <=> 'draft' OR held_closed = 1) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Only a draft version''s content may change'; END IF;
 END

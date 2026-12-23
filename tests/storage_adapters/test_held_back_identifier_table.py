@@ -1,4 +1,4 @@
-"""`silver.set_aside`: the identifiers of the records a classification rule held back, by the feed's own contract, as a
+"""`silver.held_back_identifier`: the identifiers of the records a classification rule held back, by the feed's own contract, as a
 snapshot beside master_binding (company phase 2, ticket 02). Invented records and an invented contract."""
 import json
 from contextlib import contextmanager
@@ -12,7 +12,7 @@ from bezalel.mastering.store import open_store
 from bezalel.silver_writer import database as silver
 from bezalel.silver_writer.cli import spec_file
 
-SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-set-aside.yaml"
+SPEC = Path(__file__).resolve().parents[2] / "rules" / "silver" / "silver-held-back-identifier.yaml"
 HELD = "select namespace, value, source_code, reason, probable_kind from {table} order by 1, 2, 3"
 ADAPTERS = {
     "invented.filer.v1": {"identifiers": {"cik": "cik"}, "identifier_formats": {"cik": "sec_cik"}},
@@ -39,7 +39,7 @@ def opened(database_factory):
 
 
 def held_back(db, *records):
-    """(id, source code, reason, raw record, probable kind) rows into mastering_deferred."""
+    """(id, source code, reason, raw record, probable kind) rows into deferred_record."""
     db.add_deferred([(ident, code, reason, 0, json.dumps({"source_code": code, "reason": reason, "raw_record": raw,
                                                           **({"probable_kind": kind} if kind else {})}))
                      for ident, code, reason, raw, kind in records])
@@ -47,7 +47,7 @@ def held_back(db, *records):
 
 
 def held(engine):
-    table = "silver.set_aside" if engine.dialect.name == "postgresql" else "set_aside"  # MySQL's silver is its own database
+    table = "silver.held_back_identifier" if engine.dialect.name == "postgresql" else "held_back_identifier"  # MySQL's silver is its own database
     with engine.connect() as conn:
         return [tuple(row) for row in conn.execute(text(HELD.format(table=table)))]
 
@@ -82,7 +82,7 @@ def test_a_record_no_longer_held_back_leaves_the_table_and_a_refused_identifier_
         held_back(db, ("d1", "invented.filer.v1", "classification_deferred", {"cik": "17"}, None),
                   ("d2", "invented.filer.v1", "classification_deferred", {"cik": "18"}, None))
         links.set_aside(runtime, mdm, ADAPTERS.get)
-        db.cursor.execute("delete from mastering_deferred where deferred_id = 'd2'")
+        db.cursor.execute("delete from deferred_record where deferred_id = 'd2'")
         db.commit()
         held_back(db, ("d5", "no.contract.v1", "classification_deferred", {"cik": "21"}, None),
                   ("d6", "invented.filer.v1", "classification_deferred", {"cik": "not a cik"}, None),
@@ -112,7 +112,7 @@ def test_classification_source_lookup_can_use_the_partial_postgresql_index(datab
         db.cursor.execute("set local enable_seqscan = off")
         db.cursor.execute(f"explain select distinct source_code {db.held_back_from}", ())
         plan = "\n".join(row[0] for row in db.cursor.fetchall())
-        assert "Index Only Scan using mastering_deferred_classification_source" in plan, plan
+        assert "Index Only Scan using deferred_record_classification_source" in plan, plan
 
 
 def test_a_second_init_keeps_a_registered_snapshot(database_factory):
@@ -122,7 +122,7 @@ def test_a_second_init_keeps_a_registered_snapshot(database_factory):
         silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)
         with runtime.begin() as conn:
-            conn.execute(text("insert into silver.set_aside (namespace, value, source_code, reason, loaded_at) "
+            conn.execute(text("insert into silver.held_back_identifier (namespace, value, source_code, reason, loaded_at) "
                               "values ('cik', '0000000017', 'invented.filer.v1', 'classification_deferred', now())"))
 
         silver.init(owner, runtime_role=role)

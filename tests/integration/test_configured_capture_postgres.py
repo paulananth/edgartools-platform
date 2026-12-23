@@ -93,7 +93,7 @@ def setup(databases, tmp_path, monkeypatch, request):
     # this fixture provider's leases in the disposable PG16 control store.
     from sqlalchemy import text
     with databases.admin.begin() as conn:
-        conn.execute(text("UPDATE bookkeeping.lease SET expires_at=clock_timestamp()-interval '1 second' WHERE resource='provider:fixture.invalid'"))
+        conn.execute(text("UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp()-interval '1 second' WHERE resource='provider:fixture.invalid'"))
 
 
 def http(monkeypatch, handler):

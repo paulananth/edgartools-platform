@@ -11,7 +11,7 @@ from sqlalchemy import text
 from bezalel.control_contract import Blocked, canonical, sets_up, runs_on
 
 MIGRATIONS = Path(__file__).parent / "migrations"
-CONTENT = ("code", "code_label", "level", "crosswalk_row", "code_set_usage", "code_set_hint")
+CONTENT = ("code", "code_label", "code_hierarchy_level", "crosswalk_row", "code_set_usage", "code_set_hint")
 
 
 def migrate(engine, *, runtime_role: str, existing_only: bool = False, database_name: str | None = None) -> dict:

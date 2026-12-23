@@ -216,7 +216,7 @@ def identifiers(item: dict, ctx: Context) -> tuple[str, str]:
     columns = ", ".join(f"MIN(CASE WHEN namespace = {literal(n)} THEN value END) AS {n}" for n in item["identifiers"])
     hidden = ctx.config["masked_identifiers"]
     names = "".join(f", {ctx.mask('i.' + n) + ' AS ' + n if n in hidden else 'i.' + n}" for n in item["identifiers"])
-    return names, (f"LEFT JOIN (SELECT entity_id, {columns} FROM {ctx.mirror('mdm.mastering_identifier')} "
+    return names, (f"LEFT JOIN (SELECT entity_id, {columns} FROM {ctx.mirror('mdm.golden_record_identifier')} "
                    f"GROUP BY entity_id) i ON i.entity_id = m.entity_id")
 
 
@@ -258,7 +258,7 @@ def held_by(link: dict, ctx: Context, joins: str = "") -> str:
     """The identifier rows of the link's namespace, each joined to its master `k` when the master is of the link's
     kinds, then to `joins`."""
     kinds = ", ".join(literal(k) for k in link["kinds"])
-    return (f"{ctx.mirror('mdm.mastering_identifier')} i JOIN {ctx.mirror(ctx.config['master']['source'])} k "
+    return (f"{ctx.mirror('mdm.golden_record_identifier')} i JOIN {ctx.mirror(ctx.config['master']['source'])} k "
             f"ON k.entity_id = i.entity_id AND k.kind IN ({kinds}) {joins}WHERE i.namespace = {literal(link['identifier'])}")
 
 
@@ -284,7 +284,7 @@ def venue_holders(link: dict, ctx: Context) -> str:
     several there, the one holding a home identifier (the `US` ISIN)."""
     venues = ctx.config["venues"]
     home = venues["home"]
-    homes = (f"SELECT DISTINCT hm.canonical_id AS master_id FROM {ctx.mirror('mdm.mastering_identifier')} h "
+    homes = (f"SELECT DISTINCT hm.canonical_id AS master_id FROM {ctx.mirror('mdm.golden_record_identifier')} h "
              f"JOIN {ctx.mirror(ctx.config['master']['source'])} hm ON hm.entity_id = h.entity_id "
              f"WHERE h.namespace = {literal(home['namespace'])} AND h.value LIKE {literal(home['prefix'] + '%')}")
     listed = (f"SELECT lm.canonical_id AS entity_id, COALESCE(o.parent_code, l.mic) AS mic FROM {ctx.view(venues['listings'])} l "
@@ -316,7 +316,7 @@ def master_join(link: dict, ctx: Context, row: str, alias: str) -> tuple[str, st
 
 def set_aside_lacks(link: dict, ctx: Context, value: str) -> str:
     """The condition that the Set Aside table does not hold `value` under the link's identifier namespace."""
-    return (f"NOT EXISTS (SELECT 1 FROM {ctx.mirror(ctx.config['silver_facts']['set_aside'])} a "
+    return (f"NOT EXISTS (SELECT 1 FROM {ctx.mirror(ctx.config['silver_facts']['held_back_identifier'])} a "
             f"WHERE a.namespace = {literal(link['identifier'])} AND a.value = {value})")
 
 
@@ -461,9 +461,9 @@ def sources(config: dict | None = None) -> dict:
         links = [*item.get("links", []), *([item["parent"]["single_link"]] if item.get("parent") else [])]
         linked = ["silver.master_binding"] if links else []
         if any(link_type(link) != "source_code" for link in links):
-            linked += [config["master"]["source"], "mdm.mastering_identifier", config["silver_facts"]["set_aside"]]
+            linked += [config["master"]["source"], "mdm.golden_record_identifier", config["silver_facts"]["held_back_identifier"]]
         for source in [item.get("source"), item.get("parent", {}).get("source"), *linked] + (
-                [config["master"]["source"], "mdm.mastering_identifier"] if item["kind"] in ("base", "dimension", "detail") else []):
+                [config["master"]["source"], "mdm.golden_record_identifier"] if item["kind"] in ("base", "dimension", "detail") else []):
             if source:
                 layer, table = source.split(".")
                 read.setdefault(layer, set()).add(table)

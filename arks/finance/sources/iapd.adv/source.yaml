@@ -17,7 +17,7 @@ owner: data-engineering-team
 certified:
   date: "2026-12-16"
   tables:
-  - adv_custody
+  - adv_custodian
 source: iapd.adv
 execution: {profile: source.read, workers: 1, max_artifacts: 512}
 bronze:
@@ -54,7 +54,7 @@ bookkeeping:
       delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
       extract: custody-csv.yaml
       silver:
-        - {name: land_custody, land: {silver: adv_custody, table: custody_facts}}
+        - {name: land_custody, land: {silver: adv_custodian, table: custody_facts}}
 dataset_contracts:
   iapd.adv.filings.v2:
     contract:

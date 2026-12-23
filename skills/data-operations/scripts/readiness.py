@@ -225,8 +225,8 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(source), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        return {"policies": one(env, "config", "select count(*) from rules.policy"),
-                "datasets": one(env, "config", "select count(*) from rules.dataset_reading"),
+        return {"policies": one(env, "config", "select count(*) from rules.mastering_policy"),
+                "datasets": one(env, "config", "select count(*) from rules.dataset_contract_version"),
                 "declared_datasets": len(files.dataset_folders()),
                 "profiles": len(PROFILES),
                 "profiles_granted": one(reader_env, "control", "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.roleid "

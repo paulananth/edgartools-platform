@@ -10,14 +10,14 @@ Examples.
 configure it through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
 The PostgreSQL control schema has exactly
-five tables: `pipeline_run`, `work_item`, `lease`, `checkpoint`, and
+five tables: `pipeline_run`, `work_item`, `resource_lease`, `run_progress`, and
 `journal_outbox`. Migration checksums live in a schema comment, so they do
 not add a sixth control table. No old history or checkpoints are imported.
 
 Runtime may read the tables and execute bounded control functions. It may
 not change tables directly, create schema objects, or compact records.
 Migration checks inherited privileges as well as explicit grants. An
-shared Change Journal has an append-only `journal.event`, which is not another
+shared Change Journal has an append-only `journal.journal_event`, which is not another
 Bookkeeping root run.
 
 The interface is the task protocol (mastering to-do 20a). `Bookkeeping.start`

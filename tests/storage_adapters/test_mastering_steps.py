@@ -17,7 +17,7 @@ def custodian(key: str, name_id: str) -> dict:
 
 def open_reviews(db, subject: str) -> int:
     db.commit()
-    return db.rows("select count(*) from mastering_review where subject=%s and open_review=1", [subject])[0][0]
+    return db.rows("select count(*) from steward_review where subject=%s and open_review=1", [subject])[0][0]
 
 
 def test_step_6_a_record_left_waiting_has_a_recorded_reason(database_factory):

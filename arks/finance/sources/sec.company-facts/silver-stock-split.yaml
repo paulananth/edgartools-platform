@@ -1,7 +1,7 @@
 # The silver table of stock splits found in the filed company facts: a filing that restates a company's share counts
 # by one whole ratio. Its build is below, its values in splits.yaml. The line items use it to put share counts and
 # per-share figures on the share basis of the latest filing, and it is the ratio each adjustment used.
-table: company_split
+table: stock_split
 definition: "A stock split, as the first filing that restates a company's share counts by one ratio shows it."
 grain: "one row per company, filing and ratio"
 columns:

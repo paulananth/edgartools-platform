@@ -1,4 +1,4 @@
-table: ncen_fund_security_item
+table: ncen_fund_security
 definition: Securities issued by the registrant, with each row having FUND_ID and SECURITY_RELATED_ITEM_SEQNUM as their keys
   (Form N-CEN Item D.1).
 grain: one row per security related item of a fund

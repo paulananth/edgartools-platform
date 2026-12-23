@@ -1,5 +1,5 @@
 """`bezalel context silver [<table>]`: a silver table for agents (profiling
-tickets 05 and 06). Read through `silver.table_context`, from the spec the table
+tickets 05 and 06). Read through `config.table_context`, from the spec the table
 was created from: what one row is, its key, its links to masters (and the column
 holding each master's MDM id), its time columns and load mode, in JSON of at
 most 8 KB (the command's own rules: `bezalel/context.py`). Without a
@@ -13,8 +13,9 @@ import shlex
 from bezalel.context import PROG, ContextError, fit, page_offset
 
 from .storage import registered
+from .tables import silver_schema
 
-VIEW = "silver.table_context WHERE table_name = '<table>'"
+VIEW = "config.table_context WHERE table_name = '<table>'"
 
 
 class TableContext:
@@ -30,7 +31,7 @@ class TableContext:
         if not args.key:
             answer = {"name": "silver tables", "kind": "silver", "tables": self.table(None), "truncated": False,
                       "next_page": None, "next_step": f"{PROG} silver <table_name>"}
-            return fit(answer, "tables", page_offset(args.page), f"{PROG} silver", "silver.table_context")
+            return fit(answer, "tables", page_offset(args.page), f"{PROG} silver", "config.table_context")
         return fit(self.table(args.key), "links", page_offset(args.page), f"{PROG} silver {shlex.quote(args.key)}", VIEW)
 
     def table(self, name: str | None) -> dict | list[dict]:
@@ -47,7 +48,8 @@ class TableContext:
                   ("columns", "kinds", "source_code", "identifier", "venue", "source_key", "inclusion")}
                  for link in spec["links"] or []]
         quote = self.engine.dialect.identifier_preparer.quote_identifier
-        target = "silver." + quote(row["table_name"]) if self.engine.dialect.name == "postgresql" else quote(row["table_name"])
+        schema = silver_schema(self.engine.dialect.name, row["table_name"])
+        target = f"{schema}.{quote(row['table_name'])}" if schema else quote(row["table_name"])
         return {
             "name": row["table_name"],
             "kind": "silver table",
@@ -57,7 +59,7 @@ class TableContext:
             "links": links,
             "time": spec["time"],
             "load_mode": spec["load_mode"],
-            "trust": {"source": "silver", "spec_ref": f"silver.table_spec/{name}@{row['sha256']}", "registered_at": row["registered_at"].isoformat()},
+            "trust": {"source": "silver", "spec_ref": f"config.table_spec/{name}@{row['sha256']}", "registered_at": row["registered_at"].isoformat()},
             "truncated": False,
             "next_page": None,
             "next_step": f"SELECT * FROM {target} LIMIT 10",

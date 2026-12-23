@@ -497,27 +497,27 @@ COMMENT ON COLUMN rdm.code_set_usage.match IS 'How a value is compared with a co
 
 COMMENT ON COLUMN rdm.code_set_usage.note IS 'Anything an agent must know about this field''s values.';
 
-CREATE TABLE rdm.level (
+CREATE TABLE rdm.code_hierarchy_level (
     code_set text NOT NULL,
     version text NOT NULL,
     depth integer NOT NULL,
     name text NOT NULL,
     definition text DEFAULT ''::text NOT NULL,
-    CONSTRAINT level_depth_check CHECK ((depth >= 1)),
-    CONSTRAINT level_name_check CHECK ((btrim(name) <> ''::text))
+    CONSTRAINT code_hierarchy_level_depth_check CHECK ((depth >= 1)),
+    CONSTRAINT code_hierarchy_level_name_check CHECK ((btrim(name) <> ''::text))
 );
 
-COMMENT ON TABLE rdm.level IS 'The names stewards give the depths of a version''s hierarchy (depth 1 is the top).';
+COMMENT ON TABLE rdm.code_hierarchy_level IS 'The names stewards give the depths of a version''s hierarchy (depth 1 is the top).';
 
-COMMENT ON COLUMN rdm.level.code_set IS 'The code set.';
+COMMENT ON COLUMN rdm.code_hierarchy_level.code_set IS 'The code set.';
 
-COMMENT ON COLUMN rdm.level.version IS 'The version.';
+COMMENT ON COLUMN rdm.code_hierarchy_level.version IS 'The version.';
 
-COMMENT ON COLUMN rdm.level.depth IS 'The depth named; 1 is the top.';
+COMMENT ON COLUMN rdm.code_hierarchy_level.depth IS 'The depth named; 1 is the top.';
 
-COMMENT ON COLUMN rdm.level.name IS 'The level''s name.';
+COMMENT ON COLUMN rdm.code_hierarchy_level.name IS 'The level''s name.';
 
-COMMENT ON COLUMN rdm.level.definition IS 'What codes at this level are.';
+COMMENT ON COLUMN rdm.code_hierarchy_level.definition IS 'What codes at this level are.';
 
 ALTER TABLE ONLY rdm.code_label
     ADD CONSTRAINT code_label_pkey PRIMARY KEY (code_set, version, code, language, label);
@@ -543,8 +543,8 @@ ALTER TABLE ONLY rdm.code_set_version
 ALTER TABLE ONLY rdm.crosswalk_row
     ADD CONSTRAINT crosswalk_row_pkey PRIMARY KEY (from_set, from_version, from_code, to_set, to_version, to_code);
 
-ALTER TABLE ONLY rdm.level
-    ADD CONSTRAINT level_pkey PRIMARY KEY (code_set, version, depth);
+ALTER TABLE ONLY rdm.code_hierarchy_level
+    ADD CONSTRAINT code_hierarchy_level_pkey PRIMARY KEY (code_set, version, depth);
 
 CREATE INDEX code_label_words ON rdm.code USING gin (to_tsvector('simple'::regconfig, label));
 
@@ -566,7 +566,7 @@ CREATE TRIGGER crosswalk_guard BEFORE INSERT OR DELETE OR UPDATE ON rdm.crosswal
 
 CREATE TRIGGER hint_guard BEFORE INSERT OR DELETE OR UPDATE ON rdm.code_set_hint FOR EACH ROW EXECUTE FUNCTION rdm.guard_content();
 
-CREATE TRIGGER level_guard BEFORE INSERT OR DELETE OR UPDATE ON rdm.level FOR EACH ROW EXECUTE FUNCTION rdm.guard_content();
+CREATE TRIGGER code_hierarchy_level_guard BEFORE INSERT OR DELETE OR UPDATE ON rdm.code_hierarchy_level FOR EACH ROW EXECUTE FUNCTION rdm.guard_content();
 
 CREATE TRIGGER no_truncate_version BEFORE TRUNCATE ON rdm.code_set_version FOR EACH STATEMENT EXECUTE FUNCTION rdm.govern_version();
 
@@ -601,5 +601,5 @@ ALTER TABLE ONLY rdm.code_set_version
 ALTER TABLE ONLY rdm.crosswalk_row
     ADD CONSTRAINT crosswalk_row_from_set_from_version_from_code_fkey FOREIGN KEY (from_set, from_version, from_code) REFERENCES rdm.code(code_set, version, code);
 
-ALTER TABLE ONLY rdm.level
-    ADD CONSTRAINT level_code_set_version_fkey FOREIGN KEY (code_set, version) REFERENCES rdm.code_set_version(code_set, version);
+ALTER TABLE ONLY rdm.code_hierarchy_level
+    ADD CONSTRAINT code_hierarchy_level_code_set_version_fkey FOREIGN KEY (code_set, version) REFERENCES rdm.code_set_version(code_set, version);

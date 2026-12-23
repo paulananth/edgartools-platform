@@ -6,7 +6,7 @@ owner: data-engineering-team
 certified:
   date: "2026-12-16"
   tables:
-  - report_filing
+  - company_filing
 source: sec.filing
 bronze:
   family: submissions
@@ -20,7 +20,7 @@ bookkeeping:
       run: {facts: [observed_at]}
       extract: filings.yaml
       silver:
-        - {name: land_filing, land: {silver: report_filing, table: filing}}
+        - {name: land_filing, land: {silver: company_filing, table: filing}}
     # Each insider filing (Form 3, 4 or 5) from its own SEC header in sec.ownership's captured folders
     # (insider-filing-sgml.yaml): an issuer's submissions file does not list the insider forms filed about it.
     # Facts: observed_at, the moment the folder was captured.
@@ -29,4 +29,4 @@ bookkeeping:
       run: {facts: [observed_at]}
       extract: insider-filing-sgml.yaml
       silver:
-        - {name: land_insider_filing, land: {silver: report_filing, table: filing}}
+        - {name: land_insider_filing, land: {silver: company_filing, table: filing}}

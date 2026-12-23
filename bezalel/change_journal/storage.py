@@ -14,7 +14,7 @@ from bezalel.control_contract import runs_on
 def event_table(engine):
     name = engine.dialect.name
     runs_on("change_journal", name)
-    return Table("journal_event" if name == "mysql" else "event", MetaData(),
+    return Table("journal_event", MetaData(),
         Column("id", BigInteger), Column("producer", Text), Column("event_key", Text),
         Column("key_hash", LargeBinary(32)), Column("run_id", Text), Column("source", Text), Column("feed", Text),
         Column("event_type", Text), Column("occurred_at", Text), Column("recorded_at", DateTime(timezone=True)),

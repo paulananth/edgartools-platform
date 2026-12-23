@@ -51,13 +51,13 @@ def seed(engine, records: list[dict], policy: dict | None = None) -> dict[str, s
 def bodies(engine) -> dict[str, dict]:
     """Every master row, merged-away ones included, by id."""
     with opened(engine) as store:
-        return store.master_bodies([entity for (entity,) in store.rows("select entity_id from mastering_master")])
+        return store.master_bodies([entity for (entity,) in store.rows("select entity_id from golden_record")])
 
 
 def reviews(engine) -> list[str]:
     """The reason of each open review."""
     with opened(engine) as store:
-        return [reason for reason, in store.rows("select reason from mastering_review where open_review=1")]
+        return [reason for reason, in store.rows("select reason from steward_review where open_review=1")]
 
 
 def link_run(engine, policy: dict | None = None, as_of: str = "2026-12-31T00:00:00+00:00"):

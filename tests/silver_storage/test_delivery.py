@@ -154,7 +154,7 @@ def test_context_rights_and_changed_registration(silver):
     assert TableContext(runtime).table(None)[0]["table_name"] == config["table"]
     with runtime.connect() as conn:
         assert conn.exec_driver_sql(context["next_step"]).all() == []
-    target = "silver.table_spec" if runtime.dialect.name == "postgresql" else "table_spec"
+    target = "config.table_spec" if runtime.dialect.name == "postgresql" else "table_spec"
     with pytest.raises(DBAPIError):
         with runtime.begin() as conn: conn.execute(text("DELETE FROM " + target))
 

@@ -1,7 +1,7 @@
 """Two minutes on a running PostgreSQL job: what limits it, before trusting its speed or letting it run on.
 
     source <the store's worker.env>
-    python scripts/dev/run_sample.py --database mdm --count "select sum(records) from mastering_file"
+    python scripts/dev/run_sample.py --database mdm --count "select sum(records) from merged_file"
 
 Prints counts, statement openings and table names only. A long-open transaction keeps deleted rows
 from being cleaned, so it is reported first. Swap and an emulated interpreter make any figure unreliable.

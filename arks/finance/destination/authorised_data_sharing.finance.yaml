@@ -1,7 +1,7 @@
 # The finance ark's part of authorised_data_sharing.yaml: read with the core's file and every other ark's part.
 tables:
 - layer: silver
-  table: adv_custody
+  table: adv_custodian
   scope: history
   grain: one row per filing and custody row (a custodian listed twice is two rows)
   requirement: sources/iapd.adv/silver-custody.yaml
@@ -16,15 +16,15 @@ tables:
   grain: one row per filing, fund and sub-reference
   requirement: sources/iapd.adv.fund/silver-fund_adviser_foreign_regulator.yaml
 - layer: silver
-  table: fund_adviser_listed_17b
+  table: private_fund_primary_adviser
   scope: history
   grain: one row per filing, fund and adviser
-  requirement: sources/iapd.adv.fund/silver-fund_adviser_listed_17b.yaml
+  requirement: sources/iapd.adv.fund/silver-private_fund_primary_adviser.yaml
 - layer: silver
-  table: fund_adviser_listed_18b
+  table: private_fund_other_adviser
   scope: history
   grain: one row per filing, fund and adviser
-  requirement: sources/iapd.adv.fund/silver-fund_adviser_listed_18b.yaml
+  requirement: sources/iapd.adv.fund/silver-private_fund_other_adviser.yaml
 - layer: silver
   table: fund_adviser_role
   scope: history
@@ -100,133 +100,133 @@ tables:
   scope: history
   grain: one row per filing and private fund
   requirement: sources/iapd.adv.fund/silver-private_fund_report.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: company_fact
   scope: history
   grain: one row per filed fact (company, taxonomy, concept, unit, period, filing)
   requirement: sources/sec.company-facts/silver-company-fact.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
-  table: company_split
+  table: stock_split
   scope: current
   grain: one row per company, filing and ratio
-  requirement: sources/sec.company-facts/silver-company-split.yaml
-  lineage: [mdm.mastering_master]
+  requirement: sources/sec.company-facts/silver-stock-split.yaml
+  lineage: [mdm.golden_record]
 - layer: silver
   table: company_line_item
   scope: current
   grain: one row per company, line item and fiscal year
   requirement: sources/sec.company-facts/silver-company-line-item.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: company_line_item_input
   scope: current
   grain: one row per company, line item, fiscal year and input position
   requirement: sources/sec.company-facts/silver-company-line-item-input.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: company_measure
   scope: current
   grain: one row per company, measure, fiscal year and window
   requirement: sources/sec.company-facts/silver-company-measure.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: company_measure_input
   scope: current
   grain: one row per company, measure, fiscal year, window, input role and part
   requirement: sources/sec.company-facts/silver-company-measure-input.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: ipo_filing
   scope: history
   grain: one row per accession number and CIK
   requirement: sources/sec.ipo/silver-filing.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
-  table: report_filing
+  table: company_filing
   scope: history
   grain: one row per accession number and CIK
   requirement: sources/sec.filing/silver-filing.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: nport_fund_report
   scope: history
   grain: one row per N-PORT filing accession number
   requirement: sources/sec.nport.fund/silver-fund-report.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: nport_holding
   scope: history
   grain: one row per filing (accession number) and holding id
   requirement: sources/sec.nport.security/silver-holding.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: insider_position
   scope: history
   grain: one row per filing (accession number), table and line
   requirement: sources/sec.ownership/silver-line.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: insider_reporting_owner
   scope: history
   grain: one row per filing (accession number) and reporting owner (CIK)
   requirement: sources/sec.ownership/silver-owner.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: prospectus_cover_line
   scope: history
   grain: one row per accession number, table, row and line
   requirement: sources/sec.prospectus/silver-cover-line.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: prospectus_offering
   scope: history
   grain: one row per accession number
   requirement: sources/sec.prospectus/silver-offering.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: prospectus_underwriter
   scope: history
   grain: one row per accession number, table and row
   requirement: sources/sec.prospectus/silver-underwriter.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: registration_offering
   scope: history
   grain: one row per accession number
   requirement: sources/sec.registration/silver-offering.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: registration_balance_sheet_line
   scope: history
   grain: one row per accession number, table, row and number cell
   requirement: sources/sec.registration/silver-balance-sheet-line.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: registration_income_statement_line
   scope: history
   grain: one row per accession number, table, row and number cell
   requirement: sources/sec.registration/silver-income-statement-line.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: registration_cash_flow_line
   scope: history
   grain: one row per accession number, table, row and number cell
   requirement: sources/sec.registration/silver-cash-flow-line.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: thirteenf_filing
   scope: history
   grain: one row per accession number and manager (a filing listed by two managers has a row for each)
   requirement: sources/sec.thirteenf.filings/silver-filing.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: thirteenf_holding
   scope: history
   grain: one row per filing (accession number) and holding (its place in the information table)
   requirement: sources/sec.thirteenf.securities/silver-holding.yaml
-  lineage: [mdm.mastering_master]
+  lineage: [mdm.golden_record]
 - layer: silver
   table: ncen_filing
   scope: history
@@ -368,10 +368,10 @@ tables:
   grain: one row per exchange a fund's security trades on
   requirement: sources/sec.ncen.fund/silver-ncen_fund_exchange.yaml
 - layer: silver
-  table: ncen_fund_feeder
+  table: ncen_fund_feeder_fund
   scope: history
   grain: one row per feeder fund of a master fund
-  requirement: sources/sec.ncen.fund/silver-ncen_fund_feeder.yaml
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_feeder_fund.yaml
 - layer: silver
   table: ncen_fund_foreign_investment
   scope: history
@@ -393,10 +393,10 @@ tables:
   grain: one row per securities lending indemnity provider
   requirement: sources/sec.ncen.fund/silver-ncen_fund_lending_indemnity_provider.yaml
 - layer: silver
-  table: ncen_fund_master
+  table: ncen_fund_master_fund
   scope: history
   grain: one row per master fund of a feeder fund
-  requirement: sources/sec.ncen.fund/silver-ncen_fund_master.yaml
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_master_fund.yaml
 - layer: silver
   table: ncen_fund_pricing_service
   scope: history
@@ -413,10 +413,10 @@ tables:
   grain: one row per rights offering of a fund
   requirement: sources/sec.ncen.fund/silver-ncen_fund_rights_offering.yaml
 - layer: silver
-  table: ncen_fund_security_item
+  table: ncen_fund_security
   scope: history
   grain: one row per security related item of a fund
-  requirement: sources/sec.ncen.fund/silver-ncen_fund_security_item.yaml
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_security.yaml
 - layer: silver
   table: ncen_fund_security_lending
   scope: history

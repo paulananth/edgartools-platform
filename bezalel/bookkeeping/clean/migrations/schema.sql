@@ -14,7 +14,7 @@ CREATE FUNCTION bookkeeping.authority(r uuid, s text, k text, a uuid, proof json
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'bookkeeping'
     AS $$
-DECLARE w bookkeeping.work_item%ROWTYPE; p jsonb; l bookkeeping.lease%ROWTYPE;
+DECLARE w bookkeeping.work_item%ROWTYPE; p jsonb; l bookkeeping.resource_lease%ROWTYPE;
 BEGIN
   PERFORM 1 FROM bookkeeping.pipeline_run WHERE run_id=r AND state IN ('running','waiting') FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Run is not executable'; END IF;
@@ -27,7 +27,7 @@ BEGIN
     THEN RAISE EXCEPTION 'Incomplete lease proof'; END IF;
   FOR p IN SELECT value FROM jsonb_array_elements(proof) ORDER BY value->>'resource' LOOP
     IF NOT w.resources ? (p->>'resource') THEN RAISE EXCEPTION 'Unexpected resource'; END IF;
-    SELECT * INTO STRICT l FROM bookkeeping.lease WHERE resource=p->>'resource' FOR UPDATE;
+    SELECT * INTO STRICT l FROM bookkeeping.resource_lease WHERE resource=p->>'resource' FOR UPDATE;
     IF l.run_id IS DISTINCT FROM r OR l.attempt IS DISTINCT FROM a
       OR l.token IS DISTINCT FROM (p->>'token')::bigint OR l.expires_at<=clock_timestamp() THEN
       RAISE EXCEPTION 'Stale lease';
@@ -62,7 +62,7 @@ CREATE FUNCTION bookkeeping.claim_unit(r uuid, s text, k text, a uuid, seconds i
     SET search_path TO 'pg_catalog', 'bookkeeping'
     SET lock_timeout TO '100ms'
     AS $$
-DECLARE w bookkeeping.work_item%ROWTYPE; l bookkeeping.lease%ROWTYPE;
+DECLARE w bookkeeping.work_item%ROWTYPE; l bookkeeping.resource_lease%ROWTYPE;
         resource_key text; result jsonb := '[]'; dependency text;
 BEGIN
   IF seconds < 2 OR seconds > 86400 THEN RAISE EXCEPTION 'Invalid lease duration'; END IF;
@@ -77,10 +77,10 @@ BEGIN
   END LOOP;
   IF jsonb_array_length(w.resources)=0 THEN RAISE EXCEPTION 'Missing resources'; END IF;
   FOR resource_key IN SELECT jsonb_array_elements_text(w.resources) ORDER BY 1 LOOP
-    INSERT INTO bookkeeping.lease(resource) VALUES(resource_key) ON CONFLICT DO NOTHING;
-    SELECT * INTO STRICT l FROM bookkeeping.lease WHERE resource=resource_key FOR UPDATE NOWAIT;
+    INSERT INTO bookkeeping.resource_lease(resource) VALUES(resource_key) ON CONFLICT DO NOTHING;
+    SELECT * INTO STRICT l FROM bookkeeping.resource_lease WHERE resource=resource_key FOR UPDATE NOWAIT;
     IF l.expires_at>clock_timestamp() THEN RAISE EXCEPTION 'Lease contention' USING ERRCODE='55P03'; END IF;
-    UPDATE bookkeeping.lease SET token=token+1,run_id=r,attempt=a,
+    UPDATE bookkeeping.resource_lease SET token=token+1,run_id=r,attempt=a,
       expires_at=clock_timestamp()+make_interval(secs=>seconds),heartbeat_at=clock_timestamp()
       WHERE resource=resource_key RETURNING * INTO l;
     result := result || jsonb_build_array(jsonb_build_object('resource',l.resource,'token',l.token,
@@ -190,16 +190,16 @@ BEGIN
     RAISE EXCEPTION 'Unverified completion';
   END IF;
   UPDATE bookkeeping.work_item SET state='verified',receipt=finish.receipt,checks=finish.checks,error=NULL,
-    authority_until=(SELECT min(expires_at) FROM bookkeeping.lease WHERE run_id=r AND attempt=a)
+    authority_until=(SELECT min(expires_at) FROM bookkeeping.resource_lease WHERE run_id=r AND attempt=a)
     WHERE run_id=r AND step=s AND unit_key=k;
   INSERT INTO bookkeeping.journal_outbox(event_id,run_id,step,unit_key,payload)
     VALUES(e,r,s,k,jsonb_build_object('version',1,'event_id',e,'run_id',r,'step',s,'unit_key',k,
       'receipt',receipt,'checks',checks)) ON CONFLICT(run_id,step,unit_key,event_type) DO NOTHING;
-  UPDATE bookkeeping.lease SET expires_at=clock_timestamp() WHERE run_id=r AND attempt=a;
+  UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp() WHERE run_id=r AND attempt=a;
   SELECT coalesce(min(ordinal)-1,(SELECT max(ordinal) FROM bookkeeping.work_item WHERE run_id=r AND step=s))
     INTO last_ordinal FROM bookkeeping.work_item WHERE run_id=r AND step=s AND state<>'verified';
   SELECT * INTO last_item FROM bookkeeping.work_item WHERE run_id=r AND step=s AND ordinal=last_ordinal;
-  UPDATE bookkeeping.checkpoint SET ordinal=last_ordinal,cursor=last_item.unit->'cursor',receipt=last_item.receipt
+  UPDATE bookkeeping.run_progress SET ordinal=last_ordinal,cursor=last_item.unit->'cursor',receipt=last_item.receipt
     WHERE run_id=r AND scope=s AND ordinal<last_ordinal;
 END;
 $_$;
@@ -268,7 +268,7 @@ BEGIN
     UPDATE bookkeeping.work_item SET generated_count=inserted
       WHERE run_id=r AND step=s AND unit_key=k;
     UPDATE bookkeeping.pipeline_run SET expected_count=expected_count+inserted WHERE run_id=r;
-    INSERT INTO bookkeeping.checkpoint(run_id,scope) VALUES(r,child_step) ON CONFLICT DO NOTHING;
+    INSERT INTO bookkeeping.run_progress(run_id,scope) VALUES(r,child_step) ON CONFLICT DO NOTHING;
   END IF;
 END;
 $$;
@@ -277,7 +277,7 @@ CREATE FUNCTION bookkeeping.finish_resource(r uuid, s text, k text, a uuid, proo
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'bookkeeping'
     AS $$
-DECLARE w bookkeeping.work_item%ROWTYPE; c bookkeeping.checkpoint%ROWTYPE; next_revision bigint;
+DECLARE w bookkeeping.work_item%ROWTYPE; c bookkeeping.run_progress%ROWTYPE; next_revision bigint;
 BEGIN
   -- Same lock order as ordinary finish: root, work, sorted leases, checkpoint.
   PERFORM 1 FROM bookkeeping.pipeline_run WHERE run_id=r FOR UPDATE;
@@ -287,7 +287,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid resource checkpoint comparison'; END IF;
   IF w.state='verified' THEN
     PERFORM bookkeeping.finish(r,s,k,a,proof,receipt,checks,e);
-    SELECT * INTO STRICT c FROM bookkeeping.checkpoint WHERE resource=resource_key;
+    SELECT * INTO STRICT c FROM bookkeeping.run_progress WHERE resource=resource_key;
     IF c.run_id<>r OR c.receipt IS DISTINCT FROM receipt OR c.ordinal<>expected_position+1 THEN
       RAISE EXCEPTION 'Resource checkpoint no longer names this completion'; END IF;
     RETURN c.revision;
@@ -296,13 +296,13 @@ BEGIN
   IF NOT w.resources ? resource_key THEN RAISE EXCEPTION 'Checkpoint requires matching resource lease'; END IF;
   IF EXISTS(SELECT 1 FROM bookkeeping.work_item WHERE run_id=r AND step=s AND ordinal<w.ordinal AND state<>'verified') THEN
     RAISE EXCEPTION 'Resource checkpoint cannot skip a work hole'; END IF;
-  INSERT INTO bookkeeping.checkpoint(run_id,scope,resource)
+  INSERT INTO bookkeeping.run_progress(run_id,scope,resource)
     VALUES(r,'resource:'||resource_key,resource_key) ON CONFLICT(resource) WHERE resource IS NOT NULL DO NOTHING;
-  SELECT * INTO STRICT c FROM bookkeeping.checkpoint WHERE resource=resource_key FOR UPDATE;
+  SELECT * INTO STRICT c FROM bookkeeping.run_progress WHERE resource=resource_key FOR UPDATE;
   IF c.revision<>expected_revision OR c.ordinal<>expected_position THEN
     RAISE EXCEPTION 'Resource checkpoint comparison failed' USING ERRCODE='40001'; END IF;
   PERFORM bookkeeping.finish(r,s,k,a,proof,receipt,checks,e);
-  UPDATE bookkeeping.checkpoint SET run_id=r,ordinal=expected_position+1,revision=revision+1,
+  UPDATE bookkeeping.run_progress SET run_id=r,ordinal=expected_position+1,revision=revision+1,
     cursor=w.unit->'cursor',receipt=finish_resource.receipt WHERE resource=resource_key
     RETURNING revision INTO next_revision;
   RETURN next_revision;
@@ -433,8 +433,8 @@ BEGIN
   SELECT attempt INTO current_attempt FROM bookkeeping.work_item WHERE run_id=r AND step=s AND unit_key=k FOR UPDATE;
   IF a IS NOT NULL THEN
     PERFORM bookkeeping.authority(r,s,k,a,proof);
-    UPDATE bookkeeping.lease SET expires_at=clock_timestamp() WHERE run_id=r AND attempt=a;
-  ELSIF current_attempt IS NOT NULL AND EXISTS(SELECT 1 FROM bookkeeping.lease
+    UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp() WHERE run_id=r AND attempt=a;
+  ELSIF current_attempt IS NOT NULL AND EXISTS(SELECT 1 FROM bookkeeping.resource_lease
        WHERE run_id=r AND attempt=current_attempt AND expires_at>clock_timestamp()) THEN
     RETURN; -- contention must not rewrite the active owner's unit
   END IF;
@@ -450,11 +450,11 @@ DECLARE result jsonb;
 BEGIN
   IF seconds < 2 OR seconds > 86400 THEN RAISE EXCEPTION 'Invalid lease duration'; END IF;
   PERFORM bookkeeping.authority(r,s,k,a,proof);
-  UPDATE bookkeeping.lease SET expires_at=clock_timestamp()+make_interval(secs=>seconds),
+  UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp()+make_interval(secs=>seconds),
     heartbeat_at=clock_timestamp() WHERE run_id=r AND attempt=a;
   SELECT jsonb_agg(jsonb_build_object('resource',resource,'token',token,'run_id',run_id,
     'attempt',attempt,'expires_at',expires_at) ORDER BY resource) INTO result
-    FROM bookkeeping.lease WHERE run_id=r AND attempt=a;
+    FROM bookkeeping.resource_lease WHERE run_id=r AND attempt=a;
   RETURN result;
 END;
 $$;
@@ -520,7 +520,7 @@ BEGIN
        AND resources=i->'resources' AND unit=i->'unit') THEN
       RAISE EXCEPTION 'Frozen worklist changed';
     END IF;
-    INSERT INTO bookkeeping.checkpoint(run_id,scope) VALUES(r,i->>'step') ON CONFLICT DO NOTHING;
+    INSERT INTO bookkeeping.run_progress(run_id,scope) VALUES(r,i->>'step') ON CONFLICT DO NOTHING;
   END LOOP;
   IF (SELECT count(*) FROM bookkeeping.work_item WHERE run_id=r)<>prior.expected_count THEN
     RAISE EXCEPTION 'Work accounting mismatch';
@@ -538,7 +538,7 @@ BEGIN
 END;
 $$;
 
-CREATE TABLE bookkeeping.checkpoint (
+CREATE TABLE bookkeeping.run_progress (
     run_id uuid NOT NULL,
     scope text NOT NULL,
     ordinal bigint DEFAULT '-1'::integer NOT NULL,
@@ -546,7 +546,7 @@ CREATE TABLE bookkeeping.checkpoint (
     receipt jsonb,
     resource text,
     revision bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT checkpoint_revision_check CHECK ((revision >= 0))
+    CONSTRAINT run_progress_revision_check CHECK ((revision >= 0))
 );
 
 CREATE TABLE bookkeeping.journal_outbox (
@@ -562,14 +562,14 @@ CREATE TABLE bookkeeping.journal_outbox (
     event_type text DEFAULT 'work.verified'::text NOT NULL
 );
 
-CREATE TABLE bookkeeping.lease (
+CREATE TABLE bookkeeping.resource_lease (
     resource text NOT NULL,
     token bigint DEFAULT 0 NOT NULL,
     run_id uuid,
     attempt uuid,
     expires_at timestamp with time zone DEFAULT '-infinity'::timestamp with time zone NOT NULL,
     heartbeat_at timestamp with time zone,
-    CONSTRAINT lease_token_check CHECK ((token >= 0))
+    CONSTRAINT resource_lease_token_check CHECK ((token >= 0))
 );
 
 CREATE TABLE bookkeeping.pipeline_run (
@@ -610,8 +610,8 @@ CREATE TABLE bookkeeping.work_item (
     CONSTRAINT work_item_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'running'::text, 'waiting'::text, 'verified'::text])))
 );
 
-ALTER TABLE ONLY bookkeeping.checkpoint
-    ADD CONSTRAINT checkpoint_pkey PRIMARY KEY (run_id, scope);
+ALTER TABLE ONLY bookkeeping.run_progress
+    ADD CONSTRAINT run_progress_pkey PRIMARY KEY (run_id, scope);
 
 ALTER TABLE ONLY bookkeeping.journal_outbox
     ADD CONSTRAINT journal_outbox_pkey PRIMARY KEY (event_id);
@@ -619,8 +619,8 @@ ALTER TABLE ONLY bookkeeping.journal_outbox
 ALTER TABLE ONLY bookkeeping.journal_outbox
     ADD CONSTRAINT journal_outbox_run_id_step_unit_key_event_type_key UNIQUE (run_id, step, unit_key, event_type);
 
-ALTER TABLE ONLY bookkeeping.lease
-    ADD CONSTRAINT lease_pkey PRIMARY KEY (resource);
+ALTER TABLE ONLY bookkeeping.resource_lease
+    ADD CONSTRAINT resource_lease_pkey PRIMARY KEY (resource);
 
 ALTER TABLE ONLY bookkeeping.pipeline_run
     ADD CONSTRAINT pipeline_run_pkey PRIMARY KEY (run_id);
@@ -631,7 +631,7 @@ ALTER TABLE ONLY bookkeeping.work_item
 ALTER TABLE ONLY bookkeeping.work_item
     ADD CONSTRAINT work_item_run_id_step_ordinal_key UNIQUE (run_id, step, ordinal);
 
-CREATE UNIQUE INDEX one_resource_checkpoint ON bookkeeping.checkpoint USING btree (resource) WHERE (resource IS NOT NULL);
+CREATE UNIQUE INDEX one_resource_checkpoint ON bookkeeping.run_progress USING btree (resource) WHERE (resource IS NOT NULL);
 
 CREATE INDEX pending_delivery ON bookkeeping.journal_outbox USING btree (created_at) WHERE (delivered_at IS NULL);
 
@@ -643,14 +643,14 @@ CREATE TRIGGER completion_is_by_worker BEFORE UPDATE OF state ON bookkeeping.wor
 
 CREATE CONSTRAINT TRIGGER completion_valid_at_commit AFTER UPDATE OF state ON bookkeeping.work_item DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION bookkeeping.completion_authority();
 
-ALTER TABLE ONLY bookkeeping.checkpoint
-    ADD CONSTRAINT checkpoint_run_id_fkey FOREIGN KEY (run_id) REFERENCES bookkeeping.pipeline_run(run_id);
+ALTER TABLE ONLY bookkeeping.run_progress
+    ADD CONSTRAINT run_progress_run_id_fkey FOREIGN KEY (run_id) REFERENCES bookkeeping.pipeline_run(run_id);
 
 ALTER TABLE ONLY bookkeeping.journal_outbox
     ADD CONSTRAINT journal_outbox_run_id_fkey FOREIGN KEY (run_id) REFERENCES bookkeeping.pipeline_run(run_id);
 
-ALTER TABLE ONLY bookkeeping.lease
-    ADD CONSTRAINT lease_run_id_fkey FOREIGN KEY (run_id) REFERENCES bookkeeping.pipeline_run(run_id);
+ALTER TABLE ONLY bookkeeping.resource_lease
+    ADD CONSTRAINT resource_lease_run_id_fkey FOREIGN KEY (run_id) REFERENCES bookkeeping.pipeline_run(run_id);
 
 ALTER TABLE ONLY bookkeeping.work_item
     ADD CONSTRAINT work_item_run_id_fkey FOREIGN KEY (run_id) REFERENCES bookkeeping.pipeline_run(run_id);

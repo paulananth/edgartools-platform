@@ -21,7 +21,7 @@ def record(code: str, key: str) -> dict:
 
 def held(database) -> int:
     with database.application.connect() as conn:
-        return conn.execute(text("SELECT count(*) FROM mastering_record")).scalar()
+        return conn.execute(text("SELECT count(*) FROM source_record")).scalar()
 
 
 def test_a_source_the_kinds_fill_rule_leaves_out_is_refused_and_nothing_is_stored(database):

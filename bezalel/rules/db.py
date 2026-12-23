@@ -23,7 +23,7 @@ from bezalel.bookkeeping.clean.config import Blocked, canonical, digest
 from bezalel.database_types import UTCDateTime
 
 TABLE = "rules_used"
-DRAFT = "draft"
+DRAFT = "rule_draft"
 
 
 def get_engine(url=None):
@@ -35,9 +35,9 @@ def get_engine(url=None):
 
 
 def tables(dialect: str) -> dict[str, Table]:
-    """`rules_used`: a document's kind, name and digest, its body, and when a run first used it. `policy`: each
-    registered Mastering Policy under its digest. `dataset_reading`: each reading of a Dataset Contract, numbered
-    from 1 per source code, with the frozen rules version it was registered from. `draft`: one immutable draft
+    """`rules_used`: a document's kind, name and digest, its body, and when a run first used it. `mastering_policy`: each
+    registered Mastering Policy under its digest. `dataset_contract_version`: each reading of a Dataset Contract, numbered
+    from 1 per source code, with the frozen rules version it was registered from. `rule_draft`: one immutable draft
     under the version label the person typed, with the case kept beside it. A draft is not switched on."""
     body = Text().with_variant(LONGTEXT(charset="utf8mb4", collation="utf8mb4_0900_bin"), "mysql")
     metadata = MetaData(schema="rules" if dialect == "postgresql" else None)
@@ -46,9 +46,9 @@ def tables(dialect: str) -> dict[str, Table]:
                      Column("kind", String(16), primary_key=True), Column("name", String(128), primary_key=True),
                      Column("digest", String(64), primary_key=True), Column("body", body, nullable=False),
                      Column("recorded_at", UTCDateTime(), nullable=False)),
-        "policy": Table("policy", metadata, Column("digest", String(64), primary_key=True),
+        "mastering_policy": Table("mastering_policy", metadata, Column("digest", String(64), primary_key=True),
                         Column("body", body, nullable=False), Column("registered_at", UTCDateTime(), nullable=False)),
-        "dataset_reading": Table("dataset_reading", metadata, Column("source_code", String(128), primary_key=True),
+        "dataset_contract_version": Table("dataset_contract_version", metadata, Column("source_code", String(128), primary_key=True),
                                  Column("mapping_version", BigInteger(), primary_key=True, autoincrement=False),
                                  Column("registry_version", String(36), nullable=False),
                                  Column("body", body, nullable=False),
@@ -92,9 +92,9 @@ def migrate(engine, *, agent_role: str | None = None, registrar_role: str | None
         for target in made.values():
             target.create(conn, checkfirst=True)
         grants = [(agent_role, "SELECT, INSERT", [TABLE, DRAFT]),
-                  (agent_role, "SELECT", ["policy", "dataset_reading"]),
-                  (registrar_role, "SELECT, INSERT", ["policy", "dataset_reading"]),
-                  (deployer_role, "SELECT, INSERT", ["policy"])]
+                  (agent_role, "SELECT", ["mastering_policy", "dataset_contract_version"]),
+                  (registrar_role, "SELECT, INSERT", ["mastering_policy", "dataset_contract_version"]),
+                  (deployer_role, "SELECT, INSERT", ["mastering_policy"])]
         for role, privileges, names in grants:
             if not role:
                 continue

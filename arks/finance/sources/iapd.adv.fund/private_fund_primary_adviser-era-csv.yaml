@@ -5,7 +5,7 @@ execution:
 read:
   format: csv
   container: zip
-  member: IA_Schedule_D_7B1A17b_2*.csv
+  member: ERA_Schedule_D_7B1A17b_2*.csv
   encoding:
   - utf-8
   - windows-1252
@@ -15,7 +15,7 @@ read:
       type: text
       max_bytes: 64
   tables:
-    fund_adviser_listed_17b:
+    private_fund_primary_adviser:
       each: record
       key:
       - filing_id
@@ -28,7 +28,7 @@ read:
             path_mode: member
         adviser_class:
           const:
-            value: registered
+            value: exempt_reporting
         row:
           ordinal: {}
         reference_id:
@@ -59,7 +59,7 @@ read:
           context:
             name: published
 pass:
-  name: read_fund_adviser_listed_17b_ia
+  name: read_private_fund_primary_adviser_era
   files: '*.zip'
   units:
     each: file

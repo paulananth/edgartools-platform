@@ -13,6 +13,7 @@ from sqlalchemy import Index, inspect, text
 from bezalel.control_contract import Blocked, canonical, digest as spec_digest, sets_up, runs_on
 
 from . import spec as specs
+from .tables import CONFIG_SCHEMA, JOURNAL_SCHEMA, silver_schema
 
 SCHEMA = Path(__file__).parent / "schema"
 LOCK = 730706  # the advisory lock that serialises init and registering
@@ -41,17 +42,19 @@ def init(engine, *, runtime_role: str, existing_only: bool = False) -> dict:
         exists = conn.scalar(text("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname='silver')"))
         if existing_only and not exists:
             raise Blocked("Silver is not initialized; run silver init first")
-        if exists and not conn.scalar(text("SELECT to_regclass('silver.table_spec') IS NOT NULL")):
+        if exists and not conn.scalar(text("SELECT to_regclass('config.table_spec') IS NOT NULL")):
             raise Blocked("Refusing to adopt an untracked silver schema")
         conn.execute(text(source))
         runtime = _quote(conn, runtime_role)
-        conn.exec_driver_sql(f"REVOKE ALL ON SCHEMA silver FROM PUBLIC,{runtime}")
-        conn.exec_driver_sql(f"REVOKE ALL ON silver.table_spec, silver.table_context FROM PUBLIC,{runtime}")
-        conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA silver TO {runtime}")
-        conn.exec_driver_sql(f"GRANT SELECT ON silver.table_spec, silver.table_context TO {runtime}")
-        if conn.scalar(text("SELECT has_schema_privilege(:r,'silver','CREATE') "
-                            "OR has_table_privilege(:r,'silver.table_spec','INSERT,UPDATE,DELETE,TRUNCATE')"),
-                       {"r": runtime_role}):
+        for schema in (CONFIG_SCHEMA, JOURNAL_SCHEMA, "silver"):
+            conn.exec_driver_sql(f"REVOKE ALL ON SCHEMA {schema} FROM PUBLIC,{runtime}")
+            conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA {schema} TO {runtime}")
+        conn.exec_driver_sql(f"REVOKE ALL ON config.table_spec, config.table_context FROM PUBLIC,{runtime}")
+        conn.exec_driver_sql(f"GRANT SELECT ON config.table_spec, config.table_context TO {runtime}")
+        if (any(conn.scalar(text("SELECT has_schema_privilege(:r,:s,'CREATE')"), {"r": runtime_role, "s": schema})
+                for schema in (CONFIG_SCHEMA, JOURNAL_SCHEMA, "silver"))
+                or conn.scalar(text("SELECT has_table_privilege(:r,'config.table_spec','INSERT,UPDATE,DELETE,TRUNCATE')"),
+                               {"r": runtime_role})):
             raise Blocked("Runtime inherits silver schema ownership or registry rights")
     return {"schema.sql": hashlib.sha256(source.encode()).hexdigest()}
 
@@ -121,14 +124,14 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
     with engine.begin() as conn:
         _separate(conn, runtime_role)
         conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
-        held = conn.execute(text("SELECT sha256, spec FROM silver.table_spec WHERE table_name=:t"), {"t": name}).first()
+        held = conn.execute(text("SELECT sha256, spec FROM config.table_spec WHERE table_name=:t"), {"t": name}).first()
         q = specs.quote
-        table = f"silver.{q(name)}"
+        table = f"{silver_schema('postgresql', name)}.{q(name)}"
         if held and held.sha256 == digest:
             return {"table": name, "sha256": digest, "created": False, "same": True}
         if held and specs.shape(held.spec) == specs.shape(spec):
             _comments(conn, table, spec, digest)
-            conn.execute(text("UPDATE silver.table_spec SET spec = CAST(:s AS jsonb), sha256 = :h WHERE table_name = :t"),
+            conn.execute(text("UPDATE config.table_spec SET spec = CAST(:s AS jsonb), sha256 = :h WHERE table_name = :t"),
                          {"t": name, "s": canonical(spec), "h": digest})
             return {"table": name, "sha256": digest, "created": False, "same": False}
         if held:
@@ -146,7 +149,7 @@ def _register_postgres(engine, spec: dict, *, runtime_role: str) -> dict:
         _comments(conn, table, spec, digest)
         runtime = q(runtime_role)
         _ddl(conn, f"GRANT SELECT, INSERT, UPDATE, DELETE ON {table} TO {runtime}")
-        conn.execute(text("INSERT INTO silver.table_spec(table_name, spec, sha256) VALUES (:t, CAST(:s AS jsonb), :h)"),
+        conn.execute(text("INSERT INTO config.table_spec(table_name, spec, sha256) VALUES (:t, CAST(:s AS jsonb), :h)"),
                      {"t": name, "s": canonical(spec), "h": digest})
     return {"table": name, "sha256": digest, "created": True, "same": False}
 

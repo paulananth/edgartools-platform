@@ -105,7 +105,7 @@ with its file's row count; a difference is a lost row, never rounding.
 
 - A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
   and CIK, and its Company is found by the join on `master_binding`.
-- A country or currency list is a code set; the IPO filings table takes its forms as a list, and the report filings table takes the annual, quarterly and current report forms as one pattern.
+- A country or currency list is a code set; the IPO filings table takes its forms as a list, and the company filings table takes the annual, quarterly and current report forms as one pattern.
 
 ## Two targets: MDM and silver
 
@@ -176,7 +176,7 @@ Every step says what differs for each target.
     writer lands the rows. The build declares `partition`, a column every read
     holds in its key, never empty (the master's key, `<kind>_key`): a delivery to
     a read names the partitions it changed by it (the change list,
-    `changed_partition`), and the build rebuilds only those, landing them within
+    `pending_recalculation`), and the build rebuilds only those, landing them within
     their partitions; registering a new or changed build names every partition.
     The check refuses a step
     that would compare two partitions or repeat rows in each:

@@ -84,7 +84,7 @@ made from it, never edited by hand. Read the table's columns there, or in the Da
 |---|---|
 | MDM | `bezalel/mdm/migrations/schema.sql` (the init stamp, PostgreSQL) and `bezalel/mastering/schema/<dialect>.sql` (the mastering tables) |
 | RDM | `bezalel/rdm/migrations/schema.sql` and the numbered `[0-9]*.sql` files beside it, applied by `rdm init` in order (PostgreSQL); on MySQL, `mysql-v1.sql` and the later numbered `mysql-*.sql` files beside it, applied in order |
-| Rules | `rules_used`, the registry (`policy`, `dataset_reading`), and a draft (`draft`), written in Python (`bezalel/rules/db.py`) so one definition serves every dialect |
+| Rules | `rules_used`, the registry (`mastering_policy`, `dataset_contract_version`), and a draft (`rule_draft`), written in Python (`bezalel/rules/db.py`) so one definition serves every dialect |
 | Bookkeeping | `bezalel/bookkeeping/clean/migrations/schema.sql`, with `mysql-v1.sql` |
 | Change Journal | `bezalel/change_journal/migrations/schema.sql`; `native/` holds one file per dialect |
 | Silver, fixed part | `bezalel/silver_writer/schema/schema.sql`, with `mysql-v1.sql` |

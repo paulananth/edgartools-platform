@@ -2,7 +2,7 @@
 
 The unit's input names the table it writes (`silver`) and the table it reads (`reads`), and the table is built from the
 `build` its spec declares (`silver_writer.derived`).
-A build in a store that holds the change list (`changed_partition`) rebuilds only the partitions it names
+A build in a store that holds the change list (`pending_recalculation`) rebuilds only the partitions it names
 and lands them within those partitions; a new or changed build names every partition when it is registered. `rebuild`
 builds a declared table with the tables taking its steps (`steps_of`), from one evaluation. The step
 runs only when the Change Journal names a changed file.

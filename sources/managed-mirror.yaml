@@ -23,19 +23,19 @@ approval:
   # edgartools_mirror on the new instance?" ({{now}}).
   - "yes"
   # The entries below select the two final MDM consumer tables, published RDM codes, and every registered Silver output.
-  # MDM/RDM workflow tables and Silver table_spec metadata stay internal; silver.master_binding is a required final link.
-verified: true                    # read back exact: every recorded table replicating
+  # MDM/RDM workflow tables and the silver table specs stay internal; silver.master_binding is a required final link.
+verified: false                    # the renamed tables are not yet read back
 tables:
 - layer: mdm
-  table: mastering_identifier
+  table: golden_record_identifier
 - layer: mdm
-  table: mastering_master
+  table: golden_record
 - layer: rdm
   table: published_code
 - layer: silver
   table: master_binding
 - layer: silver
-  table: set_aside
+  table: held_back_identifier
 - layer: silver
   table: relationship
 - layer: silver

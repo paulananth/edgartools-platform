@@ -32,7 +32,7 @@ def lefts_from_records(records: Iterable[dict], spec: dict) -> list[waterfall_pa
 def stored_lefts(store, source_code: str, spec: dict) -> list[waterfall_passes.Left]:
     """Every record the store holds for `source_code`, each as a left record. The store keeps a record's body as
     text; one already parsed is read as it is."""
-    bodies = store.rows("select body from mastering_record where source_code=%s", [source_code])
+    bodies = store.rows("select body from source_record where source_code=%s", [source_code])
     return lefts_from_records((json.loads(body) if isinstance(body, str) else body for (body,) in bodies), spec)
 
 

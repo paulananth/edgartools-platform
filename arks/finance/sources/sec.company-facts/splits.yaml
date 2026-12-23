@@ -1,4 +1,4 @@
-# The values that decide which filings are stock splits (`company_split`, its build in silver-company-split.yaml).
+# The values that decide which filings are stock splits (`stock_split`, its build in silver-stock-split.yaml).
 # A split restates a company's share counts by one of these ratios, new shares for old; its reverse (1-for-n) follows
 # from each, so each ratio is listed once.
 ratios:

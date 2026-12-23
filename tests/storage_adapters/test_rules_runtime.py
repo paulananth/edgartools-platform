@@ -25,7 +25,7 @@ def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypa
     with database_factory(store="rules") as (owner, runtime, role):
         if owner.dialect.name == "mssql":
             pytest.skip("The Rules Database is qualified on PostgreSQL and MySQL")
-        made = {"tables": sorted([TABLE, "policy", "dataset_reading", "draft"])}
+        made = {"tables": sorted([TABLE, "mastering_policy", "dataset_contract_version", "rule_draft"])}
         assert migrate(owner, agent_role=role) == made
         assert migrate(owner, agent_role=role) == made  # rerunning changes nothing
         rules = Rules(runtime)
@@ -78,7 +78,7 @@ def test_a_draft_is_stored_once_and_the_runtime_cannot_change_it(database_factor
         assert rules.draft("try", "example", "Draft-1")["body"] == upper
         assert rules.draft("try", "example", "draft-1")["body"] == body
         prefix = "rules." if owner.dialect.name == "postgresql" else ""
-        for sql in (f"DELETE FROM {prefix}draft", f"UPDATE {prefix}draft SET status='active'"):
+        for sql in (f"DELETE FROM {prefix}rule_draft", f"UPDATE {prefix}rule_draft SET status='active'"):
             with pytest.raises(DBAPIError), runtime.begin() as conn:
                 conn.execute(text(sql))
 
@@ -117,7 +117,7 @@ def test_the_registry_keeps_each_policy_and_each_reading_and_the_runtime_only_re
             register_dataset(conn, "invented.other", "invented-registry", {k: v for k, v in contract.items()
                                                                            if k != "provider"})
         prefix = "rules." if owner.dialect.name == "postgresql" else ""
-        for sql in (f"DELETE FROM {prefix}policy", f"UPDATE {prefix}dataset_reading SET body='{{}}'",
-                    f"INSERT INTO {prefix}policy(digest, body, registered_at) VALUES ('x', '{{}}', CURRENT_TIMESTAMP)"):
+        for sql in (f"DELETE FROM {prefix}mastering_policy", f"UPDATE {prefix}dataset_contract_version SET body='{{}}'",
+                    f"INSERT INTO {prefix}mastering_policy(digest, body, registered_at) VALUES ('x', '{{}}', CURRENT_TIMESTAMP)"):
             with pytest.raises(DBAPIError), runtime.begin() as conn:
                 conn.execute(text(sql))

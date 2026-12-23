@@ -140,15 +140,21 @@ def logical_type(logical, dialect):
         "json": SilverJSON()}[physical]
 
 
-def silver_schema(dialect):
-    """Where a store keeps silver's tables: the `silver` schema, or (MySQL) the silver database itself."""
-    return "silver" if dialect == "postgresql" else None
+# The platform's own records are not in `silver`, which holds what the sources say.
+CONFIG_SCHEMA = "config"  # the spec each table was made from
+JOURNAL_SCHEMA = "silver_change_journal"  # what a delivery changed that a build has yet to redo
+PLATFORM_TABLES = {"pending_recalculation": JOURNAL_SCHEMA}
+
+
+def silver_schema(dialect, table: str | None = None):
+    """Where a store keeps a silver table: the `silver` schema, or a platform record's own; (MySQL) the silver database."""
+    return PLATFORM_TABLES.get(table, "silver") if dialect == "postgresql" else None
 
 
 def data_table(spec, dialect, *, temporary=None):
     specs.check(spec)
     runs_on("silver", dialect)
-    metadata = MetaData(schema=None if temporary else silver_schema(dialect))
+    metadata = MetaData(schema=None if temporary else silver_schema(dialect, spec["table"]))
     columns = [Column(c["name"], logical_type(c["type"], dialect), nullable=c["nullable"])
                for c in spec["columns"]]
     if not temporary:

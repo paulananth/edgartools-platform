@@ -1,6 +1,6 @@
 """Form ADV custody rows in silver (ticket 01).
 
-The custody reading on invented Schedule D 5.K(3) rows, landed into `adv_custody`
+The custody reading on invented Schedule D 5.K(3) rows, landed into `adv_custodian`
 (`sources/iapd.adv/silver-custody.yaml`) on a disposable PostgreSQL 16. A row lands once, with
 the MDM ids of its adviser (by its filing) and its custodian (by its custodian id), and the amount it
 holds as a whole number; a repeat lands nothing. The Companies are fixture masters standing in for the
@@ -41,7 +41,7 @@ def test_a_custody_row_lands_once_with_its_amount(database):
         assert land(sink, spec["table"], copy.deepcopy(ROWS))["inserted"] == 2
         assert land(sink, spec["table"], copy.deepcopy(ROWS))["inserted"] == 0  # the same rows change nothing
         with runtime.connect() as conn:
-            rows = conn.execute(text("SELECT row, assets_held_dollars FROM silver.adv_custody ORDER BY row")).all()
+            rows = conn.execute(text("SELECT row, assets_held_dollars FROM silver.adv_custodian ORDER BY row")).all()
     assert [(r[0], r[1]) for r in rows] == [(1, 1500000000), (2, 250000)]
 
 
@@ -60,11 +60,11 @@ def test_the_custody_fact_links_to_the_master_without_copying_its_name(database)
     )])
     custodian = ids[fact["custodian_id"]]
     links.bind(engine)
-    land(PostgresSink(engine), "adv_custody", [dict(fact)])
+    land(PostgresSink(engine), "adv_custodian", [dict(fact)])
 
     with engine.connect() as conn:
         row = conn.execute(text(
-            "SELECT f.*, b.master_id FROM silver.adv_custody f JOIN silver.master_binding b"
+            "SELECT f.*, b.master_id FROM silver.adv_custodian f JOIN silver.master_binding b"
             " ON b.source_code = :source AND b.source_key = f.custodian_id AND b.kind = 'company'"
         ), {"source": CUSTODIANS}).mappings().one()
     assert (row["filing_id"], row["row"], row["assets_held_dollars"], row["master_id"]) == ("F1", 1, 1500000000, custodian)

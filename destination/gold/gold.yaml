@@ -8,7 +8,7 @@
 # The mirror's database is `mirror.database` in rules/snowflake.yaml.
 mirror:
   schemas: {mdm: MDM, silver: SILVER, rdm: RDM}   # the mirror keeps each PostgreSQL schema's name in upper case; nothing is exposed from `public`
-  body_type: text            # UNVERIFIED: whether the mirror carries mastering_master.body as text or as a variant
+  body_type: text            # UNVERIFIED: whether the mirror carries golden_record.body as text or as a variant
 
 # A value that is never shown to a user (a licensed identifier) is replaced by this text wherever a view carries it:
 # a silver column marked `personal` or `sensitive_personal`, and each identifier namespace an ark names in
@@ -32,7 +32,7 @@ silver_facts:
   requirement: silver_spec
   dimension_key: "{role}_key"           # each link's dimension key, the master's canonical id
   source_key: "{role}_source_key"       # a silver column of the dimension key's name, the source's own key, is carried as this
-  set_aside: silver.set_aside            # a link's test leaves out a row whose identifier this table holds
+  held_back_identifier: silver.held_back_identifier            # a link's test leaves out a row whose identifier this table holds
 
 # RDM publishes one view per code set (data-modeling GOLD.md, "RDM publishes one view per code set"): each folder of
 # `published` is a code set, and its view holds the latest published version's codes from `source`.

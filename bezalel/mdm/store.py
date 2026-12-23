@@ -96,10 +96,10 @@ def _stamp(engine: Engine, *, application_role: str) -> dict:
             raise ValueError(
                 "Runtime role must exist without superuser/database/role creation privileges"
             )
-        installed = conn.scalar(text("SELECT to_regclass('mdm.migration')"))
+        installed = conn.scalar(text("SELECT to_regclass('mdm.applied_schema_file')"))
         if installed:
             saved = conn.scalar(
-                text("SELECT checksum FROM mdm.migration WHERE name=:name"),
+                text("SELECT checksum FROM mdm.applied_schema_file WHERE name=:name"),
                 {"name": path.name},
             )
             if saved is None:
@@ -112,7 +112,7 @@ def _stamp(engine: Engine, *, application_role: str) -> dict:
             # Execute the real SQL file, including PL/pgSQL bodies, atomically.
             conn.exec_driver_sql(source.replace("%", "%%"))
             conn.execute(
-                text("INSERT INTO mdm.migration(name,checksum) VALUES(:name,:checksum)"),
+                text("INSERT INTO mdm.applied_schema_file(name,checksum) VALUES(:name,:checksum)"),
                 {"name": path.name, "checksum": checksum},
             )
         for name in MIGRATIONS:
@@ -120,13 +120,13 @@ def _stamp(engine: Engine, *, application_role: str) -> dict:
             extra_source = extra.read_text()
             extra_hash = hashlib.sha256(extra_source.encode()).hexdigest()
             saved = conn.scalar(
-                text("SELECT checksum FROM mdm.migration WHERE name=:n"),
+                text("SELECT checksum FROM mdm.applied_schema_file WHERE name=:n"),
                 {"n": extra.name},
             )
             if saved is None:
                 conn.execute(text(extra_source))
                 conn.execute(
-                    text("INSERT INTO mdm.migration(name,checksum) VALUES(:n,:h)"),
+                    text("INSERT INTO mdm.applied_schema_file(name,checksum) VALUES(:n,:h)"),
                     {"n": extra.name, "h": extra_hash},
                 )
             elif saved != extra_hash:

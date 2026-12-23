@@ -67,7 +67,7 @@ def test_a_merged_away_id_answers_with_its_survivor(database_factory, monkeypatc
         a, b = figi("00TSTX01"), figi("00TSTX02")
         merge.merge_file(db, SECURITY, [security("a", a)])
         merge.merge_file(db, SECURITY, [security("b", b)])
-        ids = [row[0] for row in db.rows("select entity_id from mastering_master")]
+        ids = [row[0] for row in db.rows("select entity_id from golden_record")]
         merge.merge_file(db, SECURITY, [record(FIGI, "c", "security", figi=[a, b])])
         db.commit()
         answers = [ask.answer(asked("security", entity)) for entity in ids]
@@ -113,7 +113,7 @@ def test_links_come_from_silver_with_their_role_and_the_far_end_named(database_f
                                        record(SEC, "2", fields={"name": "INVENTED BELLOWS"}, cik="0000000022")])
         db.commit()
         by_name = {row[1]: row[0] for row in db.rows(
-            "select entity_id, body from mastering_master")}
+            "select entity_id, body from golden_record")}
         one, two = sorted(by_name.values())
         stored.append({"relationship_id": "x" * 64, "type": "OWNS", "scope": "invented", "source_id": one, "target_id": two,
                        "capacity": "director", "derived": False, "last_seen": None, "evidence": [],

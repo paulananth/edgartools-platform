@@ -75,7 +75,7 @@ def test_a_new_record_is_bound_to_the_master_it_joined_and_a_record_gone_from_md
         assert len(set(first.values())) == 3
         merged(db, ("K4", "0000000017"))  # a new record that states the first company's CIK joins that master
         with owner.begin() as conn:
-            conn.execute(text("delete from mdm.mastering_record where source_key = 'K3'"))
+            conn.execute(text("delete from mdm.source_record where source_key = 'K3'"))
         counts = links.bind(runtime)
         after = {key: master for _, key, _, master in held(owner)}
         assert "K3" not in after and counts["deleted"] == 1 and counts["inserted"] == 1 and counts["changed"] == 0
@@ -87,12 +87,12 @@ def test_two_records_with_one_source_key_leave_one_row(database_factory):
         merged(db, ("K1", "0000000017"), ("K2", "0000000018"))
         with owner.begin() as conn:
             columns = [r[0] for r in conn.execute(text(
-                "select column_name from information_schema.columns where table_schema='mdm' and table_name='mastering_record' "
+                "select column_name from information_schema.columns where table_schema='mdm' and table_name='source_record' "
                 "and column_name not in ('assertion_id', 'entity_id')"))]
             listed = ", ".join(f'"{c}"' for c in columns)
-            conn.execute(text(f"insert into mdm.mastering_record (assertion_id, entity_id, {listed}) select 'duplicate', "
-                              f"(select entity_id from mdm.mastering_record where source_key = 'K2' limit 1), {listed} "
-                              "from mdm.mastering_record where source_key = 'K1' limit 1"))
+            conn.execute(text(f"insert into mdm.source_record (assertion_id, entity_id, {listed}) select 'duplicate', "
+                              f"(select entity_id from mdm.source_record where source_key = 'K2' limit 1), {listed} "
+                              "from mdm.source_record where source_key = 'K1' limit 1"))
         links.bind(runtime)
         keys = [key for _, key, _, _ in held(owner)]
         assert keys.count("K1") == 1 and sorted(set(keys)) == ["K1", "K2"]
@@ -102,8 +102,8 @@ def test_a_login_that_cannot_read_mdm_is_refused_naming_the_grants(database_fact
     with opened(database_factory) as (owner, runtime, role, db):
         merged(db, ("K1", "0000000017"))
         with owner.begin() as conn:
-            conn.execute(text(f'revoke select on mdm.mastering_record from "{role}"'))
-        with pytest.raises(Blocked, match="select on mdm.mastering_record"):
+            conn.execute(text(f'revoke select on mdm.source_record from "{role}"'))
+        with pytest.raises(Blocked, match="select on mdm.source_record"):
             links.bind(runtime)
 
 
@@ -118,7 +118,7 @@ def test_an_empty_store_refuses_to_empty_the_snapshot(database_factory):
         merged(db, ("K1", "0000000017"))
         links.bind(runtime)
         with owner.begin() as conn:
-            conn.execute(text("delete from mdm.mastering_record"))
+            conn.execute(text("delete from mdm.source_record"))
         with pytest.raises(Blocked, match="snapshot"):
             links.bind(runtime)
         assert len(held(owner)) == 1  # nothing was removed

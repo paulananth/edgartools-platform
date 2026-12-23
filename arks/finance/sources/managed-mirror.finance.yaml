@@ -1,7 +1,7 @@
 # The finance ark's part of managed-mirror.yaml: read with the core's file and every other ark's part.
 tables:
 - layer: silver
-  table: adv_custody
+  table: adv_custodian
 - layer: silver
   table: private_fund_report
 - layer: silver
@@ -23,9 +23,9 @@ tables:
 - layer: silver
   table: fund_adviser_foreign_regulator
 - layer: silver
-  table: fund_adviser_listed_17b
+  table: private_fund_primary_adviser
 - layer: silver
-  table: fund_adviser_listed_18b
+  table: private_fund_other_adviser
 - layer: silver
   table: fund_offering_file
 - layer: silver
@@ -43,7 +43,7 @@ tables:
 - layer: silver
   table: company_fact
 - layer: silver
-  table: company_split
+  table: stock_split
 - layer: silver
   table: company_line_item
 - layer: silver
@@ -69,7 +69,7 @@ tables:
 - layer: silver
   table: prospectus_underwriter
 - layer: silver
-  table: report_filing
+  table: company_filing
 - layer: silver
   table: registration_offering
 - layer: silver
@@ -139,7 +139,7 @@ tables:
 - layer: silver
   table: ncen_fund_exchange
 - layer: silver
-  table: ncen_fund_feeder
+  table: ncen_fund_feeder_fund
 - layer: silver
   table: ncen_fund_foreign_investment
 - layer: silver
@@ -149,7 +149,7 @@ tables:
 - layer: silver
   table: ncen_fund_lending_indemnity_provider
 - layer: silver
-  table: ncen_fund_master
+  table: ncen_fund_master_fund
 - layer: silver
   table: ncen_fund_pricing_service
 - layer: silver
@@ -157,7 +157,7 @@ tables:
 - layer: silver
   table: ncen_fund_rights_offering
 - layer: silver
-  table: ncen_fund_security_item
+  table: ncen_fund_security
 - layer: silver
   table: ncen_fund_security_lending
 - layer: silver

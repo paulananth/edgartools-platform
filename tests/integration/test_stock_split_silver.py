@@ -63,13 +63,13 @@ def built(postgres):
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
-        for name in ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml"):
+        for name in ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
-        derived.run(runtime, None, sink, "company_split")
+        derived.run(runtime, None, sink, "stock_split")
         derived.run(runtime, None, sink, "company_line_item")
         with runtime.connect() as conn:
-            splits = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.company_split"))]
+            splits = [dict(r._mapping) for r in conn.execute(text("SELECT * FROM silver.stock_split"))]
             rows = {(r.company_key, r.fiscal_year, r.line_item): dict(r._mapping)
                     for r in conn.execute(text("SELECT * FROM silver.company_line_item"))}
         yield splits, rows

@@ -1,5 +1,5 @@
-table: fund_adviser_listed_17b
-definition: One adviser named in Schedule D 7.B(1)A.17(b) for a private fund.
+table: private_fund_other_adviser
+definition: One adviser named in Schedule D 7.B(1)A.18(b) for a private fund.
 grain: one row per filing, fund and adviser
 columns:
 - name: filing_id
@@ -63,6 +63,7 @@ links:
   source_code: iapd.adv.filings.v2
   to_part: adviser
   source_key: filing_id
+  inclusion: 0.99
 time:
   as_of: published
   as_at: published
@@ -74,5 +75,5 @@ why: A row is one fact a filing reports about a private fund. It lands in silver
   fund is found by its fund id and reference id. Upsert, since a row is keyed by its filing and its place in the file.
 dq_review:
   profiled: "2026-12-16"
-  rows: 4127
+  rows: 40748
   findings: 0

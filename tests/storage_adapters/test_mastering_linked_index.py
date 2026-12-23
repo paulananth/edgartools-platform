@@ -35,7 +35,7 @@ def test_the_query_for_linked_records_uses_the_partial_index(database_factory):
         plan = db.cursor
         plan.execute("explain " + db.linked_select, ['%"relationships":[{%'])
         text = "\n".join(r[0] for r in plan.fetchall())
-        assert "mastering_record_linked" in text, text
+        assert "source_record_linked" in text, text
         db.rollback()
 
 

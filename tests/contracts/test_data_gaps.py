@@ -125,7 +125,7 @@ def test_a_gold_link_count_reads_each_layer_from_the_store_schema_of_its_name(tm
             made.exec_driver_sql(f"ATTACH DATABASE '{tmp_path / schema}.db' AS {schema}")
     config = {"mirror": {"database": "ELSEWHERE", "schemas": {"silver": "S", "mdm": "M"}}, "objects": [], "members": {"unknown": "u", "not_applicable": "n"}}
     context = gaps.OnTheStore(views.Context(config, "sqlite", False, False), "silver")
-    assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ('"silver"."ward"', '"mdm"."mastering_master"')
+    assert (context.mirror("silver.ward"), context.mirror("mdm.golden_record")) == ('"silver"."ward"', '"mdm"."golden_record"')
 
 
 def test_a_declared_join_no_one_column_measures_is_named_with_why():
@@ -150,7 +150,7 @@ def test_dates_and_links_of_silver_are_read_in_the_schema_given(tmp_path):
     dated = [each for each in gaps.measures("staged", config, inventory, []) if each[0] == "ward"][-1]  # the rows, then the dates
     assert gaps.counted(engine, dated)[0]["missing"] == 1
     context = gaps.OnTheStore(views.Context(config, "sqlite", False, False), "staged")
-    assert (context.mirror("silver.ward"), context.mirror("mdm.mastering_master")) == ('"staged"."ward"', '"mdm"."mastering_master"')
+    assert (context.mirror("silver.ward"), context.mirror("mdm.golden_record")) == ('"staged"."ward"', '"mdm"."golden_record"')
 
 
 def test_the_no_master_question_counts_a_value_more_than_one_master_holds():

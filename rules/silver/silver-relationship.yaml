@@ -26,13 +26,13 @@ columns:
   type: VARCHAR
   nullable: false
   definition: "The master the link starts at."
-  source: "mastering_record"
+  source: "source_record"
   sensitivity: none
 - name: target_master_id
   type: VARCHAR
   nullable: false
   definition: "The master the link ends at."
-  source: "mastering_record"
+  source: "source_record"
   sensitivity: none
 - name: valid_from
   type: VARCHAR

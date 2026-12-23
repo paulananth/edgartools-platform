@@ -25,25 +25,25 @@ def db():
     conn = sqlite3.connect(":memory:")
     conn.create_function("redact", 3, redact)
     conn.executescript("""
-        create table mastering_master (entity_id text, canonical_id text, kind text, status text, body text);
-        create table mastering_identifier (namespace text, value text, entity_id text);
+        create table golden_record (entity_id text, canonical_id text, kind text, status text, body text);
+        create table golden_record_identifier (namespace text, value text, entity_id text);
         create table thirteenf_filing (accession_number text, cik text, form text, filing_date text, report_date text,
                                        primary_document text);
         create table thirteenf_holding (accession_number text, holding_index integer, cusip text, shares_held real,
                                         share_type text, market_value real, put_call text, discretion_type text,
                                         voting_auth_sole real, voting_auth_shared real, voting_auth_none real);
         create table master_binding (source_code text, source_key text, kind text, master_id text);
-        create table set_aside (namespace text, value text, source_code text, reason text, probable_kind text);
+        create table held_back_identifier (namespace text, value text, source_code text, reason text, probable_kind text);
     """)
     published(conn)
     masters = [("c1", body("c1", "company", "Alpha Capital")), ("c2", body("c2", "company", "Beta Partners")),
                ("c3", body("c3", "company", "Alpha Cap Old", canonical="c1", status="alias")),
                ("c4", body("c4", "company", "Delta Fund")),
                ("s1", body("s1", "security", "Alpha Common")), ("s2", body("s2", "security", "Beta Notes"))]
-    conn.executemany("insert into mastering_master values (?, ?, ?, ?, ?)",  # the columns, and the body that holds the name
+    conn.executemany("insert into golden_record values (?, ?, ?, ?, ?)",  # the columns, and the body that holds the name
                      [(e, b["canonical_id"], b["kind"], b["status"], json.dumps({"fields": b["fields"], "details": b["details"]})) for e, b in
                       ((e, json.loads(text)) for e, text in masters)])
-    conn.executemany("insert into mastering_identifier values (?, ?, ?)",
+    conn.executemany("insert into golden_record_identifier values (?, ?, ?)",
                      [("cik", "0000000001", "c1"), ("cik", "0000000002", "c2"), ("cik", "0000000003", "c3"),
                       ("cusip", "AAA111", "s1")])
     conn.executemany("insert into thirteenf_filing values (?,?,?,?,?,?)", [
@@ -124,7 +124,7 @@ def test_gold_publishes_canonical_dimensions_and_dates(db):
 def test_gold_reports_an_unresolved_link_until_the_value_has_a_master(db):
     check = views.quality_tests(dialect="sqlite", qualify=False)["thirteenf_filing_cik_resolves"]
     assert rows(db, check) == [(5, 4)]
-    db.execute("insert into mastering_identifier values ('cik', '0000000009', 'c4')")
+    db.execute("insert into golden_record_identifier values ('cik', '0000000009', 'c4')")
     assert rows(db, check) == []
 
 

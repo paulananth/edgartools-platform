@@ -80,12 +80,12 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    A second run changes nothing, and stops at a version held but not published as its pin. Such a version cannot be edited (published and approved versions are guarded): drop the `rdm` schema as its owner and, with `owner.env`, run `rdm init` again. Once the group owns the stores, drop it with `deployer.env` (the group creates no schema, so `init` stays the owner login's), then hand the new schema over: `provision_hosted_store.py --service <pg service> --confirm`.
    Done when `SELECT count(*) FROM rdm.published_code` equals the codes of the published versions.
 5. **Registration login.** With `owner.env` sourced on a fresh store (`deployer.env` once the group owns it), `bezalel rules init` (its `--registrar-role`, `rules_governance`, may add to
-   the registry, `rules.policy` and `rules.dataset_reading`, and nothing else; its `--deployer-role rules_policy_deployer` (named where provisioning made the group) may add to
-   `rules.policy` and read it, and nothing else; the loader's role reads it).
+   the registry, `rules.mastering_policy` and `rules.dataset_contract_version`, and nothing else; its `--deployer-role rules_policy_deployer` (named where provisioning made the group) may add to
+   `rules.mastering_policy` and read it, and nothing else; the loader's role reads it).
 6. **Source configurations.** `bezalel rules check` (every source, offline), then, with `governance.env`
    sourced, `bezalel rules register`. Done when it prints a digest for the merge rules and every Dataset Contract.
    A merge rule changed later is deployed on purpose, never by a load: with `rules-deployer.env` sourced (the `rules_deployer` login, which
-   may add to `rules.policy` and read it, and nothing else), `bezalel rules deploy` adds the rules files' policy under its digest
+   may add to `rules.mastering_policy` and read it, and nothing else), `bezalel rules deploy` adds the rules files' policy under its digest
    (`rules deploy --check` says whether it is deployed, and writes nothing). A run whose files' policy is not deployed stops.
    Then apply the approved Silver specs with Data Platform's generic deployment:
    `bash infra/scripts/deploy-silver.sh ~/.config/bezalel/hosted/deployer.env`.
@@ -93,7 +93,7 @@ takes it. A second copy of these files elsewhere goes stale, and a stale copy fa
    registration ([TARGETS.md](../../../skills/data-onboarding/TARGETS.md)).
    If a table holds another spec, stop and hand the change to Data Onboarding;
    register the changed table as a new table. Do not drop the table or delete
-   `silver.table_spec` during store initialization.
+   `config.table_spec` during store initialization.
 7. **Worker grants**, with `owner.env` sourced, one per worker profile:
    ```bash
    for p in $(python -c "from bezalel.workers import PROFILES; print(*PROFILES)"); do
@@ -170,7 +170,7 @@ so an earlier load's lines never satisfy a wait and never stop a run. A generati
 A fresh store takes hours, and the shape is the same each time. The longest subpipeline is the GLEIF merge, which holds the mastering lease, so a subpipeline that
 writes silver for the same masters shows no CPU, no session and no rows until that merge ends, then runs at once: `--status` says "no sign of work"
 for it, and the log of a subpipeline with one document stays silent. That is a wait, not a stall; read the leases (below) before stopping anything. The finish
-(`--finish`) follows the last subpipeline and builds the links tables, `master_binding` and `set_aside` whole from the stored records; no silver row is rewritten.
+(`--finish`) follows the last subpipeline and builds the links tables, `master_binding` and `held_back_identifier` whole from the stored records; no silver row is rewritten.
 
 Masters come first and each source's silver target last, so silver rows find their masters as they land; a silver subpipeline
 needs none before it (a row lands with its link key and finds its master by a join on `master_binding`, which `--finish` builds). A source's later

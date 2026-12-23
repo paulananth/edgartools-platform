@@ -20,9 +20,9 @@ ontology_questions:
       SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
       FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
       WHERE x.line_item = 'capex' AND x.currency = 'USD' AND x.fiscal_year = 2022) c
-    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = c.company_key
-    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = c.company_key
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     WHERE c.after > 5000000000 ORDER BY c.after - c.before DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
   question: >-
@@ -33,9 +33,9 @@ ontology_questions:
       SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
       FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
       WHERE x.line_item = 'net_income' AND x.currency = 'USD' AND x.fiscal_year = 2022) n
-    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = n.company_key
-    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = n.company_key
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     WHERE n.before < 0 AND n.after > 0 ORDER BY n.after DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
   question: >-
@@ -53,9 +53,9 @@ ontology_questions:
       SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
       FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
       WHERE x.line_item = 'total_debt' AND x.currency = 'USD' AND x.fiscal_year = 2022) d ON d.company_key = p.company_key AND d.after > d.before
-    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = p.company_key
-    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = p.company_key
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     ORDER BY p.paid DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
   question: >-
@@ -79,9 +79,9 @@ ontology_questions:
     JOIN (
       SELECT company_key, RANK() OVER (ORDER BY line_item_amount DESC) AS place FROM silver.company_line_item WHERE line_item = 'revenue' AND currency = 'USD' AND fiscal_year = 2025 AND line_item_amount IS NOT NULL) y
       ON y.company_key = x.company_key AND y.place <= 100
-    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = x.company_key
-    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = x.company_key
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     ORDER BY x.place - y.place DESC FETCH FIRST 8 ROWS ONLY
 - view: company_fundamentals
   question: >-
@@ -96,9 +96,9 @@ ontology_questions:
           JOIN silver.company_line_item p ON p.company_key = y.company_key AND p.line_item = y.line_item AND p.currency = y.currency AND p.fiscal_year = y.fiscal_year - 1
           WHERE y.line_item = 'revenue' AND y.currency = 'USD' AND y.fiscal_year BETWEEN 2021 AND 2025 AND y.line_item_amount > p.line_item_amount
           GROUP BY y.company_key HAVING COUNT(*) = 5) grew ON grew.company_key = r.company_key
-    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
-    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     WHERE r.before > 0 AND r.after > 10000000000 ORDER BY r.after / r.before DESC FETCH FIRST 5 ROWS ONLY
 - view: company_fundamentals
   question: >-
@@ -113,9 +113,9 @@ ontology_questions:
       SELECT x.company_key, x.line_item_amount AS before, y.line_item_amount AS after
       FROM silver.company_line_item x JOIN silver.company_line_item y ON y.company_key = x.company_key AND y.line_item = x.line_item AND y.currency = x.currency AND y.fiscal_year = 2025
       WHERE x.line_item = 'net_income' AND x.currency = 'USD' AND x.fiscal_year = 2024) n ON n.company_key = r.company_key AND n.after < n.before
-    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
-    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     WHERE r.after > r.before ORDER BY r.after - r.before DESC FETCH FIRST 10 ROWS ONLY
 - view: company_fundamentals
   question: >-
@@ -126,9 +126,9 @@ ontology_questions:
     JOIN silver.company_line_item g ON g.company_key = r.company_key AND g.line_item = 'gross_profit' AND g.fiscal_year = 2025
     JOIN silver.company_line_item q ON q.company_key = r.company_key AND q.line_item = 'revenue' AND q.fiscal_year = 2020
     JOIN silver.company_line_item h ON h.company_key = r.company_key AND h.line_item = 'gross_profit' AND h.fiscal_year = 2020
-    JOIN mdm.mastering_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
-    JOIN mdm.mastering_master a ON a.entity_id = i.entity_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record_identifier i ON i.namespace = 'cik' AND i.value = r.company_key
+    JOIN mdm.golden_record a ON a.entity_id = i.entity_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     WHERE r.line_item = 'revenue' AND r.fiscal_year = 2025 AND r.currency = 'USD' AND r.line_item_amount > 50000000000
       AND q.line_item_amount > 0 AND g.line_item_amount IS NOT NULL AND h.line_item_amount IS NOT NULL
     ORDER BY g.line_item_amount / r.line_item_amount - h.line_item_amount / q.line_item_amount DESC FETCH FIRST 5 ROWS ONLY
@@ -161,8 +161,8 @@ ontology_questions:
                 JOIN silver.master_binding c ON c.source_code = 'iapd.adv.filings.v2' AND c.source_key = r.filing_id
                 GROUP BY c.master_id) latest ON latest.master_id = b.master_id AND latest.published = p.published
           WHERE p.fund_id IS NOT NULL GROUP BY b.master_id, p.fund_id) f
-    JOIN mdm.mastering_master a ON a.entity_id = f.master_id
-    JOIN mdm.mastering_master m ON m.entity_id = a.canonical_id AND m.kind = 'company'
+    JOIN mdm.golden_record a ON a.entity_id = f.master_id
+    JOIN mdm.golden_record m ON m.entity_id = a.canonical_id AND m.kind = 'company'
     GROUP BY m.entity_id, m.body ORDER BY SUM(f.fund_value) DESC NULLS LAST FETCH FIRST 5 ROWS ONLY
 
 - view: public_offerings

@@ -23,7 +23,7 @@ def control_tables(database):
     metadata = MetaData(schema=None if kind == "mysql" else "bookkeeping")
     models = {name: table.to_metadata(metadata) for name, table in storage.tables(kind).items()}
     keys = {"pipeline_run": ("run_id",), "work_item": ("run_id", "step", "unit_key"),
-            "lease": ("resource",), "checkpoint": ("run_id", "scope"),
+            "resource_lease": ("resource",), "run_progress": ("run_id", "scope"),
             "journal_outbox": ("event_id",)}
     for name, key in keys.items():
         for field in key:
@@ -32,7 +32,7 @@ def control_tables(database):
         models[name].append_constraint(PrimaryKeyConstraint(*key))
     run = models["pipeline_run"]
     Index("run_document_lookup", run.c.document_hash, run.c.created_at, run.c.run_id)
-    checkpoint = models["checkpoint"]
+    checkpoint = models["run_progress"]
     checkpoint.c.resource.type = Unicode(180)
     Index("one_resource_checkpoint", checkpoint.c.resource, unique=True,
           postgresql_where=checkpoint.c.resource.is_not(None),
@@ -110,7 +110,7 @@ def test_real_available_work_observes_server_clock_and_live_attempt(control_tabl
     attempt = str(uuid4())
     add_work(owner, models, rid, key="leased", ordinal=0, state="running", attempt=attempt)
     resource = "invented." + uuid4().hex
-    lease = models["lease"]
+    lease = models["resource_lease"]
     with owner.begin() as conn:
         conn.execute(lease.insert(), dict(resource=resource, token=1, run_id=rid, attempt=attempt,
                      expires_at=datetime.now(UTC) + timedelta(hours=1)))
@@ -154,14 +154,14 @@ def test_exact_resource_and_work_lookups_keep_index_seeks(control_tables):
     rid, _ = add_run(owner, models)
     key = "invented-clé "
     add_work(owner, models, rid, key=key, ordinal=0)
-    checkpoint = models["checkpoint"]
+    checkpoint = models["run_progress"]
     with owner.begin() as conn:
         conn.execute(checkpoint.insert(), dict(run_id=rid, scope="read", resource=key,
                      ordinal=0, revision=1, cursor={}, receipt={}))
     assert storage.checkpoint(runtime, key)[0]["resource"] == key
     assert storage.checkpoint(runtime, key.rstrip()) == []
     stored = storage.tables(runtime.dialect.name)
-    checkpoint, work = stored["checkpoint"], stored["work_item"]
+    checkpoint, work = stored["run_progress"], stored["work_item"]
     checkpoint_read = select(checkpoint).where(storage.text_equal(runtime, checkpoint.c.resource, key))
     if runtime.dialect.name == "mssql":
         checkpoint_read = checkpoint_read.with_hint(checkpoint, "WITH (FORCESEEK)", "mssql")

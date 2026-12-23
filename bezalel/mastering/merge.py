@@ -90,11 +90,11 @@ def apply_pairs(store, settings: Settings, source_code: str, pairs: dict[str, di
     """
     comparison = comparison or matching.comparison_profile({})
     answer, namespace = comparison["waterfall_identifier_field"], comparison["identifier_namespace"]
-    held = {(subject, value) for value, subject in store.rows("select value,subject from mastering_name_key where role='cascade'")}
+    held = {(subject, value) for value, subject in store.rows("select value,subject from record_name_key where role='cascade'")}
     changed = []
     if source_records is None:
         source_records = [json.loads(text) if isinstance(text, str) else text for (text,) in
-                          store.rows("select body from mastering_record where source_code=%s", [source_code])]
+                          store.rows("select body from source_record where source_code=%s", [source_code])]
         selected = {r["assertion_id"] for r in current_record_views(source_records, settings.as_of).values()}
         source_records = [r for r in source_records if r["assertion_id"] in selected]
     for record in source_records:

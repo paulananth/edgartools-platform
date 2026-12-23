@@ -212,7 +212,7 @@ def test_concurrent_claim_and_cross_run_takeover_preserve_fencing(control, tmp_p
     original = next(claim for claim in claims if claim is not None)
     second, _, _ = submission(book, tmp_path / "second", count=1, body=config(resource=resource))
     assert book.claim(second, "s0", "0", sleep=lambda _: None) is None
-    table = storage.tables(owner.dialect.name)["lease"]
+    table = storage.tables(owner.dialect.name)["resource_lease"]
     from datetime import UTC, datetime, timedelta
     with owner.begin() as conn:
         conn.execute(table.update().where(table.c.run_id == first).values(expires_at=datetime.now(UTC) - timedelta(seconds=1)))
@@ -275,7 +275,7 @@ def test_long_exact_control_keys_and_indexed_resource_read(control, tmp_path):
     complete(book, run_id, opaque, profile=book.profile)
     recorded = []
     def observe(conn, cursor, statement, parameters, context, executemany):
-        if statement.lstrip().upper().startswith("SELECT") and "checkpoint" in statement:
+        if statement.lstrip().upper().startswith("SELECT") and "run_progress" in statement:
             recorded.append((statement, parameters))
     event.listen(book.engine, "before_cursor_execute", observe)
     try:
@@ -353,8 +353,8 @@ def test_mysql_completed_control_refuses_drift_without_recreating_storage(contro
     if owner.dialect.name != "mysql":
         pytest.skip("MySQL completed owner readback only")
     sql = {"procedure": "DROP PROCEDURE bookkeeping_claim",
-           "index": "ALTER TABLE bookkeeping_checkpoint DROP INDEX one_resource_checkpoint",
-           "table": "DROP TABLE bookkeeping_checkpoint",
+           "index": "ALTER TABLE bookkeeping_run_progress DROP INDEX one_resource_checkpoint",
+           "table": "DROP TABLE bookkeeping_run_progress",
            "trigger": "CREATE TRIGGER invented_untracked BEFORE UPDATE ON bookkeeping_work_item FOR EACH ROW SET NEW.error=NEW.error"}[drift]
     with owner.begin() as conn:
         conn.execute(text(sql))
@@ -364,7 +364,7 @@ def test_mysql_completed_control_refuses_drift_without_recreating_storage(contro
         book.runs()
     if drift == "table":
         from sqlalchemy import inspect
-        assert not inspect(owner).has_table("bookkeeping_checkpoint")
+        assert not inspect(owner).has_table("bookkeeping_run_progress")
 
 
 @pytest.mark.parametrize("altered", [False, True])

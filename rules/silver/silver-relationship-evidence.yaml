@@ -20,7 +20,7 @@ columns:
   type: VARCHAR
   nullable: false
   definition: "The assertion id of one stored record that states the link."
-  source: "mastering_record"
+  source: "source_record"
   sensitivity: none
 key:
 - relationship_id

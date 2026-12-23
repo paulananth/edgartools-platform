@@ -1343,7 +1343,7 @@ def store_databases() -> tuple[str, ...]:
     return tuple(DATABASES)
 
 
-SCHEMA_STORES = {"mdm": "mdm", "rdm": "rdm", "silver": "silver", "rules": "rules", "bookkeeping": "bookkeeping", "journal": "change_journal"}
+SCHEMA_STORES = {"mdm": "mdm", "rdm": "rdm", "silver": "silver", "config": "silver", "silver_change_journal": "silver", "rules": "rules", "bookkeeping": "bookkeeping", "journal": "change_journal"}
 
 
 def database_writes(reader_url: str) -> dict[str, int]:
@@ -1359,7 +1359,7 @@ def database_writes(reader_url: str) -> dict[str, int]:
                 cur.execute("SELECT schemaname, coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) FROM pg_stat_user_tables GROUP BY 1")
                 for schema, count in cur.fetchall():
                     if schema in SCHEMA_STORES:
-                        totals[SCHEMA_STORES[schema]] = int(count)
+                        totals[SCHEMA_STORES[schema]] = totals.get(SCHEMA_STORES[schema], 0) + int(count)
         except Exception:  # noqa: BLE001  a driver error can quote the address: no reading for this database
             continue
     return totals

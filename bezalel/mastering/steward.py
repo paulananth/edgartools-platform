@@ -23,7 +23,7 @@ def reversal(merge_decision: dict, *, actor: str, reason: str, at: str) -> dict:
 
 def split(store, settings_of, *, merge_id: str, actor: str, reason: str, at: str, confirm: bool = False) -> dict:
     """Preview or write the split of one merge. `settings_of(kind)` gives the merge settings of the masters' kind."""
-    found = store.rows("select left_id,right_id,body from mastering_decision where decision_id=%s and operation='merge'",
+    found = store.rows("select left_id,right_id,body from match_decision where decision_id=%s and operation='merge'",
                        [merge_id])
     store.rollback()
     if not found:

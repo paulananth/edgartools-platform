@@ -26,7 +26,7 @@ from tests.integration.test_silver_writer_postgres import RUNTIME, silver_databa
 from tests.support.patching import checked
 
 FOLDER = files.sources_root() / "sec.company-facts"
-TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml", "silver-company-line-item-input.yaml",
+TABLES = ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml", "silver-company-line-item-input.yaml",
           "silver-company-measure.yaml", "silver-company-measure-input.yaml")
 
 
@@ -48,7 +48,7 @@ class Master:
         pass
 
 
-CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
+CHANGES = files.ROOT / "silver" / "silver-pending-recalculation.yaml"
 
 
 @pytest.fixture
@@ -185,7 +185,7 @@ def test_links_land_as_one_row_a_period_and_a_second_build_leaves_the_same_row(p
 
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
-        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "set-aside"):
+        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "held-back-identifier"):
             silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
         stores.install(owner, runtime_role=RUNTIME)  # the binding is built by a statement over the mdm tables (none hold a record here)
         monkeypatch.setattr(links, "portions", portions)
@@ -218,7 +218,7 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
     made = []
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
-        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "set-aside"):
+        for name in ("relationship", "relationship-evidence", "relationship-path", "master-binding", "held-back-identifier"):
             silver.register(owner, spec_file(files.ROOT / "silver" / f"silver-{name}.yaml", None), runtime_role=RUNTIME)
         stores.install(owner, runtime_role=RUNTIME)
         monkeypatch.setattr(links, "portions", lambda db, policy, as_of, spool, *, report: iter([(list(made), {"unresolved_endpoint": 1})]))
@@ -239,7 +239,7 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
 
 def test_a_unit_naming_the_links_build_is_refused():
     with pytest.raises(ValueError, match="and no build"):
-        silver_derive._unit({"keys": {"build": "links", "silver": "relationship", "reads": "mastering_record"}})
+        silver_derive._unit({"keys": {"build": "links", "silver": "relationship", "reads": "source_record"}})
 
 
 @contextlib.contextmanager
@@ -325,7 +325,7 @@ def test_one_rebuild_after_the_loads_builds_every_derived_table(silver_store):
 
     built = silver_derive.rebuild(silver_store, Master())
 
-    assert list(built) == ["company_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input"]
+    assert list(built) == ["stock_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input"]
     with silver_store.connect() as conn:
         for table, rows in built.items():
             assert conn.execute(text(f"select count(*) from silver.{table}")).scalar() == rows
@@ -336,7 +336,7 @@ def test_a_rebuild_of_a_store_with_no_facts_builds_nothing(silver_store):
     assert silver_derive.rebuild(silver_store, Master()) == {}
 
 
-BUILT = ("company_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input")
+BUILT = ("stock_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input")
 
 
 @contextlib.contextmanager
@@ -381,7 +381,7 @@ def test_a_rebuild_leaves_no_change_row_so_the_next_one_reads_no_fact(listed_sto
     first = silver_derive.rebuild(listed_store, Master())
 
     with listed_store.connect() as conn:  # the rows its own landings recorded (a split read by the line items) go too
-        assert conn.execute(text("SELECT count(*) FROM silver.changed_partition")).scalar() == 0
+        assert conn.execute(text("SELECT count(*) FROM silver_change_journal.pending_recalculation")).scalar() == 0
     with statements(listed_store) as seen:
         assert silver_derive.rebuild(listed_store, Master()) == first
     assert fact_reads(seen) == []
@@ -393,12 +393,12 @@ def test_building_the_tables_together_equals_building_each_on_its_own(listed_sto
     together = held(listed_store)
 
     sink = PostgresSink(listed_store)
-    for table in ("company_split", "company_line_item", "company_measure"):
+    for table in ("stock_split", "company_line_item", "company_measure"):
         derived.run(listed_store, Master(), sink, table, together=True, every=True)
 
     assert held(listed_store) == together
     # The facts hold no stock split, so the splits table is empty and every other table holds rows.
-    assert {name: bool(rows) for name, rows in together.items()} == {name: name != "company_split" for name in BUILT}
+    assert {name: bool(rows) for name, rows in together.items()} == {name: name != "stock_split" for name in BUILT}
 
 
 def test_the_companies_dealt_out_to_workers_build_what_one_worker_builds(listed_store, monkeypatch):

@@ -2,67 +2,69 @@ execution:
   profile: source.read
   workers: 1
   max_artifacts: 512
+  max_input_bytes: 17179869184
 read:
-  format: csv
+  format: tsv
   container: zip
-  member: IA_Schedule_D_7B1A18b_2*.csv
+  member: MASTER_FUNDS.tsv
   encoding:
   - utf-8
   - windows-1252
   on_wrong_width: set_aside
   context:
-    published:
+    period:
       type: text
       max_bytes: 64
+  optional: true
+  limits:
+    max_bytes: 17179869184
+    max_member_bytes: 17179869184
+    max_records: 100000000
   tables:
-    fund_adviser_listed_18b:
+    ncen_fund_master_fund:
       each: record
       key:
-      - filing_id
-      - adviser_class
+      - fund_id
       - row
       columns:
-        filing_id:
+        fund_id:
           text:
-            path: FilingID
+            path: FUND_ID
             path_mode: member
-        adviser_class:
-          const:
-            value: registered
         row:
           ordinal: {}
-        reference_id:
+        fund_name:
           text:
-            path: ReferenceID
+            path: FUND_NAME
             path_mode: member
             null_if:
             - ''
-        adviser_name:
+        file_num:
           text:
-            path: Name of Adviser
+            path: FILE_NUM
             path_mode: member
             null_if:
             - ''
-        sec_file_number:
+        sec_file_num:
           text:
-            path: SEC File Number
+            path: SEC_FILE_NUM
             path_mode: member
             null_if:
             - ''
-        crd_number:
+        fund_lei:
           text:
-            path: CRD Number
+            path: FUND_LEI
             path_mode: member
             null_if:
             - ''
-        published:
+        period:
           context:
-            name: published
+            name: period
 pass:
-  name: read_fund_adviser_listed_18b_ia
+  name: read_ncen_fund_master_fund_
   files: '*.zip'
   units:
     each: file
   context:
-    published:
-      fact: published
+    period:
+      fact: period

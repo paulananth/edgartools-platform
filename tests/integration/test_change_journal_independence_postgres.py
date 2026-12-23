@@ -58,7 +58,7 @@ def test_isolated_journal_migrations_append_reconcile_and_cli_with_restricted_ro
     # This module owns a fresh disposable fixture. Require the installed wheel
     # to initialize an empty store, rather than relying on fixture migrations.
     with databases.ledger_admin.begin() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM journal.event")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM journal.journal_event")) == 0
         conn.execute(text("DROP SCHEMA journal CASCADE"))
     initialized = run_isolated(root, '''
 from bezalel.change_journal.cli import main
@@ -96,7 +96,7 @@ try:
         assert conn.scalar(text("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")) is False
     try:
         with engine.begin() as conn:
-            conn.execute(text("SELECT * FROM journal.event"))
+            conn.execute(text("SELECT * FROM journal.journal_event"))
     except DBAPIError:
         pass
     else:

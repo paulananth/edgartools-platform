@@ -228,7 +228,7 @@ def set_aside_of(silver, mdm, report: Callable[[str], None]) -> int:
 
 
 def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda phase: None) -> int:
-    """`silver.set_aside`, a snapshot: each identifier of a record a classification rule held back (CONTEXT.md, Set Aside),
+    """`silver.held_back_identifier`, a snapshot: each identifier of a record a classification rule held back (CONTEXT.md, Set Aside),
     keyed as a Gold link resolves (namespace, value) with the feed, the reason and the Probable Kind; no field of the record.
     The identifiers are the feed's own contract's (`adapter_of(source code)`, its adapter mapping), formatted as a stored
     record's are."""
@@ -267,7 +267,7 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
     finally:
         db.close()
     report("write set-aside snapshot")
-    land(DatabaseSink(silver), "set_aside", rows.values())
+    land(DatabaseSink(silver), "held_back_identifier", rows.values())
     return len(rows)
 
 
@@ -285,7 +285,7 @@ def adapters_of(rules):
     return adapter_of
 
 WANTED = ("select distinct on (r.source_code, r.source_key) r.source_code, r.source_key, m.kind, r.entity_id as master_id "
-          "from mdm.mastering_record r join mdm.mastering_master m on m.entity_id = r.entity_id "
+          "from mdm.source_record r join mdm.golden_record m on m.entity_id = r.entity_id "
           "order by r.source_code, r.source_key, r.entity_id")
 
 
@@ -302,7 +302,7 @@ def bind(silver) -> dict:
     try:
         with silver.begin() as conn:
             lock(conn, spec)
-            if not conn.scalar(text("select exists (select 1 from mdm.mastering_record r join mdm.mastering_master m "
+            if not conn.scalar(text("select exists (select 1 from mdm.source_record r join mdm.golden_record m "
                                     "on m.entity_id = r.entity_id)")):
                 if conn.scalar(text("select exists (select 1 from silver.master_binding)")):
                     raise Blocked("silver.master_binding is a snapshot: an empty delivery would empty it; refused")
@@ -324,14 +324,14 @@ def bind(silver) -> dict:
             deleted = 0
             if total > wanted:  # a stored row has no record now: find and remove it (skipped when every stored row is wanted)
                 deleted = conn.execute(text(
-                    "delete from silver.master_binding b where not exists (select 1 from mdm.mastering_record r join mdm.mastering_master m "
+                    "delete from silver.master_binding b where not exists (select 1 from mdm.source_record r join mdm.golden_record m "
                     "on m.entity_id = r.entity_id where r.source_code = b.source_code and r.source_key = b.source_key)")).rowcount
                 total -= deleted
 
     except ProgrammingError as error:
         if getattr(error.orig, "pgcode", None) != "42501":
             raise
-        raise Blocked("the finish login needs select on mdm.mastering_record and mdm.mastering_master, and insert, update and "
+        raise Blocked("the finish login needs select on mdm.source_record and mdm.golden_record, and insert, update and "
                       "delete on silver.master_binding") from None
     return {"inserted": added, "changed": changed, "deleted": deleted, "bindings": total}
 

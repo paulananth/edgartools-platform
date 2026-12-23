@@ -132,15 +132,15 @@ def submit(databases, tmp_path, count=3, *, body=None, book=None, output_root=No
 
 def expire(databases, claim):
     with databases.admin.begin() as conn:
-        conn.execute(text("UPDATE bookkeeping.lease SET expires_at=clock_timestamp()-interval '1 second' WHERE attempt=CAST(:a AS uuid)"), {"a": claim.attempt})
+        conn.execute(text("UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp()-interval '1 second' WHERE attempt=CAST(:a AS uuid)"), {"a": claim.attempt})
 
 
 def test_exact_five_tables_restricted_runtime_and_migrations(databases):
     with databases.runtime.connect() as conn:
         tables = set(conn.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname='bookkeeping'")))
-        assert tables == {"pipeline_run", "work_item", "lease", "checkpoint", "journal_outbox"}
+        assert tables == {"pipeline_run", "work_item", "resource_lease", "run_progress", "journal_outbox"}
     migrate(databases.admin, runtime_role="bk_control", database_name="control")
-    for sql in ("UPDATE bookkeeping.lease SET token=0", "DELETE FROM bookkeeping.pipeline_run",
+    for sql in ("UPDATE bookkeeping.resource_lease SET token=0", "DELETE FROM bookkeeping.pipeline_run",
                 "CREATE TABLE bookkeeping.bad(x text)", "SELECT bookkeeping.compact(30)"):
         with pytest.raises(DBAPIError), databases.runtime.begin() as conn:
             conn.execute(text(sql))
@@ -185,7 +185,7 @@ def test_full_completion_and_duplicate_delivery(databases, tmp_path):
         with pytest.raises(JournalConflict):
             databases.ledger.append(book.journal_event({**event, "payload": {**event["payload"], "checks": {"changed": True}}}))
     with databases.ledger_admin.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM journal.event WHERE run_id=CAST(:r AS uuid)"), {"r": rid}) == 3
+        assert conn.scalar(text("SELECT count(*) FROM journal.journal_event WHERE run_id=CAST(:r AS uuid)"), {"r": rid}) == 3
     book.resume(rid)
     assert drive(book, rid, databases.ledger)["counts"] == {"verified": 3}
 
@@ -478,7 +478,7 @@ def test_multiple_resource_contention_rolls_back_acquired_prefix(databases, tmp_
     candidate, candidate_run, _, _ = submit(databases, tmp_path / "candidate", count=1, body=body)
     assert candidate.claim(candidate_run, "s0", "0", sleep=lambda _: None) is None
     with databases.runtime.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM bookkeeping.lease WHERE resource='multi:a'")) == 0
+        assert conn.scalar(text("SELECT count(*) FROM bookkeeping.resource_lease WHERE resource='multi:a'")) == 0
     holder.wait(held, "release")
     claim = candidate.claim(candidate_run, "s0", "0")
     assert [p["resource"] for p in claim.proof] == ["multi:a", "multi:z"]
@@ -708,7 +708,7 @@ def test_resource_checkpoints_span_runs_and_refuse_a_stale_comparison(databases,
     with pytest.raises(DBAPIError, match="comparison failed"):
         complete(stale, r2)
     with databases.admin.begin() as conn:  # the refused run gives its lease up
-        conn.execute(text("UPDATE bookkeeping.lease SET expires_at=clock_timestamp() WHERE run_id=CAST(:r AS uuid)"), {"r": r2})
+        conn.execute(text("UPDATE bookkeeping.resource_lease SET expires_at=clock_timestamp() WHERE run_id=CAST(:r AS uuid)"), {"r": r2})
     current, r3, _, _ = run_at("c", 1, 0)
     complete(current, r3)
     assert current.resource_checkpoint("feed:checkpointed")["revision"] == 2

@@ -25,7 +25,7 @@ CODE_COLUMNS = ("code", "label", "definition", "parent_code", "valid_from", "val
 # What a diff compares for a code's value: the value, its unit and its period.
 VALUED = ("value", "unit", "valid_from", "valid_to")
 # A version's tables, children first: the order its foreign keys allow it to be deleted in.
-DROP_ORDER = ("code_label", "code_path", "crosswalk_row", "level", "code_set_usage", "code_set_hint", "code",
+DROP_ORDER = ("code_label", "code_path", "crosswalk_row", "code_hierarchy_level", "code_set_usage", "code_set_hint", "code",
               "code_set_version")
 # A crosswalk target RDM does not hold (an outside standard) carries this version.
 OUTSIDE = "outside"
@@ -159,7 +159,7 @@ class RDM:
                 conn.execute(self.tables["code_label"].insert(),
                              [{"language": "en", "source": "", **row, **values} for row in labels])
             if levels:
-                conn.execute(self.tables["level"].insert(),
+                conn.execute(self.tables["code_hierarchy_level"].insert(),
                              [{"definition": "", **row, **values} for row in levels])
             if crosswalk:
                 conn.execute(self.tables["crosswalk_row"].insert(),
@@ -435,7 +435,7 @@ class RDM:
                 ("from_code", "to_set", "to_version", "to_code", "match_type"))).where(
                 scope(conn, table, from_set=code_set, from_version=version))).mappings():
             codes[r["from_code"]]["crosswalk"].append({k: r[k] for k in ("to_set", "to_version", "to_code", "match_type")})
-        table = models["level"]
+        table = models["code_hierarchy_level"]
         levels = {r.depth: r.name for r in conn.execute(select(table.c.depth, table.c.name).where(
             scope(conn, table, **values)))}
         return list(codes.values()), levels

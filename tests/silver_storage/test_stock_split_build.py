@@ -1,4 +1,4 @@
-"""`company_split` built from its spec and `splits.yaml` on each store silver supports: a filing that restates share
+"""`stock_split` built from its spec and `splits.yaml` on each store silver supports: a filing that restates share
 counts by one ratio is a split, a filed ratio counts only within its window of days, and the values file decides the
 ratios. Every name and number here is invented."""
 
@@ -70,11 +70,11 @@ def silver(database_factory):
 def splits(silver, spec=None) -> list[tuple]:
     owner, runtime, role = silver
     register(owner, spec_file(FOLDER / "silver-company-fact.yaml", None), runtime_role=role)
-    register(owner, spec or spec_file(FOLDER / "silver-company-split.yaml", None), runtime_role=role)
+    register(owner, spec or spec_file(FOLDER / "silver-stock-split.yaml", None), runtime_role=role)
     sink = DatabaseSink(runtime)
     land(sink, "company_fact", copy.deepcopy(FACTS))
     silver_derive.rebuild(runtime, None)
-    table = data_table(sink.spec("company_split"), runtime.dialect.name)
+    table = data_table(sink.spec("stock_split"), runtime.dialect.name)
     with runtime.connect() as conn:
         return sorted(tuple(row) for row in conn.execute(select(
             table.c.company_key, table.c.filed, table.c.new_shares, table.c.old_shares, table.c.restated_facts,
@@ -82,7 +82,7 @@ def splits(silver, spec=None) -> list[tuple]:
 
 
 def changed(**values) -> dict:
-    spec = spec_file(FOLDER / "silver-company-split.yaml", None)
+    spec = spec_file(FOLDER / "silver-stock-split.yaml", None)
     for name, value in values.items():
         spec["build"]["values"][name]["rows" if "rows" in spec["build"]["values"][name] else "value"] = value
     return spec
@@ -93,7 +93,7 @@ def test_a_split_is_found_from_the_spec_and_its_values_file(silver):
 
 
 def test_a_ratio_left_out_of_the_values_file_is_no_split_nor_is_its_reverse(silver):
-    ratios = spec_file(FOLDER / "silver-company-split.yaml", None)["build"]["values"]["ratio"]["rows"]
+    ratios = spec_file(FOLDER / "silver-stock-split.yaml", None)["build"]["values"]["ratio"]["rows"]
     assert [s[0] for s in splits(silver, changed(ratio=[r for r in ratios if r not in ([5, 1], [10, 1])]))] == [
         NEAR, MANY, STATED, AGAIN]
 

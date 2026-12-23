@@ -8,7 +8,7 @@ partitions through the store's own code, sends the engine each partition's rows,
 - `reads`: the silver tables it reads;
 - `partition`: a column every read holds in its key, never empty, whose values the engine evaluates one at a time (a
   build that would compare two partitions is refused when it is checked); a delivery to a read records the partitions
-  it changed by it (`changed_partition`);
+  it changed by it (`pending_recalculation`);
 - `values`: named single values (`type`, `value`) and small tables (`columns`, `rows`), each typed by a logical type; a
   spec file may take one from a rules file beside it (`from: {file, at}`), or a table from a published RDM code set
   version and its pin (`from: {code_set, version, sha256}`, each column's `field` a code's own field, `properties.<name>`,
@@ -522,7 +522,7 @@ def clear(silver_engine, sink, steps: list[dict], keys: list[str], pending: list
 def run(silver_engine, mdm_engine, sink, table: str, together: bool = False, every: bool = False) -> dict:
     """Build `table` from its registered spec's `build`, evaluated by the engine, and land its rows through the writer;
     `together`, also each registered table taking its steps (`steps_of`), from the same evaluation. A store that holds
-    the change list (`changed_partition`) rebuilds only the partitions it names for these tables, lands them within
+    the change list (`pending_recalculation`) rebuilds only the partitions it names for these tables, lands them within
     those partitions, and then removes the change rows it read; a store without it, or `every`, rebuilds every
     partition. Returns each landed table's writer result by name."""
     from .writer import land
