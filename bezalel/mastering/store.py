@@ -1,4 +1,4 @@
-"""Every database statement of mastering. The merge never sees SQL, and the two engines differ here only."""
+"""Every database statement of mastering. The merge never sees SQL."""
 
 from __future__ import annotations
 
@@ -606,7 +606,8 @@ class Postgres(Store):
         for path in paths:
             parts = path.split(".")
             if not all(part and part.lower() != "null" and all(ch.isalnum() or ch in "_$" for ch in part) for part in parts):
-                return super().held_back(paths)  # a path the cut cannot name safely: the whole body
+                # a path the cut cannot name safely: the whole body
+                return self.stream(f"select source_code, reason, body {self.held_back_from}")
             node = tree
             for part in parts[:-1]:
                 node = node.setdefault(part, {})

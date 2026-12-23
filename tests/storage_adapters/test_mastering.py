@@ -281,8 +281,6 @@ def test_four_writers_creating_the_same_identifiers_at_once_leave_one_master_eac
     """Creating needs no lock of the kind (operator, 2026-11-16: "There is no need for lock"): four merges that give the
     same 100 identifiers, in four orders, at once, leave one golden record for each, holding all four records."""
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name != "postgresql":
-            pytest.skip("Only PostgreSQL merges one kind beside others")
         stores.install(owner, runtime_role=role)
         files_of = [[record(SEC, f"w{w}-{n}", cik=f"{n + 1:010d}") for n in range(100)] for w in range(4)]
         for w, records in enumerate(files_of):
@@ -862,9 +860,8 @@ def test_pair_evidence_keys_and_waiter_release_roll_back_together_and_retry_comp
 def test_a_merge_keeps_its_file_in_memory_and_leaves_no_working_tables(database_factory):
     with opened(database_factory) as db:
         merge.merge_file(db, COMPANY, [record(SEC, "1", cik="0000000001"), record(GLEIF, "2", lei="INVENTEDLEI000000001")])
-        schema = "current_schema()" if db.dialect == "postgresql" else "database()"
         held = {name for (name,) in db.rows(
-            f"select table_name from information_schema.tables where table_schema={schema}")}
+            f"select table_name from information_schema.tables where table_schema=current_schema()")}
         assert held - {"change_number"} == {"golden_record", "golden_record_identifier", "golden_record_role", "source_record",
                                             "record_name_key", "steward_review", "match_decision", "merged_file",
                                             "merged_file_source", "deferred_record", "withheld_identifier"}
@@ -874,8 +871,6 @@ def test_a_merge_keeps_its_file_in_memory_and_leaves_no_working_tables(database_
 def test_postgresql_keeps_the_mastering_tables_in_the_mdm_schema_and_nothing_in_public(database_factory):
     """Operator, 2026-11-21: "mdm schema never use public": a PostgreSQL store's tables are in its own schema."""
     with opened(database_factory) as db:
-        if db.dialect != "postgresql":
-            pytest.skip("only PostgreSQL has schemas inside a database")
         held = lambda schema: {name for (name,) in db.rows("select table_name from information_schema.tables where table_schema=%s", [schema])}
         assert {"golden_record", "golden_record_identifier"} <= held("mdm")
         assert held("public") == set()

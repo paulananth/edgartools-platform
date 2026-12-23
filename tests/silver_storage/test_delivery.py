@@ -153,7 +153,7 @@ def test_context_rights_and_changed_registration(silver):
     assert TableContext(runtime).table(None)[0]["table_name"] == config["table"]
     with runtime.connect() as conn:
         assert conn.exec_driver_sql(context["next_step"]).all() == []
-    target = "config.table_spec" if runtime.dialect.name == "postgresql" else "table_spec"
+    target = "config.table_spec"
     with pytest.raises(DBAPIError):
         with runtime.begin() as conn: conn.execute(text("DELETE FROM " + target))
 
@@ -390,12 +390,8 @@ def test_structural_json_keys_and_signed_zero_are_unique(silver):
         sink = DatabaseSink(runtime)
         assert land(sink, config["table"], [{"visit_id": first}])["inserted"] == 1
         assert land(sink, config["table"], [{"visit_id": same}])["inserted"] == 0
-        if runtime.dialect.name == "postgresql":  # a repeated key is the source extract's to refuse; equal rows change nothing
-            again = land(sink, config["table"], [{"visit_id": first}, {"visit_id": same}])
-            assert (again["inserted"], again["changed"]) == (0, 0)
-            continue
-        with pytest.raises(Blocked, match="key more than once"):
-            land(sink, config["table"], [{"visit_id": first}, {"visit_id": same}])
+        again = land(sink, config["table"], [{"visit_id": first}, {"visit_id": same}])
+        assert (again["inserted"], again["changed"]) == (0, 0)
 
 
 def test_raw_json_decimal_transport_does_not_pass_through_float(silver):
@@ -441,7 +437,7 @@ def test_configured_partition_index_exists_and_is_used(silver):
     values = [{"visit_id": n, "visited_on": "2026-09-01"} for n in range(1000)]
     values.append({"visit_id": 1000, "visited_on": "2026-10-01"})
     assert land(DatabaseSink(runtime), config["table"], values)["inserted"] == 1001
-    schema = "silver" if owner.dialect.name == "postgresql" else None
+    schema = "silver"
     with owner.begin() as conn:
         indexes = inspect(conn).get_indexes(config["table"], schema=schema)
         chosen = [i for i in indexes if i["column_names"] == config["partition"]]
@@ -449,15 +445,10 @@ def test_configured_partition_index_exists_and_is_used(silver):
         table = data_table(config, owner.dialect.name)
         query = select(table.c.visit_id).where(table.c.visited_on == "2026-10-01")
         sql = str(query.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True}))
-        if conn.dialect.name == "postgresql":
-            conn.execute(text("SET LOCAL enable_seqscan=off"))
-            plan = conn.scalar(text("EXPLAIN (FORMAT JSON) " + sql))
-            import json
-            assert chosen[0]["name"] in json.dumps(plan)
-        else:
-            conn.exec_driver_sql("ANALYZE TABLE " + conn.dialect.identifier_preparer.format_table(table)).all()
-            plan = conn.execute(text("EXPLAIN " + sql)).mappings().one()
-            assert plan["key"] == chosen[0]["name"] and plan["type"] in {"const", "ref", "range"}
+        conn.execute(text("SET LOCAL enable_seqscan=off"))
+        plan = conn.scalar(text("EXPLAIN (FORMAT JSON) " + sql))
+        import json
+        assert chosen[0]["name"] in json.dumps(plan)
     assert not register(owner, config, runtime_role=role)["created"]
 
 
@@ -492,7 +483,7 @@ def test_text_partition_index_keeps_original_values(silver):
     assert land(sink, config["table"], values)["inserted"] == 3
     assert [r["member_id"] for r in stored(runtime, config)] == [r["member_id"] for r in values]
     with owner.connect() as conn:
-        indexes = inspect(conn).get_indexes(config["table"], schema="silver" if conn.dialect.name == "postgresql" else None)
+        indexes = inspect(conn).get_indexes(config["table"], schema="silver")
         assert any(i["column_names"] == ["member_id"] for i in indexes)
     assert land(sink, config["table"], values)["changed"] == 0
 

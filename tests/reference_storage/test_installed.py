@@ -1,4 +1,4 @@
-"""Installed normal RDM commands on the selected engine, outside the checkout."""
+"""Installed normal RDM commands, outside the checkout."""
 import json
 
 from tests.engine.test_data_skill_bundle_postgres import installed, _run  # noqa: F401

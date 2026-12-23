@@ -1,4 +1,4 @@
-"""Native-prepared recovery rechecks current storage on every selected engine."""
+"""Native-prepared recovery rechecks current storage."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 import json

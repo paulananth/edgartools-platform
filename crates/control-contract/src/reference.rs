@@ -99,29 +99,6 @@ pub(crate) fn query_groups(words: &str) -> Vec<Vec<String>> {
     groups.into_iter().filter(|g| !g.is_empty()).collect()
 }
 
-pub(crate) fn search_token(term: &str) -> String {
-    use sha2::{Digest, Sha256};
-    format!("{:x}", Sha256::digest(term.as_bytes()))
-}
-
-pub fn encode_reference_search(label: &str) -> String {
-    lexemes(label).iter().map(|term| search_token(term)).collect::<Vec<_>>().join(" ")
-}
-
-pub fn compile_reference_query(words: &str) -> String {
-    // Probe a superset: native matching checks exclusions and phrase positions.
-    // A negative-only alternative needs the complete indexed version scope.
-    let mut groups = Vec::new();
-    for group in query_groups(words) {
-        let terms = group.iter().filter(|term| !term.starts_with('-'))
-            .flat_map(|term| lexemes(term)).collect::<BTreeSet<_>>();
-        if terms.is_empty() { return String::new(); }
-        groups.push(format!("({})", terms.iter().map(|term| format!("+{}", search_token(term)))
-            .collect::<Vec<_>>().join(" ")));
-    }
-    groups.join(" ")
-}
-
 pub(crate) fn lexemes(value: &str) -> Vec<String> {
     let mut found = Vec::new();
     // Keep compound words as well as their components, and dotted tokens as
@@ -141,23 +118,6 @@ pub(crate) fn lexemes(value: &str) -> Vec<String> {
         }
     }
     found
-}
-
-pub fn reference_query_matches(words: &str, label: &str) -> bool {
-    let tokens = lexemes(label);
-    query_groups(words).iter().any(|group| group.iter().all(|term| {
-        let negative = term.starts_with('-');
-        let term = term.trim_start_matches('-');
-        let terms = lexemes(term);
-        if terms.is_empty() { return false; }
-        let phrase = term.starts_with('"') || (terms.len() > 1 && !term.contains([':', '!', '&']));
-        let found = if phrase {
-            tokens.windows(terms.len()).any(|part| part == terms)
-        } else {
-            terms.iter().all(|word| tokens.contains(word))
-        };
-        found != negative
-    }))
 }
 
 pub(crate) fn cover_density(words: &str, label: &str, weight: f64) -> f64 {

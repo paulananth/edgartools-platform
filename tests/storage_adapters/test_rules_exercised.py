@@ -26,7 +26,7 @@ def fresh(database_factory):
     with database_factory() as (owner, runtime, role):
         stores.install(owner, runtime_role=role)
         tables = MetaData()
-        tables.reflect(owner, schema=stores.SCHEMA if owner.dialect.name == "postgresql" else None)
+        tables.reflect(owner, schema=stores.SCHEMA)
 
         @contextmanager
         def emptied():

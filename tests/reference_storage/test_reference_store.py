@@ -1,4 +1,4 @@
-"""Normal reference caller on each currently selected engine; invented inputs only."""
+"""Normal reference caller; invented inputs only."""
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError
 from uuid import uuid4
@@ -64,9 +64,8 @@ def test_normal_lifecycle_and_pinned_artifacts(reference, tmp_path):
     assert described["hints"] == {"meaning": ["Invented hierarchy"]}
     listed = {row["code_set"]: row for row in store.code_sets()}
     assert listed[name]["published_version"] == "1"
-    if owner.dialect.name == "postgresql":  # the published codes table, which the mirror carries
-        reader = RDM(owner, reserved_subjects=())
-        assert reader.published_count() == 2 and {"code_set", "code"} <= set(reader.published_comments())
+    reader = RDM(owner, reserved_subjects=())
+    assert reader.published_count() == 2 and {"code_set", "code"} <= set(reader.published_comments())
 
 
 def test_namespace_is_injected_without_importing_a_master_catalog(reference):
@@ -327,11 +326,10 @@ def test_native_search_density_matches_the_postgres_reference(reference, words, 
         "rows": [{"code": "a", "label": label, "label_path": label, "search_text": label,
                   "matched_by": "label", "rank": 0}]})))[0]["rank"]
     assert found == pytest.approx(expected, abs=1e-7)
-    if owner.dialect.name == "postgresql":
-        with store.engine.connect() as conn:
-            original = conn.scalar(text("SELECT ts_rank_cd(to_tsvector('simple',:label),websearch_to_tsquery('simple',:words))"),
-                                   {"label": label, "words": words})
-        assert found == pytest.approx(original, abs=1e-7)
+    with store.engine.connect() as conn:
+        original = conn.scalar(text("SELECT ts_rank_cd(to_tsvector('simple',:label),websearch_to_tsquery('simple',:words))"),
+                               {"label": label, "words": words})
+    assert found == pytest.approx(original, abs=1e-7)
 
 
 def test_multilingual_synonyms_keep_language_then_full_label_order(reference, tmp_path):
@@ -361,10 +359,9 @@ def test_context_child_and_word_candidates_use_their_indexes(reference, tmp_path
     name = draft(store, codes=codes, labels=labels)
     approve(store, name)
     store.publish(name, "1", out=tmp_path)
-    if owner.dialect.name == "postgresql":
-        with owner.begin() as conn:
-            for table in ("code", "code_label", "code_path"):
-                conn.execute(text("ANALYZE rdm." + table))
+    with owner.begin() as conn:
+        for table in ("code", "code_label", "code_path"):
+            conn.execute(text("ANALYZE rdm." + table))
     negative_set = draft(store, codes=[{"code": "n1", "label": "First"}, {"code": "n2", "label": "Second"}],
                          labels=[{"code": "n1", "label": "Alternate first", "kind": "synonym"}])
     approve(store, negative_set)

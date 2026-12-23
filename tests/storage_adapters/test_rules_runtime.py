@@ -1,4 +1,4 @@
-"""The Rules Database on the selected engine: the digests runs used, recorded once, under a restricted role."""
+"""The Rules Database: the digests runs used, recorded once, under a restricted role."""
 import json
 
 import pytest
@@ -39,7 +39,7 @@ def test_a_runs_rules_are_recorded_once_and_read_back(database_factory, monkeypa
         with pytest.raises(Blocked, match="digest is not their body's"):
             rules.record({**first, "digest": "0" * 64})
         # The runtime role adds to the record and never changes it.
-        target = f"rules.{TABLE}" if owner.dialect.name == "postgresql" else TABLE
+        target = f"rules.{TABLE}"
         with pytest.raises(DBAPIError), runtime.begin() as conn:
             conn.execute(text(f"DELETE FROM {target}"))
         from bezalel.cli import main
@@ -72,7 +72,7 @@ def test_a_draft_is_stored_once_and_the_runtime_cannot_change_it(database_factor
         rules.save(kind="try", name="example", version="Draft-1", body=upper, case=case)
         assert rules.draft("try", "example", "Draft-1")["body"] == upper
         assert rules.draft("try", "example", "draft-1")["body"] == body
-        prefix = "rules." if owner.dialect.name == "postgresql" else ""
+        prefix = "rules."
         for sql in (f"DELETE FROM {prefix}rule_draft", f"UPDATE {prefix}rule_draft SET status='active'"):
             with pytest.raises(DBAPIError), runtime.begin() as conn:
                 conn.execute(text(sql))
@@ -110,7 +110,7 @@ def test_the_registry_keeps_each_policy_and_each_reading_and_the_runtime_only_re
         with pytest.raises(ValueError, match="A Dataset Contract names provider"), owner.begin() as conn:
             register_dataset(conn, "invented.other", "invented-registry", {k: v for k, v in contract.items()
                                                                            if k != "provider"})
-        prefix = "rules." if owner.dialect.name == "postgresql" else ""
+        prefix = "rules."
         for sql in (f"DELETE FROM {prefix}mastering_policy", f"UPDATE {prefix}dataset_contract_version SET body='{{}}'",
                     f"INSERT INTO {prefix}mastering_policy(digest, body, registered_at) VALUES ('x', '{{}}', CURRENT_TIMESTAMP)"):
             with pytest.raises(DBAPIError), runtime.begin() as conn:

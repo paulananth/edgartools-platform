@@ -10,7 +10,7 @@ NEUTRAL = ("rules", "sources", "arks", "destination", "bezalel/workers", "crates
 READ = {".yaml", ".yml", ".sql", ".py", ".rs", ".toml"}
 # A driver or dialect import, and syntax only one database reads.
 SPECIFIC = re.compile(r"psycopg|pymysql|pymssql|sqlalchemy\.dialects|\bpg_[a-z]|\bsearch_path\b|\bSET LOCAL\b|\bDISTINCT ON\b")
-CAST = re.compile(r"::(?:text|jsonb?|bytea|bigint|numeric|regclass)\b")  # not read in Rust, where `::` is a path
+CAST = re.compile(r"::(?:text|jsonb?|bytea|bigint|numeric|regclass|date|timestamp|timestamptz|int)\b")  # not read in Rust, where `::` is a path
 
 
 def test_neutral_places_name_no_database():

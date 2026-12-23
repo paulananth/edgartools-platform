@@ -226,15 +226,14 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
     keyed as a Gold link resolves (namespace, value) with the feed, the reason and the Probable Entity Type; no field of the record.
     The identifiers are the feed's own contract's (`adapter_of(source code)`, its adapter mapping), formatted as a stored
     record's are."""
-    from bezalel.mastering.store import Postgres, open_store
+    from bezalel.mastering.store import open_store
     from bezalel.mdm.adapters import UnsupportedRecord, record_identifiers
     from bezalel.silver_writer.relational import DatabaseSink
 
     rows = {}
     db = open_store(mdm)
     try:
-        if isinstance(db, Postgres):
-            db.held_back_snapshot()
+        db.held_back_snapshot()
         report("read set-aside source contracts")
         codes = db.held_back_sources()
         mappings = {code: adapter_of(code) for code in codes}

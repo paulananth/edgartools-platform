@@ -1,7 +1,7 @@
 """Qualify the control read boundary, separately from transition support.
 
 Only this fixture's disposable database is used. Owner-created invented rows
-exercise the same read caller and native decisions on every selected engine;
+exercise the same read caller and native decisions;
 they do not establish migration, lease-write or worker authorization support.
 """
 from datetime import UTC, datetime, timedelta

@@ -1,4 +1,4 @@
-"""The profiler reads the same invented tables with the same rows on every supported store; its database input names its schemas."""
+"""The profiler reads the same invented tables with the same rows; its database input names its schemas."""
 import importlib
 import sys
 from pathlib import Path
@@ -18,7 +18,7 @@ def test_a_named_schema_of_each_store_gives_its_tables_with_exact_values(databas
             conn.execute(text("INSERT INTO profiled_visit VALUES (1, 10.50, '2026-01-02', 'first'), (2, 3.25, '2026-01-03', NULL)"))
             conn.execute(text("CREATE TABLE profiled_lab (lab_id BIGINT)"))
             conn.execute(text("INSERT INTO profiled_lab VALUES (7)"))
-        schema = inspect(admin).default_schema_name if admin.dialect.name != "mysql" else admin.url.database
+        schema = inspect(admin).default_schema_name
         monkeypatch.setenv("PROFILED_DATABASE", admin.url.render_as_string(hide_password=False))
         con = duckdb.connect()
 

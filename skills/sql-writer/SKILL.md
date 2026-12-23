@@ -1,6 +1,6 @@
 ---
 name: sql-writer
-description: Render SQL for the database named by a connection. Use SQLAlchemy or SQLGlot so each database a store runs on gets its own dialect. Use when a skill or command must create a table, a migration statement, or a query on more than one engine. Do not paste SQL into a skill.
+description: Render SQL for the database named by a connection with SQLAlchemy or SQLGlot. Use when a skill or command must create a table, a migration statement, or a query. Do not paste SQL into a skill.
 ---
 
 # SQL writer
@@ -8,7 +8,7 @@ description: Render SQL for the database named by a connection. Use SQLAlchemy o
 Work lean: check each step against [the seven wastes](../data-platform/SKILL.md#the-seven-wastes) and drop what adds no value.
 
 This skill renders SQL. It does not store SQL. A skill that needs a statement
-for more than one database calls this skill. The statement
+calls this skill. The statement
 is compiled for the connection's dialect and then run. It is not copied into
 the skill text.
 
@@ -18,10 +18,10 @@ Use the library that already matches the job.
 
 | Job | Library | Why |
 |---|---|---|
-| Create or alter a table from a logical spec or a SQLAlchemy model | SQLAlchemy 2 `CreateTable` / `CreateIndex`, compiled with `engine.dialect` | One model, one compiler per dialect. PostgreSQL, MySQL, and SQL Server (the `mssql` dialect) are built in. |
-| Restate one standard statement from one dialect into another | [SQLGlot](https://github.com/tobymao/sqlglot) `transpile` | Dialects include `postgres`, `mysql`, and `tsql`. A statement that does not parse is refused. |
+| Create or alter a table from a logical spec or a SQLAlchemy model | SQLAlchemy 2 `CreateTable` / `CreateIndex`, compiled with `engine.dialect` | One model; the connection's dialect compiles it. |
+| Restate one standard statement from one dialect into another | [SQLGlot](https://github.com/tobymao/sqlglot) `transpile` | A statement that does not parse is refused. |
 
-Do not add a third SQL generator. Do not keep a handwritten `CREATE TABLE` for each engine in a skill, a ticket, or a prompt.
+Do not add a third SQL generator. Do not keep a handwritten `CREATE TABLE` in a skill, a ticket, or a prompt.
 
 ## Render a table
 
@@ -46,7 +46,7 @@ import sqlglot
 sqlglot.transpile(statement, read="postgres", write=dialect)[0]
 ```
 
-`dialect` is `mysql` or `tsql`. If transpile raises, the statement is not portable. Stop. Do not repair it by editing the text.
+`dialect` is the connection's. If transpile raises, the statement is not portable. Stop. Do not repair it by editing the text.
 
 These are not portable, and SQLGlot must not be asked to carry them:
 
@@ -65,15 +65,9 @@ its checksums, registry and restricted grants remain authoritative. A table
 created on its own is not an initialized store or a registered silver table.
 Report the missing implementation until that complete path works.
 
-## Engines
+## The platform's stores
 
-| Connection scheme | SQLAlchemy dialect | SQLGlot write |
-|---|---|---|
-| `postgresql` | `postgresql` | `postgres` |
-| `mysql` | `mysql` | `mysql` |
-| `mssql` | `mssql` | `tsql` |
-
-The platform's stores run on PostgreSQL.
+They run on PostgreSQL (SQLAlchemy dialect `postgresql`, SQLGlot `postgres`).
 
 ## What this skill does not do
 

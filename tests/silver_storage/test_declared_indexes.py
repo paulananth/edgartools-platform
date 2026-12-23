@@ -30,7 +30,7 @@ def silver(database_factory):
 
 
 def indexed(owner, table: str) -> list[list[str]]:
-    schema = "silver" if owner.dialect.name == "postgresql" else None
+    schema = "silver"
     return [index["column_names"] for index in inspect(owner).get_indexes(table, schema=schema)]
 
 

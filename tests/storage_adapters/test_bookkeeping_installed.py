@@ -99,13 +99,13 @@ finally: book.close()
                     assert json.loads(artifacts.verified({"uri": counted, "sha256": final["items"][1]["receipt"]["sha256"]})) == {"lines": 1}
                     invoke("init", "--runtime-role", role)
                     with journal_owner.begin() as conn:
-                        conn.execute(text("DROP TABLE journal.journal_event CASCADE" if owner.dialect.name == "postgresql" else "DROP TABLE journal_event"))
+                        conn.execute(text("DROP TABLE journal.journal_event CASCADE"))
                     refused = subprocess.run([str(python), "-I", "-m", "bezalel.change_journal.cli", "init",
                         "--runtime-role", journal_role],
                         capture_output=True, text=True, cwd=tmp_path, timeout=30, env={**environment, "CONTROL_URL": url(owner)})
                     assert refused.returncode != 0, "Installed Journal recreated missing history"
                     assert not inspect(journal_owner).has_table("journal_event",
-                        schema="journal" if owner.dialect.name == "postgresql" else None)
+                        schema="journal")
                 finally:
                     with owner.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
                         for group in granted:

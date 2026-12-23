@@ -103,10 +103,16 @@ def test_one_identifier_two_feeds_held_back_is_two_rows_and_one_feed_holding_it_
                                ("cik", "0000000017", "invented.listing.v1", "classification_deferred", None)]
 
 
+def test_a_contract_path_the_database_cannot_cut_by_is_read_from_the_whole_record(database_factory):
+    adapters = {"invented.dashed.v1": {"identifiers": {"cik": "filer-id"}, "identifier_formats": {"cik": "sec_cik"}}}
+    with opened(database_factory) as (owner, runtime, mdm, db):
+        held_back(db, ("d1", "invented.dashed.v1", "classification_deferred", {"filer-id": "17"}, "person"))
+        assert links.set_aside(runtime, mdm, adapters.get) == 1
+        assert held(owner) == [("cik", "0000000017", "invented.dashed.v1", "classification_deferred", "person")]
+
+
 def test_classification_source_lookup_can_use_the_partial_postgresql_index(database_factory):
     with opened(database_factory) as (_, _, _, db):
-        if db.dialect != "postgresql":
-            pytest.skip("PostgreSQL partial index")
         held_back(db, ("d1", "invented.filer.v1", "classification_deferred", {"cik": "17"}, None),
                   ("d2", "invented.listing.v1", "relationship_end_missing", {"issuer": "18"}, None))
         assert db.held_back_sources() == ["invented.filer.v1"]
@@ -118,8 +124,6 @@ def test_classification_source_lookup_can_use_the_partial_postgresql_index(datab
 
 def test_a_second_init_keeps_a_registered_snapshot(database_factory):
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name != "postgresql":
-            pytest.skip("PostgreSQL silver init")
         silver.init(owner, runtime_role=role)
         silver.register(owner, spec_file(SPEC, None), runtime_role=role)
         with runtime.begin() as conn:

@@ -1,4 +1,4 @@
-"""Normal control lifecycle on the selected engine, with separate real duties."""
+"""Normal control lifecycle, with separate real duties."""
 import json
 from uuid import uuid4
 

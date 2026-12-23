@@ -1,5 +1,5 @@
 //! Database-independent control decisions over explicit stored observations.
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize};
 use std::collections::BTreeMap;
 
 const MANIFEST: &str = "manifest.hash";
@@ -139,67 +139,6 @@ pub fn prepare_run_completion(raw: &str) -> Result<String, String> {
         ("summary", hex_bytes(summary.as_bytes())),
     ]);
     serde_json::to_string(&wire).map_err(|_| "Cannot prepare run completion".into())
-}
-
-pub fn completion_storage_contract() -> Result<String, String> {
-    #[derive(Serialize)]
-    struct SummaryPart {
-        prefix: String,
-        counter: &'static str,
-    }
-    #[derive(Serialize)]
-    struct Contract {
-        checks: Vec<String>,
-        passing: Vec<String>,
-        summary: Vec<SummaryPart>,
-        suffix: &'static str,
-    }
-    fn enumerate(
-        index: usize,
-        checks: &mut BTreeMap<&str, bool>,
-        all: &mut Vec<String>,
-        passing: &mut Vec<String>,
-    ) {
-        if index == CHECK_NAMES.len() {
-            let body = serde_json::to_string(checks).expect("Fixed boolean check contract");
-            if !checks.is_empty() && checks.values().all(|value| *value) {
-                passing.push(body.clone());
-            }
-            all.push(body);
-            return;
-        }
-        enumerate(index + 1, checks, all, passing);
-        for value in [false, true] {
-            checks.insert(CHECK_NAMES[index], value);
-            enumerate(index + 1, checks, all, passing);
-        }
-        checks.remove(CHECK_NAMES[index]);
-    }
-    let (mut checks, mut passing) = (Vec::new(), Vec::new());
-    enumerate(0, &mut BTreeMap::new(), &mut checks, &mut passing);
-    checks.sort();
-    passing.sort();
-    let summary = SUMMARY
-        .iter()
-        .enumerate()
-        .map(|(index, (key, counter))| {
-            Ok(SummaryPart {
-                prefix: format!(
-                    "{}{}:",
-                    if index == 0 { "{" } else { "," },
-                    serde_json::to_string(key).map_err(|_| "Invalid summary key")?
-                ),
-                counter,
-            })
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-    serde_json::to_string(&Contract {
-        checks,
-        passing,
-        summary,
-        suffix: "}",
-    })
-    .map_err(|_| "Invalid control storage contract".into())
 }
 
 #[cfg(test)]

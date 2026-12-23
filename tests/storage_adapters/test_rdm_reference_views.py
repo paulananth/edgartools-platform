@@ -23,7 +23,7 @@ def stores(database_factory):
     with database_factory() as (engine, runtime, role):
         with engine.begin() as made:
             for schema in ("rdm", reference.SCHEMA):
-                made.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema}{' CASCADE' if engine.dialect.name == 'postgresql' else ''}")
+                made.exec_driver_sql(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
             made.execute(sa.schema.CreateSchema("rdm"))
             made.exec_driver_sql("CREATE TABLE rdm.published_code (code_set VARCHAR(64), version VARCHAR(16), code VARCHAR(16), "
                                  "label VARCHAR(64), sha256 VARCHAR(64))")
@@ -97,8 +97,6 @@ def test_a_reader_granted_a_view_still_reads_it_after_the_next_run(stores, tmp_p
 
 def test_a_member_of_the_group_that_owns_the_schemas_refreshes_the_views_without_the_right_to_make_a_schema(stores, tmp_path):
     owner, runtime, role = stores
-    if owner.dialect.name != "postgresql":
-        pytest.skip("a group that owns a schema, and a login acting as it, are PostgreSQL's")
     reference.reference_views(owner, published(tmp_path / "before", ("iso-4217-currencies", "1")))
     group = f"{role}_owners"
     quote = owner.dialect.identifier_preparer.quote
@@ -124,8 +122,6 @@ def test_a_member_of_the_group_that_owns_the_schemas_refreshes_the_views_without
 
 def test_a_login_that_makes_roles_is_refused_on_a_reference_schema_a_group_owns(stores, tmp_path):
     owner, _runtime, role = stores
-    if owner.dialect.name != "postgresql":
-        pytest.skip("a group that owns a schema is PostgreSQL's")
     reference.reference_views(owner, published(tmp_path, ("iso-4217-currencies", "1")))
     group = f"{role}_owners"
     quote = owner.dialect.identifier_preparer.quote

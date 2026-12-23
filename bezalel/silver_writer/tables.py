@@ -94,7 +94,7 @@ class SilverJSON(ExactJSON):
         return json.loads(value, parse_float=Decimal) if isinstance(value, str) else value
 
 
-def logical_type(logical, dialect):
+def logical_type(logical):
     physical = specs.silver_type(logical)
     if physical == "bigint": return BigInteger()
     if physical.startswith("numeric("):
@@ -119,7 +119,7 @@ def silver_schema(table: str | None = None):
 def data_table(spec, dialect):
     specs.check(spec)
     runs_on("silver", dialect)
-    columns = [Column(c["name"], logical_type(c["type"], dialect), nullable=c["nullable"])
+    columns = [Column(c["name"], logical_type(c["type"]), nullable=c["nullable"])
                for c in spec["columns"]]
     columns += [Column(c, UTCDateTime(), nullable=False) for c in specs.added_time(spec)]
     return Table(spec["table"], MetaData(schema=silver_schema(spec["table"])), *columns)

@@ -16,8 +16,6 @@ from tests.storage_adapters.test_mastering import AS_OF, COMPANY, NPORT, POLICY,
 @contextmanager
 def installed(database_factory):
     with database_factory() as (owner, runtime, role):
-        if owner.dialect.name != "postgresql":
-            pytest.skip("a partial index is PostgreSQL's")
         stores.install(owner, runtime_role=role)
         db = open_store(runtime)
         try:

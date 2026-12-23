@@ -117,7 +117,7 @@ class ChangeJournal:
 
     def append_many(self, values: list[dict]) -> list[dict]:
         """`append` for a file set: every event on one connection, then one read back. A content conflict
-        raises `JournalConflict` the caller settles the rest singly."""
+        raises `JournalConflict`; the caller settles the rest singly."""
         import bezalel_control
         import json
         from . import storage

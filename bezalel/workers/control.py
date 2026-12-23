@@ -71,10 +71,10 @@ def call(*arguments: str, document: dict | None = None, session: str = "commands
 
 
 def _reason(stderr: str) -> str:
-    """The failure's own line: a database error's message (`(driver.ErrorClass) ...`, as SQLAlchemy writes it), not the SQL, its
+    """The failure's own line: a database error's message (`(driver.errors.Name) ...`), not the SQL, its
     parameters (they can hold data values) or SQLAlchemy's closing link; else the last line."""
     lines = [line.strip() for line in stderr.strip().splitlines() if line.strip()]
-    database = [line for line in lines if re.search(r"\((?:\w+\.)+[A-Z]\w*\) ", line)]
+    database = [line for line in lines if re.search(r"\(\w+\.errors\.\w+\) ", line)]
     return (database[-1] if database else lines[-1]) if lines else ""
 
 

@@ -149,10 +149,6 @@ def test_populated_migration_drift_interruption_and_recovery(journal):
 
 def test_postgres_populated_original_store_upgrades_without_rewriting_receipts(journal_database):
     owner,runtime,role=journal_database
-    if owner.dialect.name!="postgresql":
-        # Other engines have no earlier native Journal schema. Their populated
-        # native upgrade/recovery path is exercised above on the same retained rows.
-        return
     from pathlib import Path
     import hashlib,json
     from bezalel.change_journal import database as migrations
