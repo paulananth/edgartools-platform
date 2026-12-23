@@ -1,7 +1,7 @@
 # Data modeling requirements
 
 The boundary of the data-modeling skill. Decided from `CONTEXT.md`, the kinds
-(RDM code set `mdm-kinds`), `PROFILE_KINDS` (`bezalel/mdm/evidence.py`), the kinds'
+(RDM code set `entity-types`), `PROFILE_KINDS` (`bezalel/mdm/evidence.py`), the kinds'
 Identifier Contracts (`rules/merge/kinds/`), the relationship types
 (RDM code set `mdm-relationship-types`), and the approved specs
 (`docs/specs/rdm/spec.md`, `docs/specs/agent-context/spec.md`,
@@ -15,7 +15,7 @@ a contract or starts a load, and reviews the model itself. In scope:
 - **Class:** master data, reference data, relationship, transaction data or
   metadata, from data-profiling's approved findings; the skill does not
   measure the files again.
-- **Master parts:** which kind, a code of the RDM code set `mdm-kinds`; a profile hangs on a kind and is
+- **Master parts:** which kind, a code of the RDM code set `entity-types`; a profile hangs on a kind and is
   never a kind.
 - **Identity and cross-reference:** identity only from the namespaces a kind's
   Identifier Contract declares; every other identifier is a cross-reference,

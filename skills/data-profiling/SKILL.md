@@ -153,11 +153,11 @@ A shared rule names its home beside it; the rest are this phase's own. This list
 Use this phase for every new captured data set. Use `compare` only when a
 delivery changes after its findings are approved. Start with the capture
 inventory: name every input and its local file, folder, archive or read-only
-database location; retain the capture hashes. Bring the existing `mdm-kinds`,
+database location; retain the capture hashes. Bring the existing `entity-types`,
 the declared identifier types (`rules/identifiers/*.yaml`, the only place an
 identifier's format is written) to check against measured identifier shapes, and the
 intended `--limit-gb`, `--sample` and `--seed` settings. Read the kinds with
-`bezalel context mdm-kinds`. Hashes are recorded by `run` in
+`bezalel context entity-types`. Hashes are recorded by `run` in
 `dataset.profiled_with`; do not substitute a provider lookup for a missing
 capture.
 
@@ -346,7 +346,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
   one is read once into a seeded sample, then read again in full for its key
   candidates. The run prints the estimate before it starts.
 - **Kinds:** pass the master kinds that already exist, read from the RDM code
-  set `mdm-kinds` (`bezalel context mdm-kinds`), and ask AutoOntology for a few of
+  set `entity-types` (`bezalel context entity-types`), and ask AutoOntology for a few of
   the part's names (the auto-ontology-product-query skill), so a
   matching part is not proposed as new. See "Identify an MDM kind" below.
 - **Code sets:** before proposing a code list as new reference data, look for
@@ -358,7 +358,7 @@ Run the commands from this skill's own `scripts` folder, with DuckDB as a transi
 
 A kind is the category of a golden record. The list of kinds is
 reference data: it classifies the golden records (DAMA: reference data classifies other data; master
-data describes the entities), so it is the RDM code set `mdm-kinds`, beside `mdm-relationship-types`,
+data describes the entities), so it is the RDM code set `entity-types`, beside `mdm-relationship-types`,
 whose types name the kinds at each end. A kind is rules, one file per code (`rules/merge/kinds/<kind>.yaml`);
 how each source's records are matched to it is in that source's `merge.yaml`. MDM products keep the same split: an entity type is model
 configuration, and code lists live in reference data management (Reltio's entity types and lookup

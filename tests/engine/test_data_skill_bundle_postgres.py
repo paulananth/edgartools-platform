@@ -227,9 +227,9 @@ profile.update(eligibility_kind="bundle-invented-kind", eligibility_categories=[
 body["pair_comparisons"]["bundle-invented"] = profile
 import hashlib, json
 kinds = "".join(json.dumps({"code": kind, "definition": "Invented."}) + "\\n" for kind in body["kinds"]).encode()
-(folder / "reference/published/mdm-kinds/test").mkdir(parents=True)
-(folder / "reference/published/mdm-kinds/test/canonical.jsonl").write_bytes(kinds)
-body["kinds"] = {"code_set": "mdm-kinds", "version": "test", "sha256": hashlib.sha256(kinds).hexdigest()}
+(folder / "reference/published/entity-types/test").mkdir(parents=True)
+(folder / "reference/published/entity-types/test/canonical.jsonl").write_bytes(kinds)
+body["kinds"] = {"code_set": "entity-types", "version": "test", "sha256": hashlib.sha256(kinds).hexdigest()}
 (folder / catalog.RELATIVE).write_text(files.dumps(body))
 for part in files.part_files(folder / catalog.RELATIVE)[1:]:
     part.unlink()

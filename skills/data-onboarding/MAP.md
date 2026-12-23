@@ -14,7 +14,7 @@ missing, go on and log it.
   codes before you map onto them.
 - `docs/specs/mdm/source-evidence.md`: what a source's evidence must carry; the kind you map onto is its kind file
   and each source's `merge.yaml`.
-- MDM kinds: the RDM code set `mdm-kinds` ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
+- MDM kinds: the RDM code set `entity-types` ([data-profiling](../data-profiling/SKILL.md), "Identify an MDM kind").
 - **Declare the entity type first** (step 0 of mastering). Every Dataset Contract states where its records' entity
   type comes from, in `adapter`: `kind` when the source states one type, `classification` when a measured rule
   decides it, or `kind_field` with `kind_values` when the source's own category field does. A record whose type cannot

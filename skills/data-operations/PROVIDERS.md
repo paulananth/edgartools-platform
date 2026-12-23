@@ -22,7 +22,7 @@ never data files, and asks the operator before each request to a provider.
   A feed and a capture file name their provider; a request reaches only the hosts it lists, and no host belongs to two.
 - A new source gets a row in the same change that onboards it. A row names the page, what it publishes, how to learn
   what changed, cadence, access rules, our capture and what is still unverified.
-- Sources with no provider (our own sets) say so: `financial-line-items`, `mdm-kinds` and `mdm-relationship-types` are
+- Sources with no provider (our own sets) say so: `financial-line-items`, `entity-types` and `mdm-relationship-types` are
   ours; `sec-place-types` is our grouping; `company-catalog-dictionary` has no recorded origin.
 - The reading notes behind the rows, with fetch logs and the checks a person would run, are the repository files
   `docs/research/sec-sources-authority.md`, `docs/research/non-sec-sources-authority.md` and
@@ -107,4 +107,4 @@ Daily share prices are not in SEC filings. Read the terms again before choosing 
 | financial-line-items | Ours; concept keys come from the us-gaap and ifrs-full taxonomies |
 | company-catalog-dictionary | Origin not recorded (the SEC ticker file is the closest evidence) |
 | company-pagination | SEC submissions continuation pages |
-| mdm-kinds, mdm-relationship-types | Ours, no provider |
+| entity-types, mdm-relationship-types | Ours, no provider |

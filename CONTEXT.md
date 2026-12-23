@@ -147,7 +147,7 @@ What one source says now about one entity, per field, before any survivorship is
 _Avoid_: Confusing it with the Merge Stage, which is the step that reads it; a history of every source extract (bronze is that); the surviving value, which is the master record's
 
 **Entity Type**:
-The category of a golden record, such as Company, Person, Security or Fund Structure: a code of the RDM code set `mdm-kinds`, with its definition there. SEC's own `entity_type` field is something else, the filer's type as SEC states it. How records of an entity type are matched and merged is that entity type's merge rules, one file per code.
+The category of a golden record, such as Company, Person, Security or Fund Structure: a code of the RDM code set `entity-types`, with its definition there. SEC's own `entity_type` field is something else, the filer's type as SEC states it. How records of an entity type are matched and merged is that entity type's merge rules, one file per code.
 _Avoid_: kind, domain, entity alone for the type, a list of entity types kept in code or in a table
 
 **Probable Entity Type**:

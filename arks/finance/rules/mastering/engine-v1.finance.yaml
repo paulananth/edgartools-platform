@@ -1,11 +1,11 @@
 # The finance ark's part of the mastering engine's settings (`engine-v1.yaml`).
 # The fields a master's shown name is read from, the first filled one (`bezalel context`).
 name_fields: [name, legal_name, display_name, name_of_issuer]
-# The kinds MDM knows: the RDM code set mdm-kinds (operator, 2026-11-20: "RDM code set (Recommended)").
+# The entity types MDM knows: the RDM code set entity-types (operator, 2026-11-20: "RDM code set (Recommended)").
 # A code marked golden_records has a rules/merge/kinds/<kind>.yaml; the others only label held-back records
 # with the kind they probably are (operator, 2026-11-20: "Keep the 3 (Recommended)").
 kinds:
-  code_set: mdm-kinds
+  code_set: entity-types
   version: '1'
   sha256: 30d70ec41fe58f18814235fe1aef35ae57885587bf194a4c052360cd5cb79bc7
 profiles:
