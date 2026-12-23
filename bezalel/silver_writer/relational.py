@@ -44,7 +44,8 @@ def delivery_refusal(table: str, exc: Exception) -> Blocked:
     if isinstance(orig, Blocked):
         return Blocked(f"silver.{table}: a value is not its column's type or a storage constraint refused the delivery: {orig}")
     code = str(getattr(orig, "pgcode", None) or getattr(orig, "sqlstate", None) or "")
-    if code in ("40P01", "40001"):  # a deadlock or a serialization failure
+    # A deadlock or a serialization failure: PostgreSQL's SQLSTATE, or MySQL's error number, the first of its arguments.
+    if code in ("40P01", "40001") or (getattr(orig, "args", None) or [None])[0] == 1213:
         return Contended(f"silver.{table}: another delivery changed the same rows at once; deliver again")
     return Blocked(f"silver.{table}: {REFUSAL_CLASSES.get(code[:2], 'the database refused the delivery')}{refusal(exc)}")
 

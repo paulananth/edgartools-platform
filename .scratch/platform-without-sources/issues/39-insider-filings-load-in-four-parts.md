@@ -85,7 +85,8 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] Two parts of one step never stop each other (2026-12-22 22:02 ET; operator, 2026-12-22: "7 wastes analysis"): `insider-filing-part-1` attempt 1 stopped with
   `silver.report_filing: another delivery changed the same rows at once`, the one such refusal in the kept logs. A delivery the database ends for a
   deadlock or a serialization failure landed nothing, and is sent again, up to five times, when its records can be read again.
-  `test_a_delivery_the_database_ends_for_a_deadlock_is_delivered_again` failed first on PostgreSQL and MySQL. Seven wastes: no higher attempt limit and
+  `test_a_delivery_the_database_ends_for_a_deadlock_is_delivered_again` failed first on PostgreSQL;
+  `test_a_deadlocked_delivery_is_told_apart_on_every_engine.py` holds MySQL's error number, which failed first; no MySQL deadlock was run Seven wastes: no higher attempt limit and
   no reordering of writes; which step wrote the same rows is not measured
 - [x] Learning → skill, seventh batch (2026-12-22 22:02 ET): none: the writer resends its own refused delivery, held by its test
 - [x] Learning → skill, sixth batch (2026-12-22 21:39 ET): load-monitoring, "Where the exporter runs": no host exporter while Prometheus reads a load on AWS
