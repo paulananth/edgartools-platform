@@ -147,42 +147,6 @@ def calculate(store, policy: dict, as_of: str) -> tuple[list[dict], Counter]:
 
 
 TABLES = ("relationship", "relationship_evidence", "relationship_path")
-PUBLISHED = (*TABLES, "master_binding")  # what a build writes
-LINKS_VERSION = 2  # bump when how links are calculated or stored changes
-
-
-def published_digest(silver) -> str:
-    """The tables a build writes, as one digest: each one's row count and the sum of a hash of each row's version (`xmin`)."""
-    from bezalel.control_contract import digest
-
-    with silver.connect() as conn:
-        return digest([[str(value) for value in conn.execute(text(
-            f'select count(*), coalesce(sum(hashtextextended(xmin::text, 0)::numeric), 0) from silver."{table}"')).one()]
-            for table in PUBLISHED])
-
-
-def unchanged(silver, mdm, policy_digest: str, as_of: str, report: Callable[[str], None]) -> tuple[str | None, dict | None]:
-    """(the digest of what this build would read, the last build's result) when the tables it wrote are still what these
-    inputs gave: the build then has nothing to do. (None, None) on an engine that cannot say; (digest, None) to build."""
-    from bezalel.control_contract import digest
-    from bezalel.mastering import checkpoint
-    from bezalel.mastering.store import Postgres, open_store
-
-    if silver.dialect.name != "postgresql":
-        return None, None
-    db = open_store(mdm)
-    try:
-        if not isinstance(db, Postgres):
-            return None, None
-        report("check links input")
-        # The input is read before the build, so a write during it makes the next build run again, never a stale reuse.
-        input_digest = digest([LINKS_VERSION, policy_digest, as_of[:10], db.links_input_digest()])
-    finally:
-        db.close()
-    last = checkpoint.held(silver, "links", input_digest)
-    if last is not None and last.output_digest == published_digest(silver):
-        return input_digest, json.loads(last.result)
-    return input_digest, None
 
 
 def build(silver, mdm, policy_digest: str, as_of: str, *,
@@ -199,10 +163,6 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
         if progress is not None:
             progress(f"silver links: {phase} (elapsed {time.monotonic() - started:.1f}s)")
 
-    input_digest, last = unchanged(silver, mdm, policy_digest, as_of, report)
-    if last is not None:
-        report("reuse links")
-        return {"table": "relationship", **last, "set_aside": set_aside_of(silver, mdm, report)}
     report("read merge policy")
     rules = registry.engine()
     try:
@@ -249,9 +209,6 @@ def build(silver, mdm, policy_digest: str, as_of: str, *,
         bound = {"bindings": len(bindings)}
     result = {"links": made, "rows": spool.counts["relationship"], "bindings": bound["bindings"],
               "waiting": dict(sorted(waiting.items()))}
-    if input_digest is not None:
-        from bezalel.mastering import checkpoint
-        checkpoint.remember(silver, "links", input_digest, published_digest(silver), json.dumps(result))
     held = set_aside_of(silver, mdm, report)
     return {"table": "relationship", **result, "set_aside": held}
 
@@ -275,31 +232,19 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
     keyed as a Gold link resolves (namespace, value) with the feed, the reason and the Probable Kind; no field of the record.
     The identifiers are the feed's own contract's (`adapter_of(source code)`, its adapter mapping), formatted as a stored
     record's are."""
-    from bezalel.control_contract import digest
-    from bezalel.mastering import set_aside_checkpoint
     from bezalel.mastering.store import Postgres, open_store
     from bezalel.mdm.adapters import UnsupportedRecord, record_identifiers
     from bezalel.silver_writer.relational import DatabaseSink
 
     rows = {}
     db = open_store(mdm)
-    input_digest = None
     try:
-        reuse = isinstance(db, Postgres) and silver.dialect.name == "postgresql"
-        if reuse:
+        if isinstance(db, Postgres):
             db.held_back_snapshot()
         report("read set-aside source contracts")
         codes = db.held_back_sources()
         mappings = {code: adapter_of(code) for code in codes}
         paths = sorted({path for mapping in mappings.values() if mapping for path in mapping.get("identifiers", {}).values()})
-        if reuse:
-            report("check set-aside snapshot")
-            # Bump the version whenever identifier formatting or set-aside row semantics change.
-            input_digest = digest([1, db.held_back_digest(), mappings])
-            count = set_aside_checkpoint.matching_count(silver, input_digest)
-            if count is not None:
-                report("reuse set-aside snapshot")
-                return count
         report("read and format set-aside identifiers")
         for code, reason, body in db.held_back(paths):
             mapping = mappings.get(code)
@@ -323,8 +268,6 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
         db.close()
     report("write set-aside snapshot")
     land(DatabaseSink(silver), "set_aside", rows.values())
-    if input_digest is not None:
-        set_aside_checkpoint.remember(silver, input_digest, rows)
     return len(rows)
 
 

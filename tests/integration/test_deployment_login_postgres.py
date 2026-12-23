@@ -229,7 +229,7 @@ def booby_trap(stores) -> None:
             conn.execute(text(f'CREATE TRIGGER trap AFTER INSERT OR UPDATE OR DELETE ON {schema}."{name}" '
                               f"FOR EACH STATEMENT EXECUTE FUNCTION {schema}.trap()"))
         conn.execute(text("SET ROLE NONE"))
-        conn.execute(text(f"ALTER TABLE silver.build_checkpoint OWNER TO {login}"))
+        conn.execute(text(f"ALTER TABLE silver.table_spec OWNER TO {login}"))
 
 
 def test_nothing_the_deployer_plants_runs_with_the_administrator_s_rights(stores):

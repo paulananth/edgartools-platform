@@ -616,34 +616,6 @@ class Postgres(Store):
         """Read deferred identity and any needed bodies from the same snapshot."""
         self.cursor.execute("set transaction isolation level repeatable read read only")
 
-    def held_back_digest(self) -> str:
-        """Hash content-addressed deferred identities. The tuple version also detects a corrected stored row."""
-        return self.rows(
-            f"""with groups as (
-                select left(md5(deferred_id), 2) as bucket,
-                       encode(sha256(convert_to(string_agg(
-                           json_build_array(deferred_id, source_code, reason, xmin::text)::text, ''
-                           order by deferred_id collate "C"), 'UTF8')), 'hex') as digest
-                {self.held_back_from}
-                group by left(md5(deferred_id), 2)
-            )
-            select encode(sha256(convert_to(coalesce(string_agg(digest, '' order by bucket collate "C"), ''),
-                                           'UTF8')), 'hex') from groups"""
-        )[0][0]
-
-    # Every table a link is calculated from, each row named by its key.
-    LINK_INPUTS = (("mastering_record", "assertion_id"), ("mastering_master", "entity_id"),
-                   ("mastering_profile", "entity_id || '/' || position"))
-
-    def links_input_digest(self) -> str:
-        """What the links are calculated from, as one digest: for each table a link reads, its row count and the sum of a
-        hash of each row's key and version (`xmin`, which a changed or rewritten row takes anew). The sum is order-free,
-        so the database reads each table once and sorts nothing."""
-        from bezalel.control_contract import digest
-
-        return digest([self.rows(f"select count(*), coalesce(sum(hashtextextended(({key}) || xmin::text, 0)::numeric), 0)::text "
-                                 f"from {table}")[0] for table, key in self.LINK_INPUTS])
-
     def held_back(self, paths) -> Iterator:
         """Each held-back body cut in the database to its Probable Kind and the raw record's `paths`: a body's bulk (the
         whole filing as read) never crosses the network."""
