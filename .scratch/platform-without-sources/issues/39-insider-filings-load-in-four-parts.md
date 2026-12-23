@@ -42,7 +42,11 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   `test_a_load_started_on_this_machine_brings_the_monitor_up` failed first with no call made
 - [x] The hosted store holds this commit's merge policy and table specs (2026-12-22 19:36 ET): `rules deploy --check` said `deployed: false` while readiness passed; deployed
   and read back, 1 spec recorded and 98 unchanged. The check before a commit's first load is in data-operations, HOSTED-LOADS
-- [ ] The operator decides whether main's history is rewritten to drop those four files
+- [x] The operator decides whether main's history is rewritten to drop those four files (2026-12-22 19:55 ET): the history stays as it is (operator, 2026-12-22: "leave the history alone")
+- [x] The dashboard script starts from any folder (2026-12-22 19:55 ET): the hook fired at the second start (19:50 ET), and `monitoring.py` stopped with "No module named
+  'bezalel'", as it does in the AWS keeper's own copy; the first test had a stand-in in the script's place. The script finds its own checkout,
+  the keeper copies what it reads, and the tests start the script itself: `test_a_load_started_on_this_machine_brings_the_monitor_up` and
+  `test_the_keeper_runs_its_own_copy_of_the_monitor` failed first. The hook was then run on the live dashboard
 - [ ] The first deliveries timed on the hosted store: seconds a bundle with parts side by side, how many parts are admitted
   at once, and each step's total under 4 hours
 - [x] Reviews of the two fixes (`reviewer`, three axes) answered (2026-12-22 19:37 ET): GoF leave it; Spec: a real run's frozen inputs name its delivery (read in 27 kept
