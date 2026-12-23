@@ -223,51 +223,80 @@ def next_draft(code_set: str, version: str, added: list[dict]) -> dict:
             **draft_of(code_set, version, rows, previous)}
 
 
-def held(rdm: RDM, code_set: str, version: str) -> bool:
+def held(rdm: RDM, code_set: str, version: str, pin: str) -> bool:
+    """Whether the store holds this version published as its pin; a version held any other way stops the reload."""
     try:
-        rdm.version(code_set, version)
+        row = rdm.version(code_set, version)
     except Blocked:
         return False
+    if row["status"] != "published" or row["sha256"] != pin:
+        raise Blocked(f"{code_set} {version} is held but not published as its pin: drop the rdm schema and reload "
+                      "(init runbook, step 4)")
     return True
 
 
-def main() -> int:
+def progress(run_id: str | None):
+    """Report each code set's state to a hosted clear run; without one, say nothing."""
+    if not run_id:
+        return lambda code_set, state: None
+    from bezalel.hosted_store_clear_progress import record_unit, set_step_state, set_step_total
+
+    set_step_total(run_id, "rdm", len(ORDER))
+    set_step_state(run_id, "rdm", "running")
+    return lambda code_set, state: record_unit(run_id, "rdm", code_set, state)
+
+
+def main(progress_run_id: str | None = None) -> int:
+    report = progress(progress_run_id)
     rdm = RDM(store_engine("rdm"))
     done = []
     for code_set in ORDER:
-        words = WORDS[code_set]
-        previous = None
-        for version in sorted(words["versions"]):
-            folder = PUBLISHED / code_set / version
-            data = (folder / "canonical.jsonl").read_bytes()
-            pin = json.loads((folder / "pin.json").read_text())["sha256"]
-            if hashlib.sha256(data).hexdigest() != pin:
-                raise Blocked(f"{code_set} {version}: the repository's file is not its pin")
-            if held(rdm, code_set, version):
-                previous = version
-                continue
-            created_by, first_words = words["versions"][version]
-            rows = [json.loads(line) for line in data.decode().splitlines()]
-            body = draft_of(code_set, version, rows, previous)
-            rdm.draft({"code_set": code_set, "name": words["name"], "definition": words["definition"],
-                       "authority": words["authority"], "steward": "operator"},
-                      version, body.pop("codes"), created_by=created_by, supersedes=previous,
-                      evidence={"reloaded_from": f"rules/reference/published/{code_set}/{version}",
-                                "sha256": pin, "ticket": words["ticket"], "codes": len(rows),
-                                "first_approved": first_words or "recorded in the ticket"},
-                      usage=[dict(zip(("store", "object", "field", "match"), u)) for u in words.get("usage", ())],
-                      hints=[dict(zip(("kind", "text"), h)) for h in words.get("hints", ())], **body)
-            rdm.approve(code_set, version, by="operator", words=RELOAD)
-            with tempfile.TemporaryDirectory() as scratch:
-                published = rdm.publish(code_set, version, out=Path(scratch))
-                again = (Path(scratch) / code_set / version / "canonical.jsonl").read_bytes()
-            if again != data or published["sha256"] != pin:
-                raise Blocked(f"{code_set} {version} reloaded to other bytes than its pin; stopped")
-            done.append((code_set, version, len(rows)))
-            previous = version
-            print(f"{code_set} {version}: {len(rows)} codes, sha256 equals its pin")
+        report(code_set, "running")
+        try:
+            done += reload(rdm, code_set)
+        except Exception:
+            report(code_set, "failed")
+            raise
+        report(code_set, "completed")
     print(f"{len(done)} versions reloaded")
     return 0
+
+
+def reload(rdm, code_set: str) -> list[tuple]:
+    """Draft, approve and publish each version of one code set that the store does not hold."""
+    words = WORDS[code_set]
+    done = []
+    previous = None
+    for version in sorted(words["versions"]):
+        folder = PUBLISHED / code_set / version
+        data = (folder / "canonical.jsonl").read_bytes()
+        pin = json.loads((folder / "pin.json").read_text())["sha256"]
+        if hashlib.sha256(data).hexdigest() != pin:
+            raise Blocked(f"{code_set} {version}: the repository's file is not its pin")
+        if held(rdm, code_set, version, pin):
+            previous = version
+            continue
+        created_by, first_words = words["versions"][version]
+        rows = [json.loads(line) for line in data.decode().splitlines()]
+        body = draft_of(code_set, version, rows, previous)
+        rdm.draft({"code_set": code_set, "name": words["name"], "definition": words["definition"],
+                   "authority": words["authority"], "steward": "operator"},
+                  version, body.pop("codes"), created_by=created_by, supersedes=previous,
+                  evidence={"reloaded_from": f"rules/reference/published/{code_set}/{version}",
+                            "sha256": pin, "ticket": words["ticket"], "codes": len(rows),
+                            "first_approved": first_words or "recorded in the ticket"},
+                  usage=[dict(zip(("store", "object", "field", "match"), u)) for u in words.get("usage", ())],
+                  hints=[dict(zip(("kind", "text"), h)) for h in words.get("hints", ())], **body)
+        rdm.approve(code_set, version, by="operator", words=RELOAD)
+        with tempfile.TemporaryDirectory() as scratch:
+            published = rdm.publish(code_set, version, out=Path(scratch))
+            again = (Path(scratch) / code_set / version / "canonical.jsonl").read_bytes()
+        if again != data or published["sha256"] != pin:
+            raise Blocked(f"{code_set} {version} reloaded to other bytes than its pin; stopped")
+        done.append((code_set, version, len(rows)))
+        previous = version
+        print(f"{code_set} {version}: {len(rows)} codes, sha256 equals its pin")
+    return done
 
 
 if __name__ == "__main__":
@@ -286,4 +315,14 @@ if __name__ == "__main__":
         args.out.write_text(yaml.safe_dump(body, sort_keys=False, allow_unicode=True), encoding="utf-8")
         print(f"{args.out}: {args.code_set} {args.version} supersedes {body['supersedes']}, {len(body['codes'])} codes")
         sys.exit(0)
-    sys.exit(main())
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--progress-run-id", help="Publish code-set progress to a hosted clear run")
+    from sqlalchemy.exc import SQLAlchemyError
+
+    run_id = parser.parse_args().progress_run_id
+    try:
+        sys.exit(main(run_id))
+    except SQLAlchemyError as error:  # its message quotes the address
+        sys.exit(f"RDM could not be reloaded: {type(error).__name__}")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Feed AutoOntology the inventory's definitions of the Certified tables; plan with no request.
 
-Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml python.
+Run from a checkout with the rules assembled: PYTHONPATH=. uv run --no-project --with pyyaml --with sqlalchemy --with 'psycopg[binary]' python.
 
 AutoOntology writes its own term and column descriptions with a model unless it is given them, so its export is the document to
 feed: `overlay` takes the exported native model file and the inventory and returns the model with each Certified table's term and
@@ -26,6 +26,49 @@ def certified(inventory):
             signed = set(dataset["certified"]["tables"])
             found.update({each["name"]: each for each in dataset["tables"] if each["name"] in signed})
     return found
+
+
+def reference_datasets(views, held, comments):
+    """The reference views as inventory datasets, said by what RDM holds: each code set's own words and RDM's column comments."""
+    datasets = []
+    for view in views:
+        words = held.get(view["code_set"]) or {}
+        if not all(str(words.get(each) or "").strip() for each in ("name", "definition", "authority")):
+            sys.exit(f"RDM does not say what code set {view['code_set']} is: give it its name, definition and authority there")
+        datasets.append({
+            "name": view["code_set"], "certified": {"tables": [view["name"]]}, "exposure": {"within_ceiling": True},
+            "tables": [{"name": view["name"],
+                        "description": f"The {words['name']} code list (code set {view['code_set']}). {words['definition']} "
+                                       f"One row for each code. Source: {words['authority']}.",
+                        "columns": [{"name": each, "definition": comments.get(each) or ""} for each in view["columns"]]}]})
+    return datasets
+
+
+def described(rules, schema):
+    """The datasets whose words describe `schema`: the reference views' from RDM, any other's from the inventory."""
+    from bezalel.rdm.reference import SCHEMA
+
+    if schema != SCHEMA:
+        from bezalel.rules import inventory
+
+        return inventory.build(rules)["datasets"]
+    import sqlalchemy as sa
+
+    from bezalel.database_connections import store_engine
+    from bezalel.gold.views import CONFIG, code_set_views
+    from bezalel.rdm.store import RDM
+    from bezalel.rules import files
+
+    try:
+        engine = store_engine("rdm")
+        rdm = RDM(engine)
+        held = {row["code_set"]: row for row in rdm.code_sets()}
+        schema_of_rdm = rdm.tables["code_set"].schema  # none on a store without schemas
+        comments = {each["name"]: each.get("comment")
+                    for each in sa.inspect(engine).get_columns("published_code", schema=schema_of_rdm)}
+    except sa.exc.SQLAlchemyError as error:  # its message quotes the address
+        sys.exit(f"RDM could not be read: {type(error).__name__}")
+    return reference_datasets(code_set_views(files.combined(CONFIG), rules), held, comments)
 
 
 def overlay(model, inventory, schema):
@@ -64,15 +107,13 @@ def overlay(model, inventory, schema):
 
 
 def main():
-    from bezalel.rules import inventory
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path, help="AutoOntology's native model export of the catalog database (YAML or JSON)")
     parser.add_argument("--schema", required=True, help="The schema the Certified tables are imported under")
     parser.add_argument("--rules", type=Path, default=Path("install/rules"))
     parser.add_argument("--out", type=Path, required=True, help="Folder for model.yaml and patches.json")
     args = parser.parse_args()
-    fed, patches, report = overlay(yaml.safe_load(args.model.read_text()), inventory.build(args.rules)["datasets"], args.schema)
+    fed, patches, report = overlay(yaml.safe_load(args.model.read_text()), described(args.rules, args.schema), args.schema)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "model.yaml").write_text(yaml.safe_dump(fed, sort_keys=False))
     (args.out / "patches.json").write_text(json.dumps(patches, indent=2))
