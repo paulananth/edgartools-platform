@@ -1,0 +1,18 @@
+# What a rebuild from nothing would lose or hold twice
+
+Type: task
+Status: open
+Kind: system of record
+Blocked by: none
+
+The operator, 2026-12-23: "must be able to recreate from the beginning", "Do not invent systems of records", "Are there any other
+invented systems of records".
+
+## Checklist
+
+- [x] A second RDM rebuild script that recorded less than the first: removed (this ticket's PR) (2026-12-23 08:44 ET)
+- [ ] Edits made only in AutoOntology (a column placed in a term by `semantic_views.py place`): declared where `apply` puts them back, or shown not to be needed; no saved export of AutoOntology is in git
+- [ ] The captured files: find which are held on one machine only, and put each where a load on an empty store reads it
+- [ ] Steward decisions and golden record ids live only in MDM: show the backup and a restore keep them, or say what a rebuild loses (database-administration)
+- [ ] The code sets' words are in RDM and in `reload_rdm.py`, which a rebuild reads: a test or check that the two agree
+- [ ] Learning → skill: data-platform, "Before anything new is created"
