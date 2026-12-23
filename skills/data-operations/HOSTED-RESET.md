@@ -152,7 +152,7 @@ RDM is rebuilt from git without a reset: the other stores keep their rows and th
    --owner-env <owner.env> --reader-env <catalog reader file>`: it keeps the password the file holds.
 9. **Mirror.** Add the table back and read the mirror back.
 10. **Read back** the version and code counts, the group's ownership of `rdm`, each reader's right to select every `reference` view, then the
-    [AutoOntology check](../auto-ontology/SKILL.md#check-a-running-auto-ontology) and the [feed](../auto-ontology/SKILL.md#feed-definitions-what-an-insight-claims) of `reference`.
+    [AutoOntology check](../auto-ontology/SKILL.md#check-a-running-autoontology) and the [feed](../auto-ontology/SKILL.md#feed-definitions-what-an-insight-claims) of `reference`. Delete the copy of step 1 once these pass.
 
 ## Rehearsal
 
