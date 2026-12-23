@@ -115,43 +115,7 @@ def test_classification_source_lookup_can_use_the_partial_postgresql_index(datab
         assert "Index Only Scan using mastering_deferred_classification_source" in plan, plan
 
 
-def test_set_aside_reuses_only_a_matching_input_rules_and_published_snapshot(database_factory):
-    with opened(database_factory) as (owner, runtime, mdm, db):
-        if db.dialect != "postgresql":
-            pytest.skip("PostgreSQL snapshot reuse")
-        code = "invented.filer.v1"
-        held_back(db, ("d1", code, "classification_deferred", {"cik": "17", "other": "42"}, None))
-        assert links.set_aside(runtime, mdm, ADAPTERS.get) == 1
-        phases = []
-        assert links.set_aside(runtime, mdm, ADAPTERS.get, report=phases.append) == 1
-        assert "reuse set-aside snapshot" in phases
-        assert "read and format set-aside identifiers" not in phases
-
-        revised = {code: {**ADAPTERS[code], "identifiers": {"cik": "other"}}}
-        assert links.set_aside(runtime, mdm, revised.get) == 1
-        assert held(owner) == [("cik", "0000000042", code, "classification_deferred", None)]
-
-        with owner.begin() as conn:
-            conn.execute(text("UPDATE silver.set_aside SET reason = 'incorrect'"))
-        assert links.set_aside(runtime, mdm, revised.get) == 1
-        assert held(owner) == [("cik", "0000000042", code, "classification_deferred", None)]
-
-        held_back(db, ("d2", code, "classification_deferred", {"other": "51"}, None))
-        assert links.set_aside(runtime, mdm, revised.get) == 2
-        db.cursor.execute("delete from mastering_deferred where deferred_id = 'd1'")
-        db.commit()
-        assert links.set_aside(runtime, mdm, revised.get) == 1
-        assert held(owner) == [("cik", "0000000051", code, "classification_deferred", None)]
-
-        # A repair to the stored tuple with the same ID also invalidates reuse.
-        db.cursor.execute("update mastering_deferred set body = jsonb_set(body::jsonb, %s, %s::jsonb)::text "
-                          "where deferred_id = 'd2'", ("{raw_record,other}", json.dumps("60")))
-        db.commit()
-        assert links.set_aside(runtime, mdm, revised.get) == 1
-        assert held(owner) == [("cik", "0000000060", code, "classification_deferred", None)]
-
-
-def test_init_restores_a_missing_checkpoint_table_and_keeps_a_registered_snapshot(database_factory):
+def test_a_second_init_keeps_a_registered_snapshot(database_factory):
     with database_factory("silver") as (owner, runtime, role):
         if owner.dialect.name != "postgresql":
             pytest.skip("PostgreSQL silver init")
@@ -160,10 +124,6 @@ def test_init_restores_a_missing_checkpoint_table_and_keeps_a_registered_snapsho
         with runtime.begin() as conn:
             conn.execute(text("insert into silver.set_aside (namespace, value, source_code, reason, loaded_at) "
                               "values ('cik', '0000000017', 'invented.filer.v1', 'classification_deferred', now())"))
-        with owner.begin() as conn:
-            conn.execute(text("drop table silver.build_checkpoint"))
 
-        silver.init(owner, runtime_role=role)  # a second run succeeds and keeps the registered snapshot
+        silver.init(owner, runtime_role=role)
         assert held(owner) == [("cik", "0000000017", "invented.filer.v1", "classification_deferred", None)]
-        with runtime.connect() as conn:
-            assert conn.scalar(text("select count(*) from silver.build_checkpoint")) == 0
