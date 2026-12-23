@@ -254,8 +254,6 @@ A new type rule is one typed field of `TypeRules` in that file, its check beside
 `relationships.rs` reads the field (`rules.keeps_start()`), never a rule's name from an untyped object; a Rust test
 refuses a rule's name written in the calculation. An ultimate-parent algorithm is one `UltimateParent` variant. The
 agent context words a link with the code set the policy that mastered it pins (`context.relationship_definitions`).
-Agents read every mastered link through `mdm.relationship_context`, and a
-parent chain through `mdm.relationship_chain(entity, type, max_hops)`.
 
 ## Reading MDM's context
 
@@ -449,7 +447,7 @@ writing a new one.
 
 The examples above in plain words, from today's sources:
 
-- Fields: Company's are the `fields` of `sources/sec.company/source.yaml`;
+- Fields: Company's are the `fields` of `sources/<source>/source.yaml`;
   Person's are in its consumer spec, `docs/specs/person/consumer.md`.
 - Joining identifiers: `cik`, the one Identifier Contract today; a ticker on a company's record belongs
   to the security's contract.
@@ -457,7 +455,7 @@ The examples above in plain words, from today's sources:
   child's Level 1 record. A matching address: GLEIF's headquarters address
   beside the legal address MDM shows.
 - One field's own sources: `fields: {address: {sources: [gleif.level1.v1,
-  sec.company.v1]}}` makes GLEIF win the address while SEC wins
+  <the SEC company source's code>]}}` makes GLEIF win the address while SEC wins
   every other field.
 - A native operation: GLEIF's. A state tag: SEC's `/DE`. An ISO 17442
   identifier: the LEI.

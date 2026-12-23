@@ -335,7 +335,7 @@ The shared dimensions are Company, Person, Security, the date (business and
 recorded as two roles), and the code sets a fact actually uses
 (`financial-line-items`, `mdm-relationship-types`, and a measure's own code
 when the measure list is a code set). A fact joins a dimension through
-The master binding on the row's source key (an identifier link: the one
+the master binding on the row's source key (an identifier link: the one
 canonical master of its kinds holding the value; with a `venue`, of several,
 the one listed on the row's Trading Venue at the operating MIC, then the one
 holding the home identifier); no master id is stored on a silver row. A link's

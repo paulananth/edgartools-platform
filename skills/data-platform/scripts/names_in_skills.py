@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""A skill names no table: it points at the file or command that holds the name.
+"""A skill hardcodes nothing the platform declares: it points at the file or command that holds it.
 
-The names are read from the platform's own declarations, so this holds none. A name of one word is an English
-word too, and a name that is also a column means the column; neither is looked for.
+Found: a declared table's name; a schema-qualified one (even where the name is also a column); a count of
+three or more schemas, stores, databases, line items or code sets; and, outside an ark's own skills, a source's name.
+A store's name alone (mdm, silver) is a business word. The names are read from the platform's own declarations,
+so this holds none.
 
-    names_in_skills.py            every skill file; exit 1 when one names a table
+    names_in_skills.py            every skill file; exit 1 when one hardcodes something
     names_in_skills.py --hook     the file a repo hook names on standard input; exit 2 tells the agent
 """
 from __future__ import annotations
@@ -25,6 +27,10 @@ COLUMNS = {"arks/**/silver-*.yaml": r"(?m)^- name: *(\w+)",
            "bezalel/**/*.py": r'\bColumn\(\s*"(\w+)"'}
 SKILLS = ("skills/", "arks/*/skills/")
 KINDS = {".md", ".py", ".sh"}
+VIEWS = {"bezalel/**/*.sql": r"(?i)CREATE (?:OR REPLACE )?VIEW (?:\w+\.)?(\w+)"}
+SCHEMAS = "bezalel/database_connections.py"  # its SCHEMA_STORES line names the platform's schemas
+NUMBER = "three|four|five|six|seven|eight|nine|ten|eleven|twelve|nineteen|twenty|[3-9]|[1-9][0-9]+"
+COUNT = re.compile(rf"(?i)(?<![\w.-])(?:{NUMBER}) (?:[a-z-]+ )?(?:schemas|stores|databases|line items|code sets)(?![\w-])")
 IMPORT = re.compile(r"\s*(from [\w.]+ )?import ")  # a Python name, never a table
 
 
@@ -42,16 +48,38 @@ def skill_files(root: Path = ROOT) -> list[Path]:
                   if path.suffix in KINDS and path.is_file())
 
 
+def _any(names: set[str]) -> str:
+    return "|".join(sorted(map(re.escape, names), key=len, reverse=True)) or r"(?!)"
+
+
+def _schemas(root: Path) -> set[str]:
+    path = root / SCHEMAS
+    held = re.search(r"(?m)^SCHEMA_STORES = \{(.*)\}", path.read_text(encoding="utf-8")) if path.is_file() else None
+    return set(re.findall(r'"(\w+)": *"', held.group(1))) if held else set()
+
+
 def named(paths: list[Path], root: Path = ROOT) -> list[str]:
-    """"file:line: name" for each table a skill file spells out."""
+    """"file:line: what" for each thing a skill file hardcodes."""
     names = table_names(root)
     if not names:
         raise RuntimeError("No table is declared under " + str(root))
-    wanted = re.compile(r"(?<![\w-])(" + "|".join(sorted(names, key=len, reverse=True)) + r")(?![\w(])")
-    return [f"{path.relative_to(root)}:{number}: {found}"
-            for path in paths
-            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-            for found in ([] if IMPORT.match(line) else wanted.findall(line))]
+    qualified = _declared(root, TABLES) | _declared(root, VIEWS)
+    plain = re.compile(rf"(?<![\w-])(?:{_any(names)})(?![\w(])")
+    with_schema = re.compile(rf"(?<![\w.-])(?:{_any(_schemas(root))})\.(?:{_any(qualified)})(?![\w(.])")
+    sources = {path.name for path in root.glob("arks/*/sources/*") if path.is_dir() and "." in path.name}
+    source = re.compile(rf"(?<![\w-])(?:{_any(sources)})(?![\w-])")
+    found = []
+    for path in paths:
+        ark_skill = path.relative_to(root).parts[0] == "arks"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if IMPORT.match(line):
+                continue
+            qualified_here = with_schema.findall(line)
+            rest = with_schema.sub(" ", line)
+            for each in (*qualified_here, *plain.findall(rest), *COUNT.findall(rest),
+                         *([] if ark_skill else source.findall(rest))):
+                found.append(f"{path.relative_to(root)}:{number}: {each}")
+    return found
 
 
 def main(argv: list[str]) -> int:
@@ -65,7 +93,7 @@ def main(argv: list[str]) -> int:
     else:
         found = named(skill_files())
     if found:
-        print("A skill names no table; point at the file or command that holds it:\n" + "\n".join(found),
+        print("A skill hardcodes nothing the platform declares; point at the file or command that holds it:\n" + "\n".join(found),
               file=sys.stderr)
     return (2 if hook else 1) if found else 0
 

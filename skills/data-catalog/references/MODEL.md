@@ -31,7 +31,7 @@ Do not create a physical asset twice just to place it under two browse headings.
 A data product exists only when configuration names the package, its purpose
 and the assets it contains. An owner is a separate fact. Do not invent one.
 
-Fundamental analytics is that package. The rules name three silver tables and
+Fundamental analytics is that package. The rules name its silver tables and
 the measure definitions: one holds every filed figure, one holds the standard
 line items for a fiscal year, and one holds one fundamental measure for a
 subject, a fiscal year and a window. The measure list is that source's
@@ -39,9 +39,9 @@ measures file, version `measures-2026-10-29.first-build`: margins, leverage
 and per-share ratios, returns on the average balance and on the beginning
 balance, and CAGR over 1, 3, 5 and 10 years. It belongs to the subject those
 tables are already members of. It is not a new subject. The local catalog
-already holds those three tables. The operator named three native packages: the mastered legal entity and the
+already holds those tables. The operator named three native packages: the mastered legal entity and the
 datasets that fill it, the mastered instrument and the datasets that fill it
-plus its registered listing, and the three prepared tables of filed figures,
+plus its registered listing, and the prepared tables of filed figures,
 line items, and fundamental measures. Each package takes that subject's
 domain. A mastered package's input ports are the datasets that fill it. The
 fundamental-measures package's input ports are the filed figures and the line

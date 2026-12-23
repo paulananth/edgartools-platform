@@ -178,8 +178,8 @@ standalone.
 
 A source's provider, authoritative page, cadence and access rules are shown on the source's pipeline service and its
 pipelines, read from the source folder's provider file (`sources/providers.yaml`), which copies settled facts from the
-provider registry in the [data-operations](../data-operations/PROVIDERS.md) skill. Edit the registry row and the entry together: a test fails when an entry has no row or names a page the
-registry lacks, but it cannot compare their wording. A fact the registry marks unverified is never written to the catalog.
+ark's rows of the [data-operations](../data-operations/PROVIDERS.md) provider registry. Edit the row and the entry together:
+nothing compares them. A fact the registry marks unverified is never written to the catalog.
 
 ### Trace a source and domain through the pipeline
 
@@ -209,7 +209,7 @@ domains, and one domain can receive data from several sources.
    specification to its target table and link keys. Join these with the
    Bookkeeping steps that produce/register the output. Keep MDM masters,
    RDM reference data and Silver transaction/prepared data as distinct store
-   paths; do not imply that every record passes through all three stores.
+   paths; do not imply that every record passes through every one of those stores.
 5. Cross-check the catalog plan for emitted assets, pipeline definitions
    and dataset/field lineage, then use read-only catalog check/readback for
    what the destination actually contains. The plan is configuration evidence;

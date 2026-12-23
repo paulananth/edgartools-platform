@@ -1255,8 +1255,7 @@ The sources this repository reads today, and where each rule above is applied.
   `combine-name-count-captured.yaml`.
 - The installed object-records trial assembles the two raw Person fixture records
   and verifies them through preparation and the actual Person MDM contract.
-- Name Matching keys: `sec.company/name-key.yaml` and
-  `gleif/name-key.yaml` keep legal forms and unify their spelling; the SEC recipe
+- Name Matching keys: each source's `name-key.yaml` (SEC company, GLEIF) keep legal forms and unify their spelling; the SEC recipe
   removes the trailing state suffix before normalizing.
 - All 309 SEC place codes and their lowercase and whitespace variants are
   compared to the retained jurisdiction converter.
@@ -1270,7 +1269,7 @@ The sources this repository reads today, and where each rule above is applied.
 
 ### The SEC Company main document
 
-`sources/sec.company/source.yaml` declares a generic
+The SEC company source's `source.yaml` declares a generic
 `source.read` block for its main submissions document. It emits `company`,
 `filings` and `addresses` tables. Company fields retain their captured types;
 filings use the qualified parallel-array, date, numeric and first-N rules;
@@ -1287,8 +1286,8 @@ observation time: the acquisition/Name Matching provenance gates must prove thos
 Join the resulting tables with a declared `source.combine` contract, then use
 `mdm.prepare` to write immutable input batches. The read block alone is neither a source activation nor complete mastering.
 
-For a captured continuation page, use the packaged
-`sources/sec.company/pagination.yaml` contract. It reads
+For a captured continuation page, use the source's packaged
+`pagination.yaml` contract. It reads
 column arrays at the raw page root and emits all eighteen filing fields;
 it has no recent-limit context. Bind `cik`, `sync_run_id`, `raw_object_id`
 and `load_mode` to the page receipt. `raw_object_id` retains the caller's
@@ -1353,7 +1352,7 @@ An empty key list still validates document shape and assertions.
 
 ## Examples: configured preparation caller
 
-`mdm prepare-capture --source sec.company` writes the input manifest of the Company source's
+`mdm prepare-capture --source <source>` writes the input manifest of the Company source's
 `mastering` target (the generic planner), and `rules run --target mastering`
 runs it: registered workers read the receipt-bound raw capture's main
 documents through `name-count-main.yaml` (each row's bronze origin from the

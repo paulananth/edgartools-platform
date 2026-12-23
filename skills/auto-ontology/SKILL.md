@@ -51,7 +51,7 @@ catalog database list to match that list exactly. Provisioning takes back what t
 longer names, so a store dropped from the list stops being readable at the next sync.
 
 The operator has authorized stored-value sampling and NVIDIA inference for
-these three stores. Apply that standing authorization on subsequent syncs.
+these stores. Apply that standing authorization on subsequent syncs.
 Keep generated concepts as proposals until reviewed.
 
 Use one SELECT-only source login for the database, holding CONNECT and SELECT on every relation of each store (a schema) its source names
@@ -278,7 +278,7 @@ size. Such vectors prove the writes, never the search. When done, `down -v`, the
 
 ## Verify and hand off
 
-Read back AutoOntology's source inventory, semantic model, relationships, and readiness through the selected release's supported API/MCP/UI. Test one positive and one unsupported question with invented or specifically approved data; inspect generated SQL and returned rows before presenting a claim. Confirm the three platform stores remain unchanged and that AutoOntology has no write grants. Record the exact release, target, source scopes, verification outcomes, and any unsupported mappings without logging credentials or real record values.
+Read back AutoOntology's source inventory, semantic model, relationships, and readiness through the selected release's supported API/MCP/UI. Test one positive and one unsupported question with invented or specifically approved data; inspect generated SQL and returned rows before presenting a claim. Confirm the platform stores remain unchanged and that AutoOntology has no write grants. Record the exact release, target, source scopes, verification outcomes, and any unsupported mappings without logging credentials or real record values.
 
 For HTTP query qualification, use the authenticated Next.js gateway's
 `POST /api/chat/completions` SSE stream, consume through `[DONE]`, and compare

@@ -74,7 +74,7 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 ## Standard line items (decided)
 
-- **Nineteen groups, 23 line items** (current assets and liabilities, pretax
+- **The line items** (current assets and liabilities, pretax
   income and income tax, and dividends paid, buybacks and dividends per share
   are each their own), as research 01 section 6 lists them
   (`.scratch/company-financials/research/01-measures-and-concepts.md`). Each is
@@ -230,7 +230,7 @@ filed fact table gives one row per filed fact through the engine's generic `nest
 - **Reporting currency with its ISO code beside each figure**; never convert. A measure whose
   inputs mix currencies is null with the reason "mixed currencies". USD
   conversion needs an exchange-rate source: a new provider, its own ticket.
-- **IFRS mapped into the same 19 line items**: an ordered `ifrs-full` list beside each `us-gaap` list in
+- **IFRS mapped into the same line items**: an ordered `ifrs-full` list beside each `us-gaap` list in
   the rules YAML; a filer is read from the taxonomy it files in. The lists are
   research 04: IFRS taxonomy
   elements, first present wins; operating income empty where a filer presents
@@ -247,7 +247,7 @@ filed fact table gives one row per filed fact through the engine's generic `nest
 
 ## Silver tables and their review (decided)
 
-- **Five tables**: the filed fact table (every filed fact, append, keyed on the
+- **The tables**: the filed fact table (every filed fact, append, keyed on the
   measured eight columns), the line item table and the measure table (each built
   by its spec's build), each with an input table built from the same steps
   (the line item input table, the measure input table), one row per term or figure

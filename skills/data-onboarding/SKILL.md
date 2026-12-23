@@ -452,12 +452,11 @@ These name today's sources only as examples; nothing above depends on them.
 - **Provider requests:** none without the operator's permission for that request. For an SEC feed, use its
   existing contract and comments, `docs/specs/`, and the published code sets.
 - **Names:** GLEIF is one folder, `gleif`, for three files, with codes
-  `gleif.level1.v1` and `gleif.relationships.v1`. SEC submissions feed
-  Company (`sec.company`); Person from the same files is
-  `sec.submissions.person` and `sec.submissions.person.v1`.
+  `gleif.level1.v1` and `gleif.relationships.v1`. One provider file that feeds two kinds is two
+  sources, each with its own folder and code under `sources/`.
 - **A record key's order:** GLEIF relationships: start, end, type.
 - **Fields:** Company's are its contract reading's `fields` column
-  (`sources/sec.company/source.yaml`, and the Fields sheet
+  (`sources/<source>/source.yaml`, and the Fields sheet
   of its `MAPPING.xlsx`); Person has none in code, so
   its consumer spec (`docs/specs/person/consumer.md`, "The Person
   projection") holds them. A list-shaped field: Person's `name_variants[]`.
@@ -465,15 +464,15 @@ These name today's sources only as examples; nothing above depends on them.
 - **Classification:** SEC types people and firms alike as `other`; the SEC
   Company contract names its rule under `adapter.classification`; a
   `company` verdict in a Person rule is deferred with `probable_kind`
-  (in `sources/sec.company/merge.yaml`). `person-cik` on `cik` is shaped like
+  (in the source's `merge.yaml`). `person-cik` on `cik` is shaped like
   `company-cik`. SEC submissions carry no effective date, so Company sets
   `allow_unknown_effective`.
-- **A mastering target to copy:** `sources/sec.submissions.person/source.yaml`,
+- **A mastering target to copy:** an existing Person source's `source.yaml`,
   `bookkeeping.targets.mastering` (read, prepare, merge, with the target's
   grain and each step's input).
 - **Platform facts the SEC Company chain needs:** its code reads the
   switched-on `sec-company-candidate` from the policy when it loads; its
-  preparation (`bezalel mdm prepare-capture --source sec.company`) reads the
+  preparation (`bezalel mdm prepare-capture --source <source>`) reads the
   main documents and the exchange catalog; no file is needed (the waterfall pass pairs the stored
   Companies with GLEIF after the load).
 - **Source checks in code:** for Company,

@@ -13,7 +13,10 @@ copies them instead: `bezalel skill install`. On Windows, `skills\install.ps1` i
 prerequisites, the command line and the skills in one run.
 
 **A skill hardcodes nothing** (operator, 2026-12-23): it names no table, schema, list or count. Its text points at the
-file or command that holds the name, and its scripts call the platform for what they read.
+file or command that holds the name, and its scripts call the platform for what they read. A check
+(`data-platform/scripts/names_in_skills.py`) finds a declared table, with its schema or alone, a count of schemas, stores,
+databases, line items or code sets, and a source's name outside an ark's own skills. A store's name (mdm, silver) is a
+business word. Lists, and any other count, are for the review to catch.
 
 ## Lifecycle role map
 

@@ -10,9 +10,8 @@ Examples.
 configure it through
 [Connection URLs and environment](../data-platform/SKILL.md#connection-urls-and-environment).
 The PostgreSQL control schema has exactly
-five tables (`bezalel/bookkeeping/clean/migrations/schema.sql`): runs, work items, resource leases, run
-progress and the journal outbox. Migration checksums live in a schema comment, so they do
-not add a sixth control table. No old history or checkpoints are imported.
+only the tables of `bezalel/bookkeeping/clean/migrations/schema.sql`. Migration checksums live in a schema comment, so they do
+not add a control table. No old history or checkpoints are imported.
 
 Runtime may read the tables and execute bounded control functions. It may
 not change tables directly, create schema objects, or compact records.
@@ -364,7 +363,7 @@ the same control contract; an unseen source runs without registry edits.
 
 The canonical local PostgreSQL instance was provisioned with empty
 `bookkeeping` and `rules` stores, restricted runtime logins, and NOLOGIN
-owners. Its control schema has five tables and zero runs; Rules has zero
+owners. Its control schema has its tables and zero runs; Rules has zero
 versions. Acceptance fixtures use separate disposable containers, not these
 stores. No AWS state, old Bookkeeping data or active Rules versions were changed.
 

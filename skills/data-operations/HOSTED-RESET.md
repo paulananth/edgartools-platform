@@ -4,12 +4,12 @@ Use this page to empty the hosted MDM, RDM, Silver, Bookkeeping and Change
 Journal stores and rebuild them from source before a full load. It never
 touches the instance, the `data`, `control` and `config` databases, Rules,
 roles, captures, local run files, or the Snowflake mirror and its target.
-"Clear hosted Postgres" means exactly this: the five schemas, never the
-databases or the instance.
+"Clear hosted Postgres" means exactly this: the store schemas that
+`infra/scripts/reset-hosted-tables.py` lists, never the databases or the instance.
 
 | | Items |
 | --- | --- |
-| Dropped | The five store schemas and their objects, one reviewed checklist each |
+| Dropped | The store schemas it lists and their objects, one reviewed checklist each |
 | Rebuilt from source | The same schemas and tables, grants, Silver outputs, published RDM codes |
 | Kept; never renamed, retired or replaced | Instance, the `data`, `control` and `config` databases, Rules, roles and logins, captures, local run files, mirror `edgartools_mirror`, its target, its CDC slot and publication |
 
@@ -19,7 +19,7 @@ Reset drops. Initialization creates. Neither starts a load.
 
 | Action | Needs the operator's words |
 | --- | --- |
-| Dropping the five schemas | Yes: the exact words in step 3, for the checklists and digests shown |
+| Dropping those schemas | Yes: the exact words in step 3, for the checklists and digests shown |
 | Waiving MDM, Silver or RDM backups, or the rehearsal | Yes: written, stated in the report with the approval |
 | Applying the add-only rebind, or adding mirror tables | Yes: the checklist shown (with its digest, for the rebind) |
 | Suspend, resume, restart and refresh inside an approved reset | No |

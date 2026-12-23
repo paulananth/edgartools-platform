@@ -206,7 +206,7 @@ Assets are a separate assignment. Read product membership with
 to more than one real product. "Data Product Domain Validation" stays enabled:
 a product on an asset must match that asset's domains. Do not disable it to
 force a product onto an asset in another domain. Do not invent owners. The
-fundamental analytics package in the data-catalog model is already three tables
+fundamental analytics package in the data-catalog model is already a set of tables
 of that subject, not one of these native objects.
 
 ## Glossary, classification and [consumer exposure tags](references/EXPOSURE-TAGS.md)

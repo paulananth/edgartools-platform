@@ -352,7 +352,7 @@ still needs the operator's approval.
 
 ### The SEC Company preparation blueprint
 
-Use the bundled `sources/sec.company/combine.yaml` with source extracts
+Use the SEC company source's bundled `combine.yaml` with source extracts
 from the bundled main `source.yaml`, `pagination.yaml` and `catalog.yaml`.
 The four source-extract names are `main`, `pages`, `catalog_exchange` and
 `catalog_tickers`. Preserve every input's independently verified source-extract
