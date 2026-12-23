@@ -13,6 +13,7 @@ STUBS = {
     "caffeinate": ":",
     "docker": '''echo "docker $* bundles=$(find "$MANIFESTS_AT" -name "bundle-*" | wc -l | tr -d ' ')" >> "$CALLS"
 case "$*" in
+  *"-e LOAD_LIMITS "*"-v $LOGS:$LOGS:ro "*--lane-count*) grep -oE '"lanes": [0-9]+' "$LOAD_LIMITS" | grep -oE '[0-9]+' || echo 1 ;;
   *--lane-count*) echo 1 ;;
   "image ls"*) echo old:loader-sha-1; echo new:loader-sha-2 ;;
   "image rm new:loader-sha-2") echo "in use" >&2; exit 1 ;;
@@ -71,6 +72,14 @@ def test_a_load_that_fails_keeps_every_file_to_resume(tmp_path):
 def test_a_prerequisite_check_removes_nothing(tmp_path):
     done, kept, calls = load(tmp_path, "--prerequisites", "ward")
     assert done.returncode == 0 and kept and not any("image rm" in call for call in calls)
+
+
+def test_a_load_starts_the_lanes_its_limits_state(tmp_path):
+    """The container that counts the lanes sees the limits only when it is given them and the folder that holds them."""
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs/limits.json").write_text('{"lanes": 16}')
+    done, _, _ = load(tmp_path, "ward")
+    assert "16 lanes at once" in done.stdout, done.stdout + done.stderr
 
 
 def test_stopped_bundles_are_not_judged_while_a_load_runs(monkeypatch, capsys):
