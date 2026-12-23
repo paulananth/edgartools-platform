@@ -15,13 +15,14 @@ It holds **one model for a database**, and every question searches all of it. A 
 |---|---|---|
 | The domain's tables; a master view or reference view is in every domain that uses it, and no engine table is in any ([the context layer is reality](../auto-ontology/SKILL.md#source-scope-and-repeatable-sync)) | A zone, which only groups tables for browsing: it limits neither a question nor a person | No |
 | Metrics | A SQL attribute on the term of the metric's table | Yes |
-| Instructions, and a worked query that names masters and codes | A custom analysis | Yes |
+| A worked query that names masters and codes | A custom analysis | Cut short, with its description ([auto-ontology](../auto-ontology/SKILL.md#lessons)) |
 | Primary keys and joins | One set for the model, shared by every view | Yes |
-| What every answer keeps, whatever its domain (the model's `ai_context` instructions) | One organization instruction | Yes: put into every question's prompt |
+| What every answer keeps (the model's `ai_context` instructions), and each domain's instructions | One organization instruction | Yes, whole: put into every question's prompt |
 
-A worked query and a metric reach a question only when its search finds them near the question; an organization instruction reaches
-every question. So a rule every domain keeps is in the model's instructions, and a domain's own rule is in its
-instructions.
+A worked query and a metric reach a question only when its search finds them near the question, and then cut short; the organization
+instruction reaches every question whole. So the script writes the model's instructions and every domain's into it, each domain's
+under its name. Every question pays for its length: keep a rule to what makes an answer wrong. When a rule changes no answer, first
+read in the application's code how much of it the model is shown.
 
 So a domain's rules go in its instructions and metrics, never in the hope that its zone keeps another domain out.
 
@@ -47,12 +48,31 @@ Each ark's part of `destination/ontology/semantic-views.yaml` is one [Apache Oss
 
 | Ossie place | Write |
 |---|---|
-| The model's `ai_context.instructions` | What every answer keeps, whatever its domain |
+| The model's `ai_context.instructions` | What every answer keeps, whatever its domain, as a [numbered list](#write-the-instructions-as-a-numbered-list) |
 | A dataset whose `source` is a query, named for the domain | The domain's worked query: one business question in `ai_context.examples`, its full query (with the MDM and RDM lookups the domain needs) as the `source`, the domain in `description`, and in `ai_context.instructions` what makes an answer wrong: which filter comes before a sum, each figure's unit and currency as its spec gives them, what a code value means, what may repeat. The domain's tables are the ones its SQL names |
 | A `metrics` entry of a table's dataset (`source: {kind: table, identifier: [schema, table]}`) | A name no other metric uses, a description that names the filters it needs, the aggregate as `expression.sql`, and the domain as its one `extended_metadata.group_labels`. Keep the [additivity](../data-modeling/DIMENSIONAL.md#additivity-declare-it-for-every-measure): never sum a ratio, nor a balance over time |
 | `relationships` | A join between two silver tables that no spec declares as parent and child |
 
-Write standard SQL on the silver, MDM and RDM tables. Use only Certified silver tables, and never a masked column: AutoOntology returns the SQL to its readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
+Write standard SQL on the silver, MDM and RDM tables. Use only Certified silver tables, and never a masked column's value: a query may join or group on it, and selects none, since AutoOntology returns the SQL and its rows to readers. Run each statement as the catalog reader before declaring it, and read the result as a person in that business would.
+
+## Write the instructions as a numbered list
+
+Every question pays for the organization instruction, so it is token-efficient Markdown, numbered 1, 1.1, 1.1.1:
+
+```
+1 Every answer
+1.1 Show names, never identifiers
+1.1.1 code: its label from the code set's reference view
+2 Company fundamentals
+2.1 Measure: filter one measure and fiscal_year; never sum it
+```
+
+- **The script numbers.** Declare a literal block (`|-`) of `- rule` lines, each with `  - detail` lines under it; section 1 is the
+  model's, then one section for each domain. A line that is neither is refused. Never type a number: one rule added would move the rest.
+- **One rule a line, one idea a rule.** Lead with the subject, then the filter, column or value to use. Drop articles, reasons and
+  politeness; keep the exact table, column and code.
+- **A detail only narrows its rule.** A third idea is a rule of its own; there is no fourth level.
+- **State a rule once:** in section 1 when two domains need it, else in its domain.
 
 ## Put it in, and check it
 

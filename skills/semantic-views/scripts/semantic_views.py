@@ -180,7 +180,7 @@ def wanted_views(views, held, terms):
         if gone := [".".join(pair) for pair in named if pair not in held]:
             raise SystemExit(f"{domain}: AutoOntology holds no {', '.join(gone)}")
         zones[title(domain)] = {"name": title(domain), "description": view["description"], "color": COLOR, "items": [held[pair][0] for pair in named]}
-        analyses[view["question"]] = {"name": view["question"], "description": f"{title(domain)}: {view['instructions']}", "sql": view["sql"]}
+        analyses[view["question"]] = {"name": view["question"], "description": f"{title(domain)}: {view['description']}", "sql": view["sql"]}
         for name, metric in view["metrics"].items():
             if name in metrics:
                 raise SystemExit(f"Two views name a metric {name}")
@@ -236,12 +236,34 @@ RULES = "Rules every answer keeps:"
 PROMPTS = "/api/custom-prompts"
 
 
+def rules_of(model):
+    """The text of the one organization instruction: numbered lines, the rules every answer keeps as section 1 and each domain's own after.
+    A declared list's line is `- rule` (1.1), or `  - detail` under it (1.1.1); one line alone is one rule. AutoOntology shows a question
+    only the first 160 characters of a worked query's description, and an organization instruction whole."""
+    sections = [("every_answer", "\n".join(model["semantic_rules"])), *((domain, view["instructions"]) for domain, view in model["semantic_views"].items())]
+    lines = []
+    for number, (name, text) in enumerate([each for each in sections if each[1].strip()], 1):
+        lines.append(f"{number} {title(name)}")
+        given = text.rstrip().split("\n")
+        rule = detail = 0
+        for line in given if len(given) > 1 or given[0].lstrip().startswith("- ") else [f"- {given[0]}"]:
+            if line.startswith("- "):
+                rule, detail = rule + 1, 0
+                lines.append(f"{number}.{rule} {line[2:]}")
+            elif line.startswith("  - ") and rule:
+                detail += 1
+                lines.append(f"{number}.{rule}.{detail} {line[4:]}")
+            else:
+                sys.exit(f"{name}: {line.strip()!r} is no rule of the list")
+    return "\n".join(lines)
+
+
 def instruction(rules, held):
     """[(the route to send it to, its text)] that leaves one organization instruction holding the rules every view keeps, as declared:
     the first of ours is changed or made, any other of ours emptied, and ours emptied when no rule is declared. AutoOntology puts every
     organization instruction into each question's prompt, an empty one left out; another's is left alone."""
     ours = [prompt for prompt in held if prompt["content"].startswith(RULES)]
-    text = "\n\n".join([RULES, *rules]) if rules else ""
+    text = f"{RULES}\n\n{rules}" if rules else ""
     wanted = [text, *[""] * (len(ours) - 1)] if ours else [text] if text else []
     routes = [f"{PROMPTS}/{prompt['id']}" for prompt in ours] or [PROMPTS]
     return [(route, body) for route, body, prompt in zip(routes, wanted, ours or [None]) if prompt is None or prompt["content"] != body]
@@ -446,7 +468,7 @@ def main(argv=None):
                 cursor.execute("SELECT id, content FROM frontend.prompts")
                 prompts = [{"id": one, "content": content or ""} for one, content in cursor.fetchall()]
                 have = present(cursor)
-                return lacking(held, enforced, joins), stale(wanted, have), instruction(model["semantic_rules"], prompts), undeclared(wanted, have)
+                return lacking(held, enforced, joins), stale(wanted, have), instruction(rules_of(model), prompts), undeclared(wanted, have)
 
         (new_keys, new_links, absent), bodies, rules, gone = state()
         if args.command == "apply":

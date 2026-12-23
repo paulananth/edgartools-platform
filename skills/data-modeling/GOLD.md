@@ -200,7 +200,14 @@ name and its identifiers, a masked identifier shown masked. It never reads the m
 dimensions are built once, database neutral, through the layer that compiles for every store; nothing is written for one
 database only (operator, 2026-12-21: "you cannot build anything for a particular db only like snowflake"). A code set that
 only classifies the engine's records, such as the kinds of master, has no view for such a reader: the master views are named
-by it already.
+by it already. Settle these before writing one:
+
+- **Count how many identifiers of each kind a master holds.** Where one holds several, a column with one of them (the smallest) loses every
+  fact filed under the others, with no error. Such an identifier needs a row for each value.
+- **Find a master through its surviving id**, or the identifiers of a merged record are lost.
+- **Read one kind of identifier by a filter, never by grouping them all**: a grouped view is worked out whole for every question.
+- **A masked identifier cannot be joined on.** Where a source's rows carry only that, a link view gives each row's own key and the master's id.
+- **Leave out the unknown and not-applicable members**: a reader that writes its own queries counts them as real.
 
 **KISS in shapes:** the fewest objects that answer the questions. One fact view per silver grain; one base view of the
 masters with a thin view per kind on it; one view per published code set; one date dimension. No surrogate keys (the

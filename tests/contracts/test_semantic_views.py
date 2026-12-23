@@ -152,6 +152,22 @@ def test_two_arks_are_two_models_and_a_domain_both_name_is_refused(tmp_path):
         views.declared(tmp_path / "semantic-views.yaml")
 
 
+def test_each_domains_instructions_reach_every_question_whole():
+    """AutoOntology shows a worked query's description cut to 160 characters, and an organization instruction whole."""
+    long = "Filter one night" + ", or one ward" * 20
+    model = {"semantic_rules": ["- Count a bed once\n  - by its number\n  - never by its ward\n- Name a ward by its sign"],
+             "semantic_views": {"ward_stays": {"instructions": long}, "bed_costs": {"instructions": "- Never add currencies"}}}
+    assert views.rules_of(model) == "\n".join([
+        "1 Every answer", "1.1 Count a bed once", "1.1.1 by its number", "1.1.2 never by its ward", "1.2 Name a ward by its sign",
+        "2 Ward stays", f"2.1 {long}", "3 Bed costs", "3.1 Never add currencies"])
+
+
+@pytest.mark.parametrize("text", ["  - by its number", "- Count a bed once\n    - by its number", "- Count a bed once\nby its number"])
+def test_a_rule_that_is_no_line_of_the_list_is_refused(text):
+    with pytest.raises(SystemExit, match="bed_costs: .* is no rule of the list"):
+        views.rules_of({"semantic_rules": [], "semantic_views": {"bed_costs": {"instructions": text}}})
+
+
 def test_instructions_given_as_text_are_the_models_rule(tmp_path):
     (tmp_path / "semantic-views.wards.yaml").write_text(OSSIE.replace("ai_context: {instructions: Count a bed once.}", "ai_context: Count a bed once."))
     assert views.declared(tmp_path / "semantic-views.yaml")["semantic_rules"] == ["Count a bed once."]
@@ -168,7 +184,7 @@ def test_each_arks_semantic_model_is_a_valid_ossie_document():
 def test_a_view_is_a_zone_of_its_tables_a_worked_query_and_metrics_on_their_tables_term():
     zones, analyses, metrics = wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
     assert zones["Ward stays"]["items"] == ["t-bed", "t-visit"]
-    assert analyses["Which wards are full?"]["description"] == "Ward stays: Filter one night."
+    assert analyses["Which wards are full?"]["description"] == "Ward stays: Stays."
     assert metrics["beds"]["term_id"] == "term-bed"
     sent = views.stale(wanted, ({}, {}, {}))
     assert {kind: [one for one, _ in each] for kind, each in sent.items()} == {"zones": [None], "custom-analyses": [None], "sql-attributes": [None]}
@@ -179,23 +195,23 @@ def test_the_rules_every_view_keeps_are_one_organization_instruction_and_another
     wanted = "Rules every answer keeps:\n\nName a ward by its sign.\n\nCount a bed once."
     ours = {"id": uuid.UUID(int=2), "content": wanted}
     route = "/api/custom-prompts/00000000-0000-0000-0000-000000000002"
-    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs]) == [("/api/custom-prompts", wanted)]
-    assert views.instruction(["Name a ward by its sign.", "Count a bed once."], [theirs, ours]) == []
-    assert views.instruction(["Count a bed once."], [theirs, ours]) == [(route, "Rules every answer keeps:\n\nCount a bed once.")]
-    assert views.instruction([], [theirs]) == []
+    assert views.instruction("Name a ward by its sign.\n\nCount a bed once.", [theirs]) == [("/api/custom-prompts", wanted)]
+    assert views.instruction("Name a ward by its sign.\n\nCount a bed once.", [theirs, ours]) == []
+    assert views.instruction("Count a bed once.", [theirs, ours]) == [(route, "Rules every answer keeps:\n\nCount a bed once.")]
+    assert views.instruction("", [theirs]) == []
 
 
 def test_rules_taken_out_of_the_declaration_leave_no_instruction_and_a_second_of_ours_is_emptied():
     ours = {"id": uuid.UUID(int=2), "content": "Rules every answer keeps:\n\nCount a bed once."}
     again = {"id": uuid.UUID(int=3), "content": "Rules every answer keeps:\n\nCount a bed twice."}
-    assert views.instruction([], [ours]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000002", "")]
-    assert views.instruction(["Count a bed once."], [ours, again]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000003", "")]
+    assert views.instruction("", [ours]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000002", "")]
+    assert views.instruction("Count a bed once.", [ours, again]) == [("/api/custom-prompts/00000000-0000-0000-0000-000000000003", "")]
 
 
 def test_what_autoontology_holds_is_not_sent_again_and_a_changed_metric_replaces_its_own():
     wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
     held = ({"Ward stays": ("z", "Stays.", {"t-bed", "t-visit"})},
-            {"Which wards are full?": ("q", "Ward stays: Filter one night.", DECLARED["ward_stays"]["sql"])},
+            {"Which wards are full?": ("q", "Ward stays: Stays.", DECLARED["ward_stays"]["sql"])},
             {"beds": ("m", "Beds.", "SELECT COUNT(ward) FROM silver.bed", {"term-bed"})})
     sent = views.stale(wanted, held)
     assert (sent["zones"], sent["custom-analyses"], [one for one, _ in sent["sql-attributes"]]) == ([], [], ["m"])
@@ -385,7 +401,7 @@ def test_a_refused_import_names_what_autoontology_holds_or_only_its_status_and_t
 
 def test_a_worked_query_of_ours_no_longer_declared_is_removed_and_anothers_is_left_alone():
     wanted = views.wanted_views(DECLARED, TABLES, {"t-bed": "term-bed"})
-    held = ({}, {"Which wards are full?": ("q", "Ward stays: Filter one night.", DECLARED["ward_stays"]["sql"]),
-                 "Which ward was full last night?": ("old", "Ward stays: Filter one night.", "SELECT 1"),
+    held = ({}, {"Which wards are full?": ("q", "Ward stays: Stays.", DECLARED["ward_stays"]["sql"]),
+                 "Which ward was full last night?": ("old", "Ward stays: Stays.", "SELECT 1"),
                  "Which nurse is on call?": ("theirs", "Rotas: who works when.", "SELECT 2")}, {})
     assert views.undeclared(wanted, held) == ["old"]

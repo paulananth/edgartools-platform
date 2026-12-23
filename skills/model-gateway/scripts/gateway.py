@@ -80,6 +80,8 @@ def init(args: argparse.Namespace) -> None:
     for key in KEYS.values():
         if key in env and not env[key]:
             print(f"SET: {key} in {ENV}, in your own terminal")
+    if GATEWAY.running():
+        print("RESTART: the running gateway refuses a model it did not start with: `stop`, `up`, `check`")
     if args.app_env:
         wire(Path(args.app_env).expanduser(), roles, env["LITELLM_MASTER_KEY"], args.endpoint)
 

@@ -32,6 +32,7 @@ import sqlalchemy as sa
 
 SKILLS = Path(__file__).resolve().parents[2]
 CLOSE = Decimal("0.001")  # an answer may round
+MIDNIGHT = re.compile(r"[T ]00:00:00(?:\.0+)?(?:Z|\+00:00)?$")
 DENIED = re.compile(r"\b(?:not|no|nothing|never|none)(?: is| are| a)? $", re.IGNORECASE)
 AMOUNT = re.compile(r"[$€£] ?\d|\d[\d.,]* ?(?:%|(?:thousand|million|billion|trillion|percent|dollars?|euros?|pounds?|usd|eur|gbp)\b)", re.IGNORECASE)
 
@@ -60,9 +61,12 @@ def rounded(whole, held):
 
 
 def same(one, other):
-    """Whether the answer's value is the store's: a count is exact, a whole amount may be rounded, a measure is within CLOSE."""
+    """Whether the answer's value is the store's: a count is exact, a whole amount may be rounded, a measure is within CLOSE,
+    a day may carry midnight."""
     if one is None or other is None:
         return one is other
+    if isinstance(one, date):
+        return MIDNIGHT.sub("", str(other).strip()) == MIDNIGHT.sub("", str(one))
     try:
         left, right = Decimal(str(one)), Decimal(str(other))
         if isinstance(one, int):
@@ -82,6 +86,7 @@ def paired(wanted, rows):
 
 def admits(text, says):
     """Whether the text holds one of these words, not denied: "not partial" admits nothing."""
+    text = text.replace("\u2019", "'")  # a model types either apostrophe
     return any(not DENIED.search(text[:found.start()]) for each in says for found in re.finditer(re.escape(each), text, re.IGNORECASE))
 
 
@@ -147,6 +152,12 @@ def declared_questions(path):
     from bezalel.rules import files
 
     return files.combined(path)["ontology_questions"]
+
+
+def missed(questions, run):
+    """The questions a saved run did not get right: a question worded since is one of them."""
+    right = {each["question"] for each in json.loads(run.read_text()) if each["verdict"] == "right"}
+    return [each for each in questions if each["question"] not in right]
 
 
 def expected(engine, question):
@@ -288,6 +299,7 @@ def main(argv=None):
     doing.add_argument("--ask", action="append", metavar="QUESTION", help="Ask this question and print the answer; repeat it for more")
     doing.add_argument("--out", type=Path, help="Grade the declared questions; a private folder for the answers")
     parser.add_argument("--only", default="", help="Ask only the questions that hold these words")
+    parser.add_argument("--missed", type=Path, metavar="RUN", help="Ask only what this saved run of every question did not get right")
     parser.add_argument("--at-once", type=int, default=3, help="Questions asked at the same time")
     parser.add_argument("--probe", action="store_true", help="With --out: ask data quality questions made from the stores' tables")
     parser.add_argument("--joins", action="store_true", help="With --probe: ask about the semantic model's joins instead")
@@ -339,8 +351,9 @@ def grades(site, feed, args):
         else:
             questions = [each for each in declared_questions(files.ROOT.parent / "destination/ontology/questions.yaml")
                          if args.only.casefold() in each["question"].casefold()]
+            questions = missed(questions, args.missed) if args.missed else questions
         if not questions:
-            sys.exit("No question holds those words")
+            sys.exit("No question to ask: none holds those words, or the run missed none")
         with concurrent.futures.ThreadPoolExecutor(args.at_once) as pool:
             results = list(pool.map(lambda each: graded(engine, site, feed.Refused, each), questions))
     except Exception as error:  # a driver's message can hold the address
