@@ -46,7 +46,7 @@ layers:
 # its master by a join on master_binding.
 #
 # MDM: its two final tables (bezalel/mastering/schema/postgresql.sql), which carry no comments,
-# so their definitions are here. The other mastering_* tables are working tables: source records,
+# so their definitions are here. The other mastering tables are working tables: source records,
 # reviews, decisions, lookups and progress.
 tables:
 - layer: silver

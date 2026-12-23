@@ -879,9 +879,12 @@ def test_pair_evidence_keys_and_waiter_release_roll_back_together_and_retry_comp
 def test_a_merge_keeps_its_file_in_memory_and_leaves_no_working_tables(database_factory):
     with opened(database_factory) as db:
         merge.merge_file(db, COMPANY, [record(SEC, "1", cik="0000000001"), record(GLEIF, "2", lei="INVENTEDLEI000000001")])
-        tables = {row[0] for row in db.rows(
-            "select table_name from information_schema.tables where table_name like 'mastering\\_%%'")}
-        assert not {name for name in tables if name.startswith("mastering_stage")}, sorted(tables)
+        schema = "current_schema()" if db.dialect == "postgresql" else "database()"
+        held = {name for (name,) in db.rows(
+            f"select table_name from information_schema.tables where table_schema={schema}")}
+        assert held - {"change_number"} == {"golden_record", "golden_record_identifier", "golden_record_role", "source_record",
+                                            "record_name_key", "steward_review", "match_decision", "merged_file",
+                                            "merged_file_source", "deferred_record", "withheld_identifier"}
         assert db.rows("select count(*) from source_record")[0][0] == 2
 
 
@@ -894,27 +897,3 @@ def test_postgresql_keeps_the_mastering_tables_in_the_mdm_schema_and_nothing_in_
         assert {"golden_record", "golden_record_identifier"} <= held("mdm")
         assert held("public") == set()
         assert db.rows("select current_schema()")[0][0] == "mdm"
-
-
-def test_installing_again_drops_a_mastering_table_no_code_reads_and_keeps_the_masters(database_factory):
-    with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
-        stores.install(owner, runtime_role=role)
-        db = open_store(runtime)
-        try:
-            merge.merge_file(db, COMPANY, [record(SEC, "1", cik="0000000017")])
-            before = masters(db)
-            db.commit()
-            where = f"{stores.SCHEMA}." if owner.dialect.name == "postgresql" else ""
-            with owner.begin() as conn:
-                for name in ("mastering_lookup", "mastering_lookup_progress"):
-                    conn.exec_driver_sql(f"create table if not exists {where}{name}(token char(64) primary key)")
-            stores.install(owner, runtime_role=role)
-            schema = "current_schema()" if owner.dialect.name == "postgresql" else "database()"
-            held = {name for (name,) in db.rows(f"select table_name from information_schema.tables where table_schema={schema}")}
-            assert not {"mastering_lookup", "mastering_lookup_progress"} & held and "golden_record" in held
-            assert masters(db) == before and len(before) == 1
-        finally:
-            db.rollback()
-            db.close()

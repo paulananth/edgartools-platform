@@ -105,7 +105,7 @@ with its file's row count; a difference is a lost row, never rounding.
 
 - A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
   and CIK, and its Company is found by the join on `master_binding`.
-- A country or currency list is a code set; the IPO filings table takes its forms as a list, and the report filings table takes the annual, quarterly and current report forms as one pattern.
+- A country or currency list is a code set; the IPO filings table takes its forms as a list, and the company filings table takes the annual, quarterly and current report forms as one pattern.
 
 ## Two targets: MDM and silver
 

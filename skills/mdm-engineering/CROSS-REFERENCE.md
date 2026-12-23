@@ -99,7 +99,7 @@ scope instead of inventing a mapping or silently omitting the check.
 - **A record waits or goes to review for a reason the stores keep.** `binding_required` is a record waiting for a master its rule has not
   yet reached; `conflicting_identifiers` is a record whose identifier reaches a master holding another value of a key its contract
   names (`yields_to`, `conflicts_with`). Both can be open on one record. A record held back by a classification rule is in
-  the held-back table with its reason, and in silver's set-aside table by identifier; a record in review is in neither.
+  the held-back table with its reason, and in silver's held-back identifier table by identifier; a record in review is in neither.
 - **Read the reason before declaring a share or blaming an identifier.** Count the stage records of the feed, their open reviews by reason,
   their bindings and the masters holding each of their identifiers (counts only, through the support reader: production support's
   skill names the login). Name the identifier by the namespace the review reads, not by the one that looks suspicious: a value kept as a

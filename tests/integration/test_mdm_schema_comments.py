@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from sqlalchemy import text
 
-from bezalel.mastering.store import WRITTEN
 from bezalel.mdm.store import migrate
 
-MASTERING = [*WRITTEN, "match_decision"]
+MASTERING = ["golden_record", "golden_record_identifier", "golden_record_role", "source_record", "record_name_key",
+             "steward_review", "match_decision", "merged_file", "merged_file_source", "deferred_record",
+             "withheld_identifier"]
 
 
 def _uncommented(conn) -> list[str]:

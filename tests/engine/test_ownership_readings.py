@@ -217,7 +217,7 @@ def test_an_issuer_cik_filed_without_its_zeros_keeps_ten_digits():
     assert filing_row("4", cik="1")["cik"] == "0000000001"
 
 
-def test_a_filing_row_has_every_column_of_the_report_filing_table():
+def test_a_filing_row_has_every_column_of_the_company_filing_table():
     spec = files.load(files.sources_root() / "sec.filing" / "silver-filing.yaml")
     assert set(filing_row("4")) == {column["name"] for column in spec["columns"]}
 

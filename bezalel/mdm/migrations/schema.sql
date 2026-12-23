@@ -22,4 +22,4 @@ COMMENT ON COLUMN mdm.applied_schema_file.checksum IS 'The sha256 of the file as
 COMMENT ON COLUMN mdm.applied_schema_file.installed_at IS 'When it was applied.';
 
 ALTER TABLE ONLY mdm.applied_schema_file
-    ADD CONSTRAINT migration_pkey PRIMARY KEY (name);
+    ADD CONSTRAINT applied_schema_file_pkey PRIMARY KEY (name);

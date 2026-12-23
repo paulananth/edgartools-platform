@@ -35,14 +35,33 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   - [x] The `ncen_`, `nport_` and `adv_` prefixes stay ("Keep them"); `table_spec` and `table_context` keep their names and move (ticket 26) (2026-12-23 11:56 ET)
   - [x] `rdm.level`, `mastering_master`, `mastering_deferred`, `mastering_withheld` and `mdm.migration` are `code_hierarchy_level`, `golden_record`, `deferred_record`, `withheld_identifier` and `applied_schema_file`; PostgreSQL and MySQL storage tests pass (2026-12-23 12:37 ET)
   - [x] MDM init drops no table, since no prefix marks a mastering table (2026-12-23 12:43 ET)
-  - [ ] Hosted: the owner renames these tables before any init with the new code, row counts equal before and after; the stored schema file checksums change with them
   - [x] `source_record`, `golden_record_identifier`, `golden_record_role`, `match_decision`, `record_name_key`, `merged_file`, `merged_file_source` and `change_number` (approved "Yes"); tests pass (2026-12-23 12:43 ET)
   - [x] `mastering_review` is `steward_review` (operator: "steward_review"); contract, PostgreSQL and MySQL tests pass (2026-12-23 12:53 ET)
   - [ ] "Kind" to "entity type" in columns, rule files and code: after the tables, its name list shown first ("After the tables")
-  - [ ] The hosted store changed for the two renamed tables, with no load running, from the merged commit (the plain rename of a table does not work: the store refuses a table with no registered spec):
-    - [ ] Register the new tables (`deploy-silver.sh`, deployer file) and deploy the new loader image in the same window
-    - [ ] Mirror: remove the two old tables and add the two new ones (an `alter` with removals, not `--add-only`); read it back
-    - [ ] Fill: `silver derive` for `stock_split` (rebuilds line items for every company); run `ncen-fund-security-silver` for `ncen_fund_security`
-    - [ ] Row counts equal, old against new; then remove the old tables, their spec rows and their queued change rows
-    - [ ] AutoOntology synced; the same on the shared local store
+  - [ ] The hosted store changed from the merged commit, in one window ("The hosted cutover" below)
+  - [x] Review (Standards, Spec, GoF, `risky-reviewer`): GoF leave it; Standards and Spec findings fixed or listed in the cutover (2026-12-23 13:00 ET)
 - [ ] Learning → skill
+
+## The hosted cutover
+
+One window, no load running, the new image deployed only at step 6. Rows stay where they are: every table is renamed
+in place by the owner, so nothing is loaded again. Loading a renamed `company_filing` instead would leave it empty,
+since the Change Journal already holds its files. The mirror list changes under the standing rule (operator,
+2026-10-17: "auto merge and not ask for approval"): the same rows under new names.
+
+- [ ] 1. Count rows of every table to be renamed or moved; back up; mirror: remove the old names
+- [ ] 2. As owner, silver: create `config` and `silver_change_journal`; move `table_spec`, drop `silver.table_context`;
+  rename `company_split`, `set_aside`, `report_filing`, `ncen_fund_security_item`, `fund_adviser_listed_17b` and `18b`
+  in place, with their indexes and constraints, their `table_spec` row (`table_name` and `spec->>'table'` together)
+  and queued change rows; move `changed_partition` to `silver_change_journal.pending_recalculation` the same way
+- [ ] 3. As owner, MDM: rename the tables, their indexes and constraints, and the sequence `mastering_number` to
+  `change_number` (a new one would start below the stored change numbers); then the stamp table to
+  `applied_schema_file`, its checksum last
+- [ ] 4. As owner, RDM: rename `level` to `code_hierarchy_level` with its constraints and trigger and the checksum on
+  schema `rdm`, or rebuild RDM from git again
+- [ ] 5. Provision (`provision_hosted_store.py --confirm`), then init of each store: each reports nothing to install
+- [ ] 6. Deploy the image; register every silver spec that changed
+- [ ] 7. Mirror: add the new names, read back, set `verified: true`
+- [ ] 8. Build Gold and drop the old views; row counts equal old against new
+- [ ] 9. AutoOntology synced, views applied; the shared local store the same
+
