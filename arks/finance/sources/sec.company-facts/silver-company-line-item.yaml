@@ -46,7 +46,7 @@ columns:
   type: DECIMAL(38,10)
   nullable: true
   definition: "The figure, exact; empty when no concept was filed. A share count or per-share figure is on the share basis of the latest filing, rounded to 10 places where a split ratio does not divide evenly."
-  source: "company_fact.reported_amount, or a computed sum or difference of them, adjusted by company_split"
+  source: "company_fact.reported_amount, or a computed sum or difference of them, adjusted by stock_split"
   sensitivity: none
 - name: unit
   type: VARCHAR
@@ -196,7 +196,7 @@ dq_checks:
     steward reads it against the report (consistency). The first and last year are not judged: a young company's first years
     are often this small. On the hosted store 727 of 1,609,071 figures fail.
 build:
-  reads: [company_fact, company_split]
+  reads: [company_fact, stock_split]
   partition: company_key
   values:
     period:
@@ -436,7 +436,7 @@ build:
   # factor of a copy filed before it.
   - name: split_ranked
     query:
-      from: {source: company_split, as: s}
+      from: {source: stock_split, as: s}
       columns:
       - company_key: s.company_key
       - filed: s.filed

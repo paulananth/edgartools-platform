@@ -114,7 +114,7 @@ def built(postgres, monkeypatch):
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
-        for name in ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml",
+        for name in ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml",
                      "silver-company-measure.yaml",
                      "silver-company-measure-input.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
@@ -282,7 +282,7 @@ def test_a_changed_ratio_changes_the_measure(postgres, monkeypatch, tmp_path):
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
-        for name in ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml"):
+        for name in ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         silver.register(owner, spec_file(folder / "silver-company-measure.yaml", None), runtime_role=RUNTIME)
         sink = PostgresSink(runtime)

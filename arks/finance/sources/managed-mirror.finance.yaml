@@ -43,7 +43,7 @@ tables:
 - layer: silver
   table: company_fact
 - layer: silver
-  table: company_split
+  table: stock_split
 - layer: silver
   table: company_line_item
 - layer: silver
@@ -157,7 +157,7 @@ tables:
 - layer: silver
   table: ncen_fund_rights_offering
 - layer: silver
-  table: ncen_fund_security_item
+  table: ncen_fund_security
 - layer: silver
   table: ncen_fund_security_lending
 - layer: silver

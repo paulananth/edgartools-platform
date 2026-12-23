@@ -111,7 +111,7 @@ def built(postgres, request):
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
         sink = PostgresSink(runtime)
-        for name in ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml",
+        for name in ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml",
                      "silver-company-line-item-input.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         land(sink, "company_fact", copy.deepcopy(FACTS))
@@ -219,7 +219,7 @@ def test_a_cover_page_count_is_its_own_annual_report_s(built):
 
 
 CHANGES = files.ROOT / "silver" / "silver-changed-partition.yaml"
-TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml",
+TABLES = ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml",
           "silver-company-line-item-input.yaml")
 
 
@@ -236,11 +236,11 @@ def _store(owner, runtime, facts, *, change_list: bool) -> dict:
 def _build(runtime, facts) -> dict:
     sink = PostgresSink(runtime)
     land(sink, "company_fact", copy.deepcopy(facts))
-    derived.run(runtime, None, sink, "company_split")
+    derived.run(runtime, None, sink, "stock_split")
     landed = derived.run(runtime, None, sink, "company_line_item", together=True)
     with runtime.connect() as conn:
         held = {name: sorted(tuple(r) for r in conn.execute(text(f"SELECT * FROM silver.{name}")))
-                for name in ("company_split", "company_line_item", "company_line_item_input")}
+                for name in ("stock_split", "company_line_item", "company_line_item_input")}
     return {"landed": landed, "held": held}
 
 
@@ -276,7 +276,7 @@ def test_a_changed_list_changes_the_chosen_concept(postgres, tmp_path):
     admin, _ = postgres
     with silver_database(admin) as (owner, runtime):
         silver.init(owner, runtime_role=RUNTIME)
-        for name in ("silver-company-fact.yaml", "silver-company-split.yaml"):
+        for name in ("silver-company-fact.yaml", "silver-stock-split.yaml"):
             silver.register(owner, spec_file(FOLDER / name, None), runtime_role=RUNTIME)
         silver.register(owner, spec_file(folder / "silver-company-line-item.yaml", None), runtime_role=RUNTIME)
         sink = PostgresSink(runtime)

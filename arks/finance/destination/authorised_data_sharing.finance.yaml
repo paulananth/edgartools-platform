@@ -108,10 +108,10 @@ tables:
   requirement: sources/sec.company-facts/silver-company-fact.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
-  table: company_split
+  table: stock_split
   scope: current
   grain: one row per company, filing and ratio
-  requirement: sources/sec.company-facts/silver-company-split.yaml
+  requirement: sources/sec.company-facts/silver-stock-split.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
   table: company_line_item
@@ -413,10 +413,10 @@ tables:
   grain: one row per rights offering of a fund
   requirement: sources/sec.ncen.fund/silver-ncen_fund_rights_offering.yaml
 - layer: silver
-  table: ncen_fund_security_item
+  table: ncen_fund_security
   scope: history
   grain: one row per security related item of a fund
-  requirement: sources/sec.ncen.fund/silver-ncen_fund_security_item.yaml
+  requirement: sources/sec.ncen.fund/silver-ncen_fund_security.yaml
 - layer: silver
   table: ncen_fund_security_lending
   scope: history

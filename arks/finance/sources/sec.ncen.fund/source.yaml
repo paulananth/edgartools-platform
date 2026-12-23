@@ -58,7 +58,7 @@ certified:
   - ncen_fund_pricing_service
   - ncen_fund_principal_transaction
   - ncen_fund_rights_offering
-  - ncen_fund_security_item
+  - ncen_fund_security
   - ncen_fund_security_lending
   - ncen_fund_servicing_agent
   - ncen_fund_transfer_agent
@@ -239,13 +239,13 @@ bookkeeping:
       extract: ncen_fund_rights_offering-csv.yaml
       silver:
         - {name: land_ncen_fund_rights_offering, land: {silver: ncen_fund_rights_offering, table: ncen_fund_rights_offering}}
-    ncen_fund_security_item:
+    ncen_fund_security:
       grain: run
       run: {facts: [period]}
       delivered: {key: '(?P<year>\d{4})q(?P<quarter>[1-4])_ncen\.zip$', fact: period}
-      extract: ncen_fund_security_item-csv.yaml
+      extract: ncen_fund_security-csv.yaml
       silver:
-        - {name: land_ncen_fund_security_item, land: {silver: ncen_fund_security_item, table: ncen_fund_security_item}}
+        - {name: land_ncen_fund_security, land: {silver: ncen_fund_security, table: ncen_fund_security}}
     ncen_fund_security_lending:
       grain: run
       run: {facts: [period]}

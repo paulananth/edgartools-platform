@@ -26,7 +26,7 @@ from tests.integration.test_silver_writer_postgres import RUNTIME, silver_databa
 from tests.support.patching import checked
 
 FOLDER = files.sources_root() / "sec.company-facts"
-TABLES = ("silver-company-fact.yaml", "silver-company-split.yaml", "silver-company-line-item.yaml", "silver-company-line-item-input.yaml",
+TABLES = ("silver-company-fact.yaml", "silver-stock-split.yaml", "silver-company-line-item.yaml", "silver-company-line-item-input.yaml",
           "silver-company-measure.yaml", "silver-company-measure-input.yaml")
 
 
@@ -382,7 +382,7 @@ def test_one_rebuild_after_the_loads_builds_every_derived_table(silver_store):
 
     built = silver_derive.rebuild(silver_store, Master())
 
-    assert list(built) == ["company_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input"]
+    assert list(built) == ["stock_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input"]
     with silver_store.connect() as conn:
         for table, rows in built.items():
             assert conn.execute(text(f"select count(*) from silver.{table}")).scalar() == rows
@@ -393,7 +393,7 @@ def test_a_rebuild_of_a_store_with_no_facts_builds_nothing(silver_store):
     assert silver_derive.rebuild(silver_store, Master()) == {}
 
 
-BUILT = ("company_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input")
+BUILT = ("stock_split", "company_line_item", "company_line_item_input", "company_measure", "company_measure_input")
 
 
 @contextlib.contextmanager
@@ -450,12 +450,12 @@ def test_building_the_tables_together_equals_building_each_on_its_own(listed_sto
     together = held(listed_store)
 
     sink = PostgresSink(listed_store)
-    for table in ("company_split", "company_line_item", "company_measure"):
+    for table in ("stock_split", "company_line_item", "company_measure"):
         derived.run(listed_store, Master(), sink, table, together=True, every=True)
 
     assert held(listed_store) == together
     # The facts hold no stock split, so the splits table is empty and every other table holds rows.
-    assert {name: bool(rows) for name, rows in together.items()} == {name: name != "company_split" for name in BUILT}
+    assert {name: bool(rows) for name, rows in together.items()} == {name: name != "stock_split" for name in BUILT}
 
 
 def test_the_companies_dealt_out_to_workers_build_what_one_worker_builds(listed_store, monkeypatch):

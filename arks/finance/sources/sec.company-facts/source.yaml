@@ -14,7 +14,7 @@ certified:
   - company_line_item_input
   - company_measure
   - company_measure_input
-  - company_split
+  - stock_split
 source: sec.company-facts
 execution: {profile: source.read, workers: 1, max_artifacts: 512}
 bronze:
@@ -29,7 +29,7 @@ bookkeeping:
       extract: facts.yaml
       silver:
         - {name: land, land: {silver: company_fact, table: company_fact}}
-        - {name: splits, derive: {reads: company_fact, silver: company_split}}
+        - {name: splits, derive: {reads: company_fact, silver: stock_split}}
         - {name: line_items, derive: {reads: company_fact, silver: company_line_item}}
         - {name: line_item_inputs, derive: {reads: company_fact, silver: company_line_item_input}}
         - {name: measures, derive: {reads: company_line_item, silver: company_measure}}
