@@ -113,6 +113,10 @@ failed hosted load. Its reading is read-only, through three logins:
   for the running load to end and for the fix's image, then loads every subpipeline's new files and finishes, which takes
   in what was given up. After a forced load, give it `--force` and the subpipelines left. A cause that only the operator
   can remove (a permission, credentials, a provider request) is the one question to ask.
+  **A fix to the rules needs the failed run closed first:** a load finishes a run left open under the rules it was
+  submitted with, so the fix is never read. Read `bezalel bookkeeping status <run-id>`; a run that holds no completed
+  item, delivery or lease is closed with `bezalel bookkeeping abandon <run-id> --message "<why>"`, and its documents load
+  in a new run.
 - **Restart.** Production support restarts a failed hosted load through the `load-operator` agent and the recovery in
   [HOSTED-LOADS](../data-operations/HOSTED-LOADS.md), after it names the failed step, the run's label and what Bookkeeping holds
   for it. A restart never edits a row, ends a session or stands in for Bookkeeping verification.
