@@ -25,37 +25,32 @@ what the consuming check or fix does. [Data Onboarding](../data-onboarding/SKILL
 
 ## Which authority
 
-3. Name the **authority** of the list: the body that maintains it (a maintenance agency, a union, a statistics division), not a
-   site that copies it. A list copied from a data delivery is not a universal code (the RDM spec, `docs/specs/rdm/spec.md`: no value
-   from a data delivery). The authority and the provider's terms are one row under
-   "Reference sets of our own" in the ark's rows of the [provider registry](../data-operations/PROVIDERS.md).
-4. **The file comes from the authority, with the operator's permission for each request** (`CLAUDE.md`, "Commits, PRs and
-   secrets"). Look on the machine first; ask for one named request when nothing is there; record the permission in the
-   operator's words and the request that was made. A page that refuses a script (a bot challenge) is not retried: say so and
-   ask which other authority page to use.
-5. A standard that a licence closes (its list is not free to publish to a public repository) is not drafted
-   ([CODE-SETS](../data-profiling/CODE-SETS.md), the first note): land it in silver as a personal column.
+3. Identify the standard's maintainer and record its release and publication rights in the ark's
+   [provider registry](../data-operations/PROVIDERS.md). Use retained evidence first. If a provider request is needed,
+   follow [Data Platform's hard stops](../data-platform/SKILL.md#hard-stops): permission is per request.
+   A refusal stops that request; an alternate authority page needs its own permission.
+4. Apply RDM eligibility (`docs/specs/rdm/spec.md`, §1.1). A delivery's values are not the authority's list.
+   Access does not establish redistribution rights. If public redistribution is restricted or unverified,
+   stop the RDM draft; [Data Modeling](../data-modeling/SKILL.md) decides whether and where the part may land.
 
 ## Measure the file, then build
 
-6. Measure the file before a set is drafted: how many entries, how many distinct codes, how many entries without a code, and what
-   the codes look like (their shapes). Compare with a set already held that overlaps it (a country list against a currency
-   list). A count that does not match is a finding, not a rounding.
-7. Build the draft by [CODE-SETS](../data-profiling/CODE-SETS.md): one code each, its label in the authority's words, a
-   reference hierarchy only where the authority gives one, `status: invalid` for a code the authority marks withdrawn or
-   reserved, a crosswalk to a held set where the authority names one, and the authority and the date of the file in the set's
-   `authority`. Publish it to the repository (`rules/reference/published/<set>/<version>/`) and check its sha256 against the pin.
-8. Add the set to `scripts/dev/reload_rdm.py` (its words and its place in `ORDER`) and a row to the ark's provider rows.
+5. Measure entries, distinct codes, entries missing a code and code shapes; compare with overlapping held sets.
+   Record discrepancies. Carry the authority's labels, hierarchy, status, crosswalks and release date into the draft.
+6. Use [CODE-SETS](../data-profiling/CODE-SETS.md) for draft, version diff, recorded operator approval and publication.
+   Only a published `pin.json` whose digest matches the canonical bytes is ready for consumer configuration.
+   If rebuilding the set requires a code change, including a reload-script change, follow the
+   [configuration-only boundary](../data-onboarding/SKILL.md#hard-stops): file the engineering ticket and stop there.
 
 ## How a rule reads it
 
-9. A **check** reads a set with `in_reference@1`, which names the set and its pinned sha256 (a country, a currency).
-10. A **fix** that needs a table (a telephone number that needs its country calling code) reads the pinned set through the same
-    pin: its args `table` and `sha256`, as a check's. A fix that cannot read the value from the set leaves it as filed and a
-    check counts it.
-11. A silver column names its set in `code_set`, so the catalog shows "a code of `<set>`".
-12. Name the set in `reference-pins` before a rule reads it: a pin no rule names is no part of what a source's files are
-    recorded under.
+7. A **check** reads a set with `in_reference@1`, which names the set and its pinned sha256 (a country, a currency).
+8. A **fix** that needs a table (a telephone number that needs its country calling code) reads the pinned set through the same
+   pin: its args `table` and `sha256`, as a check's. A fix that cannot read the value from the set leaves it as filed and a
+   check counts it.
+9. A silver column names its set in `code_set`, so the catalog shows "a code of `<set>`".
+10. Name the set in `reference-pins` before a rule reads it. Adding a pin is configuration, not
+    [activation approval](../data-platform/SKILL.md#hard-stops).
 
 ## Telephone numbers
 
