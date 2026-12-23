@@ -345,24 +345,24 @@ subpipelines:
   target: fund_adviser_foreign_regulator_era
   minutes: 30
   attempts: 3
-- name: adv-fund-adviser-listed-17b-ia
+- name: adv-private-fund-primary-adviser-ia
   source: iapd.adv.fund
-  target: fund_adviser_listed_17b_ia
+  target: private_fund_primary_adviser_ia
   minutes: 30
   attempts: 3
-- name: adv-fund-adviser-listed-17b-era
+- name: adv-private-fund-primary-adviser-era
   source: iapd.adv.fund
-  target: fund_adviser_listed_17b_era
+  target: private_fund_primary_adviser_era
   minutes: 30
   attempts: 3
-- name: adv-fund-adviser-listed-18b-ia
+- name: adv-private-fund-other-adviser-ia
   source: iapd.adv.fund
-  target: fund_adviser_listed_18b_ia
+  target: private_fund_other_adviser_ia
   minutes: 30
   attempts: 3
-- name: adv-fund-adviser-listed-18b-era
+- name: adv-private-fund-other-adviser-era
   source: iapd.adv.fund
-  target: fund_adviser_listed_18b_era
+  target: private_fund_other_adviser_era
   minutes: 30
   attempts: 3
 - name: adv-fund-offering-file-ia

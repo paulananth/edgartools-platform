@@ -1,4 +1,4 @@
-"""The committed report-filing reading on invented SEC submissions documents: each 10-K, 10-Q and 8-K filing, its
+"""The committed company-filing reading on invented SEC submissions documents: each 10-K, 10-Q and 8-K filing, its
 amendments and the SEC's variants of these forms, and each Form 3, 4 and 5 with its amendment, become a row with its kind,
 dates and items; every other form gives none.
 Every name and number here is invented."""

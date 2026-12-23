@@ -21,7 +21,9 @@ Blocked by: none
 - [ ] Values, duplicates and links are not tested by these questions: the declared joins' unfound rows counted (`semantic_views.py check`), and the load's own quality results read for the failing rules
 - [ ] 2,505 of the 2,988 questions are not yet asked: asked in batches beside no load
 - [x] 200 new questions on Luna, 100 data model joins and 100 data quality: all right (2026-12-23 11:36 ET)
-- [ ] An answer's sentence gave 5 entity types while its query returned 7 (twice). Plan: read the answer's trace for where the 5 comes from, then fix that text
+- [ ] "How many entity types are there?": the query returns 7 rows and the sentence says 5 (three times, the last after a full re-sync). Probable cause, not confirmed: 5 of the 7 have golden records. Plan: read the answer's trace, then fix the term's definition or add an instruction
+- [x] AutoOntology was out of step after the RDM rebuild: the old list's entries stayed until `sync-auto` removed 27; verify, both feeds (`not_imported` 0) and semantic views then passed (2026-12-23 11:56 ET)
+- [ ] The AutoOntology verify passes when one table is swapped for another with the same column count, before a re-import. Plan: compare the imported table names with the store's in `catalog-auto-verify.py`, with a test
 - [ ] "In how many rows is `label` empty" on the exchange list: the query counted every row and never tested for empty. Plan: an instruction in the semantic views that an empty-value question filters for null or empty text, then ask again
 - [ ] Gold build on the hosted store (2026-12-23): 188 pass, 11 link tests fail (rows whose company, CIK or CUSIP finds no golden record), `fact_thirteenf_holding` skipped. Plan: count the unresolved keys per test, read the held-back reason for each, then fix the mastering or declare the share
 - [x] Learning → skill: data-quality, a gap a run finds is planned without being asked (2026-12-23 08:01 ET)

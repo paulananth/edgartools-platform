@@ -3,7 +3,7 @@
 # `filing` table of filings.yaml, and, for an ownership form, of sec.ownership's ownership-filing-sgml.yaml, read from the
 # filing's own SEC header: an issuer's submissions file does not list the insider forms filed about it. Nothing goes to MDM: the Company is found by its CIK, and its name and facts are the
 # Company's. The filing's text is not read here, so an 8-K's items are the item numbers the SEC lists, as filed.
-table: report_filing
+table: company_filing
 definition: One annual, quarterly, current or ownership report an SEC filer filed (a 10-K, 10-Q, 8-K, Form 3, 4 or 5, an amendment or a variant), dated, linked to the Company by CIK.
 grain: one row per accession number and CIK
 columns:

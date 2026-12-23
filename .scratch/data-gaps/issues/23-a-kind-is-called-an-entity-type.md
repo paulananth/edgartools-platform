@@ -30,9 +30,10 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   - [ ] `mdm.mastering_master` to `golden_record`, `mastering_deferred` to `deferred_record`, `mastering_withheld` to `withheld_identifier` (engine code and schema)
   - [ ] `mdm.migration` to `applied_schema_file`
   - [ ] `rdm.level` to `code_hierarchy_level`
-  - [ ] `report_filing`: a name to be approved, since it holds periodic, current and ownership reports ("periodic report filing" would not fit the ownership ones)
-  - [ ] `fund_adviser_listed_17b` and `fund_adviser_listed_18b`: the form's wording for items A.17(b) and A.18(b) of Schedule D 7.B(1), then a name each, approved
-  - [ ] Operator's call, not a change yet: the `ncen_`, `nport_` and `adv_` form-code prefixes; the platform tables `build_checkpoint`, `changed_partition`, `table_context`, `table_spec` in `silver`
+  - [x] `report_filing` is `company_filing` (operator: "Change the name to report_filing to company_filing"); contract and architecture tests pass (2026-12-23 11:56 ET)
+  - [x] `fund_adviser_listed_17b` is `private_fund_primary_adviser` and `18b` is `private_fund_other_adviser` ("Main and other"; the form's wording not checked against the SEC); contract and architecture tests pass (2026-12-23 11:56 ET)
+  - [x] The `ncen_`, `nport_` and `adv_` prefixes stay ("Keep them"); `table_spec` and `table_context` keep their names and move (ticket 26) (2026-12-23 11:56 ET)
+  - [ ] "Kind" to "entity type" in columns, rule files and code: after the tables, its name list shown first ("After the tables")
   - [ ] The hosted store changed for the two renamed tables, with no load running, from the merged commit (the plain rename of a table does not work: the store refuses a table with no registered spec):
     - [ ] Register the new tables (`deploy-silver.sh`, deployer file) and deploy the new loader image in the same window
     - [ ] Mirror: remove the two old tables and add the two new ones (an `alter` with removals, not `--add-only`); read it back

@@ -16,15 +16,15 @@ tables:
   grain: one row per filing, fund and sub-reference
   requirement: sources/iapd.adv.fund/silver-fund_adviser_foreign_regulator.yaml
 - layer: silver
-  table: fund_adviser_listed_17b
+  table: private_fund_primary_adviser
   scope: history
   grain: one row per filing, fund and adviser
-  requirement: sources/iapd.adv.fund/silver-fund_adviser_listed_17b.yaml
+  requirement: sources/iapd.adv.fund/silver-private_fund_primary_adviser.yaml
 - layer: silver
-  table: fund_adviser_listed_18b
+  table: private_fund_other_adviser
   scope: history
   grain: one row per filing, fund and adviser
-  requirement: sources/iapd.adv.fund/silver-fund_adviser_listed_18b.yaml
+  requirement: sources/iapd.adv.fund/silver-private_fund_other_adviser.yaml
 - layer: silver
   table: fund_adviser_role
   scope: history
@@ -144,7 +144,7 @@ tables:
   requirement: sources/sec.ipo/silver-filing.yaml
   lineage: [mdm.mastering_master]
 - layer: silver
-  table: report_filing
+  table: company_filing
   scope: history
   grain: one row per accession number and CIK
   requirement: sources/sec.filing/silver-filing.yaml

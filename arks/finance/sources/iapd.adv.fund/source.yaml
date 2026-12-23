@@ -20,8 +20,8 @@ certified:
   tables:
   - fund_administrator
   - fund_adviser_foreign_regulator
-  - fund_adviser_listed_17b
-  - fund_adviser_listed_18b
+  - private_fund_primary_adviser
+  - private_fund_other_adviser
   - fund_adviser_role
   - fund_auditor
   - fund_custodian
@@ -192,34 +192,34 @@ bookkeeping:
       extract: fund_adviser_foreign_regulator-era-csv.yaml
       silver:
         - {name: land_fund_adviser_foreign_regulator_era, land: {silver: fund_adviser_foreign_regulator, table: fund_adviser_foreign_regulator}}
-    fund_adviser_listed_17b_ia:
+    private_fund_primary_adviser_ia:
       grain: run
       run: {facts: [published]}
       delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
-      extract: fund_adviser_listed_17b-ia-csv.yaml
+      extract: private_fund_primary_adviser-ia-csv.yaml
       silver:
-        - {name: land_fund_adviser_listed_17b_ia, land: {silver: fund_adviser_listed_17b, table: fund_adviser_listed_17b}}
-    fund_adviser_listed_17b_era:
+        - {name: land_private_fund_primary_adviser_ia, land: {silver: private_fund_primary_adviser, table: private_fund_primary_adviser}}
+    private_fund_primary_adviser_era:
       grain: run
       run: {facts: [published]}
       delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
-      extract: fund_adviser_listed_17b-era-csv.yaml
+      extract: private_fund_primary_adviser-era-csv.yaml
       silver:
-        - {name: land_fund_adviser_listed_17b_era, land: {silver: fund_adviser_listed_17b, table: fund_adviser_listed_17b}}
-    fund_adviser_listed_18b_ia:
+        - {name: land_private_fund_primary_adviser_era, land: {silver: private_fund_primary_adviser, table: private_fund_primary_adviser}}
+    private_fund_other_adviser_ia:
       grain: run
       run: {facts: [published]}
       delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
-      extract: fund_adviser_listed_18b-ia-csv.yaml
+      extract: private_fund_other_adviser-ia-csv.yaml
       silver:
-        - {name: land_fund_adviser_listed_18b_ia, land: {silver: fund_adviser_listed_18b, table: fund_adviser_listed_18b}}
-    fund_adviser_listed_18b_era:
+        - {name: land_private_fund_other_adviser_ia, land: {silver: private_fund_other_adviser, table: private_fund_other_adviser}}
+    private_fund_other_adviser_era:
       grain: run
       run: {facts: [published]}
       delivered: {key: 'ADV_Filing_Data_\d{8}_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})\.zip$', fact: published}
-      extract: fund_adviser_listed_18b-era-csv.yaml
+      extract: private_fund_other_adviser-era-csv.yaml
       silver:
-        - {name: land_fund_adviser_listed_18b_era, land: {silver: fund_adviser_listed_18b, table: fund_adviser_listed_18b}}
+        - {name: land_private_fund_other_adviser_era, land: {silver: private_fund_other_adviser, table: private_fund_other_adviser}}
     fund_offering_file_ia:
       grain: run
       run: {facts: [published]}

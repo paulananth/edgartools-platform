@@ -1,4 +1,4 @@
-# The filing row of a Form 3, 4 or 5 (silver report_filing, kind `ownership`), from the SEC header of its SGML submission
+# The filing row of a Form 3, 4 or 5 (silver company_filing, kind `ownership`), from the SEC header of its SGML submission
 # file and the issuer its document names, read from sec.ownership's captured folders (the files its insider lines are
 # read from, so every insider filing loaded has its filing row); no request of its own. An issuer's own submissions file
 # does not list the insider forms filed about it. The header writes the
