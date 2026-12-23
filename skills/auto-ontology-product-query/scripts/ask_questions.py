@@ -186,7 +186,7 @@ def probes(engine, stores, skip=()):
                 pairs = list(zip(key["constrained_columns"], key["referred_columns"]))
                 filled = " AND ".join(f"c.{quote(mine)} IS NOT NULL" for mine, _ in pairs)
                 found = " AND ".join(f"p.{quote(theirs)} = c.{quote(mine)}" for mine, theirs in pairs)
-                asks.append(("no parent", f"How many rows of {words} have a {', '.join(c.replace('_', ' ') for c, _ in pairs)} that matches "
+                asks.append(("no parent", f"How many rows of {words} have a value in {', '.join(f'the column \"{c}\"' for c, _ in pairs)} that matches "
                              f"no row of the {key['referred_table'].replace('_', ' ')} table in {key['referred_schema'] or store}?",
                              f"SELECT COUNT(*) FROM {named} c WHERE {filled} AND NOT EXISTS (SELECT 1 FROM {parent} p WHERE {found})"))
             for column in held.get_columns(table, schema=store):
