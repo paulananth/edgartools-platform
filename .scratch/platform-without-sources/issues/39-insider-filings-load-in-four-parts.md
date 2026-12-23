@@ -74,6 +74,8 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
 - [x] Reviews of the dynamic lanes (`risky-reviewer`): Standards (2026-12-22 20:29 ET): six wording and test findings fixed; GoF: leave it; Spec: a forced load has one time for
   every lane, a cap shares the workers over the lanes it allows, a lane opens to record what a broken one left blocked, and a failed heartbeat fails no slot. The real worker, state machine and queue
   on a scratch emulator with 25 pretend steps: 5 lanes at work with room for 5, 12 once the room grew to 12 in the run, all 25 done
+- [ ] The next batch, under a new `RUN`, takes `company-facts-part-8` again before `finish`, on an image holding
+  ticket 40: its new delivery was refused under `local-20261222`
 - [x] Learning → skill, fifth batch (2026-12-22 21:07 ET): none: the cause was one repeated parse, held by its test
 - [x] Learning → skill, fourth batch (2026-12-22 20:29 ET): data-operations, HOSTED-LOADS, "How a load behaves" (the lanes follow the machine all through a load) and
   "Adjusting a running load" (`lanes` is a cap, `load_scale.py` raises it)
