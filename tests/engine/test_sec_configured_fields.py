@@ -2,7 +2,6 @@
 
 The answer for each case is in `mapper_outcomes.json` (`ANSWERS`)."""
 import copy
-import json
 from pathlib import Path
 
 import pytest
@@ -34,13 +33,6 @@ def row(source):
                                 'region':' CA ','postal_code':'95014-1234','country':'US'},
             'last_synced_at':'2026-01-01T00:00:00+00:00','last_sync_run_id':'fixture',
             'raw_object_id':'a'*64}
-
-
-@pytest.mark.parametrize('source',SOURCES)
-def test_inline_native_reading_matches_bundled_recipe(source):
-    configured=next(iter(files.source(source)['dataset_contracts'].values()))['contract']
-    recipe=files.load(files.sources_root()/source/'fields.yaml')
-    assert digest(configured['adapter']['reading'])==digest(recipe)
 
 
 @pytest.mark.parametrize('source',SOURCES)
@@ -97,28 +89,6 @@ def test_invalid_declared_json_input_fields_fail_closed(inputs):
     configured['adapter']['reading']['input_fields']=inputs
     with pytest.raises(source_engine.SourceRejected) as failure:adapters._fields(row(SOURCES[0]),configured['adapter'])
     assert failure.value.code=='contract'
-
-
-def test_company_json_input_roots_cover_every_declared_value_path():
-    configured=contracts(SOURCES[0]);reading=configured['adapter']['reading']
-    roots=set()
-    def visit(node):
-        if isinstance(node,dict):
-            if 'value' in node:roots.add(node['value']['path'].split('.')[0])
-            for value in node.values():visit(value)
-        elif isinstance(node,list):
-            for value in node:visit(value)
-    visit(reading['read']['tables']['mapped']['columns'])
-    assert set(reading['input_fields'])==roots
-
-
-def test_declared_json_input_projection_preserves_missing_versus_explicit_null():
-    from bezalel.workers.source_mapping import project_record
-    configured=contracts(SOURCES[0]);reading=copy.deepcopy(configured['adapter']['reading'])
-    reading['read']['tables']['mapped']['columns']['fields']={'object':{'fields':{
-        'missing':{'test':{'path':'entity_name','kind':'missing'}}}}}
-    assert project_record({},reading,column='fields')=={'missing':True}
-    assert project_record({'entity_name':None},reading,column='fields')=={'missing':False}
 
 
 @pytest.mark.parametrize('value', [('company',), {1: 'company'}])

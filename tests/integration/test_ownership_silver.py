@@ -21,10 +21,8 @@ from bezalel.silver_writer import database as silver
 from bezalel.silver_writer.cli import spec_file
 from bezalel.silver_writer.sink import PostgresSink
 from bezalel.silver_writer.writer import land
-from tests.support import masters
-from tests.engine.test_ownership_readings import ACCESSION, FILED, filing
-from tests.engine.test_ownership_readings import document, submission
-from tests.integration import test_mdm_postgres as core
+from tests.support.ownership_documents import ACCESSION, FILED, filing
+from tests.support.ownership_documents import document, submission
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database
 
 FOLDER = files.sources_root() / "sec.ownership"

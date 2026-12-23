@@ -446,8 +446,8 @@ a checkout on your own branch and is reviewed in a PR.
 1. Write one plain function of one value in `bezalel/rules/steps.py`,
    registered in `STEPS` as `<name>@<version>`. It names no source or entity type
    (`epoch_microseconds@1` is the reviewed-trial pattern).
-2. Test it alone in `tests/engine/test_source_engine.py`: every value shape it
-   accepts, and each one it refuses.
+2. A step is part of a source extract, which carries no test (`CLAUDE.md`,
+   "Tests"): review and the feed's test run show it.
 3. Call it from the feed's contract:
    `custom: {step: <name>@<version>, inputs: {value: <expression>}}`. The
    engine refuses a contract that names a step not in `STEPS`.
@@ -455,18 +455,15 @@ a checkout on your own branch and is reviewed in a PR.
    sheet lists every custom expression and its rules path):
    `bezalel rules mapdoc write --only <source>`.
 5. Run the feed's test run (Mode 4's evidence) with the step.
-6. Open a PR with the step, its tests and the evidence. **Stop.** The operator
+6. Open a PR with the step and the evidence. **Stop.** The operator
    reviews and approves the code and the rules version; never switch it on
    yourself.
 
 ### Trial evidence
 
-`tests/engine/test_custom_parsing_trial.py` compares the generic timestamp-to-integer
-step with an existing release-sequence calculation (one source's own), including negative
-epochs, offsets and microseconds. It first demonstrates that the configured
-`date` returns text and `number` cannot convert a timestamp. The installed-bundle
-test repeats parse → prepare → merge with the custom expression and a separate
-verifier. This is a review trial; no active source version names the step.
+The installed-bundle test (`tests/engine/test_data_skill_bundle_postgres.py`) runs parse → prepare → merge with a
+custom timestamp-to-integer step and a separate verifier. This is a review trial; no active source version names the
+step.
 
 ## 7. Self-check
 

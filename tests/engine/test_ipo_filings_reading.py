@@ -32,25 +32,7 @@ def read(doc: bytes):
                                        lookups={"registered": registered}).tables.get("filing", [])
 
 
-def test_each_stage_filing_of_an_ipo_registration_is_a_row_with_its_stage_date_and_file_number():
-    rows = read(document("9999", FILINGS))
-    assert [(r["form"], r["stage"], r["filing_date"], r["file_number"]) for r in rows] == [
-        ("424B4", "priced", "2026-06-12", "333-999999"), ("EFFECT", "effective", "2026-06-11", "333-999999"),
-        ("CERT", "listed", "2026-06-10", "001-99999"), ("8-A12B", "listed", "2026-06-10", "001-99999"),
-        ("S-1/A", "amended", "2026-06-01", "333-999999"), ("S-1", "filed", "2026-05-20", "333-999999"),
-        ("DRS/A", "draft", "2026-05-07", "377-09999"), ("DRS", "draft", "2026-03-30", "377-09999")]
     # The 10-Q and the S-8 mark no stage; the RW and the later EFFECT belong to other registrations (not the S-1's).
-
-
-def test_the_cik_is_the_companys_record_key_with_its_zeros_and_each_row_names_its_filing():
-    rows = read(document("9999", FILINGS))
-    assert {r["cik"] for r in rows} == {"0000009999"}
-    assert len({r["accession_number"] for r in rows}) == len(rows)
-
-
-def test_a_company_that_never_filed_an_ipo_registration_has_no_rows():
-    shelf_only = [("S-3", "2026-02-01", "333-555555"), ("EFFECT", "2026-02-10", "333-555555"), ("424B5", "2026-03-01", "333-555555")]
-    assert read(document("8888", shelf_only)) == []
 
 
 def test_the_cik_is_the_key_the_company_contract_makes_from_the_same_cik():
@@ -64,8 +46,3 @@ def test_the_cik_is_the_key_the_company_contract_makes_from_the_same_cik():
         row["last_synced_at"] = row["last_synced_at"].isoformat()
         company = normalize(row, source_code=SOURCE_CODE, contract=COMPANY, publication=publication)
         assert {r["cik"] for r in read(document(cik, FILINGS))} == {company["record_key"]}
-
-
-def test_a_withdrawal_of_the_ipo_registration_is_its_withdrawn_stage():
-    withdrawn = [("RW", "2026-04-01", "333-999999"), ("S-1", "2026-02-01", "333-999999")]
-    assert [(r["form"], r["stage"]) for r in read(document("7777", withdrawn))] == [("RW", "withdrawn"), ("S-1", "filed")]

@@ -29,7 +29,6 @@ from tests.integration import test_mdm_postgres as core
 from tests.integration import test_nport_isin_link as isin
 from tests.integration import test_nport_link_start as cusip
 from tests.integration.test_silver_writer_postgres import RUNTIME, silver_database
-from tests.support.patching import checked
 
 
 FOLDER = cusip.FOLDER
@@ -260,16 +259,6 @@ def test_the_land_step_lands_every_holding_once_and_its_verifier_confirms(databa
             assert conn.scalar(text("SELECT count(*) FROM silver.nport_holding")) == len(rows)
         candidate = {"uri": out["uri"], "sha256": "invented"}
         assert silver_land.check({**envelope, "candidate": candidate}, store) == ({"silver.landed": True}, [])
-
-
-def test_a_landing_holds_one_piece_of_a_reading_at_a_time(monkeypatch):
-    from bezalel.workers import silver_land, source_readings
-
-    pieces = [{"tables": {"holding": [{"holding_id": str(n)}]}, "deferred": []} for n in range(3)]
-    checked(monkeypatch, source_readings, "_index", lambda *a: ({"version": 2}, 0))
-    monkeypatch.setattr(source_readings, "_partition_chunks", lambda *a, **k: (
-        (0, piece, 0, None) for piece in pieces))
-    assert list(silver_land._artifacts({"input": {}}, None)) == pieces
 
 
 def test_every_figure_lands_as_filed_to_twelve_decimal_places():

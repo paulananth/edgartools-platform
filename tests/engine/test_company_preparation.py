@@ -1,16 +1,13 @@
 """Company main reading composition: the Company, its filings and its address, as the old loaders read them."""
 import json
 
-import pytest
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.rules import files
-from bezalel.rules.source_engine import SourceEngine
 from bezalel.workers import source_read, source_combine, mdm_prepare
 from tests.engine.test_company_address import retained as retained_address
 from tests.engine.test_source_combine import envelope, group, join, plan, table
 from tests.support import sec_rows
-from tests.support.exact import require_tables
 
 
 CONTRACT = files.source('sec.company')
@@ -24,37 +21,6 @@ def company_row(context=CONTEXT, **filed):
 
 def filing_row(accession, context=CONTEXT, **filed):
     return sec_rows.filing_row(accession, context, **filed)
-
-
-@pytest.mark.parametrize('payload, company, filings', [
-    ({}, {}, []),
-    ({'name': 'é🦀', 'entityType': 'other', 'sic': 0, 'category': False},
-     {'entity_name': 'é🦀', 'entity_type': 'other', 'sic': 0, 'category': False}, []),
-    ({'name': None, 'description': '', 'ein': '000000000', 'stateOfIncorporation': 'X0'},
-     {'description': '', 'ein': '000000000', 'state_of_incorporation': 'X0'}, []),
-    ({'name': ['retain', 1], 'sicDescription': {'raw': True}, 'fiscalYearEnd': 1231},
-     {'entity_name': ['retain', 1], 'sic_description': {'raw': True}, 'fiscal_year_end': 1231}, []),
-    ({'addresses': {'business': {'street1': ' raw ', 'stateOrCountry': ' de ', 'zipCode': '00123'}}}, {}, []),
-    ({'filings': {'recent': {'accessionNumber': ['a', 'b', 'c'], 'form': ['10-K', '8-K', '10-K']}}}, {},
-     [filing_row('a', form='10-K'), filing_row('b', form='8-K'), filing_row('c', form='10-K')]),
-    ({'filings': None}, {}, []), ({'filings': {'recent': []}}, {}, []),
-])
-def test_main_reading_preserves_company_filings_and_address(payload, company, filings):
-    result = SourceEngine(CONTRACT).read(json.dumps(payload).encode(), context=CONTEXT)
-    require_tables(result.tables['company'], [company_row(**company)])
-    require_tables(result.tables['filings'], filings)
-    actual = result.tables['addresses']
-    assert (actual[-1]['business_address'] if actual else None) == retained_address(payload)
-    assert not result.deferred
-
-
-@pytest.mark.parametrize('original,changed', [(False, 0), (0, 0.0), (True, 1)])
-def test_qualification_detects_deliberate_json_type_substitutions(original, changed):
-    expected = {'company': [{'nested': {'value': original}}]}
-    substituted = {'company': [{'nested': {'value': changed}}]}
-    assert expected == substituted  # Deliberate fault defeats structural equality.
-    with pytest.raises(ValueError, match='JSON scalar types'):
-        require_tables(substituted, expected)
 
 
 def test_receipt_bound_main_read_combine_prepare_and_repeat(tmp_path):
@@ -87,15 +53,3 @@ def test_receipt_bound_main_read_combine_prepare_and_repeat(tmp_path):
     assert mdm_prepare.check({**prepare, 'candidate': prepared}, store) == ({'mdm.prepared': True}, [])
     batch = store.json(prepared)['batches'][0]
     assert json.loads((tmp_path / 'mdm' / batch['input']['path']).read_bytes()) == company
-
-
-def test_context_for_another_input_refuses_before_output(tmp_path):
-    store = Artifacts()
-    raw = store.put_bytes((tmp_path / 'source.json').as_uri(), b'{}')
-    bound = store.put(tmp_path.as_uri(), {'version': 1, 'input': {**raw, 'sha256': '1' * 64}, 'values': CONTEXT})
-    contract = store.put(tmp_path.as_uri(), CONTRACT)
-    manifest = store.put(tmp_path.as_uri(), {'version': 2, 'contract': contract, 'artifacts': [{'input': raw, 'context': bound}]})
-    output = tmp_path / 'reading.json'
-    with pytest.raises(ValueError, match='exact input receipt'):
-        source_read.execute({'input': manifest, 'output': output.as_uri(), 'checks': ['source.output']}, store)
-    assert not output.exists()

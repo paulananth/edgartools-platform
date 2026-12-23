@@ -49,23 +49,6 @@ def raw():
         'Registration':{'RegistrationStatus':{'$':'ISSUED'}}}
 
 
-@pytest.mark.parametrize('case',['complete','blank','missing','empty_address','null_lines','empty_lines'])
-def test_level1_projection_matches_exact_values_and_python_whitespace(case):
-    row=raw()
-    if case=='blank': row['Entity']['LegalName']={'$':'\x1c\x1f '}
-    elif case=='missing': row={'LEI':row['LEI'],'Entity':{'EntityCategory':{'$':'GENERAL'}}}
-    elif case=='empty_address': row['Entity']['LegalAddress']={'FirstAddressLine':{'$':' '},'AdditionalAddressLine':[{'$':' '}]}
-    elif case=='null_lines': row['Entity']['LegalAddress']['AdditionalAddressLine']=None
-    elif case=='empty_lines': row['Entity']['LegalAddress']['AdditionalAddressLine']=[]
-    expected(f'gleif/level1/{case}',digest(project('level1',row)))
-
-
-@pytest.mark.parametrize('member',['relationships','reporting_exceptions'])
-def test_other_member_fields_and_matching_keep_raw_types(member):
-    row={'key':False,'Relationship':{'RelationshipType':{'$':'IS_DIRECTLY_CONSOLIDATED_BY'}}}
-    expected(f'gleif/raw/{member}',digest(project(member,row)))
-
-
 @pytest.mark.parametrize('value',[False,0,{},[{'$':'valid'},{'$':None}],[{'$':False}],[{'$':1}],['text'],[None]])
 def test_malformed_address_lines_are_refused(value):
     row=raw();row['Entity']['LegalAddress']['AdditionalAddressLine']=value
@@ -83,15 +66,6 @@ def test_nontext_field_is_refused(value):
     with pytest.raises(source_engine.SourceRejected) as failure: project('level1',row)
     assert failure.value.code=='value_type'
 
-@pytest.mark.parametrize('value',['plain text', [{'LegalName': {'$': 'hidden'}}], None, False, 0])
-def test_scalar_and_repeated_parents_match_dictionary_only_traversal(value):
-    row=raw(); row['Entity']=value
-    expected(f'gleif/parents/{value!r}',digest(project('level1',row)))
-
-@pytest.mark.parametrize('value',['plain text', [{'$': 'hidden'}]])
-def test_reserved_text_alias_is_not_a_literal_dictionary_field(value):
-    row=raw(); row['Entity']['LegalName']=value
-    expected(f'gleif/alias/{value!r}',digest(project('level1',row)))
 
 @pytest.mark.parametrize('case',['valid','invalid_lei','non_company','bad_name','bad_address','bad_matching'])
 def test_configured_normalization_preserves_assertion_ids_and_deferrals(case):

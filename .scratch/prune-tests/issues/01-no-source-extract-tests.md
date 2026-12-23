@@ -1,0 +1,26 @@
+# 01: No source-extract tests, no tautological database tests
+
+Status: open
+
+Operator, 2026-12-23: "remove all tautological tests for database only keep functional and behaviorual test
+for merging remove tests for source extracts". For the database tests the operator chose "Tautological only":
+delete only those that cannot fail when behaviour breaks.
+
+One rule for a source extract: a test whose assertion stops at the tables taken from one captured file goes.
+A test that goes on to combine, preparation, the Merge Stage, silver or Bookkeeping stays.
+
+Removed: 231 Python tests (226 in tests/engine, 4 in tests/integration, 1 in tests/silver_storage) and
+219 Rust tests of the source engine (302 before, 83 after).
+
+Tautological database tests removed, three: a landing test that compared two fakes' output; a migration list
+compared with the folder it is read from (the literal list is asserted in test_mdm_schema_comments); two
+hand-written test lists compared with each other.
+
+- [x] Remove the source-extract tests and the sample files only they read (counts above, by `git grep`) (2026-12-23 18:16 ET)
+- [x] Keep the tests that reach past the extract; move the sample data they borrow to tests/support (engine folder run) (2026-12-23 18:16 ET)
+- [x] Remove the tautological database tests (2026-12-23 18:16 ET)
+- [x] Contracts, architecture, integration, storage, silver and cargo tests pass locally (2026-12-23 18:16 ET)
+- [ ] Packaging tests pass on the commit
+- [ ] Review: Standards, Spec, GoF
+- [ ] CI green, merged
+- [x] Learning → skill: testing, "Writing a test": write no source-extract test; one line in CLAUDE.md (2026-12-23 18:16 ET)

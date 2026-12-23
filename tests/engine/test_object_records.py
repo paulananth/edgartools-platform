@@ -6,7 +6,6 @@ import pytest
 
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.rules import files
-from bezalel.rules.source_engine import SourceRejected
 from bezalel.workers import mdm_prepare, source_read
 
 CONTRACT = files.load(Path(__file__).parent / "fixtures/object-records.yaml")
@@ -39,17 +38,3 @@ def test_constructed_record_survives_worker_receipts_and_preparation(tmp_path):
     record_file.write_text(json.dumps({**expected, "cik": 1}))
     with pytest.raises(ValueError):
         mdm_prepare.check({**prepare, "candidate": prepared}, store)
-
-
-def test_nested_refusal_leaves_no_source_output(tmp_path):
-    store = Artifacts()
-    contract = store.put(tmp_path.as_uri(), CONTRACT)
-    raw = store.put_bytes((tmp_path / "source.json").as_uri(), b'{"cik":1,"evidence":18446744073709551616}')
-    context = store.put(tmp_path.as_uri(), {"version": 1, "input": raw, "values": {"run": "trial"}})
-    manifest = store.put(tmp_path.as_uri(), {"version": 2, "contract": contract,
-                                           "artifacts": [{"input": raw, "context": context}]})
-    output = tmp_path / "reading.json"
-    with pytest.raises(SourceRejected) as rejected:
-        source_read.execute({"input": manifest, "output": output.as_uri(), "checks": ["source.output"]}, store)
-    assert rejected.value.code == "value_number_range"
-    assert not output.exists()

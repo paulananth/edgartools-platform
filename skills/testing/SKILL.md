@@ -80,6 +80,10 @@ merging or closing. Stop test containers when a run ends, however it ends.
 
 ## Writing a test
 
+**Write no source-extract test**: one whose assertion stops at the tables taken from one captured file. A test that goes
+on to combine, preparation, the Merge Stage, silver or Bookkeeping is written as usual. Review and the feed's test run
+show a source extract.
+
 A test earns its place by failing when behaviour breaks and by passing when only the internals change. Before writing
 one, say what a user of the code would see go wrong; if nothing, write no test.
 

@@ -1,11 +1,10 @@
 """Complete typed source evidence through native parsing and immutable preparation."""
 import json
-from pathlib import Path
 
 import pytest
 
 from bezalel.rules import files
-from bezalel.rules.source_engine import SourceEngine, SourceRejected
+from bezalel.rules.source_engine import SourceEngine
 from bezalel.workers import source_readings, source_read, mdm_prepare
 from bezalel.bookkeeping.clean.artifacts import Artifacts
 from bezalel.mdm import limits
@@ -70,13 +69,6 @@ def test_invalid_record_column_is_refused_before_preparation_writes(tmp_path, re
     assert not output.parent.exists()
 
 
-@pytest.mark.parametrize("number", [-9223372036854775809, 18446744073709551616])
-def test_raw_number_range_is_refused_rather_than_rounded(number):
-    with pytest.raises(SourceRejected) as error:
-        SourceEngine(PERSON).read(json.dumps({"cik": number}).encode())
-    assert error.value.code == "value_number_range"
-
-
 @pytest.mark.parametrize("stage", ["source", "records", "manifest"])
 def test_worker_byte_budgets_fail_before_writing_unverifiable_output(tmp_path, monkeypatch, stage):
     store = Artifacts()
@@ -110,28 +102,3 @@ def test_worker_byte_budgets_fail_before_writing_unverifiable_output(tmp_path, m
         mdm_prepare.execute({"input": reading, "output": target.as_uri(), "checks": ["mdm.prepared"], "keys": keys}, store)
     # Records files are written as they are made (ticket 83); the manifest that names them never is.
     assert not target.exists()
-
-
-def test_a_large_reading_is_cut_into_pieces_that_read_back_whole(tmp_path, monkeypatch):
-    # Ticket 83: no size refusal; one input's rows are cut into pieces under the partition bound.
-    store = Artifacts()
-    payload = {"cik": "1", "name": "JOHN DOE", "nested": {"text": "x" * 256}}
-    contract = store.put(tmp_path.as_uri(), PERSON)
-    inputs = [store.put_bytes((tmp_path / f"raw{i}.json").as_uri(), json.dumps({**payload, "cik": str(i)}).encode())
-              for i in range(1, 4)]
-    manifest = store.put(tmp_path.as_uri(), {"version": 1, "contract": contract, "artifacts": inputs})
-    whole = store.json(source_read.execute({"input": manifest, "output": (tmp_path / "whole.json").as_uri(),
-                                            "checks": ["source.output"]}, store))
-    monkeypatch.setattr(source_read, "OUTPUT_BYTES", 64)
-    monkeypatch.setattr(source_readings, "PART_BYTES", 700)
-    work = {"input": manifest, "output": (tmp_path / "split.json").as_uri(), "checks": ["source.output"]}
-    receipt = source_read.execute(work, store)
-    index = store.json(receipt)
-    assert index["version"] == 2 and len(index["artifacts"]) == 3
-    assert all(part["bytes"] <= 700 for a in index["artifacts"] for part in a["partitions"])
-    assert source_read.check({**work, "candidate": receipt}, store) == ({"source.output": True}, [])
-    loaded, _ = source_readings.load(receipt, store, max_bytes=1024**2, max_rows=100)
-    assert [a["tables"] for a in loaded["artifacts"]] == [a["tables"] for a in whole["artifacts"]]
-    monkeypatch.setattr(source_readings, "PART_BYTES", 40)  # one row larger than a piece is refused
-    with pytest.raises(ValueError, match="partition byte bound"):
-        source_read.execute({**work, "output": (tmp_path / "tiny.json").as_uri()}, store)
