@@ -75,6 +75,9 @@ def test_a_record_a_classification_rule_held_back_is_set_aside_by_its_formatted_
             ("lei", "INVENTEDLEI000000001", "invented.nested.v1", "classification_deferred", "branch"),
             ("ticker", "EXA", "invented.listing.v1", "classification_deferred", None),
             ("ticker", "EXB", "invented.listing.v1", "classification_deferred", None)]
+        with runtime.connect() as conn:
+            assert links.held_back(conn) == {"cik": {"0000000017", "0000000018", "0000000020", "0000000022", "0000000023"},
+                                             "lei": {"INVENTEDLEI000000001"}, "ticker": {"EXA", "EXB"}}
 
 
 def test_a_record_no_longer_held_back_leaves_the_table_and_a_refused_identifier_drops_only_itself(database_factory):

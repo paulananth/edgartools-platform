@@ -164,6 +164,8 @@ def test_a_record_with_no_match_waits_as_an_open_review(database_factory):
         merge.merge_file(db, COMPANY, [waiting])
         assert masters(db) == {}
         assert db.rows("select reason,open_review from steward_review where subject=%s", [waiting["subject"]]) == [("binding_required", 1)]
+        assert db.under_review(but_for="invented_reason") == {waiting["subject"]}
+        assert db.under_review(but_for="binding_required") == set()
 
 
 def test_a_gleif_record_creates_its_company_or_joins_the_one_holding_its_lei(database_factory):

@@ -11,7 +11,7 @@ source with several kinds of part is several parts.
 |---|---|---|
 | A thing that persists and is referred to by other records | MDM, as a master of its kind, through a Dataset Contract and the kind's merge rules | MDM issues the id; the source's own key is kept as a cross-reference |
 | A code list | RDM, as a code set; a master keeps its values as filed until a meaning is needed | The code is the key |
-| A transaction or event that happens to a master | Silver, one table of its own facts | A link key to each master it names; the master's MDM id is found by a join on `master_binding`, never copied onto the row |
+| A transaction or event that happens to a master | Silver, one table of its own facts | A link key to each master it names; the master's MDM id is found by a join on the master binding, never copied onto the row |
 | A published reference table | RDM when other records take a meaning from its codes, silver when it is only looked up | A link key, or none |
 | Run bookkeeping (what was captured, when) | Bookkeeping or the Change Journal, not a source | None |
 
@@ -104,7 +104,7 @@ with its file's row count; a difference is a lost row, never rounding.
 ### Examples (this repo's sources)
 
 - A filing is an event: its silver table holds the form, dates, items and primary document, keyed by accession number
-  and CIK, and its Company is found by the join on `master_binding`.
+  and CIK, and its Company is found by the join on the master binding.
 - A country or currency list is a code set; the IPO filings table takes its forms as a list, and the company filings table takes the annual, quarterly and current report forms as one pattern.
 
 ## Two targets: MDM and silver
@@ -129,7 +129,7 @@ Every step says what differs for each target.
     either of two identifier types), give that column two links; each row finds
     its master through the contract that staged its key.
   - **A link's `inclusion` is its measured share.** Gold tests that at least that share of a link's filled keys finds a master
-    through `master_binding` (1.0 when none is declared). Declare it only from that measure on a first load, with where it was
+    through the master binding (1.0 when none is declared). Declare it only from that measure on a first load, with where it was
     measured, by `python <data-onboarding skill>/scripts/link_shares.py` (read-only on the mirror: each link's filled keys, those that find
     a master and the declared share); a column that names another entity than its row's own, or a placeholder in the key, is
     explained first.
@@ -259,7 +259,7 @@ Every step says what differs for each target.
      connection section, runs `bezalel silver land <table> <rows file>` with the
      part's rows as a flat CSV, Parquet or JSON Lines file. A rerun of the same
      delivery changes nothing; a row keeps its source key and finds its master
-     through `master_binding`, built at the finish, so a master onboarded later
+     through the master binding, built at the finish, so a master onboarded later
      needs no rewrite of rows already landed.
   3. `bezalel context silver <table>` shows an agent what the table holds.
 

@@ -314,7 +314,7 @@ The spec is advice; this skill does not build the table. Name the table and its 
 
 - **Source-key link:** Declare the master kind and Dataset Contract source
   code; store the source key on the fact. At read time, join
-  `silver.master_binding` on the source code and key to resolve the master ID.
+  the master binding on the source code and key to resolve the master ID.
   That ID is not a stored fact column.
 - **A fact every row repeats about the master** (a category, a country, a
   currency the instrument is in) is a master field, so it must reach MDM: the

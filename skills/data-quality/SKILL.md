@@ -511,5 +511,5 @@ Gold shows no link turned empty in silence. The Gold generator writes dbt tests,
   a finding, not a share. The unscoped share (held-back keys counted) is read beside the scoped one, since the test leaves those out.
 - **One master per identifier:** for a link by identifier, no value the table reads is held by two masters of the kind. Such a value
   is a mastering defect, shown to a steward; Gold leaves the row unresolved rather than guess.
-- **One master per source key:** `master_binding` binds each source code and source key to one master, so no join doubles a
+- **One master per source key:** the master binding binds each source code and source key to one master, so no join doubles a
   fact row.

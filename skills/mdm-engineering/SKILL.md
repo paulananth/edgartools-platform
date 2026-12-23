@@ -391,7 +391,7 @@ Reuse checked branches only while their inputs and evidence match; reopen only d
 Hand supported configuration to [Data Onboarding](../data-onboarding/SKILL.md) or [Refining Rules](REFINING-RULES.md); link a separately scoped case for a demonstrated engine or store gap. Send recovery of a frozen run to [Data Operations](../data-operations/OPERATIONALIZE.md#resume-from-the-source-log) with its run ID, not a copy of control state.
 
 **Compare two stores** by what they hold, never by the ids each store makes. Records: each body without its
-assertion id and publication key. Silver rows: column by column, without the load time; `master_binding` by
+assertion id and publication key. Silver rows: column by column, without the load time; the master binding by
 how many keys find a master. Links: each master and assertion id mapped to the records it holds, and each evidence
 list sorted, since it keeps store order. Build the links (`silver links`) after the kinds they point to are mastered. Two full loads side by side on one laptop share its memory, so
 each runs slower than alone; say the pair's time.

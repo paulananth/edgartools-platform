@@ -2,7 +2,7 @@
 """A skill names no table: it points at the file or command that holds the name.
 
 The names are read from the platform's own declarations, so this holds none. A name of one word is an English
-word too, and a name that is also a column or a function means that; none of these is looked for.
+word too, and a name that is also a column means the column; neither is looked for.
 
     names_in_skills.py            every skill file; exit 1 when one names a table
     names_in_skills.py --hook     the file a repo hook names on standard input; exit 2 tells the agent
@@ -15,15 +15,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-TABLES = {"arks/*/sources/*/silver-*.yaml": r"(?m)^table: *(\w+)",
-          "bezalel/**/*.sql": r"CREATE TABLE (?:IF NOT EXISTS )?(?:\w+\.)?(\w+)",
+TABLES = {"arks/**/silver-*.yaml": r"(?m)^table: *(\w+)",
+          "rules/**/silver-*.yaml": r"(?m)^table: *(\w+)",
+          "bezalel/**/*.sql": r"(?i)CREATE TABLE (?:IF NOT EXISTS )?(?:\w+\.)?(\w+)",
           "bezalel/**/*.py": r'(?:CREATE TABLE (?:IF NOT EXISTS )?(?:\w+\.)?|\b[Tt]able\(\s*"|(?m:^(?:TABLE|DRAFT) = "))(\w+)'}
-COLUMNS = {"arks/*/sources/*/silver-*.yaml": r"(?m)^- name: *(\w+)",
+COLUMNS = {"arks/**/silver-*.yaml": r"(?m)^- name: *(\w+)",
+           "rules/**/silver-*.yaml": r"(?m)^- name: *(\w+)",
            "bezalel/**/*.sql": r"(?im)^\s+(\w+) +(?:text|varchar|bigint|boolean|timestamp|numeric|jsonb|uuid|date|char)\b",
-           "bezalel/**/*.py": r'\bColumn\(\s*"(\w+)"',
-           "bezalel/**/[!.]*.py": r"(?m)^ *def (\w+)"}
+           "bezalel/**/*.py": r'\bColumn\(\s*"(\w+)"'}
 SKILLS = ("skills/", "arks/*/skills/")
 KINDS = {".md", ".py", ".sh"}
+IMPORT = re.compile(r"\s*(from [\w.]+ )?import ")  # a Python name, never a table
 
 
 def _declared(root: Path, patterns: dict[str, str]) -> set[str]:
@@ -49,13 +51,13 @@ def named(paths: list[Path], root: Path = ROOT) -> list[str]:
     return [f"{path.relative_to(root)}:{number}: {found}"
             for path in paths
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-            for found in wanted.findall(line)]
+            for found in ([] if IMPORT.match(line) else wanted.findall(line))]
 
 
 def main(argv: list[str]) -> int:
     hook = argv == ["--hook"]
     if hook:
-        edited = Path(json.load(sys.stdin).get("tool_input", {}).get("file_path") or "/")
+        edited = Path(json.load(sys.stdin).get("tool_input", {}).get("file_path") or "/").resolve()
         root = next((up for up in edited.parents if (up / "skills").is_dir() and (up / "bezalel").is_dir()), None)
         if root is None or edited not in skill_files(root):
             return 0

@@ -206,7 +206,8 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
                 return cur.fetchone()[0]
         rules = Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules")
         specs = len(list(rules.parent.joinpath("sources").glob("*/silver-*.yaml")))
-        data = create_engine(load_jobs.in_database(load_jobs.data_url(env), "data"))
+        data = create_engine(load_jobs.in_database(load_jobs.data_url(env), "data"),
+                              connect_args={"connect_timeout": 10})
         reference = {"codes": RDM(data).published_count(), "specs": specs,
                      "code_sets": len(list(rules.glob("reference/published/*/*"))),
                      "silver_tables": count("data", f"select count(*) from information_schema.tables where table_schema = '{silver_schema('postgresql')}'")}
@@ -233,7 +234,8 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(source), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        rules = create_engine(load_jobs.in_database(load_jobs.data_url(env), "config"))
+        rules = create_engine(load_jobs.in_database(load_jobs.data_url(env), "config"),
+                              connect_args={"connect_timeout": 10})
         with rules.connect() as conn:
             policies, datasets = registry.counts(conn)
         return {"policies": policies,

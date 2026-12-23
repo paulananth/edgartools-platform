@@ -18,7 +18,7 @@ measure computed from it?**
 The tables named below in words are declared by the `silver-*.yaml` specs of `sources/sec.company-facts/`.
 
 Every rule here is **live**: built in silver (the filed fact table, the line item table,
-The measure table) and proved by the cohort proof, which the operator
+the measure table) and proved by the cohort proof, which the operator
 accepted. The proof ran the installed
 commands over 368 filers once, with its final checks: every filed line item equal
 to a fact of its filing, every measure's inputs stored line items, no empty value
@@ -202,9 +202,9 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 
 - **Configured reading only**: a
   source-extract contract, no Python custom step. It is
-  `sources/sec.company-facts/facts.yaml`. Its the filed fact table
-  table gives one row per filed fact through the engine's generic `nest`
-  iteration, the rows silver's the filed fact table lands.
+  `sources/sec.company-facts/facts.yaml`. Its
+filed fact table gives one row per filed fact through the engine's generic `nest`
+  iteration, the rows silver's filed fact table lands.
 - **The filer's CIK is filed two ways**: a JSON number in some files, digit text
   (zero-padded) in others (262 and 105 of the cohort). `integer` reads both as
   one bigint; never key on its spelling.
@@ -267,8 +267,8 @@ Evidence and sources: `.scratch/company-financials/research/02-vendor-standards.
 ## Running the facts through Bookkeeping
 
 `sec.company-facts` has one Bookkeeping target, `silver`: `facts` (`source.read`,
-filers' files in slices of at most 8 MiB), `land` (`silver.land`: the reading's
-The filed fact table table into silver, once per filer file), `splits`, `line_items` and
+filers' files in slices of at most 8 MiB), `land` (`silver.land`: the
+reading's filed fact table into silver, once per filer file), `splits`, `line_items` and
 `measures` (`silver.derive`), and `processed` (`journal.record`). A load that is one of several defers the derived
 builds, and the finish builds them once (`silver derive`). The Change Journal skips a file recorded under the same
 rules and content, and a changed facts rule is a new processing identity; a changed split, line-item or measure rule is a changed build, which rebuilds its own table when it is registered and reads no file again. A run with no changed

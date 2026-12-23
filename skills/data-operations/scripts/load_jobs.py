@@ -3,7 +3,7 @@
 
     python load_jobs.py --list               the subpipelines, in order
     python load_jobs.py --prerequisites     whether each subpipeline's delivery folders are there (today's too for a daily feed); writes nothing
-    python load_jobs.py                      all the load jobs, then the derived tables, the links tables and master_binding
+    python load_jobs.py                      all the load jobs, then the derived tables, the links tables and the master binding
     python load_jobs.py --from <subpipeline>        carry on from a subpipeline (a done subpipeline costs one call: nothing is loaded twice)
     python load_jobs.py --only <subpipeline>        one subpipeline
     python load_jobs.py --lane <number>      one lane: takes ready subpipeline after ready subpipeline; run as many at once as the machine carries
@@ -1082,7 +1082,7 @@ def auto(subpipelines: list[dict], state: Path, slots: int, poll: int = 30, dead
     behind its schedule (more of the window used than of the work done) is allowed twice the cores in load; at the
     deadline the miss is reported once, naming what is left, and the loads go on: a deadline never stops one (a stopped subpipeline
     loses the work of its attempt), and the run says how long after the deadline it finished. A subpipeline that uses up its attempts
-    blocks what follows it and the rest carry on. Ends when every subpipeline is done (then the links tables and master_binding) or when
+    blocks what follows it and the rest carry on. Ends when every subpipeline is done (then the links tables and the master binding) or when
     nothing more can start."""
     def range_of(name: str) -> tuple[int, int]:
         return bounds or bounds_for(capacity, by_name[name].get("worker_gb", WORKER_GB))
@@ -2685,7 +2685,7 @@ def derive_workers(beside: int = 0) -> int:
 
 
 def finish(env: dict, state: Path) -> bool:
-    """After the loads, together: the derived tables (line items and measures) and the links tables with master_binding (a silver row finds its master by a join on it,
+    """After the loads, together: the derived tables (line items and measures) and the links tables with the master binding (a silver row finds its master by a join on it,
     so no id is filled). Each reads the stored records and writes tables of its own, so none waits for another.
     The load is done (`chain done`) only when every build exits 0; otherwise a `finish stopped:` line names the build that failed."""
     began = time.monotonic()

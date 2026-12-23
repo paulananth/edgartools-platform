@@ -78,7 +78,6 @@ def main(argv: list[str] | None = None) -> int:
     import load_jobs
     import readiness
     import snowflake.connector
-    from sqlalchemy import text
 
     from bezalel.database_connections import store_engine
 

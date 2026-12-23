@@ -15,11 +15,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from zlib import crc32
 
-from sqlalchemy import text
+from sqlalchemy import column, select, table, text
 
 from bezalel.control_contract import Blocked
 from bezalel.mdm import relationships
 from bezalel.mdm.survivorship import current_claims
+from bezalel.silver_writer.tables import silver_schema
 from bezalel.silver_writer.writer import land
 
 # The build's memory is one portion's and the ends' masters, never every record's: records are read, and links calculated, in
@@ -61,6 +62,9 @@ class Spool:
         for handle in self.files.values():
             handle.close()
 
+
+# The silver table of the identifiers a classification rule held back.
+HELD_BACK = "held_back_identifier"
 
 def _part(text: str) -> int:
     return crc32(text.encode()) % PORTIONS
@@ -267,7 +271,7 @@ def set_aside(silver, mdm, adapter_of, *, report: Callable[[str], None] = lambda
     finally:
         db.close()
     report("write set-aside snapshot")
-    land(DatabaseSink(silver), "held_back_identifier", rows.values())
+    land(DatabaseSink(silver), HELD_BACK, rows.values())
     return len(rows)
 
 
@@ -407,6 +411,7 @@ def around(silver, ids: list[str], relationship_type: str = "") -> list[dict]:
 def held_back(conn) -> dict[str, set]:
     """{namespace: the values held back}, as the silver store holds them."""
     held: dict[str, set] = {}
-    for namespace, value in conn.execute(text("select namespace, value from silver.held_back_identifier")):
+    stored = table(HELD_BACK, column("namespace"), column("value"), schema=silver_schema(conn.dialect.name, HELD_BACK))
+    for namespace, value in conn.execute(select(stored.c.namespace, stored.c.value)):
         held.setdefault(namespace, set()).add(value)
     return held

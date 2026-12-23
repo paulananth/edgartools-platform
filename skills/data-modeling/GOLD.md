@@ -335,7 +335,7 @@ The shared dimensions are Company, Person, Security, the date (business and
 recorded as two roles), and the code sets a fact actually uses
 (`financial-line-items`, `mdm-relationship-types`, and a measure's own code
 when the measure list is a code set). A fact joins a dimension through
-`master_binding` on the row's source key (an identifier link: the one
+The master binding on the row's source key (an identifier link: the one
 canonical master of its kinds holding the value; with a `venue`, of several,
 the one listed on the row's Trading Venue at the operating MIC, then the one
 holding the home identifier); no master id is stored on a silver row. A link's
@@ -347,7 +347,7 @@ The Gold generator writes the views and the dbt tests of every link (the data-qu
 load: the views read the mirror, which carries each load's writes. Gold is proved by a read-back, not by the build's word:
 every view the render names exists and every link test passes, or a test still failing declares its measured share.
 
-Each silver grain's fact, and why it is its own fact, is the ark's `destination/gold-grain.md`. A wide table that
+Each silver grain's fact, and why it is its own fact, is each ark's `destination/gold-grain.<ark>.md`. A wide table that
 places a yearly snapshot beside a transaction, or an activity stream that appends both, mixes two grains: each stays a fact.
 
 A type 2 Company dimension is the current Company until a requirement asks

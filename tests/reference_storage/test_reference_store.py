@@ -40,7 +40,7 @@ def approve(store, name, version="1"):
 
 
 def test_normal_lifecycle_and_pinned_artifacts(reference, tmp_path):
-    store, *_ = reference
+    store, owner, _ = reference
     name = draft(store, levels=[{"depth": 1, "name": "Root"}, {"depth": 2, "name": "Leaf"}],
         evidence={"count": 10**60, "note": "Ω 😀"},
         crosswalk=[{"from_code": "b", "to_set": "outside-standard", "to_version": "outside",
@@ -65,6 +65,9 @@ def test_normal_lifecycle_and_pinned_artifacts(reference, tmp_path):
     assert described["hints"] == {"meaning": ["Invented hierarchy"]}
     listed = {row["code_set"]: row for row in store.code_sets()}
     assert listed[name]["published_version"] == "1"
+    if owner.dialect.name == "postgresql":  # the published codes table, which the mirror carries
+        reader = RDM(owner, reserved_subjects=())
+        assert reader.published_count() == 2 and {"code_set", "code"} <= set(reader.published_comments())
 
 
 def test_namespace_is_injected_without_importing_a_master_catalog(reference):
