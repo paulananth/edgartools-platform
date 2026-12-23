@@ -29,3 +29,5 @@ sales count.
 - [ ] A corporate-family view, with its two questions: a current parent link has no valid_to (AutoOntology counted 135,840 with ended links, the store 135,833). It reads `silver.relationship`, which is not Certified: it waits for the operator's word on certifying that table
 - [ ] The views applied to AutoOntology (`semantic_views.py apply`), then graded again; both counts here
 - [x] Learning → skill: auto-ontology-product-query, "Grade it on declared questions" (2026-12-21 10:29 ET)
+- [x] A data quality question names its column, so a column called `row` is not asked as "no row". 300 probe questions on the hosted store: 281 right, 15 of the misses were this wording and all 15 were right re-asked. `test_probe_and_physical_design_audit.py` failed first (`KeyError` on the new question) (2026-12-23 07:39 ET)
+- [x] Learning → skill: none; the wording is the grader's own (2026-12-23 07:39 ET)

@@ -48,8 +48,8 @@ def test_questions_are_made_a_table_at_a_time_and_each_sql_answers_its_question(
             return store.exec_driver_sql(asked[question]).scalar()
 
         assert answer("How many rows does the fact table in silver hold?") == 2
-        assert answer("How many rows of the company table in mdm have no name?") == 1
-        assert answer("How many different period values does the fact table in silver hold?") == 2
+        assert answer('In how many rows of the company table in mdm is the column "name" empty?') == 1
+        assert answer('How many different values does the column "period" of the fact table in silver hold?') == 2
     assert not any("extra" in question or "skipped" in question for question in asked)
 
 
