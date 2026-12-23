@@ -195,15 +195,21 @@ def sql_facts(reader_env: dict, env: dict) -> tuple[dict | None, dict | None, in
         print(f"loader facts unreadable: {type(unreadable).__name__}", flush=True)
         return None, None, None
     try:
+        from sqlalchemy import create_engine
+
+        from bezalel.rdm.store import RDM
+        from bezalel.silver_writer.tables import silver_schema
+
         def count(database: str, sql: str) -> int:
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(env), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
         rules = Path(os.environ.get("BEZALEL_RULES_ROOT") or REPO / "install" / "rules")
         specs = len(list(rules.parent.joinpath("sources").glob("*/silver-*.yaml")))
-        reference = {"codes": count("data", "select count(*) from rdm.published_code"), "specs": specs,
+        data = create_engine(load_jobs.in_database(load_jobs.data_url(env), "data"))
+        reference = {"codes": RDM(data).published_count(), "specs": specs,
                      "code_sets": len(list(rules.glob("reference/published/*/*"))),
-                     "silver_tables": count("data", "select count(*) from information_schema.tables where table_schema = 'silver'")}
+                     "silver_tables": count("data", f"select count(*) from information_schema.tables where table_schema = '{silver_schema('postgresql')}'")}
     except Exception as unreadable:  # noqa: BLE001  the kind of error alone is said: a driver error can quote the address
         print(f"reference facts unreadable: {type(unreadable).__name__}", flush=True)
         reference = None
@@ -218,15 +224,20 @@ def registration_facts(reader_env: dict, env: dict) -> dict | None:
 
     try:
         import psycopg2
-        from bezalel.rules import files
+        from sqlalchemy import create_engine
+
+        from bezalel.rules import files, registry
         from bezalel.workers import PROFILES
 
         def one(source: dict, database: str, sql: str) -> int:
             with psycopg2.connect(load_jobs.in_database(load_jobs.data_url(source), database), connect_timeout=10) as conn, conn.cursor() as cur:
                 cur.execute(sql)
                 return cur.fetchone()[0]
-        return {"policies": one(env, "config", "select count(*) from rules.mastering_policy"),
-                "datasets": one(env, "config", "select count(*) from rules.dataset_contract_version"),
+        rules = create_engine(load_jobs.in_database(load_jobs.data_url(env), "config"))
+        with rules.connect() as conn:
+            policies, datasets = registry.counts(conn)
+        return {"policies": policies,
+                "datasets": datasets,
                 "declared_datasets": len(files.dataset_folders()),
                 "profiles": len(PROFILES),
                 "profiles_granted": one(reader_env, "control", "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.roleid "

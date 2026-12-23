@@ -15,7 +15,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import case, select, text
+from sqlalchemy import case, column, func, inspect, select, table, text
 
 from bezalel.control_contract import Blocked
 from .storage import clock, lock_code_set, public_columns, scope, tables, transaction
@@ -358,6 +358,17 @@ class RDM:
             for x in sorted(c["crosswalk"], key=lambda x: (x["to_set"], x["to_version"], x["to_code"]))), encoding="utf-8")
         (folder / "pin.json").write_text(json.dumps(
             {**scope, "sha256": version["sha256"]}, sort_keys=True) + "\n", encoding="utf-8")
+
+    def published_count(self) -> int:
+        """How many codes are published, over every code set."""
+        published = table("published_code", column("code_set"), schema=self.tables["code_set"].schema)
+        with transaction(self.engine, write=False) as conn:
+            return conn.execute(select(func.count()).select_from(published)).scalar()
+
+    def published_comments(self) -> dict[str, str | None]:
+        """Each column of the published codes, with the store's own comment on it."""
+        schema = self.tables["code_set"].schema  # none on a store without schemas
+        return {each["name"]: each.get("comment") for each in inspect(self.engine).get_columns("published_code", schema=schema)}
 
     def code_sets(self) -> list[dict]:
         """Every code set, with its current published version and its newest version."""

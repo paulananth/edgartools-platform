@@ -248,6 +248,11 @@ class Store:
         """The rows of one query as they arrive, never all held at once."""
         raise NotImplementedError
 
+    def under_review(self, but_for: str) -> set:
+        """Every record a steward has open, for any reason but the one named."""
+        return {subject for subject, in self.rows(
+            "select subject from steward_review where open_review=1 and reason<>%s", [but_for])}
+
     def bound(self, subjects) -> dict:
         subjects = list(subjects)
         if self.scans and len(subjects) >= SCAN_FROM:

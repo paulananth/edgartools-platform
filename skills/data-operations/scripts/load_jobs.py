@@ -1343,13 +1343,14 @@ def store_databases() -> tuple[str, ...]:
     return tuple(DATABASES)
 
 
-SCHEMA_STORES = {"mdm": "mdm", "rdm": "rdm", "silver": "silver", "config": "silver", "silver_change_journal": "silver", "rules": "rules", "bookkeeping": "bookkeeping", "journal": "change_journal"}
 
 
 def database_writes(reader_url: str) -> dict[str, int]:
     """Each store's cumulative rows inserted, updated and deleted, read as the diagnostic login (statistics, no table), by
     the schema that holds the store."""
     import psycopg2
+
+    from bezalel.database_connections import SCHEMA_STORES
 
     totals = {}
     for name in store_databases():

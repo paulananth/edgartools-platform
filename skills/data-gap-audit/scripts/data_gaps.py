@@ -187,7 +187,7 @@ def ordered(types, times):
 
 def no_master_question(table, column, kinds):
     return (f"How many rows of {table} have a {column} that no single {kinds} master holds (no master, or more than one), "
-            f"leaving out the values listed in the held_back_identifier table?")
+            f"leaving out the identifiers a classification rule held back?")
 
 
 def located(source, schema):

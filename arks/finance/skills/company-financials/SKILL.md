@@ -47,12 +47,12 @@ proof is live only once its own change is proved
   the latest-filed copy; the first-reported figure can be read back from the kept copies.
 - **Share counts and per-share figures are on the latest share basis.** A filing restates only the years it
   shows, so a latest copy filed before a stock split is on the old basis. A split is the first filing that restates
-  a company's share counts by one whole ratio (`stock_split`); the filed ratio tag alone is not trusted, since
+  a company's share counts by one whole ratio (the split table); the filed ratio tag alone is not trusted, since
   it is often missing, wrong or inverted. The ratios, the tolerance, the least restated counts and the days a filed
   ratio may follow are `sources/sec.company-facts/splits.yaml`; change them there, never in code. A copy filed before a split is multiplied (a count) or divided (a
   per-share figure) by the ratios of every split filed after it, by the copy's filing date, never the period's;
   currency totals are never adjusted. The filed figure stays in the filed fact table, found by the line item's filing and
-  concept; the ratio is `stock_split`'s.
+  concept; the ratio is the split table's.
 - **A year is keyed on the period's end date**, by Compustat's FYEAR: a year ending June to December is that calendar year's,
   one ending January to May the previous year's, so a 52/53-week year ending on
   1-3 January stays in its year. A period is annual when it is 364–371 days long, counting

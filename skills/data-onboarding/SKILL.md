@@ -323,7 +323,7 @@ This runs the same schema setup as **init** after a schema change; it does not a
    - An empty list `[]` means no run has used it yet.
    - `KeyError` naming `DATA_URL`, `CONTROL_URL` or `CONFIG_URL` means no database is configured. Log
      it and go on; it is only needed at **load**.
-   - An error saying `rules.rules_used` does not exist means the Rules
+   - An error saying the table of rules a run used does not exist means the Rules
      Database needs **init**.
 4. **Names.** When the repo does not fix a name, derive it from the names
    it already has, and never invent a new pattern:

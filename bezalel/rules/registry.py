@@ -90,3 +90,10 @@ def first_contracts(conn, codes) -> dict[str, dict]:
             table.c.source_code.in_(wanted[start:start + 400]), table.c.mapping_version == 1))
         found.update({code: json.loads(body) for code, body in rows})
     return found
+
+
+def counts(conn) -> tuple[int, int]:
+    """(policies, Dataset Contract readings) registered."""
+    named = tables(conn.dialect.name)
+    return tuple(conn.execute(select(func.count()).select_from(named[name])).scalar()
+                 for name in ("mastering_policy", "dataset_contract_version"))

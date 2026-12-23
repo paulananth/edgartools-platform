@@ -402,3 +402,11 @@ def around(silver, ids: list[str], relationship_type: str = "") -> list[dict]:
             if period is not None:  # a chain whose period the table no longer holds is not read
                 period["path"] = [*(period["path"] or []), row["step_relationship_id"]]
     return [links[key] for key in sorted(links)]
+
+
+def held_back(conn) -> dict[str, set]:
+    """{namespace: the values held back}, as the silver store holds them."""
+    held: dict[str, set] = {}
+    for namespace, value in conn.execute(text("select namespace, value from silver.held_back_identifier")):
+        held.setdefault(namespace, set()).add(value)
+    return held

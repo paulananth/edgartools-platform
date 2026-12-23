@@ -10,6 +10,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/skills/data-platform/scripts/names_in_skills.py\" --hook",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PreToolUse": [
