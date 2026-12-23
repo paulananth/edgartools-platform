@@ -127,3 +127,9 @@ def test_a_load_of_named_subpipelines_raises_a_running_one_when_none_of_its_own_
     load_jobs.control_cycle(jobs, state, memory)
 
     assert asked == ([("big", 3)] if raised else [])
+
+    load_jobs.control_cycle(jobs, state, memory)  # the restarted load is seen at its bundle count
+    log.append("  run 8 complete in 1.0 min\n")  # the next bundle: another restart would cost more than it gives
+    load_jobs.control_cycle(jobs, state, memory)
+
+    assert asked == ([("big", 3)] if raised else [])
