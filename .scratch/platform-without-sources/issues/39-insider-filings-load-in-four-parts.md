@@ -98,6 +98,8 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   the finish sizing test fails with 0.5 GB a worker
 - [x] The finish of the load succeeds and the mirror is refreshed (2026-12-23 05:37 ET): run `local-20261222-2`, 144 subpipelines done, `chain done`,
   the derived build 106 min, mirror applied
+- [ ] The links step holds less memory: it peaked at 4.2 GB on a 5.8 GB Docker machine (run `local-20261223-ncen`) and was
+  killed there when the catalog containers ran beside the load, which `openmetadata-deploy` already forbids
 - [x] Learning → skill, tenth batch (2026-12-23 02:17 ET): `HOSTED-LOADS.md`, a derive worker takes 1.5 GB
 - [x] Learning → skill, ninth batch (2026-12-23 00:51 ET): `HOSTED-LOADS.md`, a running subpipeline is raised once
 - [x] Learning → skill, eighth batch (2026-12-22 22:20 ET): `HOSTED-LOADS.md` says the idle lane is judged by the load's own subpipelines
