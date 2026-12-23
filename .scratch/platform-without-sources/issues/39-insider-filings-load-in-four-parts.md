@@ -88,6 +88,11 @@ Operator, 2026-12-22: "Nothing should take 4 hours to run". Four steps read the 
   `test_a_delivery_the_database_ends_for_a_deadlock_is_delivered_again` failed first on PostgreSQL;
   `test_a_deadlocked_delivery_is_told_apart_on_every_engine.py` holds MySQL's error number, which failed first; no MySQL deadlock was run Seven wastes: no higher attempt limit and
   no reordering of writes; which step wrote the same rows is not measured
+- [x] A running part gets its second worker while nothing else in this load can start (2026-12-22 22:20 ET; operator, 2026-12-22: "this is a problem 7 wastes"):
+  the controller read all 144 subpipelines of the jobs file, so one outside a load of 29 named ones kept it from raising any. It reads the load's own
+  queue. `test_a_load_of_named_subpipelines_raises_a_running_one_when_none_of_its_own_can_start` failed first (`assert [] == [('big', 3)]`).
+  The running load was given 2 workers for each insider part by its limits; the state file shows parts 1 and 2 moved at 22:19 ET
+- [x] Learning → skill, eighth batch (2026-12-22 22:20 ET): `HOSTED-LOADS.md` says the idle lane is judged by the load's own subpipelines
 - [x] Learning → skill, seventh batch (2026-12-22 22:02 ET): none: the writer resends its own refused delivery, held by its test
 - [x] Learning → skill, sixth batch (2026-12-22 21:39 ET): load-monitoring, "Where the exporter runs": no host exporter while Prometheus reads a load on AWS
 - [x] Learning → skill, fifth batch (2026-12-22 21:07 ET): none: the cause was one repeated parse, held by its test

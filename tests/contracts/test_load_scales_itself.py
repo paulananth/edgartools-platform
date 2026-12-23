@@ -97,3 +97,33 @@ def test_a_second_kill_halves_again_and_is_not_given_up_as_pointless(monkeypatch
     done, asked, _ = run_with(kills, monkeypatch, tmp_path)
     assert done is True
     assert asked == [8, 4, 2]
+
+
+@pytest.mark.parametrize("named, raised", [("big", True), ("big,other", False)])
+def test_a_load_of_named_subpipelines_raises_a_running_one_when_none_of_its_own_can_start(named, raised, monkeypatch, tmp_path):
+    """`other` could start in any load that names it; a load that does not name it leaves no lane waiting for it."""
+    jobs = [{**SUBPIPELINE, "bundles": 4}, {**SUBPIPELINE, "name": "other", "target": "u"}]
+    state = tmp_path / "chain.log"
+    state.write_text(f"12-22 10:00:00 ET load begins: {named}\n12-22 10:00:00 ET big taken by lane 1\n12-22 10:00:01 ET big attempt 1 start with 1 of its 2 workers\n")
+    log = ["Bundle 1/4: 5 of 5 documents to load\n"]
+    asked = []
+    monkeypatch.setattr(load_jobs, "process_listing", lambda: "")
+    monkeypatch.setattr(load_jobs, "load_workers", lambda *_: 1)
+    monkeypatch.setattr(load_jobs, "measure_store", lambda *_: None)
+    monkeypatch.setattr(load_jobs, "session_charges", lambda *_, **__: {})
+    monkeypatch.setattr(load_jobs, "database_load", lambda *_: None)
+    monkeypatch.setattr(load_jobs, "store_note", lambda *_: None)
+    monkeypatch.setattr(load_jobs, "store_left", lambda *_: None)
+    monkeypatch.setattr(load_jobs, "unreached_peaks", lambda *_: 0.0)
+    monkeypatch.setattr(load_jobs, "free_gb", lambda: 8.0)
+    monkeypatch.setattr(load_jobs, "machine_pressure", lambda: "low")
+    monkeypatch.setattr(load_jobs, "store_workers", lambda: 32)
+    monkeypatch.setattr(load_jobs, "subpipeline_log_text", lambda _: "".join(log))
+    monkeypatch.setattr(load_jobs, "ask_move", lambda subpipeline, count, _: asked.append((subpipeline["name"], count)) or True)
+    memory = load_jobs.Memory()
+
+    load_jobs.control_cycle(jobs, state, memory)
+    log.append("  run 7 complete in 1.0 min\n")  # a bundle has just completed: the moment a move abandons next to nothing
+    load_jobs.control_cycle(jobs, state, memory)
+
+    assert asked == ([("big", 3)] if raised else [])
