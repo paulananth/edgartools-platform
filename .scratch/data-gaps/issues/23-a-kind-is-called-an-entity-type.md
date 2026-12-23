@@ -37,7 +37,7 @@ Other meanings of "kind" stay: of an identifier, a relationship, a report, a wor
   - [x] MDM init drops no table, since no prefix marks a mastering table (2026-12-23 12:43 ET)
   - [ ] Hosted: the owner renames these tables before any init with the new code, row counts equal before and after; the stored schema file checksums change with them
   - [x] `source_record`, `golden_record_identifier`, `golden_record_role`, `match_decision`, `record_name_key`, `merged_file`, `merged_file_source` and `change_number` (approved "Yes"); tests pass (2026-12-23 12:43 ET)
-  - [ ] `mastering_review`: it keeps closed reviews too, so `open_review` is wrong; another name is to be approved
+  - [x] `mastering_review` is `steward_review` (operator: "steward_review"); contract, PostgreSQL and MySQL tests pass (2026-12-23 12:53 ET)
   - [ ] "Kind" to "entity type" in columns, rule files and code: after the tables, its name list shown first ("After the tables")
   - [ ] The hosted store changed for the two renamed tables, with no load running, from the merged commit (the plain rename of a table does not work: the store refuses a table with no registered spec):
     - [ ] Register the new tables (`deploy-silver.sh`, deployer file) and deploy the new loader image in the same window

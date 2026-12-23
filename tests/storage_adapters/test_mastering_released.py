@@ -9,7 +9,7 @@ CUSIP, ISIN = "037833100", "US0378331005"  # invented pairing; both pass their c
 
 
 def waiting(db):
-    return sorted(r[0] for r in db.rows("select subject from mastering_review where reason='binding_required' and open_review=1"))
+    return sorted(r[0] for r in db.rows("select subject from steward_review where reason='binding_required' and open_review=1"))
 
 
 def not_found(key, **identifiers):

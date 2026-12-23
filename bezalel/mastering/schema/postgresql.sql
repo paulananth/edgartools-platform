@@ -13,7 +13,7 @@ create index if not exists source_record_match_value on source_record(match_valu
 create index if not exists source_record_linked on source_record(assertion_id) where body like '%%"relationships":[{%%';
 create table if not exists record_name_key(role varchar(16) not null, value varchar(64) not null, subject varchar(255) not null, primary key(role, value, subject));
 create index if not exists record_name_key_subject on record_name_key(subject);
-create table if not exists mastering_review(subject varchar(255) not null, reason varchar(64) not null, assertion_id varchar(128), open_review bigint not null, primary key(subject, reason));
+create table if not exists steward_review(subject varchar(255) not null, reason varchar(64) not null, assertion_id varchar(128), open_review bigint not null, primary key(subject, reason));
 create table if not exists match_decision(decision_id char(64) primary key, operation varchar(16) not null, left_id varchar(255), right_id varchar(255), body text not null);
 create index if not exists match_decision_left on match_decision(operation, left_id);
 create table if not exists withheld_identifier(subject varchar(255) not null, namespace varchar(32) not null, raw varchar(128) not null, primary key(subject, namespace, raw));

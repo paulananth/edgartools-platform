@@ -57,7 +57,7 @@ def bodies(engine) -> dict[str, dict]:
 def reviews(engine) -> list[str]:
     """The reason of each open review."""
     with opened(engine) as store:
-        return [reason for reason, in store.rows("select reason from mastering_review where open_review=1")]
+        return [reason for reason, in store.rows("select reason from steward_review where open_review=1")]
 
 
 def link_run(engine, policy: dict | None = None, as_of: str = "2026-12-31T00:00:00+00:00"):

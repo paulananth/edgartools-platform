@@ -163,7 +163,7 @@ def test_a_record_with_no_match_waits_as_an_open_review(database_factory):
         waiting = record("iapd.adv.filings.v2", "ADV000017", cik="0000000017")  # a rule that waits, not creates
         merge.merge_file(db, COMPANY, [waiting])
         assert masters(db) == {}
-        assert db.rows("select reason,open_review from mastering_review where subject=%s", [waiting["subject"]]) == [("binding_required", 1)]
+        assert db.rows("select reason,open_review from steward_review where subject=%s", [waiting["subject"]]) == [("binding_required", 1)]
 
 
 def test_a_gleif_record_creates_its_company_or_joins_the_one_holding_its_lei(database_factory):
@@ -175,7 +175,7 @@ def test_a_gleif_record_creates_its_company_or_joins_the_one_holding_its_lei(dat
         merge.merge_file(db, COMPANY, [created])
         (only,) = live(db)
         assert db.bound([created["subject"]]) == {created["subject"]: only}
-        assert db.rows("select count(*) from mastering_review where subject=%s and open_review=1",
+        assert db.rows("select count(*) from steward_review where subject=%s and open_review=1",
                        [created["subject"]]) == [(0,)]
         registrant = record("sec.nport.registrant.v2", "0000000099", lei="INVENTEDLEI000000099", cik="0000000099")
         gleif = record(GLEIF, "INVENTEDLEI000000099", lei="INVENTEDLEI000000099")
@@ -734,7 +734,7 @@ def test_the_pass_pairs_and_the_merge_joins_the_company_when_the_pair_comes_firs
             (master,) = live(db).values()
             assert sorted(master["subjects"]) == sorted([filer["subject"], entity["subject"]])
             assert master["identifiers"]["lei"] == [LEI]
-        assert db.rows("select count(*) from mastering_review where open_review=1") == [(0,)]
+        assert db.rows("select count(*) from steward_review where open_review=1") == [(0,)]
         before = live(db)
         assert merge.apply_pairs(db, COMPANY, SEC, found) == {"records": 0} and live(db) == before
 

@@ -142,7 +142,7 @@ def counts(store) -> dict:
     grouped = {part: dict(store.rows(statement)) for part, statement in (
         ("stage_records", "select source_code,count(*) from source_record group by source_code"),
         ("set_aside", "select reason,count(*) from deferred_record group by reason"),
-        ("open_reviews", "select reason,count(*) from mastering_review where open_review=1 group by reason"),
+        ("open_reviews", "select reason,count(*) from steward_review where open_review=1 group by reason"),
         ("decisions", "select operation,count(*) from match_decision group by operation"))}
     on_two = Counter(namespace for (namespace, _), owners in holders.items() if len(owners) > 1)
     return {"masters": dict(masters), **grouped, "identifiers_on_two_masters": dict(on_two),

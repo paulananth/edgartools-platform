@@ -18,7 +18,7 @@ SCAN_FROM = 50_000  # a lookup of this many keys or more reads the table in one 
 # random read a key: 2,000 keys cost 300 to 630 ms on the hosted store, and a whole table streams at 150,000 rows a second)
 CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its kind; more merge alone
 WRITTEN = ("golden_record", "merged_file", "merged_file_source", "golden_record_identifier", "source_record",
-           "record_name_key", "mastering_review", "withheld_identifier", "deferred_record", "golden_record_role")
+           "record_name_key", "steward_review", "withheld_identifier", "deferred_record", "golden_record_role")
 
 
 
@@ -437,13 +437,13 @@ class Store:
         found = set()
         for block in blocks(subjects):
             found.update(r[0] for r in self.rows(
-                f"select subject from mastering_review where open_review=1 and reason<>%s and subject in ({marks(block)})",
+                f"select subject from steward_review where open_review=1 and reason<>%s and subject in ({marks(block)})",
                 [except_reason, *block]))
         return found
 
     def close_reviews(self, reason: str, subjects) -> None:
         for block in blocks(subjects):
-            self.cursor.execute(f"update mastering_review set open_review=0 where reason=%s and subject in ({marks(block)})", [reason, *block])
+            self.cursor.execute(f"update steward_review set open_review=0 where reason=%s and subject in ({marks(block)})", [reason, *block])
             self.cursor.execute(f"delete from record_name_key where role='waiting' and subject in ({marks(block)})", block)
 
     # A record that waits is findable by the identifiers it states: role `waiting` of `record_name_key`, value
@@ -472,7 +472,7 @@ class Store:
     def open_reviews(self, reason: str, rows: list) -> None:
         rows = list(dict(rows).items())  # one review per (subject, reason): two rows of a subject in one command is an error, and the last assertion wins as it would one by one
         for block in blocks(rows):
-            self.cursor.execute("insert into mastering_review(subject,reason,assertion_id,open_review) values "
+            self.cursor.execute("insert into steward_review(subject,reason,assertion_id,open_review) values "
                                 + ",".join(["(%s,%s,%s,1)"] * len(block)) + self.review_upsert,
                                 [value for subject, assertion in block for value in (subject, reason, assertion)])
 
@@ -592,7 +592,7 @@ class Store:
 
     def totals(self) -> dict:
         masters = self.rows("select count(distinct entity_id) from source_record where entity_id is not null")[0][0]
-        waiting = self.rows("select count(*) from mastering_review where reason=%s and open_review=1", ["binding_required"])[0][0]
+        waiting = self.rows("select count(*) from steward_review where reason=%s and open_review=1", ["binding_required"])[0][0]
         return {"masters": masters, "waiting": waiting, "set_aside": self.rows("select count(*) from deferred_record")[0][0]}
 
 

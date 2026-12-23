@@ -27,7 +27,7 @@ def test_none_found_creates_one_golden_record_of_the_entity_type_and_a_later_rec
         merge.merge_file(db, settings, [first])
         (golden,) = live(db).values()
         assert golden["kind"] == kind
-        assert db.rows("select count(*) from mastering_review where open_review=1")[0][0] == 0
+        assert db.rows("select count(*) from steward_review where open_review=1")[0][0] == 0
         merge.merge_file(db, settings, [again])  # one found: it joins, and nothing new is created
         assert len(live(db)) == 1
         assert db.bound([again["subject"]])[again["subject"]] == db.bound([first["subject"]])[first["subject"]]

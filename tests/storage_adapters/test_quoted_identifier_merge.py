@@ -37,7 +37,7 @@ def load(db, *records, settings=COMPANY):
 
 
 def open_reviews(db):
-    return sorted(db.rows("select subject,reason from mastering_review where open_review=1"))
+    return sorted(db.rows("select subject,reason from steward_review where open_review=1"))
 
 
 def one(db, *records):
