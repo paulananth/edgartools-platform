@@ -1,4 +1,4 @@
-"""Once a load is done the extract cache and each verified bundle's files go, but for its check counts; a stopped run's bundle and the
+"""Once a load is done the extract cache, the preparation readings and each verified bundle's files go, but for its check counts; a stopped run's bundle and the
 run documents stay."""
 
 import os
@@ -36,7 +36,7 @@ def test_clean_removes_extracts_and_bundles_and_keeps_run_documents(tmp_path):
     done = clean(tmp_path, tmp_path)
 
     assert done.returncode == 0, done.stderr
-    assert "removed 3 extract files, the files of 1 bundles" in done.stdout
+    assert "removed 3 extract files, 0 preparation readings, the files of 1 bundles" in done.stdout
     assert not list((tmp_path / "extracts").iterdir())
     assert [path.relative_to(bundle).as_posix() for path in bundle.rglob("*") if path.is_file()] == ["manifest/quality-run-1.json"]
     assert (tmp_path / "run-document.json").exists()
@@ -75,3 +75,26 @@ def test_a_folder_name_holding_line_breaks_never_sends_the_clean_outside_the_man
 
     assert done.returncode == 0, done.stderr
     assert (outside / "mine.txt").exists()
+
+
+def test_clean_removes_preparation_readings_and_keeps_the_cached_answer(tmp_path):
+    preparation = tmp_path / "load" / "some.source" / "mastering" / "preparation" / "0"
+    (preparation / "key.reading.json.parts").mkdir(parents=True)
+    (preparation / "key.reading.json.parts" / "part.json").write_text("{}")
+    (preparation / "key.reading.json").write_text("{}")
+    (preparation / "other.reading.json.parts").mkdir()  # its reading is already gone
+    (preparation / "other.reading.json.parts" / "part.json").write_text("{}")
+    (preparation / "key.json").write_text("{}")      # the cached answer's pointer: a later load reads it
+    (preparation / "answer.json").write_text("{}")   # and the answer it points to
+    stopped = tmp_path / "load" / "some.source" / "mastering" / "2026-12-17T00" / "bundle-001-abc"
+    (stopped / "manifest").mkdir(parents=True)
+    (stopped / "documents.json").write_text("[]")
+    (stopped / "manifest" / "merge.json").write_text("{}")
+    (stopped / "manifest" / "unit.reading.json").write_text("{}")
+
+    done = clean(tmp_path, tmp_path)
+
+    assert done.returncode == 0, done.stderr
+    assert "1 preparation readings" in done.stdout
+    assert sorted(path.name for path in preparation.iterdir()) == ["answer.json", "key.json"]
+    assert (stopped / "manifest" / "unit.reading.json").exists()
