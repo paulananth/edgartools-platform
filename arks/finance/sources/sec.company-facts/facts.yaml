@@ -80,6 +80,12 @@ read:
     reason: Taxonomy rxp must be a JSON object of concepts
   - test:
       choose:
+        condition: {test: {path: facts.spac, kind: missing}}
+        then: {test: {path: facts.spac, kind: missing}}
+        else: {test: {path: facts.spac, kind: object}}
+    reason: Taxonomy spac must be a JSON object of concepts
+  - test:
+      choose:
         condition: {test: {path: facts.srt, kind: missing}}
         then: {test: {path: facts.srt, kind: missing}}
         else: {test: {path: facts.srt, kind: object}}
@@ -114,6 +120,7 @@ read:
       ifrs-full: {known: true}
       invest: {known: true}
       rxp: {known: true}
+      spac: {known: true}
       srt: {known: true}
       us-gaap: {known: true}
       us-gaap-ebp: {known: true}
@@ -187,6 +194,14 @@ read:
         units: {value: {path: body.units, type: object, nullable: false, big_numbers: text, decimals: text}}
     concepts_rxp:
       each: {entries: {path: facts.rxp, key_field: concept, value_field: body, on_invalid: empty}}
+      columns:
+        cik: {integer: {path: cik, from: document}}
+        concept: {text: {path: concept, trim: false}}
+        label: {value: {path: body.label, type: text}}
+        description: {value: {path: body.description, type: text}}
+        units: {value: {path: body.units, type: object, nullable: false, big_numbers: text, decimals: text}}
+    concepts_spac:
+      each: {entries: {path: facts.spac, key_field: concept, value_field: body, on_invalid: empty}}
       columns:
         cik: {integer: {path: cik, from: document}}
         concept: {text: {path: concept, trim: false}}

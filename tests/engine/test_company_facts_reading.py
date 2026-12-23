@@ -15,7 +15,7 @@ from bezalel.rules import files
 from bezalel.rules.source_engine import SourceEngine, SourceRejected
 
 CONTRACT = files.load(files.sources_root() / "sec.company-facts" / "facts.yaml")
-TAXONOMIES = ["cef", "dei", "ecd", "ffd", "fnd", "ifrs-full", "invest", "rxp", "srt", "us-gaap", "us-gaap-ebp", "vip"]
+TAXONOMIES = ["cef", "dei", "ecd", "ffd", "fnd", "ifrs-full", "invest", "rxp", "spac", "srt", "us-gaap", "us-gaap-ebp", "vip"]
 
 
 def document(cik=123, taxonomy="us-gaap", units=None) -> bytes:
