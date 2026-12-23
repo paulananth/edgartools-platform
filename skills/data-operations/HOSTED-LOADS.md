@@ -65,7 +65,7 @@ cannot be read is a failure: fix what it names and run it again; there is no swi
   fix what the log lacks (an error that names no key), reproduce the failure locally, and run again only with a changed image. A run
   made to see what happens is a waste, whatever it costs.
 - **"Contradictory publications" is read from the stored revisions, not by running again.** Count the source's records by their `revision`
-  (`mdm.mastering_record`, the revision is a key of its `body`) with the reader login: a revision that already holds records whose content the
+  (`mdm.source_record`, the revision is a key of its `body`) with the reader login: a revision that already holds records whose content the
   current rules no longer produce is the one to raise above, in the delivery's `revision:` of `inputs.yaml`; a pattern input's `revision:` is a floor under every folder's own, so a later folder's higher revision stays higher.
 - **An older day captured late must not outrank a newer one.** A daily folder states its capture time as its revision. For a source whose documents
   are filings, `day_ranks_from: <revision>` in its `inputs.yaml` ranks each folder captured from there on by the day in its name; a source whose
@@ -250,7 +250,7 @@ uses the AWS parameter.
   Read Bookkeeping's open runs and leases (`bookkeeping.pipeline_run` not complete, `bookkeeping.lease`) and the working sessions
   (`db_monitor.py sessions`); stop a subpipeline only when nothing holds what it waits for. A silver subpipeline may be uploading: a session `idle in
   transaction` (`ClientRead`) with little client CPU is the next batch waiting on the upload, not a lock; measure both ends before adding workers.
-- **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): `mastering_delivery` (`records`, `deferred`
+- **Mastering progress is read from MDM** (the worker login, a read-only transaction, schema `mdm`): `merged_file_source` (`records`, `deferred`
   per `source_code`) against the file's `record_count`. Rows written a minute is no measure of it.
 - **`readiness.py` beside a load is read-only in effect**: it fails QUIET and leaves the passing record in place.
 - **A scheduler that "stopped" has usually finished everything it could**: it names the failed subpipelines and what waits on them. Fix the cause
@@ -260,7 +260,7 @@ uses the AWS parameter.
 - **Every lane always takes a ready subpipeline** (see above): only the waits between subpipelines hold work back, so shorten the longest chain of waits.
 - **A subpipeline stopped at its deadline leaves no worker running.** Each platform command runs in its own process group, and a deadline or interrupt
   stops the group. After any stopped subpipeline, look for workers whose parent is gone (`ps -eo pid,ppid,etime,args` in the worker container,
-  parent 1) before starting it again: a leftover merges beside the next attempt and every retry stops on `UniqueViolation` on `mastering_file_pkey`.
+  parent 1) before starting it again: a leftover merges beside the next attempt and every retry stops on `UniqueViolation` on `merged_file_pkey`.
 - **A dead run's wrapper that is still alive keeps waiting on the old execution**: stop it before starting again.
 - **A forced load reprocesses every document of every job**, so its time is the whole of the lanes: plan its window from the last forced run's
   longest chain.

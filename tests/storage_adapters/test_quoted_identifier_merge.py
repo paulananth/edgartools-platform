@@ -51,7 +51,7 @@ def test_the_two_become_one_whichever_arrives_first_or_together(database_factory
                 merge.merge_file(db, COMPANY, records)
             (golden,) = live(db).values()
             assert golden["identifiers"]["crd"] == ["117"] and golden["identifiers"]["lei"] == [LEI]
-            (decision,) = [json.loads(b) for (b,) in db.rows("select body from mastering_decision where operation='merge'")]
+            (decision,) = [json.loads(b) for (b,) in db.rows("select body from match_decision where operation='merge'")]
             assert decision["rule_id"] == "iapd-adv-lei-and-name" and filing()["assertion_id"] in decision["evidence"]
             assert open_reviews(db) == []
 
@@ -228,7 +228,7 @@ def test_a_split_returns_a_record_revised_after_the_merge(database_factory, name
             load(db, first, last, revised)
             split_the_merge(db)
             assert len(live(db)) == 2 and not one(db, first, last)
-            assert len(db.rows("select distinct subject,entity_id from mastering_record")) == 2  # one master a record
+            assert len(db.rows("select distinct subject,entity_id from source_record")) == 2  # one master a record
 
 
 def test_a_split_returns_a_later_filing_by_its_crd_and_leaves_the_cik_it_lists(database_factory):

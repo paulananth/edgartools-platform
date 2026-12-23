@@ -27,7 +27,7 @@ approval:
 verified: true                    # read back exact: every recorded table replicating
 tables:
 - layer: mdm
-  table: mastering_identifier
+  table: golden_record_identifier
 - layer: mdm
   table: golden_record
 - layer: rdm

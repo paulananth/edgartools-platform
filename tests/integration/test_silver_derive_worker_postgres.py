@@ -239,7 +239,7 @@ def test_a_store_whose_first_load_makes_no_link_builds_an_empty_table_and_a_full
 
 def test_a_unit_naming_the_links_build_is_refused():
     with pytest.raises(ValueError, match="and no build"):
-        silver_derive._unit({"keys": {"build": "links", "silver": "relationship", "reads": "mastering_record"}})
+        silver_derive._unit({"keys": {"build": "links", "silver": "relationship", "reads": "source_record"}})
 
 
 @contextlib.contextmanager

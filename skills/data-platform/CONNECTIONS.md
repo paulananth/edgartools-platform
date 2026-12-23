@@ -70,7 +70,7 @@ processed.** The registered rules (the merge rules and the Dataset Contracts und
 config database's `rules` schema, beside `rules_used`, and the merge reads them there by digest (a policy by its digest, a
 contract by its reading number, which is hashed into every record id, so the registry is kept whole); run evidence and build
 records live in `bookkeeping`. The data database keeps its golden records, reference codes and silver rows, the merge's working
-tables, and the merge's progress per file (`mastering_file`, `mastering_delivery`), since a file is marked merged in the same
+tables, and the merge's progress per file (`merged_file`, `merged_file_source`), since a file is marked merged in the same
 transaction that writes its masters. One init stamp records the data database's schema; it keeps no migration history. A table
 nothing reads or writes is deleted from init with its code, never kept empty.
 

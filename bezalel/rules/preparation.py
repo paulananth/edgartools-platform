@@ -132,7 +132,7 @@ def _waterfall(*, options, capture, folder, facts, as_of, deadline, say, environ
     folder.mkdir(parents=True, exist_ok=True)
     with registered_store(policy_digest, environment) as store:
         records = [json.loads(b) if isinstance(b, str) else b for (b,) in
-                   store.rows("select body from mastering_record where source_code=%s", [options["holder_source"]])]
+                   store.rows("select body from source_record where source_code=%s", [options["holder_source"]])]
     # No connection is held while the file is read: a hosted store closes one left idle that long.
     from bezalel.rules.source_engine import current_record_views
     current = [r for r in current_record_views(records, as_of).values() if r["kind"] == kind]

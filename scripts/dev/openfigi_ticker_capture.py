@@ -107,7 +107,7 @@ def stated_and_held(columns: list[str]) -> tuple[list[str], set[str]]:
             schema, table, name = column.split(".")
             stated += [v for (v,) in conn.execute(f'select distinct "{name}" from "{schema}"."{table}"')]
         held = {v for (v,) in conn.execute(
-            "select distinct i.value from mdm.mastering_identifier i join mdm.golden_record m "
+            "select distinct i.value from mdm.golden_record_identifier i join mdm.golden_record m "
             "on m.entity_id = i.entity_id and m.kind = 'security' where i.namespace = 'ticker'")}
     return stated, held
 

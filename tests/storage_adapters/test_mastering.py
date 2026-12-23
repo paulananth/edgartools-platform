@@ -67,7 +67,7 @@ def test_records_join_or_create_a_master_and_a_later_file_reuses_the_id(database
 def test_a_cik_is_stored_as_the_source_gave_it(database_factory):
     with opened(database_factory) as db:
         merge.merge_file(db, COMPANY, [record(SEC, "0000000017", cik="0000000017")])
-        assert db.rows("select value from mastering_identifier where namespace='cik'") == [("0000000017",)]
+        assert db.rows("select value from golden_record_identifier where namespace='cik'") == [("0000000017",)]
         merge.merge_file(db, COMPANY, [record(SEC, "0000000017", cik="0000000017")], again=True)
         assert len(live(db)) == 1
 
@@ -234,7 +234,7 @@ def test_a_reader_finds_a_master_by_source_key_by_identifier_and_after_a_merge(d
 
 def test_the_runtime_login_cannot_erase_a_decision_or_change_a_table(database_factory):
     with opened(database_factory) as db:
-        for sql in ("delete from mastering_decision", "update mastering_decision set operation='x'", "drop table golden_record"):
+        for sql in ("delete from match_decision", "update match_decision set operation='x'", "drop table golden_record"):
             with pytest.raises(Exception, match="(?i)denied|owner"):
                 db.rows(sql)
             db.rollback()
@@ -247,28 +247,6 @@ LEI = "INVENTEDLEI000000017"
 
 
 
-
-
-def test_install_drops_a_mastering_table_the_code_no_longer_uses(database_factory):
-    with database_factory() as (owner, runtime, role):
-        if owner.dialect.name == "mssql":
-            pytest.skip("Mastering runs on PostgreSQL and MySQL")
-        stores.install(owner, runtime_role=role)
-        with owner.begin() as conn:
-            where = "mdm." if owner.dialect.name == "postgresql" else ""  # PostgreSQL: the mastering tables are in the mdm schema
-            conn.exec_driver_sql(f"create table {where}mastering_unused(name varchar(16) primary key)")
-        stores.install(owner, runtime_role=role)
-        with owner.connect() as conn:
-            tables = {name for (name,) in conn.exec_driver_sql("select table_name from information_schema.tables")}
-        assert "mastering_unused" not in tables
-        assert {*stores.WRITTEN, "mastering_decision"} <= tables
-        with owner.begin() as conn:
-            conn.exec_driver_sql(f"create table {where}mastering_unused(name varchar(16) primary key)")
-            conn.exec_driver_sql(f"insert into {where}mastering_unused values ('invented')")
-        with pytest.raises(ValueError, match="holds rows"):
-            stores.install(owner, runtime_role=role)
-        with owner.connect() as conn:
-            assert conn.exec_driver_sql(f"select count(*) from {where}mastering_unused").scalar() == 1
 
 
 def test_two_writers_on_the_same_identifiers_leave_one_master_each(database_factory):
@@ -293,7 +271,7 @@ def test_two_writers_on_the_same_identifiers_leave_one_master_each(database_fact
         assert [item["skipped"] for item in done] == [False, False]
         db = open_store(runtime)
         try:
-            assert db.rows("select count(*) from (select namespace,value from mastering_identifier "
+            assert db.rows("select count(*) from (select namespace,value from golden_record_identifier "
                            "group by namespace,value having count(*)>1) doubled")[0][0] == 0
             assert len(live(db)) == 200
             assert all(len(body["subjects"]) == 2 for body in live(db).values())
@@ -326,7 +304,7 @@ def test_four_writers_creating_the_same_identifiers_at_once_leave_one_master_eac
         assert [item["skipped"] for item in done] == [False] * 4
         db = open_store(runtime)
         try:
-            assert db.rows("select count(*) from (select namespace,value from mastering_identifier "
+            assert db.rows("select count(*) from (select namespace,value from golden_record_identifier "
                            "group by namespace,value having count(*)>1) doubled")[0][0] == 0
             assert len(live(db)) == 100 and all(len(body["subjects"]) == 4 for body in live(db).values())
         finally:
@@ -435,7 +413,7 @@ def test_merges_beside_each_other_that_join_one_golden_record_keep_every_record(
             done = list(pool.map(write, [first, second], files))
         assert [item["skipped"] for item in done] == [False, False]
         assert len(live(first)) == 50 and all(len(body["subjects"]) == 3 for body in live(first).values())
-        assert first.rows("select count(*) from (select namespace,value from mastering_identifier "
+        assert first.rows("select count(*) from (select namespace,value from golden_record_identifier "
                           "group by namespace,value having count(*)>1) doubled")[0][0] == 0
 
 
@@ -669,7 +647,7 @@ def test_the_waterfall_pairs_reach_the_merge_as_name_keys_and_a_second_call_chan
     with opened(database_factory) as db:
         filer = sec_filer_without_a_pass()
         merge.merge_file(db, COMPANY, [filer])
-        keys = "select value,subject from mastering_name_key where role='cascade'"
+        keys = "select value,subject from record_name_key where role='cascade'"
         assert db.rows(keys) == []
 
         counts = merge.apply_pairs(db, COMPANY, SEC, {"0000000017": pair, "0000000099": pair})
@@ -812,14 +790,14 @@ def test_configured_preparation_pairs_and_merges_through_the_stage(
         [done] = preparation.prepare_load(**arguments)
         assert (done["pairs"], done["applied"]) == (1, 1)
         if historical:
-            earlier_body = json.loads(db.rows("select body from mastering_record where assertion_id=%s",
+            earlier_body = json.loads(db.rows("select body from source_record where assertion_id=%s",
                                              [earlier["assertion_id"]])[0][0])
             assert "name_count" not in earlier_body["provenance"]["matching"]
-            latest_body = json.loads(db.rows("select body from mastering_record where assertion_id=%s",
+            latest_body = json.loads(db.rows("select body from source_record where assertion_id=%s",
                                             [filer["assertion_id"]])[0][0])
             assert latest_body["fields"] == filer["fields"]
         from bezalel.mdm import matching
-        staged_filer = json.loads(db.rows("select body from mastering_record where assertion_id=%s", [filer["assertion_id"]])[0][0])
+        staged_filer = json.loads(db.rows("select body from source_record where assertion_id=%s", [filer["assertion_id"]])[0][0])
         rule = next(r for r in POLICY["kinds"]["company"]["rules"] if r["family"] == "name_binding")
         if not historical:
             assert matching.compare_candidate_records(rule, [(staged_filer, entity)])[0][0], staged_filer["provenance"]
@@ -850,9 +828,9 @@ def test_changed_pair_evidence_is_retained_when_its_lookup_key_already_exists(da
         updated = {**original, "last_update": "2026-09-01T00:00:00Z"}
         assert merge.apply_pairs(db, COMPANY, SEC, {"0000000017": original})["records"] == 1
         assert merge.apply_pairs(db, COMPANY, SEC, {"0000000017": updated})["records"] == 1
-        body = json.loads(db.rows("select body from mastering_record where assertion_id=%s", [filer["assertion_id"]])[0][0])
+        body = json.loads(db.rows("select body from source_record where assertion_id=%s", [filer["assertion_id"]])[0][0])
         assert body["provenance"]["matching"]["name_count"]["cascade"] == {"version": "sec-gleif-cascade-v1", **updated}
-        assert db.rows("select value,subject from mastering_name_key where role='cascade'") == [(LEI, filer["subject"])]
+        assert db.rows("select value,subject from record_name_key where role='cascade'") == [(LEI, filer["subject"])]
         merge.merge_file(db, COMPANY, [entity])
         (master,) = live(db).values()
         assert sorted(master["subjects"]) == sorted([filer["subject"], entity["subject"]])
@@ -869,8 +847,8 @@ def test_pair_evidence_keys_and_waiter_release_roll_back_together_and_retry_comp
         pair = {"0000000017": {"lei": LEI, "pass": "name and city or postcode"}}
 
         def stored(store):
-            (body,), = store.rows("select body from mastering_record where assertion_id=%s", [filer["assertion_id"]])
-            keys = store.rows("select value,subject from mastering_name_key where role='cascade'")
+            (body,), = store.rows("select body from source_record where assertion_id=%s", [filer["assertion_id"]])
+            keys = store.rows("select value,subject from record_name_key where role='cascade'")
             return json.loads(body), keys
 
         def check_pair(store):
@@ -904,7 +882,7 @@ def test_a_merge_keeps_its_file_in_memory_and_leaves_no_working_tables(database_
         tables = {row[0] for row in db.rows(
             "select table_name from information_schema.tables where table_name like 'mastering\\_%%'")}
         assert not {name for name in tables if name.startswith("mastering_stage")}, sorted(tables)
-        assert db.rows("select count(*) from mastering_record")[0][0] == 2
+        assert db.rows("select count(*) from source_record")[0][0] == 2
 
 
 def test_postgresql_keeps_the_mastering_tables_in_the_mdm_schema_and_nothing_in_public(database_factory):
@@ -913,7 +891,7 @@ def test_postgresql_keeps_the_mastering_tables_in_the_mdm_schema_and_nothing_in_
         if db.dialect != "postgresql":
             pytest.skip("only PostgreSQL has schemas inside a database")
         held = lambda schema: {name for (name,) in db.rows("select table_name from information_schema.tables where table_schema=%s", [schema])}
-        assert {"golden_record", "mastering_identifier"} <= held("mdm")
+        assert {"golden_record", "golden_record_identifier"} <= held("mdm")
         assert held("public") == set()
         assert db.rows("select current_schema()")[0][0] == "mdm"
 

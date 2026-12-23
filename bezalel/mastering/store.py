@@ -17,8 +17,8 @@ LOCK_CLASS = 74821  # the advisory-lock class of the store; a merge's kind lock 
 SCAN_FROM = 50_000  # a lookup of this many keys or more reads the table in one streamed pass; fewer probe it by key (a probe is a
 # random read a key: 2,000 keys cost 300 to 630 ms on the hosted store, and a whole table streams at 150,000 rows a second)
 CLAIMS = 2000  # the most identifier values one batch claims beside other merges of its kind; more merge alone
-WRITTEN = ("golden_record", "mastering_file", "mastering_delivery", "mastering_identifier", "mastering_record",
-           "mastering_name_key", "mastering_review", "withheld_identifier", "deferred_record", "mastering_profile")
+WRITTEN = ("golden_record", "merged_file", "merged_file_source", "golden_record_identifier", "source_record",
+           "record_name_key", "mastering_review", "withheld_identifier", "deferred_record", "golden_record_role")
 
 
 
@@ -175,12 +175,12 @@ class Store:
         return
 
     def file_done(self, key: str) -> bool:
-        return bool(self.rows("select 1 from mastering_file where file_key=%s", [key]))
+        return bool(self.rows("select 1 from merged_file where file_key=%s", [key]))
 
     def done_files(self, keys) -> dict:
         found = {}
         for block in blocks(keys):
-            found.update(self.rows(f"select file_key,records from mastering_file where file_key in ({marks(block)})", block))
+            found.update(self.rows(f"select file_key,records from merged_file where file_key in ({marks(block)})", block))
         return found
 
     def known_assertions(self, ids) -> set:
@@ -188,19 +188,19 @@ class Store:
         found = set()
         for block in blocks(sorted(set(ids))):
             found.update(row[0] for row in self.rows(
-                f"select assertion_id from mastering_record where assertion_id in ({marks(block)})", block))
+                f"select assertion_id from source_record where assertion_id in ({marks(block)})", block))
         return found
 
     def add_delivery(self, key: str, rows: list) -> None:
         """What one file delivered, by source: its records, how many the store already held, and its set-asides.
         A file delivered again keeps its first count."""
-        have = {row[0] for row in self.rows("select source_code from mastering_delivery where file_key=%s", [key])}
+        have = {row[0] for row in self.rows("select source_code from merged_file_source where file_key=%s", [key])}
         fresh = [(key, source, *counts) for source, *counts in rows if source not in have]
         if fresh:
-            self.insert("mastering_delivery", ("file_key", "source_code", "records", "repeated", "deferred"), fresh)
+            self.insert("merged_file_source", ("file_key", "source_code", "records", "repeated", "deferred"), fresh)
 
     def finish_file(self, key: str, records: int) -> None:
-        self.cursor.execute("insert into mastering_file(file_key,records) values (%s,%s)", [key, records])
+        self.cursor.execute("insert into merged_file(file_key,records) values (%s,%s)", [key, records])
 
     def last_file(self) -> int:
         return self.rows("select coalesce(max(changed_file),0) from golden_record")[0][0]
@@ -209,14 +209,14 @@ class Store:
         """The file's records stay in memory for its merge; only its name keys are written."""
         self.staged = list(records)
         if name_keys:  # in order, so two merges writing shared keys wait for each other without a deadlock
-            self.insert("mastering_name_key", ("role", "value", "subject"), sorted(name_keys))
+            self.insert("record_name_key", ("role", "value", "subject"), sorted(name_keys))
 
     def holders(self, wanted: dict) -> list[tuple]:
         """Who holds each wanted identifier: {namespace: values}."""
         found = []
         for namespace, values in wanted.items():
             for block in blocks(sorted(set(values))):
-                found += self.rows("select distinct namespace,value,entity_id from mastering_identifier "
+                found += self.rows("select distinct namespace,value,entity_id from golden_record_identifier "
                                    f"where namespace=%s and value in ({marks(block)})", [namespace, *block])
         return found
 
@@ -225,7 +225,7 @@ class Store:
         found = defaultdict(lambda: defaultdict(set))
         for block in blocks(sorted(entities)):
             for entity, namespace, value in self.rows(
-                    "select entity_id,namespace,value from mastering_identifier "
+                    "select entity_id,namespace,value from golden_record_identifier "
                     f"where namespace in ({marks(namespaces)}) and entity_id in ({marks(block)})", [*namespaces, *block]):
                 found[entity][namespace].add(value)
         return found
@@ -240,7 +240,7 @@ class Store:
     def add_identifiers(self, rows: list) -> None:
         if rows:
             self.claim_identifiers(rows)
-            self.insert("mastering_identifier", ("namespace", "value", "entity_id"), rows)
+            self.insert("golden_record_identifier", ("namespace", "value", "entity_id"), rows)
 
     scans = False  # whether this engine streams a table (`stream`); one that does not probes by key
 
@@ -253,17 +253,17 @@ class Store:
         if self.scans and len(subjects) >= SCAN_FROM:
             wanted = set(subjects)
             return {subject: entity for subject, entity in self.stream(
-                "select subject,entity_id from mastering_record where entity_id is not null") if subject in wanted}
+                "select subject,entity_id from source_record where entity_id is not null") if subject in wanted}
         found = {}
         for block in blocks(subjects):
-            found.update(self.rows("select subject,entity_id from mastering_record "
+            found.update(self.rows("select subject,entity_id from source_record "
                                    f"where entity_id is not null and subject in ({marks(block)})", block))
         return found
 
     def bindings(self) -> list[tuple]:
         """(source code, source key, kind, master) of every source record that has its golden record now: what a
         silver row joins to find its master. A merged-away master's records already point to its survivor."""
-        return self.rows("select distinct r.source_code,r.source_key,m.kind,r.entity_id from mastering_record r "
+        return self.rows("select distinct r.source_code,r.source_key,m.kind,r.entity_id from source_record r "
                          "join golden_record m on m.entity_id=r.entity_id")
 
     held_back_from = "from deferred_record where reason like 'classification%%'"
@@ -281,13 +281,13 @@ class Store:
     def members_bound(self, entities) -> dict:
         found = {}
         for block in blocks(entities):
-            found.update(self.rows(f"select subject,entity_id from mastering_record where entity_id in ({marks(block)})", block))
+            found.update(self.rows(f"select subject,entity_id from source_record where entity_id in ({marks(block)})", block))
         return found
 
     def member_bodies(self, entities) -> list[str]:
         found = []
         for block in blocks(entities):
-            found += [row[0] for row in self.rows(f"select body from mastering_record where entity_id in ({marks(block)})", block)]
+            found += [row[0] for row in self.rows(f"select body from source_record where entity_id in ({marks(block)})", block)]
         return found
 
     def oldest(self, entities) -> list[str]:
@@ -295,17 +295,17 @@ class Store:
                                             "order by created_at,entity_id", list(entities))]
 
     def repoint(self, keep: str, gone: str) -> None:
-        held = self.rows("select namespace,value from mastering_identifier where entity_id=%s", [gone])
-        self.cursor.execute("delete from mastering_identifier where entity_id=%s", [gone])
+        held = self.rows("select namespace,value from golden_record_identifier where entity_id=%s", [gone])
+        self.cursor.execute("delete from golden_record_identifier where entity_id=%s", [gone])
         self.add_identifiers([(namespace, value, keep) for namespace, value in held])
-        self.cursor.execute("update mastering_record set entity_id=%s where entity_id=%s", [keep, gone])
+        self.cursor.execute("update source_record set entity_id=%s where entity_id=%s", [keep, gone])
 
     def named(self, role: str, values: list) -> list[tuple]:
         """(value, subject, source, master) of the stored records under each name key."""
         found = []
         for block in blocks(values):
-            found += self.rows("select k.value,r.subject,r.source_code,r.entity_id from mastering_name_key k "
-                               f"join mastering_record r on r.subject=k.subject where k.role=%s and k.value in ({marks(block)})",
+            found += self.rows("select k.value,r.subject,r.source_code,r.entity_id from record_name_key k "
+                               f"join source_record r on r.subject=k.subject where k.role=%s and k.value in ({marks(block)})",
                                [role, *block])
         return found
 
@@ -316,17 +316,17 @@ class Store:
         while more := {right for _, left, right in merges if left in back} - back:
             back |= more
         for block in blocks(sorted(back)):
-            subjects = [row[0] for row in self.rows("select distinct subject from mastering_record where entity_id=%s "
+            subjects = [row[0] for row in self.rows("select distinct subject from source_record where entity_id=%s "
                                                     f"and bound_id in ({marks(block)})", [keep, *block])]
             for some in blocks(subjects):
-                self.cursor.execute(f"update mastering_record set entity_id=%s where subject in ({marks(some)})", [gone, *some])
-        self.cursor.execute("delete from mastering_identifier where entity_id=%s", [keep])
-        return self.rows("select subject,entity_id,body from mastering_record where entity_id in (%s,%s)", [keep, gone])
+                self.cursor.execute(f"update source_record set entity_id=%s where subject in ({marks(some)})", [gone, *some])
+        self.cursor.execute("delete from golden_record_identifier where entity_id=%s", [keep])
+        return self.rows("select subject,entity_id,body from source_record where entity_id in (%s,%s)", [keep, gone])
 
     def rebind(self, subjects, entity: str) -> None:
         """These records belong to this master as if first bound to it."""
         for block in blocks(subjects):
-            self.cursor.execute(f"update mastering_record set entity_id=%s,bound_id=%s where subject in ({marks(block)})",
+            self.cursor.execute(f"update source_record set entity_id=%s,bound_id=%s where subject in ({marks(block)})",
                                 [entity, entity, *block])
 
     def name_pairs(self, role: str, holder_source: str, source: str, holders: list) -> list[tuple]:
@@ -340,11 +340,11 @@ class Store:
         if holders:
             keys = []
             for block in blocks(sorted(s for s in held_here if s in asked)):
-                keys += self.rows(f"select subject,value from mastering_name_key where role=%s and subject in ({marks(block)})",
+                keys += self.rows(f"select subject,value from record_name_key where role=%s and subject in ({marks(block)})",
                                   [role, *block])
             waiting = defaultdict(list)  # waiting candidates of the other source, by the value they carry
             for block in blocks(sorted({value for _, value in keys})):
-                for value, body in self.rows("select match_value,body from mastering_record where entity_id is null "
+                for value, body in self.rows("select match_value,body from source_record where entity_id is null "
                                              f"and source_code=%s and match_value in ({marks(block)})", [source, *block]):
                     waiting[value].append(body)
             found.update((candidate, body) for subject, value in keys for candidate in waiting[value]
@@ -352,14 +352,14 @@ class Store:
         here = [(value, body) for _, _, candidate_source, _, value, body in self.staged if candidate_source == source and value is not None]
         keys = []
         for block in blocks(sorted({value for value, _ in here})):
-            keys += self.rows(f"select value,subject from mastering_name_key where role=%s and value in ({marks(block)})",
+            keys += self.rows(f"select value,subject from record_name_key where role=%s and value in ({marks(block)})",
                               [role, *block])
         by_value = defaultdict(set)
         for value, subject in keys:
             by_value[value].add(subject)
         stored = defaultdict(list)  # holders already stored, by subject
         for block in blocks(sorted({subject for _, subject in keys})):
-            for subject, body in self.rows("select subject,body from mastering_record where source_code=%s "
+            for subject, body in self.rows("select subject,body from source_record where source_code=%s "
                                            f"and subject in ({marks(block)})", [holder_source, *block]):
                 stored[subject].append(body)
         for value, candidate in here:
@@ -369,54 +369,54 @@ class Store:
 
     def save_records(self, bound: dict) -> None:
         """The file's records with their masters, in one write. Older rows of the same subjects follow."""
-        self.insert("mastering_record", ("assertion_id", "subject", "entity_id", "bound_id", "source_code", "source_key", "match_value", "body"),
+        self.insert("source_record", ("assertion_id", "subject", "entity_id", "bound_id", "source_code", "source_key", "match_value", "body"),
                     [(assertion, subject, bound.get(subject), bound.get(subject), source, key, value, body)
                      for assertion, subject, source, key, value, body in self.staged])
         older = []
         for block in blocks(sorted(bound)):
             older += [(bound[subject], assertion) for assertion, subject, entity in self.rows(
-                "select assertion_id,subject,entity_id from mastering_record "
+                "select assertion_id,subject,entity_id from source_record "
                 f"where subject in ({marks(block)})", block) if entity != bound[subject]]
         # One statement a block, never one a row: a row costs a round trip, and a load that binds records stored
         # before their golden record existed has an older row for every record of the batch.
         for block in blocks(older):
             golden = "case assertion_id " + "when %s then %s " * len(block) + "end"
             pairs = [value for entity, assertion in block for value in (assertion, entity)]
-            self.cursor.execute(f"update mastering_record set bound_id=coalesce(bound_id,{golden}),entity_id={golden} "
+            self.cursor.execute(f"update source_record set bound_id=coalesce(bound_id,{golden}),entity_id={golden} "
                                 f"where assertion_id in ({marks(block)})",
                                 [*pairs, *pairs, *(assertion for _, assertion in block)])
 
     def update_records(self, records: list[tuple[str, str]]) -> None:
         """Retain newly computed matching evidence on the same source assertion, under the file lock."""
-        self.cursor.executemany("update mastering_record set body=%s where assertion_id=%s",
+        self.cursor.executemany("update source_record set body=%s where assertion_id=%s",
                                 [(body, assertion_id) for assertion_id, body in records])
 
     def add_decision(self, body: dict, left, right) -> None:
-        self.insert("mastering_decision", ("decision_id", "operation", "left_id", "right_id", "body"),
+        self.insert("match_decision", ("decision_id", "operation", "left_id", "right_id", "body"),
                     [(body["decision_id"], body["operation"], left, right, json.dumps(body))])
 
     def add_binds(self, decisions: list[dict]) -> None:
         """The bind decisions of a file: one row per source record bound, read as the decision at its time (a later
-        merge moves the record, and `mastering_record` holds where it is now). A replay writes nothing twice."""
-        self.insert("mastering_decision", ("decision_id", "operation", "left_id", "right_id", "body"),
+        merge moves the record, and `source_record` holds where it is now). A replay writes nothing twice."""
+        self.insert("match_decision", ("decision_id", "operation", "left_id", "right_id", "body"),
                     [(d["decision_id"], "bind", d["subject"], d["entity_id"], json.dumps(d, separators=(",", ":")))
                      for d in decisions])
 
     def decisions_about(self, entities) -> list[dict]:
         return [json.loads(row[0]) for row in self.rows(
-            "select body from mastering_decision where operation in ('merge','exclude','reverse') "
+            "select body from match_decision where operation in ('merge','exclude','reverse') "
             f"and (left_id in ({marks(entities)}) or right_id in ({marks(entities)}))", [*entities, *entities])]
 
     def merges(self) -> list[tuple]:
-        return self.rows("select decision_id,left_id,right_id from mastering_decision where operation='merge' "
-                         "and decision_id not in (select right_id from mastering_decision where operation='reverse')")
+        return self.rows("select decision_id,left_id,right_id from match_decision where operation='merge' "
+                         "and decision_id not in (select right_id from match_decision where operation='reverse')")
 
     def overrides(self, subjects) -> list[dict]:
         found = []
         for block in blocks(subjects):
             found += [json.loads(row[0]) for row in self.rows(
-                f"select d.body from mastering_decision d where d.operation='override' and d.left_id in ({marks(block)}) "
-                "and d.decision_id not in (select right_id from mastering_decision where operation='revoke')", block)]
+                f"select d.body from match_decision d where d.operation='override' and d.left_id in ({marks(block)}) "
+                "and d.decision_id not in (select right_id from match_decision where operation='revoke')", block)]
         return found
 
     def add_withheld(self, rows: list) -> None:
@@ -444,9 +444,9 @@ class Store:
     def close_reviews(self, reason: str, subjects) -> None:
         for block in blocks(subjects):
             self.cursor.execute(f"update mastering_review set open_review=0 where reason=%s and subject in ({marks(block)})", [reason, *block])
-            self.cursor.execute(f"delete from mastering_name_key where role='waiting' and subject in ({marks(block)})", block)
+            self.cursor.execute(f"delete from record_name_key where role='waiting' and subject in ({marks(block)})", block)
 
-    # A record that waits is findable by the identifiers it states: role `waiting` of `mastering_name_key`, value
+    # A record that waits is findable by the identifiers it states: role `waiting` of `record_name_key`, value
     # `<namespace>:<value>`, and one `:` row for a record that states none (so it is indexed once).
     def index_waiting(self, records: list[dict]) -> None:
         """A waiting record is found by the identifiers it states and by the cross references it reads (lookup only: a golden
@@ -454,19 +454,19 @@ class Store:
         rows = {("waiting", f"{ns}:{v}"[:64], r["subject"]) for r in records for ns, v in read_values(r)}
         rows |= {("waiting", ":", r["subject"]) for r in records}
         if rows:
-            self.insert("mastering_name_key", ("role", "value", "subject"), sorted(rows))
+            self.insert("record_name_key", ("role", "value", "subject"), sorted(rows))
 
     def waiting_for(self, arrived) -> list[dict]:
         """The waiting records that state an identifier a golden record now holds: `arrived` is {(namespace, value)}."""
         subjects = set()
         for block in blocks(sorted(f"{namespace}:{value}" for namespace, value in arrived)):
             subjects.update(r[0] for r in self.rows(
-                f"select distinct subject from mastering_name_key where role='waiting' and value in ({marks(block)})", block))
+                f"select distinct subject from record_name_key where role='waiting' and value in ({marks(block)})", block))
         subjects = sorted(subjects)
         found = []
         for block in blocks(subjects):
             found += [json.loads(b) for (b,) in self.rows(
-                f"select body from mastering_record where entity_id is null and subject in ({marks(block)})", block)]
+                f"select body from source_record where entity_id is null and subject in ({marks(block)})", block)]
         return found
 
     def open_reviews(self, reason: str, rows: list) -> None:
@@ -493,11 +493,11 @@ class Store:
                                 [value for entity, held, _, text in block
                                  for value in (entity, *(held[c] for c in master_row.COLUMNS), text, number)])
             entities = [entity for entity, *_ in block]
-            self.cursor.execute(f"delete from mastering_profile where entity_id in ({marks(entities)})", entities)
+            self.cursor.execute(f"delete from golden_record_role where entity_id in ({marks(entities)})", entities)
             profiles = [(entity, position, p.get("profile_id"), p.get("role"), p.get("valid_from"), p.get("valid_to"),
                          json.dumps(p, sort_keys=True, separators=(",", ":")))
                         for entity, _, held_profiles, _ in block for position, p in enumerate(held_profiles)]
-            self.insert("mastering_profile", ("entity_id", "position", "profile_id", "role", "valid_from", "valid_to", "body"), profiles)
+            self.insert("golden_record_role", ("entity_id", "position", "profile_id", "role", "valid_from", "valid_to", "body"), profiles)
         self.changed.update(entity for entity, _ in rows)
 
     def keep_identifiers(self, held: dict) -> set:
@@ -506,9 +506,9 @@ class Store:
         dropped = set()
         for block in blocks(sorted(held)):
             for namespace, value, entity in self.rows(
-                    f"select namespace,value,entity_id from mastering_identifier where entity_id in ({marks(block)})", block):
+                    f"select namespace,value,entity_id from golden_record_identifier where entity_id in ({marks(block)})", block):
                 if (namespace, value) not in held[entity]:
-                    self.cursor.execute("delete from mastering_identifier where namespace=%s and value=%s and entity_id=%s",
+                    self.cursor.execute("delete from golden_record_identifier where namespace=%s and value=%s and entity_id=%s",
                                         [namespace, value, entity])
                     dropped.add((namespace, value))
         return dropped
@@ -520,12 +520,12 @@ class Store:
         identifiers, subjects, profiles = defaultdict(lambda: defaultdict(list)), defaultdict(list), defaultdict(list)
         for block in blocks(entities):
             for namespace, value, entity in self.rows(
-                    f"select namespace,value,entity_id from mastering_identifier where entity_id in ({marks(block)})", block):
+                    f"select namespace,value,entity_id from golden_record_identifier where entity_id in ({marks(block)})", block):
                 identifiers[entity][namespace].append(value)
             for subject, entity in self.rows(
-                    f"select subject,entity_id from mastering_record where entity_id in ({marks(block)})", block):
+                    f"select subject,entity_id from source_record where entity_id in ({marks(block)})", block):
                 subjects[entity].append(subject)
-            for entity, body in self.rows(f"select entity_id,body from mastering_profile where entity_id in ({marks(block)}) "
+            for entity, body in self.rows(f"select entity_id,body from golden_record_role where entity_id in ({marks(block)}) "
                                           "order by entity_id,position", block):
                 profiles[entity].append(json.loads(body))
         return {entity: master_row.assemble(entity, dict(zip(master_row.COLUMNS, values)), text,
@@ -533,7 +533,7 @@ class Store:
                                             profiles[entity])
                 for entity, *values, text in rows}
 
-    linked_select = "select subject,body from mastering_record where body like %s"
+    linked_select = "select subject,body from source_record where body like %s"
 
     def linked_records(self):
         """The subject and the stored text of every record that states a link, as they arrive: Rust reads the text, Python
@@ -550,7 +550,7 @@ class Store:
             for entity, kind, status in self.stream("select entity_id,kind,status from golden_record"):
                 if entity in wanted:
                     found[entity] = {"kind": kind, "status": status, "profiles": []}
-            for entity, body in self.stream("select entity_id,body from mastering_profile order by entity_id,position"):
+            for entity, body in self.stream("select entity_id,body from golden_record_role order by entity_id,position"):
                 if entity in found:
                     found[entity]["profiles"].append(json.loads(body))
             return {entity: {k: v for k, v in state.items() if v is not None} for entity, state in found.items()}
@@ -558,7 +558,7 @@ class Store:
             for entity, kind, status in self.rows(
                     f"select entity_id,kind,status from golden_record where entity_id in ({marks(block)})", block):
                 found[entity] = {"kind": kind, "status": status, "profiles": []}
-            for entity, body in self.rows(f"select entity_id,body from mastering_profile where entity_id in ({marks(block)}) "
+            for entity, body in self.rows(f"select entity_id,body from golden_record_role where entity_id in ({marks(block)}) "
                                           "order by entity_id,position", block):
                 found[entity]["profiles"].append(json.loads(body))
         return {entity: {k: v for k, v in state.items() if v is not None} for entity, state in found.items()}
@@ -575,7 +575,7 @@ class Store:
         found = {}
         for block in blocks(assertions):
             found.update((assertion, (source, json.loads(body)["record_key"])) for assertion, source, body in self.rows(
-                f"select assertion_id,source_code,body from mastering_record where assertion_id in ({marks(block)})", block))
+                f"select assertion_id,source_code,body from source_record where assertion_id in ({marks(block)})", block))
         return found
 
     def master_file(self, entity: str) -> int:
@@ -587,11 +587,11 @@ class Store:
     def holders_by_value(self, namespace: str, values) -> list[tuple[str, str]]:
         """Each (value, master) pair of the identifier `namespace`, for the values asked."""
         return [(value, entity) for value, entity in self.rows(
-            f"select distinct value,entity_id from mastering_identifier where namespace=%s and value in ({marks(values)})",
+            f"select distinct value,entity_id from golden_record_identifier where namespace=%s and value in ({marks(values)})",
             [namespace, *values])]
 
     def totals(self) -> dict:
-        masters = self.rows("select count(distinct entity_id) from mastering_record where entity_id is not null")[0][0]
+        masters = self.rows("select count(distinct entity_id) from source_record where entity_id is not null")[0][0]
         waiting = self.rows("select count(*) from mastering_review where reason=%s and open_review=1", ["binding_required"])[0][0]
         return {"masters": masters, "waiting": waiting, "set_aside": self.rows("select count(*) from deferred_record")[0][0]}
 
@@ -653,7 +653,7 @@ class Postgres(Store):
         "'revision', b.revision, 'mapping_version', b.mapping_version, 'effective_at', b.effective_at, "
         "'kind', b.kind, 'fields', '{}'::json, 'identifiers', 'null'::json, 'profiles', '[]'::json, "
         "'relationships', b.relationships)::text "
-        "from mastering_record r cross join lateral json_to_record(r.body::json) as b("
+        "from source_record r cross join lateral json_to_record(r.body::json) as b("
         "assertion_id json, subject json, source_code json, record_key json, publication_key json, "
         "revision json, mapping_version json, effective_at json, kind json, relationships json) "
         "where r.body like %s"
@@ -684,7 +684,7 @@ class Postgres(Store):
                       [LOCK_CLASS + 2, block])
 
     def next_number(self) -> int:
-        return self.rows("select nextval('mastering_number')")[0][0]
+        return self.rows("select nextval('change_number')")[0][0]
 
     def quiet(self) -> bool:
         """No other session holds a kind lock (pg_locks; this session's own locks are left out)."""
@@ -729,7 +729,7 @@ class MySQL(Store):
 
     def next_number(self) -> int:
         """An auto-increment row: the counter is allocated outside the transaction, so no merge holds it."""
-        self.cursor.execute("insert into mastering_number() values ()")
+        self.cursor.execute("insert into change_number() values ()")
         return self.rows("select last_insert_id()")[0][0]
 
     def quiet(self) -> bool:
@@ -760,12 +760,9 @@ def open_store(engine) -> Store:
 
 
 def install(engine, *, runtime_role: str) -> None:
-    """Create the tables, drop any mastering table the code no longer uses, then let the runtime merge
-    without changing structure or decisions."""
+    """Create the tables, then let the runtime merge without changing structure or decisions."""
     source = (Path(__file__).parent / "schema" / f"{engine.dialect.name}.sql").read_text()
     grantee = f'"{runtime_role}"' if engine.dialect.name == "postgresql" else f"'{runtime_role}'@'%%'"
-    schema = "current_schema()" if engine.dialect.name == "postgresql" else "database()"
-    used = {*WRITTEN, "mastering_decision", *(("mastering_number",) if engine.dialect.name == "mysql" else ())}
     with engine.begin() as conn:
         if engine.dialect.name == "postgresql":
             if not conn.exec_driver_sql("select 1 from pg_namespace where nspname = %(s)s", {"s": SCHEMA}).first():
@@ -775,16 +772,10 @@ def install(engine, *, runtime_role: str) -> None:
         for statement in source.split(";"):
             if statement.strip():
                 conn.exec_driver_sql(statement)
-        present = conn.exec_driver_sql(f"select table_name from information_schema.tables where table_schema={schema}")
-        for (name,) in present.fetchall():
-            if name.startswith("mastering_") and name not in used:
-                if conn.exec_driver_sql(f"select 1 from {name} limit 1").first():
-                    raise ValueError(f"Table {name} is not one mastering uses and holds rows: it is not dropped")
-                conn.exec_driver_sql(f"drop table {name}")
         for name in WRITTEN:
             conn.exec_driver_sql(f"grant select,insert,update,delete on {name} to {grantee}")
         if engine.dialect.name == "postgresql":
-            conn.exec_driver_sql(f"grant usage,select on sequence mastering_number to {grantee}")  # the change counter
+            conn.exec_driver_sql(f"grant usage,select on sequence change_number to {grantee}")  # the change counter
         else:
-            conn.exec_driver_sql(f"grant select,insert on mastering_number to {grantee}")
-        conn.exec_driver_sql(f"grant select,insert on mastering_decision to {grantee}")
+            conn.exec_driver_sql(f"grant select,insert on change_number to {grantee}")
+        conn.exec_driver_sql(f"grant select,insert on match_decision to {grantee}")

@@ -36,7 +36,7 @@ def test_a_waiting_record_is_released_by_a_later_file_of_any_source_and_a_second
         arrival = record(NPORT, CUSIP, "security", cusip=CUSIP)
         merge.merge_file(db, SECURITY, [arrival])
         assert waiting(db) == [other["subject"]]  # only the one whose CUSIP arrived moved
-        before = db.rows("select count(*) from mastering_record where entity_id is not null")[0][0]
+        before = db.rows("select count(*) from source_record where entity_id is not null")[0][0]
         merge.merge_file(db, SECURITY, [arrival], again=True)
-        assert db.rows("select count(*) from mastering_record where entity_id is not null")[0][0] == before
+        assert db.rows("select count(*) from source_record where entity_id is not null")[0][0] == before
         assert waiting(db) == [other["subject"]] and len(live(db)) == 1

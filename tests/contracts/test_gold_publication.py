@@ -26,7 +26,7 @@ def db():
     conn.create_function("redact", 3, redact)
     conn.executescript("""
         create table golden_record (entity_id text, canonical_id text, kind text, status text, body text);
-        create table mastering_identifier (namespace text, value text, entity_id text);
+        create table golden_record_identifier (namespace text, value text, entity_id text);
         create table thirteenf_filing (accession_number text, cik text, form text, filing_date text, report_date text,
                                        primary_document text);
         create table thirteenf_holding (accession_number text, holding_index integer, cusip text, shares_held real,
@@ -43,7 +43,7 @@ def db():
     conn.executemany("insert into golden_record values (?, ?, ?, ?, ?)",  # the columns, and the body that holds the name
                      [(e, b["canonical_id"], b["kind"], b["status"], json.dumps({"fields": b["fields"], "details": b["details"]})) for e, b in
                       ((e, json.loads(text)) for e, text in masters)])
-    conn.executemany("insert into mastering_identifier values (?, ?, ?)",
+    conn.executemany("insert into golden_record_identifier values (?, ?, ?)",
                      [("cik", "0000000001", "c1"), ("cik", "0000000002", "c2"), ("cik", "0000000003", "c3"),
                       ("cusip", "AAA111", "s1")])
     conn.executemany("insert into thirteenf_filing values (?,?,?,?,?,?)", [
@@ -124,7 +124,7 @@ def test_gold_publishes_canonical_dimensions_and_dates(db):
 def test_gold_reports_an_unresolved_link_until_the_value_has_a_master(db):
     check = views.quality_tests(dialect="sqlite", qualify=False)["thirteenf_filing_cik_resolves"]
     assert rows(db, check) == [(5, 4)]
-    db.execute("insert into mastering_identifier values ('cik', '0000000009', 'c4')")
+    db.execute("insert into golden_record_identifier values ('cik', '0000000009', 'c4')")
     assert rows(db, check) == []
 
 

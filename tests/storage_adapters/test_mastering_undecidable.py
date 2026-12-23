@@ -53,12 +53,12 @@ def test_an_undecidable_record_is_set_aside_with_its_reason_and_creates_no_golde
         merge.merge_file(db, settings, [], deferred=[held])
         db.commit()
         assert db.rows("select count(*) from golden_record")[0][0] == 0  # no golden record was created
-        assert db.rows("select count(*) from mastering_record")[0][0] == 0
+        assert db.rows("select count(*) from source_record")[0][0] == 0
         assert db.rows("select reason from deferred_record where source_code=%s", [code]) == [(refused.value.reason,)]
         assert db.rows("select count(*) from deferred_record where source_code=%s", [code])[0][0] == 1  # set aside, none stored
         # The control: a decidable record of the same source is mastered, so the test tells the two apart.
         merge.merge_file(db, settings, [read(source, code, decidable)])
         db.commit()
         assert db.rows("select count(*) from golden_record")[0][0] == 1
-        assert db.rows("select count(*) from mastering_record where source_code=%s and entity_id is not null", [code])[0][0] == 1
+        assert db.rows("select count(*) from source_record where source_code=%s and entity_id is not null", [code])[0][0] == 1
         assert db.rows("select count(*) from deferred_record where source_code=%s", [code])[0][0] == 1  # the set-aside one stays

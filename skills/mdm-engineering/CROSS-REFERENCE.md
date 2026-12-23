@@ -83,7 +83,7 @@ Onboarding/refining-rules maps lookup-only namespaces through the Dataset
 Contract's `adapter.cross_references` and, where required, `adapter.cross_reference_formats`,
 separately from `identifiers`. A cross-reference is kept on the source record
 and shown with the master it bound to. Only a rule that names it reads it; a question finds no master by it: a master is
-found by an identifier (`mastering_identifier`), and by name through AutoOntology. An id a question must find masters by is an identifier.
+found by an identifier (`golden_record_identifier`), and by name through AutoOntology. An id a question must find masters by is an identifier.
 
 For each affected contract, prove the mapping and formatting, that the master
 shows the value with its source, and that an unchanged replay changes nothing.

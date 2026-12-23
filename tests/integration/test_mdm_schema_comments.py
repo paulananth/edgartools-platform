@@ -12,7 +12,7 @@ from sqlalchemy import text
 from bezalel.mastering.store import WRITTEN
 from bezalel.mdm.store import migrate
 
-MASTERING = [*WRITTEN, "mastering_decision"]
+MASTERING = [*WRITTEN, "match_decision"]
 
 
 def _uncommented(conn) -> list[str]:

@@ -14,7 +14,7 @@ FORM4 = "sec.ownership.security.v2"
 
 
 def binds(db):
-    return [json.loads(b) for (b,) in db.rows("select body from mastering_decision where operation='bind'")]
+    return [json.loads(b) for (b,) in db.rows("select body from match_decision where operation='bind'")]
 
 
 def form4(key, issuer="1234567", symbol="EXZ"):
@@ -69,9 +69,9 @@ def test_every_bound_record_is_explained_and_one_moved_by_hand_is_not(database_f
         assert found["records_bound"] == found["by_decision"] + found["created"] + found["by_identifier"] == 4
 
         # A record moved by hand to another golden record, with no decision and no identifier in common, is unexplained.
-        stray = next(s for (s,) in db.rows("select subject from mastering_record where source_code=%s", [SEC]))
-        other = next(e for (e,) in db.rows("select distinct entity_id from mastering_record where source_code=%s", [FORM4]))
-        db.cursor.execute("update mastering_record set entity_id=%s where subject=%s", [other, stray])
+        stray = next(s for (s,) in db.rows("select subject from source_record where source_code=%s", [SEC]))
+        other = next(e for (e,) in db.rows("select distinct entity_id from source_record where source_code=%s", [FORM4]))
+        db.cursor.execute("update source_record set entity_id=%s where subject=%s", [other, stray])
         db.commit()
         moved = reads.explained(db)
 
