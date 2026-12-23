@@ -252,7 +252,13 @@ run status --schema <schema> # changes nothing: what is out of date
 
 **What the feed writes:** for each Certified table in the schema, its own and its columns' descriptions where the inventory defines
 them, whether or not a term carries the column; each term of that table alone (two terms of one table get the same definition); and each attribute of its columns, also
-inside a term that spans several tables, whose own description stays. **What it leaves alone:** a table that is not Certified, the MDM
+inside a term that spans several tables, whose own description stays.
+
+**The reference views are fed from RDM** (`feed --schema reference`, with a login that reads RDM sourced): each view's description is
+its code set's name, definition and authority in `rdm.code_set`, and each column's is RDM's own column comment. A code set RDM does
+not describe stops the feed; the fix is in RDM and in what rebuilds it, never text typed into AutoOntology or kept beside the feed.
+
+**What it leaves alone:** a table that is not Certified, the MDM
 and RDM tables (the inventory defines none), and a column no term carries gains no attribute. Keys, joins and metrics are the [semantic-views](../semantic-views/SKILL.md) skill's.
 
 **Plan only** (no request), from a saved native export; the report names every table and column left out:

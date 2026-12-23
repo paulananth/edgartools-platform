@@ -96,7 +96,7 @@ the whole list.
    Read back the active version. A draft, refused activation or missing proof
    blocks the affected domain; let independent domains proceed.
 3. **RDM, per domain.** For an authorized restore to an empty RDM store,
-   `scripts/rdm_restore_published.py` restores only published versions from
+   [Reload RDM from the published code sets](#reload-rdm-from-the-published-code-sets) restores only published versions from
    Git and checks their `pin.json` hashes. The standing restore ruling covers
    those exact versions, not a new or changed code set. Use `bezalel rdm list`
    and `bezalel rdm describe <code set>` to read back the required
@@ -122,8 +122,9 @@ and does not mark a blocked domain complete.
 
 ### Reload RDM from the published code sets
 
-`rules/reference/published/<set>/<version>/` keeps a version's codes and sha256, not the code set's
-own words or where its codes came from. An empty RDM database is reloaded from those files with
+RDM is the record of a code set: its codes, what it is, its source, where it is used and its hints.
+`rules/reference/published/<set>/<version>/` keeps a version's codes and sha256 only, so this script is the one path that
+rebuilds RDM: no other loads it, or the words are lost. An empty RDM database is reloaded from those files with
 `PYTHONPATH=. uv run python scripts/dev/reload_rdm.py` (the RDM login from the environment). It
 drafts each version, approves it under the operator's reload words, publishes it into a temporary
 folder and refuses unless the bytes equal the file and its pin; a version already held is left

@@ -190,6 +190,10 @@ def write(site, wanted, held, pending_file, again=()):
             "differ_when_read_back": sum(read.get(path) != text for path, text in everything.items() if path in holding)}
 
 
+def described(rules, schema):
+    return loaded(Path(__file__).with_name("catalog-feed.py")).described(rules, schema)
+
+
 def fed(model, inventory, schema):
     """The model with the Certified definitions in its terms, attributes, tables and columns; what the plan did not feed."""
     wanted, patches, report = loaded(Path(__file__).with_name("catalog-feed.py")).overlay(copy.deepcopy(model), inventory, schema)
@@ -262,9 +266,7 @@ def main(argv=None):
         held = site.export()
         pending_file = STATE / f"pending-{place}.json"
         if args.command == "status":
-            from bezalel.rules import inventory
-
-            found = status(held, inventory.build(args.rules)["datasets"], args.schema,
+            found = status(held, described(args.rules, args.schema), args.schema,
                            json.loads(pending_file.read_text()) if pending_file.exists() else [])
             print(json.dumps(found, indent=2))
             return 1 if any(found[each] for each in ("definitions_out_of_date", "not_imported", "pending", "cusip_samples")) else 0
@@ -276,9 +278,7 @@ def main(argv=None):
             catalog, semantic = descriptions(wanted)
             again = {*catalog, *semantic}
         if args.command == "feed":
-            from bezalel.rules import inventory
-
-            datasets = inventory.build(args.rules)["datasets"]
+            datasets = described(args.rules, args.schema)
             wanted, report = fed(held, datasets, args.schema)
             again = ours(held, datasets, args.schema) if args.all else ()
             done = {"certified": len(report["certified"]), "not_imported": len(report["not_imported"]),
